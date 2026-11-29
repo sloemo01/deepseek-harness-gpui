@@ -1,0 +1,23 @@
+{
+  "derivatives": {
+    "corroborating-crops/exact-candidate-control-row-crop.png": {
+      "bytes": 21791,
+      "commands": "see commands.txt",
+      "sha256": "bb8016056dbc0952e7ebbca2967254722c493a9bb8ca10345223b3125648c0fa",
+      "source": "corroborating-candidate-full-initial.png and immutable oracle screenshots"
+    },
+    "corroborating-crops/exact-candidate-hero-composer-row-crop.png": {
+      "bytes": 41422,
+      "commands": "see commands.txt",
+      "sha256": "e2395019c2b39db6615587b6020455b8078be05a7ef851ce5e5b3cf77995c85e",
+      "source": "corroborating-candidate-full-initial.png and immutable oracle screenshots"
+    },
+    "oracle-vs-candidate-hero-composer.png": {
+      "bytes": 106721,
+      "commands": "see commands.txt",
+      "sha256": "f3b59e9f500b2d032a07b4acb02c73d4b23ee8da02f2bdea853fe961ede2c230",
+      "source": "corroborating-candidate-full-initial.png and immutable oracle screenshots"
+    }
+  },
+  "generated_at": "2026-11-29T15:32:26.926375Z"
+}

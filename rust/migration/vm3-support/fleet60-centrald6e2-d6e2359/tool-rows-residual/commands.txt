@@ -1,0 +1,16 @@
+# fleet60 tool-rows-residual — exact commands (all read-only against candidate; no product edits)
+# Static exact-candidate validation (git show d6e23593...:<path> only; mutable checkout never used)
+python3 validate_static.py
+# Commit identity and lane diff scope
+git -C /Users/devin/repos/deepseek-harness-gpui log -1 --format='%H %cI %s' d6e23593aa48c69ef4e823a842eaddb61d2ad200
+git -C /Users/devin/repos/deepseek-harness-gpui diff --name-only 725e33f29b3c3e336fa9aade145c7de68d95701b d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- rust/apps/dsh-gpui/src/main.rs rust/apps/dsh-gpui/Cargo.toml rust/crates/client/ui-chat rust/crates/client/ui-tool rust/crates/client/ui-core/src/chat/process.rs rust/crates/client/ui-user-questions
+git -C /Users/devin/repos/deepseek-harness-gpui diff 725e33f2 d6e23593 -- rust/apps/dsh-gpui/src/main.rs | grep -iE '^[+-].*(tool_row|sub_calls|parent_call_id|process_open_rows|completed_process_rows|format!\("tool:|text_shimmer|chevron|process_group|render_chat)'   # zero matches
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n 'format!("tool:' d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- rust/apps/dsh-gpui/src/main.rs
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n 'fn completed_process_rows' d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- rust/apps/dsh-gpui/src/main.rs
+# Oracle transcript evidence pairing
+grep -n -B6 -A12 'Ran commands' /Users/devin/repos/deepseek-harness/snapshots/web/minimal-preset/ui.expected.md
+grep -n -B4 -A10 'Ran commands' /Users/devin/repos/deepseek-harness/snapshots/web/bash-abort-row/ui.expected.md
+# Binary verification (sha256/size/mtime vs /Users/devin/dsh-fleet60-runtime/build-manifest.json) — inside validate_static.py, output logs/binary-verification.json
+# Runtime corroboration under mkdir lock /tmp/dsh60-runtime-lock:
+python3 scripts/seed_runtime.py        # isolated home + seeded v4 session (empty tools arrays stripped for tightened seed validation)
+python3 scripts/runtime_interaction.py # verifies binary, acquires lock, launches, screenshots, probes rows, kills tree, releases lock

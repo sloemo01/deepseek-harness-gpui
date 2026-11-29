@@ -1,0 +1,132 @@
+    43	export const DisclosureRow = memo(function DisclosureRow({
+    44	  icon,
+    45	  title,
+    46	  open,
+    47	  expandable,
+    48	  onToggle,
+    49	  running = false,
+    50	  expandOnRowClick = false,
+    51	  previewChevron = expandable,
+    52	  keepContentWhenOpen = false,
+    53	  collapsedContent,
+    54	  headerAccessory,
+    55	  children,
+    56	  className,
+    57	  rowClassName,
+    58	  contentClassName,
+    59	  contentLayoutClassName,
+    60	  leadingClassName,
+    61	  chevronClassName,
+    62	  titleClassName,
+    63	}: DisclosureRowProps) {
+    64	  const rowExpands = expandable && expandOnRowClick
+    65	  const toggleFromLeading = (event: MouseEvent<HTMLButtonElement>) => {
+    66	    event.stopPropagation()
+    67	    onToggle()
+    68	  }
+    69	  const toggleFromKeyboard = (event: KeyboardEvent<HTMLDivElement>) => {
+    70	    if (!rowExpands || (event.key !== 'Enter' && event.key !== ' ')) return
+    71	    event.preventDefault()
+    72	    onToggle()
+    73	  }
+    74	  const collapsedLeading = previewChevron
+    75	    ? (
+    76	      <>
+    77	        <span className={css.iconIdle}>{icon}</span>
+    78	        <IconChevronDownOutlineRegular className={clsx(chevronClassName, css.chevronHover)} />
+    79	      </>
+    80	    )
+    81	    : icon
+    82	  const leading = open
+    83	    ? <IconChevronUpOutlineRegular className={chevronClassName} />
+    84	    : collapsedLeading
+    85	
+    86	  return (
+    87	    <div className={clsx(css.root, className)} data-open={open || undefined}>
+    88	      <div className={css.header} data-disclosure-header data-has-accessory={!!headerAccessory || undefined}>
+    89	        <div
+    90	          className={clsx(css.row, rowClassName)}
+    91	          data-disclosure-row
+    92	          data-expandable={rowExpands || undefined}
+    93	          role={rowExpands ? 'button' : undefined}
+    94	          tabIndex={rowExpands ? 0 : undefined}
+    95	          aria-expanded={rowExpands ? open : undefined}
+    96	          onClick={rowExpands ? onToggle : undefined}
+    97	          onKeyDown={rowExpands ? toggleFromKeyboard : undefined}
+    98	        >
+    99	          {expandable && !rowExpands ? (
+   100	            <button
+
+    30	.row {
+    31	  flex: 1 1 auto;
+    32	  position: relative;
+    33	  overflow: hidden;
+    34	  display: flex;
+    35	  align-items: center;
+    36	  height: calc(24px + var(--dsh-content-font-delta, 0px));
+    37	  min-width: 0;
+    38	  color: var(--dsw-alias-label-tertiary);
+    39	  transition: color 100ms ease;
+    40	}
+    41	
+    42	.row[data-expandable] {
+    43	  cursor: pointer;
+    44	}
+    45	
+    46	@media (hover: hover) {
+    47	  .row:hover {
+    48	    color: var(--dsw-alias-label-secondary);
+    49	  }
+    50	}
+    51	
+    52	.leading {
+    53	  position: relative;
+    54	  flex: none;
+    55	  width: calc(16px + var(--dsh-content-font-delta, 0px));
+    56	  height: calc(16px + var(--dsh-content-font-delta, 0px));
+    57	  display: inline-flex;
+    58	  align-items: center;
+    59	  justify-content: center;
+    60	  margin-right: 6px;
+    61	  padding: 0;
+    62	  border: none;
+    63	  background: none;
+    64	  color: inherit;
+    65	}
+    66	
+    67	/* Flow-row glyphs render at 14px inside the 16px box; the CSS edge overrides
+    68	   each svg's own width/height attributes so every registered icon scales
+    69	   without a per-callsite size prop. StateDot (its svg carries data-state)
+    70	   stays at its fixed figma size — it is a status mark, not text furniture. */
+    71	.leading svg:not([data-state]) {
+    72	  width: calc(14px + var(--dsh-content-font-delta, 0px));
+    73	  height: calc(14px + var(--dsh-content-font-delta, 0px));
+    74	}
+    75	
+    76	button.leading {
+    77	  cursor: pointer;
+    78	}
+    79	
+    80	.iconIdle {
+    81	  display: inline-flex;
+    82	  opacity: 1;
+    83	  transition: opacity 100ms ease;
+    84	}
+    85	
+    86	.chevronHover {
+    87	  position: absolute;
+    88	  inset: 0;
+    89	  margin: auto;
+    90	  opacity: 0;
+    91	  transition: opacity 100ms ease;
+    92	}
+    93	
+    94	@media (hover: hover) {
+    95	  .row:hover .iconIdle {
+    96	    opacity: 0;
+    97	  }
+    98	
+    99	  .row:hover .chevronHover {
+   100	    opacity: 1;
+   101	  }
+   102	}

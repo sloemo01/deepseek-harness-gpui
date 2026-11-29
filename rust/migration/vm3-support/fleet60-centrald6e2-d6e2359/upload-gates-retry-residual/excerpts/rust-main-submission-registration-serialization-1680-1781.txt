@@ -1,0 +1,102 @@
+1680:        }
+1681:        self.composer_projections = projections;
+1682:    }
+1683:
+1684:    fn begin_text_submission(
+1685:        &mut self,
+1686:        text: String,
+1687:        mode: PromptMode,
+1688:        attachments: Vec<api::PendingSubmissionAttachment>,
+1689:        attachment_parts: Vec<NativePromptAttachmentPart>,
+1690:        on_accept: Option<api::session::AcceptCallback>,
+1691:    ) -> Option<ComposerPromptSubmission> {
+1692:        let Some(session) = self.session.clone() else {
+1693:            self.error = Some("Host session is not connected".into());
+1694:            return None;
+1695:        };
+1696:        let submission = session.begin_submission(BeginSubmissionInput {
+1697:            mode,
+1698:            text: text.clone(),
+1699:            attachments,
+1700:            on_accept,
+1701:            on_retire: None,
+1702:        });
+1703:        Some(ComposerPromptSubmission {
+1704:            session,
+1705:            request_id: submission.request_id,
+1706:            generation: self.session_generation,
+1707:            mode,
+1708:            text,
+1709:            attachment_parts,
+1710:        })
+1711:    }
+1712:}
+1713:
+1714:#[derive(Clone, Debug)]
+1715:enum NativePromptAttachmentPart {
+1716:    Receipt(String),
+1717:    InlineImage {
+1718:        path: std::path::PathBuf,
+1719:        media_type: String,
+1720:        name: Option<String>,
+1721:    },
+1722:}
+1723:
+1724:/// Identity and content for one composer prompt whose local echo has been
+1725:/// registered but whose Host admission round-trip has not completed yet.
+1726:struct ComposerPromptSubmission {
+1727:    session: Arc<api::Session>,
+1728:    request_id: api::SessionRequestId,
+1729:    generation: u64,
+1730:    mode: PromptMode,
+1731:    text: String,
+1732:    attachment_parts: Vec<NativePromptAttachmentPart>,
+1733:}
+1734:
+1735:/// Admit one registered composer echo through the same Session object operation
+1736:/// as the browser oracle: local echo first, Host prompt round-trip second.
+1737:async fn submit_composer_prompt(
+1738:    submission: &ComposerPromptSubmission,
+1739:) -> api::RemoteResult<api::SessionPromptValue> {
+1740:    let mut content = Vec::new();
+1741:    for attachment in &submission.attachment_parts {
+1742:        match attachment {
+1743:            NativePromptAttachmentPart::Receipt(receipt_id) => {
+1744:                content.push(api::PromptContentPart::File {
+1745:                    receipt_id: api::FileUploadReceiptId::new(receipt_id.clone()),
+1746:                });
+1747:            }
+1748:            NativePromptAttachmentPart::InlineImage {
+1749:                path,
+1750:                media_type,
+1751:                name,
+1752:            } => {
+1753:                let bytes = tokio::fs::read(path).await.map_err(|error| {
+1754:                    api::RemoteFailure::internal(format!("File read failed: {error}"))
+1755:                })?;
+1756:                use base64::Engine as _;
+1757:                content.push(api::PromptContentPart::Image {
+1758:                    media_type: media_type.clone(),
+1759:                    data: base64::engine::general_purpose::STANDARD.encode(bytes),
+1760:                    name: name.clone(),
+1761:                });
+1762:            }
+1763:        }
+1764:    }
+1765:    if !submission.text.is_empty() {
+1766:        content.push(api::PromptContentPart::Text {
+1767:            text: submission.text.clone(),
+1768:        });
+1769:    }
+1770:    submission
+1771:        .session
+1772:        .prompt(
+1773:            content,
+1774:            submission.mode,
+1775:            None,
+1776:            Some(submission.request_id.clone()),
+1777:        )
+1778:        .await
+1779:}
+1780:
+1781:fn retain_recent_session_view(

@@ -1,0 +1,59 @@
+   420	   * @param agent - idle agent whose next-turn admission this call reserves.
+   421	   * @param signal - cancellation scoped to this compaction request.
+   422	   * @param sourceCommandId - initiating command identity for presentation correlation.
+   423	   * @returns the committed result, or `null` when no safe useful range exists.
+   424	   */
+   425	  override compactNow(
+   426	    agent: Agent,
+   427	    signal: AbortSignal,
+   428	    sourceCommandId?: CommandId,
+   429	  ): Promise<CompactionResult | null> {
+   430	    signal.throwIfAborted()
+   431	    try {
+   432	      return agent.runMaintenance(async (agentSignal) => {
+   433	        const operationSignal = AbortSignal.any([agentSignal, signal])
+   434	        try {
+   435	          operationSignal.throwIfAborted()
+   436	          const range = selectCompactableRange(
+   437	            agent.session,
+   438	            this.ctx.tokenMeter.measure(agent.session),
+   439	            0,
+   440	          )
+   441	          if (range === null) return null
+   442	          return await compactSurfaceRegion(
+   443	            this.regionDependencies(),
+   444	            agent.session,
+   445	            range.start,
+   446	            range.end,
+   447	            agent,
+   448	            {
+   449	              owner: null,
+   450	              stability: 'selected-span',
+   451	              ...sourceCommandId === undefined ? {} : { sourceCommandId },
+   452	              flush: async () => {
+   453	                await this.ctx.sessions.flush(agent.session)
+   454	              },
+   455	            },
+   456	            operationSignal,
+   457	          )
+   458	        } catch (error: unknown) {
+   459	          if (agentSignal.aborted && operationSignal.reason === agentSignal.reason) {
+   460	            throw new ManualCompactionError(
+   461	              'cancelled',
+   462	              'manual compaction was cancelled',
+   463	              { cause: error },
+   464	            )
+   465	          }
+   466	          operationSignal.throwIfAborted()
+   467	          throw error
+   468	        }
+   469	      })
+   470	    } catch (error: unknown) {
+   471	      throw new ManualCompactionError(
+   472	        'busy',
+   473	        'manual compaction requires an idle agent with no waking queued work',
+   474	        { cause: error },
+   475	      )
+   476	    }
+   477	  }
+   478	

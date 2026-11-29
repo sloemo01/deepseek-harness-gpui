@@ -1,0 +1,42 @@
+{
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "checked_at": "2026-11-29T15:24:25Z",
+  "files": {
+    "packages/api/gateway/src/client/remote-stream.ts": {
+      "sha256": "a7a9ce6d73356cb2b4e89dd0f6d7422e76849650f0e72cccdaef7f2597f6b80b",
+      "lines": 230
+    },
+    "packages/api/gateway/src/client/journal-stream.ts": {
+      "sha256": "a4e7df79861a4c19eaa0acbefbb00acaf88fd6e59aaff448cbf7805494ac3d77",
+      "lines": 588
+    },
+    "packages/api/session-controller/src/client/sessions/session.ts": {
+      "sha256": "2ead090570c0e5d41e27fdca8792a9d1c2c1b8fbb84280804776117f230136de",
+      "lines": 1101
+    },
+    "packages/api/session-controller/src/client/sessions/manager.ts": {
+      "sha256": "fb8e3cca9cfc4e613764c8130400b2fc52a8d135375069c8bbd33a71e8d6c5a5",
+      "lines": 857
+    },
+    "packages/api/session-controller/src/commands.ts": {
+      "sha256": "1369a1cda3a0c8b66b9dd8c0258175afe2ea7ad8a4dbca8bb8cb69ac68c5b43a",
+      "lines": 604
+    },
+    "packages/session/session-title/src/index.ts": {
+      "sha256": "626e4d88f820602b1f911167a71a2095dfa5eada7e54dc89278cfc1e7bc55f11",
+      "lines": 853
+    },
+    "packages/session/session-title/src/normalize.ts": {
+      "sha256": "97ed4df405f793a9b7155d723b2ccaa77b57884a27965dc6376efb6cde25e080",
+      "lines": 74
+    },
+    "packages/api/session-controller/src/web/controller.ts": {
+      "sha256": "b290b7e2965cf7fad0adc9ecafe561235942811ece1b0c17d6ecf99b5fa23738",
+      "lines": 78
+    },
+    "packages/api/session-controller/src/client/contract/events.ts": {
+      "sha256": "64acca2457e9853a5a0159e13a335412ab622e55b88f4a0ab71eb6d9c8430d8d",
+      "lines": 205
+    }
+  }
+}

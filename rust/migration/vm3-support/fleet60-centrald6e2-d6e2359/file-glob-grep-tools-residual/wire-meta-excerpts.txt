@@ -1,0 +1,128 @@
+--- rust/crates/core/tools/src/units/u022b/pipeline.rs:899-924 @ d6e23593aa48c69ef4e823a842eaddb61d2ad200 ---
+  899	    fn create_success_result(
+  900	        &self,
+  901	        exec: &ToolRunContext,
+  902	        tool: &ToolDefinition,
+  903	        value: Value,
+  904	    ) -> Result<ToolExecutionResult, HarnessError> {
+  905	        let violations = validate_json_schema_value(&tool.output.schema, &value, "value");
+  906	        if !violations.is_empty() {
+  907	            return Err(tool_output_error(&tool.name, &violations));
+  908	        }
+  909	        let content = (tool.output.render)(&exec.arguments, &value)
+  910	            .map_err(|error| projection_error(&tool.name, "render", error))?;
+  911	        let meta = match &tool.output.presentation_meta {
+  912	            Some(projector) => Some(
+  913	                projector(&exec.arguments, &value)
+  914	                    .map_err(|error| projection_error(&tool.name, "presentationMeta", error))?,
+  915	            ),
+  916	            None => None,
+  917	        };
+  918	        let mut result = ToolExecutionResult::success(value, content);
+  919	        result.meta = meta;
+  920	        if exec.concludes_turn() {
+  921	            result.concludes_turn = Some(true);
+  922	        }
+  923	        Ok(self.mark_canonical(exec, self.materialize_final_result(result)))
+  924	    }
+--- rust/crates/core/tools/src/units/u022b/batch.rs:497-512 @ d6e23593aa48c69ef4e823a842eaddb61d2ad200 ---
+  497	            let mut data = json!({
+  498	                "turn": log.turn,
+  499	                "step": log.step,
+  500	                "message": message,
+  501	            });
+  502	            if let Some(info) = result.error.as_ref().and_then(|error| error.info.as_ref()) {
+  503	                data["error"] = json!(info);
+  504	            }
+  505	            if let Some(meta) = &result.meta {
+  506	                data["meta"] = meta.clone();
+  507	            }
+  508	            agent
+  509	                .append_surface_event(
+  510	                    "tool/result",
+  511	                    data,
+  512	                    json!("append"),
+--- rust/crates/api/session-controller/src/units/u002/composer.rs:2209-2222 @ d6e23593aa48c69ef4e823a842eaddb61d2ad200 ---
+ 2209	
+ 2210	fn tool_output_value(result: &ToolExecutionResult) -> Result<Value, Failure> {
+ 2211	    let mut output = Map::new();
+ 2212	    output.insert(
+ 2213	        "content".into(),
+ 2214	        dsh_prelude::serde_json::to_value(&result.content)
+ 2215	            .map_err(|error| failure("TOOL_RESULT_SERIALIZATION_FAILED", error.to_string()))?,
+ 2216	    );
+ 2217	    if let Some(meta) = &result.meta {
+ 2218	        output.insert("meta".into(), meta.clone());
+ 2219	    }
+ 2220	    Ok(Value::Object(output))
+ 2221	}
+ 2222	
+--- rust/crates/api/session-controller/src/units/u002/composer.rs:2256-2263 @ d6e23593aa48c69ef4e823a842eaddb61d2ad200 ---
+ 2256	                content,
+ 2257	            )
+ 2258	        } else {
+ 2259	            ToolError::new(tool_failure.message, content)
+ 2260	        };
+ 2261	        error.meta = result.meta.clone();
+ 2262	        return Ok(ToolOutcome::Failed(error));
+ 2263	    }
+--- rust/crates/core/tools/src/units/u022a/js_mirror.rs:308-336 @ d6e23593aa48c69ef4e823a842eaddb61d2ad200 ---
+  308	        let presentation_meta = capture.has_presentation_meta.then(|| {
+  309	            let bridge = bridge.clone();
+  310	            let callback_id = callback_id.clone();
+  311	            Arc::new(move |args: &Value, value: &Value| {
+  312	                let (args, value) = (args.clone(), value.clone());
+  313	                let bridge = bridge.clone();
+  314	                let callback_id = callback_id.clone();
+  315	                dispatch_projection(async move { bridge.project_tool_meta(&callback_id, args, value).await })
+  316	            }) as Arc<PresentationMetaFn>
+  317	        });
+  318	
+  319	        let definition = ToolDefinition {
+  320	            name: capture.name.clone(),
+  321	            description: capture.description.clone(),
+  322	            parameters: capture.parameters.clone(),
+  323	            defer_loading: capture.defer_loading,
+  324	            timeout_ms: capture.timeout_ms,
+  325	            output: ToolOutputDefinition {
+  326	                schema: capture.output_schema.clone(),
+  327	                render: Arc::new(render),
+  328	                presentation_meta,
+  329	            },
+  330	            execute: Arc::new(execute),
+  331	            project_content: None,
+  332	            finalize_content: None,
+  333	            is_concurrency_safe: None,
+  334	            present_call: None,
+  335	            present_result: None,
+  336	        };
+--- rust/crates/cordis/src/js_bridge/node_worker.rs:1283-1294 @ d6e23593aa48c69ef4e823a842eaddb61d2ad200 ---
+ 1283	        callback_id: &str,
+ 1284	        args: Value,
+ 1285	        value: Value,
+ 1286	    ) -> Result<Value, JsBridgeError> {
+ 1287	        let response = self.call_worker("invoke", json!({
+ 1288	            "callbackId": callback_id,
+ 1289	            "kind": "presentationMeta",
+ 1290	            "args": args,
+ 1291	            "value": value,
+ 1292	        })).await?;
+ 1293	        if response.ok {
+ 1294	            Ok(response.result)
+--- rust/crates/cordis/src/js_bridge/node_worker.rs:3204-3212 @ d6e23593aa48c69ef4e823a842eaddb61d2ad200 ---
+ 3204	          outputSchema: sanitizeJson(definition.output?.schema ?? {}),
+ 3205	          timeoutMs: typeof definition.timeoutMs === 'number' ? definition.timeoutMs : undefined,
+ 3206	          deferLoading: definition.deferLoading === true ? true : undefined,
+ 3207	          hasRender: typeof definition.output?.render === 'function',
+ 3208	          hasPresentationMeta: typeof definition.output?.presentationMeta === 'function',
+ 3209	        });
+ 3210	        activation.disposers.push(dispose);
+ 3211	      }
+ 3212	      return dispose;
+--- rust/crates/cordis/src/js_bridge/node_worker.rs:6538-6543 @ d6e23593aa48c69ef4e823a842eaddb61d2ad200 ---
+ 6538	    return { content: sanitizeJson(content) };
+ 6539	  }
+ 6540	  if (kind === 'presentationMeta') {
+ 6541	    return sanitizeJson(definition.output?.presentationMeta?.(args, value)) ?? null;
+ 6542	  }
+ 6543	  if (typeof definition.execute !== 'function') {

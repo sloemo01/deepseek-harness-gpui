@@ -1,0 +1,13 @@
+{
+  "result_central_commit_exact": true,
+  "result_artifact_dir_exact": true,
+  "binary_overall_match": true,
+  "launch_after_binary_build": true,
+  "screenshot_exists": true,
+  "evidence_exists": true,
+  "pass_fail_matrix_exists": true,
+  "defect_count_matches": true,
+  "post_cleanup_pass": true,
+  "payload_key": "fca1598b06715c9272f37d16",
+  "all_pass": true
+}

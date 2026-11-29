@@ -1,0 +1,40 @@
+    47	  const autoReview = model.autoReviewDenial === null
+    48	    ? null
+    49	    : localizeAutoReviewDenial(model.autoReviewDenial, t)
+    50	  const terminal = terminalCardModel(block, cwd)
+    51	  const read = readCardModel(block, cwd, home)
+    52	  const diff = diffCardModel(block)
+    53	  const search = searchCardModel(block)
+    54	  const web = webCardModel(block)
+    55	  // A failing exit status is the terminal card's own error signal (the call
+    56	  // itself settles isError:false), surfaced through the row's error summary.
+    57	  const state = model.state === 'ok' && terminal !== null && terminalFailed(terminal)
+    58	    ? 'error'
+    59	    : model.state
+    60	  const singleFile = model.filePath !== undefined
+    61	  return (
+    62	    <ToolRow
+    63	      fileContextMenuProps={model.filePath === undefined ? undefined : getFileTriggerProps(model.filePath)}
+    64	      useDisclosure={useDisclosure}
+    65	      t={t}
+    66	      variant={model.variant}
+    67	      toolName={toolName}
+    68	      icon={VARIANT_ICONS[model.variant]}
+    69	      title={t(model.titleKey)}
+    70	      summary={model.summary}
+    71	      // Single-file tools never expose an args body — the path link is the only
+    72	      // args interaction. A card is not an args body: a read/write/edit row is
+    73	      // single-file AND carries a card, so the card expands under the path link.
+    74	      bodyRaw={singleFile || autoReview !== null ? null : model.bodyRaw}
+    75	      output={autoReview?.output ?? model.output}
+    76	      errorSummary={autoReview?.summary ?? model.errorSummary}
+    77	      terminal={terminal}
+    78	      diff={diff}
+    79	      read={read}
+    80	      search={search}
+    81	      web={web}
+    82	      state={state}
+    83	      filePath={model.filePath}
+    84	      onOpenFile={singleFile ? openFile : undefined}
+    85	      inspect={inspect}
+    86	    />

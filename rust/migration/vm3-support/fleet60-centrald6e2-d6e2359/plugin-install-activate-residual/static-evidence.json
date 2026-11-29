@@ -1,0 +1,141 @@
+{
+  "generated_at": "2026-11-29T15:25:44.028385Z",
+  "candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "previous_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "line_refs": {
+    "gpui_configledger_default": [
+      485
+    ],
+    "gpui_tabs_vec_new": [
+      486
+    ],
+    "gpui_tabs_passed_to_page": [
+      2170
+    ],
+    "gpui_rebuild_official_items": [
+      777
+    ],
+    "manager_operation_options": [
+      212
+    ],
+    "manager_install_log_declaration": [
+      1914
+    ],
+    "manager_update_state_declaration": [
+      1916
+    ],
+    "manager_install_state_emit": [
+      1097,
+      1338,
+      1915
+    ],
+    "manager_applying_false": [
+      1105
+    ],
+    "manager_cancel_install": [
+      1325
+    ],
+    "manager_dependency_last_fallback": [
+      1208
+    ],
+    "manager_inspect_discard_continue": [
+      937,
+      1558
+    ],
+    "manager_no_registry_names": [
+      984
+    ],
+    "manager_installed_from_writes": [
+      1242,
+      1463
+    ],
+    "manager_list_versions": [
+      1495
+    ],
+    "manager_update_bundle": [
+      1658
+    ],
+    "manager_activate_new_bundles_assignment": [
+      1450
+    ],
+    "manager_set_bundle_enabled": [
+      992
+    ],
+    "manager_set_plugin_enabled": [
+      1019
+    ],
+    "manager_management_required": [
+      1036
+    ],
+    "manager_persist_bundle_selection": [
+      227
+    ],
+    "manager_apply_reload": [
+      357
+    ],
+    "manager_optional_chains_on_demand": [
+      2105
+    ],
+    "operations_expected_check": [
+      945,
+      1026
+    ],
+    "operations_autoactivation_condition": [
+      1079
+    ],
+    "inventory_hmr_legacy_admission": [
+      431
+    ],
+    "catalog_read_aloud": [
+      95,
+      148,
+      176
+    ],
+    "catalog_connectors": [
+      104,
+      189
+    ]
+  },
+  "counts": {
+    "manager_install_log_event_occurrences": 1,
+    "manager_update_state_event_occurrences": 1,
+    "manager_on_output_occurrences": 0,
+    "manager_applying_true_occurrences": 0,
+    "manager_control_result_occurrences": 1,
+    "manager_overridden_occurrences": 0,
+    "manager_refresh_packages_occurrences": 0,
+    "manager_publish_reload_occurrences": 0,
+    "gpui_configledger_source_occurrences": 0,
+    "gpui_tabledger_occurrences": 0,
+    "factories_hmr_occurrences": 0,
+    "catalog_read_aloud_occurrences": 3,
+    "catalog_connectors_occurrences": 2
+  },
+  "greps": {
+    "choose_git_transport_all_rust": {
+      "command": "git -C /Users/devin/repos/deepseek-harness-gpui grep -n -e choose_git_transport d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- rust",
+      "exit": 0,
+      "stdout": "d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/boot/plugin-manager/src/units/u094a/git_transport.rs:52:pub async fn choose_git_transport_with<F, Fut>(spec: &ParsedInstallSpec, mut readable: F) -> String\nd6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/boot/plugin-manager/src/units/u094a/mod.rs:25:pub use git_transport::{choose_git_transport_with, ssh_git_spec};\n",
+      "stderr": ""
+    },
+    "plugin_market_gpui_ui": {
+      "command": "git -C /Users/devin/repos/deepseek-harness-gpui grep -n -e plugin_market -e PluginMarket -e plugin-market d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- rust/apps/dsh-gpui rust/crates/client/ui-plugin-manager",
+      "exit": 0,
+      "stdout": "d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-plugin-manager/src/units/u151a/page_model.rs:41:    \"@deepseek-ai/dsh-experimental-plugin-market-bundle\",\nd6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-plugin-manager/src/units/u153b/presentation.rs:84:    \"@deepseek-ai/dsh-experimental-plugin-market-bundle\",\n",
+      "stderr": ""
+    },
+    "phantom_names_all_candidate": {
+      "command": "git -C /Users/devin/repos/deepseek-harness-gpui grep -n -e read-aloud-bundle -e client-ui-connectors d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- .",
+      "exit": 0,
+      "stdout": "d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-plugin-manager/src/units/u151a/page_model.rs:40:    \"@deepseek-ai/dsh-read-aloud-bundle\",\nd6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-plugin-manager/src/units/u153b/presentation.rs:74:    \"@deepseek-ai/dsh-read-aloud-bundle\",\nd6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-plugin-manager/src/units/u153b/presentation.rs:87:    \"@deepseek-ai/dsh-client-ui-connectors\",\nd6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/web/src/browser_app.rs:9953:    \"@deepseek-ai/dsh-read-aloud-bundle\",\nd6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/util/official-bundles/src/units/u072b/mod.rs:95:    \"@deepseek-ai/dsh-read-aloud-bundle\",\nd6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/util/official-bundles/src/units/u072b/mod.rs:104:    \"@deepseek-ai/dsh-client-ui-connectors\",\nd6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/util/official-bundles/src/units/u072b/mod.rs:148:    \"@deepseek-ai/dsh-read-aloud-bundle\",\nd6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/util/official-bundles/src/units/u072b/mod.rs:176:    \"@deepseek-ai/dsh-read-aloud-bundle\",\nd6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/util/official-bundles/src/units/u072b/mod.rs:189:    \"@deepseek-ai/dsh-client-ui-connectors\",\n",
+      "stderr": ""
+    }
+  },
+  "update_body": {
+    "start_line": 1658,
+    "contains_view_profile_package": false,
+    "contains_git_host_unreachable": false,
+    "contains_update_state_emit": false
+  }
+}

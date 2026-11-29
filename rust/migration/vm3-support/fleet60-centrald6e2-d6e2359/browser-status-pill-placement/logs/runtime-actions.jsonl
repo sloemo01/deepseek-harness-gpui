@@ -1,0 +1,10 @@
+{"action": "start", "commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200", "lane": "browser-status-pill-placement", "utc": "2026-11-29T15:53:25.669103Z"}
+{"action": "lock_acquired", "utc": "2026-11-29T15:53:25.669522Z", "wait_iterations": 0}
+{"action": "binary_verification", "dsh": {"expected_mtime": "2026-11-29T15:20:18.515532+00:00", "mtime_local": "2026-11-29T07:09:53.222431", "path": "/tmp/dshcentralrel-target/release/dsh", "sha256": "39d7ac0d09629d5f2720aa41f64630f1223db53579f93c904d6fe260a940b35a", "sha256_match": true, "size": 62089168, "size_match": true}, "dsh-gpui": {"expected_mtime": "2026-11-29T15:20:18.576134+00:00", "mtime_local": "2026-11-29T07:10:09.536865", "path": "/tmp/dshcentralrel-target/release/dsh-gpui", "sha256": "15935f9946dc94184203e6efcdab01abc7d6260f40663d89277515c441e4f892", "sha256_match": true, "size": 60899936, "size_match": true}, "utc": "2026-11-29T15:53:25.719820Z"}
+{"action": "oracle_start", "ready": true, "url": "http://127.0.0.1:54452/", "utc": "2026-11-29T15:53:26.046016Z"}
+{"action": "clone_launch", "cmd": ["/tmp/dshcentralrel-target/release/dsh", "web", "--no-open"], "pid": 61437, "utc": "2026-11-29T15:53:38.192744Z"}
+{"action": "clone_url", "url": "http://127.0.0.1:3080/?token=U9rFOktqeak8Nd7EZu4dcRMhNAz92S2aBRQ9gTTeWk4", "utc": "2026-11-29T15:53:53.295282Z"}
+{"action": "finish", "utc": "2026-11-29T15:54:04.069404Z"}
+{"utc": "2026-11-29T15:55:58.907760Z", "action": "oracle_final_measure", "url": "http://127.0.0.1:54525/", "exit_code": 0, "lock_acquired_at": "2026-11-29T15:55:54.576734Z"}
+{"utc": "2026-11-29T15:56:39.373322Z", "action": "oracle_final2_measure", "url": "http://127.0.0.1:54553/", "exit_code": 0, "lock_acquired_at": "2026-11-29T15:56:34.592459Z"}
+{"utc": "2026-11-29T15:57:43.608307Z", "action": "oracle_final3_measure", "url": "http://127.0.0.1:54583/", "exit_code": 0, "lock_acquired_at": "2026-11-29T15:57:38.341109Z"}

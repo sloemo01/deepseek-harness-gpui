@@ -1,0 +1,65 @@
+{
+  "generated_at": "2026-11-29T15:35:56.156221Z",
+  "candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "candidate_blobs": {
+    "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs": "9d02479c79e60ebc2e1cb8db5bd6a624f1470271",
+    "rust/crates/shell/bash-sandbox/src/units/u112b/mod.rs": "3013c19091f31813a1620cd5adbafcd7ce2a05bf",
+    "rust/crates/subprocess/subprocess/src/execution.rs": "0de1b81fc0d149f95475b6ee697b7fdb60690d6e",
+    "rust/crates/shell/shell-env/src/units/u114a/mod.rs": "ff064260f661047cf9bdf09afa6aa74b3c1cfef4"
+  },
+  "checks": {
+    "cwd": {
+      "oracle_injects_workingDirectory": true,
+      "oracle_awaits_ensure": true,
+      "oracle_ensure_projection_validation": true,
+      "candidate_mentions_workingDirectory": false,
+      "candidate_uses_immutable_header_cwd": true,
+      "candidate_has_no_ensure_call": true
+    },
+    "env": {
+      "oracle_profile_facts": true,
+      "oracle_node_fact": true,
+      "candidate_collector_can_write_profile": true,
+      "candidate_sets_profile_none": true,
+      "candidate_sets_node_executable_none": true
+    },
+    "spill": {
+      "oracle_types_have_spillPath": true,
+      "oracle_bash_local_requests_spill": true,
+      "oracle_renderer_uses_spillPath": true,
+      "candidate_outputread_has_spill_path": false,
+      "candidate_collected_output_has_spill": false,
+      "candidate_hardcodes_stdout_spill_none": true,
+      "candidate_hardcodes_stderr_spill_none": true,
+      "candidate_job_read_hardcodes_spill_none": true
+    },
+    "schema_text": {
+      "oracle_promote_literal": true,
+      "candidate_promote_literal": true,
+      "promote_exact": true,
+      "oracle_kill_literal": true,
+      "candidate_kill_literal": true,
+      "kill_exact": true,
+      "oracle_background_literal": true,
+      "candidate_background_literal": true,
+      "background_exact": true,
+      "oracle_exitcode_integer_null": true,
+      "candidate_exitcode_number_null": true,
+      "oracle_dynamic_jobs_registration": true,
+      "candidate_static_single_registration": true
+    },
+    "null_exit_text": {
+      "oracle_interpolates_exitCode": true,
+      "candidate_null_uses_unwrap_or_default": true,
+      "candidate_null_predicate": true
+    }
+  },
+  "defect_entailment": {
+    "BASH-CWD-PROJECTION": true,
+    "BASH-ENV-BUILTINS": true,
+    "BASH-SPILL-LOSS": true,
+    "BASH-TIMEOUT-SCHEMA-TEXT": true,
+    "BASH-NULL-EXIT-TEXT": true
+  }
+}

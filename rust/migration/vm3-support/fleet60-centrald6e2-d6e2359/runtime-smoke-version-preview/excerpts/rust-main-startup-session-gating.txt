@@ -1,0 +1,76 @@
+21570:         }
+21571:         if let Some(mut states) = backend_states {
+21572:             let backend = launch.backend();
+21573:             let handle = launch.runtime_handle();
+21574:             let runtime = runtime.clone();
+21575:             let (created_tx, mut created_rx) = tokio::sync::mpsc::unbounded_channel();
+21576:             // Capacity-one coalescing channel: the select arm only triggers
+21577:             // one `cx.notify()` per receipt, so a queued notification makes
+21578:             // further sends redundant and the queue stays count-bounded.
+21579:             let (workspace_changed_tx, mut workspace_changed_rx) =
+21580:                 tokio::sync::mpsc::channel::<()>(1);
+21581:             cx.spawn(async move |cx| {
+21582:                 let mut connecting = false;
+21583:                 loop {
+21584:                     tokio::select! {
+21585:                         state = states.recv() => {
+21586:                             let Some(state) = state else { break };
+21587:                             let ui_state = state.clone();
+21588:                             let _ = runtime.update(cx, |runtime, cx| {
+21589:                                 runtime.backend_revision = runtime.backend_revision.saturating_add(1);
+21590:                                 if let launch::BackendState::Error { message } = &ui_state {
+21591:                                     runtime.error = Some(message.clone());
+21592:                                 }
+21593:                                 runtime.backend_state = Some(ui_state);
+21594:                                 cx.notify();
+21595:                             });
+21596:                             eprintln!("dsh-gpui: backend {state:?}");
+21597:                             if state == launch::BackendState::Ready && !connecting {
+21598:                                 connecting = true;
+21599:                                 let Some(backend) = backend.clone() else { continue };
+21600:                                 let tx = created_tx.clone();
+21601:                                 let workspace_changed_tx = workspace_changed_tx.clone();
+21602:                                 handle.spawn(async move {
+21603:                                     let result = async {
+21604:                                         let (_, host) = backend.host().ok_or("backend host unavailable")?;
+21605:                                         let process = host.process().ok_or("backend process unavailable")?;
+21606:                                         let ready = process.ready().await.map_err(|e| e.to_string())?;
+21607:                                         let client = remote::HostUnaryClient::new(
+21608:                                             ready.url,
+21609:                                             ready.authentication_cookie,
+21610:                                         );
+21611:                                         let workspace_remote =
+21612:                                             remote::NativeWorkspaceRemote::new(client.clone());
+21613:                                         let workspaces = Arc::new(
+21614:                                             workspace_api::ClientWorkspaceModel::new(Arc::new(workspace_remote)),
+21615:                                         );
+21616:                                         let workspace_notify = workspace_changed_tx.clone();
+21617:                                         let workspace_subscription = workspaces.subscribe_owned(Arc::new(move || {
+21618:                                             let _ = workspace_notify.try_send(());
+21619:                                         }));
+21620:                                         let follow = remote::NativeWorkspaceFollowControl::start(
+21621:                                             client.clone(),
+21622:                                             workspaces.clone(),
+21623:                                         );
+21624:                                         let terminal_remote = Arc::new(remote::NativeTerminalRemote::new(client.clone()));
+21625:                                         let terminal_storage = terminal::FileKeyValueStorage::new(
+21626:                                             launch::instance_directory().join("terminal-client.json"),
+21627:                                         );
+21628:                                         let terminals = ClientTerminals::start(terminal_remote, terminal_storage);
+21629:                                         let remotes = remote::native_session_remotes(client.base_url(), client.cookie());
+21630:                                         let sessions = ClientSessions::new(remotes);
+21631:                                         let session_control = remote::NativeSessionControl::start(
+21632:                                             client.clone(),
+21633:                                             sessions.clone(),
+21634:                                         );
+21635:                                         for _ in 0..16 {
+21636:                                             let workspace_ready = matches!(
+21637:                                                 workspaces.snapshot().phase,
+21638:                                                 WorkspaceListPhase::Ready
+21639:                                             );
+21640:                                             let sessions_ready = matches!(
+21641:                                                 sessions.list_snapshot().phase,
+21642:                                                 api::SessionListPhase::Ready
+21643:                                             );
+21644:                                             if workspace_ready && sessions_ready {
+21645:                                                 break;

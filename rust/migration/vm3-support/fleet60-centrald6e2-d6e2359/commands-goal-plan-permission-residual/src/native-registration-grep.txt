@@ -1,0 +1,39 @@
+$ git grep -n "permissionPresets/set" C -- rust/apps rust/crates
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/apps/dsh-gpui/src/main.rs:3740:        "permissionPresets/set" => named(method, args, &["request"]),
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/experimental/liveshare/src/units/u049d/endpoint_classification.rs:217:        "permissionPresets/set" => ViewerEndpointClass::OwnerOnly,
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/experimental/liveshare/src/units/u049d/endpoint_classification.rs:586:    ("permissionPresets/set", ViewerEndpointClass::OwnerOnly),
+
+$ git grep -n "GoalService::new" C -- rust/apps rust/crates/boot rust/crates/bundle
+
+$ git grep -n "PlanModeController::new" C -- rust/apps rust/crates/boot rust/crates/bundle
+
+$ git grep -n "command-goal\|plan-mode\|@deepseek-ai/dsh-goal" C -- rust/crates/boot rust/crates/bundle
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/boot/app-boot/src/units/u093a/inventory.rs:347:        name: "@deepseek-ai/dsh-command-goal",
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/boot/app-boot/src/units/u093a/inventory.rs:411:        name: "@deepseek-ai/dsh-goal",
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/boot/app-boot/src/units/u093a/inventory.rs:415:        name: "@deepseek-ai/dsh-goal-round-driver",
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/boot/app-boot/src/units/u093a/inventory.rs:479:        name: "@deepseek-ai/dsh-plan-mode",
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/bundle/base/oracle/cordis.patch.yml:339:      name: '@deepseek-ai/dsh-goal'
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/bundle/base/oracle/cordis.patch.yml:342:      name: '@deepseek-ai/dsh-goal-round-driver'
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/bundle/base/oracle/cordis.patch.yml:344:    - id: command-goal
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/bundle/base/oracle/cordis.patch.yml:345:      name: '@deepseek-ai/dsh-command-goal'
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/bundle/base/oracle/cordis.patch.yml:347:    - id: plan-mode
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/bundle/base/oracle/cordis.patch.yml:348:      name: '@deepseek-ai/dsh-plan-mode'
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/bundle/base/oracle/cordis.patch.yml:355:              The tool catalog stays the same across modes for request-cache stability. These plan-mode rules override any later tool description or guidance that suggests using mutation tools; those tools remain listed to keep the tool catalog unchanged. Do not use todo_write to track this planning phase: it tracks implementation after an approved plan, while the plan itself belongs in exit_plan_mode.
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/bundle/base/oracle/cordis.patch.yml:537:    # The deployment persona is a deployment choice; plan-mode and tool plugins own
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/bundle/web-app/oracle/cordis.patch.yml:597:- id: command-goal
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/bundle/web-app/oracle/cordis.patch.yml:603:- id: plan-mode
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/bundle/web-app/oracle/presets/cordis.patch.yml:43:          - id: command-goal
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/bundle/web-app/oracle/presets/cordis.patch.yml:44:            name: '@deepseek-ai/dsh-command-goal'
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/bundle/web-app/oracle/presets/cordis.patch.yml:53:              - id: plan-mode
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/bundle/web-app/oracle/presets/cordis.patch.yml:54:                name: '@deepseek-ai/dsh-plan-mode'
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/bundle/web-app/oracle/presets/cordis.patch.yml:61:                    The tool catalog stays the same across modes for request-cache stability. These plan-mode rules override any later tool description or guidance that suggests using mutation tools; those tools remain listed to keep the tool catalog unchanged. Do not use todo_write to track this planning phase: it tracks implementation after an approved plan, while the plan itself belongs in exit_plan_mode.
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/bundle/web-app/oracle/presets/ptc.patch.yml:47:          - id: command-goal
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/bundle/web-app/oracle/presets/ptc.patch.yml:48:            name: '@deepseek-ai/dsh-command-goal'
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/bundle/web-app/oracle/presets/ptc.patch.yml:57:              - id: plan-mode
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/bundle/web-app/oracle/presets/ptc.patch.yml:58:                name: '@deepseek-ai/dsh-plan-mode'
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/bundle/web-app/oracle/presets/ptc.patch.yml:65:                    The tool catalog stays the same across modes for request-cache stability. These plan-mode rules override any later tool description or guidance that suggests using mutation tools; those tools remain listed to keep the tool catalog unchanged. Do not use todo_write to track this planning phase: it tracks implementation after an approved plan, while the plan itself belongs in exit_plan_mode.
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/bundle/web-app/oracle/presets/standard.patch.yml:46:          - id: command-goal
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/bundle/web-app/oracle/presets/standard.patch.yml:47:            name: '@deepseek-ai/dsh-command-goal'
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/bundle/web-app/oracle/presets/standard.patch.yml:56:              - id: plan-mode
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/bundle/web-app/oracle/presets/standard.patch.yml:57:                name: '@deepseek-ai/dsh-plan-mode'
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/bundle/web-app/oracle/presets/standard.patch.yml:64:                    The tool catalog stays the same across modes for request-cache stability. These plan-mode rules override any later tool description or guidance that suggests using mutation tools; those tools remain listed to keep the tool catalog unchanged. Do not use todo_write to track this planning phase: it tracks implementation after an approved plan, while the plan itself belongs in exit_plan_mode.

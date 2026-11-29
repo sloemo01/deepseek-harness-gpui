@@ -1,0 +1,4 @@
+- id: agent-default-model
+  config:
+    provider: nvidia-nim
+    model: moonshotai/kimi-k3.1-pro

@@ -1,0 +1,5 @@
+{
+  "diff_attachment_term_changed_lines": [],
+  "count": 0,
+  "diff_stat": "rust/apps/dsh-gpui/src/main.rs | 201 +++++++++++++++++++++++++++++++++++------\n 1 file changed, 172 insertions(+), 29 deletions(-)"
+}

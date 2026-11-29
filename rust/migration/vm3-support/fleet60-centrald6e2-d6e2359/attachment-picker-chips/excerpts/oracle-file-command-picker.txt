@@ -1,0 +1,10 @@
+packages/client/ui-conversation/src/client/apply.ts:302-310 @ oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+   302	  ctx.inject(['commandUi'], (scope) => {
+   303	    const commands = scope.get('commandUi') as FileCommandRegistry
+   304	    scope.effect(() => commands.register({
+   305	      name: 'file',
+   306	      label: () => t('input.file'),
+   307	      icon: IconPaperclipOutlineRegular,
+   308	      available: session => inputHub.canPickFiles(session.sessionId),
+   309	      ui: { kind: 'action', run: (session) => { inputHub.pickFiles(session.sessionId) } },
+   310	    }), 'ui-conversation: File action')

@@ -1,0 +1,62 @@
+{
+  "lane": "workspace-rows-icons-visual",
+  "status": "fail",
+  "summary": "FAIL: exact-source mechanical comparison at d6e23593 shows 4 passes and 13 workspace/session row defects. All 10 fleet58 row defects remain residual (row-renderer blobs are byte-identical, and predicates were rerun against exact d6e23593 source): wrong collapsed-folder active rule, 16px ellipsis glyphs, wrong chevron size/angle/motion, tree indentation/section spacing, missing 3px paint inset, absent row slots, unrecoverable display:none hover action strips, blank workspace hover leading cell/actions, wrong search-row geometry, and missing drag-marker chevrons. Fleet60 adds three newly catalogued residual visual defects: integrator drops pending/completion status fields, session titles lack ellipsis/hover marquee, and running activity uses a 10px rotating glyph rather than the oracle 14px track+breathing-arc spinner. Runtime visual confirmation was blocked by fleet-wide /tmp/dsh60-runtime-lock contention for the full 600s window; fresh manifest binaries were hash-verified and no stale binary/lock theft occurred.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/workspace-rows-icons-visual",
+  "defect_count": 13,
+  "central_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "binary_built_at": "2026-11-29T15:20:18.665153+00:00",
+  "launch_timestamp": "",
+  "first_screenshot_at": "",
+  "last_screenshot_at": "",
+  "runtime": {
+    "status": "blocked-lock",
+    "results_file": "logs/runtime-results.json",
+    "lock_observations": "logs/runtime-actions.jsonl",
+    "binary_sha256_verified": true,
+    "note": "600s lock acquisition timeout; no GUI process launched; temp state clean"
+  },
+  "source_exactness": {
+    "exact_candidate_source_used": true,
+    "mutable_parent_checkout_used_for_candidate_predicates": false,
+    "diff_evidence": "source-freshness.txt",
+    "integration_delta": "integration-delta-stat.txt",
+    "binary_verification": "binary-verification.json"
+  },
+  "counts": {
+    "pass": 4,
+    "fail": 13
+  },
+  "classification_counts": {
+    "fixed": 0,
+    "stale": 0,
+    "new": 0,
+    "residual": 13,
+    "unchanged-pass": 4
+  },
+  "defects": [
+    "folder-active-color-rule",
+    "workspace-action-glyph-geometry",
+    "expanded-chevron-size-rotation-motion",
+    "tree-indentation-first-section-spacing",
+    "session-row-base-paint-padding-geometry",
+    "oracle-row-slot-composition",
+    "session-hover-action-strip-display",
+    "workspace-hover-folder-chevron-action-reveal",
+    "search-result-row-geometry",
+    "drag-insert-marker-chevrons",
+    "session-status-projection-incomplete",
+    "session-title-overflow-marquee",
+    "running-activity-spinner-icon-motion"
+  ],
+  "pass_fail_matrix_file": "pass-fail-matrix.json",
+  "defect_details_file": "defects.json",
+  "generated_at": "2026-11-29T15:38:41.711375+00:00",
+  "newly_catalogued_preexisting_defects": [
+    "running-activity-spinner-icon-motion",
+    "session-status-projection-incomplete",
+    "session-title-overflow-marquee"
+  ]
+}

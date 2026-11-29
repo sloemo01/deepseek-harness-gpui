@@ -1,0 +1,181 @@
+{
+  "generated_utc": "2026-11-29T15:37:27.021438Z",
+  "files": {
+    "defects.json": {
+      "sha256": "d18033b3eeda2d58f6e926c8e6bf7354f69b5b35675a5c2e416a06cd00692ab7",
+      "bytes": 27395
+    },
+    "result.json": {
+      "sha256": "5ea3cbc8dd3c6911ec3015f629000894890811146a4019bec9f629b08c3dc77f",
+      "bytes": 2179
+    },
+    "function-fingerprints.json": {
+      "sha256": "abc5b0e5517cf44c096eef62e12e19d1f25b02d733c868f2fded3675f5ea72a7",
+      "bytes": 3252
+    },
+    "run.log": {
+      "sha256": "4e6203180572c212306e62e6c32586e4aca2b5fa01247749b842baba97e39e0d",
+      "bytes": 198
+    },
+    "docs-only-crosscheck.txt": {
+      "sha256": "86bfbf2147aa6752640b9aacbb0c69ba7e155f7da8b58b155a533f41e44386c9",
+      "bytes": 544
+    },
+    "oracle-verification.json": {
+      "sha256": "5b1e25b9b2c389de01cad4c273cc6d958734ba0537203d5f6bb7030df9d9d225",
+      "bytes": 1955
+    },
+    "evidence.md": {
+      "sha256": "38911157da771c674e448dd017903701ef64b64bc0bf0a67059543769878cff6",
+      "bytes": 7239
+    },
+    "main-rs-fleet58-to-candidate.diff": {
+      "sha256": "78ecb9d75432b2eb67a0abbd55a38550a0c144dada69af6f7b6dee1748c5f836",
+      "bytes": 13498
+    },
+    "binary-verification.json": {
+      "sha256": "66a843cbdca7d68abe08abc52ad87a4e92b00477ddc66d3738da0d7ffd169e0d",
+      "bytes": 2204
+    },
+    "build-manifest-copy.json": {
+      "sha256": "dfe91eb2e0c95d85c486f755323ed9a7861dae197aebd85637d3eec1e6912416",
+      "bytes": 963
+    },
+    "pass-fail-matrix.json": {
+      "sha256": "164238e6acd825d0bf7e2d36c9ed09855e70fbe180c8f8685e81243f217aa0c2",
+      "bytes": 4257
+    },
+    "commands.txt": {
+      "sha256": "210d252d22dcf9f13c152300bbdbb1dd12b270ccd8dee5106ced9f6a5e59449c",
+      "bytes": 3612
+    },
+    "runtime-lock-polls.json": {
+      "sha256": "fca0bc15f2ecc17c58fa7435d3aa56e8c9b23beccef1c2d671d11c852163688c",
+      "bytes": 1398
+    },
+    "static-comparison.json": {
+      "sha256": "1a28c777892153542fecb60fb258b7591f2b5c1078b9b1eea30c5c6d0dfb4471",
+      "bytes": 1556
+    },
+    "candidate-line-scan.txt": {
+      "sha256": "78b18b0cffd510b7852b2f3a1423aabb262bc69939d979fb15a238875b4821c4",
+      "bytes": 3378
+    },
+    "excerpts/candidate-hero-drop.txt": {
+      "sha256": "e1e0f27477b162505d9e9bf56c361c554d6d931678bb7a1affa9276cf500ada9",
+      "bytes": 2383
+    },
+    "excerpts/candidate-docked-drop.txt": {
+      "sha256": "d639d11c14a9b7ec518e2b875f29c3cad94bb7b075ccdfdbea66f7ab5db896f4",
+      "bytes": 2267
+    },
+    "excerpts/candidate-command-menu-presentation.txt": {
+      "sha256": "fb5ba0a464a903f3e20a339c97872addb2c7f349145c74153c78e8867db658c9",
+      "bytes": 7396
+    },
+    "excerpts/oracle-composer-attachments-ui.txt": {
+      "sha256": "c4f0a2a489386120f2149feb4324dca5e7bb53baa36e4217c4fcfbf8d728d057",
+      "bytes": 4679
+    },
+    "excerpts/oracle-inputbar-intake-gates.txt": {
+      "sha256": "9553b357ac0de884ac6d5a7cd84a339369555ad8f3d58d5c18e37437b0f4dfff",
+      "bytes": 2854
+    },
+    "excerpts/candidate-attachment-intake-upload-removal.txt": {
+      "sha256": "10852387a82c47c27645c0a4913f5a901f69ba4974f9fa3b4c2490c2ea75eff9",
+      "bytes": 14128
+    },
+    "excerpts/oracle-release-abort.txt": {
+      "sha256": "b73e9402b6b0f3e6be3076ff2e25ebbc6191310551895041c05a469b5e351373",
+      "bytes": 1208
+    },
+    "excerpts/candidate-file-upload-client.txt": {
+      "sha256": "c21c24db5a4ff7fc77f16a74e52ff6c10e522656356ac44e89fdf5ab419c63d3",
+      "bytes": 3363
+    },
+    "excerpts/candidate-intake-rejection.txt": {
+      "sha256": "68e4b7c9a5cb17264e928ce5136a019e30a93c57c189b8fc21bc3961986bc87f",
+      "bytes": 2083
+    },
+    "excerpts/candidate-submission-begin.txt": {
+      "sha256": "fb2d6ec7df1e13067f1edea4ebcb8f4ad32b46a7d97d1367bda0dd6e0afc297c",
+      "bytes": 3589
+    },
+    "excerpts/oracle-inputbar-slot-fileinput.txt": {
+      "sha256": "9117ed7739d62ca01f9e596f1bf9919f2438f57c24a85e5927bf3b82cdb04315",
+      "bytes": 3099
+    },
+    "excerpts/oracle-filepicker-binding.txt": {
+      "sha256": "ed22d1c4316c6dc8f1c3968705526c8bf210c813f1c7253d393c745d00644f01",
+      "bytes": 948
+    },
+    "excerpts/oracle-upload-queue.txt": {
+      "sha256": "ae39ed225006a8074995bc6ddd97dbc24cdc1d0f6eb52ad58908e423583aea1c",
+      "bytes": 4342
+    },
+    "excerpts/candidate-preview-open-focus.txt": {
+      "sha256": "30570377ae7985b137698164762fc5f9838446bbcee2f683efc7e1c9ff488a5f",
+      "bytes": 2354
+    },
+    "excerpts/oracle-picker-facade.txt": {
+      "sha256": "cd0278b998bbf651b585cb67fe297600f5bd5f86531afee0dc41c9c1b60eafe8",
+      "bytes": 1232
+    },
+    "excerpts/oracle-composer-attachments-css.txt": {
+      "sha256": "b65b4da0ee3574a6025da00fb5e1281fa62d9fdaa7e5a11f3a1e6970327916ed",
+      "bytes": 3287
+    },
+    "excerpts/candidate-inputbar-access-facts.txt": {
+      "sha256": "9b23f3e9143834ac7580720ce3d3fa3c228e76a4a453504ad89eeaa74c12a68f",
+      "bytes": 2346
+    },
+    "excerpts/candidate-preview-lightbox.txt": {
+      "sha256": "b7912bcb18f94009d1e623d0510941ab12afbe9ed5ca86549e8ede41a0ec4359",
+      "bytes": 4551
+    },
+    "excerpts/oracle-send-session-paint-retire.txt": {
+      "sha256": "4797086854dd97c475ce40c54577fba2f460a58b5c7eb968652176488cd337e7",
+      "bytes": 4801
+    },
+    "excerpts/candidate-inputbar-can-accept.txt": {
+      "sha256": "2640b829b614de21881e72e88084383c671da8caa34dea581fbc3505af4901b7",
+      "bytes": 1322
+    },
+    "excerpts/oracle-addfiles-pathrefs.txt": {
+      "sha256": "fa8f61bd3b3752a7a1b1778eceaa5c805a50559ab7e3f99f7aed8c9a8f332842",
+      "bytes": 3180
+    },
+    "excerpts/oracle-inputbar-access-uploads.txt": {
+      "sha256": "1e0d100d532033bf1c427f0738e93a60c83c27d6fdf55eac21acac3b4898f208",
+      "bytes": 3687
+    },
+    "excerpts/candidate-upload-types-transport.txt": {
+      "sha256": "72f082934af6c8bdaefda1a762795ec2ff94cadf36aa39ca51aea73616a7e7d1",
+      "bytes": 5500
+    },
+    "excerpts/candidate-chip-retry-remove.txt": {
+      "sha256": "537ac5ad4a482fb146c83703f56b62c8cec36ba8af8f46f5f926e6ba62e6c4e3",
+      "bytes": 4524
+    },
+    "excerpts/candidate-command-pick.txt": {
+      "sha256": "6ff0d25df930e3f5ebff5664fb8328c823aa14fab57a7773675890d31572706b",
+      "bytes": 1775
+    },
+    "excerpts/oracle-image-lightbox.txt": {
+      "sha256": "35e39b04a07a7c33aca7aeaaf63e51ff9f8d207242c617db8b8104b2a4a16e5e",
+      "bytes": 3453
+    },
+    "excerpts/candidate-chip-state-derivation.txt": {
+      "sha256": "8295c96d22dabfd184322a4fea57c26d6468062a0982ba605c972ec7e1f14725",
+      "bytes": 3766
+    },
+    "excerpts/candidate-submit-admission.txt": {
+      "sha256": "489b3cb9f53632a06d8ff67b5fe41f95404cd4d1ddabd00bf1f3b3665dcfbd6d",
+      "bytes": 7572
+    },
+    "excerpts/oracle-file-command-picker.txt": {
+      "sha256": "8e2a72a1142b2a4459fb53fc7537b16feb9ac19c9fa8297f54679bf27152cc7c",
+      "bytes": 622
+    }
+  }
+}

@@ -1,0 +1,45 @@
+# Exact command/probe record (representative reproducible commands; all read-only against product source)
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/commands-goal-plan-permission-residual/{logs,src,screenshots}
+cat /Users/devin/dsh-fleet60-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet60-runtime/dsh /Users/devin/dsh-fleet60-runtime/dsh-gpui
+stat -f '%N size=%z mtime=%Sm' /Users/devin/dsh-fleet60-runtime/dsh /Users/devin/dsh-fleet60-runtime/dsh-gpui
+git -C /Users/devin/dsh-central-baea rev-parse HEAD
+git -C /Users/devin/repos/deepseek-harness-gpui log --oneline -8 d6e23593aa48c69ef4e823a842eaddb61d2ad200
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+git -C /Users/devin/repos/deepseek-harness-gpui diff --name-status 725e33f29b3c3e336fa9aade145c7de68d95701b d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- <lane-relevant paths>
+python3 compare_oracle_ts.py
+python3 mechanical_compare.py
+python3 extract_excerpts.py
+node -e 'const s="\ufeff"; console.log(JSON.stringify({feffTrimLength:s.trim().length,editRegex:/^edit(?=\s)/iu.test("edit\ufeffx"),permissionEmpty:s.trim()===""}))'
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n 'permissionPresets/set' d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- rust/apps rust/crates
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n 'GoalService::new' d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- rust/apps rust/crates/boot rust/crates/bundle
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n 'PlanModeController::new' d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- rust/apps rust/crates/boot rust/crates/bundle
+nohup python3 run_when_lock_free.py > logs/runner.nohup.log 2>&1 &
+
+# Runtime probe performed only after mkdir acquisition of /tmp/dsh60-runtime-lock:
+python3 validate_runtime.py
+# validates manifest commit/hash and runtime worktree head, then posix-spawns:
+/Users/devin/dsh-fleet60-runtime/dsh desktop-host /Users/devin/dsh-central-baea <lane-temp-project>
+# unary probes in order:
+session/create {request:{cwd:<lane-temp-workspace>}}
+permissionPresets/catalog {}
+session/projections {request:{sessionId:<created>}}
+commands/list {agentId:<created>}
+commands/list {agentId:session-00000000-0000-0000-0000-000000000000}
+permissionPresets/set {request:{sessionId:<created>,preset:workspace-write}}
+commands/execute /permission
+commands/execute /permission \ufeff
+commands/execute /permission read-only
+commands/execute /permission workspace-write
+commands/execute /goal fleet60 runtime objective
+commands/execute /plan
+commands/execute /plan off
+session/projections {request:{sessionId:<created>}}
+commands/list {agentId:<created>}
+session/events {request:{address:{sessionId:<created>},maxMessages:300}}
+# control channel then received {"type":"shutdown"}; host rc=0; lock released by owner only.
+
+# Cleanup verification:
+ls -d /tmp/dsh60-gpp-runtime-*   # no such files
+pgrep -fl 'dsh60-gpp-runtime|validate_runtime.py.*commands-goal-plan-permission'   # no lane process

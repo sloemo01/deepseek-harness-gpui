@@ -1,0 +1,61 @@
+{
+  "generated_at": "2026-11-29T15:35:16.690627Z",
+  "candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "symbols": {
+    "ToggleAt": {
+      "stats_pills_lines": [],
+      "context_meter_lines": [],
+      "controls_lines": [],
+      "main_lines": []
+    },
+    "CloseOutside": {
+      "stats_pills_lines": [],
+      "context_meter_lines": [],
+      "controls_lines": [],
+      "main_lines": []
+    },
+    "suppressed_toggle": {
+      "stats_pills_lines": [],
+      "context_meter_lines": [],
+      "controls_lines": [],
+      "main_lines": []
+    },
+    "click_mouse_down_position": {
+      "stats_pills_lines": [],
+      "context_meter_lines": [],
+      "controls_lines": [],
+      "main_lines": []
+    },
+    "begin_pointer_sequence": {
+      "stats_pills_lines": [],
+      "context_meter_lines": [],
+      "controls_lines": [],
+      "main_lines": []
+    }
+  },
+  "close_stats_popover_on_escape_lines": [
+    7697
+  ],
+  "escape_key_down_lines": [
+    9623,
+    20950
+  ],
+  "derive_stats_from_browser_rows_main_lines": [
+    19091
+  ],
+  "usage_open_turns_lines": [
+    4650,
+    6285,
+    10841,
+    12018,
+    20211,
+    20371,
+    20372,
+    20374,
+    20376,
+    20378,
+    20401,
+    20813
+  ],
+  "conclusion": "No same-position suppression reducer exists; close_stats_popover_on_escape has only its definition line and no call site."
+}

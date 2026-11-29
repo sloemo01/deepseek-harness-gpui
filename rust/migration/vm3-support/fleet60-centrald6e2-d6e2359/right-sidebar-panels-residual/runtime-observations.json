@@ -1,0 +1,154 @@
+{
+  "generated_at": "2026-11-29T15:33:31Z",
+  "geometry_pixel_analysis": {
+    "expected_width_css_px": 576,
+    "observed_width_css_px": 576,
+    "right_crop": "screenshots/01a-start-guide-right576.png and other *-right576.png crops are exactly [864,190,1440,1010]",
+    "right_panel_left_border_blue_x": [
+      863,
+      864
+    ],
+    "right_panel_right_window_x": 1440,
+    "static_formula": "main.rs:20869-20874 uses max(RIGHTBAR_MIN, round(viewport * RIGHTBAR_DEFAULT_RATIO)); ui-core layout constants match oracle 300/0.7/0.45 and compute_columns clamp/solver",
+    "window": {
+      "height": 820,
+      "width": 1280,
+      "x": 160,
+      "y": 190
+    }
+  },
+  "observations": {
+    "browser_initial": "04-browser-open-initial.png shows a Browser tab, browser toolbar, HTTP(S) placeholder, and start copy; workspace-scoped native construction did not prevent first use in this seeded workspace.",
+    "browser_loaded": "04b-browser-example-after-5s.png shows tab/address example.com / https://example.com/ and real Example Domain web content inside the native right sidebar. This revalidates the real WKWebView carrier at d6e23593.",
+    "cmd_t": "08-cmd-t-effect.png shows Browser plus two zsh tabs after Cmd-T; the new active zsh view is blank. Quick 13-quick-cmd-t-after-5s.png also shows two zsh tabs and a blank active viewport five seconds after Cmd-T. Cmd-T therefore still does not open Browser.",
+    "more_menu": "02-more-tools-menu.png and independent unobstructed 11-quick-more-tools-menu.png show only Browse other plugins and Create your plugin. There are no Browser/terminal/custom tool entries and no pin rows.",
+    "shell_echo": "07-shell-prompt-echo.png shows output RSP58_SHELL_OK and a zsh prompt after typing, but not the typed echo RSP58_SHELL_OK command line or the pre-existing initial prompt history. The inherited probe label says RSP58 even though this is the fleet60 candidate run.",
+    "shell_menu": "03-shell-menu.png shows zsh checked first and bash second. That matches the oracle/default-shell-first contract on this macOS host whose login shell is zsh, and is a fleet58 ordering change fixed at this candidate.",
+    "start_guide": "01-start-guide.png and independent quick 10-quick-start-guide.png show four vertically adjacent cards: Workspace files, New terminal, Browser, More tools. Browser is directly visible. The New-terminal card also exposes a shell chevron.",
+    "terminal_primary_blank": "05-terminal-shortcut.png at 1.5 seconds and 06-terminal-after-owner-wait.png five seconds later are blank below the zsh tab: no loading/creating/connecting status and no prompt. Pixel metrics record zero dark pixels in the measured viewport for both.",
+    "terminal_quick_blank": "12-quick-first-terminal.png correctly shows a transient Connecting... status and cursor 1.5 seconds after Ctrl-backquote. However 13-quick-cmd-t-after-5s.png remains completely blank five seconds after Cmd-T created a second zsh tab. Thus the oracle startup status path partially appears, but the shortcut-created terminal blank/baseline defect remains residual."
+  },
+  "viewport_pixel_analysis": [
+    {
+      "colored_px": 0,
+      "dark_px": 1150,
+      "dark_ratio": 0.00269953,
+      "file": "screenshots/04-browser-open-initial.png",
+      "nonwhite_px": 3566,
+      "nonwhite_ratio": 0.00837089,
+      "region": [
+        870,
+        250,
+        1438,
+        1000
+      ],
+      "total_px": 426000
+    },
+    {
+      "colored_px": 119,
+      "dark_px": 23323,
+      "dark_ratio": 0.05474883,
+      "file": "screenshots/04b-browser-example-after-5s.png",
+      "nonwhite_px": 413206,
+      "nonwhite_ratio": 0.96996714,
+      "region": [
+        870,
+        250,
+        1438,
+        1000
+      ],
+      "total_px": 426000
+    },
+    {
+      "colored_px": 0,
+      "dark_px": 0,
+      "dark_ratio": 0.0,
+      "file": "screenshots/05-terminal-shortcut.png",
+      "nonwhite_px": 3698,
+      "nonwhite_ratio": 0.00868075,
+      "region": [
+        870,
+        250,
+        1438,
+        1000
+      ],
+      "total_px": 426000
+    },
+    {
+      "colored_px": 0,
+      "dark_px": 0,
+      "dark_ratio": 0.0,
+      "file": "screenshots/06-terminal-after-owner-wait.png",
+      "nonwhite_px": 3698,
+      "nonwhite_ratio": 0.00868075,
+      "region": [
+        870,
+        250,
+        1438,
+        1000
+      ],
+      "total_px": 426000
+    },
+    {
+      "colored_px": 0,
+      "dark_px": 1290,
+      "dark_ratio": 0.00302817,
+      "file": "screenshots/07-shell-prompt-echo.png",
+      "nonwhite_px": 5580,
+      "nonwhite_ratio": 0.01309859,
+      "region": [
+        870,
+        250,
+        1438,
+        1000
+      ],
+      "total_px": 426000
+    },
+    {
+      "colored_px": 0,
+      "dark_px": 0,
+      "dark_ratio": 0.0,
+      "file": "screenshots/08-cmd-t-effect.png",
+      "nonwhite_px": 3698,
+      "nonwhite_ratio": 0.00868075,
+      "region": [
+        870,
+        250,
+        1438,
+        1000
+      ],
+      "total_px": 426000
+    },
+    {
+      "colored_px": 0,
+      "dark_px": 344,
+      "dark_ratio": 0.00080751,
+      "file": "screenshots/12-quick-first-terminal.png",
+      "nonwhite_px": 462,
+      "nonwhite_ratio": 0.00108451,
+      "region": [
+        870,
+        250,
+        1438,
+        1000
+      ],
+      "total_px": 426000
+    },
+    {
+      "colored_px": 0,
+      "dark_px": 0,
+      "dark_ratio": 0.0,
+      "file": "screenshots/13-quick-cmd-t-after-5s.png",
+      "nonwhite_px": 3698,
+      "nonwhite_ratio": 0.00868075,
+      "region": [
+        870,
+        250,
+        1438,
+        1000
+      ],
+      "total_px": 426000
+    }
+  ],
+  "visual_inspection_note": "Visual observations were made directly from the listed PNGs; pixel counts are machine-generated over region [870,250,1438,1000]."
+}

@@ -1,0 +1,461 @@
+910:             ParsedInstallSpec::Registry { spec, name, .. } => {
+911:                 if known.contains(&name) {
+912:                     return PluginSpecInspection::refused(
+913:                         PluginInspectProblem::AlreadyInstalled,
+914:                         format!("{name} is already installed"),
+915:                     );
+916:                 }
+917:                 let fields: Vec<String> = ["name", "version", "description", "dsh"]
+918:                     .iter()
+919:                     .map(|s| s.to_string())
+920:                     .collect();
+921:                 let mut attempts = Vec::new();
+922:                 for registry in plan.clone() {
+923:                     let answer = view_profile_package(
+924:                         &self.config.profile_dir,
+925:                         &spec,
+926:                         &PackageViewOptions {
+927:                             command: Some(self.config.pnpm_command.clone()),
+928:                             args: vec![],
+929:                             env: BTreeMap::new(),
+930:                             cancellation: None,
+931:                             timeout_ms: self.config.inspect_timeout_ms,
+932:                             registry: Some(registry.clone()),
+933:                             fields: fields.clone(),
+934:                         },
+935:                     )
+936:                     .await;
+937:                     let Ok(answer) = answer else { continue };
+938:                     if answer.exit_code == Some(0) {
+939:                         if let Ok(value) = serde_json::from_str::<Value>(&answer.stdout) {
+940:                             let value = match value {
+941:                                 Value::Array(mut rows) => rows.pop().unwrap_or(Value::Null),
+942:                                 value => value,
+943:                             };
+944:                             let facts = version_facts(
+945:                                 &value,
+946:                                 &name,
+947:                                 value.get("version").and_then(Value::as_str).unwrap_or(""),
+948:                             );
+949:                             if !facts.bundle {
+950:                                 return PluginSpecInspection::Refused {
+951:                                     problem: PluginInspectProblem::NotABundle,
+952:                                     reason: format!("{name} declares no dsh.bundle"),
+953:                                     registries: Some(plan),
+954:                                 };
+955:                             }
+956:                             let answer_name = value
+957:                                 .get("name")
+958:                                 .and_then(Value::as_str)
+959:                                 .unwrap_or(&name)
+960:                                 .to_owned();
+961:                             let answer_version = value
+962:                                 .get("version")
+963:                                 .and_then(Value::as_str)
+964:                                 .map(str::to_owned);
+965:                             let answer_description = value
+966:                                 .get("description")
+967:                                 .and_then(Value::as_str)
+968:                                 .map(str::to_owned);
+969:                             return PluginSpecInspection::Accepted {
+970:                                 kind: InstallSpecKind::Registry,
+971:                                 name: Some(answer_name),
+972:                                 version: answer_version,
+973:                                 description: answer_description,
+974:                                 bundle: Some(true),
+975:                                 registry,
+976:                                 host: None,
+977:                             };
+978:                         }
+979:                     }
+980:                     attempts.push(registry);
+981:                 }
+982:                 PluginSpecInspection::Refused {
+983:                     problem: PluginInspectProblem::NotFound,
+984:                     reason: format!("no registry names {spec}"),
+985:                     registries: Some(attempts),
+986:                 }
+987:             }
+988:         }
+989:     }
+990: 
+
+1494:     /// List newer versions of an installed registry bundle.
+1495:     pub async fn list_versions(
+1496:         &self,
+1497:         name: &str,
+1498:         options: Option<ListVersionsOptions>,
+1499:     ) -> PluginVersionList {
+1500:         let bundles = match self.list_bundles() {
+1501:             Ok(bundles) => bundles,
+1502:             Err(error) => {
+1503:                 return PluginVersionList::Refused {
+1504:                     problem: VersionListProblem::Unknown,
+1505:                     reason: error,
+1506:                     attempts: vec![],
+1507:                 };
+1508:             }
+1509:         };
+1510:         let Some(bundle) = bundles.into_iter().find(|bundle| bundle.name == name) else {
+1511:             return PluginVersionList::Refused {
+1512:                 problem: VersionListProblem::NotUpdatable,
+1513:                 reason: format!("{name} is not an installed updatable bundle"),
+1514:                 attempts: vec![],
+1515:             };
+1516:         };
+1517:         if bundle.update == Some(BundleUpdateKind::Git) {
+1518:             return PluginVersionList::Refused {
+1519:                 problem: VersionListProblem::NotUpdatable,
+1520:                 reason: format!("{name} is installed from Git, which lists no versions"),
+1521:                 attempts: vec![],
+1522:             };
+1523:         }
+1524:         let Some(installed) = bundle.version else {
+1525:             return PluginVersionList::Refused {
+1526:                 problem: VersionListProblem::NotUpdatable,
+1527:                 reason: format!("{name} is not installed"),
+1528:                 attempts: vec![],
+1529:             };
+1530:         };
+1531:         let configured = PluginRegistries {
+1532:             registry: self.config.registry.clone(),
+1533:             fallback_registries: self.config.fallback_registries.clone(),
+1534:             resolved: None,
+1535:         };
+1536:         let requested = options.and_then(|options| options.registry);
+1537:         let plan = registry_plan(requested.as_ref(), &configured)
+1538:             .unwrap_or_else(|_| vec![configured.registry.clone()]);
+1539:         let mut attempts = Vec::new();
+1540:         for registry in plan {
+1541:             let answer = view_profile_package(
+1542:                 &self.config.profile_dir,
+1543:                 name,
+1544:                 &PackageViewOptions {
+1545:                     command: Some(self.config.pnpm_command.clone()),
+1546:                     args: vec![],
+1547:                     env: BTreeMap::new(),
+1548:                     cancellation: None,
+1549:                     timeout_ms: self.config.inspect_timeout_ms,
+1550:                     registry: Some(registry.clone()),
+1551:                     fields: VERSION_LIST_FIELDS
+1552:                         .iter()
+1553:                         .map(|field| field.to_string())
+1554:                         .collect(),
+1555:                 },
+1556:             )
+1557:             .await;
+1558:             let Ok(answer) = answer else { continue };
+1559:             if answer.exit_code != Some(0) {
+1560:                 attempts.push(RegistryAttempt {
+1561:                     registry,
+1562:                     problem: Some(RegistryAttemptProblem::NotFound),
+1563:                     reason: Some(answer.stderr),
+1564:                 });
+1565:                 continue;
+1566:             }
+1567:             let Ok(value) = serde_json::from_str::<Value>(&answer.stdout) else {
+1568:                 return PluginVersionList::Refused {
+1569:                     problem: VersionListProblem::Unknown,
+1570:                     reason: "pnpm view answered no package".into(),
+1571:                     attempts,
+1572:                 };
+1573:             };
+1574:             let newer = match newer_versions(&value, &installed) {
+1575:                 Ok(newer) => newer,
+1576:                 Err(reason) => {
+1577:                     return PluginVersionList::Refused {
+1578:                         problem: VersionListProblem::Unknown,
+1579:                         reason,
+1580:                         attempts,
+1581:                     };
+1582:                 }
+1583:             };
+1584:             let total_newer = newer.len();
+1585:             let listed: Vec<_> = newer
+1586:                 .into_iter()
+1587:                 .take(self.config.version_list_limit)
+1588:                 .collect();
+1589:             let omitted = total_newer.saturating_sub(listed.len());
+1590:             let exemptions = read_profile_version_exemptions(&self.config.profile_dir);
+1591:             let mut versions = Vec::new();
+1592:             for published in &listed {
+1593:                 let spec = format!("{name}@{}", published.version);
+1594:                 let detail = view_profile_package(
+1595:                     &self.config.profile_dir,
+1596:                     &spec,
+1597:                     &PackageViewOptions {
+1598:                         command: Some(self.config.pnpm_command.clone()),
+1599:                         args: vec![],
+1600:                         env: BTreeMap::new(),
+1601:                         cancellation: None,
+1602:                         timeout_ms: self.config.inspect_timeout_ms,
+1603:                         registry: Some(registry.clone()),
+1604:                         fields: VERSION_FIELDS
+1605:                             .iter()
+1606:                             .map(|field| field.to_string())
+1607:                             .collect(),
+1608:                     },
+1609:                 )
+1610:                 .await;
+1611:                 let Ok(detail) = detail else { break };
+1612:                 let Ok(answer) = serde_json::from_str::<Value>(&detail.stdout) else {
+1613:                     break;
+1614:                 };
+1615:                 let facts = version_facts(&answer, name, &published.version);
+1616:                 let incompatible = evaluate_plugin_compatibility(
+1617:                     &facts.manifest,
+1618:                     &exemptions,
+1619:                     &self.config.runtime_version,
+1620:                 )
+1621:                 .ok()
+1622:                 .flatten()
+1623:                 .filter(|issue| !issue.exempted)
+1624:                 .map(|issue| IncompatiblePlugin {
+1625:                     name: issue.name,
+1626:                     version: issue.version,
+1627:                     runtime_version: issue.runtime_version,
+1628:                     requirements: issue.requirements,
+1629:                 });
+1630:                 versions.push(PluginVersion {
+1631:                     version: published.version.clone(),
+1632:                     published_at: published.published_at.clone(),
+1633:                     tags: published.tags.clone(),
+1634:                     prerelease: published.prerelease,
+1635:                     deprecated: facts.deprecated,
+1636:                     bundle: facts.bundle,
+1637:                     incompatible,
+1638:                 });
+1639:             }
+1640:             return PluginVersionList::Listed {
+1641:                 installed,
+1642:                 registry,
+1643:                 attempts,
+1644:                 versions,
+1645:                 omitted,
+1646:             };
+1647:         }
+1648:         PluginVersionList::Refused {
+1649:             problem: VersionListProblem::Network,
+1650:             reason: format!("no registry could list {name}"),
+1651:             attempts,
+1652:         }
+1653:     }
+
+1654:     /// Replace an installed bundle with a newer version. Registry targets are
+1655:     /// checked before installation; Git targets must pin the same repository
+1656:     /// directory as the installed copy. HMR-capable hosts remove first so the
+1657:     /// old plugins stop, then restore the previous copy on failure.
+1658:     pub async fn update_bundle(
+1659:         &self,
+1660:         name: &str,
+1661:         version: &str,
+1662:         options: Option<UpdateBundleOptions>,
+1663:     ) -> PluginUpdateResult {
+1664:         let failed = |step: PluginUpdateResultStep, error: ManagementError, from: String| {
+1665:             let mut result = ChangeResult::initial(ChangeStage::Install, name, self.config.hmr);
+1666:             result.application = ChangeApplication::Failed;
+1667:             result.restart_reason = None;
+1668:             result.error = Some(error);
+1669:             PluginUpdateResult {
+1670:                 from,
+1671:                 to: version.to_owned(),
+1672:                 step,
+1673:                 result,
+1674:                 restore: None,
+1675:             }
+1676:         };
+1677:         let bundles = match self.list_bundles() {
+1678:             Ok(bundles) => bundles,
+1679:             Err(error) => {
+1680:                 return failed(
+1681:                     PluginUpdateResultStep::Check,
+1682:                     ManagementError::operation(error),
+1683:                     String::new(),
+1684:                 );
+1685:             }
+1686:         };
+1687:         let Some(bundle) = bundles.into_iter().find(|bundle| bundle.name == name) else {
+1688:             return failed(
+1689:                 PluginUpdateResultStep::Check,
+1690:                 ManagementError::new(ManagementErrorCode::InvalidSpec),
+1691:                 String::new(),
+1692:             );
+1693:         };
+1694:         let from = bundle.version.clone().unwrap_or_default();
+1695:         let valid = semver::Version::parse(version).ok();
+1696:         let installed = semver::Version::parse(&from).ok();
+1697:         if valid.is_none() || installed.is_none() || valid.as_ref() <= installed.as_ref() {
+1698:             return failed(
+1699:                 PluginUpdateResultStep::Check,
+1700:                 ManagementError {
+1701:                     code: ManagementErrorCode::InvalidSpec,
+1702:                     diagnostic: Some(format!(
+1703:                         "{version} is not a version newer than the installed {from}"
+1704:                     )),
+1705:                     incompatible: None,
+1706:                 },
+1707:                 from,
+1708:             );
+1709:         }
+1710:         let options = options.unwrap_or_default();
+1711:         let (spec, save_exact) = if bundle.update == Some(BundleUpdateKind::Git) {
+1712:             let origin = bundle
+1713:                 .source
+1714:                 .as_deref()
+1715:                 .and_then(crate::units::u094b::install_spec::pinned_git_origin);
+1716:             let pinned = options
+1717:                 .spec
+1718:                 .as_deref()
+1719:                 .and_then(crate::units::u094b::install_spec::pinned_git_origin);
+1720:             let Some(spec) = options.spec.clone() else {
+1721:                 return failed(
+1722:                     PluginUpdateResultStep::Check,
+1723:                     ManagementError {
+1724:                         code: ManagementErrorCode::InvalidSpec,
+1725:                         diagnostic: Some(format!(
+1726:                             "{name} is installed from Git and updates only to a Git spec pinned to a full commit"
+1727:                         )),
+1728:                         incompatible: None,
+1729:                     },
+1730:                     from,
+1731:                 );
+1732:             };
+1733:             if pinned.is_none() || origin.as_deref() != pinned.as_deref() {
+1734:                 return failed(
+1735:                     PluginUpdateResultStep::Check,
+1736:                     ManagementError {
+1737:                         code: ManagementErrorCode::InvalidSpec,
+1738:                         diagnostic: Some(format!(
+1739:                             "{spec} is not in the repository directory {name} is installed from, {}",
+1740:                             origin.unwrap_or_default()
+1741:                         )),
+1742:                         incompatible: None,
+1743:                     },
+1744:                     from,
+1745:                 );
+1746:             }
+1747:             (spec, false)
+1748:         } else {
+1749:             if options.spec.is_some() {
+1750:                 return failed(
+1751:                     PluginUpdateResultStep::Check,
+1752:                     ManagementError {
+1753:                         code: ManagementErrorCode::InvalidSpec,
+1754:                         diagnostic: Some(format!(
+1755:                             "{name} is installed from a registry and updates only to {name}@{version}"
+1756:                         )),
+1757:                         incompatible: None,
+1758:                     },
+1759:                     from,
+1760:                 );
+1761:             }
+1762:             (format!("{name}@{version}"), true)
+1763:         };
+1764:         let install_target = || {
+1765:             self.install_bundle(
+1766:                 &spec,
+1767:                 Some(InstallBundleOptions {
+1768:                     enabled: Some(bundle.enabled),
+1769:                     save_exact: Some(save_exact),
+1770:                     request_id: options.request_id.clone(),
+1771:                     approved_builds: None,
+1772:                     registry: options.registry.clone(),
+1773:                     expected: Some(ExpectedPackage {
+1774:                         name: name.to_owned(),
+1775:                         version: version.to_owned(),
+1776:                     }),
+1777:                 }),
+1778:             )
+1779:         };
+1780:         if !self.config.hmr {
+1781:             return match install_target().await {
+1782:                 Ok(result) => PluginUpdateResult {
+1783:                     from,
+1784:                     to: version.to_owned(),
+1785:                     step: PluginUpdateResultStep::Install,
+1786:                     result,
+1787:                     restore: None,
+1788:                 },
+1789:                 Err(error) => failed(
+1790:                     PluginUpdateResultStep::Install,
+1791:                     ManagementError::operation(error),
+1792:                     from,
+1793:                 ),
+1794:             };
+1795:         }
+1796:         let removal = match self.remove_bundle(name).await {
+1797:             Ok(result) => result,
+1798:             Err(error) => {
+1799:                 return failed(
+1800:                     PluginUpdateResultStep::Remove,
+1801:                     ManagementError::operation(error),
+1802:                     from,
+1803:                 );
+1804:             }
+1805:         };
+1806:         if matches!(
+1807:             removal.application,
+1808:             ChangeApplication::Failed | ChangeApplication::Cancelled
+1809:         ) {
+1810:             return PluginUpdateResult {
+1811:                 from,
+1812:                 to: version.to_owned(),
+1813:                 step: PluginUpdateResultStep::Remove,
+1814:                 result: removal,
+1815:                 restore: None,
+1816:             };
+1817:         }
+1818:         let result = match install_target().await {
+1819:             Ok(result) => result,
+1820:             Err(error) => {
+1821:                 return failed(
+1822:                     PluginUpdateResultStep::Install,
+1823:                     ManagementError::operation(error),
+1824:                     from,
+1825:                 );
+1826:             }
+1827:         };
+1828:         if !matches!(
+1829:             result.application,
+1830:             ChangeApplication::Failed | ChangeApplication::Cancelled
+1831:         ) {
+1832:             return PluginUpdateResult {
+1833:                 from,
+1834:                 to: version.to_owned(),
+1835:                 step: PluginUpdateResultStep::Install,
+1836:                 result,
+1837:                 restore: None,
+1838:             };
+1839:         }
+1840:         let previous = bundle
+1841:             .source
+1842:             .clone()
+1843:             .unwrap_or_else(|| format!("{name}@{from}"));
+1844:         let restore = self
+1845:             .install_bundle(
+1846:                 &previous,
+1847:                 Some(InstallBundleOptions {
+1848:                     enabled: Some(bundle.enabled),
+1849:                     save_exact: Some(save_exact),
+1850:                     request_id: None,
+1851:                     approved_builds: None,
+1852:                     registry: options.registry.clone(),
+1853:                     expected: None,
+1854:                 }),
+1855:             )
+1856:             .await
+1857:             .unwrap_or_else(|error| {
+1858:                 self.failed_result(
+1859:                     ChangeStage::Install,
+1860:                     previous.clone(),
+1861:                     ManagementError::operation(error),
+1862:                 )
+1863:             });
+1864:         PluginUpdateResult {
+1865:             from,
+1866:             to: version.to_owned(),
+1867:             step: PluginUpdateResultStep::Install,
+1868:             result,
+1869:             restore: Some(Box::new(restore)),
+1870:         }
+1871:     }

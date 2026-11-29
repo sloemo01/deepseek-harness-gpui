@@ -1,0 +1,19 @@
+{
+  "endpoint": "session/create",
+  "rpcId": "bash60-create",
+  "started_at": "2026-11-29T15:24:25.248879Z",
+  "finished_at": "2026-11-29T15:24:25.260346Z",
+  "http_status": 200,
+  "body_text": "{\"type\":\"server-response\",\"rpcId\":\"bash60-create\",\"result\":{\"ok\":true,\"value\":{\"sessionId\":\"session-2b297bf2-0fa0-4412-858a-113a23d2e5bf\",\"agentPreset\":\"standard\"}}}",
+  "body_json": {
+    "type": "server-response",
+    "rpcId": "bash60-create",
+    "result": {
+      "ok": true,
+      "value": {
+        "sessionId": "session-2b297bf2-0fa0-4412-858a-113a23d2e5bf",
+        "agentPreset": "standard"
+      }
+    }
+  }
+}

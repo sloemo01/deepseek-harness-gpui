@@ -1,0 +1,921 @@
+diff --git a/rust/apps/dsh/src/desktop_remote.rs b/rust/apps/dsh/src/desktop_remote.rs
+index 8f580412e..eec85edca 100644
+--- a/rust/apps/dsh/src/desktop_remote.rs
++++ b/rust/apps/dsh/src/desktop_remote.rs
+@@ -1455,20 +1455,29 @@ mod tests {
+         assert_eq!(
+             replaced["result"]["value"]["value"]["collapseTiming"], "completion",
+             "oracle replace preserves ordinary inherited config: {replaced}"
+         );
+         assert_eq!(
+             replaced["result"]["value"]["value"]["performanceUsage"],
+             "compact"
+         );
+     }
+ 
++    async fn create_terminal_test_session(state: Arc<HostState>, cwd: &Path) -> String {
++        let created = unary(state, "session/create", json!({"request":{"cwd":cwd}})).await;
++        assert_eq!(created["result"]["ok"], true, "session/create failed: {created}");
++        created["result"]["value"]["sessionId"]
++            .as_str()
++            .expect("created session ID")
++            .to_owned()
++    }
++
+     #[tokio::test]
+     async fn desktop_remote_serves_settings_and_session_unary_endpoints() {
+         let root = tempfile::tempdir().unwrap();
+         let mut router = RpcRouter::new(Arc::new(Admit));
+         let gateway =
+             install_desktop_remote(&mut router, root.path(), None, None, None, None, None, None)
+                 .await
+                 .expect("desktop remote composition installs");
+         let state = Arc::new(HostState::new(router.with_gateway(gateway.clone())));
+ 
+@@ -1636,21 +1645,21 @@ mod tests {
+                 .as_array()
+                 .is_some_and(|shells| !shells.is_empty())
+         );
+         let shell_path = shells["result"]["value"]
+             .as_array()
+             .and_then(|shells| shells.first())
+             .and_then(|shell| shell["path"].as_str())
+             .expect("terminal/shells returns a shell path")
+             .to_owned();
+ 
+-        let session_id = "desktop-terminal-unary-test";
++        let session_id = create_terminal_test_session(state.clone(), root.path()).await;
+         let terminal_id = "desktop-terminal-unary-test";
+         let created = unary(
+             state.clone(),
+             "terminal/create",
+             json!({
+                 "agentId": session_id,
+                 "request": {
+                     "shellPath": shell_path,
+                     "id": terminal_id,
+                     "cols": 80,
+@@ -1849,34 +1858,34 @@ mod tests {
+             "commands/execute",
+             json!({"agentId":id,"line":"/permission workspace-write","submittedAttachments":[]}),
+         )
+         .await;
+         assert_eq!(switched["result"]["value"]["result"]["kind"], "success", "{switched}");
+         let updated = unary(state, "session/projections", request).await;
+         assert_eq!(updated["result"]["value"]["values"]["permissions"]["currentValue"], "workspace-write", "{updated}");
+     }
+ 
+     #[tokio::test]
+-    async fn desktop_remote_catalog_endpoints_expose_production_provider_models() {
++    async fn desktop_remote_catalog_endpoints_distinguish_configured_and_routable_models() {
+         use dsh_boot_app_boot::units::u093a::register_core_factories;
+         use dsh_cordis::js_bridge::{DisabledJsBridge, EvalScope};
+         use dsh_vendor_loader::units::u101b::activate;
+ 
+         let mut registry = dsh_vendor_loader::units::u101b::Registry::default();
+         register_core_factories(&mut registry);
+         let boot = activate(
+             vec![
+                 json!({"id":"llm","name":"@deepseek-ai/dsh-llm"}),
+                 json!({"id":"deepseek-auth","name":"@deepseek-ai/dsh-deepseek-auth"}),
+-                json!({"id":"llm-deepseek","name":"@deepseek-ai/dsh-llm-deepseek-api-key"}),
++                json!({"id":"llm-deepseek","name":"@deepseek-ai/dsh-llm-deepseek-api-key","config":{"apiKeyEnv": "DSH_CATALOG_TEST_MISSING_DEEPSEEK_KEY"}}),
+                 json!({"id":"llm-deepseek-account","name":"@deepseek-ai/dsh-llm-deepseek-account"}),
+-                json!({"id":"llm-pi-ai","name":"@deepseek-ai/dsh-llm-pi-ai","config":{"providers":{"nvidia":{"displayName":"NVIDIA NIM","apiKeyEnv":"NVIDIA_NIM_API_KEY","api":"openai-completions","baseURL":"https://integrate.api.nvidia.com/v1","models":[{"id":"nvidia/nemotron-3.5-bolt-e4b","name":"Nemotron 3.5 Bolt E4B","input":["text"]}]}}}}),
++                json!({"id":"llm-pi-ai","name":"@deepseek-ai/dsh-llm-pi-ai","config":{"providers":{"nvidia":{"displayName":"NVIDIA NIM","apiKeyEnv":"DSH_CATALOG_TEST_MISSING_NVIDIA_KEY","api":"openai-completions","baseURL":"https://integrate.api.nvidia.com/v1","models":[{"id":"nvidia/nemotron-3.5-bolt-e4b","name":"Nemotron 3.5 Bolt E4B","input":["text"]}]}}}}),
+                 json!({"id":"agent-default-model","name":"@deepseek-ai/dsh-agent-default-model","config":{"provider":"nvidia","model":"nvidia/nemotron-3.5-bolt-e4b"}}),
+             ],
+             &registry,
+             Arc::new(DisabledJsBridge::default()),
+             EvalScope::default(),
+             &[
+                 "llm".into(),
+                 "deepseek-auth".into(),
+                 "llm-deepseek".into(),
+                 "llm-deepseek-account".into(),
+@@ -1997,34 +2006,52 @@ mod tests {
+         )
+         .await;
+         assert_eq!(deepseek_discovery["result"]["ok"], false);
+         assert!(
+             deepseek_discovery["result"]["error"]["message"]
+                 .as_str()
+                 .is_some_and(|message| message.contains("no model discovery is registered")),
+             "DeepSeek settings namespaces must not become pi-ai-style discovery offers: {deepseek_discovery}"
+         );
+ 
++        for (provider, model) in [
++            ("deepseek-official", "deepseek-flash"),
++            ("nvidia", "nvidia/nemotron-3.5-bolt-e4b"),
++        ] {
++            let configured = unary(
++                state.clone(),
++                "llm/listConfiguredModels",
++                json!({"provider": provider}),
++            )
++            .await;
++            assert_eq!(configured["result"]["ok"], true, "{configured}");
++            assert!(
++                configured["result"]["value"]
++                    .as_array()
++                    .is_some_and(|models| models.iter().any(|entry| entry["id"] == model)),
++                "configured model absent for {provider}: {configured}"
++            );
++        }
++
+         let catalog = unary(state, "session/modelCatalog", json!({})).await;
+         assert_eq!(
+             catalog["result"]["ok"], true,
+             "modelCatalog failed: {catalog}"
+         );
+-        let catalog_text = catalog["result"]["value"].to_string();
+-        assert!(
+-            catalog_text.contains("nvidia/nemotron-3.5-bolt-e4b"),
+-            "configured NIM model absent: {catalog}"
+-        );
+-        assert!(
+-            catalog_text.contains("deepseek-flash"),
+-            "production DeepSeek model absent: {catalog}"
++        let catalog = &catalog["result"]["value"];
++        assert_eq!(
++            catalog["default"],
++            json!({"provider":"nvidia","model":"nvidia/nemotron-3.5-bolt-e4b"})
+         );
++        assert_eq!(catalog["routableProviders"], json!([]));
++        assert_eq!(catalog["groups"], json!([]));
++        assert_eq!(catalog["failures"], json!([]));
+         boot.runtime.shutdown().await;
+     }
+ 
+     #[tokio::test]
+     async fn desktop_mux_delivers_forwarded_user_questions() {
+         use std::time::Duration;
+ 
+         use dsh_api_remotes::units::u010b::host::ApiRemotesPlugin;
+         use dsh_cordis::{EventPlaneProvider, Runtime};
+         use futures::{SinkExt, StreamExt};
+@@ -2331,21 +2358,21 @@ mod tests {
+         let (stop, stopped) = tokio::sync::oneshot::channel::<()>();
+         let server = tokio::spawn(dsh_host::serve_until(
+             dsh_host::HostOptions::desktop(),
+             state.clone(),
+             async move {
+                 let _ = stopped.await;
+             },
+         ));
+         let address = state.lifecycle().ready().await.expect("host listens");
+ 
+-        let session_id = "desktop-terminal-mux-test";
++        let session_id = create_terminal_test_session(state.clone(), root.path()).await;
+         let terminal_id = "desktop-terminal-mux-test";
+         let shells = unary(
+             state.clone(),
+             "terminal/shells",
+             json!({ "agentId": session_id }),
+         )
+         .await;
+         assert_eq!(
+             shells["result"]["ok"], true,
+             "terminal/shells failed: {shells}"
+diff --git a/rust/apps/web/src/backend.rs b/rust/apps/web/src/backend.rs
+index 21e9b0558..7993ad4d2 100644
+--- a/rust/apps/web/src/backend.rs
++++ b/rust/apps/web/src/backend.rs
+@@ -6872,84 +6872,85 @@ mod tests {
+         )
+         .await
+         .expect("write settings document");
+     }
+ 
+     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+     async fn concurrent_settings_writes_serialize_and_reject_the_stale_revision() {
+         let root = test_root();
+         std::fs::create_dir_all(&root).expect("create settings root");
+         let settings = SettingsBackend::open(&root).await.expect("open settings");
+-        let first = settings.update("first".into(), json!({"count": 7}), Some(0));
+-        let second = settings.update("first".into(), json!({"count": 8}), Some(0));
++        let first = settings.update("ui-theme".into(), json!({"preference": "light"}), Some(0));
++        let second = settings.update("ui-theme".into(), json!({"preference": "dark"}), Some(0));
+         let (first, second) = tokio::join!(first, second);
+         let outcomes = vec![first, second];
+         assert_eq!(
+             outcomes.iter().filter(|outcome| outcome.is_ok()).count(),
+             1,
+             "exactly one same-revision writer commits"
+         );
+         let conflict = outcomes
+             .into_iter()
+             .find_map(Result::err)
+             .expect("the loser observes a revision conflict");
+         assert_eq!(conflict.code, "settings/conflict");
+         assert_eq!(
+             conflict.message,
+-            "settings namespace \"first\" changed since it was read (expected revision 0, now 1)"
++            "settings namespace \"ui-theme\" changed since it was read (expected revision 0, now 1)"
+         );
+         assert_eq!(
+             conflict.details.get("ns").and_then(Value::as_str),
+-            Some("first")
++            Some("ui-theme")
+         );
+         assert_eq!(
+             conflict.details.get("expected").and_then(Value::as_u64),
+             Some(0)
+         );
+         assert_eq!(
+             conflict.details.get("actual").and_then(Value::as_u64),
+             Some(1)
+         );
+ 
+         // Omitting expectedRevision is the oracle's unordered last-write-wins
+         // path: the write still serializes, but no revision rejection occurs.
+         settings
+-            .update("first".into(), json!({"count": 9}), None)
++            .update("ui-theme".into(), json!({"preference": "system"}), None)
+             .await
+             .expect("unrevisioned write wins after serialization");
+         let rows = settings.state.lock().expect("settings state poisoned");
+-        let row = rows.get("first").expect("first namespace");
++        let row = rows.get("ui-theme").expect("theme namespace");
+         assert_eq!(row["revision"], json!(2));
+-        assert_eq!(row["value"]["count"], json!(9));
++        assert_eq!(row["value"]["preference"], json!("system"));
++        drop(rows);
+ 
+         // The product route exposes the same failure through SettingsController:
+         // code, message, and details are the oracle wire shape.
+         let controller = SettingsController::new(Arc::new(StaticServiceLocator {
+             settings: Some(Arc::new(settings.clone())),
+             credentials: None,
+         }));
+-        let patch = json!({"count": 10})
++        let patch = json!({"preference": "light"})
+             .as_object()
+             .expect("patch object")
+             .clone();
+         let wire = controller
+-            .update("first".into(), patch, Some(1))
++            .update("ui-theme".into(), patch, Some(1))
+             .await
+             .expect_err("controller maps the stale revision");
+         assert_eq!(wire.code, "settings/conflict");
+         assert_eq!(
+             wire.message,
+-            "settings namespace \"first\" changed since it was read (expected revision 1, now 2)"
++            "settings namespace \"ui-theme\" changed since it was read (expected revision 1, now 2)"
+         );
+         assert_eq!(
+             wire.details,
+-            serde_json::json!({"ns":"first","expected":1,"actual":2})
++            serde_json::json!({"ns":"ui-theme","expected":1,"actual":2})
+         );
+         let _ = std::fs::remove_dir_all(root);
+     }
+ 
+     async fn await_settings_event(
+         events: &mut dsh_api_gateway::units::u001::host_events::RemoteEventClientStream,
+         ns: &str,
+     ) -> Value {
+         tokio::time::timeout(std::time::Duration::from_secs(3), async {
+             loop {
+diff --git a/rust/crates/client/web/src/browser_app.rs b/rust/crates/client/web/src/browser_app.rs
+index 5dfb7958b..4e004e036 100644
+--- a/rust/crates/client/web/src/browser_app.rs
++++ b/rust/crates/client/web/src/browser_app.rs
+@@ -1217,31 +1217,33 @@ struct SidebarBrowserState {
+ /// keeps the same closed surface set as a typed enum rather than loose strings.
+ #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+ enum RightDockTabKind {
+     #[default]
+     Guide,
+     Files,
+     Terminal,
+     Browser,
+     Plan,
+     ChangesReview,
++    ReviewFile,
+ }
+ 
+ impl RightDockTabKind {
+     fn as_str(self) -> &'static str {
+         match self {
+             RightDockTabKind::Guide => "guide",
+             RightDockTabKind::Files => "files",
+             RightDockTabKind::Terminal => "terminal",
+             RightDockTabKind::Browser => "browser",
+             RightDockTabKind::Plan => "plan",
+             RightDockTabKind::ChangesReview => "changes-review",
++            RightDockTabKind::ReviewFile => "file",
+         }
+     }
+ }
+ 
+ /// Read-only plan document opened in the right dock. Oracle PlanPreview resolves
+ /// the submitted plan through the `plan` resource or the temporary review params;
+ /// the browser shell carries the already projected markdown on the tab itself.
+ #[derive(Clone, Debug, Default, PartialEq, Eq)]
+ struct SidebarPlanState {
+     /// Stable seam identity: `call:<callId>` for logged plans, `review:<key>` for
+@@ -1256,28 +1258,31 @@ struct RightSidebarTab {
+     id: String,
+     kind: RightDockTabKind,
+     /// Docked column: 0 is the root pane, 1 the split pane to its right.
+     pane: u8,
+     title: String,
+     files: Option<SidebarFilesState>,
+     terminal: Option<SidebarTerminalState>,
+     browser: Option<SidebarBrowserState>,
+     plan: Option<SidebarPlanState>,
+     changes_review: Option<SidebarChangesReview>,
++    review_file: Option<(String, String)>,
+ }
+ 
+ #[derive(Clone, Debug, PartialEq, Eq)]
+ struct SidebarChangesReview {
+     session: String,
+     seq: i64,
+     summary: std::sync::Arc<Value>,
+     index: usize,
++    split: bool,
++    wrap: bool,
+ }
+ 
+ /// Pointer-opened tab menu state. The oracle context-menu service resolves the
+ /// same three row identities (`close`, `others`, `right`) against the pane the
+ /// gesture came from.
+ #[derive(Clone, Debug, PartialEq)]
+ struct RightbarTabMenuState {
+     tab_id: String,
+     pane: u8,
+     x: f64,
+@@ -7692,21 +7697,29 @@ fn bash_tool_row_view(state: ShellState, call: BrowserToolRow, locale: &str) ->
+             ("data-tool", call.name.clone()),
+             ("data-state", row_state.to_owned()),
+             ("data-variant", "bash".to_owned()),
+         ],
+         expandable,
+         build_body,
+     ))
+ }
+ 
+ #[component]
+-fn WorkspaceFileDiff(session: String, seq: i64, index: usize, locale: Locale, preview: bool) -> impl IntoView {
++fn WorkspaceFileDiff(
++    session: String,
++    seq: i64,
++    index: usize,
++    locale: Locale,
++    preview: bool,
++    #[prop(default = Signal::derive(|| false))] split: Signal<bool>,
++    #[prop(default = Signal::derive(|| false))] wrap: Signal<bool>,
++) -> impl IntoView {
+     let diff = LocalResource::new(move || {
+         let session = session.clone();
+         async move { unary_call("workspaceChanges/diff", json!({ "sessionId": session, "seq": seq, "index": index })).await }
+     });
+     let label = move |key| MessageCatalog::new(locale).text("deliverables", key);
+     move || {
+         let notice = |key| view! { <p class="tm-diffNotice">{label(key)}</p> }.into_any();
+         let data = match diff.get() {
+             None => return notice("diff.loading"),
+             Some(Err(_)) => return notice("diff.error"),
+@@ -7715,64 +7728,149 @@ fn WorkspaceFileDiff(session: String, seq: i64, index: usize, locale: Locale, pr
+         match data.get("kind").and_then(Value::as_str) {
+             Some("binary") => return notice("diff.binary"),
+             Some("oversized") => return notice("diff.oversized"),
+             Some("text") => {}
+             _ => return notice("diff.missing"),
+         }
+         let status = if data["before"] == false { Some("diff.created") }
+             else if data["after"] == false { Some("diff.deleted") }
+             else if data["coarse"] == true { Some("diff.coarse") }
+             else { None };
++        let hunks = data["hunks"].as_array().map(Vec::as_slice).unwrap_or_default();
++        let changes = hunks.iter().flat_map(|hunk| hunk["lines"].as_array().into_iter().flatten())
++            .filter_map(Value::as_str)
++            .fold((false, false), |(add, del), line| (add || line.starts_with('+'), del || line.starts_with('-')));
++        let split = split.get() && changes.0 && changes.1;
++        let wrap = wrap.get();
+         let mut rows = Vec::new();
++        let mut wrapped_rows = Vec::new();
++        let mut sides = [Vec::new(), Vec::new()];
+         let max_lines = if preview { 60 } else { 5_000 };
+-        for hunk in data["hunks"].as_array().into_iter().flatten() {
++        let mut remaining = max_lines;
++        let mut truncated = false;
++        for hunk in hunks {
+             let mut old = hunk["oldStart"].as_u64().unwrap_or_default();
+             let mut new = hunk["newStart"].as_u64().unwrap_or_default();
++            let mut deleted = Vec::new();
++            let mut added = Vec::new();
++            let header = format!("@@ -{},{} +{},{} @@", hunk["oldStart"], hunk["oldLines"], hunk["newStart"], hunk["newLines"]);
++            let heading = || view! { <div class="tm-diffHunk">{header.clone()}</div> }.into_any();
++            if !preview {
++                if split && !wrap {
++                    sides[0].push(heading());
++                    sides[1].push(heading());
++                } else if split {
++                    wrapped_rows.push(heading());
++                } else {
++                    rows.push(heading());
++                }
++            }
++            let mut pair = |left, right| {
++                if wrap {
++                    wrapped_rows.push(view! { <div class="tm-diffSplitLine">{split_diff_cell(left)}{split_diff_cell(right)}</div> }.into_any());
++                } else {
++                    sides[0].push(split_diff_cell(left));
++                    sides[1].push(split_diff_cell(right));
++                }
++            };
++            let mut flush = |deleted: &mut Vec<_>, added: &mut Vec<_>, context| {
++                let mut deleted = std::mem::take(deleted).into_iter();
++                let mut added = std::mem::take(added).into_iter();
++                while deleted.len() + added.len() > 0 {
++                    pair(deleted.next(), added.next());
++                }
++                if let Some((left, right)) = context {
++                    pair(Some(left), Some(right));
++                }
++            };
+             for line in hunk["lines"].as_array().into_iter().flatten().filter_map(Value::as_str) {
+-                if rows.len() > max_lines { break; }
++                if remaining == 0 { truncated = true; break; }
++                remaining -= 1;
+                 let (left, right, kind) = match line.as_bytes().first() {
+                     Some(b'+') => { new += 1; (None, Some(new - 1), "added") }
+                     Some(b'-') => { old += 1; (Some(old - 1), None, "deleted") }
+                     _ => { old += 1; new += 1; (Some(old - 1), Some(new - 1), "context") }
+                 };
+-                rows.push(view! {
+-                    <div class="tm-diffLine" data-diff-kind=kind>
+-                        <span>{left}</span><span>{right}</span><code>{line.to_owned()}</code>
+-                    </div>
+-                });
++                let contents = line.get(1..).unwrap_or(line);
++                if split {
++                    match kind {
++                        "deleted" => deleted.push((left, contents.to_owned(), kind)),
++                        "added" => added.push((right, contents.to_owned(), kind)),
++                        _ => flush(&mut deleted, &mut added, Some((
++                            (left, contents.to_owned(), kind),
++                            (right, contents.to_owned(), kind),
++                        ))),
++                    }
++                } else {
++                    let sign = match kind { "added" => "+", "deleted" => "-", _ => "" };
++                    rows.push(view! {
++                        <div class="tm-diffLine" data-diff-kind=kind>
++                            <span>{left}</span><span>{right}</span><span>{sign}</span><code>{contents.to_owned()}</code>
++                        </div>
++                    }.into_any());
++                }
+             }
+-            if rows.len() > max_lines { break; }
++            if split { flush(&mut deleted, &mut added, None); }
++            if truncated { break; }
+         }
+-        let truncated = rows.len() > max_lines;
+-        rows.truncate(max_lines);
+         view! {
+-            {(!preview).then(|| status.map(notice)).flatten()}
+-            {rows.is_empty().then(|| notice("diff.unchanged"))}
+-            <div class="tm-diffLines">{rows}</div>
++            {(!preview || hunks.is_empty()).then(|| status.map(notice)).flatten()}
++            {(hunks.is_empty() && status.is_none()).then(|| notice("diff.unchanged"))}
++            <div class="tm-diffLines" data-review-view=if split { "split" } else { "unified" } data-review-wrap=wrap.then_some("")>
++                {if split && !wrap {
++                    let [left, right] = sides;
++                    let offsets = StoredValue::new([(0, 0); 2]);
++                    view! {
++                        <div class="tm-diffColumns">
++                            <div data-diff-side="left" on:scroll=move |event| sync_diff_scroll(event, 0, offsets)>{left}</div>
++                            <div data-diff-side="right" on:scroll=move |event| sync_diff_scroll(event, 1, offsets)>{right}</div>
++                        </div>
++                    }.into_any()
++                } else if split { wrapped_rows.into_any() } else { rows.into_any() }}
++            </div>
+             {truncated.then(|| view! { <p class="tm-diffNotice">{label("diff.truncated").replace("{count}", &max_lines.to_string())}</p> })}
+         }.into_any()
+     }
+ }
+ 
++fn split_diff_cell(line: Option<(Option<u64>, String, &'static str)>) -> AnyView {
++    let (number, text, kind) = line.unwrap_or_default();
++    view! { <div class="tm-diffCell" data-diff-kind=kind><span>{number}</span><code>{text}</code></div> }.into_any()
++}
++
++fn sync_diff_scroll(event: web_sys::Event, side: usize, offsets: StoredValue<[(i32, i32); 2]>) {
++    let Some(current) = event.current_target().and_then(|target| target.dyn_into::<web_sys::Element>().ok()) else { return };
++    let peer = if side == 0 { current.next_element_sibling() } else { current.previous_element_sibling() };
++    let Some(peer) = peer else { return };
++    offsets.update_value(|offsets| {
++        let x = current.scroll_left();
++        let y = current.scroll_top();
++        if x != offsets[side].0 { peer.set_scroll_left(x); }
++        if y != offsets[side].1 { peer.set_scroll_top(y); }
++        offsets[side] = (x, y);
++        offsets[1 - side] = (peer.scroll_left(), peer.scroll_top());
++    });
++}
++
+ #[component]
+ fn WorkspaceChangesTarget(
+     state: ShellState,
+     locale: Locale,
+     review: SidebarChangesReview,
+     title: String,
+     aria_label: String,
+     #[prop(optional)] header: bool,
+     preview_path: Option<String>,
+     children: Children,
+ ) -> impl IntoView {
+     let generation = RwSignal::new(0_u64);
+-    let position = RwSignal::new(None::<(f64, f64, f64)>);
++    let position = RwSignal::new(None::<(f64, f64, f64, f64, bool)>);
+     let dismiss = move || {
+         generation.update(|value| *value += 1);
+         position.set(None);
+     };
+     let session = review.session.clone();
+     let seq = review.seq;
+     let index = review.index;
+     let can_preview = preview_path.is_some();
+     view! {
+         <button
+@@ -7785,34 +7883,44 @@ fn WorkspaceChangesTarget(
+                 let Some(anchor) = event.current_target().and_then(|target| target.dyn_into::<web_sys::Element>().ok()) else { return };
+                 let token = generation.get_untracked().wrapping_add(1);
+                 generation.set(token);
+                 wasm_bindgen_futures::spawn_local(async move {
+                     gloo_timers::future::TimeoutFuture::new(500).await;
+                     if generation.try_get_untracked() != Some(token) { return; }
+                     let Some(window) = web_sys::window() else { return };
+                     let rect = anchor.get_bounding_client_rect();
+                     let width = window.inner_width().ok().and_then(|value| value.as_f64()).unwrap_or(0.0);
+                     let height = window.inner_height().ok().and_then(|value| value.as_f64()).unwrap_or(0.0);
+-                    let below = rect.bottom() + 6.0;
+-                    let top = if height - below < 265.0 && rect.top() > 271.0 { rect.top() - 271.0 } else { below.min((height - 265.0).max(8.0)) };
+-                    position.set(Some((rect.left().max(8.0), top, rect.width().min((width - rect.left() - 8.0).max(0.0)))));
++                    let bounds = anchor.closest(".tm-changesCard").ok().flatten()
++                        .map(|card| card.get_bounding_client_rect()).unwrap_or_else(|| anchor.get_bounding_client_rect());
++                    let card_width = (bounds.width() - 48.0).min(width - 16.0).max(0.0);
++                    let left = (bounds.left() + 24.0).min(width - card_width - 8.0).max(8.0);
++                    let below_top = (rect.bottom() + 8.0).max(8.0);
++                    let above = (rect.top() - 16.0).max(0.0);
++                    let below = (height - below_top - 8.0).max(0.0);
++                    let on_top = above >= below.min(420.0);
++                    let max_height = (if on_top { above } else { below }).min(420.0);
++                    let offset = if on_top { height - rect.top() + 8.0 } else { below_top };
++                    position.set(Some((left, offset, card_width, max_height, on_top)));
+                 });
+             }
+             on:mouseleave=move |_| dismiss()
+             on:keydown=move |event: web_sys::KeyboardEvent| { if event.key() == "Escape" { dismiss(); } }
+             on:click=move |_| { dismiss(); open_changes_review(state, title.clone(), review.clone()); }
+         >{children()}</button>
+-        {move || position.get().map(|(left, top, width)| {
++        {move || position.get().map(|(left, offset, width, max_height, on_top)| {
+             let path = preview_path.clone();
+             let session = session.clone();
+             view! { <Portal>
+-                <div class="tm-changesPreview" data-changes-diff-preview="" style:left=format!("{left}px") style:top=format!("{top}px") style:width=format!("{width}px")>
++                <div class="tm-changesPreview" data-changes-diff-preview="" style:left=format!("{left}px")
++                    style:top=(!on_top).then(|| format!("{offset}px")) style:bottom=on_top.then(|| format!("{offset}px"))
++                    style:width=format!("{width}px") style:max-height=format!("{max_height}px")>
+                     <div class="tm-diffPath">{path.clone()}</div>
+                     <WorkspaceFileDiff session=session.clone() seq=seq index=index locale=locale preview=true/>
+                 </div>
+             </Portal> }
+         })}
+     }
+ }
+ 
+ #[component]
+ fn WorkspaceChangesCard(state: ShellState, turn: u64, sequence: i64, locale: Locale) -> impl IntoView {
+@@ -7855,21 +7963,21 @@ fn WorkspaceChangesCard(state: ShellState, turn: u64, sequence: i64, locale: Loc
+         let added = summary.get("added").and_then(Value::as_u64).unwrap_or_default();
+         let deleted = summary.get("deleted").and_then(Value::as_u64).unwrap_or_default();
+         let added = catalog.text("deliverables", "changes.added").replace("{count}", &added.to_string());
+         let deleted = catalog.text("deliverables", "changes.deleted").replace("{count}", &deleted.to_string());
+         let review_title = catalog.text("deliverables", "review.title").replace("{turn}", &turn.to_string());
+         let aria_label = single.as_ref().map_or_else(
+             || catalog.text("deliverables", "changes.openReview"),
+             |display| catalog.text("deliverables", "changes.viewDiff").replace("{name}", display),
+         );
+         let preview_hint = catalog.text("deliverables", "presented.preview");
+-        let review = SidebarChangesReview { session, seq, summary: std::sync::Arc::new(summary), index: 0 };
++        let review = SidebarChangesReview { session, seq, summary: std::sync::Arc::new(summary), index: 0, split: true, wrap: false };
+         let header_review = review.clone();
+         let rows = if single.is_none() {
+             review.summary["files"].as_array().into_iter().flatten().enumerate().filter_map(|(index, file)| {
+                 let display = file["display"].as_str()?.to_owned();
+                 let aria_label = catalog.text("deliverables", "changes.viewDiff").replace("{name}", &display);
+                 let review = SidebarChangesReview { index, ..review.clone() };
+                 let plus = catalog.text("deliverables", "changes.added").replace("{count}", &file["added"].to_string());
+                 let minus = catalog.text("deliverables", "changes.deleted").replace("{count}", &file["deleted"].to_string());
+                 Some(view! {
+                     <WorkspaceChangesTarget state=state locale=locale review=review title=review_title.clone() aria_label=aria_label preview_path=Some(display.clone())>
+@@ -12283,20 +12391,21 @@ fn guide_sidebar_tab(locale: &str, pane: u8) -> RightSidebarTab {
+     RightSidebarTab {
+         id: format!("guide-{}", Uuid::new_v4()),
+         kind: RightDockTabKind::Guide,
+         pane,
+         title: copy_value(locale, "sidebarRight:tab.guide.title"),
+         files: None,
+         terminal: None,
+         browser: None,
+         plan: None,
+         changes_review: None,
++        review_file: None,
+     }
+ }
+ 
+ fn seed_rightbar_if_empty(state: ShellState) {
+     if state
+         .rightbar_tabs
+         .get_untracked()
+         .iter()
+         .all(|tab| tab.pane != 0)
+     {
+@@ -13194,20 +13303,21 @@ fn open_sidebar_kind(state: ShellState, kind: RightDockTabKind) {
+             title: copy_value(&locale, "sidebarTerminal:title"),
+             ..SidebarTerminalState::default()
+         }),
+         browser: (kind == RightDockTabKind::Browser).then(|| SidebarBrowserState {
+             status: "start".to_owned(),
+             sandboxed: true,
+             ..SidebarBrowserState::default()
+         }),
+         plan: None,
+         changes_review: None,
++        review_file: None,
+     };
+     let active = active_id_for_pane(state, pane);
+     state.rightbar_tabs.update(|tabs| {
+         let replacement = active.as_ref().and_then(|active_id| {
+             tabs.iter().position(|tab| {
+                 tab.id == *active_id && tab.pane == pane && tab.kind == RightDockTabKind::Guide
+             })
+         });
+         if let Some(index) = replacement {
+             tabs[index] = tab.clone();
+@@ -13256,108 +13366,204 @@ fn open_plan_preview(state: ShellState, identity: String, title: String, markdow
+         title: title.clone(),
+         files: None,
+         terminal: None,
+         browser: None,
+         plan: Some(SidebarPlanState {
+             identity,
+             title,
+             markdown,
+         }),
+         changes_review: None,
++        review_file: None,
+     };
+     let pane = tab.pane;
+     let active = active_id_for_pane(state, pane);
+     state.rightbar_tabs.update(|tabs| {
+         let replacement = active.as_ref().and_then(|active_id| {
+             tabs.iter().position(|tab| {
+                 tab.id == *active_id && tab.pane == pane && tab.kind == RightDockTabKind::Guide
+             })
+         });
+         if let Some(index) = replacement {
+             tabs[index] = tab.clone();
+         } else if tabs.len() < MAX_SIDEBAR_TABS {
+             tabs.push(tab.clone());
+         }
+     });
+     set_active_tab(state, pane, Some(id));
+ }
+ 
+-fn open_changes_review(state: ShellState, title: String, review: SidebarChangesReview) {
++fn open_changes_review(state: ShellState, title: String, mut review: SidebarChangesReview) {
+     expand_rightbar(state);
+     if let Some(existing) = state.rightbar_tabs.get_untracked().into_iter().find(|tab| {
+         tab.changes_review.as_ref().is_some_and(|open| open.session == review.session && open.seq == review.seq)
+     }) {
+-        update_rightbar_tab(state, &existing.id, |tab| tab.changes_review = Some(review));
++        update_rightbar_tab(state, &existing.id, |tab| {
++            if let Some(open) = &tab.changes_review {
++                review.split = open.split;
++                review.wrap = open.wrap;
++            }
++            tab.changes_review = Some(review);
++        });
+         set_active_tab(state, existing.pane, Some(existing.id));
+         return;
+     }
+     let pane = if state.rightbar_split.get_untracked() { state.rightbar_focused_pane.get_untracked() } else { 0 };
+     let id = format!("changes-review-{}", Uuid::new_v4());
+     let tab = RightSidebarTab {
+         id: id.clone(),
+         kind: RightDockTabKind::ChangesReview,
+         pane,
+         title,
+         files: None,
+         terminal: None,
+         browser: None,
+         plan: None,
+         changes_review: Some(review),
++        review_file: None,
+     };
+     let active = active_id_for_pane(state, pane);
+     state.rightbar_tabs.update(|tabs| {
+         let replacement = tabs.iter().position(|tab| {
+             active.as_ref() == Some(&tab.id) && tab.pane == pane && tab.kind == RightDockTabKind::Guide
+         });
+         if let Some(index) = replacement { tabs[index] = tab; }
+         else if tabs.len() < MAX_SIDEBAR_TABS { tabs.push(tab); }
+     });
+     if state.rightbar_tabs.with_untracked(|tabs| tabs.iter().any(|tab| tab.id == id)) {
+         set_active_tab(state, pane, Some(id));
+     }
+ }
+ 
+ #[component]
+ fn RightbarChangesReview(state: ShellState, tab_id: String) -> impl IntoView {
+     let current_id = tab_id.clone();
+-    let review = Memo::new(move |_| state.rightbar_tabs.with(|tabs| {
++    let tab = Memo::new(move |_| state.rightbar_tabs.with(|tabs| {
+         tabs.iter().find(|tab| tab.id == current_id)?.changes_review.clone()
+     }));
++    let review = Memo::new(move |_| tab.with(|tab| {
++        tab.as_ref().map(|review| SidebarChangesReview { split: false, wrap: false, ..review.clone() })
++    }));
++    let split = Signal::derive(move || tab.with(|tab| tab.as_ref().is_some_and(|review| review.split)));
++    let wrap = Signal::derive(move || tab.with(|tab| tab.as_ref().is_some_and(|review| review.wrap)));
+     move || {
+         let review = review.get()?;
+         let locale = Locale::from_tag(&state.locale.get()).unwrap_or_default();
+-        let label = MessageCatalog::new(locale).text("deliverables", "review.selectFile");
++        let label = move |key| MessageCatalog::new(locale).text("deliverables", key);
+         let entries = review.summary["files"].as_array()?;
+         let selected = review.index;
++        let file = entries.get(selected)?;
++        let display = file["display"].as_str()?.to_owned();
++        let path = file["path"].as_str()?.to_owned();
++        let turn_cwd = review.summary["cwd"].as_str().unwrap_or_default();
++        let path = std::path::Path::new(turn_cwd).join(path).to_string_lossy().into_owned();
++        let session = review.session.clone();
++        let file_title = display.rsplit(['/', '\\']).next().unwrap_or(&display).to_owned();
++        let added = label("changes.added").replace("{count}", &file["added"].to_string());
++        let deleted = label("changes.deleted").replace("{count}", &file["deleted"].to_string());
+         let select_id = tab_id.clone();
++        let split_id = tab_id.clone();
++        let wrap_id = tab_id.clone();
+         let options = entries.iter().enumerate().filter_map(|(index, file)| {
+             let display = file["display"].as_str()?.to_owned();
+             Some(view! { <option value=index.to_string() selected=index == selected>{display}</option> })
+         }).collect::<Vec<_>>();
+         Some(view! {
+             <div class="tm-changesReview" data-changes-review="">
+                 <div class="tm-changesReviewHeader">
+-                    {file_icon(16)}
+-                    <select aria-label=label on:change=move |event| {
++                    <select aria-label=label("review.selectFile") title=display.clone() on:change=move |event| {
+                         if let Ok(index) = event_target_value(&event).parse() {
+                             update_rightbar_tab(state, &select_id, |tab| {
+                                 if let Some(review) = &mut tab.changes_review { review.index = index; }
+                             });
+                         }
+                     }>{options}</select>
++                    <span class="tm-changesCounts"><span>{added}</span><span>{deleted}</span></span>
++                    <span class="tm-reviewTools">
++                        <button type="button" class="rs-iconButton" data-review-tool="split"
++                            aria-label=label("review.splitAria") aria-pressed=move || split.get().to_string()
++                            title=move || label(if split.get() { "review.unified" } else { "review.split" })
++                            on:click=move |_| update_rightbar_tab(state, &split_id, |tab| {
++                                if let Some(review) = &mut tab.changes_review { review.split = !review.split; }
++                            })>{split_icon(15)}</button>
++                        <button type="button" class="rs-iconButton" data-review-tool="wrap"
++                            aria-label=label("review.wrapAria") aria-pressed=move || wrap.get().to_string()
++                            title=move || label(if wrap.get() { "review.nowrap" } else { "review.wrap" })
++                            on:click=move |_| update_rightbar_tab(state, &wrap_id, |tab| {
++                                if let Some(review) = &mut tab.changes_review { review.wrap = !review.wrap; }
++                            })>
++                            <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
++                                <path d="M2 3.5h12M2 12.5h5"/>
++                                <path d=move || if wrap.get() { "M2 8h12M10 6l4 2-4 2" } else { "M2 8h9a2 2 0 1 1 0 4h-2m1.5-1.5L9 12l1.5 1.5" }/>
++                            </svg>
++                        </button>
++                        <button type="button" class="rs-iconButton" data-review-tool="open-file"
++                            aria-label=label("review.openFileAria").replace("{name}", &display) title=label("review.openFile")
++                            on:click=move |_| open_review_file(state, session.clone(), path.clone(), file_title.clone())>{inspect_icon(15)}</button>
++                    </span>
+                 </div>
+-                <WorkspaceFileDiff session=review.session seq=review.seq index=selected locale=locale preview=false/>
++                <WorkspaceFileDiff session=review.session seq=review.seq index=selected locale=locale preview=false split=split wrap=wrap/>
+             </div>
+         })
+     }
+ }
+ 
++fn open_review_file(state: ShellState, session: String, path: String, title: String) {
++    let resource = Some((session, path));
++    if let Some(tab) = state.rightbar_tabs.get_untracked().into_iter().find(|tab| tab.review_file == resource) {
++        set_active_tab(state, tab.pane, Some(tab.id));
++        return;
++    }
++    let pane = state.rightbar_focused_pane.get_untracked();
++    let id = format!("file-{}", Uuid::new_v4());
++    state.rightbar_tabs.update(|tabs| {
++        if tabs.len() < MAX_SIDEBAR_TABS {
++            tabs.push(RightSidebarTab {
++                id: id.clone(), kind: RightDockTabKind::ReviewFile, pane, title,
++                files: None, terminal: None, browser: None, plan: None,
++                changes_review: None, review_file: resource,
++            });
++        }
++    });
++    if state.rightbar_tabs.with_untracked(|tabs| tabs.iter().any(|tab| tab.id == id)) {
++        set_active_tab(state, pane, Some(id));
++    }
++}
++
++#[component]
++fn RightbarReviewFile(state: ShellState, session: String, path: String) -> impl IntoView {
++    let content = LocalResource::new(move || {
++        let scope = workspace_file_scope(state, &session);
++        let session = session.clone();
++        let path = path.clone();
++        async move {
++            let scope = scope.unwrap_or_else(|| json!({ "sessionId": session, "workspaceRoot": "" }));
++            unary_call("workspaceFiles/read", json!({ "workspaceFileScope": scope, "path": path })).await
++        }
++    });
++    view! {
++        <div class="tm-reviewFile" data-review-file-content="">
++            {move || {
++                let locale = state.locale.get();
++                match content.get() {
++                    None => view! { <p class="tm-diffNotice" role="status">{copy_value(&locale, "sidebarFiles:loading")}</p> }.into_any(),
++                    Some(Ok(page)) => view! {
++                        <pre>{page["text"].as_str().unwrap_or_default().to_owned()}</pre>
++                        {(page["eof"] == false).then(|| view! { <p class="tm-diffNotice">{copy_value(&locale, "sidebarFiles:truncated")}</p> })}
++                    }.into_any(),
++                    Some(Err(_)) => view! { <p class="tm-diffNotice">{copy_value(&locale, "deliverables:diff.error")}</p> }.into_any(),
++                }
++            }}
++        </div>
++    }
++}
++
+ fn strip_terminal_ansi(input: &str) -> String {
+     let mut output = String::with_capacity(input.len());
+     let mut chars = input.chars().peekable();
+     while let Some(ch) = chars.next() {
+         if ch != '\u{1b}' {
+             output.push(ch);
+             continue;
+         }
+         match chars.next() {
+             Some('[') => {
+@@ -14765,21 +14971,21 @@ fn RightSidebarTabButton(state: ShellState, tab: RightSidebarTab) -> impl IntoVi
+         }
+         on:keydown=move |event: web_sys::KeyboardEvent| rightbar_tab_keydown(state, pane, key_id.clone(), event)
+         on:auxclick=move |event: web_sys::MouseEvent| {
+           if event.button() == 1 {
+             event.prevent_default();
+             event.stop_propagation();
+             close_rightbar_tab(state, aux_id.clone());
+           }
+         }
+       >
+-        <div class="rs-tabTitle"><span class="rs-tabIcon">{match tab.kind { RightDockTabKind::Guide => compass_icon(15, "rs-tabCompass").into_any(), RightDockTabKind::Files => folder_icon(15).into_any(), RightDockTabKind::Terminal => api_variant_icon(16).into_any(), RightDockTabKind::Browser => guide_browser_artwork(15).into_any(), RightDockTabKind::Plan => plan_file_icon(15).into_any(), RightDockTabKind::ChangesReview => file_icon(15).into_any() }}</span>{move || {
++        <div class="rs-tabTitle"><span class="rs-tabIcon">{match tab.kind { RightDockTabKind::Guide => compass_icon(15, "rs-tabCompass").into_any(), RightDockTabKind::Files => folder_icon(15).into_any(), RightDockTabKind::Terminal => api_variant_icon(16).into_any(), RightDockTabKind::Browser => guide_browser_artwork(15).into_any(), RightDockTabKind::Plan => plan_file_icon(15).into_any(), RightDockTabKind::ChangesReview | RightDockTabKind::ReviewFile => file_icon(15).into_any() }}</span>{move || {
+           let current = state.rightbar_tabs.get().into_iter().find(|candidate| candidate.id == title_tab_id).unwrap_or_else(|| title_tab.clone());
+           if current.kind != RightDockTabKind::Terminal {
+             return view! { <span class="rs-tabTitleText">{current.title.clone()}</span> }.into_any();
+           }
+           let terminal = current.terminal.clone().unwrap_or_default();
+           let agent_control = terminal.origin == "agent" && terminal.control == "agent";
+           let sandbox_hint = terminal.sandbox_mode.as_deref().and_then(|mode| match mode {
+             "read-only" => Some(copy_value(&locale.get(), "sidebarTerminal:badge.readOnlyHint")),
+             "workspace-write" => Some(copy_value(&locale.get(), "sidebarTerminal:badge.workspaceWriteHint")),
+             _ => None,
+@@ -14845,20 +15051,23 @@ fn rightbar_body(state: ShellState, tab: RightSidebarTab) -> AnyView {
+             view! { <RightbarFiles state=state tab_id=tab.id.clone()/> }.into_any()
+         }
+         RightDockTabKind::Terminal => {
+             view! { <RightbarTerminal state=state tab_id=tab.id.clone()/> }.into_any()
+         }
+         RightDockTabKind::Browser => {
+             view! { <RightbarBrowser state=state tab_id=tab.id.clone()/> }.into_any()
+         }
+         RightDockTabKind::Plan => view! { <RightbarPlan state=state tab=tab.clone()/> }.into_any(),
+         RightDockTabKind::ChangesReview => view! { <RightbarChangesReview state=state tab_id=tab.id/> }.into_any(),
++        RightDockTabKind::ReviewFile => tab.review_file.map(|(session, path)| {
++            view! { <RightbarReviewFile state=state session=session path=path/> }
++        }).into_any(),
+     }
+ }
+ 
+ #[component]
+ fn RightSidebarPane(state: ShellState, pane: u8) -> impl IntoView {
+     let locale = state.locale;
+     let pane_tabs = move || {
+         state
+             .rightbar_tabs
+             .get()

@@ -1,0 +1,1111 @@
+{
+  "endpoint": "pluginManager/listBundles",
+  "request_body": {
+    "type": "client-request",
+    "rpcId": "a-initial_bundles",
+    "method": "pluginManager/listBundles",
+    "payload": {
+      "args": {}
+    }
+  },
+  "started_at": "2026-11-29T15:28:47.745827Z",
+  "finished_at": "2026-11-29T15:28:47.778560Z",
+  "http_status": 200,
+  "http_reason": "OK",
+  "headers": {
+    "content-type": "application/json",
+    "content-length": "20375",
+    "date": "Sun, 29 Nov 2026 15:28:47 GMT"
+  },
+  "body_text": "{\"type\":\"server-response\",\"rpcId\":\"a-initial_bundles\",\"result\":{\"ok\":true,\"value\":[{\"name\":\"@deepseek-ai/cordis\",\"official\":false,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":false,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/cordis-plugin-include\",\"official\":false,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":false,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/cordis-plugin-loader\",\"official\":false,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":false,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/cordis-plugin-timer\",\"official\":false,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":false,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/dsh-acp-app\",\"official\":false,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":false,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/dsh-agent-instructions\",\"official\":false,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":false,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/dsh-agent-preset\",\"official\":false,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":false,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/dsh-agent-tool-presentation\",\"official\":false,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":false,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/dsh-app-boot\",\"official\":false,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":false,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/dsh-atomic-write\",\"official\":false,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":false,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/dsh-base\",\"official\":false,\"availability\":\"missing\",\"enabled\":true,\"installed\":false,\"optional\":false,\"removable\":false,\"error\":{\"code\":\"not-bundle\"},\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/dsh-client-ui-agent-preset\",\"official\":false,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":false,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/dsh-client-ui-cordis\",\"official\":false,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":false,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/dsh-cmdline\",\"official\":false,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":false,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/dsh-command-compact\",\"official\":false,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":false,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/dsh-command-goal\",\"official\":false,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":false,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/dsh-compaction-basic\",\"official\":false,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":false,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/dsh-compaction-tool-result-pruner\",\"official\":false,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":false,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/dsh-cordis-client-runner\",\"official\":false,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":false,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/dsh-cua-bundle\",\"official\":true,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":true,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/dsh-cua-mcp\",\"official\":true,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":true,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/dsh-deepseek-chat-import\",\"official\":true,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":true,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/dsh-experimental-auto-review\",\"official\":true,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":true,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/dsh-experimental-badge-skill-bundle\",\"official\":true,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":true,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/dsh-experimental-cot-translation-bundle\",\"official\":true,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":true,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/dsh-experimental-forge-bundle\",\"official\":true,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":true,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/dsh-experimental-inspector-profile\",\"official\":true,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":true,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/dsh-experimental-liveshare\",\"official\":true,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":true,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/dsh-experimental-plugin-market-bundle\",\"official\":true,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":true,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/dsh-experimental-ralph-bundle\",\"official\":true,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":true,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/dsh-experimental-session-search\",\"official\":true,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":true,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/dsh-experimental-session-titles-bundle\",\"official\":true,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":true,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/dsh-experimental-terminal-bundle\",\"official\":true,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":true,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/dsh-experimental-tool-worktree\",\"official\":true,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":true,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/dsh-experimental-voice-input-bundle\",\"official\":true,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":true,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/dsh-fs-local\",\"official\":false,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":false,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/dsh-goal\",\"official\":false,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":false,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/dsh-goal-round-driver\",\"official\":false,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":false,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/dsh-headless\",\"official\":false,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":false,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/dsh-hmr\",\"official\":false,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":false,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/dsh-home-paths\",\"official\":false,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":false,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/dsh-http-proxy\",\"official\":false,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":false,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/dsh-jobs-local\",\"official\":false,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":false,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/dsh-launch-environment\",\"official\":false,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":false,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/dsh-mcp-client\",\"official\":false,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":false,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/dsh-mcp-resources\",\"official\":false,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":false,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/dsh-official-bundles\",\"official\":false,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":false,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/dsh-persona\",\"official\":false,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":false,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/dsh-plan-mode\",\"official\":false,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":false,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/dsh-plugin-manager\",\"official\":false,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":false,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/dsh-pwsh-local\",\"official\":false,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":false,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/dsh-pwsh-sandbox\",\"official\":false,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":false,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/dsh-schedule\",\"official\":false,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":false,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/dsh-sdk-app\",\"official\":false,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":false,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/dsh-sdk-minimal\",\"official\":false,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":false,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/dsh-session-persistence-sqlite\",\"official\":false,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":false,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/dsh-session-projection\",\"official\":false,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":false,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/dsh-session-reference\",\"official\":false,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":false,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/dsh-skill\",\"official\":false,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":false,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/dsh-skill-filesystem\",\"official\":false,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":false,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/dsh-skill-office\",\"official\":false,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":false,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/dsh-subagent-claude-code\",\"official\":true,\"availability\":\"missing\",\"meta\":{\"title\":{\"en\":\"Claude Code subagent\",\"zh\":\"Claude Code 子智能体\"},\"description\":{\"en\":\"Delegate one task to Claude Code using its native authentication and settings.\",\"zh\":\"使用 Claude Code 原生认证和设置委派单个任务。\"},\"icon\":\"data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMzYiIGhlaWdodD0iMzYiIHZpZXdCb3g9IjAgMCAzNiAzNiIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cmVjdCB4PSIxNC45ODkzIiB5PSIxNS4xODc3IiB3aWR0aD0iMTIuMjM2NSIgaGVpZ2h0PSIxMi4yMzY1IiByeD0iMiIgZmlsbD0idXJsKCNkc2hfcGx1Z2luX2FydF9SMGEpIiBmaWxsLW9wYWNpdHk9IjAuOCI+PC9yZWN0PjxyZWN0IHg9IjguODcxMDkiIHk9IjkuMDY5NyIgd2lkdGg9IjEyLjIzNjUiIGhlaWdodD0iMTIuMjM2NSIgcng9IjIiIGZpbGw9InVybCgjZHNoX3BsdWdpbl9hcnRfUjBiKSIgZmlsbC1vcGFjaXR5PSIwLjgiPjwvcmVjdD48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9ImRzaF9wbHVnaW5fYXJ0X1IwYSIgeDE9IjIxLjEwNzUiIHkxPSIxNS4xODc3IiB4Mj0iMjEuMTA3NSIgeTI9IjI3LjQyNDMiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIj48c3RvcCBzdG9wLWNvbG9yPSIjNDVFN0E0Ij48L3N0b3A+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMDU5MDlEIj48L3N0b3A+PC9saW5lYXJHcmFkaWVudD48bGluZWFyR3JhZGllbnQgaWQ9ImRzaF9wbHVnaW5fYXJ0X1IwYiIgeDE9IjE0Ljk4OTQiIHkxPSI5LjA2OTciIHgyPSIxNC45ODk0IiB5Mj0iMjEuMzA2MyIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiPjxzdG9wIHN0b3AtY29sb3I9IiM2OUI5RkYiPjwvc3RvcD48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMzMjRERTIiPjwvc3RvcD48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48L3N2Zz4K\"},\"enabled\":false,\"installed\":false,\"optional\":true,\"removable\":false,\"error\":{\"code\":\"operation-error\",\"diagnostic\":\"Official bundle @deepseek-ai/dsh-subagent-claude-code: built runtime is missing in /Users/devin/dsh-central-baea/packages/subagent/subagent-claude-code; run pnpm install and pnpm run build in /Users/devin/dsh-central-baea\"},\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/dsh-subagent-codex\",\"official\":true,\"availability\":\"missing\",\"meta\":{\"title\":{\"zh\":\"Codex 子智能体\",\"en\":\"Codex subagent\"},\"description\":{\"zh\":\"使用 Codex 原生认证和设置委派单个任务。\",\"en\":\"Delegate one task to Codex using its native authentication and settings.\"},\"icon\":\"data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMzYiIGhlaWdodD0iMzYiIHZpZXdCb3g9IjAgMCAzNiAzNiIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cmVjdCB4PSIxNC45ODkzIiB5PSIxNS4xODc3IiB3aWR0aD0iMTIuMjM2NSIgaGVpZ2h0PSIxMi4yMzY1IiByeD0iMiIgZmlsbD0idXJsKCNkc2hfcGx1Z2luX2FydF9SMGEpIiBmaWxsLW9wYWNpdHk9IjAuOCI+PC9yZWN0PjxyZWN0IHg9IjguODcxMDkiIHk9IjkuMDY5NyIgd2lkdGg9IjEyLjIzNjUiIGhlaWdodD0iMTIuMjM2NSIgcng9IjIiIGZpbGw9InVybCgjZHNoX3BsdWdpbl9hcnRfUjBiKSIgZmlsbC1vcGFjaXR5PSIwLjgiPjwvcmVjdD48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9ImRzaF9wbHVnaW5fYXJ0X1IwYSIgeDE9IjIxLjEwNzUiIHkxPSIxNS4xODc3IiB4Mj0iMjEuMTA3NSIgeTI9IjI3LjQyNDMiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIj48c3RvcCBzdG9wLWNvbG9yPSIjNDVFN0E0Ij48L3N0b3A+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMDU5MDlEIj48L3N0b3A+PC9saW5lYXJHcmFkaWVudD48bGluZWFyR3JhZGllbnQgaWQ9ImRzaF9wbHVnaW5fYXJ0X1IwYiIgeDE9IjE0Ljk4OTQiIHkxPSI5LjA2OTciIHgyPSIxNC45ODk0IiB5Mj0iMjEuMzA2MyIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiPjxzdG9wIHN0b3AtY29sb3I9IiM2OUI5RkYiPjwvc3RvcD48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMzMjRERTIiPjwvc3RvcD48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48L3N2Zz4K\"},\"enabled\":false,\"installed\":false,\"optional\":true,\"removable\":false,\"error\":{\"code\":\"operation-error\",\"diagnostic\":\"Official bundle @deepseek-ai/dsh-subagent-codex: built runtime is missing in /Users/devin/dsh-central-baea/packages/subagent/subagent-codex; run pnpm install and pnpm run build in /Users/devin/dsh-central-baea\"},\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/dsh-terminal\",\"official\":false,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":false,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/dsh-terminal-bash\",\"official\":false,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":false,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/dsh-time-context\",\"official\":false,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":false,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/dsh-timeline\",\"official\":true,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":true,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/dsh-tmux-context\",\"official\":false,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":false,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/dsh-token-meter\",\"official\":false,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":false,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/dsh-tool-ask-user\",\"official\":false,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":false,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/dsh-tool-bash\",\"official\":false,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":false,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/dsh-tool-bash-persistent\",\"official\":false,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":false,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/dsh-tool-cordis\",\"official\":false,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":false,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/dsh-tool-fs\",\"official\":false,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":false,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/dsh-tool-fs-search\",\"official\":false,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":false,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/dsh-tool-goal\",\"official\":false,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":false,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/dsh-tool-jobs\",\"official\":false,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":false,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/dsh-tool-present\",\"official\":false,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":false,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/dsh-tool-pwsh\",\"official\":false,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":false,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/dsh-tool-pwsh-persistent\",\"official\":false,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":false,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/dsh-tool-schedule\",\"official\":false,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":false,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/dsh-tool-skill\",\"official\":false,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":false,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/dsh-tool-str-replace-editor\",\"official\":false,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":false,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/dsh-tool-subagent\",\"official\":false,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":false,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/dsh-tool-subagent-control\",\"official\":false,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":false,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/dsh-tool-todo\",\"official\":false,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":false,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/dsh-tool-web\",\"official\":false,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":false,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/dsh-tool-workflow\",\"official\":false,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":false,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/dsh-tool-workspace-dependencies\",\"official\":false,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":false,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/dsh-web-app\",\"official\":false,\"availability\":\"missing\",\"enabled\":true,\"installed\":false,\"optional\":false,\"removable\":false,\"error\":{\"code\":\"not-bundle\"},\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/dsh-workflow-ptc\",\"official\":false,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":false,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"@deepseek-ai/schemastery\",\"official\":false,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":false,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"commander\",\"official\":false,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":false,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"js-yaml\",\"official\":false,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":false,\"removable\":false,\"rows\":[],\"overrides\":[]},{\"name\":\"node-addon-require-builtin\",\"official\":false,\"availability\":\"missing\",\"enabled\":false,\"installed\":false,\"optional\":false,\"removable\":false,\"rows\":[],\"overrides\":[]}]}}",
+  "body_json": {
+    "type": "server-response",
+    "rpcId": "a-initial_bundles",
+    "result": {
+      "ok": true,
+      "value": [
+        {
+          "name": "@deepseek-ai/cordis",
+          "official": false,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": false,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/cordis-plugin-include",
+          "official": false,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": false,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/cordis-plugin-loader",
+          "official": false,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": false,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/cordis-plugin-timer",
+          "official": false,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": false,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/dsh-acp-app",
+          "official": false,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": false,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/dsh-agent-instructions",
+          "official": false,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": false,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/dsh-agent-preset",
+          "official": false,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": false,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/dsh-agent-tool-presentation",
+          "official": false,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": false,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/dsh-app-boot",
+          "official": false,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": false,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/dsh-atomic-write",
+          "official": false,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": false,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/dsh-base",
+          "official": false,
+          "availability": "missing",
+          "enabled": true,
+          "installed": false,
+          "optional": false,
+          "removable": false,
+          "error": {
+            "code": "not-bundle"
+          },
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/dsh-client-ui-agent-preset",
+          "official": false,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": false,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/dsh-client-ui-cordis",
+          "official": false,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": false,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/dsh-cmdline",
+          "official": false,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": false,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/dsh-command-compact",
+          "official": false,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": false,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/dsh-command-goal",
+          "official": false,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": false,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/dsh-compaction-basic",
+          "official": false,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": false,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/dsh-compaction-tool-result-pruner",
+          "official": false,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": false,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/dsh-cordis-client-runner",
+          "official": false,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": false,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/dsh-cua-bundle",
+          "official": true,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": true,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/dsh-cua-mcp",
+          "official": true,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": true,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/dsh-deepseek-chat-import",
+          "official": true,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": true,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/dsh-experimental-auto-review",
+          "official": true,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": true,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/dsh-experimental-badge-skill-bundle",
+          "official": true,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": true,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/dsh-experimental-cot-translation-bundle",
+          "official": true,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": true,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/dsh-experimental-forge-bundle",
+          "official": true,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": true,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/dsh-experimental-inspector-profile",
+          "official": true,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": true,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/dsh-experimental-liveshare",
+          "official": true,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": true,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/dsh-experimental-plugin-market-bundle",
+          "official": true,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": true,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/dsh-experimental-ralph-bundle",
+          "official": true,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": true,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/dsh-experimental-session-search",
+          "official": true,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": true,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/dsh-experimental-session-titles-bundle",
+          "official": true,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": true,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/dsh-experimental-terminal-bundle",
+          "official": true,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": true,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/dsh-experimental-tool-worktree",
+          "official": true,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": true,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/dsh-experimental-voice-input-bundle",
+          "official": true,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": true,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/dsh-fs-local",
+          "official": false,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": false,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/dsh-goal",
+          "official": false,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": false,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/dsh-goal-round-driver",
+          "official": false,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": false,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/dsh-headless",
+          "official": false,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": false,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/dsh-hmr",
+          "official": false,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": false,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/dsh-home-paths",
+          "official": false,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": false,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/dsh-http-proxy",
+          "official": false,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": false,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/dsh-jobs-local",
+          "official": false,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": false,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/dsh-launch-environment",
+          "official": false,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": false,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/dsh-mcp-client",
+          "official": false,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": false,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/dsh-mcp-resources",
+          "official": false,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": false,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/dsh-official-bundles",
+          "official": false,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": false,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/dsh-persona",
+          "official": false,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": false,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/dsh-plan-mode",
+          "official": false,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": false,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/dsh-plugin-manager",
+          "official": false,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": false,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/dsh-pwsh-local",
+          "official": false,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": false,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/dsh-pwsh-sandbox",
+          "official": false,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": false,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/dsh-schedule",
+          "official": false,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": false,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/dsh-sdk-app",
+          "official": false,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": false,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/dsh-sdk-minimal",
+          "official": false,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": false,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/dsh-session-persistence-sqlite",
+          "official": false,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": false,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/dsh-session-projection",
+          "official": false,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": false,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/dsh-session-reference",
+          "official": false,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": false,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/dsh-skill",
+          "official": false,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": false,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/dsh-skill-filesystem",
+          "official": false,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": false,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/dsh-skill-office",
+          "official": false,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": false,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/dsh-subagent-claude-code",
+          "official": true,
+          "availability": "missing",
+          "meta": {
+            "title": {
+              "en": "Claude Code subagent",
+              "zh": "Claude Code 子智能体"
+            },
+            "description": {
+              "en": "Delegate one task to Claude Code using its native authentication and settings.",
+              "zh": "使用 Claude Code 原生认证和设置委派单个任务。"
+            },
+            "icon": "data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMzYiIGhlaWdodD0iMzYiIHZpZXdCb3g9IjAgMCAzNiAzNiIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cmVjdCB4PSIxNC45ODkzIiB5PSIxNS4xODc3IiB3aWR0aD0iMTIuMjM2NSIgaGVpZ2h0PSIxMi4yMzY1IiByeD0iMiIgZmlsbD0idXJsKCNkc2hfcGx1Z2luX2FydF9SMGEpIiBmaWxsLW9wYWNpdHk9IjAuOCI+PC9yZWN0PjxyZWN0IHg9IjguODcxMDkiIHk9IjkuMDY5NyIgd2lkdGg9IjEyLjIzNjUiIGhlaWdodD0iMTIuMjM2NSIgcng9IjIiIGZpbGw9InVybCgjZHNoX3BsdWdpbl9hcnRfUjBiKSIgZmlsbC1vcGFjaXR5PSIwLjgiPjwvcmVjdD48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9ImRzaF9wbHVnaW5fYXJ0X1IwYSIgeDE9IjIxLjEwNzUiIHkxPSIxNS4xODc3IiB4Mj0iMjEuMTA3NSIgeTI9IjI3LjQyNDMiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIj48c3RvcCBzdG9wLWNvbG9yPSIjNDVFN0E0Ij48L3N0b3A+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMDU5MDlEIj48L3N0b3A+PC9saW5lYXJHcmFkaWVudD48bGluZWFyR3JhZGllbnQgaWQ9ImRzaF9wbHVnaW5fYXJ0X1IwYiIgeDE9IjE0Ljk4OTQiIHkxPSI5LjA2OTciIHgyPSIxNC45ODk0IiB5Mj0iMjEuMzA2MyIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiPjxzdG9wIHN0b3AtY29sb3I9IiM2OUI5RkYiPjwvc3RvcD48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMzMjRERTIiPjwvc3RvcD48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48L3N2Zz4K"
+          },
+          "enabled": false,
+          "installed": false,
+          "optional": true,
+          "removable": false,
+          "error": {
+            "code": "operation-error",
+            "diagnostic": "Official bundle @deepseek-ai/dsh-subagent-claude-code: built runtime is missing in /Users/devin/dsh-central-baea/packages/subagent/subagent-claude-code; run pnpm install and pnpm run build in /Users/devin/dsh-central-baea"
+          },
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/dsh-subagent-codex",
+          "official": true,
+          "availability": "missing",
+          "meta": {
+            "title": {
+              "zh": "Codex 子智能体",
+              "en": "Codex subagent"
+            },
+            "description": {
+              "zh": "使用 Codex 原生认证和设置委派单个任务。",
+              "en": "Delegate one task to Codex using its native authentication and settings."
+            },
+            "icon": "data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMzYiIGhlaWdodD0iMzYiIHZpZXdCb3g9IjAgMCAzNiAzNiIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cmVjdCB4PSIxNC45ODkzIiB5PSIxNS4xODc3IiB3aWR0aD0iMTIuMjM2NSIgaGVpZ2h0PSIxMi4yMzY1IiByeD0iMiIgZmlsbD0idXJsKCNkc2hfcGx1Z2luX2FydF9SMGEpIiBmaWxsLW9wYWNpdHk9IjAuOCI+PC9yZWN0PjxyZWN0IHg9IjguODcxMDkiIHk9IjkuMDY5NyIgd2lkdGg9IjEyLjIzNjUiIGhlaWdodD0iMTIuMjM2NSIgcng9IjIiIGZpbGw9InVybCgjZHNoX3BsdWdpbl9hcnRfUjBiKSIgZmlsbC1vcGFjaXR5PSIwLjgiPjwvcmVjdD48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9ImRzaF9wbHVnaW5fYXJ0X1IwYSIgeDE9IjIxLjEwNzUiIHkxPSIxNS4xODc3IiB4Mj0iMjEuMTA3NSIgeTI9IjI3LjQyNDMiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIj48c3RvcCBzdG9wLWNvbG9yPSIjNDVFN0E0Ij48L3N0b3A+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMDU5MDlEIj48L3N0b3A+PC9saW5lYXJHcmFkaWVudD48bGluZWFyR3JhZGllbnQgaWQ9ImRzaF9wbHVnaW5fYXJ0X1IwYiIgeDE9IjE0Ljk4OTQiIHkxPSI5LjA2OTciIHgyPSIxNC45ODk0IiB5Mj0iMjEuMzA2MyIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiPjxzdG9wIHN0b3AtY29sb3I9IiM2OUI5RkYiPjwvc3RvcD48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMzMjRERTIiPjwvc3RvcD48L2xpbmVhckdyYWRpZW50PjwvZGVmcz48L3N2Zz4K"
+          },
+          "enabled": false,
+          "installed": false,
+          "optional": true,
+          "removable": false,
+          "error": {
+            "code": "operation-error",
+            "diagnostic": "Official bundle @deepseek-ai/dsh-subagent-codex: built runtime is missing in /Users/devin/dsh-central-baea/packages/subagent/subagent-codex; run pnpm install and pnpm run build in /Users/devin/dsh-central-baea"
+          },
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/dsh-terminal",
+          "official": false,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": false,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/dsh-terminal-bash",
+          "official": false,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": false,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/dsh-time-context",
+          "official": false,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": false,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/dsh-timeline",
+          "official": true,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": true,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/dsh-tmux-context",
+          "official": false,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": false,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/dsh-token-meter",
+          "official": false,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": false,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/dsh-tool-ask-user",
+          "official": false,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": false,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/dsh-tool-bash",
+          "official": false,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": false,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/dsh-tool-bash-persistent",
+          "official": false,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": false,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/dsh-tool-cordis",
+          "official": false,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": false,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/dsh-tool-fs",
+          "official": false,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": false,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/dsh-tool-fs-search",
+          "official": false,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": false,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/dsh-tool-goal",
+          "official": false,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": false,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/dsh-tool-jobs",
+          "official": false,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": false,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/dsh-tool-present",
+          "official": false,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": false,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/dsh-tool-pwsh",
+          "official": false,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": false,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/dsh-tool-pwsh-persistent",
+          "official": false,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": false,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/dsh-tool-schedule",
+          "official": false,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": false,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/dsh-tool-skill",
+          "official": false,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": false,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/dsh-tool-str-replace-editor",
+          "official": false,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": false,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/dsh-tool-subagent",
+          "official": false,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": false,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/dsh-tool-subagent-control",
+          "official": false,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": false,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/dsh-tool-todo",
+          "official": false,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": false,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/dsh-tool-web",
+          "official": false,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": false,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/dsh-tool-workflow",
+          "official": false,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": false,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/dsh-tool-workspace-dependencies",
+          "official": false,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": false,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/dsh-web-app",
+          "official": false,
+          "availability": "missing",
+          "enabled": true,
+          "installed": false,
+          "optional": false,
+          "removable": false,
+          "error": {
+            "code": "not-bundle"
+          },
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/dsh-workflow-ptc",
+          "official": false,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": false,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "@deepseek-ai/schemastery",
+          "official": false,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": false,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "commander",
+          "official": false,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": false,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "js-yaml",
+          "official": false,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": false,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        },
+        {
+          "name": "node-addon-require-builtin",
+          "official": false,
+          "availability": "missing",
+          "enabled": false,
+          "installed": false,
+          "optional": false,
+          "removable": false,
+          "rows": [],
+          "overrides": []
+        }
+      ]
+    }
+  }
+}

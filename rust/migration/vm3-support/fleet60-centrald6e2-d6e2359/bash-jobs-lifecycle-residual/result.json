@@ -1,0 +1,66 @@
+{
+  "lane": "bash-jobs-lifecycle-residual",
+  "status": "fail",
+  "candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "central_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "binary_built_at": "2026-11-29T15:20:18.665153+00:00",
+  "binary_verification": "exact sha256/size match for dsh and dsh-gpui; cargo reused unchanged artifact mtimes 15:09/15:10 UTC while manifest built_at/copy time is 15:20 UTC; see binary-verification.json",
+  "runtime_window": {
+    "lock_acquired_at": "2026-11-29T15:30:40.814294Z",
+    "headless_launch_at": "2026-11-29T15:30:40.814911Z",
+    "headless_exit_at": "2026-11-29T15:31:16.869517Z",
+    "desktop_probe_launch_at": "2026-11-29T15:31:19.577499Z",
+    "desktop_probe_exit_at": "2026-11-29T15:34:06.543508Z",
+    "lock_released_at": "2026-11-29T15:34:06.568798Z"
+  },
+  "defect_count": 12,
+  "defect_ids": [
+    "HEADLESS-PROFILE-TOOLS-ABSENT",
+    "JOBS-OWNER-REGISTRY-CAPTURE",
+    "BASH-SCHEMA-RESIDUAL-MISMATCH",
+    "BASH-BG-ACK-TEXT",
+    "BASH-CWD-PROJECTION",
+    "BASH-ENV-BUILTINS",
+    "BASH-SPILL-LOSS",
+    "JOBS-OUTPUT-CONCURRENCY",
+    "JOBS-WAITER-LEAK",
+    "JOBS-ERROR-IDENTITY",
+    "JOBS-COMPLETION-BUSY-CLASSIFICATION",
+    "PROC-KILL-ESCALATION"
+  ],
+  "runtime_summary": {
+    "headless": "fail: request/header had no tools key, zero tool events, final answer produced from memory",
+    "desktop_tool_admission": "pass: request/header had 41 tools including bash/job_output/job_list/job_kill and exact timeout/background descriptions",
+    "desktop_background_start": "fail: first controlled run_in_background bash call returned JOB_OWNER_NOT_LIVE; no job/registered or job/settled events",
+    "job_lifecycle_dynamic": "blocked by owner-admission failure: output/wait/kill/completion notices/process-tree behavior could not execute because no job id was created",
+    "process_tree_dynamic": "negative control only: no sleep 987654 existed because process-tree job never started"
+  },
+  "changed_since_fleet58": {
+    "implementation_files_unchanged": [
+      "jobs_factories.rs",
+      "tool-jobs execute/schema/render/controller",
+      "jobs-local registry",
+      "subprocess-local local.rs",
+      "bash-sandbox mod.rs",
+      "headless runner",
+      "desktop.rs"
+    ],
+    "relevant_changed_files": [
+      "sandbox_factories.rs (visibility-only render_policy_context change)",
+      "composer.rs (scope_key added to pre-step invocation)",
+      "desktop_remote.rs/web backend.rs (tests/settings/model catalog areas, no jobs lifecycle implementation edit)"
+    ],
+    "observed_behavior": "same lifecycle failures reproduce at exact candidate; desktop now successfully uses NVIDIA model and invokes the first bash tool, unlike fleet58 DeepSeek 401 run"
+  },
+  "artifacts": {
+    "evidence": "evidence.md",
+    "matrix": "matrix.json",
+    "defects": "defects.json",
+    "schema_comparison": "schema-comparison.json",
+    "fleet45_overlap": "fleet45-overlap-classification.json",
+    "exact_commands": "exact-commands.txt"
+  },
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/bash-jobs-lifecycle-residual",
+  "summary": "Fail: 12 residual exact-candidate defects. Fresh exact-binary headless still exposes no model-visible tools. Controlled desktop admits bash/jobs tools with exact advertised schema copy and now reaches the first bash background call, but that call fails JOB_OWNER_NOT_LIVE, so no job id, output, wait, kill, completion notice, or process-tree cleanup can occur. Static exact-source comparison reconfirms schema residual, ack text, cwd/env/spill, owner capture, output concurrency, waiter leak, error identity, completion busy classification, and immediate-SIGKILL escalation defects."
+}

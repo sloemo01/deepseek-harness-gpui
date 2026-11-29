@@ -1,0 +1,6 @@
+captured_at=2026-11-29T15:44:30.236625Z
+artifact_bytes=1746123
+files_over_5mib=[]
+forbidden_payload_cache_or_tmp_artifacts=[]
+isolated_temp_exists=False
+artifact_discipline_pass=True

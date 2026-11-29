@@ -1,0 +1,90 @@
+480:         let mut this = Self {
+481:             host_bridge,
+482:             host_events,
+483:             manager,
+484:             navigation: Navigation::default(),
+485:             ledger: ConfigLedger::default(),
+486:             tabs: Vec::new(),
+487:             locale,
+488:             dispatch,
+489:             settings_writable: false,
+490:             settings_served: BTreeSet::new(),
+491:             agent_loop: agent_loop_card::Controller::default(),
+492:             shell: shell_card::ShellCardController::default(),
+493:             subagent_limits: subagent_card::SubagentLimitsController::default(),
+494:             subagent_models: subagent_card::SubagentModelSelectionController::default(),
+495:             web_search: web_search_card::WebSearchCardController::default(),
+496:             settings_inputs: HashMap::new(),
+497:             settings_input_subscriptions: HashMap::new(),
+498:             web_provider_read: 0,
+499:             web_providers_loading: false,
+500:             web_credential_read: 0,
+
+777:     fn rebuild_official_items(&mut self) {
+778:         let locale = self.locale;
+779:         let label = |lookup: fn(Locale, &str) -> Option<&'static str>, key| {
+780:             lookup(locale, key).unwrap_or(key).to_owned()
+781:         };
+782:         let mut items = Vec::new();
+783:         if self.settings_served.contains(subagent_card::SUBAGENT_NS)
+784:             || self
+785:                 .settings_served
+786:                 .contains(subagent_card::SUBAGENT_MODEL_SELECTION_NS)
+787:         {
+788:             items.push((
+789:                 10,
+790:                 OfficialItem {
+791:                     id: subagent_card::ENTRY_ID.into(),
+792:                     label: label(subagent_card::locales::lookup, "subagentTitle"),
+793:                 },
+794:             ));
+795:         }
+796:         if self.settings_served.contains(web_search_card::WEB_NS) {
+797:             items.push((
+798:                 20,
+799:                 OfficialItem {
+800:                     id: web_search_card::ENTRY_ID.into(),
+801:                     label: label(web_search_card::locales::lookup, "title"),
+802:                 },
+803:             ));
+804:         }
+805:         if self.settings_served.contains(agent_loop_card::NAMESPACE) {
+806:             items.push((
+807:                 30,
+808:                 OfficialItem {
+809:                     id: agent_loop_card::NAMESPACE.into(),
+810:                     label: label(agent_loop_card::locales::lookup, "title"),
+811:                 },
+812:             ));
+813:         }
+814:         if self.settings_served.contains(shell_card::BASH_NS)
+815:             || self.settings_served.contains(shell_card::PWSH_NS)
+816:         {
+817:             items.push((
+818:                 40,
+819:                 OfficialItem {
+820:                     id: shell_card::ENTRY_ID.into(),
+821:                     label: label(shell_card::locales::lookup, "title"),
+822:                 },
+823:             ));
+824:         }
+825:         items.sort_by_key(|(order, _)| *order);
+826:         self.ledger.items = items.into_iter().map(|(_, item)| item).collect();
+827:     }
+
+2160: impl Render for PluginManagerSurface {
+2161:     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+2162:         self.viewport_width = f32::from(window.viewport_size().width);
+2163:         self.ensure_inputs(cx);
+2164:         self.ensure_settings_inputs(cx);
+2165:         let slots = self.render_config_slots(window, cx);
+2166:         let input = PageInput {
+2167:             snapshot: self.manager.snapshot(),
+2168:             navigation: &self.navigation,
+2169:             ledger: &self.ledger,
+2170:             tabs: &self.tabs,
+2171:             locale: self.locale,
+2172:             viewport_width: self.viewport_width,
+2173:             slots,
+2174:             row_filters: &self.row_filters,
+2175:             version_disclosures: &self.version_disclosures,

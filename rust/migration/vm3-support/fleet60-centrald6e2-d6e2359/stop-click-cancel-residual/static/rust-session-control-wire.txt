@@ -1,0 +1,42 @@
+--- rust/crates/api/session-controller/src/units/u003/wire.rs:110-130 at d6e23593aa48c69ef4e823a842eaddb61d2ad200
+   110	        Self::new(
+   111	            "gateway/bad-request",
+   112	            message,
+   113	            Value::Object(Default::default()),
+   114	        )
+   115	    }
+   116	
+   117	    pub fn cancelled(message: impl Into<String>) -> Self {
+   118	        Self::new(
+   119	            "gateway/cancelled",
+   120	            message,
+   121	            Value::Object(Default::default()),
+   122	        )
+   123	    }
+   124	}
+   125	
+   126	impl fmt::Display for RemoteFailure {
+   127	    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+   128	        write!(f, "{}: {}", self.code, self.message)
+   129	    }
+   130	}
+
+--- rust/crates/api/session-controller/src/units/u003/wire.rs:963-980 at d6e23593aa48c69ef4e823a842eaddb61d2ad200
+   963	/// Host-wide live state stream. Each generation starts with exactly one baseline.
+   964	#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+   965	#[serde(
+   966	    tag = "type",
+   967	    rename_all = "camelCase",
+   968	    rename_all_fields = "camelCase"
+   969	)]
+   970	pub enum SessionControlFrame {
+   971	    Baseline {
+   972	        value: SessionControlBaseline,
+   973	    },
+   974	    Projection {
+   975	        session_id: SessionId,
+   976	        seq: i64,
+   977	        #[serde(default)]
+   978	        changes: Vec<SessionProjectionChangeValue>,
+   979	    },
+   980	}

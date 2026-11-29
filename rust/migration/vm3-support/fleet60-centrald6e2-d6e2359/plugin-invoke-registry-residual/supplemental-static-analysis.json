@@ -1,0 +1,94 @@
+{
+  "attachment_admission": {
+    "backend_opens_command_plane_attachment_store": true,
+    "backend_passes_store_to_command_plane_services": true,
+    "commands_plugin_apply_lines": 1213,
+    "commands_plugin_sets_attachment_store": false,
+    "production_non_test_wiring_lines": [],
+    "production_non_test_wiring_present": false,
+    "production_set_attachment_store_grep_lines": [],
+    "runtime_default_attachment_store_none": 580,
+    "runtime_no_store_error_line": 834
+  },
+  "baseline_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "generated_at": "2026-11-29T15:22:03.286051Z",
+  "greps": {
+    "all_attachment_runtime_wiring_exact": {
+      "command": "git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'set_attachment_store|register_file_receipt_resolver' d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- rust",
+      "exit": 0,
+      "paths": [
+        "rust"
+      ],
+      "pattern": "set_attachment_store|register_file_receipt_resolver",
+      "stderr": "",
+      "stdout": "d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/interaction/commands/src/units/u007c/runtime.rs:591:    pub fn set_attachment_store(&self, store: Option<Arc<dyn CommandAttachmentStore>>) {\nd6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/interaction/commands/src/units/u007c/runtime.rs:653:    pub fn register_file_receipt_resolver(\nd6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/interaction/commands/src/units/u007c/tests.rs:486:    runtime.set_attachment_store(Some(Arc::new(NoopStore)));\nd6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/interaction/commands/src/units/u007c/tests.rs:503:        .register_file_receipt_resolver(Arc::new(move |_agent, receipt| {\nd6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/interaction/commands/src/units/u007c/tests.rs:533:    runtime.set_attachment_store(Some(Arc::new(NoopStore)));\nd6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/interaction/commands/src/units/u007c/tests.rs:567:    runtime.set_attachment_store(Some(Arc::new(NoopStore)));\n"
+    },
+    "postcommit_tool_command_live_mirror_exact": {
+      "command": "git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'hostServiceCall\\\\([\\'\"](tools|commands)/(register|dispose)|activation\\\\.committed.*toolCaptures|activation\\\\.committed.*commandCaptures' d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- rust/crates/cordis/src/js_bridge/node_worker.rs",
+      "exit": 1,
+      "paths": [
+        "rust/crates/cordis/src/js_bridge/node_worker.rs"
+      ],
+      "pattern": "hostServiceCall\\(['\"](tools|commands)/(register|dispose)|activation\\.committed.*toolCaptures|activation\\.committed.*commandCaptures",
+      "stderr": "",
+      "stdout": ""
+    },
+    "production_attachment_runtime_wiring_exact": {
+      "command": "git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'set_attachment_store|register_file_receipt_resolver' d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- rust/apps rust/crates/boot rust/crates/bundle",
+      "exit": 1,
+      "paths": [
+        "rust/apps",
+        "rust/crates/boot",
+        "rust/crates/bundle"
+      ],
+      "pattern": "set_attachment_store|register_file_receipt_resolver",
+      "stderr": "",
+      "stdout": ""
+    },
+    "tool_command_capture_exact": {
+      "command": "git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'activation\\\\.toolCaptures\\\\.push|activation\\\\.commandCaptures\\\\.push|toolCaptures: activation\\\\.toolCaptures|commandCaptures: activation\\\\.commandCaptures' d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- rust/crates/cordis/src/js_bridge/node_worker.rs",
+      "exit": 0,
+      "paths": [
+        "rust/crates/cordis/src/js_bridge/node_worker.rs"
+      ],
+      "pattern": "activation\\.toolCaptures\\.push|activation\\.commandCaptures\\.push|toolCaptures: activation\\.toolCaptures|commandCaptures: activation\\.commandCaptures",
+      "stderr": "",
+      "stdout": "d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/cordis/src/js_bridge/node_worker.rs:3198:        activation.toolCaptures.push({\nd6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/cordis/src/js_bridge/node_worker.rs:3324:        activation.commandCaptures.push({\nd6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/cordis/src/js_bridge/node_worker.rs:5943:        toolCaptures: activation.toolCaptures,\nd6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/cordis/src/js_bridge/node_worker.rs:5944:        commandCaptures: activation.commandCaptures,\nd6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/cordis/src/js_bridge/node_worker.rs:6481:    toolCaptures: activation.toolCaptures,\nd6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/cordis/src/js_bridge/node_worker.rs:6482:    commandCaptures: activation.commandCaptures,\n"
+    },
+    "web_postcommit_live_contrast_exact": {
+      "command": "git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'web/registerRoute|web/disposeRoute|activation && !activation\\\\.committed' d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- rust/crates/cordis/src/js_bridge/node_worker.rs",
+      "exit": 0,
+      "paths": [
+        "rust/crates/cordis/src/js_bridge/node_worker.rs"
+      ],
+      "pattern": "web/registerRoute|web/disposeRoute|activation && !activation\\.committed",
+      "stderr": "",
+      "stdout": "d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/cordis/src/js_bridge/node_worker.rs:1550:        Some(\"web/registerRoute\") => {\nd6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/cordis/src/js_bridge/node_worker.rs:1579:        Some(\"web/disposeRoute\") => {\nd6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/cordis/src/js_bridge/node_worker.rs:4018:  if (activation && !activation.committed) {\nd6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/cordis/src/js_bridge/node_worker.rs:4022:    hostServiceCall('web/registerRoute', capture).catch((error) => {\nd6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/cordis/src/js_bridge/node_worker.rs:4032:      hostServiceCall('web/disposeRoute', { callbackId }).catch((error) => {\n"
+    }
+  },
+  "line_refs": {
+    "backend_command_runtime_injection": 2787,
+    "backend_open_attachment_store": 2624,
+    "runtime_no_store_error": 834,
+    "runtime_register_file_receipt_resolver": 653,
+    "runtime_set_attachment_store": 591,
+    "worker_activation_commit": 6472,
+    "worker_command_capture": 3324,
+    "worker_tool_capture": 3198
+  },
+  "post_activation_registration": {
+    "activation_committed_line": 6472,
+    "activation_result_returns_copies_once_line": 6481,
+    "command_capture_push_line": 3324,
+    "commands_register_host_call_present": false,
+    "grep_postcommit_stdout": "",
+    "tool_capture_push_line": 3198,
+    "tools_register_host_call_present": false,
+    "web_route_live_postcommit_contrast_present": true
+  },
+  "relevant_file_delta_from_fleet55": [
+    "rust/apps/web/src/backend.rs",
+    "rust/crates/cordis/src/js_bridge/node_worker.rs"
+  ]
+}

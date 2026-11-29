@@ -1,0 +1,11 @@
+manifest_built_at=2026-11-29T15:20:18.665153+00:00
+static_extracted_at=2026-11-29T15:34:41.142680Z
+mechanical_compare_at=2026-11-29T15:35:56.156221Z
+binary_verified_at=2026-11-29T15:23:39.684894Z
+runtime_lock_acquired_at=2026-11-29T15:24:08.118430Z
+runtime_launch_at=2026-11-29T15:24:08.120560Z
+runtime_ready_at=2026-11-29T15:24:25.248788Z
+runtime_collection_finished_at=2026-11-29T15:24:27.268640Z
+runtime_finished_at=2026-11-29T15:24:27.387343Z
+screenshot_time=null (headless RPC probe)
+report_generated_at=2026-11-29T15:35:56.367726Z

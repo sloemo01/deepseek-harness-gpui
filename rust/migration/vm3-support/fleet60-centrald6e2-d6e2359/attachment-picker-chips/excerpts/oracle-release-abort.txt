@@ -1,0 +1,24 @@
+packages/client/ui-conversation/src/client/service.ts:508-530 @ oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+   508	  releaseDraftAttachment(id: DraftAttachmentId): void {
+   509	    const attachment = this.draftAttachments.get(id)
+   510	    if (attachment === undefined) return
+   511	    this.draftAttachments.delete(id)
+   512	    if (attachment.kind === 'image') revokePreview(attachment.previewUrl)
+   513	    // The stored Host object stays durable; only the draft's upload state ends.
+   514	    this.dropUpload(id)
+   515	  }
+   516	
+   517	  /** Abort one draft's active upload and drop its upload state. */
+   518	  private dropUpload(id: DraftAttachmentId): void {
+   519	    const operation = this.fileUploadOperations.get(id)
+   520	    this.fileUploadOperations.delete(id)
+   521	    operation?.controller.abort()
+   522	    this.forgetUpload(id)
+   523	  }
+   524	
+   525	  /** Drop one draft's upload state. */
+   526	  private forgetUpload(id: DraftAttachmentId): void {
+   527	    const uploads = this.fileUploads.getSnapshot()
+   528	    if (!(id in uploads)) return
+   529	    this.fileUploads.set(Object.fromEntries(Object.entries(uploads).filter(([key]) => key !== id)))
+   530	  }

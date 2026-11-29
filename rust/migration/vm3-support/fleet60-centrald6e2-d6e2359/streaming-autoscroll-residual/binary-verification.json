@@ -1,0 +1,37 @@
+{
+  "generated_at": "2026-11-29T15:29:05.102649+00:00",
+  "manifest_candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "expected_candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "candidate_matches": true,
+  "manifest_built_at": "2026-11-29T15:20:18.665153+00:00",
+  "build_exit": 0,
+  "build_log": "/Users/devin/dsh-centrald6e2-release.log",
+  "files": {
+    "dsh": {
+      "path": "/tmp/dshcentralrel-target/release/dsh",
+      "sha256": "39d7ac0d09629d5f2720aa41f64630f1223db53579f93c904d6fe260a940b35a",
+      "manifest_sha256": "39d7ac0d09629d5f2720aa41f64630f1223db53579f93c904d6fe260a940b35a",
+      "sha256_matches": true,
+      "size": 62089168,
+      "manifest_size": 62089168,
+      "size_matches": true,
+      "actual_mtime_utc": "2026-11-29T15:09:53.222431+00:00",
+      "manifest_mtime": "2026-11-29T15:20:18.515532+00:00",
+      "mtime_exactly_matches": false,
+      "mtime_note": "manifest was written after a 2.39s no-op exact-candidate cargo check; cargo did not rewrite unchanged artifacts, so executable inode mtimes predate manifest copy time while hashes/sizes match exactly"
+    },
+    "dsh-gpui": {
+      "path": "/tmp/dshcentralrel-target/release/dsh-gpui",
+      "sha256": "15935f9946dc94184203e6efcdab01abc7d6260f40663d89277515c441e4f892",
+      "manifest_sha256": "15935f9946dc94184203e6efcdab01abc7d6260f40663d89277515c441e4f892",
+      "sha256_matches": true,
+      "size": 60899936,
+      "manifest_size": 60899936,
+      "size_matches": true,
+      "actual_mtime_utc": "2026-11-29T15:10:09.536865+00:00",
+      "manifest_mtime": "2026-11-29T15:20:18.576134+00:00",
+      "mtime_exactly_matches": false,
+      "mtime_note": "manifest was written after a 2.39s no-op exact-candidate cargo check; cargo did not rewrite unchanged artifacts, so executable inode mtimes predate manifest copy time while hashes/sizes match exactly"
+    }
+  }
+}

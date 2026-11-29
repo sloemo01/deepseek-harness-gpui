@@ -1,0 +1,171 @@
+--- lines 4647-4655 ---
+ 4647	    trajectory_table: Entity<TrajectoryTable>,
+ 4648	    pending_trajectory_inspect_call_id: Option<String>,
+ 4649	    session_open_target: Entity<OpenTargetButton>,
+ 4650	    usage_open_turns: BTreeSet<u32>,
+ 4651	    copied_turn: Option<(u32, u64)>,
+ 4652	    copied_question_replies: HashMap<String, Task<()>>,
+ 4653	    backend_revision: u64,
+ 4654	    transcript_list: ListState,
+ 4655	    transcript_scrolled_up: bool,
+--- lines 7697-7705 ---
+ 7697	    fn close_stats_popover_on_escape(&mut self, event: &KeyDownEvent, cx: &mut Context<Self>) {
+ 7698	        if event.keystroke.key == "escape"
+ 7699	            && self.composer_stats_open != ComposerStatsOpen::default()
+ 7700	        {
+ 7701	            self.composer_stats_open = ComposerStatsOpen::default();
+ 7702	            cx.notify();
+ 7703	        }
+ 7704	    }
+ 7705	
+--- lines 9623-9635 ---
+ 9623	    fn escape_key_down(
+ 9624	        &mut self,
+ 9625	        event: &KeyDownEvent,
+ 9626	        window: &mut Window,
+ 9627	        cx: &mut Context<Self>,
+ 9628	    ) {
+ 9629	        if gpui_key_identity(&event.keystroke).code == "Escape" {
+ 9630	            self.close_drawer_surface(window, cx);
+ 9631	            cx.stop_propagation();
+ 9632	        }
+ 9633	    }
+ 9634	
+ 9635	    fn begin_settings_open(&mut self, cx: &mut Context<Self>) {
+--- lines 10739-10767 ---
+10739	    fn close_drawer_surface(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+10740	        if self.terminal_shell_menu_open {
+10741	            self.close_terminal_shell_menu();
+10742	            cx.notify();
+10743	            return;
+10744	        }
+10745	        if self.settings_state.open {
+10746	            self.settings_state.close();
+10747	            cx.notify();
+10748	            return;
+10749	        }
+10750	        if self.sidebar_state.more_open {
+10751	            self.sidebar_state.more_open = false;
+10752	            window.focus(&self.sidebar_more_focus.anchor);
+10753	            cx.notify();
+10754	            return;
+10755	        }
+10756	        if SidebarPresentation::for_viewport(f32::from(window.viewport_size().width))
+10757	            == SidebarPresentation::Drawer
+10758	        {
+10759	            self.sidebar_open = false;
+10760	            self.sidebar_state.collapsed = true;
+10761	            cx.notify();
+10762	        }
+10763	    }
+10764	
+10765	    fn start_workspace_session(&mut self, workspace_id: String, cx: &mut Context<Self>) {
+10766	        let (sessions, workspaces, terminals) = {
+10767	            let runtime = self.runtime.read(cx);
+--- lines 20201-20217 ---
+20201	            let row_count = chat_row_count + workflow_row_count;
+20202	            if self.transcript_list.item_count() != row_count {
+20203	                self.transcript_list.reset(row_count);
+20204	            }
+20205	            let detailed_usage = self
+20206	                .setting("ui-chat", "performanceUsage")
+20207	                .and_then(Value::as_str)
+20208	                .and_then(PerformanceUsageMode::parse)
+20209	                .unwrap_or_default()
+20210	                == PerformanceUsageMode::Detailed;
+20211	            let usage_open_turns = self.usage_open_turns.clone();
+20212	            let copied_turn = self.copied_turn.map(|(turn, _)| turn);
+20213	            let shell_entity = cx.entity();
+20214	            let transcript_session_key = compaction_session
+20215	                .as_ref()
+20216	                .map(|session| session.as_str().to_owned())
+20217	                .unwrap_or_else(|| "offline".to_owned());
+--- lines 20359-20389 ---
+20359	                                            cx.notify();
+20360	                                        }
+20361	                                    });
+20362	                                })
+20363	                                .detach();
+20364	                            })
+20365	                                as dsh_client_ui_chat::units::u116b::controls::RowCallback
+20366	                        };
+20367	                        let usage_toggle = {
+20368	                            let entity = shell_entity.clone();
+20369	                            Rc::new(move |_window: &mut Window, cx: &mut App| {
+20370	                                let _ = entity.update(cx, |this, cx| {
+20371	                                    if !this.usage_open_turns.insert(turn) {
+20372	                                        this.usage_open_turns.remove(&turn);
+20373	                                    }
+20374	                                    if this.usage_open_turns.len() > MAX_RESIDENT_TURN_TAILS
+20375	                                        && let Some(oldest) =
+20376	                                            this.usage_open_turns.iter().next().copied()
+20377	                                    {
+20378	                                        this.usage_open_turns.remove(&oldest);
+20379	                                    }
+20380	                                    cx.notify();
+20381	                                });
+20382	                            })
+20383	                                as dsh_client_ui_chat::units::u116b::controls::RowCallback
+20384	                        };
+20385	                        let branch_action = {
+20386	                            let entity = shell_entity.clone();
+20387	                            Rc::new(move |_window: &mut Window, cx: &mut App| {
+20388	                                let _ = entity.update(cx, |this, cx| {
+20389	                                    this.branch_turn_at(at_seq, parent_message_id.clone(), cx);
+--- lines 20805-20821 ---
+20805	        };
+20806	        if let Some(session_id) = remote_session_id {
+20807	            if self.session_id.0 != session_id.as_str() {
+20808	                self.session_id = SessionId(session_id.as_str().to_owned());
+20809	                self.workflow_panels.clear();
+20810	                // The oracle remounts dock pills per session, so an open
+20811	                // statistics dialog never survives a session switch.
+20812	                self.composer_stats_open = ComposerStatsOpen::default();
+20813	                self.usage_open_turns.clear();
+20814	                self.copied_turn = None;
+20815	                self.copied_question_replies.clear();
+20816	            }
+20817	            if self.right_sidebar.read(cx).controller.session_id != session_id.as_str() {
+20818	                self.right_sidebar.update(cx, |view, cx| {
+20819	                    view.controller.session_id = session_id.as_str().to_owned();
+20820	                    cx.notify();
+20821	                });
+--- lines 20945-20982 ---
+20945	                this.theme_runtime.adjust_font_sizes(delta);
+20946	                this.theme_rows_changed(cx);
+20947	                cx.stop_propagation();
+20948	            }))
+20949	            .capture_key_down(cx.listener(Self::shortcut_key_down))
+20950	            .on_key_down(cx.listener(Self::escape_key_down))
+20951	            .capture_key_up(cx.listener(Self::shortcut_key_up))
+20952	            .capture_any_mouse_down(cx.listener(|_, _, _, cx| {
+20953	                if InputModality::set(cx, InputModality::Pointer) {
+20954	                    cx.notify();
+20955	                }
+20956	            }))
+20957	            .on_mouse_down(
+20958	                MouseButton::Left,
+20959	                cx.listener(|this, _, _, cx| {
+20960	                    if InputModality::set(cx, InputModality::Pointer) {
+20961	                        cx.notify();
+20962	                    }
+20963	                    if this.language_menu_open {
+20964	                        this.language_menu_open = false;
+20965	                        cx.notify();
+20966	                    }
+20967	                }),
+20968	            )
+20969	            .on_scroll_wheel(cx.listener(|_, _, _, cx| cx.notify()))
+20970	            .on_mouse_up(
+20971	                MouseButton::Left,
+20972	                cx.listener(|this, event: &MouseUpEvent, window, cx| {
+20973	                    this.sidebar_drag = None;
+20974	                    this.right_split_drag = None;
+20975	                    this.right_float_drag = None;
+20976	                    if let Some(drag) = this.right_tab_drag.take() {
+20977	                        let x = f32::from(event.position.x);
+20978	                        let y = f32::from(event.position.y);
+20979	                        let moved = (x - drag.origin_x).abs() + (y - drag.origin_y).abs();
+20980	                        if moved >= 6.0 {
+20981	                            let viewport = f32::from(window.viewport_size().width);
+20982	                            let terminal_width = if this.terminal_sidebar.layout.fullscreen {

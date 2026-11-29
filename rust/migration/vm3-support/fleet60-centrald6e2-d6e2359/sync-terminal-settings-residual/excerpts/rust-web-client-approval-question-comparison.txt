@@ -1,0 +1,211 @@
+# exact candidate d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/web/src/browser_app.rs
+
+# lines 3368-3575
+  3368	        }
+  3369	        rows.retain(|interaction| match interaction {
+  3370	            BrowserPendingInteraction::Question(question)
+  3371	                if question.agent_id == session_id && question.call_id.is_some() =>
+  3372	            {
+  3373	                let call_id = question.call_id.as_deref().unwrap_or_default();
+  3374	                active.contains(call_id)
+  3375	                    || question.waterfall
+  3376	                    || question.busy.is_some()
+  3377	                    || question.settled
+  3378	            }
+  3379	            _ => true,
+  3380	        });
+  3381	    });
+  3382	}
+  3383	
+  3384	fn spawn_question_attach_wait(
+  3385	    state: ShellState,
+  3386	    event_id: String,
+  3387	    agent_id: String,
+  3388	    call_id: String,
+  3389	) {
+  3390	    wasm_bindgen_futures::spawn_local(async move {
+  3391	        let Some(mux) = REMOTE_EVENT_MUX.with(|slot| slot.borrow().clone()) else {
+  3392	            return;
+  3393	        };
+  3394	        let mut stream = match mux
+  3395	            .open(
+  3396	                "userQuestions/attachWait",
+  3397	                json!({"args":{"agentId":agent_id,"callId":call_id}}),
+  3398	            )
+  3399	            .await
+  3400	        {
+  3401	            Ok(stream) => stream,
+  3402	            Err(_) => return,
+  3403	        };
+  3404	        let first = match stream.next().await {
+  3405	            Ok(Some(Some(value))) => value,
+  3406	            Ok(Some(None)) => Value::Null,
+  3407	            _ => return,
+  3408	        };
+  3409	        let Some(remaining) = first.get("remainingMs").and_then(Value::as_f64) else {
+  3410	            return;
+  3411	        };
+  3412	        let now = js_sys::Date::now() as i64;
+  3413	        let deadline = now.saturating_add(remaining.max(0.0) as i64);
+  3414	        update_question(state, &event_id, |row| {
+  3415	            if row.engaged || row.held || row.continued || row.settled {
+  3416	                return;
+  3417	            }
+  3418	            let (next_deadline, next_remaining) =
+  3419	                question_attach_deadline(deadline, row.focused, now);
+  3420	            row.deadline_ms = next_deadline;
+  3421	            row.remaining_ms = next_remaining;
+  3422	        });
+  3423	        loop {
+  3424	            match stream.next().await {
+  3425	                Ok(Some(Some(_))) | Ok(Some(None)) => continue,
+  3426	                Ok(None) => {
+  3427	                    let active = lookup_question(state, &event_id).is_some_and(|row| {
+  3428	                        row.waterfall && !row.settled && !row.continued && row.busy.is_none()
+  3429	                    });
+  3430	                    if active {
+  3431	                        reject_question(
+  3432	                            state,
+  3433	                            event_id.clone(),
+  3434	                            "ASK_TIMED_OUT",
+  3435	                            ASK_TIMED_OUT_MESSAGE,
+  3436	                        );
+  3437	                    }
+  3438	                    break;
+  3439	                }
+  3440	                Err(_) => break,
+  3441	            }
+  3442	        }
+  3443	    });
+  3444	}
+  3445	
+  3446	fn accept_remote_event_invocation(
+  3447	    state: ShellState,
+  3448	    invocation: dsh_client_ui_core::interaction::RemoteEventInvocation,
+  3449	) {
+  3450	    match invocation.event.as_str() {
+  3451	        "approval/request" => {
+  3452	            let Some(request) = parse_approval_request(&invocation.request) else {
+  3453	                return;
+  3454	            };
+  3455	            upsert_pending_interaction(
+  3456	                state,
+  3457	                BrowserPendingInteraction::Approval(BrowserApprovalInteraction {
+  3458	                    key: interaction_key(
+  3459	                        "approval",
+  3460	                        &invocation.agent_id,
+  3461	                        request.call_id.as_deref(),
+  3462	                        &invocation.event_id,
+  3463	                    ),
+  3464	                    event_id: invocation.event_id,
+  3465	                    agent_id: invocation.agent_id,
+  3466	                    tool_name: request.tool_name,
+  3467	                    call_id: request.call_id,
+  3468	                    reason: request.reason,
+  3469	                    display_reason: request.display_reason,
+  3470	                    answered: false,
+  3471	                }),
+  3472	            );
+  3473	        }
+  3474	        "user-questions/request" => {
+  3475	            let Some(questions) =
+  3476	                parse_question_items(invocation.request.get("questions").unwrap_or(&Value::Null))
+  3477	            else {
+  3478	                return;
+  3479	            };
+  3480	            if questions.is_empty() {
+  3481	                return;
+  3482	            }
+  3483	            let wait = invocation.request.get("wait").and_then(Value::as_object);
+  3484	            let call_id = wait
+  3485	                .and_then(|wait| wait.get("callId"))
+  3486	                .and_then(Value::as_str)
+  3487	                .map(str::to_owned);
+  3488	            let timed = wait
+  3489	                .and_then(|wait| wait.get("timed"))
+  3490	                .and_then(Value::as_bool)
+  3491	                .unwrap_or(false);
+  3492	            let key = interaction_key(
+  3493	                "question",
+  3494	                &invocation.agent_id,
+  3495	                call_id.as_deref(),
+  3496	                &invocation.event_id,
+  3497	            );
+  3498	            let event_id = invocation.event_id.clone();
+  3499	            let agent_id = invocation.agent_id.clone();
+  3500	            let existing = state
+  3501	                .pending_interactions
+  3502	                .get_untracked()
+  3503	                .iter()
+  3504	                .any(|row| matches!(row, BrowserPendingInteraction::Question(question) if question.key == key));
+  3505	            if existing {
+  3506	                state.pending_interactions.update(|rows| {
+  3507	                    if let Some(BrowserPendingInteraction::Question(question)) = rows.iter_mut().find(|row| {
+  3508	                        matches!(row, BrowserPendingInteraction::Question(question) if question.key == key)
+  3509	                    }) {
+  3510	                        question.event_id = event_id.clone();
+  3511	                        question.questions = questions.clone();
+  3512	                        question.drafts = initial_question_drafts(&questions);
+  3513	                        question.timed = timed;
+  3514	                        question.hidden = false;
+  3515	                        question.continued = false;
+  3516	                        question.settled = false;
+  3517	                        question.waterfall = true;
+  3518	                        question.projection_state = UserQuestionState::Open;
+  3519	                    }
+  3520	                });
+  3521	            } else {
+  3522	                upsert_pending_interaction(
+  3523	                    state,
+  3524	                    BrowserPendingInteraction::Question(BrowserQuestionInteraction {
+  3525	                        key,
+  3526	                        event_id: event_id.clone(),
+  3527	                        agent_id: agent_id.clone(),
+  3528	                        drafts: initial_question_drafts(&questions),
+  3529	                        questions,
+  3530	                        call_id: call_id.clone(),
+  3531	                        timed,
+  3532	                        hidden: false,
+  3533	                        minimized: false,
+  3534	                        busy: None,
+  3535	                        feedback: None,
+  3536	                        index: 0,
+  3537	                        deadline_ms: None,
+  3538	                        remaining_ms: None,
+  3539	                        focused: false,
+  3540	                        engaged: false,
+  3541	                        held: false,
+  3542	                        continued: false,
+  3543	                        settled: false,
+  3544	                        waterfall: true,
+  3545	                        projection_state: UserQuestionState::Open,
+  3546	                    }),
+  3547	                );
+  3548	            }
+  3549	            if timed && let Some(call_id) = call_id {
+  3550	                spawn_question_attach_wait(state, event_id, agent_id, call_id);
+  3551	            }
+  3552	        }
+  3553	        _ => {}
+  3554	    }
+  3555	}
+  3556	
+  3557	async fn post_remote_event_result(
+  3558	    args: Value,
+  3559	    generation_signal: Option<web_sys::AbortSignal>,
+  3560	) -> Result<(), String> {
+  3561	    unary_call_with_signal("$events/result", args, generation_signal.as_ref())
+  3562	        .await
+  3563	        .map(|_| ())
+  3564	}
+  3565	
+  3566	fn spawn_answer_remote_event(
+  3567	    state: ShellState,
+  3568	    event_id: String,
+  3569	    outcome: Value,
+  3570	    rejection: Option<(&'static str, &'static str)>,
+  3571	    after: impl FnOnce(ShellState, String, Result<(), String>) + 'static,
+  3572	) {
+  3573	    let Some(client_id) = state.remote_event_client_id.get_untracked() else {
+  3574	        after(
+  3575	            state,

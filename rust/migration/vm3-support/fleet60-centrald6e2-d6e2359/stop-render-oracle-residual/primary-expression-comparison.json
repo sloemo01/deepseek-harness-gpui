@@ -1,0 +1,38 @@
+{
+  "generated_at": "2026-11-29T15:35:03.487612Z",
+  "comparisons": [
+    {
+      "name": "primaryStops",
+      "oracle": "running && subagent === null && !sending && (empty || blocked !== undefined)",
+      "candidate": "facts.running && !facts.subagent && !sending && (empty || facts.blocked)",
+      "pure_logic_match": true,
+      "integration_caveat": "blocked owner fact is hardcoded false in dsh-gpui main.rs:19149"
+    },
+    {
+      "name": "interruptible",
+      "oracle": "running && (continuable || (sending && subagent === null))",
+      "candidate": "facts.running && (facts.continuable_subagent || (sending && !facts.subagent))",
+      "pure_logic_match": true
+    },
+    {
+      "name": "primaryDisabled",
+      "oracle": "primaryStops ? stopAction === undefined : (!primaryRetries && empty) || disabled || machineBusy || uploadsPending",
+      "candidate": "if primary_stops { facts.cancel_denied } else { (!primary_retries && empty) || disabled || machine_busy || facts.uploads_pending }",
+      "pure_logic_match": true,
+      "integration_caveat": "cancel_denied hardcoded false"
+    },
+    {
+      "name": "primarySubmitMode click/enter shared mode",
+      "oracle": "resolveSubmitMode(busyEnter, running, 'enter', steeringAvailable)",
+      "candidate": "resolve_submit_mode(facts.busy_enter, facts.running, false, steering_available)",
+      "pure_logic_match": true
+    },
+    {
+      "name": "show/hide primary",
+      "oracle": "(primaryStops ? cancelDenied : promptDenied) ? null : control",
+      "candidate": "show_primary: !(if primary_stops { facts.cancel_denied } else { facts.prompt_denied })",
+      "pure_logic_match": true,
+      "integration_caveat": "denial facts hardcoded false"
+    }
+  ]
+}

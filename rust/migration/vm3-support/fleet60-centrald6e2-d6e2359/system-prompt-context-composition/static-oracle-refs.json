@@ -1,0 +1,91 @@
+{
+  "candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "candidate_exact_lines": {
+    "rust/crates/api/session-controller/src/units/u002/composer.rs": {
+      "assemble_prompt": {
+        "line": 1291,
+        "text": "fn assemble_prompt(&self) -> Result<PromptAssembly, Failure> {"
+      },
+      "prepare_step_input": {
+        "line": 1497,
+        "text": "async fn prepare_step_input("
+      },
+      "runtime_projection": {
+        "line": 1510,
+        "text": "&& let Some(projected) = projected_runtime_context(&self.agent, &sections)?"
+      },
+      "admit_model_attempt": {
+        "line": 1517,
+        "text": "async fn admit_model_attempt("
+      },
+      "system_update": {
+        "line": 1533,
+        "text": "self.admit_system_updates(position, &sections, !first_attempt)?;"
+      }
+    },
+    "rust/crates/core/system-prompt/src/units/u042a/render.rs": {
+      "render_prompt": {
+        "line": 258,
+        "text": "pub fn render_prompt(assembly: &PromptAssembly) -> Result<String, String> {"
+      },
+      "join_context_sections": {
+        "line": 279,
+        "text": "pub fn join_context_sections(sections: &[ContextSnapshotSection]) -> String {"
+      },
+      "render_context_sections": {
+        "line": 295,
+        "text": "pub fn render_context_sections("
+      }
+    },
+    "rust/crates/core/agent-loop/src/units/u029a/runtime_context.rs": {
+      "project": {
+        "line": 183,
+        "text": "pub fn project(&self, sections: &[ContextSnapshotSection]) -> Option<ProjectedReminder> {"
+      },
+      "intro_first": {
+        "line": 27,
+        "text": "const INITIAL_INTRO: &str = \"The following information describes your current session:\";"
+      },
+      "reminder": {
+        "line": 25,
+        "text": "pub const RUNTIME_CONTEXT_CLEARED: &str = \"<system-reminder>\\nCurrent runtime context: none. Earlier runtime-context snapshots no longer apply.\\n</system-reminder>\";"
+      }
+    },
+    "rust/crates/api/session-controller/src/units/u002/composition.rs": {
+      "context_order_test": {
+        "line": 863,
+        "text": "\"oracle context rows missing or out of order: {rows:?}; events: {:?}\","
+      },
+      "expected_rows": {
+        "line": 860,
+        "text": "\"time-context\","
+      }
+    }
+  },
+  "oracle_refs": {
+    "packages/core/system-prompt/src/index.ts": {
+      "renderPrompt": "348-354",
+      "joinContextSections": "373-377",
+      "assemble": "681-691"
+    },
+    "packages/core/agent-loop/src/runtime-context.ts": {
+      "projection": "76-91",
+      "firstIntro": "80-87"
+    },
+    "packages/skill/tool-skill/src/index.ts": {
+      "preStepInsertion": "258-263",
+      "catalogRender": "267-295",
+      "historyDigest": "390-406"
+    },
+    "packages/context/time-context/src/index.ts": {
+      "preStepListener": "199-242",
+      "timeText": "107-113"
+    },
+    "packages/llm/token-meter/src/estimate.ts": {
+      "charsPerToken": "12-18",
+      "estimateSystemMessage": "55-78",
+      "estimateToolsTokens": "105-112"
+    }
+  },
+  "static_note": "Exact candidate blobs were read with git show; oracle line numbers use nl -ba on /Users/devin/repos/deepseek-harness at HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96."
+}

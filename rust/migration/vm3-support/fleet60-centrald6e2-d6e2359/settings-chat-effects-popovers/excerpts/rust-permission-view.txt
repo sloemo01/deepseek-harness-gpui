@@ -1,0 +1,90 @@
+-- rust/crates/client/ui-permission-presets/src/units/u147b/view.rs:92-111 at d6e23593aa48c69ef4e823a842eaddb61d2ad200; anchor 'focus_handle' line 97
+    92	            locale,
+    93	            open: false,
+    94	            highlighted: None,
+    95	            confirmation: None,
+    96	            pending: None,
+    97	            focus: cx.focus_handle(),
+    98	        }
+    99	    }
+   100	
+   101	    pub fn project(
+   102	        &mut self,
+   103	        catalog: Option<Catalog>,
+   104	        surface: Surface,
+   105	        locale: Locale,
+   106	        cx: &mut Context<Self>,
+   107	    ) {
+   108	        self.catalog = catalog;
+   109	        self.surface = surface;
+   110	        self.locale = locale;
+   111	        if self.choices().is_none_or(|choices| !choices.writable) {
+
+-- rust/crates/client/ui-permission-presets/src/units/u147b/view.rs: NO MATCH for 'PermissionSurface::Session' at d6e23593aa48c69ef4e823a842eaddb61d2ad200
+
+
+-- rust/crates/client/ui-permission-presets/src/units/u147b/view.rs:18-37 at d6e23593aa48c69ef4e823a842eaddb61d2ad200; anchor 'compact' line 23
+    18	#[derive(Clone, Debug)]
+    19	pub enum Surface {
+    20	    Session {
+    21	        current: String,
+    22	        locked: bool,
+    23	        compact: bool,
+    24	    },
+    25	    Settings {
+    26	        configured: Option<String>,
+    27	        revision: u64,
+    28	        writable: bool,
+    29	    },
+    30	}
+    31	
+    32	#[derive(Clone)]
+    33	enum Action {
+    34	    Toggle,
+    35	    Pick(String),
+    36	    Acknowledge,
+    37	    Confirm,
+
+-- rust/crates/client/ui-permission-presets/src/units/u147b/view.rs:523-542 at d6e23593aa48c69ef4e823a842eaddb61d2ad200; anchor '.on_mouse_down_out(' line 528
+   523	                .max_w(px(360.))
+   524	                .p(px(4.))
+   525	                .rounded(px(16.))
+   526	                .bg(p.menu_surface_fill)
+   527	                .shadow(menu_shadow.clone())
+   528	                .on_mouse_down_out(cx.listener(|this, _, window, cx| {
+   529	                    this.perform(Action::Dismiss, window, cx);
+   530	                }))
+   531	                .children(options.iter().enumerate().map(|(index, preset)| {
+   532	                    let row = div()
+   533	                        .flex()
+   534	                        .min_h(px(34.))
+   535	                        .items_center()
+   536	                        .gap(px(6.))
+   537	                        .rounded(px(12.))
+   538	                        .px(px(8.))
+   539	                        .py(px(6.))
+   540	                        .text_size(px(13.))
+   541	                        .line_height(px(20.))
+   542	                        .text_color(p.alias_label_primary)
+
+-- rust/crates/client/ui-permission-presets/src/units/u147b/view.rs:40-59 at d6e23593aa48c69ef4e823a842eaddb61d2ad200; anchor 'fn render(' line 45
+    40	
+    41	#[derive(Clone)]
+    42	struct TextTooltip(SharedString);
+    43	
+    44	impl Render for TextTooltip {
+    45	    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    46	        let p = cx.theme().palette;
+    47	        div()
+    48	            .max_w(px(360.))
+    49	            .px(px(8.))
+    50	            .py(px(4.))
+    51	            .rounded(px(8.))
+    52	            .bg(p.alias_tooltip_bg)
+    53	            .text_color(p.alias_tooltip_label)
+    54	            .text_size(px(12.))
+    55	            .line_height(px(18.))
+    56	            .child(self.0.clone())
+    57	    }
+    58	}
+    59	

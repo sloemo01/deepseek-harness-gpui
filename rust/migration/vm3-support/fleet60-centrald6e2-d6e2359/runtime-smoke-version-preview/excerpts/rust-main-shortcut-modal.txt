@@ -1,0 +1,13 @@
+9398:         }
+9399:         cx.notify();
+9400:     }
+9401: 
+9402:     fn shortcut_modal(&self, cx: &App) -> Option<String> {
+9403:         if self.account_ui.read(cx).overlay_blocks_shell() {
+9404:             return Some("other".to_owned());
+9405:         }
+9406:         self.settings_state.open.then(|| "settings".to_owned())
+9407:     }
+9408: 
+9409:     fn shortcut_region(&self, window: &Window, cx: &App) -> ShortcutRegion {
+9410:         if self.terminal_focus.contains_focused(window, cx) {

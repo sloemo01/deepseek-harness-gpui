@@ -1,0 +1,12 @@
+--- rust/crates/api/session-controller/src/units/u002/composer/profile_model.rs:97-107 at d6e23593aa48c69ef4e823a842eaddb61d2ad200
+    97	    fn context_window(&self) -> Option<u64> {
+    98	        self.call
+    99	            .context
+   100	            .as_ref()
+   101	            .map(|context| context.context_window as u64)
+   102	    }
+   103	
+   104	    fn retry_policy(&self) -> Option<Value> {
+   105	        dsh_prelude::serde_json::to_value(&self.call.retry_policy).ok()
+   106	    }
+   107

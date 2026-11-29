@@ -1,0 +1,21 @@
+5105	                                == format!(
+5106	                                    "/{}",
+5107	                                    cx.t("command", &format!("token.{}", command.name))
+5108	                                ));
+5109	                        if bare || command.input.is_some() {
+5110	                            let separator = trimmed.find(char::is_whitespace);
+5111	                            let args = separator
+5112	                                .map(|index| trimmed[index..].trim_start())
+5113	                                .unwrap_or("");
+5114	                            let line = if args.is_empty() {
+5115	                                canonical
+5116	                            } else {
+5117	                                format!("{canonical} {args}")
+5118	                            };
+5119	                            this.execute_command_line(line, true, cx);
+5120	                            return;
+5121	                        }
+5122	                    }
+5123	                    this.submit_composer_admission(draft.clone(), *mode, cx);
+5124	                }
+5125	                InputBarEvent::SteerQueue => this.steer_composer_queue(cx),

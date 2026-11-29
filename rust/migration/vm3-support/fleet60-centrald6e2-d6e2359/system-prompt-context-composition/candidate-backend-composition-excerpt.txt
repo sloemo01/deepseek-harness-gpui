@@ -1,0 +1,166 @@
+            .unwrap_or_else(std::env::temp_dir)
+            .display()
+            .to_string();
+        let cwd = std::env::current_dir()
+            .map(|path| path.display().to_string())
+            .unwrap_or_else(|_| "/".to_owned());
+        let settings = SettingsBackend::open(state_root).await?;
+        let shortcuts = BrowserShortcutsBackend::new(settings.clone());
+        let credentials = CredentialsBackend::open(state_root).await?;
+        let runtime = if let Some((profile, _)) = &profile {
+            let sessions = profile.get::<SessionStore>("sessions").ok_or("web profile has no sessions service")?;
+            let agents = profile.get::<dsh_core_agent::LiveAgentRegistry>("agents").ok_or("web profile has no agents service")?;
+            SessionPersistenceRuntime::with_stores(Arc::new(persistence.clone()), (*sessions).clone(), (*agents).clone())
+        } else if let Some(tooling) = &options.profile_tooling {
+            SessionPersistenceRuntime::with_stores(
+                Arc::new(persistence.clone()),
+                SessionStore::new(),
+                tooling.agents.clone(),
+            )
+        } else {
+            SessionPersistenceRuntime::new(Arc::new(persistence.clone()))
+        };
+        let terminals = TerminalController::new(
+            LocalTerminalRuntime::new(cwd.clone(), Arc::clone(&session_cwds)),
+            TerminalControllerConfig::default(),
+        );
+        let directory_picker = match options.directory_picker {
+            DirectoryPickerBackendKind::Native => {
+                ComposedDirectoryPicker::Native(NativeDirectoryPicker::new().capability())
+            }
+            DirectoryPickerBackendKind::Browse => ComposedDirectoryPicker::Browse(
+                BrowseDirectoryPicker::default().browse_capability(),
+            ),
+        };
+        let default_model = AgentModelSelection {
+            provider: std::env::var("DSH_BROWSER_MODEL_PROVIDER")
+                .unwrap_or_else(|_| "nvidia-nim".to_owned()),
+            model: std::env::var("DSH_BROWSER_MODEL")
+                .unwrap_or_else(|_| "nvidia/nemotron-3.5-bolt-e4b".to_owned()),
+            reasoning_effort: std::env::var("DSH_BROWSER_REASONING_EFFORT").ok(),
+        };
+        let api_key_resolver = Arc::new(BackendModelApiKeyResolver::new(
+            credentials.provider.clone(),
+        ));
+        let attachments = crate::command_plane::open_attachment_store(state_root);
+        let standalone_tooling = profile.as_ref().map(|(profile, _)| {
+            Ok::<_, String>(ProfileTooling {
+                tools: profile.get::<ToolRegistry>("tools").ok_or("web profile has no tools service")?,
+                presets: profile.get("agentPresets").ok_or("web profile has no agentPresets service")?,
+                agents: runtime.agents(),
+            })
+        }).transpose()?;
+        let (tool_registry, live_presets, builtin_tool_registrations) =
+            match standalone_tooling.or(options.profile_tooling) {
+                Some(profile) => {
+                    if options.legacy_tools.is_some() {
+                        return Err(
+                            "profile tooling and standalone legacy tooling are mutually exclusive"
+                                .into(),
+                        );
+                    }
+                    (profile.tools, Some(profile.presets), Vec::new())
+                }
+                None => {
+                    let registry = Arc::new(ToolRegistry::new());
+                    let bash = register_native_bash_tool(&registry)?;
+                    (registry, None, vec![bash])
+                }
+            };
+        if live_presets.is_some() {
+            projections
+                .register_projection(Arc::new(
+                    dsh_preset_agent_preset_registry::units::u103b::types::AgentPresetProjection,
+                ))
+                .map_err(|error| format!("agentPreset projection registration failed: {error}"))?;
+        }
+        let legacy_runtime = match &options.legacy_tools {
+            Some(tooling) => {
+                Some(activate_legacy_tooling(tooling, tool_registry.clone(), &cwd).await?)
+            }
+            None => None,
+        };
+        // The session-title plane composes over the same live-agent registry
+        // the persistence runtime hands to the session host, so titles
+        // generate and stream for every agent the composition activates.
+        let title_plane = crate::title_plane::install_title_plane(
+            projections.as_ref(),
+            runtime.agents(),
+            api_key_resolver.clone(),
+        )?;
+        let titles = Arc::new(crate::title_plane::ServiceTitleFacade::new(
+            title_plane.service(),
+            runtime.agents(),
+        ));
+        let profile_llm = options
+            .profile_llm
+            .or_else(|| profile.as_ref().and_then(|(profile, _)| profile.get::<LlmRuntime>("llm")));
+        let profile_default_model = options.profile_default_model.or_else(|| {
+            profile.as_ref().and_then(|(profile, _)| profile.get("agentDefaultModel"))
+        });
+        let profile_models = profile_llm.as_ref().map(|runtime| {
+            let models = Arc::new(RuntimeLlmRegistryFacade { runtime: runtime.clone() });
+            (
+                models.clone() as Arc<dyn LlmRegistryFacade>,
+                models as Arc<dyn LlmCommandFacade>,
+            )
+        });
+        let workspace_changes = profile.as_ref().and_then(|(profile, _)| profile.get("workspaceChanges"));
+        if let Some(changes) = &workspace_changes {
+            crate::workspace_changes::install_worker_intents(&tool_registry, Arc::clone(changes));
+        }
+        let mut turn_composition = match &profile_llm {
+            Some(runtime) => TurnCompositionServices::with_llm_runtime(
+                runtime.clone(),
+                tool_registry,
+                api_key_resolver.clone(),
+            ),
+            None => TurnCompositionServices::nvidia_nim_with_api_key_resolver(
+                tool_registry, api_key_resolver.clone(), None,
+            ),
+        };
+        if let Some(changes) = &workspace_changes {
+            turn_composition = turn_composition.with_workspace_changes(Arc::clone(changes));
+        }
+        let profile_commands = profile.as_ref().and_then(|(profile, _)| profile.get("commands"));
+        let profile_plugin_manager = profile
+            .as_ref()
+            .and_then(|(profile, _)| profile.get::<PluginManager>("pluginManager"));
+        let preset_dispatcher = if let Some((profile, dispatcher)) = profile {
+            let system_prompt = profile.get::<SystemPrompt>("systemPrompt").ok_or("web profile has no systemPrompt service")?;
+            turn_composition = turn_composition.with_system_prompt(system_prompt);
+            let bridge = profile.get::<dsh_cordis::js_bridge::JsCompatFacade>(dsh_cordis::js_bridge::JS_BRIDGE_SERVICE_KEY)
+                .ok_or("web profile has no JS compatibility bridge")?;
+            turn_composition = turn_composition.with_js_bridge(bridge.bridge().clone());
+            let registry = live_presets.as_ref().ok_or("web profile has no agentPresets service")?;
+            turn_composition = turn_composition.with_preset_registry(registry.clone());
+            let default = registry.resolve(None).await.map_err(|error| error.to_string())?;
+            if let Some(error) = default.broken {
+                return Err(format!("Agent preset {} is unavailable: {error}", default.id));
+            }
+            Some(dispatcher)
+        } else {
+            None
+        };
+        let (services, shared) = crate::command_plane::command_plane_services(
+            workspace.clone(),
+            catalog.clone(),
+            projections.clone(),
+            settings.clone(),
+            api_key_resolver.clone(),
+            attachments,
+            runtime.clone(),
+            turn_composition,
+            default_model.clone(),
+            profile_default_model,
+            profile_models,
+            cwd.clone(),
+            Some(titles),
+        );
+        runtime.install_projection_runtime(projections.clone());
+        let model_registry = services.llm.clone();
+        let composition =
+            dsh_api_session_controller::units::u002::composition::NativeSessionComposition::compose_with_preset_binding(
+                services,
+                |agents| live_presets.clone().map(|registry| match preset_dispatcher {
+                    Some(dispatcher) => dsh_api_session_controller::units::u002::presets::register_live_agent_preset_remote(dispatcher, registry, agents),

@@ -1,0 +1,12 @@
+diff --git a/rust/crates/api/session-controller/src/units/u002/composer.rs b/rust/crates/api/session-controller/src/units/u002/composer.rs
+index e3e4feea7..d60eef7fa 100644
+--- a/rust/crates/api/session-controller/src/units/u002/composer.rs
++++ b/rust/crates/api/session-controller/src/units/u002/composer.rs
+@@ -875,6 +875,7 @@ impl PreStepListener for JsPreStepBridgeListener {
+         let header = self.agent.header();
+         let invocation = JsPreStepInvocation {
+             agent_id: self.agent.id().as_str().to_owned(),
++            scope_key: self.agent.scope_key().id().to_string(),
+             session_cwd: header.cwd,
+             parent_session_id: header.parent_session.map(|id| id.to_string()),
+             delegation_depth: header.delegation_depth,

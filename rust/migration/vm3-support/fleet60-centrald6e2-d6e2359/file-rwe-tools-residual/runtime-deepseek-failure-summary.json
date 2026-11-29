@@ -1,0 +1,140 @@
+{
+  "status": "pass-runtime-contact",
+  "binary_facts": {
+    "path": "/Users/devin/dsh-fleet60-runtime/dsh",
+    "manifest_path": "/Users/devin/dsh-fleet60-runtime/build-manifest.json",
+    "manifest_candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+    "manifest_built_at": "2026-11-29T15:20:18.665153+00:00",
+    "manifest_dsh_sha256": "39d7ac0d09629d5f2720aa41f64630f1223db53579f93c904d6fe260a940b35a",
+    "actual_sha256": "39d7ac0d09629d5f2720aa41f64630f1223db53579f93c904d6fe260a940b35a",
+    "actual_size": 62089168,
+    "actual_mtime_epoch": 1795965618.5155318,
+    "verified_exact_manifest_match": true
+  },
+  "lock_acquired_at": "2026-11-29T15:29:39.440295Z",
+  "launch_at": "2026-11-29T15:29:39.465088Z",
+  "ready_at": "2026-11-29T15:29:51.335129Z",
+  "collection_finished_at": "2026-11-29T15:29:55.557336Z",
+  "screenshot_at": null,
+  "session_id_redacted": true,
+  "prompt_http_status": 200,
+  "prompt2_http_status": 200,
+  "analysis": {
+    "event_count": 25,
+    "event_kinds": [
+      "permission/preset",
+      "sandbox/mode",
+      "approval/policy",
+      "agent/inbox/spliced",
+      "turn/start",
+      "agent/inbox/spliced",
+      "step/start",
+      "system/message",
+      "user/message",
+      "session/title",
+      "request/header",
+      "request/context",
+      "session/title-llm-request",
+      "session/title-llm-request",
+      "assistant/attempt",
+      "step/end",
+      "turn/end",
+      "agent/inbox/spliced",
+      "turn/start",
+      "agent/inbox/spliced",
+      "step/start",
+      "user/message",
+      "assistant/attempt",
+      "step/end",
+      "turn/end"
+    ],
+    "terminal_main_observed": true,
+    "terminal_outside_observed": true,
+    "tool_event_count": 0,
+    "rwe_call_count": 0,
+    "rwe_result_count": 0,
+    "rwe_call_counts": {
+      "read": 0,
+      "write": 0,
+      "edit": 0
+    },
+    "rwe_pairs": [],
+    "rwe_result_meta_values": [],
+    "has_any_rwe_presentation_meta": false,
+    "first_system": {
+      "content_count": 0,
+      "sections": [],
+      "text_length": 0,
+      "has_read_guidance": false,
+      "has_write_guidance": false,
+      "has_edit_guidance": false,
+      "text_prefix": ""
+    },
+    "wire_schema_properties": {
+      "read": [
+        "file_path",
+        "limit",
+        "offset"
+      ],
+      "write": [
+        "content",
+        "file_path",
+        "justification",
+        "sandbox_permissions"
+      ],
+      "edit": [
+        "file_path",
+        "justification",
+        "new_string",
+        "old_string",
+        "replace_all",
+        "sandbox_permissions"
+      ],
+      "bash": [
+        "command",
+        "description",
+        "justification",
+        "run_in_background",
+        "sandbox_permissions",
+        "timeoutMs",
+        "workdir"
+      ]
+    },
+    "probe_file_exists": false,
+    "probe_file_content": null,
+    "expected_final_content": "omega\nbeta\ndelta\n",
+    "filesystem_effect_matches": false,
+    "capped_read_result": {
+      "pair_count": 0,
+      "isError": null,
+      "has_output_capped_footer": false,
+      "has_showing_lines": false,
+      "text_tail": ""
+    },
+    "big_read_result": {
+      "pair_count": 0,
+      "isError": null,
+      "has_fs_too_large": false,
+      "text_prefix": ""
+    },
+    "astral_read_result": {
+      "pair_count": 0,
+      "isError": null,
+      "contains_replacement_char": false,
+      "text_length": 0,
+      "text_tail": ""
+    },
+    "outside_write_result": {
+      "pair_count": 0,
+      "target": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/file-rwe-tools-residual/outside-workspace-probe.txt",
+      "isError": null,
+      "text_prefix": "",
+      "has_sandbox_denial": false,
+      "outside_file_exists": false,
+      "outside_file_content": null
+    },
+    "poll_page_count": 4
+  },
+  "shutdown_returncode": 0,
+  "finished_at": "2026-11-29T15:29:55.557345Z"
+}

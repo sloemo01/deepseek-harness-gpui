@@ -1,0 +1,39 @@
+{
+  "captured_at": "2026-11-29T15:42:21.309991Z",
+  "which_node": {
+    "command": [
+      "/usr/bin/which",
+      "node"
+    ],
+    "rc": 0,
+    "stdout": "/opt/homebrew/bin/node",
+    "stderr": ""
+  },
+  "node_version": {
+    "command": [
+      "node",
+      "--version"
+    ],
+    "rc": 0,
+    "stdout": "v24.21.0",
+    "stderr": ""
+  },
+  "which_npm": {
+    "command": [
+      "/usr/bin/which",
+      "npm"
+    ],
+    "rc": 0,
+    "stdout": "/opt/homebrew/bin/npm",
+    "stderr": ""
+  },
+  "npm_version": {
+    "command": [
+      "npm",
+      "--version"
+    ],
+    "rc": 0,
+    "stdout": "10.8.3",
+    "stderr": ""
+  }
+}

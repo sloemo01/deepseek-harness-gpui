@@ -1,0 +1,180 @@
+{
+  "clicks": [
+    {
+      "action": "click",
+      "label": "workspace-chip-open",
+      "rx": 0.365,
+      "ry": 0.414,
+      "utc": "2026-11-29T15:37:01.318650Z",
+      "x": 627,
+      "y": 529
+    },
+    {
+      "action": "click",
+      "label": "neutral-outside-while-picker-open",
+      "rx": 0.82,
+      "ry": 0.82,
+      "utc": "2026-11-29T15:37:02.684163Z",
+      "x": 1210,
+      "y": 862
+    },
+    {
+      "action": "click",
+      "label": "workspace-chip-toggle-close",
+      "rx": 0.365,
+      "ry": 0.414,
+      "utc": "2026-11-29T15:37:03.807774Z",
+      "x": 627,
+      "y": 529
+    },
+    {
+      "action": "click",
+      "label": "composer-capsule-open-request",
+      "rx": 0.58,
+      "ry": 0.535,
+      "utc": "2026-11-29T15:37:04.805808Z",
+      "x": 902,
+      "y": 629
+    },
+    {
+      "action": "click",
+      "label": "composer-capsule-repeat-while-open",
+      "rx": 0.58,
+      "ry": 0.535,
+      "utc": "2026-11-29T15:37:05.859920Z",
+      "x": 902,
+      "y": 629
+    },
+    {
+      "action": "click",
+      "label": "workspace-chip-reopen-for-row-keys",
+      "rx": 0.365,
+      "ry": 0.414,
+      "utc": "2026-11-29T15:37:06.907362Z",
+      "x": 627,
+      "y": 529
+    },
+    {
+      "action": "click",
+      "label": "pinned-plus-add-workspace",
+      "rx": 0.4,
+      "ry": 0.672,
+      "utc": "2026-11-29T15:37:09.557139Z",
+      "x": 672,
+      "y": 741
+    },
+    {
+      "action": "click",
+      "label": "workspace-chip-reopen-for-search",
+      "rx": 0.365,
+      "ry": 0.414,
+      "utc": "2026-11-29T15:37:12.147199Z",
+      "x": 627,
+      "y": 529
+    },
+    {
+      "action": "click",
+      "label": "picker-search-field",
+      "rx": 0.42,
+      "ry": 0.45,
+      "utc": "2026-11-29T15:37:13.169188Z",
+      "x": 698,
+      "y": 559
+    },
+    {
+      "action": "click",
+      "label": "first-filtered-workspace-row",
+      "rx": 0.42,
+      "ry": 0.493,
+      "utc": "2026-11-29T15:37:16.140230Z",
+      "x": 698,
+      "y": 594
+    }
+  ],
+  "first_screenshot_at": "2026-11-29T15:37:00.252810Z",
+  "important_pixel_transitions": {
+    "arrows_unchanged": true,
+    "outside_click_unchanged": true,
+    "row_escape_unchanged": true,
+    "search_enter_unchanged": true,
+    "search_escape_unchanged": true
+  },
+  "keys": [
+    {
+      "action": "key",
+      "code": 125,
+      "label": "arrow-down-row-navigation-1",
+      "mods": [],
+      "utc": "2026-11-29T15:37:07.505684Z"
+    },
+    {
+      "action": "key",
+      "code": 125,
+      "label": "arrow-down-row-navigation-2",
+      "mods": [],
+      "utc": "2026-11-29T15:37:07.717892Z"
+    },
+    {
+      "action": "key",
+      "code": 125,
+      "label": "arrow-down-row-navigation-3",
+      "mods": [],
+      "utc": "2026-11-29T15:37:07.927500Z"
+    },
+    {
+      "action": "key",
+      "code": 125,
+      "label": "arrow-down-row-navigation-4",
+      "mods": [],
+      "utc": "2026-11-29T15:37:08.148829Z"
+    },
+    {
+      "action": "key",
+      "code": 53,
+      "label": "escape-from-row-focus",
+      "mods": [],
+      "utc": "2026-11-29T15:37:08.611756Z"
+    },
+    {
+      "action": "key",
+      "code": 53,
+      "label": "escape-native-directory-picker",
+      "mods": [],
+      "utc": "2026-11-29T15:37:10.981692Z"
+    },
+    {
+      "action": "key",
+      "code": 36,
+      "label": "enter-in-search",
+      "mods": [],
+      "utc": "2026-11-29T15:37:14.311421Z"
+    },
+    {
+      "action": "key",
+      "code": 53,
+      "label": "escape-in-search",
+      "mods": [],
+      "utc": "2026-11-29T15:37:15.209006Z"
+    },
+    {
+      "action": "key",
+      "code": 12,
+      "label": "quit",
+      "mods": [
+        "command down"
+      ],
+      "utc": "2026-11-29T15:37:17.531161Z"
+    }
+  ],
+  "last_screenshot_at": "2026-11-29T15:37:17.530961Z",
+  "relative_coordinate_system": "x/y are absolute screen coordinates computed as window origin plus rx*width, ry*height; screenshot regions use the same fractional window-relative system",
+  "screenshot_count": 20,
+  "window": {
+    "action": "window_metrics",
+    "height": 820,
+    "utc": "2026-11-29T15:37:00.130588Z",
+    "width": 1280,
+    "x": 160,
+    "y": 190
+  }
+}

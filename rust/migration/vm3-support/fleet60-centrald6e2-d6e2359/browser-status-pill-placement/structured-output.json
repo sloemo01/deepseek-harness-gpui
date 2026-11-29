@@ -1,0 +1,9 @@
+{
+  "lane": "browser-status-pill-placement",
+  "status": "fail",
+  "summary": "FAIL: oracle DirectoryBrowser measurements confirm the 300ms hidden-to-visible transition and exact floating Loading… geometry (absolute right 16/bottom 8, 68x22px, padding 2px 8px). Exact candidate source shows the Leptos Browser/WebUI has no loading pill or slow-scan state path (BSP-001); the GPUI u145b unit has the 300ms timer but renders the indicator as a layout-shifting row with wrong geometry (BSP-002) and has mismatched truncated/error row geometry/color (BSP-003). Clone WebUI runtime DOM capture was blocked because the exact dsh binary's tokenized WebUI URL returned repeated 404s after host readiness; this blocker is documented separately and not counted as a geometry defect. Evidence is in result.json, evidence.md, static-source-comparison.json, runtime-summary.json, logs, excerpts, and oracle screenshots.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/browser-status-pill-placement",
+  "defect_count": 3,
+  "central_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "binary_built_at": "2026-11-29T15:20:18.665153+00:00"
+}

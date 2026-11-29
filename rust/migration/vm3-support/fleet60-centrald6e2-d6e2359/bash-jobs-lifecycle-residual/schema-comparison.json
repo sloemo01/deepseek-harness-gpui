@@ -1,0 +1,30 @@
+{
+  "candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "oracle_refs": [
+    "packages/shell/tool-bash/src/index.ts:426-435",
+    "packages/shell/tool-bash/src/index.ts:449-520",
+    "packages/core/tools/src/schema.ts:450-459",
+    "packages/core/tools/tests/tools.spec.ts:2847-2850"
+  ],
+  "candidate_refs": [
+    "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:784-830",
+    "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:849-904",
+    "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:2169-2199"
+  ],
+  "mechanical_exact_strings": {
+    "oracle_promoted_timeout_copy_present": true,
+    "oracle_background_copy_present": true,
+    "conditional_background_projection_present": true,
+    "exitcode_number_not_integer": true,
+    "closed_validation_object_still_used": true,
+    "advertised_projection_omits_additional_properties": true
+  },
+  "fleet58_to_fleet60_change": {
+    "bash_schema_file_changed": true,
+    "bash_schema_semantic_diff": "one visibility-only change: render_policy_context became pub(super); no bash schema/lifecycle edit"
+  },
+  "assessment": "residual schema mismatch at exact candidate: oracle timeout/background descriptions and conditional/open advertised parameter root remain present, but output exitCode remains number-or-null rather than integer-or-null and execution validates against the closed pre-projection parameter object unlike oracle implicit-open parameter roots.",
+  "oracle_test_evidence": "validateArgs allows extra keys because parameter roots omit additionalProperties:false (packages/core/tools/tests/tools.spec.ts:2847-2850).",
+  "runtime_confirmation": "desktop controlled request/header seq 10 exposes exact oracle timeout/background descriptions and an open advertised bash parameter root; static executor still validates closed pre-projection schema"
+}

@@ -1,0 +1,100 @@
+{
+  "candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "rows": [
+    {
+      "check": "binary freshness",
+      "status": "pass-with-note",
+      "evidence": "sha256/size exact for dsh and dsh-gpui in binary-verification.json; binary mtimes are 15:09/15:10 UTC because cargo reused unchanged artifacts while manifest copy/built_at is 15:20 UTC"
+    },
+    {
+      "check": "bash timeout/background schema copy",
+      "status": "pass",
+      "evidence": "runtime request/header exact descriptions in desktop-lifecycle-analysis.json and runtime-jobs-evidence-extract.json"
+    },
+    {
+      "check": "bash output exitCode schema",
+      "status": "fail",
+      "evidence": "number-or-null instead of oracle integer-or-null"
+    },
+    {
+      "check": "executor parameter-root openness",
+      "status": "fail",
+      "evidence": "closed validation clone despite open advertised projection"
+    },
+    {
+      "check": "background ack exact text",
+      "status": "fail",
+      "evidence": "wrong renderer text; job start blocked runtime confirmation"
+    },
+    {
+      "check": "headless model-visible tools",
+      "status": "fail",
+      "evidence": "fresh runtime request/header lacks tools; zero tool events"
+    },
+    {
+      "check": "desktop profile tool admission",
+      "status": "pass",
+      "evidence": "fresh runtime request/header tool_count=41 with bash/job tools"
+    },
+    {
+      "check": "background job owner admission",
+      "status": "fail",
+      "evidence": "fresh runtime first bash run_in_background returned JOB_OWNER_NOT_LIVE; no job/registered event"
+    },
+    {
+      "check": "job_output/job_list/job_kill advertised parameter schemas",
+      "status": "pass",
+      "evidence": "runtime-jobs-evidence-extract.json exact names/descriptions/properties/required keys"
+    },
+    {
+      "check": "job_output consuming/concurrency isolation",
+      "status": "fail",
+      "evidence": "job_output statically marked concurrency-safe"
+    },
+    {
+      "check": "job_output wait cancellation/user steer",
+      "status": "fail",
+      "evidence": "wait future dropped and waiter leak structurally exact; runtime unreachable"
+    },
+    {
+      "check": "job kill outcome/error identity",
+      "status": "fail",
+      "evidence": "facade maps non-Requested kill outcomes to AlreadyFinished and integration erases coded identity"
+    },
+    {
+      "check": "completion notices delivery semantics",
+      "status": "fail",
+      "evidence": "structural busy/idle misclassification; no runtime completion because job admission failed"
+    },
+    {
+      "check": "completion notices dynamic",
+      "status": "blocked-by-owner-defect",
+      "evidence": "zero completion_notice_events because first background start failed"
+    },
+    {
+      "check": "process-tree group termination dynamic",
+      "status": "blocked-by-owner-defect",
+      "evidence": "ps negative control empty because process-tree job never started"
+    },
+    {
+      "check": "process-group signaling exists",
+      "status": "partial",
+      "evidence": "process_group(0) and group kill exist, but termination is immediate SIGKILL"
+    },
+    {
+      "check": "SIGTERM grace escalation",
+      "status": "fail",
+      "evidence": "candidate stop_child uses Signal::KILL and file has no Signal::TERM"
+    },
+    {
+      "check": "spill paths",
+      "status": "fail",
+      "evidence": "foreground/background spill paths hard-coded None"
+    },
+    {
+      "check": "bash cwd/env oracle parity",
+      "status": "fail",
+      "evidence": "header cwd fallback and None profile/node facts"
+    }
+  ]
+}

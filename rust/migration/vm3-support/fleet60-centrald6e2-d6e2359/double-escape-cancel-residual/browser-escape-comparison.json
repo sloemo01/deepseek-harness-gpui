@@ -1,0 +1,54 @@
+{
+  "candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "comparisons": [
+    {
+      "byte_identical_body": true,
+      "candidate": {
+        "found": true,
+        "line": 6362,
+        "sha256": "268128a5246a8dcc44643db2984d1b2e0a340a114292855d03aee132a8579ca1",
+        "span": [
+          6349,
+          6376
+        ]
+      },
+      "candidate_body": "                key_state.active_menu.set(None);\n                key_state.session_menu.set(None);\n                key_state.workspace_menu.set(None);\n                dismiss_rightbar_tab_menu(key_state);\n                key_state.rightbar_file_menu.set(None);\n                let had_settings_modal = !had_menu && key_state.settings_open.get_untracked();\n                if had_settings_modal {\n                    key_state.settings_open.set(false);\n                }\n                let now = web_sys::window()\n                    .and_then(|window| window.performance())\n                    .map(|performance| performance.now())\n                    .unwrap_or_default();\n                let double_press = now - last_escape.get() <= 700.0;\n                last_escape.set(now);\n                let running = key_state\n                    .session_id\n                    .get_untracked()\n                    .and_then(|selected| {\n                        key_state\n                            .sessions\n                            .get_untracked()\n                            .into_iter()\n                            .find(|session| session.id == selected)\n                    })\n                    .is_some_and(|session| session.running);\n                if double_press && !had_menu && !had_settings_modal && running {\n                    wasm_bindgen_futures::spawn_local(cancel_session_prompt(key_state));",
+      "fleet58": {
+        "found": true,
+        "line": 6357,
+        "sha256": "268128a5246a8dcc44643db2984d1b2e0a340a114292855d03aee132a8579ca1",
+        "span": [
+          6344,
+          6371
+        ]
+      },
+      "name": "standalone Web double-Escape branch context",
+      "path": "rust/crates/client/web/src/browser_app.rs"
+    },
+    {
+      "byte_identical_body": true,
+      "candidate": {
+        "found": true,
+        "line": 8972,
+        "sha256": "6ddefa08a09103537118fa3b7febab66c6e9c03ba1e201792aa689f9d73ae99e",
+        "span": [
+          8967,
+          8977
+        ]
+      },
+      "candidate_body": "                    (\"fixed.complementary\", \"conversation\", \"shortcut.complementary\", \"Primary + Enter\"),\n                    (\"fixed.mention\", \"conversation\", \"shortcut.mention\", \"@\"),\n                    (\"fixed.newline\", \"conversation\", \"shortcut.newline\", \"Shift + Enter\"),\n                    (\"fixed.send\", \"conversation\", \"input.send\", \"Enter\"),\n                    (\"fixed.slash\", \"conversation\", \"shortcut.slash\", \"/\"),\n                    (\"response.stop\", \"conversation\", \"input.stop\", \"Esc Esc\"),\n                ][..]),\n                (\"menus\", &[(\"fixed.dismiss\", \"shortcuts\", \"dismiss\", \"Esc\"), (\"fixed.move\", \"shortcuts\", \"move\", \"\u2191 \u2193\"), (\"fixed.select\", \"shortcuts\", \"select\", \"Enter\")]),\n                (\"approval\", &[(\"approval.allow\", \"approval\", \"allow\", \"Enter\"), (\"approval.reject\", \"approval\", \"reject\", \"Esc\")]),\n            ].into_iter().map(|(group, rows)| view! {\n                <section>",
+      "fleet58": {
+        "found": true,
+        "line": 8864,
+        "sha256": "6ddefa08a09103537118fa3b7febab66c6e9c03ba1e201792aa689f9d73ae99e",
+        "span": [
+          8859,
+          8869
+        ]
+      },
+      "name": "standalone Web response.stop catalog row context",
+      "path": "rust/crates/client/web/src/browser_app.rs"
+    }
+  ],
+  "previous_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b"
+}

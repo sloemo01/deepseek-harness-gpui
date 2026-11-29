@@ -1,0 +1,156 @@
+ 20018	                self.transcript_limits.max_bytes,
+ 20019	            );
+ 20020	            let mut base_rows = browser_rows;
+ 20021	            base_rows.extend(terminal_rows);
+ 20022	            base_rows.sort_by_key(Row::seq);
+ 20023	            if !turn_statuses.is_empty() {
+ 20024	                let session = compaction_session
+ 20025	                    .as_ref()
+ 20026	                    .map_or("offline", |session| session.as_str());
+ 20027	                base_rows = completed_process_rows(
+ 20028	                    base_rows,
+ 20029	                    &turn_statuses,
+ 20030	                    session,
+ 20031	                    &self.process_open_rows.borrow(),
+ 20032	                    chat_locale,
+ 20033	                );
+ 20034	            }
+ 20035	            let mut transcript_rows = merge_turn_tail_rows(base_rows, turn_tail_rows);
+ 20036	            if live_open_state == Some(api::OpenState::Loading)
+ 20037	                || (shell_phase == ConversationShellPhase::Settling && live_open_state.is_none())
+ 20038	            {
+ 20039	                transcript_rows.insert(
+ 20040	                    0,
+ 20041	                    Row::Notice {
+ 20042	                        seq: 0,
+ 20043	                        text: chat_t(chat_locale, "chat.loadingHistory"),
+ 20044	                    },
+ 20045	                );
+ 20046	            }
+ 20047	            if session_running || running_turn_start_ms.is_some() {
+ 20048	                transcript_rows.push(Row::RunningStatus {
+ 20049	                    start_time_ms: running_turn_start_ms,
+ 20050	                    now_ms: chrono::Utc::now().timestamp_millis(),
+ 20051	                    holding: !session_running && running_turn_start_ms.is_some(),
+ 20052	                });
+ 20053	            }
+ 20054	            retain_rows_tail_within(
+ 20055	                &mut transcript_rows,
+ 20056	                self.transcript_limits.max_items,
+ 20057	                self.transcript_limits.max_bytes,
+ 20058	            );
+ 20059	            let transcript_session_key_for_skills = compaction_session
+ 20060	                .as_ref()
+ 20061	                .map(|session| session.as_str().to_owned())
+ 20062	                .unwrap_or_else(|| "offline".to_owned());
+ 20063	            let mut active_skill_keys = BTreeSet::new();
+ 20064	            let mut skill_row_entities = Vec::with_capacity(transcript_rows.len());
+ 20065	            for row in &transcript_rows {
+ 20066	                let mut item = None;
+ 20067	                if let Row::Tool {
+ 20068	                    call_id,
+ 20069	                    name,
+ 20070	                    depth,
+ 20071	                    ..
+ 20072	                } = row
+ 20073	                {
+ 20074	                    if name == "skill" {
+ 20075	                        if let Some(call) = skill_call_from_tool_row(row) {
+ 20076	                            let key = format!("{transcript_session_key_for_skills}:{call_id}");
+ 20077	                            active_skill_keys.insert(key.clone());
+ 20078	                            let entity = if let Some(existing) = self.skill_rows.get(&key).cloned()
+ 20079	                            {
+ 20080	                                let _ = existing.update(cx, |skill_row, cx| {
+ 20081	                                    skill_row.update(&call, None, cx);
+ 20082	                                });
+ 20083	                                existing
+ 20084	                            } else {
+ 20085	                                let entity = cx.new(|cx| SkillRow::new(&call, None, cx));
+ 20086	                                self.skill_rows.insert(key, entity.clone());
+ 20087	                                entity
+ 20088	                            };
+ 20089	                            item = Some((entity, *depth));
+ 20090	                        }
+ 20091	                    }
+ 20092	                }
+ 20093	                skill_row_entities.push(item);
+ 20094	            }
+ 20095	            self.skill_rows
+ 20096	                .retain(|key, _| active_skill_keys.contains(key));
+ 20097	            let compaction_available = session_connected && compaction_session.is_some();
+ 20098	            if let Some(session) = compaction_session.as_ref() {
+ 20099	                let prefix = format!("{}:", session.as_str());
+ 20100	                let mut retired = Vec::new();
+ 20101	                {
+ 20102	                    let mut states = self.compaction_interactions.borrow_mut();
+ 20103	                    for (row_seq, state) in states.iter_mut() {
+ 20104	                        if !state.identity.starts_with(&prefix)
+ 20105	                            && let Some(epoch) = state.cancel()
+ 20106	                        {
+ 20107	                            retired.push((*row_seq, epoch));
+ 20108	                        }
+ 20109	                    }
+ 20110	                    states.retain(|_, state| state.identity.starts_with(&prefix));
+ 20111	                }
+ 20112	                if !retired.is_empty() {
+ 20113	                    let mut cancellations = self.compaction_cancellations.borrow_mut();
+ 20114	                    for key in retired {
+ 20115	                        if let Some(cancellation) = cancellations.remove(&key) {
+ 20116	                            cancellation.cancel();
+ 20117	                        }
+ 20118	                    }
+ 20119	                }
+ 20120	            }
+ 20121	            let shell_weak = cx.weak_entity();
+ 20122	            let mut compaction_bindings: Vec<Option<CompactionRowBinding>> = Vec::new();
+ 20123	            for row in &transcript_rows {
+ 20124	                let Row::Compaction {
+ 20125	                    seq,
+ 20126	                    summary_event_seq,
+ 20127	                    ..
+ 20128	                } = row
+ 20129	                else {
+ 20130	                    compaction_bindings.push(None);
+ 20131	                    continue;
+ 20132	                };
+
+ 20031	                    &self.process_open_rows.borrow(),
+ 20032	                    chat_locale,
+ 20033	                );
+ 20034	            }
+ 20035	            let mut transcript_rows = merge_turn_tail_rows(base_rows, turn_tail_rows);
+ 20036	            if live_open_state == Some(api::OpenState::Loading)
+ 20037	                || (shell_phase == ConversationShellPhase::Settling && live_open_state.is_none())
+ 20038	            {
+ 20039	                transcript_rows.insert(
+ 20040	                    0,
+ 20041	                    Row::Notice {
+ 20042	                        seq: 0,
+ 20043	                        text: chat_t(chat_locale, "chat.loadingHistory"),
+ 20044	                    },
+ 20045	                );
+ 20046	            }
+ 20047	            if session_running || running_turn_start_ms.is_some() {
+ 20048	                transcript_rows.push(Row::RunningStatus {
+ 20049	                    start_time_ms: running_turn_start_ms,
+ 20050	                    now_ms: chrono::Utc::now().timestamp_millis(),
+ 20051	                    holding: !session_running && running_turn_start_ms.is_some(),
+ 20052	                });
+ 20053	            }
+ 20054	            retain_rows_tail_within(
+ 20055	                &mut transcript_rows,
+ 20056	                self.transcript_limits.max_items,
+ 20057	                self.transcript_limits.max_bytes,
+ 20058	            );
+ 20059	            let transcript_session_key_for_skills = compaction_session
+ 20060	                .as_ref()
+ 20061	                .map(|session| session.as_str().to_owned())
+ 20062	                .unwrap_or_else(|| "offline".to_owned());
+ 20063	            let mut active_skill_keys = BTreeSet::new();
+ 20064	            let mut skill_row_entities = Vec::with_capacity(transcript_rows.len());
+ 20065	            for row in &transcript_rows {
+ 20066	                let mut item = None;
+ 20067	                if let Row::Tool {
+ 20068	                    call_id,
+ 20069	                    name,
+ 20070	                    depth,

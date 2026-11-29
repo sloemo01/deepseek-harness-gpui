@@ -1,0 +1,26 @@
+{
+  "started_at": "2026-11-29T15:39:21Z",
+  "checks": {},
+  "artifacts": {},
+  "errors": [
+    {
+      "time": "2026-11-29T15:41:01Z",
+      "error": "TimeoutError('timed out')",
+      "traceback": "Traceback (most recent call last):\n  File \"/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/sync-session-multiclient-residual/runtime_validate.py\", line 186, in main\n    host.start()\n  File \"/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/sync-session-multiclient-residual/runtime_validate.py\", line 69, in start\n    frame=self._read_frame(max(1,deadline-time.time()))\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/sync-session-multiclient-residual/runtime_validate.py\", line 78, in _read_frame\n    line=self.file.readline()\n         ^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/homebrew/Cellar/python@3.12/3.12.15/Frameworks/Python.framework/Versions/3.12/lib/python3.12/socket.py\", line 720, in readinto\n    return self._sock.recv_into(b)\n           ^^^^^^^^^^^^^^^^^^^^^^^\nTimeoutError: timed out\n"
+    }
+  ],
+  "status": "error",
+  "websocket_frames": {},
+  "websocket_errors": {},
+  "finished_at": "2026-11-29T15:41:09Z",
+  "control_log": [
+    {
+      "time": "2026-11-29T15:39:21Z",
+      "kind": "control-frame",
+      "value": {
+        "type": "starting",
+        "runId": "96471e30-63a2-40f0-84f8-ea1c836b25d6"
+      }
+    }
+  ]
+}

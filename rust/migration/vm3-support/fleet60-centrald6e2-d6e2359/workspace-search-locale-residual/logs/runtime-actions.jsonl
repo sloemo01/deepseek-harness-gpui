@@ -1,0 +1,38 @@
+{"action": "runtime_lock_acquired", "utc": "2026-11-29T15:49:07.008418Z"}
+{"action": "seed_start", "utc": "2026-11-29T15:49:07.008506Z"}
+{"action": "seed_done", "utc": "2026-11-29T15:49:10.112439Z"}
+{"action": "launch", "binary": "/Users/devin/dsh-fleet60-runtime/dsh-gpui", "binary_built_at": "2026-11-29T15:20:18.665153+00:00", "launch_timestamp": "2026-11-29T15:49:10.112853Z", "pid": 60511, "utc": "2026-11-29T15:49:10.114838Z"}
+{"action": "screenshot", "bytes": 1507553, "file": "01-initial-session.png", "region": null, "sha256": "e2cd6fe1c1558330c1df426112b461bf526bcaa296f04e31e9363cc4dc78690b", "taken_at": "2026-11-29T15:49:21.330437Z", "utc": "2026-11-29T15:49:21.330527Z"}
+{"action": "click", "label": "seeded-nonblank-session-row", "rx": 0.105, "ry": 0.458, "utc": "2026-11-29T15:49:21.476133Z", "x": 294, "y": 566}
+{"action": "screenshot", "bytes": 1505057, "file": "01b-seeded-session-selected.png", "region": null, "sha256": "d43cdd9bef0084a68cd75535f400822298874d40dc316022b4cba938c9dd70a9", "taken_at": "2026-11-29T15:49:23.189252Z", "utc": "2026-11-29T15:49:23.189384Z"}
+{"action": "key", "code": 3, "label": "toggle-files-cmd-shift-f", "mods": ["command down", "shift down"], "utc": "2026-11-29T15:49:23.189525Z"}
+{"action": "screenshot", "bytes": 1522609, "file": "02-after-toggle-files.png", "region": null, "sha256": "62acc106192e714a760e37989e6ed598c8318fd1d4d0c8b999b454fe0872bcd8", "taken_at": "2026-11-29T15:49:25.019723Z", "utc": "2026-11-29T15:49:25.019894Z"}
+{"action": "screenshot", "bytes": 33086, "file": "02a-files-tree-rightdock.png", "region": [0.56, 0, 0.44, 0.48], "sha256": "68e0519ca3a35dadbabcca350a194ca2567ef14ba5284c63ca9d354c4bb45364", "taken_at": "2026-11-29T15:49:25.257430Z", "utc": "2026-11-29T15:49:25.257543Z"}
+{"action": "click", "label": "files-search-toggle", "rx": 0.98, "ry": 0.078, "utc": "2026-11-29T15:49:25.414242Z", "x": 1414, "y": 254}
+{"action": "screenshot", "bytes": 1523620, "file": "03-search-open-zh.png", "region": null, "sha256": "6ace1b1977d045212f440b521679cf39491625f01569fd49361be3211243a977", "taken_at": "2026-11-29T15:49:26.401882Z", "utc": "2026-11-29T15:49:26.401973Z"}
+{"action": "screenshot", "bytes": 31180, "file": "03a-search-open-rightdock.png", "region": [0.56, 0, 0.44, 0.34], "sha256": "0f104450f57e9c5e0b71ed7e31f4bc5c9a759292bbe9c043d2d4ad51333b524d", "taken_at": "2026-11-29T15:49:26.618801Z", "utc": "2026-11-29T15:49:26.618879Z"}
+{"action": "click", "label": "files-search-input", "rx": 0.8, "ry": 0.135, "utc": "2026-11-29T15:49:26.755440Z", "x": 1184, "y": 301}
+{"action": "type", "label": "ascii-directory-query", "text": "parentdir", "utc": "2026-11-29T15:49:26.899991Z"}
+{"action": "screenshot", "bytes": 1518040, "file": "04-parentdir-directory-match-count.png", "region": null, "sha256": "ad522d5c751478ccab40284d2f98306f78fafa7560aa73c1426dac00d21fb3a8", "taken_at": "2026-11-29T15:49:28.741018Z", "utc": "2026-11-29T15:49:28.741121Z"}
+{"action": "screenshot", "bytes": 29944, "file": "04a-parentdir-directory-match-count-rightdock.png", "region": [0.56, 0, 0.44, 0.42], "sha256": "56545b76f757ce67b2f07ec8e1473edc4026a3d6960fec4d9df1254f380fd35c", "taken_at": "2026-11-29T15:49:28.938264Z", "utc": "2026-11-29T15:49:28.938394Z"}
+{"action": "key", "code": 53, "label": "escape-clear-query", "mods": [], "utc": "2026-11-29T15:49:28.938710Z"}
+{"action": "key", "code": 14, "label": "option-e-acute-deadkey", "mods": ["option down"], "utc": "2026-11-29T15:49:29.520757Z"}
+{"action": "key", "code": 14, "label": "e-after-acute-deadkey", "mods": [], "utc": "2026-11-29T15:49:29.618522Z"}
+{"action": "type", "label": "unicode-accent-query-via-option-e", "text": "\u00e9", "utc": "2026-11-29T15:49:29.696883Z"}
+{"action": "screenshot", "bytes": 1518231, "file": "05-unicode-accent-direct-input.png", "region": null, "sha256": "68333a0a5b39cd025b267b6fa908241fdc88c3770d649261872a9a4e315e6c55", "taken_at": "2026-11-29T15:49:30.724609Z", "utc": "2026-11-29T15:49:30.724703Z"}
+{"action": "screenshot", "bytes": 29232, "file": "05a-unicode-accent-direct-input-rightdock.png", "region": [0.56, 0, 0.44, 0.34], "sha256": "31bbd5560d65077adf9396f843944ced6a806a3c83949f8e06520ad3a7427436", "taken_at": "2026-11-29T15:49:30.916194Z", "utc": "2026-11-29T15:49:30.916286Z"}
+{"action": "key", "code": 53, "label": "escape-clear-any-unicode-query", "mods": [], "utc": "2026-11-29T15:49:30.916455Z"}
+{"action": "type", "label": "hidden-only-empty-query", "text": "hiddenmatch", "utc": "2026-11-29T15:49:31.395165Z"}
+{"action": "screenshot", "bytes": 1519047, "file": "06-hidden-empty-no-filter-hint.png", "region": null, "sha256": "1607bae96376bca7c6e1f324c304097312d7867c05db137858f01a087fe3ce39", "taken_at": "2026-11-29T15:49:33.164252Z", "utc": "2026-11-29T15:49:33.164343Z"}
+{"action": "screenshot", "bytes": 30841, "file": "06a-hidden-empty-no-filter-hint-rightdock.png", "region": [0.56, 0, 0.44, 0.42], "sha256": "3cbaf23d19f1b8269226b883cc21e1d91b2b4c610c6f2ad69aa6917a1f6fbbbd", "taken_at": "2026-11-29T15:49:33.363720Z", "utc": "2026-11-29T15:49:33.363811Z"}
+{"action": "key", "code": 53, "label": "escape-clear-hidden-query", "mods": [], "utc": "2026-11-29T15:49:33.363941Z"}
+{"action": "type", "label": "nested-result-query", "text": "needle", "utc": "2026-11-29T15:49:33.949497Z"}
+{"action": "move", "label": "nested-result-row-hover", "rx": 0.76, "ry": 0.25, "utc": "2026-11-29T15:49:35.805040Z", "x": 1133, "y": 395}
+{"action": "screenshot", "bytes": 1519682, "file": "07-nested-results-hover-geometry.png", "region": null, "sha256": "cd147bd28ab67c5856eea400d9d720757b26d78d85746e69106bceb4623610aa", "taken_at": "2026-11-29T15:49:36.475513Z", "utc": "2026-11-29T15:49:36.475606Z"}
+{"action": "screenshot", "bytes": 31838, "file": "07a-nested-results-hover-geometry-rightdock.png", "region": [0.56, 0, 0.44, 0.48], "sha256": "03cb99b6832480885ee58dd41d83ec8a42b9c4c308f96a15d526d44781bdaa51", "taken_at": "2026-11-29T15:49:36.684748Z", "utc": "2026-11-29T15:49:36.684828Z"}
+{"action": "key", "code": 53, "label": "escape-clear-before-case-expansion-probe", "mods": [], "utc": "2026-11-29T15:49:36.684962Z"}
+{"action": "type", "label": "ascii-i-case-expansion-query", "text": "i", "utc": "2026-11-29T15:49:37.271469Z"}
+{"action": "screenshot", "bytes": 1519201, "file": "08-case-expansion-query-still-running.png", "region": null, "sha256": "a3b5f269d3cf5a5c6adef76766ed270b367bb672aff2e50ad1557f1943f04e1d", "taken_at": "2026-11-29T15:49:39.335594Z", "utc": "2026-11-29T15:49:39.335693Z"}
+{"action": "screenshot", "bytes": 31863, "file": "08a-case-expansion-query-rightdock.png", "region": [0.56, 0, 0.44, 0.48], "sha256": "3cbb322c5ba23c07fdbca3861d100bce478f808c44c463b0ddac48b38d2ef051", "taken_at": "2026-11-29T15:49:39.525876Z", "utc": "2026-11-29T15:49:39.525981Z"}
+{"action": "key", "code": 12, "label": "quit", "mods": ["command down"], "utc": "2026-11-29T15:49:39.526112Z"}
+{"action": "runtime_lock_released", "utc": "2026-11-29T15:49:39.867774Z"}

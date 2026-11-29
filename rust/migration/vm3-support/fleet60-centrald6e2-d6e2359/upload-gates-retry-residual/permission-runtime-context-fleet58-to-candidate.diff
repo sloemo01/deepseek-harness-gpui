@@ -1,0 +1,202 @@
+diff --git a/rust/apps/dsh/src/runtime_boot.rs b/rust/apps/dsh/src/runtime_boot.rs
+index 7dc09724c..fdbb176ba 100644
+--- a/rust/apps/dsh/src/runtime_boot.rs
++++ b/rust/apps/dsh/src/runtime_boot.rs
+@@ -610,6 +610,7 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
+             Some(credentials),
+             booted.runtime.get("deepseekAuth"),
+             booted.runtime.get("sandboxPolicy"),
++            booted.runtime.get("approval"),
+         );
+     }
+     warnings.extend(
+diff --git a/rust/apps/web/src/bin/dsh-web.rs b/rust/apps/web/src/bin/dsh-web.rs
+index 0e110d65b..7b8d43f32 100644
+--- a/rust/apps/web/src/bin/dsh-web.rs
++++ b/rust/apps/web/src/bin/dsh-web.rs
+@@ -454,6 +454,7 @@ async fn open_profile(
+                     None,
+                     runtime.get("deepseekAuth"),
+                     runtime.get("sandboxPolicy"),
++                    runtime.get("approval"),
+                 );
+             }
+             tracing::info!(services = ?profile.booted.runtime.service_names(), "web root services after profile boot");
+diff --git a/rust/crates/boot/app-boot/src/units/u093a/agent_plane_bridge.rs b/rust/crates/boot/app-boot/src/units/u093a/agent_plane_bridge.rs
+index 105e96a7b..29ed6b39e 100644
+--- a/rust/crates/boot/app-boot/src/units/u093a/agent_plane_bridge.rs
++++ b/rust/crates/boot/app-boot/src/units/u093a/agent_plane_bridge.rs
+@@ -2,7 +2,9 @@ use super::subagent_service::NativeSubagentService;
+ use dsh_account_deepseek_auth::units::u004a::DeepSeekAuth;
+ use dsh_cordis::js_bridge::NodeJsBridge;
+ use dsh_core_agent::LiveAgentRegistry;
++use dsh_core_system_prompt::units::u042a::render::SANDBOX_POLICY_CONTEXT_ORDER;
+ use dsh_credentials_credentials::units::u007a::{CredentialKey, CredentialProvider, CredentialRef};
++use dsh_interaction_user_approval::units::u009c::{ApprovalAgent, ApprovalService};
+ use dsh_llm_llm_pi_ai::units::u084a::auth::HarnessCredentialService;
+ use dsh_prelude::tokio;
+ use dsh_sandbox_sandbox_policy::units::u106c::service::{ComposedSandboxPolicy, SandboxPolicyService};
+@@ -36,6 +38,7 @@ struct JsAgentPlaneServiceHandler {
+     credentials: Option<Arc<HarnessCredentialService>>,
+     deepseek_auth: Option<Arc<DeepSeekAuth>>,
+     sandbox_policy: Option<Arc<SandboxPolicyService>>,
++    approval: Option<Arc<ApprovalService>>,
+ }
+ 
+ pub(super) fn sandbox_policy_facts(policy: ComposedSandboxPolicy) -> dsh_prelude::serde_json::Value {
+@@ -53,6 +56,21 @@ fn param_str<'a>(params: &'a dsh_prelude::serde_json::Value, key: &str) -> Optio
+         .and_then(dsh_prelude::serde_json::Value::as_str)
+ }
+ 
++impl JsAgentPlaneServiceHandler {
++    fn exact_live_agent(
++        &self,
++        id: &str,
++        scope: Option<&str>,
++    ) -> Result<Arc<dsh_core_agent::Agent>, String> {
++        self.agents
++            .get(&dsh_core::ids::SessionId::from(id.to_owned()))
++            .filter(|agent| {
++                !agent.is_disposed() && scope == Some(agent.scope_key().id().to_string().as_str())
++            })
++            .ok_or_else(|| "permission policy requires the exact live agent".to_owned())
++    }
++}
++
+ #[dsh_prelude::async_trait]
+ impl dsh_cordis::js_bridge::JsHostServiceHandler for JsAgentPlaneServiceHandler {
+     async fn call(
+@@ -81,16 +99,35 @@ impl dsh_cordis::js_bridge::JsHostServiceHandler for JsAgentPlaneServiceHandler
+                 return Ok(None);
+             };
+             let agent = match param_str(&params, "agentId") {
+-                Some(id) => Some(
+-                    self.agents.get(&dsh_core::ids::SessionId::from(id.to_owned()))
+-                        .filter(|agent| !agent.is_disposed()
+-                            && param_str(&params, "scopeKey") == Some(agent.scope_key().id().to_string().as_str()))
+-                        .ok_or_else(|| "sandbox policy requires the exact live agent".to_owned())?,
+-                ),
++                Some(id) => Some(self.exact_live_agent(id, param_str(&params, "scopeKey"))?),
+                 None => None,
+             };
+             return Ok(Some(sandbox_policy_facts(policy.resolve(agent.as_ref(), None)?)));
+         }
++        if service == "permissions/runtimeContexts" {
++            let id = param_str(&params, "agentId").ok_or("missing live agent id")?;
++            let agent = self.exact_live_agent(id, param_str(&params, "scopeKey"))?;
++            let mut entries = Vec::new();
++            if let Some(policy) = &self.sandbox_policy {
++                entries.push(json!({
++                    "name": "sandbox:policy",
++                    "order": SANDBOX_POLICY_CONTEXT_ORDER,
++                    "text": super::sandbox_factories::render_policy_context(&policy.resolve(Some(&agent), None)?),
++                    "interpolate": false,
++                }));
++            }
++            if let Some(approval) = &self.approval {
++                let agent: Arc<dyn ApprovalAgent> = agent;
++                let context = approval.system_prompt_context(Some(&agent));
++                entries.push(json!({
++                    "name": context.name,
++                    "order": context.order,
++                    "text": context.text,
++                    "interpolate": false,
++                }));
++            }
++            return Ok(Some(Value::Array(entries)));
++        }
+         let Some(method) = service.strip_prefix("subagents/") else {
+             return self.call_agents(service, params).await;
+         };
+@@ -367,6 +404,7 @@ pub fn install_agent_plane_bridge(
+     credentials: Option<Arc<HarnessCredentialService>>,
+     deepseek_auth: Option<Arc<DeepSeekAuth>>,
+     sandbox_policy: Option<Arc<SandboxPolicyService>>,
++    approval: Option<Arc<ApprovalService>>,
+ ) {
+     node_bridge.set_host_service_handler(Some(Arc::new(JsAgentPlaneServiceHandler {
+         agents: agents.clone(),
+@@ -374,6 +412,7 @@ pub fn install_agent_plane_bridge(
+         credentials,
+         deepseek_auth,
+         sandbox_policy,
++        approval,
+     })));
+     let initial_agents = agent_roster_facts(&agents);
+     let initial_subagents = subagents.mirror_snapshot();
+diff --git a/rust/crates/cordis/src/js_bridge/mod.rs b/rust/crates/cordis/src/js_bridge/mod.rs
+index f45745c99..64ff079e7 100644
+--- a/rust/crates/cordis/src/js_bridge/mod.rs
++++ b/rust/crates/cordis/src/js_bridge/mod.rs
+@@ -1331,6 +1331,7 @@ impl JsCompatFacade {
+ #[serde(rename_all = "camelCase")]
+ pub struct JsPreStepInvocation {
+     pub agent_id: String,
++    pub scope_key: String,
+     pub session_cwd: Option<String>,
+     pub parent_session_id: Option<String>,
+     pub delegation_depth: Option<u64>,
+diff --git a/rust/crates/cordis/src/js_bridge/node_worker.rs b/rust/crates/cordis/src/js_bridge/node_worker.rs
+index d6f423a26..f85a536c4 100644
+--- a/rust/crates/cordis/src/js_bridge/node_worker.rs
++++ b/rust/crates/cordis/src/js_bridge/node_worker.rs
+@@ -928,6 +928,15 @@ impl JsBridge for NodeJsBridge {
+         invocation: crate::js_bridge::JsPreStepInvocation,
+         host: Arc<dyn JsToolInvocationHost>,
+     ) -> Result<crate::js_bridge::JsPreStepOutcome, JsBridgeError> {
++        let owner = self.host_service_handler.lock()
++            .expect("host service handler poisoned").clone();
++        let native_runtime_contexts = match owner {
++            Some(owner) => owner.call("permissions/runtimeContexts", json!({
++                "agentId": invocation.agent_id,
++                "scopeKey": invocation.scope_key,
++            })).await.map_err(|message| JsBridgeError::RuntimeTransport { message })?,
++            None => None,
++        };
+         let invocation_id = format!("pre-step-{}", self.next_id.fetch_add(1, Ordering::Relaxed));
+         self.invocation_hosts
+             .lock()
+@@ -948,6 +957,7 @@ impl JsBridge for NodeJsBridge {
+                     "modelSelection": invocation.model_selection,
+                     "messages": invocation.messages,
+                     "fallbackMessages": invocation.fallback_messages,
++                    "nativeRuntimeContexts": native_runtime_contexts,
+                     "sessionEvents": invocation.session_events,
+                     "inheritedEventCount": invocation.inherited_event_count,
+                     "routingKey": invocation.routing_key,
+@@ -3903,7 +3913,9 @@ function makeSystemPromptProjection() {
+         else completeSections.push(spec);
+       };
+       for (const spec of visibleNamed(sections, input.scope).values()) addSpec('section', spec);
+-      for (const spec of visibleNamed(contexts, input.scope).values()) addSpec('context', spec);
++      const effectiveContexts = visibleNamed(contexts, input.scope);
++      for (const spec of input.nativeRuntimeContexts ?? []) effectiveContexts.set(spec.name, spec);
++      for (const spec of effectiveContexts.values()) addSpec('context', spec);
+       const byOrder = (a, b) => a.order - b.order || String(a.name).localeCompare(String(b.name));
+       completeSections.sort(byOrder);
+       runtimeContexts.sort(byOrder);
+@@ -7357,6 +7369,7 @@ async function handleInvokePreStep(params) {
+         scope: agent,
+         signal: controller.signal,
+         modelSelection: params.modelSelection,
++        nativeRuntimeContexts: params.nativeRuntimeContexts,
+         values: { model: params.modelSelection?.model, provider: params.modelSelection?.provider },
+       }));
+       await appends;
+@@ -8148,6 +8161,16 @@ try {
+       || (await prompt.assemble({ scope: 12 })).text !== 'second\n\nsecond') {
+     throw new Error('disposed prompt registrations leaked across preset scopes');
+   }
++  const policyContexts = [
++    { name: 'approval:policy', order: 115, text: 'ask', interpolate: false },
++    { name: 'sandbox:policy', order: 110, text: 'read-only', interpolate: false },
++  ];
++  const assembly = await prompt.assemble({ scope: 12, nativeRuntimeContexts: policyContexts });
++  if (runtimeContextSectionsFromAssembly(assembly).map(({ name }) => name).join(',')
++      !== 'subagent:identity,sandbox:policy,approval:policy'
++      || (await prompt.assemble({ scope: 12 })).contexts.length !== 1) {
++    throw new Error('native policy contexts were not ordered or leaked into a later assembly');
++  }
+   serviceRegistry.cordisInspect = {
+     list: () => [{ id: 'tools', platform: 'host' }],
+     async query(platform, provider, method, input, agent, signal) {

@@ -1,0 +1,10 @@
+{
+  "http_status": 200,
+  "is_404_missing_route": false,
+  "http_success": true,
+  "result_ok": true,
+  "attachment_store_unavailable_message": true,
+  "body_text": "{\"type\":\"server-response\",\"rpcId\":\"plugin-invoke-execute-attachment-1\",\"result\":{\"ok\":true,\"value\":{\"commandId\":\"cmd-7a2b5424-2\",\"result\":{\"kind\":\"error\",\"text\":\"/goal: attachments are unavailable because no attachment store is composed\"}}}}",
+  "request_started_at": "2026-11-29T15:22:25.608268Z",
+  "response_finished_at": "2026-11-29T15:22:25.608648Z"
+}

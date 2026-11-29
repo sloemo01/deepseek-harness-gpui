@@ -1,0 +1,361 @@
+{
+  "candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "defect_count": 10,
+  "defects": [
+    {
+      "evidence": [
+        "excerpts/rust-main-native-upload-intake-13126-13250.txt",
+        "excerpts/rust-inputbar-derived-drop-gate-152-248.txt",
+        "excerpts/rust-main-hero-external-drop-19983-19993.txt",
+        "excerpts/rust-main-session-external-drop-20542-20552.txt",
+        "excerpts/oracle-inputbar-intake-gates-240-305.tsx",
+        "static-mechanical-checks.json",
+        "main-diff-fleet58-to-candidate.patch",
+        "full-fleet58-to-candidate.patch",
+        "logs/full-diff-upload-token-scan.txt",
+        "diffstat-fleet58-to-candidate.txt",
+        "permission-runtime-context-fleet58-to-candidate.diff"
+      ],
+      "fleet45_overlap": "D7 residual/changed; non-continuable-subagent half remains fixed. The upload-access half of older reports remains stale for owner-local GPUI; locked/machineBusy remains residual.",
+      "fleet58_overlap": "residual at exact candidate d6e23593; decisive implementation body byte-identical to fleet58 after line shifts unless otherwise noted in rust_reference",
+      "id": "UPG60-01",
+      "oracle_reference": [
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:248-249",
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:277"
+      ],
+      "reproduction_steps": [
+        "Make the composer locked or machineBusy (for example while admission/input-machine state freezes attachment mutation).",
+        "Drop a file onto either GPUI composer surface.",
+        "Oracle intakeFiles/canAcceptDrop returns before insertion for locked or machineBusy. GPUI outer ExternalPaths handlers always call intake_composer_paths; intake checks only session/backend/non-continuable-subagent and image batch limits, never locked or machineBusy, so the attachment enters and starts uploading."
+      ],
+      "revalidation_basis": "At exact candidate d6e23593, rust/apps/dsh-gpui/src/main.rs changed relative to immediate complete fleet58 candidate 725e33f2, but the complete fleet58\u2192d6e main.rs diff is confined to Browser workspace/session storage ownership, macOS WebKit workspace-key plumbing, Appearance-card tests, Browser occurrence tests, and imports. The focused diff contains zero added/removed lines matching upload/intake/retry/attachment-progress/picker/abandon/retire/ExternalPaths/clear_ready/reconcile/composer_prompt_attachment/maxConcurrent/locked/machine_busy tokens; a scan of the whole fleet58\u2192d6e product patch finds only two README prose token matches and no product-code upload-lifecycle edit. All thirteen decisive upload/composer function bodies and both outer ExternalPaths drop handlers plus both composer progress/settled arms extract byte-identically from fleet58 and candidate exact git objects, with only line shifts. service.rs, input_bar.rs, apply.rs, file-upload host.rs/http.rs, launch.rs, remote-access u009a, hub.rs, attachment view.rs, session-controller u003/session.rs/u003/mod.rs/u003/wire.rs are byte-identical. desktop_remote.rs changes tests/model-catalog assertions only; the exact owner PeerScope segment remains byte-identical with PrincipalKind::Owner at line 118. The post-fleet58 permission runtime-context bridge, Browser storage, provider models, terminal ownership/settings tests, time-context, Account indicator, Appearance cards, workspace review controls/preview sizing, login-shell ordering, and docs claims were inspected in full-fleet58-to-candidate.patch, permission-runtime-context-fleet58-to-candidate.diff, desktop-remote-fleet58-to-candidate.diff, web-permission-backend-fleet58-to-candidate.diff, u002-composer-fleet58-to-candidate.diff, and diffstat-fleet58-to-candidate.txt; none edits the decisive native upload/composer control flow or u003 echo-retirement/session-submission code. TypeScript oracle HEAD is clean 4b399c39a6d1479cd84ca591b4d7c88e24d38a96; oracle needle lines/excerpts are mechanically regenerated in oracle-mechanical-checks.json and excerpts/oracle-*.",
+      "rust_reference": [
+        "rust/apps/dsh-gpui/src/main.rs:13126-13250",
+        "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:152-248",
+        "rust/apps/dsh-gpui/src/main.rs:19983-19993",
+        "rust/apps/dsh-gpui/src/main.rs:20542-20552"
+      ],
+      "severity": "major",
+      "status": "residual",
+      "surface": "outer drop intake gates for locked composer and machine-busy composer"
+    },
+    {
+      "evidence": [
+        "excerpts/rust-main-command-catalog-execution-12203-12231.txt",
+        "excerpts/rust-main-command-pick-candidate-12301-12322.txt",
+        "excerpts/oracle-apply-file-action-296-315.ts",
+        "excerpts/oracle-input-facade-picker-730-765.ts",
+        "excerpts/oracle-inputbar-intake-gates-240-305.tsx",
+        "logs/file-picker-search.txt",
+        "main-diff-fleet58-to-candidate.patch",
+        "full-fleet58-to-candidate.patch",
+        "logs/full-diff-upload-token-scan.txt",
+        "diffstat-fleet58-to-candidate.txt",
+        "permission-runtime-context-fleet58-to-candidate.diff"
+      ],
+      "fleet45_overlap": "D7 changed/new native regression; fleet45 picker existed but was under-gated",
+      "fleet58_overlap": "residual at exact candidate d6e23593; decisive implementation body byte-identical to fleet58 after line shifts unless otherwise noted in rust_reference",
+      "id": "UPG60-02",
+      "notes": "The reusable u119b/u121b Rust input facade still contains FilePickerFace/pick_files seams, but exact-commit git grep shows no apps/dsh-gpui/src hit for those seams; the active native shell neither binds nor invokes them. The scoped @ file-reference menu remains a mention/reference surface, not the oracle /file upload picker.",
+      "oracle_reference": [
+        "packages/client/ui-conversation/src/client/apply.ts:302-310",
+        "packages/client/ui-conversation/src/client/input/facade.ts:738-760",
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:279-301"
+      ],
+      "reproduction_steps": [
+        "Open slash commands and choose /file in the oracle: the client contribution runs inputHub.pickFiles, whose availability is the live canAcceptDrop gate, then a native file input supplies intakeFiles.",
+        "In GPUI, command rows come from commands/list. Selecting an inputless command executes session.command(line); an input-taking command only rewrites the draft. There is still no prompt_for_paths or bindFilePicker equivalent and no local file-dialog action wired to intake_composer_paths."
+      ],
+      "revalidation_basis": "At exact candidate d6e23593, rust/apps/dsh-gpui/src/main.rs changed relative to immediate complete fleet58 candidate 725e33f2, but the complete fleet58\u2192d6e main.rs diff is confined to Browser workspace/session storage ownership, macOS WebKit workspace-key plumbing, Appearance-card tests, Browser occurrence tests, and imports. The focused diff contains zero added/removed lines matching upload/intake/retry/attachment-progress/picker/abandon/retire/ExternalPaths/clear_ready/reconcile/composer_prompt_attachment/maxConcurrent/locked/machine_busy tokens; a scan of the whole fleet58\u2192d6e product patch finds only two README prose token matches and no product-code upload-lifecycle edit. All thirteen decisive upload/composer function bodies and both outer ExternalPaths drop handlers plus both composer progress/settled arms extract byte-identically from fleet58 and candidate exact git objects, with only line shifts. service.rs, input_bar.rs, apply.rs, file-upload host.rs/http.rs, launch.rs, remote-access u009a, hub.rs, attachment view.rs, session-controller u003/session.rs/u003/mod.rs/u003/wire.rs are byte-identical. desktop_remote.rs changes tests/model-catalog assertions only; the exact owner PeerScope segment remains byte-identical with PrincipalKind::Owner at line 118. The post-fleet58 permission runtime-context bridge, Browser storage, provider models, terminal ownership/settings tests, time-context, Account indicator, Appearance cards, workspace review controls/preview sizing, login-shell ordering, and docs claims were inspected in full-fleet58-to-candidate.patch, permission-runtime-context-fleet58-to-candidate.diff, desktop-remote-fleet58-to-candidate.diff, web-permission-backend-fleet58-to-candidate.diff, u002-composer-fleet58-to-candidate.diff, and diffstat-fleet58-to-candidate.txt; none edits the decisive native upload/composer control flow or u003 echo-retirement/session-submission code. TypeScript oracle HEAD is clean 4b399c39a6d1479cd84ca591b4d7c88e24d38a96; oracle needle lines/excerpts are mechanically regenerated in oracle-mechanical-checks.json and excerpts/oracle-*.",
+      "rust_reference": [
+        "rust/apps/dsh-gpui/src/main.rs:12208-12229",
+        "rust/apps/dsh-gpui/src/main.rs:12301-12322"
+      ],
+      "severity": "major",
+      "status": "residual-new-native-shell-regression",
+      "surface": "/file picker action and picker intake lifecycle"
+    },
+    {
+      "evidence": [
+        "excerpts/rust-main-native-upload-intake-13126-13250.txt",
+        "excerpts/rust-main-native-upload-start-remove-retry-clear-13252-13380.txt",
+        "excerpts/rust-service-create-dispose-queue-680-798.txt",
+        "excerpts/oracle-service-upload-progress-queue-382-460.ts",
+        "static-mechanical-checks.json",
+        "main-diff-fleet58-to-candidate.patch",
+        "full-fleet58-to-candidate.patch",
+        "logs/full-diff-upload-token-scan.txt",
+        "diffstat-fleet58-to-candidate.txt",
+        "permission-runtime-context-fleet58-to-candidate.diff"
+      ],
+      "fleet45_overlap": "fixed surface regression introduced by native shell",
+      "fleet58_overlap": "residual at exact candidate d6e23593; decisive implementation body byte-identical to fleet58 after line shifts unless otherwise noted in rust_reference",
+      "id": "UPG60-03",
+      "oracle_reference": [
+        "packages/client/ui-conversation/src/client/service.ts:448-460",
+        "packages/client/ui-conversation/src/client/service.ts:186-193"
+      ],
+      "reproduction_steps": [
+        "Set or project maxConcurrentFileUploads=1, then add several non-image files to one composer.",
+        "Oracle and the reusable Rust controller enqueue FIFO upload tasks and keep only the configured number active.",
+        "Native GPUI calls start_composer_attachment_upload for every accepted path immediately and spawns one unbounded task per path; main.rs contains no maxConcurrentFileUploads marker."
+      ],
+      "revalidation_basis": "At exact candidate d6e23593, rust/apps/dsh-gpui/src/main.rs changed relative to immediate complete fleet58 candidate 725e33f2, but the complete fleet58\u2192d6e main.rs diff is confined to Browser workspace/session storage ownership, macOS WebKit workspace-key plumbing, Appearance-card tests, Browser occurrence tests, and imports. The focused diff contains zero added/removed lines matching upload/intake/retry/attachment-progress/picker/abandon/retire/ExternalPaths/clear_ready/reconcile/composer_prompt_attachment/maxConcurrent/locked/machine_busy tokens; a scan of the whole fleet58\u2192d6e product patch finds only two README prose token matches and no product-code upload-lifecycle edit. All thirteen decisive upload/composer function bodies and both outer ExternalPaths drop handlers plus both composer progress/settled arms extract byte-identically from fleet58 and candidate exact git objects, with only line shifts. service.rs, input_bar.rs, apply.rs, file-upload host.rs/http.rs, launch.rs, remote-access u009a, hub.rs, attachment view.rs, session-controller u003/session.rs/u003/mod.rs/u003/wire.rs are byte-identical. desktop_remote.rs changes tests/model-catalog assertions only; the exact owner PeerScope segment remains byte-identical with PrincipalKind::Owner at line 118. The post-fleet58 permission runtime-context bridge, Browser storage, provider models, terminal ownership/settings tests, time-context, Account indicator, Appearance cards, workspace review controls/preview sizing, login-shell ordering, and docs claims were inspected in full-fleet58-to-candidate.patch, permission-runtime-context-fleet58-to-candidate.diff, desktop-remote-fleet58-to-candidate.diff, web-permission-backend-fleet58-to-candidate.diff, u002-composer-fleet58-to-candidate.diff, and diffstat-fleet58-to-candidate.txt; none edits the decisive native upload/composer control flow or u003 echo-retirement/session-submission code. TypeScript oracle HEAD is clean 4b399c39a6d1479cd84ca591b4d7c88e24d38a96; oracle needle lines/excerpts are mechanically regenerated in oracle-mechanical-checks.json and excerpts/oracle-*.",
+      "rust_reference": [
+        "rust/apps/dsh-gpui/src/main.rs:13126-13250",
+        "rust/apps/dsh-gpui/src/main.rs:13252-13292",
+        "rust/crates/client/ui-conversation/src/units/u119a/service.rs:704-798"
+      ],
+      "severity": "major",
+      "status": "residual-native-shell-bypass",
+      "surface": "FIFO upload queue and Host-projected maxConcurrentFileUploads"
+    },
+    {
+      "evidence": [
+        "excerpts/rust-main-progress-settled-id-only-7212-7262.txt",
+        "excerpts/rust-main-native-upload-start-remove-retry-clear-13252-13380.txt",
+        "excerpts/rust-main-upload-cancellation-none-1424-1484.txt",
+        "excerpts/rust-upload-client-cancellation-signature-135-225.txt",
+        "excerpts/rust-service-upload-progress-settlement-800-905.txt",
+        "excerpts/oracle-service-upload-progress-queue-382-460.ts",
+        "main-diff-fleet58-to-candidate.patch",
+        "full-fleet58-to-candidate.patch",
+        "logs/full-diff-upload-token-scan.txt",
+        "diffstat-fleet58-to-candidate.txt",
+        "permission-runtime-context-fleet58-to-candidate.diff"
+      ],
+      "fleet45_overlap": "D3 residual and expanded in native shell",
+      "fleet58_overlap": "residual at exact candidate d6e23593; decisive implementation body byte-identical to fleet58 after line shifts unless otherwise noted in rust_reference",
+      "id": "UPG60-04",
+      "oracle_reference": [
+        "packages/client/ui-conversation/src/client/service.ts:382-396",
+        "packages/client/ui-conversation/src/client/service.ts:405-441"
+      ],
+      "reproduction_steps": [
+        "In the reusable Rust conversation controller, call begin_file_upload twice for the same attachment id (or otherwise replace an upload while the first provider call is still in flight). The first operation is aborted, but its progress closure is keyed only by attachment id and does not verify that its cancellation token is still current before writing DraftFileUpload::Uploading.",
+        "Let the superseded provider emit one final progress callback after the replacement has initialized newer progress. The stale callback overwrites the replacement row because it checks only uploads.contains_key(id). The oracle checks fileUploadOperations.get(id)?.controller === controller before both progress and settlement.",
+        "In the native GPUI shell the normal retry control appears only after a terminal failure, so a simple double-click is not by itself the proof. The native shell still starts uncancelable same-id replacement work in retry_composer_attachment, passes no cancellation token in upload_composer_path, and matches progress/settled events only by attachment id; this leaves no supersession identity at the product boundary and repeats the same oracle divergence if replacement/retry work overlaps."
+      ],
+      "revalidation_basis": "At exact candidate d6e23593, rust/apps/dsh-gpui/src/main.rs changed relative to immediate complete fleet58 candidate 725e33f2, but the complete fleet58\u2192d6e main.rs diff is confined to Browser workspace/session storage ownership, macOS WebKit workspace-key plumbing, Appearance-card tests, Browser occurrence tests, and imports. The focused diff contains zero added/removed lines matching upload/intake/retry/attachment-progress/picker/abandon/retire/ExternalPaths/clear_ready/reconcile/composer_prompt_attachment/maxConcurrent/locked/machine_busy tokens; a scan of the whole fleet58\u2192d6e product patch finds only two README prose token matches and no product-code upload-lifecycle edit. All thirteen decisive upload/composer function bodies and both outer ExternalPaths drop handlers plus both composer progress/settled arms extract byte-identically from fleet58 and candidate exact git objects, with only line shifts. service.rs, input_bar.rs, apply.rs, file-upload host.rs/http.rs, launch.rs, remote-access u009a, hub.rs, attachment view.rs, session-controller u003/session.rs/u003/mod.rs/u003/wire.rs are byte-identical. desktop_remote.rs changes tests/model-catalog assertions only; the exact owner PeerScope segment remains byte-identical with PrincipalKind::Owner at line 118. The post-fleet58 permission runtime-context bridge, Browser storage, provider models, terminal ownership/settings tests, time-context, Account indicator, Appearance cards, workspace review controls/preview sizing, login-shell ordering, and docs claims were inspected in full-fleet58-to-candidate.patch, permission-runtime-context-fleet58-to-candidate.diff, desktop-remote-fleet58-to-candidate.diff, web-permission-backend-fleet58-to-candidate.diff, u002-composer-fleet58-to-candidate.diff, and diffstat-fleet58-to-candidate.txt; none edits the decisive native upload/composer control flow or u003 echo-retirement/session-submission code. TypeScript oracle HEAD is clean 4b399c39a6d1479cd84ca591b4d7c88e24d38a96; oracle needle lines/excerpts are mechanically regenerated in oracle-mechanical-checks.json and excerpts/oracle-*.",
+      "rust_reference": [
+        "rust/apps/dsh-gpui/src/main.rs:7217-7260",
+        "rust/apps/dsh-gpui/src/main.rs:13301-13339",
+        "rust/apps/dsh-gpui/src/main.rs:1424-1484",
+        "rust/crates/client/ui-conversation/src/units/u119a/service.rs:827-839"
+      ],
+      "severity": "major",
+      "status": "residual-expanded",
+      "surface": "upload replacement/retry supersession and stale progress identity"
+    },
+    {
+      "evidence": [
+        "excerpts/rust-main-upload-cancellation-none-1424-1484.txt",
+        "excerpts/rust-upload-client-cancellation-signature-135-225.txt",
+        "excerpts/rust-main-reconcile-session-clears-attachments-13044-13059.txt",
+        "excerpts/rust-main-native-upload-start-remove-retry-clear-13252-13380.txt",
+        "excerpts/rust-service-create-dispose-queue-680-798.txt",
+        "excerpts/oracle-service-dispose-185-205.ts",
+        "excerpts/oracle-service-release-drop-rebind-512-545.ts",
+        "main-diff-fleet58-to-candidate.patch",
+        "full-fleet58-to-candidate.patch",
+        "logs/full-diff-upload-token-scan.txt",
+        "diffstat-fleet58-to-candidate.txt",
+        "permission-runtime-context-fleet58-to-candidate.diff"
+      ],
+      "fleet45_overlap": "D5 residual in reusable service and expanded by native shell",
+      "fleet58_overlap": "residual at exact candidate d6e23593; decisive implementation body byte-identical to fleet58 after line shifts unless otherwise noted in rust_reference",
+      "id": "UPG60-05",
+      "oracle_reference": [
+        "packages/client/ui-conversation/src/client/service.ts:194-205",
+        "packages/client/ui-conversation/src/client/service.ts:517-541"
+      ],
+      "reproduction_steps": [
+        "Drop a large file, then remove its row, retry it, switch Session, or dispose the controller while upload is active.",
+        "Oracle removing/dropping a draft aborts its controller and disposal awaits pending uploads before clearing state.",
+        "GPUI remove/reconcile only drops rows; upload_composer_path passes None instead of a cancellation token, retry does not cancel old work, and no abort/join exists. The reusable Rust controller aborts but never awaits spawned tasks during dispose."
+      ],
+      "revalidation_basis": "At exact candidate d6e23593, rust/apps/dsh-gpui/src/main.rs changed relative to immediate complete fleet58 candidate 725e33f2, but the complete fleet58\u2192d6e main.rs diff is confined to Browser workspace/session storage ownership, macOS WebKit workspace-key plumbing, Appearance-card tests, Browser occurrence tests, and imports. The focused diff contains zero added/removed lines matching upload/intake/retry/attachment-progress/picker/abandon/retire/ExternalPaths/clear_ready/reconcile/composer_prompt_attachment/maxConcurrent/locked/machine_busy tokens; a scan of the whole fleet58\u2192d6e product patch finds only two README prose token matches and no product-code upload-lifecycle edit. All thirteen decisive upload/composer function bodies and both outer ExternalPaths drop handlers plus both composer progress/settled arms extract byte-identically from fleet58 and candidate exact git objects, with only line shifts. service.rs, input_bar.rs, apply.rs, file-upload host.rs/http.rs, launch.rs, remote-access u009a, hub.rs, attachment view.rs, session-controller u003/session.rs/u003/mod.rs/u003/wire.rs are byte-identical. desktop_remote.rs changes tests/model-catalog assertions only; the exact owner PeerScope segment remains byte-identical with PrincipalKind::Owner at line 118. The post-fleet58 permission runtime-context bridge, Browser storage, provider models, terminal ownership/settings tests, time-context, Account indicator, Appearance cards, workspace review controls/preview sizing, login-shell ordering, and docs claims were inspected in full-fleet58-to-candidate.patch, permission-runtime-context-fleet58-to-candidate.diff, desktop-remote-fleet58-to-candidate.diff, web-permission-backend-fleet58-to-candidate.diff, u002-composer-fleet58-to-candidate.diff, and diffstat-fleet58-to-candidate.txt; none edits the decisive native upload/composer control flow or u003 echo-retirement/session-submission code. TypeScript oracle HEAD is clean 4b399c39a6d1479cd84ca591b4d7c88e24d38a96; oracle needle lines/excerpts are mechanically regenerated in oracle-mechanical-checks.json and excerpts/oracle-*.",
+      "rust_reference": [
+        "rust/apps/dsh-gpui/src/main.rs:1424-1484",
+        "rust/apps/dsh-gpui/src/main.rs:13044-13059",
+        "rust/apps/dsh-gpui/src/main.rs:13294-13299",
+        "rust/crates/client/ui-conversation/src/units/u119a/service.rs:687-702"
+      ],
+      "severity": "major",
+      "status": "residual-expanded",
+      "surface": "upload cancellation/removal/session-switch/disposal quiescence"
+    },
+    {
+      "evidence": [
+        "excerpts/rust-main-submission-registration-serialization-1680-1781.txt",
+        "excerpts/rust-main-submit-acceptance-13459-13622.txt",
+        "excerpts/rust-session-begin-submission-410-455.txt",
+        "excerpts/rust-session-on-retire-callback-1660-1685.txt",
+        "excerpts/oracle-service-upload-acceptance-245-320.ts",
+        "main-diff-fleet58-to-candidate.patch",
+        "full-fleet58-to-candidate.patch",
+        "logs/full-diff-upload-token-scan.txt",
+        "diffstat-fleet58-to-candidate.txt",
+        "permission-runtime-context-fleet58-to-candidate.diff"
+      ],
+      "fleet45_overlap": "D4 residual",
+      "fleet58_overlap": "residual at exact candidate d6e23593; decisive implementation body byte-identical to fleet58 after line shifts unless otherwise noted in rust_reference",
+      "id": "UPG60-06",
+      "oracle_reference": [
+        "packages/client/ui-conversation/src/client/service.ts:285-319"
+      ],
+      "reproduction_steps": [
+        "Submit a prompt with attachments and let the Host accept it.",
+        "Oracle keeps draft ownership until the pending echo retires, using onRetire to distinguish observed and unobserved retirement before release.",
+        "GPUI passes on_retire: None and clear_ready_composer_attachments immediately after admission, so no observed/unobserved retirement transaction exists."
+      ],
+      "revalidation_basis": "At exact candidate d6e23593, rust/apps/dsh-gpui/src/main.rs changed relative to immediate complete fleet58 candidate 725e33f2, but the complete fleet58\u2192d6e main.rs diff is confined to Browser workspace/session storage ownership, macOS WebKit workspace-key plumbing, Appearance-card tests, Browser occurrence tests, and imports. The focused diff contains zero added/removed lines matching upload/intake/retry/attachment-progress/picker/abandon/retire/ExternalPaths/clear_ready/reconcile/composer_prompt_attachment/maxConcurrent/locked/machine_busy tokens; a scan of the whole fleet58\u2192d6e product patch finds only two README prose token matches and no product-code upload-lifecycle edit. All thirteen decisive upload/composer function bodies and both outer ExternalPaths drop handlers plus both composer progress/settled arms extract byte-identically from fleet58 and candidate exact git objects, with only line shifts. service.rs, input_bar.rs, apply.rs, file-upload host.rs/http.rs, launch.rs, remote-access u009a, hub.rs, attachment view.rs, session-controller u003/session.rs/u003/mod.rs/u003/wire.rs are byte-identical. desktop_remote.rs changes tests/model-catalog assertions only; the exact owner PeerScope segment remains byte-identical with PrincipalKind::Owner at line 118. The post-fleet58 permission runtime-context bridge, Browser storage, provider models, terminal ownership/settings tests, time-context, Account indicator, Appearance cards, workspace review controls/preview sizing, login-shell ordering, and docs claims were inspected in full-fleet58-to-candidate.patch, permission-runtime-context-fleet58-to-candidate.diff, desktop-remote-fleet58-to-candidate.diff, web-permission-backend-fleet58-to-candidate.diff, u002-composer-fleet58-to-candidate.diff, and diffstat-fleet58-to-candidate.txt; none edits the decisive native upload/composer control flow or u003 echo-retirement/session-submission code. TypeScript oracle HEAD is clean 4b399c39a6d1479cd84ca591b4d7c88e24d38a96; oracle needle lines/excerpts are mechanically regenerated in oracle-mechanical-checks.json and excerpts/oracle-*.",
+      "rust_reference": [
+        "rust/apps/dsh-gpui/src/main.rs:1684-1711",
+        "rust/apps/dsh-gpui/src/main.rs:13467-13602",
+        "rust/crates/api/session-controller/src/units/u003/session.rs:410-455",
+        "rust/crates/api/session-controller/src/units/u003/session.rs:1660-1685"
+      ],
+      "severity": "major",
+      "status": "residual",
+      "surface": "echo-retirement attachment ownership after prompt acceptance"
+    },
+    {
+      "evidence": [
+        "excerpts/rust-main-submission-registration-serialization-1680-1781.txt",
+        "excerpts/rust-session-submission-handle-abandon-140-180.txt",
+        "excerpts/oracle-service-upload-acceptance-245-320.ts",
+        "main-diff-fleet58-to-candidate.patch",
+        "full-fleet58-to-candidate.patch",
+        "logs/full-diff-upload-token-scan.txt",
+        "diffstat-fleet58-to-candidate.txt",
+        "permission-runtime-context-fleet58-to-candidate.diff"
+      ],
+      "fleet45_overlap": "not observed in fleet45",
+      "fleet58_overlap": "residual at exact candidate d6e23593; decisive implementation body byte-identical to fleet58 after line shifts unless otherwise noted in rust_reference",
+      "id": "UPG60-07",
+      "oracle_reference": [
+        "packages/client/ui-conversation/src/client/service.ts:303-310"
+      ],
+      "reproduction_steps": [
+        "In a continuable subagent session, drop an image, then move/delete the source file before pressing Send.",
+        "begin_text_submission registers a local echo; submit_composer_prompt later fails tokio::fs::read(path) before session.prompt is invoked.",
+        "Oracle catches serialization failure and calls submission.abandon(), retiring the echo. GPUI has no submission.abandon() call on this failure path, so the pending echo can remain phantom state even though the composer reports failure."
+      ],
+      "revalidation_basis": "At exact candidate d6e23593, rust/apps/dsh-gpui/src/main.rs changed relative to immediate complete fleet58 candidate 725e33f2, but the complete fleet58\u2192d6e main.rs diff is confined to Browser workspace/session storage ownership, macOS WebKit workspace-key plumbing, Appearance-card tests, Browser occurrence tests, and imports. The focused diff contains zero added/removed lines matching upload/intake/retry/attachment-progress/picker/abandon/retire/ExternalPaths/clear_ready/reconcile/composer_prompt_attachment/maxConcurrent/locked/machine_busy tokens; a scan of the whole fleet58\u2192d6e product patch finds only two README prose token matches and no product-code upload-lifecycle edit. All thirteen decisive upload/composer function bodies and both outer ExternalPaths drop handlers plus both composer progress/settled arms extract byte-identically from fleet58 and candidate exact git objects, with only line shifts. service.rs, input_bar.rs, apply.rs, file-upload host.rs/http.rs, launch.rs, remote-access u009a, hub.rs, attachment view.rs, session-controller u003/session.rs/u003/mod.rs/u003/wire.rs are byte-identical. desktop_remote.rs changes tests/model-catalog assertions only; the exact owner PeerScope segment remains byte-identical with PrincipalKind::Owner at line 118. The post-fleet58 permission runtime-context bridge, Browser storage, provider models, terminal ownership/settings tests, time-context, Account indicator, Appearance cards, workspace review controls/preview sizing, login-shell ordering, and docs claims were inspected in full-fleet58-to-candidate.patch, permission-runtime-context-fleet58-to-candidate.diff, desktop-remote-fleet58-to-candidate.diff, web-permission-backend-fleet58-to-candidate.diff, u002-composer-fleet58-to-candidate.diff, and diffstat-fleet58-to-candidate.txt; none edits the decisive native upload/composer control flow or u003 echo-retirement/session-submission code. TypeScript oracle HEAD is clean 4b399c39a6d1479cd84ca591b4d7c88e24d38a96; oracle needle lines/excerpts are mechanically regenerated in oracle-mechanical-checks.json and excerpts/oracle-*.",
+      "rust_reference": [
+        "rust/apps/dsh-gpui/src/main.rs:1684-1711",
+        "rust/apps/dsh-gpui/src/main.rs:1737-1779",
+        "rust/crates/api/session-controller/src/units/u003/session.rs:148-163"
+      ],
+      "severity": "major",
+      "status": "residual-new-native-shell",
+      "surface": "prompt acceptance lifecycle when inline-image serialization fails"
+    },
+    {
+      "evidence": [
+        "excerpts/rust-main-submit-acceptance-13459-13622.txt",
+        "excerpts/rust-main-native-upload-start-remove-retry-clear-13252-13380.txt",
+        "excerpts/oracle-service-upload-acceptance-245-320.ts",
+        "excerpts/oracle-service-release-drop-rebind-512-545.ts",
+        "main-diff-fleet58-to-candidate.patch",
+        "full-fleet58-to-candidate.patch",
+        "logs/full-diff-upload-token-scan.txt",
+        "diffstat-fleet58-to-candidate.txt",
+        "permission-runtime-context-fleet58-to-candidate.diff"
+      ],
+      "fleet45_overlap": "not observed in fleet45",
+      "fleet58_overlap": "residual at exact candidate d6e23593; decisive implementation body byte-identical to fleet58 after line shifts unless otherwise noted in rust_reference",
+      "id": "UPG60-08",
+      "oracle_reference": [
+        "packages/client/ui-conversation/src/client/service.ts:240-319",
+        "packages/client/ui-conversation/src/client/service.ts:536-538"
+      ],
+      "reproduction_steps": [
+        "Upload attachment A, type a prompt, and press Send.",
+        "While Host admission is still pending, drop small attachment B (possible because outer drop bypasses locked/busy gates) and let B become ready before the original prompt is accepted.",
+        "Oracle captures submitted attachment ids/content and releases only those attachments after acceptance. GPUI stores no submitted attachment id set; on acceptance clear_ready_composer_attachments deletes every ready row, including B, even though B was never part of the accepted prompt."
+      ],
+      "revalidation_basis": "At exact candidate d6e23593, rust/apps/dsh-gpui/src/main.rs changed relative to immediate complete fleet58 candidate 725e33f2, but the complete fleet58\u2192d6e main.rs diff is confined to Browser workspace/session storage ownership, macOS WebKit workspace-key plumbing, Appearance-card tests, Browser occurrence tests, and imports. The focused diff contains zero added/removed lines matching upload/intake/retry/attachment-progress/picker/abandon/retire/ExternalPaths/clear_ready/reconcile/composer_prompt_attachment/maxConcurrent/locked/machine_busy tokens; a scan of the whole fleet58\u2192d6e product patch finds only two README prose token matches and no product-code upload-lifecycle edit. All thirteen decisive upload/composer function bodies and both outer ExternalPaths drop handlers plus both composer progress/settled arms extract byte-identically from fleet58 and candidate exact git objects, with only line shifts. service.rs, input_bar.rs, apply.rs, file-upload host.rs/http.rs, launch.rs, remote-access u009a, hub.rs, attachment view.rs, session-controller u003/session.rs/u003/mod.rs/u003/wire.rs are byte-identical. desktop_remote.rs changes tests/model-catalog assertions only; the exact owner PeerScope segment remains byte-identical with PrincipalKind::Owner at line 118. The post-fleet58 permission runtime-context bridge, Browser storage, provider models, terminal ownership/settings tests, time-context, Account indicator, Appearance cards, workspace review controls/preview sizing, login-shell ordering, and docs claims were inspected in full-fleet58-to-candidate.patch, permission-runtime-context-fleet58-to-candidate.diff, desktop-remote-fleet58-to-candidate.diff, web-permission-backend-fleet58-to-candidate.diff, u002-composer-fleet58-to-candidate.diff, and diffstat-fleet58-to-candidate.txt; none edits the decisive native upload/composer control flow or u003 echo-retirement/session-submission code. TypeScript oracle HEAD is clean 4b399c39a6d1479cd84ca591b4d7c88e24d38a96; oracle needle lines/excerpts are mechanically regenerated in oracle-mechanical-checks.json and excerpts/oracle-*.",
+      "rust_reference": [
+        "rust/apps/dsh-gpui/src/main.rs:13467-13602",
+        "rust/apps/dsh-gpui/src/main.rs:13341-13348",
+        "rust/apps/dsh-gpui/src/main.rs:13359-13380"
+      ],
+      "severity": "major",
+      "status": "residual-new-native-shell",
+      "surface": "prompt acceptance attachment capture/supersession"
+    },
+    {
+      "evidence": [
+        "excerpts/rust-main-reconcile-session-clears-attachments-13044-13059.txt",
+        "excerpts/rust-apply-cross-session-move-rebind-464-510.txt",
+        "excerpts/oracle-apply-move-draft-365-392.ts",
+        "excerpts/oracle-service-release-drop-rebind-512-545.ts",
+        "main-diff-fleet58-to-candidate.patch",
+        "full-fleet58-to-candidate.patch",
+        "logs/full-diff-upload-token-scan.txt",
+        "diffstat-fleet58-to-candidate.txt",
+        "permission-runtime-context-fleet58-to-candidate.diff"
+      ],
+      "fleet45_overlap": "fixed surface regression introduced by native shell",
+      "fleet58_overlap": "residual at exact candidate d6e23593; decisive implementation body byte-identical to fleet58 after line shifts unless otherwise noted in rust_reference",
+      "id": "UPG60-09",
+      "oracle_reference": [
+        "packages/client/ui-conversation/src/client/apply.ts:367-389",
+        "packages/client/ui-conversation/src/client/service.ts:326-329",
+        "packages/client/ui-conversation/src/client/service.ts:373-379"
+      ],
+      "reproduction_steps": [
+        "In Session A, attach a file or image without starting submission.",
+        "Navigate to Session B.",
+        "Oracle moveDraft transfers idle draft attachment ids to the next input shell and rebinds upload ownership to the destination Session. GPUI reconcile_composer_attachment_session compares the active Session id and simply clears composer_attachments, losing the attachment and upload state rather than moving/rebinding it."
+      ],
+      "revalidation_basis": "At exact candidate d6e23593, rust/apps/dsh-gpui/src/main.rs changed relative to immediate complete fleet58 candidate 725e33f2, but the complete fleet58\u2192d6e main.rs diff is confined to Browser workspace/session storage ownership, macOS WebKit workspace-key plumbing, Appearance-card tests, Browser occurrence tests, and imports. The focused diff contains zero added/removed lines matching upload/intake/retry/attachment-progress/picker/abandon/retire/ExternalPaths/clear_ready/reconcile/composer_prompt_attachment/maxConcurrent/locked/machine_busy tokens; a scan of the whole fleet58\u2192d6e product patch finds only two README prose token matches and no product-code upload-lifecycle edit. All thirteen decisive upload/composer function bodies and both outer ExternalPaths drop handlers plus both composer progress/settled arms extract byte-identically from fleet58 and candidate exact git objects, with only line shifts. service.rs, input_bar.rs, apply.rs, file-upload host.rs/http.rs, launch.rs, remote-access u009a, hub.rs, attachment view.rs, session-controller u003/session.rs/u003/mod.rs/u003/wire.rs are byte-identical. desktop_remote.rs changes tests/model-catalog assertions only; the exact owner PeerScope segment remains byte-identical with PrincipalKind::Owner at line 118. The post-fleet58 permission runtime-context bridge, Browser storage, provider models, terminal ownership/settings tests, time-context, Account indicator, Appearance cards, workspace review controls/preview sizing, login-shell ordering, and docs claims were inspected in full-fleet58-to-candidate.patch, permission-runtime-context-fleet58-to-candidate.diff, desktop-remote-fleet58-to-candidate.diff, web-permission-backend-fleet58-to-candidate.diff, u002-composer-fleet58-to-candidate.diff, and diffstat-fleet58-to-candidate.txt; none edits the decisive native upload/composer control flow or u003 echo-retirement/session-submission code. TypeScript oracle HEAD is clean 4b399c39a6d1479cd84ca591b4d7c88e24d38a96; oracle needle lines/excerpts are mechanically regenerated in oracle-mechanical-checks.json and excerpts/oracle-*.",
+      "rust_reference": [
+        "rust/apps/dsh-gpui/src/main.rs:13044-13059",
+        "rust/crates/client/ui-conversation/src/units/u121a/apply.rs:464-510"
+      ],
+      "severity": "major",
+      "status": "residual-new-native-shell-regression",
+      "surface": "cross-session draft attachment movement/rebind"
+    },
+    {
+      "evidence": [
+        "excerpts/rust-service-send-nonready-image-483-520.txt",
+        "excerpts/rust-hub-picker-and-send-session-controller-468-520.txt",
+        "excerpts/rust-main-native-upload-start-remove-retry-clear-13252-13380.txt",
+        "excerpts/oracle-service-upload-acceptance-245-320.ts",
+        "main-diff-fleet58-to-candidate.patch",
+        "full-fleet58-to-candidate.patch",
+        "logs/full-diff-upload-token-scan.txt",
+        "diffstat-fleet58-to-candidate.txt",
+        "permission-runtime-context-fleet58-to-candidate.diff"
+      ],
+      "fleet45_overlap": "D2 residual",
+      "fleet58_overlap": "residual at exact candidate d6e23593; decisive implementation body byte-identical to fleet58 after line shifts unless otherwise noted in rust_reference",
+      "id": "UPG60-10",
+      "oracle_reference": [
+        "packages/client/ui-conversation/src/client/service.ts:252-264",
+        "packages/client/ui-conversation/src/client/service.ts:276-283"
+      ],
+      "reproduction_steps": [
+        "Call ConversationController send_session directly or through the reusable u121b hub with an ordinary-session image draft whose upload row exists and is Uploading or Error.",
+        "Oracle uploadFor throws whenever an existing image upload row is absent from the ready set; only an image with no upload row may inline.",
+        "Rust service treats missing or non-ready identically and falls through to encode_image, sending bytes inline. The native GPUI shell separately filters only ready attachments, so the GPUI click path is mitigated, but the public/reusable controller path remains divergent."
+      ],
+      "revalidation_basis": "At exact candidate d6e23593, rust/apps/dsh-gpui/src/main.rs changed relative to immediate complete fleet58 candidate 725e33f2, but the complete fleet58\u2192d6e main.rs diff is confined to Browser workspace/session storage ownership, macOS WebKit workspace-key plumbing, Appearance-card tests, Browser occurrence tests, and imports. The focused diff contains zero added/removed lines matching upload/intake/retry/attachment-progress/picker/abandon/retire/ExternalPaths/clear_ready/reconcile/composer_prompt_attachment/maxConcurrent/locked/machine_busy tokens; a scan of the whole fleet58\u2192d6e product patch finds only two README prose token matches and no product-code upload-lifecycle edit. All thirteen decisive upload/composer function bodies and both outer ExternalPaths drop handlers plus both composer progress/settled arms extract byte-identically from fleet58 and candidate exact git objects, with only line shifts. service.rs, input_bar.rs, apply.rs, file-upload host.rs/http.rs, launch.rs, remote-access u009a, hub.rs, attachment view.rs, session-controller u003/session.rs/u003/mod.rs/u003/wire.rs are byte-identical. desktop_remote.rs changes tests/model-catalog assertions only; the exact owner PeerScope segment remains byte-identical with PrincipalKind::Owner at line 118. The post-fleet58 permission runtime-context bridge, Browser storage, provider models, terminal ownership/settings tests, time-context, Account indicator, Appearance cards, workspace review controls/preview sizing, login-shell ordering, and docs claims were inspected in full-fleet58-to-candidate.patch, permission-runtime-context-fleet58-to-candidate.diff, desktop-remote-fleet58-to-candidate.diff, web-permission-backend-fleet58-to-candidate.diff, u002-composer-fleet58-to-candidate.diff, and diffstat-fleet58-to-candidate.txt; none edits the decisive native upload/composer control flow or u003 echo-retirement/session-submission code. TypeScript oracle HEAD is clean 4b399c39a6d1479cd84ca591b4d7c88e24d38a96; oracle needle lines/excerpts are mechanically regenerated in oracle-mechanical-checks.json and excerpts/oracle-*.",
+      "rust_reference": [
+        "rust/crates/client/ui-conversation/src/units/u119a/service.rs:483-494",
+        "rust/crates/client/ui-conversation/src/units/u121b/hub.rs:496-520",
+        "rust/apps/dsh-gpui/src/main.rs:13359-13380"
+      ],
+      "severity": "major",
+      "status": "residual-in-library-mitigated-in-native-shell",
+      "surface": "image draft failure/uploading state must reject service submission, not inline"
+    }
+  ],
+  "evidence_missing": [],
+  "immediate_baseline_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96"
+}

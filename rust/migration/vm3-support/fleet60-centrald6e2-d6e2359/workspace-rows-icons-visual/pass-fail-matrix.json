@@ -1,0 +1,110 @@
+{
+  "candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "pass": 4,
+  "fail": 13,
+  "matrix": [
+    {
+      "check": "icon-artwork-folder-chevron-actions",
+      "status": "pass",
+      "classification": "unchanged-pass",
+      "note": "All nine relevant glyph artwork entries are byte-identical in regular and medium weights; usage defects are separate checks."
+    },
+    {
+      "check": "folder-open-close-selection",
+      "status": "pass",
+      "classification": "unchanged-pass",
+      "note": "Expanded rows select folder-open and collapsed rows folder-close."
+    },
+    {
+      "check": "row-height-leading-slot",
+      "status": "pass",
+      "classification": "unchanged-pass",
+      "note": "Base 32px row and 16x20 leading slot dimensions match mechanically."
+    },
+    {
+      "check": "session-resting-time-pending-pin",
+      "status": "pass",
+      "classification": "unchanged-pass",
+      "note": "Time/pending trailing label and one resting pin indicator exist; slot composition and hover replacement remain separately defective."
+    },
+    {
+      "check": "folder-active-color-rule",
+      "status": "fail",
+      "classification": "residual",
+      "note": "Rust ignores expanded state for direct current containment, so a collapsed directly-containing workspace can remain active-blue."
+    },
+    {
+      "check": "workspace-action-glyph-geometry",
+      "status": "fail",
+      "classification": "residual",
+      "note": "Ellipsis is rendered at 16px in both session and workspace strips versus oracle direct SVG 14px inside the 24px button."
+    },
+    {
+      "check": "expanded-chevron-size-rotation-motion",
+      "status": "fail",
+      "classification": "residual",
+      "note": "Rust uses size 16 and raw radians(90.0) with no 150ms transition. The prior fleet58 note incorrectly called the oracle chevron tertiary; exact CSS line 473 is caption, so color is not a defect."
+    },
+    {
+      "check": "tree-indentation-first-section-spacing",
+      "status": "fail",
+      "classification": "residual",
+      "note": "Oracle indents whole sections depth*12px and gives only sibling sections 4px. Rust gives even the first depth-0 section 4px, gives nested sections 2px, and indents a workspace's own sessions one extra depth level."
+    },
+    {
+      "check": "session-row-base-paint-padding-geometry",
+      "status": "fail",
+      "classification": "residual",
+      "note": "Rust has no 3px transparent paint-inset border/background-clip equivalent and subtracts the 2px focus-ring width instead, shifting content and widening painted hover/selection fill versus oracle."
+    },
+    {
+      "check": "oracle-row-slot-composition",
+      "status": "fail",
+      "classification": "residual",
+      "note": "Extensible leading/trailing/action/hover slot seats are absent, so plugin contributions cannot project into rows."
+    },
+    {
+      "check": "session-hover-action-strip-display",
+      "status": "fail",
+      "classification": "residual",
+      "note": "GPUI hidden() is display:none while the hover refinement only changes visibility; the session action strip can never be restored on hover. Keyboard focus-within action display is also absent."
+    },
+    {
+      "check": "workspace-hover-folder-chevron-action-reveal",
+      "status": "fail",
+      "classification": "residual",
+      "note": "The workspace chevron and action strip are mounted with display:none and hover only sets visibility, so neither can appear; the folder-hide half does fire, leaving a blank leading cell on hover."
+    },
+    {
+      "check": "search-result-row-geometry",
+      "status": "fail",
+      "classification": "residual",
+      "note": "Search rows use center row/radius-sm/workspace beside title rather than oracle column/two-line radius-lg geometry and metadata styling; archived restore visibility also ignores the oracle hover strip behavior."
+    },
+    {
+      "check": "drag-insert-marker-chevrons",
+      "status": "fail",
+      "classification": "residual",
+      "note": "Rust paints only the 2px rule; oracle requires the two diagonal chevron strokes joined to the rule."
+    },
+    {
+      "check": "session-status-projection-incomplete",
+      "status": "fail",
+      "classification": "residual",
+      "note": "The GPUI integrator drops unified pending-interaction and completion unread/failure fields, so even the correctly implemented row derivation cannot render oracle pending/completion icons or compact resting labels. Running-subagent counting can still fall back to per-Session running flags and is not counted as missing here."
+    },
+    {
+      "check": "session-title-overflow-marquee",
+      "status": "fail",
+      "classification": "residual",
+      "note": "Session-title overflow behavior is not oracle-equivalent: no resting ellipsis and no hover/menu marquee."
+    },
+    {
+      "check": "running-activity-spinner-icon-motion",
+      "status": "fail",
+      "classification": "residual",
+      "note": "Running activity marker artwork, size, and motion are not oracle-equivalent."
+    }
+  ]
+}

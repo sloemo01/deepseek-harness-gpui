@@ -1,0 +1,71 @@
+                            draft.push(ch);
+                        }
+                    }
+                }
+                cx.notify();
+            }
+            _ if event.keystroke.modifiers.platform || event.keystroke.modifiers.control => {}
+            _ => {
+                if let Some(text) = event.keystroke.key_char.as_deref()
+                    && let Some((_, _, draft)) = &mut self.terminal_rename
+                {
+                    for ch in text.chars() {
+                        if draft.chars().count() < 120 && !ch.is_control() {
+                            draft.push(ch);
+                        }
+                    }
+                    cx.notify();
+                }
+            }
+        }
+        cx.stop_propagation();
+    }
+
+    fn write_terminal_input(&mut self, data: &str, typed: bool, cx: &mut Context<Self>) {
+        let Some((_, view)) = self.active_terminal() else {
+            return;
+        };
+        view.write(data, typed);
+        cx.notify();
+    }
+
+    fn terminal_key(&mut self, event: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
+        let ks = &event.keystroke;
+        let paste =
+            (ks.modifiers.platform || ks.modifiers.control) && ks.key.eq_ignore_ascii_case("v");
+        if paste {
+            if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) {
+                self.write_terminal_input(&text, true, cx);
+            }
+            cx.stop_propagation();
+            return;
+        }
+        if ks.modifiers.platform || ks.modifiers.alt {
+            return;
+        }
+        let data = if ks.modifiers.control && ks.key.len() == 1 {
+            let byte = ks.key.as_bytes()[0].to_ascii_lowercase();
+            match byte {
+                b'a'..=b'z' => Some(char::from(byte - b'a' + 1).to_string()),
+                b'[' => Some("\x1b".into()),
+                b'\\' => Some("\x1c".into()),
+                b']' => Some("\x1d".into()),
+                _ => None,
+            }
+        } else {
+            match ks.key.as_str() {
+                "enter" => Some("\r".into()),
+                "backspace" => Some("\x7f".into()),
+                "tab" => Some("\t".into()),
+                "escape" => Some("\x1b".into()),
+                "up" => Some("\x1b[A".into()),
+                "down" => Some("\x1b[B".into()),
+                "right" => Some("\x1b[C".into()),
+                "left" => Some("\x1b[D".into()),
+                "home" => Some("\x1b[H".into()),
+                "end" => Some("\x1b[F".into()),
+                "pageup" => Some("\x1b[5~".into()),
+                "pagedown" => Some("\x1b[6~".into()),
+                "delete" => Some("\x1b[3~".into()),
+                _ => ks.key_char.clone(),
+            }

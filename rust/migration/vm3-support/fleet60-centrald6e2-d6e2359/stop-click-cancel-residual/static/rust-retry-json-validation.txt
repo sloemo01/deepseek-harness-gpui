@@ -1,0 +1,69 @@
+--- rust/crates/llm/llm/src/units/u085b/retry_policy.rs:93-121 at d6e23593aa48c69ef4e823a842eaddb61d2ad200
+    93	/// Fully resolved immutable provider policy captured with route registration.
+    94	#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+    95	#[serde(tag = "mode")]
+    96	pub enum ResolvedRetryPolicy {
+    97	    #[serde(rename = "normal")]
+    98	    Normal {
+    99	        #[serde(rename = "maxRetries")]
+   100	        max_retries: f64,
+   101	        #[serde(rename = "retryableCodes")]
+   102	        retryable_codes: Vec<String>,
+   103	        #[serde(rename = "initialDelayMs")]
+   104	        initial_delay_ms: f64,
+   105	        #[serde(rename = "maxDelayMs")]
+   106	        max_delay_ms: f64,
+   107	        #[serde(rename = "jitterRatio")]
+   108	        jitter_ratio: f64,
+   109	    },
+   110	    #[serde(rename = "always")]
+   111	    Always {
+   112	        #[serde(rename = "initialDelayMs")]
+   113	        initial_delay_ms: f64,
+   114	        #[serde(rename = "maxDelayMs")]
+   115	        max_delay_ms: f64,
+   116	        #[serde(rename = "jitterRatio")]
+   117	        jitter_ratio: f64,
+   118	    },
+   119	}
+   120	
+   121	impl ResolvedRetryPolicy {
+
+--- rust/crates/llm/llm/src/units/u085b/retry_policy.rs:241-247 at d6e23593aa48c69ef4e823a842eaddb61d2ad200
+   241	const NORMAL_POLICY_KEYS: &[&str] = &["mode", "maxRetries", "retryableCodes", "backoff"];
+   242	const ALWAYS_POLICY_KEYS: &[&str] = &["mode", "maxRetries", "retryableCodes", "backoff"];
+   243	const BACKOFF_KEYS: &[&str] = &["initialDelayMs", "maxDelayMs", "jitterRatio"];
+   244	
+   245	fn validate_keys(
+   246	    object: &serde_json::Map<String, Value>,
+   247	    allowed: &[&str],
+
+--- rust/crates/llm/llm/src/units/u085b/retry_policy.rs:441-468 at d6e23593aa48c69ef4e823a842eaddb61d2ad200
+   441	/// Resolve one untrusted JSON/config-boundary value, including exact unknown-key
+   442	/// validation that statically typed Rust values cannot express.
+   443	pub fn resolve_retry_policy_json(
+   444	    value: Option<&Value>,
+   445	    path: &str,
+   446	) -> Result<ResolvedRetryPolicy, RetryPolicyError> {
+   447	    let Some(value) = value else {
+   448	        return resolve_retry_policy(None, path);
+   449	    };
+   450	    let Some(object) = value.as_object() else {
+   451	        return Err(invalid(format!(
+   452	            "{path}.mode must be \"normal\" or \"always\""
+   453	        )));
+   454	    };
+   455	    let mode = object.get("mode").and_then(Value::as_str).unwrap_or("");
+   456	    if mode != "normal" && mode != "always" {
+   457	        return Err(invalid(format!(
+   458	            "{path}.mode must be \"normal\" or \"always\""
+   459	        )));
+   460	    }
+   461	    validate_keys(
+   462	        object,
+   463	        match mode {
+   464	            "always" => ALWAYS_POLICY_KEYS,
+   465	            _ => NORMAL_POLICY_KEYS,
+   466	        },
+   467	        path,
+   468	    )?;

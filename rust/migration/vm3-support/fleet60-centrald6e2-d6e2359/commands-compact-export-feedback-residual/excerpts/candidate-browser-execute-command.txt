@@ -1,0 +1,61 @@
+4145:     if let Some(element) = composer_input_element() {
+4146:         element.set_text_content(Some(""));
+4147:     }
+4148: }
+4149: 
+4150: /// Execute one Host command through the same `commands/execute` admission
+4151: /// boundary as the oracle. `None` means the line named no host command.
+4152: async fn execute_slash_command(
+4153:     state: ShellState,
+4154:     session_id: String,
+4155:     line: String,
+4156:     attachments: Vec<Value>,
+4157: ) -> bool {
+4158:     let result = unary_call(
+4159:         "commands/execute",
+4160:         json!({"agentId": session_id, "line": line, "submittedAttachments": attachments}),
+4161:     )
+4162:     .await;
+4163:     match result {
+4164:         Ok(value) if !value.is_null() => {
+4165:             let failed = value
+4166:                 .get("result")
+4167:                 .and_then(|result| result.get("kind"))
+4168:                 .and_then(Value::as_str)
+4169:                 == Some("error");
+4170:             if failed {
+4171:                 let text = value
+4172:                     .get("result")
+4173:                     .and_then(|result| result.get("text"))
+4174:                     .and_then(Value::as_str)
+4175:                     .unwrap_or("Command failed");
+4176:                 state.notice.set(Some(text.to_owned()));
+4177:                 false
+4178:             } else {
+4179:                 clear_composer_text(state);
+4180:                 clear_ready_composer_attachments(state);
+4181:                 state.notice.set(None);
+4182:                 refresh_sessions(state).await;
+4183:                 refresh_transcript(state).await;
+4184:                 true
+4185:             }
+4186:         }
+4187:         Ok(_) => {
+4188:             state
+4189:                 .notice
+4190:                 .set(Some("Unknown or unavailable slash command".to_owned()));
+4191:             false
+4192:         }
+4193:         Err(error) => {
+4194:             state.notice.set(Some(format!("Command failed: {error}")));
+4195:             false
+4196:         }
+4197:     }
+4198: }
+4199: 
+4200: fn insert_composer_reference(state: ShellState, item: ComposerMenuItem) {
+4201:     let token = item.insert.trim_end().to_owned();
+4202:     if token.is_empty() {
+4203:         return;
+4204:     }
+4205:     state.composer_reference_tokens.update(|rows| {

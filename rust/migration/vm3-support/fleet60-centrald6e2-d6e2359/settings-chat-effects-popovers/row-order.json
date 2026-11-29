@@ -1,0 +1,116 @@
+{
+ "generated_at": "2026-11-29T15:30:38.765114Z",
+ "method": "exact composition read from git show d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/apps/dsh-gpui/src/main.rs lines 18110-18499",
+ "candidate_groups": {
+  "general.group.general": [
+   "language",
+   "appearance",
+   "font"
+  ],
+  "general.group.display": [
+   "permission",
+   "transcript",
+   "developerTools",
+   "performanceUsage",
+   "actionCards"
+  ],
+  "general.group.interaction": [
+   "enterBehavior",
+   "linkOpening",
+   "shortcut"
+  ],
+  "general.group.data": [
+   "sessionLog"
+  ],
+  "general.group.updates": [
+   "desktopChannel",
+   "currentVersion"
+  ]
+ },
+ "candidate_flat_order": [
+  "language",
+  "appearance",
+  "font",
+  "permission",
+  "transcript",
+  "developerTools",
+  "performanceUsage",
+  "actionCards",
+  "enterBehavior",
+  "linkOpening",
+  "shortcut",
+  "sessionLog",
+  "desktopChannel",
+  "currentVersion"
+ ],
+ "oracle_slot_order": [
+  {
+   "row": "permission",
+   "order": -20
+  },
+  {
+   "row": "language",
+   "order": 0
+  },
+  {
+   "row": "appearance",
+   "order": 10
+  },
+  {
+   "row": "font",
+   "order": 11
+  },
+  {
+   "row": "transcript",
+   "order": 12
+  },
+  {
+   "row": "developerTools",
+   "order": 15
+  },
+  {
+   "row": "shortcut",
+   "order": 16
+  },
+  {
+   "row": "linkOpening",
+   "order": 17
+  },
+  {
+   "row": "enterBehavior",
+   "order": 20
+  },
+  {
+   "row": "performanceUsage",
+   "order": 30
+  },
+  {
+   "row": "actionCards",
+   "order": 40
+  },
+  {
+   "row": "sessionLog",
+   "order": 90
+  },
+  {
+   "row": "desktopChannel",
+   "order": 95
+  },
+  {
+   "row": "currentVersion",
+   "order": 100
+  }
+ ],
+ "composition_refs": {
+  "permission": "rust/apps/dsh-gpui/src/main.rs:18110-18148",
+  "preferences": "rust/apps/dsh-gpui/src/main.rs:18246-18258",
+  "transcript": "rust/apps/dsh-gpui/src/main.rs:18259",
+  "interaction-enter-first": "rust/apps/dsh-gpui/src/main.rs:18302-18305",
+  "link-then-shortcut": "rust/apps/dsh-gpui/src/main.rs:18332-18362",
+  "performance": "rust/apps/dsh-gpui/src/main.rs:18370-18400",
+  "actionCards": "rust/apps/dsh-gpui/src/main.rs:18405-18437",
+  "groups": "rust/apps/dsh-gpui/src/main.rs:18439-18469",
+  "updates": "rust/apps/dsh-gpui/src/main.rs:18471-18499"
+ },
+ "status": "fail"
+}

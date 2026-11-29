@@ -1,0 +1,5 @@
+captured_post_cleanup=true
+any_observed_process_alive=false
+isolated_root_exists=no
+observed_processes_after_cleanup=[]
+note=measure_memory remaining_after_cleanup pid was the terminated shell before reap; post-reap ps audit is authoritative here

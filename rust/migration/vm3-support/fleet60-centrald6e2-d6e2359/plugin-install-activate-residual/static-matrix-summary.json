@@ -1,0 +1,17 @@
+{
+  "generated_at": "2026-11-29T15:27:22.497686Z",
+  "candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "previous_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "defect_count": 19,
+  "byte_identical_core_surfaces": {
+    "manager": true,
+    "gpui": true,
+    "operations": true,
+    "catalog": true
+  },
+  "notes": [
+    "All defect entries were re-measured against exact git objects at the candidate; fleet58 artifacts were used only as the baseline defect inventory.",
+    "app-boot/runtime drift was inspected at exact candidate: relevant drift is permission/runtime-context and approval bridging in agent_plane_bridge.rs plus sandbox factory/runtime_boot wiring; no hmr/Hmr factory or plugin-manager behavior changed."
+  ]
+}

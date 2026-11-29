@@ -1,0 +1,70 @@
+  6279	/* packages/client/ui-primitives/src/Modal.module.css + ui-directory-picker-browse DirectoryBrowser.module.css
+  6280	   (680×500 dialog geometry mechanically copied; class keys prefixed dp-). */
+  6281	.dp-mask {
+  6282	  pointer-events: auto;
+  6283	  position: fixed;
+  6284	  inset: 0;
+  6285	  z-index: 1000;
+  6286	  display: flex;
+  6287	  align-items: center;
+  6288	  justify-content: center;
+  6289	  padding: max(24px, var(--dsh-frame-overlay-top, 24px)) 24px;
+  6290	}
+  6291	.dp-mask::before {
+  6292	  content: '';
+  6293	  position: absolute;
+  6294	  inset: var(--dsh-frame-chrome-top, 0px) 0 0;
+  6295	  backdrop-filter: var(--dsw-mask-blur);
+  6296	  background: var(--dsw-alias-bg-mask-1);
+  6297	}
+  6298	.dp-dialog {
+  6299	  box-sizing: border-box;
+  6300	  position: relative;
+  6301	  z-index: 1;
+  6302	  display: flex;
+  6303	  flex-direction: column;
+  6304	  width: min(680px, 100%);
+  6305	  height: min(500px, calc(100dvh - 32px));
+  6306	  padding: 0;
+  6307	  overflow: hidden;
+  6308	  border: 0;
+  6309	  border-radius: var(--dsw-radius-panel);
+  6310	  background: var(--dsw-alias-bg-layer-2);
+  6311	  box-shadow: var(--dsw-elevation-prominent);
+  6312	  --dsh-scrollbar-thumb: var(--dsw-alias-scrollbar-bg-l2);
+  6313	  --dsh-scrollbar-thumb-hover: var(--dsw-alias-scrollbar-hover-l2);
+  6314	}
+  6315	.dp-header { display: flex; flex-direction: column; gap: 8px; flex: none; padding: 16px 14px 8px 24px; border-bottom: 0.5px solid var(--dsw-alias-border-l3); }
+  6316	.dp-title { display: flex; align-items: flex-end; min-height: 28px; margin: 0; font-size: 16px; line-height: 24px; font-weight: 510; color: var(--dsw-alias-label-primary); }
+  6317	.dp-crumbBar { display: flex; align-items: center; gap: 4px; box-sizing: border-box; min-height: 24px; margin-left: -9px; padding: 0 8px; border: 1px solid transparent; border-radius: var(--dsw-radius-sm); }
+  6318	.dp-crumbTrail { display: flex; align-items: center; gap: 4px; flex: 0 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+  6319	.dp-crumbSeat { display: inline-flex; align-items: center; gap: 4px; flex: none; min-width: 0; }
+  6320	.dp-crumb { border: none; background: transparent; padding: 0; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; line-height: 20px; font-weight: 500; color: var(--dsw-alias-label-tertiary); cursor: pointer; }
+  6321	.dp-crumbChevron { flex: none; display: inline-flex; color: var(--dsw-alias-label-tertiary); }
+  6322	.dp-crumbEditZone { display: flex; align-items: center; justify-content: flex-end; flex: 1 0 34px; min-width: 34px; height: 22px; padding: 0; border: none; background: transparent; cursor: text; outline: none; }
+  6323	.dp-crumbEditGlyph { flex: none; display: inline-flex; color: var(--dsw-alias-label-tertiary); }
+  6324	.dp-crumbEditZone:focus-visible .dp-crumbEditGlyph { color: var(--dsw-alias-label-primary); }
+  6325	@media (hover: hover) { .dp-crumbEditZone:enabled:hover .dp-crumbEditGlyph { color: var(--dsw-alias-label-primary); } }
+  6326	.dp-pathInput { box-sizing: border-box; flex: 1 1 0; min-width: 0; height: 22px; padding: 0; border: none; outline: none; background: transparent; font-size: 13px; line-height: 20px; color: var(--dsw-alias-label-primary); }
+  6327	.dp-crumbBar:has(.dp-pathInput) { border-color: var(--dsw-alias-border-l4); background: var(--dsw-alias-bg-layer-1); }
+  6328	.dp-content { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; position: relative; padding: 16px 16px 16px 24px; }
+  6329	.dp-millerRow { display: flex; align-items: stretch; flex: 1 1 0; min-height: 0; gap: 12px; overflow-x: auto; scrollbar-width: none; }
+  6330	.dp-column { display: flex; flex-direction: column; gap: 2px; flex: 1 1 0; min-width: 256px; overflow-y: auto; padding-right: 8px; }
+  6331	.dp-divider { flex: none; width: 0.5px; background: var(--dsw-alias-border-l3); }
+  6332	.dp-rowSeat { display: flex; flex: none; }
+  6333	.dp-row { width: 100%; display: flex; align-items: center; gap: 4px; height: 28px; flex: none; padding: 4px; border: none; border-radius: var(--dsw-radius-sm); background: transparent; text-align: left; cursor: pointer; }
+  6334	@media (hover: hover) { .dp-row:hover { background: var(--dsw-alias-interactive-bg-hover); } }
+  6335	.dp-rowSelected, .dp-rowSelected:hover { background: var(--dsw-alias-interactive-bg-active, var(--dsw-alias-interactive-bg-hover)); }
+  6336	.dp-rowIcon { flex: none; display: inline-flex; color: var(--dsw-alias-label-secondary); }
+  6337	.dp-rowSelected .dp-rowIcon { color: var(--dsw-alias-button-info-fill); }
+  6338	.dp-rowName { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; line-height: 20px; font-weight: 500; color: var(--dsw-alias-label-primary); }
+  6339	.dp-rowChevron { flex: none; display: inline-flex; color: var(--dsw-alias-label-tertiary); }
+  6340	.dp-status, .dp-error { padding: 4px; padding-right: 120px; font-size: 12px; line-height: 18px; }
+  6341	.dp-status { color: var(--dsw-alias-label-secondary); }
+  6342	.dp-error { color: var(--dsw-alias-state-error-primary); }
+  6343	.dp-footerBar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; flex: none; padding: 16px 24px; border-top: 0.5px solid var(--dsw-alias-border-l3); }
+  6344	.dp-newFolder { height: 28px; font-size: 12px; line-height: 18px; padding: 0 10px; border-radius: var(--dsw-radius-sm); }
+  6345	.dp-showHidden { display: inline-flex; align-items: center; gap: 4px; border: none; background: transparent; padding: 0; font-size: 13px; line-height: 20px; font-weight: 500; color: var(--dsw-alias-label-secondary); cursor: pointer; white-space: nowrap; }
+  6346	.dp-showHiddenActive { color: var(--dsw-alias-label-primary); }
+  6347	.dp-footerGap { flex: 1 1 0; }
+  6348	.dp-footerAction { min-width: 72px; }

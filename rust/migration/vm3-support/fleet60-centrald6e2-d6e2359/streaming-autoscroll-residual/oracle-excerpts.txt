@@ -1,0 +1,395 @@
+TypeScript oracle checkout 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+
+===== packages/client/ui-chat/src/client/chat/AssistantMarkdown.tsx =====
+-- lines 75-155 --
+    75	    || blocks.some(block => block.kind !== 'tool-call')
+    76	  if (!hasVisible) return null
+    77	  const rendered: ReactNode[] = []
+    78	  for (let i = 0; i < blocks.length; i++) {
+    79	    const block = blocks[i]
+    80	    if (block === undefined) continue
+    81	    if (groupPart === 'reasoning' && block.kind !== 'reasoning') continue
+    82	    if (groupPart === 'response' && block.kind === 'reasoning') continue
+    83	    switch (block.kind) {
+    84	      case 'text':
+    85	        rendered.push(
+    86	          <MarkdownText
+    87	            key={i}
+    88	            text={block.text}
+    89	            streaming={streaming}
+    90	            labels={labels}
+    91	            fileMentions={mentions}
+    92	            pathImages={pathImages}
+    93	            textInteractionSource={textInteractionSource}
+    94	          />,
+    95	        )
+    96	        break
+    97	      case 'reasoning':
+    98	        if (block.text.trim() === '') break
+    99	        rendered.push(
+   100	          <ProcessReasoning
+   101	            key={i}
+   102	            hidden={reasoningHidden}
+   103	            reveal={revealProcess}
+   104	            useGroupAction={useGroupAction}
+   105	          >
+   106	            <ReasoningRow text={block.text} running={streaming && i === last} usePresentation={usePresentation}
+   107	              useDisclosure={useDisclosure} renderSlot={renderSlot} textInteractionSource={textInteractionSource} t={t} />
+   108	          </ProcessReasoning>,
+   109	        )
+   110	        break
+   111	      case 'image': {
+   112	        // Consecutive image blocks share one gallery so several images tile
+   113	        // into rows instead of each opening a one-image group of its own.
+   114	        // Keyed by the group's FIRST block index: a streaming append that
+   115	        // extends the group then only grows `images` instead of remounting
+   116	        // the gallery under a shifted key.
+   117	        const start = i
+   118	        const group = [block]
+   119	        while (i + 1 < blocks.length) {
+   120	          const next = blocks[i + 1]
+   121	          if (next === undefined || next.kind !== 'image') break
+   122	          group.push(next)
+   123	          i += 1
+   124	        }
+   125	        rendered.push(
+   126	          <Fragment key={start}>
+   127	            {renderSlot('conversation.chat.message.images', {
+   128	              images: group.map(({ attachment }) => ({ attachment })), loadImage, align: 'start',
+   129	            })}
+   130	          </Fragment>,
+   131	        )
+   132	        break
+   133	      }
+   134	      // Grouped into tool rows by ChatView; hasVisible above skips an empty shell.
+   135	      case 'tool-call':
+   136	        break
+   137	      default:
+   138	        rendered.push(
+   139	          <JsonBlock
+   140	            key={i}
+   141	            label={t('message.unknownBlock')}
+   142	            payload={block.block}
+   143	            truncatedLabel={total => t('json.truncated', { total })}
+   144	          />,
+   145	        )
+   146	    }
+   147	  }
+   148	  return (
+   149	    <div className={css.root} data-streaming={streaming || undefined}>
+   150	      <div className={css.body}>
+   151	        {rendered}
+   152	        {interrupted && (groupPart === undefined || groupPart === 'response'
+   153	          || !blocks.some(block => block.kind !== 'reasoning' && block.kind !== 'tool-call'))
+   154	          && <span className={css.stopped}>{t('message.stopped')}</span>}
+   155	      </div>
+
+===== packages/client/ui-primitives/src/markdown/MarkdownText.tsx =====
+-- lines 63-105 --
+    63	/**
+    64	 * Streaming render state for one growing message: the incremental parser,
+    65	 * the frozen blocks' cached elements, and the reference/footnote state their
+    66	 * rendering consumed (footnote numbering assigned to frozen references is
+    67	 * final, so the tail continues from a copy of it each frame).
+    68	 */
+    69	class StreamingRenderer {
+    70	  private readonly parser = new IncrementalMarkdownParser(parseGfm)
+    71	  private generation = -1
+    72	  private frozenCount = 0
+    73	  private frozenElements: ReactNode[] = []
+    74	  private frozenTargets: ReferenceTargets = createReferenceTargets()
+    75	  private frozenFootnoteOrder: string[] = []
+    76	  private frozenFootnoteCounts = new Map<string, number>()
+    77	  private lastText: string | null = null
+    78	  private lastRendered: ReactNode[] = []
+    79	
+    80	  /**
+    81	   * @param labels - Localized Markdown chrome baked into cached elements; the owner replaces the renderer when it changes.
+    82	   * @param omitHtml - Whether raw HTML renders nothing; the owner replaces the renderer when it changes.
+    83	   */
+    84	  constructor(private readonly labels: MarkdownLabels, readonly omitHtml: boolean) {}
+    85	
+    86	  /**
+    87	   * Render the current accumulated text. Idempotent per text value, so React
+    88	   * may re-execute the calling render freely.
+    89	   * @param text - The full accumulated markdown source.
+    90	   * @returns Frozen elements, re-rendered tail, and the footnote section.
+    91	   */
+    92	  render(text: string): ReactNode[] {
+    93	    if (text === this.lastText) return this.lastRendered
+    94	    const { frozen, tail, generation } = this.parser.update(text)
+    95	    if (generation !== this.generation) {
+    96	      this.generation = generation
+    97	      this.frozenCount = 0
+    98	      this.frozenElements = []
+    99	      this.frozenTargets = createReferenceTargets()
+   100	      this.frozenFootnoteOrder = []
+   101	      this.frozenFootnoteCounts = new Map()
+   102	    }
+   103	    const newlyFrozen = frozen.slice(this.frozenCount)
+   104	    collectReferenceTargets(newlyFrozen.map(block => block.node), this.frozenTargets)
+   105	    // Targets visible this frame: everything frozen so far plus the current
+-- lines 190-218 --
+   190	  text, streaming = false, labels, fileMentions, pathImages, variant = 'body', omitHtml = false, textInteractionSource = false,
+   191	}: {
+   192	  text: string
+   193	  streaming?: boolean
+   194	  labels: MarkdownLabels
+   195	  fileMentions?: MarkdownFileMentions | undefined
+   196	  pathImages?: MarkdownPathImages | undefined
+   197	  variant?: 'body' | 'compact'
+   198	  omitHtml?: boolean
+   199	  textInteractionSource?: boolean
+   200	}) {
+   201	  const streamRef = useRef<StreamingRenderer | null>(null)
+   202	  const streamLabelsRef = useRef<MarkdownLabels>(labels)
+   203	  const children = useMemo(() => {
+   204	    if (!streaming) {
+   205	      streamRef.current = null
+   206	      return renderSettled(text, labels, fileMentions, pathImages, omitHtml)
+   207	    }
+   208	    if (streamRef.current === null || streamLabelsRef.current !== labels || streamRef.current.omitHtml !== omitHtml) {
+   209	      streamRef.current = new StreamingRenderer(labels, omitHtml)
+   210	      streamLabelsRef.current = labels
+   211	    }
+   212	    return streamRef.current.render(text)
+   213	  }, [text, streaming, labels, fileMentions, pathImages, omitHtml])
+   214	  return <div className={clsx(css.markdown, variant === 'compact' && css.compact)}
+   215	    data-text-interaction-source={textInteractionSource ? '' : undefined}
+   216	    data-markdown-variant={variant === 'compact' ? variant : undefined}
+   217	    onCopy={(event) => { copyKatexAsTex(event.nativeEvent, event.currentTarget) }}>{children}</div>
+   218	})
+
+===== packages/client/ui-chat/src/client/chat/use-chat-scroll.ts =====
+-- lines 87-109 --
+    87	    if (ownInput) {
+    88	      navigation.cancel()
+    89	      if (current.deferCompletedTurns && reading.followInputFold(true)) return
+    90	      // Steering lands at once: the running Turn keeps streaming above its echo, and that growth would push
+    91	      // the echo down under a native animation.
+    92	      const steering = steeringInput || (submissionInput && current.submissionSteers)
+    93	      reading.followTail(current.deferCompletedTurns && !steering ? 'smooth' : 'instant')
+    94	      return
+    95	    }
+    96	    if (navigation.contentCommitted()) {
+    97	      navigation.reconcile()
+    98	      return
+    99	    }
+   100	    const tipChanged = previous === null || current.isOpen !== previous.isOpen
+   101	      || current.firstSeq !== previous.firstSeq || current.lastKey !== previous.lastKey
+   102	      || current.order.length !== previous.order.length || current.running !== previous.running
+   103	      || current.steeringId !== previous.steeringId || current.submissionId !== previous.submissionId
+   104	    if (tipChanged && reading.followingTail) {
+   105	      navigation.cancel()
+   106	      if (current.deferCompletedTurns && reading.followInputFold(false)) return
+   107	      reading.followTail()
+   108	    } else navigation.reconcile()
+   109	  }, [reading, navigation])
+-- lines 193-197 --
+   193	  const returnToBottom = useCallback(() => {
+   194	    cancelPendingFollow()
+   195	    navigation.cancel()
+   196	    reading.followTail()
+   197	  }, [navigation, reading, cancelPendingFollow])
+
+===== packages/client/ui-chat/src/client/chat/use-chat-reading.ts =====
+-- lines 1-8 --
+     1	/** Follow-tail ownership, saved-position restoration, and sampled reader movement. */
+     2	import { useLayoutEffect, useState } from 'react'
+     3	import type { ChatScrollPosition, ChatViewSlotProps } from '../contract/slots.ts'
+     4	import type { ChatViewport, ViewportLanding, ViewportScroll } from './use-chat-viewport.ts'
+     5	import { useScrollFollow, type ScrollFollow } from './use-scroll-follow.ts'
+     6	
+     7	const FOLLOW_THRESHOLD = 24
+     8	const SCROLL_SAMPLE_INTERVAL_MS = 500
+-- lines 73-88 --
+    73	  /** Release bottom follow and pending sampling for an explicit navigation. */
+    74	  pauseFollowing(): void {
+    75	    this.cancelPending()
+    76	    this.publish({ ...this.state, followingTail: false })
+    77	  }
+    78	
+    79	  /**
+    80	   * Land at the current floor and clear saved reader position.
+    81	   * @param behavior - immediate positioning, or one native animation when the reader's own input moved the tail.
+    82	   */
+    83	  followTail(behavior: 'instant' | 'smooth' = 'instant'): void {
+    84	    const landing = this.viewport.scrollToBottom(this.follow, behavior)
+    85	    if (landing === null) return
+    86	    this.cancelPending()
+    87	    this.commit(landing, true, this.viewport.latestTurn)
+    88	  }
+-- lines 269-282 --
+   269	export function useChatReading(
+   270	  viewport: ChatViewport, store: PositionStore, initialTurn: number | null,
+   271	): { reading: ChatReading; state: ChatReadingState } {
+   272	  const [state, setState] = useState<ChatReadingState>(() => ({
+   273	    initialized: false,
+   274	    followingTail: store.read() === null,
+   275	    activeTurn: initialTurn,
+   276	  }))
+   277	  const follow = useScrollFollow(state.followingTail, FOLLOW_THRESHOLD + 1)
+   278	  const [reading] = useState(() => new ChatReading(viewport, store, state, setState, follow))
+   279	  useLayoutEffect(() => { reading.setStore(store) }, [reading, store])
+   280	  useLayoutEffect(() => reading.bindFolds(), [reading])
+   281	  useLayoutEffect(() => () => { reading.dispose() }, [reading])
+   282	  return { reading, state }
+
+===== packages/client/ui-chat/src/client/chat/use-scroll-follow.ts =====
+-- lines 62-67 --
+    62	  /**
+    63	   * Classify bottom arrivals using this scrollport's own tolerance.
+    64	   * @param metrics - current scroll geometry.
+    65	   * @returns whether the position is within the follow threshold.
+    66	   */
+    67	  nearBottom(metrics: ViewportMetrics): boolean { return Math.abs(metrics.floor - metrics.top) <= this.threshold }
+-- lines 90-95 --
+    90	  sample(metrics: ViewportMetrics, movedByReader = this.sampledTop === undefined
+    91	    || Math.abs(metrics.top - this.sampledTop) > 0.5): boolean {
+    92	    this.sampledTop = metrics.top
+    93	    if (!this.animating && movedByReader) this.following = this.nearBottom(metrics)
+    94	    return this.active
+    95	  }
+-- lines 116-125 --
+   116	  jump(element: HTMLElement, metrics: ViewportMetrics, top: number): ViewportMetrics {
+   117	    const animated = this.animating
+   118	    this.target = null
+   119	    const target = Math.max(0, Math.min(metrics.floor, top))
+   120	    if (animated) element.scrollTo({ top: target, behavior: 'instant' })
+   121	    else if (target !== metrics.top) element.scrollTop = target
+   122	    const landed = { ...metrics, top: element.scrollTop }
+   123	    this.sampledTop = landed.top
+   124	    this.following = this.nearBottom(landed)
+   125	    return landed
+
+===== packages/client/ui-chat/src/client/chat/ChatView.tsx =====
+-- lines 306-317 --
+   306	      {!scroll.followingTail && (
+   307	        <div className={css.toBottomSlot}>
+   308	          <button
+   309	            type="button"
+   310	            className={css.toBottom}
+   311	            aria-label={t('chat.toBottom')}
+   312	            onClick={scroll.returnToBottom}
+   313	          >
+   314	            <IconChevronDownOutlineRegular size={16} />
+   315	          </button>
+   316	        </div>
+   317	      )}
+
+===== packages/client/ui-primitives/src/DisclosureRow.tsx =====
+-- lines 100-122 --
+   100	            <button
+   101	              type="button"
+   102	              className={clsx(css.leading, leadingClassName)}
+   103	              aria-label={title}
+   104	              aria-expanded={open}
+   105	              onClick={toggleFromLeading}
+   106	            >
+   107	              {leading}
+   108	            </button>
+   109	          ) : (
+   110	            <span className={clsx(css.leading, leadingClassName)}>
+   111	              {leading}
+   112	            </span>
+   113	          )}
+   114	          <TextShimmer active={running} className={contentClassName} contentClassName={contentLayoutClassName}>
+   115	            <TextShimmer className={clsx(css.title, titleClassName)}>{title}</TextShimmer>
+   116	            {(keepContentWhenOpen || !open) && collapsedContent}
+   117	          </TextShimmer>
+   118	        </div>
+   119	        {headerAccessory}
+   120	      </div>
+   121	      {open && children}
+   122	    </div>
+
+===== packages/client/ui-chat/src/client/chat/ReasoningRow.tsx =====
+-- lines 59-84 --
+    59	  const { expanded, toggle } = useDisclosure()
+    60	  const { text, hidden } = useMemo(() => {
+    61	    const text = reasoningText(rawText)
+    62	    return { text, hidden: text !== rawText && text.trim() === '' }
+    63	  }, [rawText])
+    64	  const summaryText = running ? latestCompletedParagraphFirstLine(text) : firstLine(text)
+    65	  const summary = useMemo(() => summaryText.replaceAll('**', ''), [summaryText])
+    66	  const preview = usePresentation(policy => !expanded && summary !== ''
+    67	    && (running || policy.settledReasoningPreview))
+    68	  const collapsedContent = useMemo(() => (
+    69	    <>
+    70	      <span className={css.separator} data-shimmer-decoration aria-hidden />
+    71	      <span className={css.summary} data-streaming={running || undefined}>
+    72	        <span className={css.summaryText}>
+    73	          <TextShimmer>{summary}</TextShimmer>
+    74	        </span>
+    75	      </span>
+    76	    </>
+    77	  ), [running, summary])
+    78	  const content = useMemo(() => expanded ? (
+    79	    <div className={css.thinkBody} data-text-interaction-source={textInteractionSource && !running ? '' : undefined}>
+    80	      {renderSlot('conversation.chat.reasoning.body', { rawText, text, running })}
+    81	    </div>
+    82	  ) : undefined, [expanded, renderSlot, running, rawText, text, textInteractionSource])
+    83	
+    84	  if (hidden) return null
+
+===== packages/client/ui-primitives/src/TextShimmer.tsx =====
+-- lines 37-58 --
+    37	export const TextShimmer = memo(function TextShimmer({ children, active = false, className, contentClassName }: TextShimmerProps) {
+    38	  const decorative = useContext(DecorativeCopy)
+    39	  if (decorative !== undefined) return <TextContent className={className}>{children}</TextContent>
+    40	  const content = typeof children === 'string' ? <TextContent>{children}</TextContent> : children
+    41	  return (
+    42	    <span className={clsx(css.root, className)} data-shimmer={active || undefined}>
+    43	      <DecorativeCopy.Provider value={false}>
+    44	        <span className={clsx(css.content, contentClassName)}>{content}</span>
+    45	      </DecorativeCopy.Provider>
+    46	      {active && (
+    47	        // React 18 forwards inert as an empty string; a boolean is dropped.
+    48	        <span className={css.decoration} aria-hidden="true" {...{ inert: '' }}>
+    49	          <span className={css.sweep}>
+    50	            <DecorativeCopy.Provider value>
+    51	              <span className={clsx(css.content, css.highlight, contentClassName)}>{content}</span>
+    52	            </DecorativeCopy.Provider>
+    53	          </span>
+    54	        </span>
+    55	      )}
+    56	    </span>
+    57	  )
+    58	})
+
+===== packages/client/ui-primitives/src/TextShimmer.module.css =====
+-- lines 61-88 --
+    61	.sweep,
+    62	.highlight {
+    63	  animation-duration: 1.5s;
+    64	  animation-delay: 0.3s;
+    65	  animation-timing-function: steps(48, end);
+    66	  animation-iteration-count: infinite;
+    67	}
+    68	
+    69	@keyframes dsh-row-shimmer-sweep {
+    70	  0% { transform: translateX(-100%); }
+    71	  66.6667%, 100% { transform: translateX(100%); }
+    72	}
+    73	
+    74	@keyframes dsh-row-shimmer-highlight {
+    75	  0% { transform: translateX(100%); }
+    76	  66.6667%, 100% { transform: translateX(-100%); }
+    77	}
+    78	
+    79	@media (prefers-reduced-motion: reduce) {
+    80	  .decoration {
+    81	    display: none;
+    82	  }
+    83	
+    84	  .sweep,
+    85	  .highlight {
+    86	    animation: none;
+    87	  }
+    88	}
+
+===== packages/client/ui-chat/src/client/conversation-nodes/README.md =====
+-- lines 144-144 --
+   144	When a new message triggers a fold, process details close in one movement with no second scroll after the fold. If this client sent the message, or the reader was following the tail, the transcript lands on the new message; otherwise, such as a message from another tab or a queued message delivered after the previous Turn, the content the reader is looking at stays still. Off-screen steps do not add bottom space; only the space needed to preserve the visible movement remains when the retained answer and new message cannot fill it. Content added during the fold updates its remaining movement. Reopening every closing row cancels that movement and releases obsolete bottom space. A reading gesture interrupts automatic following; finishing the fold does not resume it.
+-- lines 193-193 --
+   193	An open capped group follows content growth only while its own scroll position is at the bottom. Scrolling away pauses that group's following; returning to the bottom resumes it, independently of outer transcript following. Manually opening an unclosed group starts at the bottom and follows growth; manually opening a closed group starts at the top with following disabled, even when its initial content fits without scrolling. Closing the group in the data or restoring its height cap through a mode change does not reset an already-open reader's position. Browser find retains its own reveal position.

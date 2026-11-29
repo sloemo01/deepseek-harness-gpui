@@ -1,0 +1,39 @@
+=== production scan for dsh.sessions.current / client-local-storage in rust/apps rust/crates at d6e23593aa48c69ef4e823a842eaddb61d2ad200 ===
+(no matches)
+
+=== files containing restoration_plan/MainSelection in rust/crates rust/apps ===
+rust/crates/client/ui-core/src/workspace/navigation.rs
+
+=== FileKeyValueStorage instantiations in rust/apps/dsh-gpui ===
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/apps/dsh-gpui/src/main.rs:21625:                                        let terminal_storage = terminal::FileKeyValueStorage::new(
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/apps/dsh-gpui/src/terminal.rs:478:        let storage = FileKeyValueStorage::new(&path);
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/apps/dsh-gpui/src/terminal.rs:481:        let storage = FileKeyValueStorage::new(&path);
+
+=== whole-file identity fleet58candidate..fleet60candidate ===
+rust/apps/dsh-gpui/src/main.rs fleet58=228f3b1fb5d52d8ab79104a227595bd318b36d76efeacbbf437e0f2c6b5018af fleet60=68d31bb4b79e974911006ca85a339070d61242ec349fb87f0c74870ba40a54f8 identical=no
+rust/crates/client/ui-core/src/workspace/navigation.rs fleet58=7a153f3ea6ade26f255565e68d603f2c0cc4d8ddec0cf71ada4e772050f923e5 fleet60=7a153f3ea6ade26f255565e68d603f2c0cc4d8ddec0cf71ada4e772050f923e5 identical=yes
+rust/apps/dsh-gpui/src/terminal.rs fleet58=dea1cb83d37f235093abff2e9ba5fff89ed9e959ffd0d1a3fdf4d6ec1806e9ba fleet60=dea1cb83d37f235093abff2e9ba5fff89ed9e959ffd0d1a3fdf4d6ec1806e9ba identical=yes
+
+=== region identity fleet58candidate..fleet60candidate ===
+select_workspace_session fleet58=69cb6349cd0bf776c11384bc2cc9b5aab83c06c7950f57f0e2d8f9c04ccc8587 fleet60=69cb6349cd0bf776c11384bc2cc9b5aab83c06c7950f57f0e2d8f9c04ccc8587 identical=yes
+active_session_blank_forced_blank fleet58=50c175626c517c7669130229062c1d455f2933964c45f70c7e6357704d8d3260 fleet60=50c175626c517c7669130229062c1d455f2933964c45f70c7e6357704d8d3260 identical=yes
+startup_readiness_default_recent_create_block fleet58=4348bfaa9e9fd56425001d88f16149ff4e59b16deacda54e6d1a49083a0ce4a7 fleet60=4348bfaa9e9fd56425001d88f16149ff4e59b16deacda54e6d1a49083a0ce4a7 identical=yes
+connect_workspace_session fleet58=5b12e612b8356dbd60974499a38127d5d7a442fa764e7afb6dcc00cb3d1d910d fleet60=5b12e612b8356dbd60974499a38127d5d7a442fa764e7afb6dcc00cb3d1d910d identical=yes
+
+=== commits in fleet58candidate..fleet60candidate touching lane-relevant files ===
+2157b8122 Scope native Browser storage to its workspace
+bb963a812 Match responsive Appearance cards to the oracle
+
+=== all commits in range (12) ===
+e5a7c9015 Project live permission rules into worker runtime context
+2157b8122 Scope native Browser storage to its workspace
+baf4c68d1 Check credential-gated provider models in Desktop catalog
+d665758ea Exercise Desktop terminals with real session owners
+b87ee1023 Test concurrent writes on a configurable settings namespace
+b0dac0b79 Assert the oracle's header-only oversized body response
+9c9957240 Frame time context as a system reminder
+7affb5f75 Match the DeepSeek Account signed-in indicator
+bb963a812 Match responsive Appearance cards to the oracle
+9f0026b70 Match Web workspace review controls and preview sizing
+4a8572812 Keep the login shell first in Terminal
+d6e23593a docs: readme progress — fusion wave-2 (ask-question, permissions, think rows)

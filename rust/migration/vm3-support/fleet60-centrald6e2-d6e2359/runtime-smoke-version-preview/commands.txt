@@ -1,0 +1,21 @@
+# Exact commands/scripts used by this lane (artifact-relative paths unless absolute)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/runtime-smoke-version-preview
+cp /Users/devin/dsh-fleet60-runtime/build-manifest.json build-manifest-copy.json
+python3 static_validate.py > static-validate.stdout.json 2> static-validate.stderr.log
+# static_validate.py uses exact-source reads:
+git -C /Users/devin/repos/deepseek-harness-gpui show d6e23593aa48c69ef4e823a842eaddb61d2ad200:<path>
+git -C /Users/devin/repos/deepseek-harness-gpui rev-parse d6e23593aa48c69ef4e823a842eaddb61d2ad200:<path>
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+clang -O2 -o /tmp/dsh60-rsvp-lock-wrapper lock-wrapper.c
+/tmp/dsh60-rsvp-lock-wrapper > run-validation.stdout.log 2> run-validation.stderr.log
+# lock-wrapper.c atomically mkdirs /tmp/dsh60-runtime-lock, writes owner/pid, then execs run_validation_prelocked.py in the same pid.
+# run_validation_prelocked.py verifies sha256/size of /Users/devin/dsh-fleet60-runtime/dsh{,-gpui}, confirms the wrapper-owned mkdir lock /tmp/dsh60-runtime-lock, probes:
+/Users/devin/dsh-fleet60-runtime/dsh --version
+/Users/devin/dsh-fleet60-runtime/dsh -V
+/Users/devin/dsh-fleet60-runtime/dsh custom --version
+(cd isolated-version-project && /Users/devin/dsh-fleet60-runtime/dsh --version)
+DSH_RUNTIME_VERSION=9.9.9-oracle-mismatch-probe /Users/devin/dsh-fleet60-runtime/dsh --version
+# Authoritative GUI run: launch /Users/devin/dsh-fleet60-runtime/dsh-gpui from /Users/devin/dsh-central-baea (HEAD exactly d6e23593aa48c69ef4e823a842eaddb61d2ad200) with fresh isolated HOME/profile/instance state and no shared legacy-plugin-payload cache; the payload materializes fresh inside lane temp and is removed afterward.
+python3 analyze_runtime.py > analyze-runtime.stdout.json 2> analyze-runtime.stderr.log
+python3 analyze_behavior.py > analyze-behavior.stdout.json 2> analyze-behavior.stderr.log
+python3 finalize60.py > finalize.stdout.json 2> finalize.stderr.log

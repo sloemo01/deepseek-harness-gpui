@@ -1,0 +1,1 @@
+No GUI pixel screenshot is applicable to this lane: the decisive surface is backend unary command execution, session-event state effects, route registration, and wire error surfacing. Runtime evidence is captured as raw JSONL/control records and runtime-results.json rather than pixels.

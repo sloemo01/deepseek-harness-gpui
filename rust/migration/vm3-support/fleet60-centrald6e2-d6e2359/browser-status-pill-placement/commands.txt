@@ -1,0 +1,11 @@
+# Exact validation commands/entry points (all product-source reads used exact candidate commit)
+git -C /Users/devin/repos/deepseek-harness-gpui show d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/web/src/browser_app.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/web/src/browser_shell.css
+git -C /Users/devin/repos/deepseek-harness-gpui show d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-directory-picker-browse/src/units/u145b/view.rs
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/browser-status-pill-placement/run_validation.py
+# Internally, after mkdir /tmp/dsh60-runtime-lock ownership:
+node /Users/devin/repos/deepseek-harness/apps/web/node_modules/vite/bin/vite.js --host 127.0.0.1 --port <ephemeral>
+node oracle-harness/measure-oracle.mjs http://127.0.0.1:<ephemeral>/ screenshots
+/tmp/dshcentralrel-target/release/dsh web --no-open   # cwd /Users/devin/dsh-central-baea, isolated HOME
+node oracle-harness/measure-clone-web.mjs <tokenized-url> screenshots
+# Final successful oracle-only rerun used the same Vite/measure commands after fixing the harness aliases; see logs/oracle-final3-*.

@@ -1,0 +1,251 @@
+{
+  "artifact_files": [
+    "commands.txt",
+    "evidence.md",
+    "excerpts/candidate-gpui-u145b-constants.txt",
+    "excerpts/candidate-gpui-u145b-status.txt",
+    "excerpts/candidate-leptos-DirectoryBrowser.txt",
+    "excerpts/candidate-leptos-browser-shell-css.txt",
+    "excerpts/oracle-DirectoryBrowser-css-status.txt",
+    "excerpts/oracle-DirectoryBrowser-status.txt",
+    "logs/clone-measure.stderr.log",
+    "logs/clone-measure.stdout.log",
+    "logs/clone-web-404-probe.log",
+    "logs/driver.exitcode",
+    "logs/driver.stderr.log",
+    "logs/driver.stdout.log",
+    "logs/dsh-web.stderr.log",
+    "logs/dsh-web.stdout.log",
+    "logs/oracle-final3-measure.stderr.log",
+    "logs/oracle-final3-measure.stdout.log",
+    "logs/oracle-final3-vite.stderr.log",
+    "logs/oracle-final3-vite.stdout.log",
+    "logs/runtime-actions.jsonl",
+    "oracle-harness/harness.css",
+    "oracle-harness/index.html",
+    "oracle-harness/main.jsx",
+    "oracle-harness/measure-clone-web.mjs",
+    "oracle-harness/measure-oracle.mjs",
+    "oracle-harness/vite.config.mjs",
+    "result.json",
+    "run_validation.py",
+    "runtime-summary.json",
+    "screenshots/oracle-dom-measurements.json",
+    "screenshots/oracle-error.png",
+    "screenshots/oracle-loading-before-300ms.png",
+    "screenshots/oracle-loading.png",
+    "screenshots/oracle-truncated.png",
+    "static-source-comparison.json"
+  ],
+  "binary_built_at": "2026-11-29T15:20:18.665153+00:00",
+  "binary_verification": {
+    "dsh": {
+      "expected_mtime": "2026-11-29T15:20:18.515532+00:00",
+      "mtime_local": "2026-11-29T07:09:53.222431",
+      "path": "/tmp/dshcentralrel-target/release/dsh",
+      "sha256": "39d7ac0d09629d5f2720aa41f64630f1223db53579f93c904d6fe260a940b35a",
+      "sha256_match": true,
+      "size": 62089168,
+      "size_match": true
+    },
+    "dsh-gpui": {
+      "expected_mtime": "2026-11-29T15:20:18.576134+00:00",
+      "mtime_local": "2026-11-29T07:10:09.536865",
+      "path": "/tmp/dshcentralrel-target/release/dsh-gpui",
+      "sha256": "15935f9946dc94184203e6efcdab01abc7d6260f40663d89277515c441e4f892",
+      "sha256_match": true,
+      "size": 60899936,
+      "size_match": true
+    }
+  },
+  "candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "clone_runtime": {
+    "evidence": [
+      "logs/clone-web-404-probe.log",
+      "logs/clone-measure.stderr.log",
+      "logs/dsh-web.stdout.log",
+      "logs/dsh-web.stderr.log"
+    ],
+    "note": "This is a runtime payload/serving blocker, not counted as a status-pill geometry defect.",
+    "reason": "exact dsh binary served 404 Not Found for the tokenized WebUI URL even after dsh host ready; no browser DOM or paired clone screenshot could be captured",
+    "status": "blocked"
+  },
+  "defect_count": 3,
+  "defects": [
+    {
+      "candidate_refs": [
+        "rust/crates/client/web/src/browser_app.rs:4546-4569",
+        "rust/crates/client/web/src/browser_app.rs:5445-5453",
+        "rust/crates/client/web/src/browser_app.rs:5500-5532",
+        "rust/crates/client/web/src/browser_shell.css:6328-6342"
+      ],
+      "classification": "new",
+      "evidence": "Oracle shows no pill at 93/184/297ms after scan start and one pill at 356/610ms; exact pill is absolute, 68\u00d722 CSS px at right inset 16 and bottom inset 8, padding 2px 8px, 12/18 text. Candidate exact source has no loading markup, no slowScan timer, no loadingFloat/dp-loadingFloat CSS, and only creates directory_browse after the initial list promise resolves; its dialog is conditional on that value.",
+      "id": "BSP-001",
+      "oracle_refs": [
+        "packages/client/ui-directory-picker-browse/src/client/DirectoryBrowser.tsx:91",
+        "packages/client/ui-directory-picker-browse/src/client/DirectoryBrowser.tsx:279-287",
+        "packages/client/ui-directory-picker-browse/src/client/DirectoryBrowser.tsx:651-662",
+        "packages/client/ui-directory-picker-browse/src/client/DirectoryBrowser.tsx:952-953",
+        "packages/client/ui-directory-picker-browse/src/client/DirectoryBrowser.module.css:329-344"
+      ],
+      "reproduction": "Open the workspace directory picker while a directory scan is slow. Oracle keeps the dialog visible and floats Loading\u2026 after 300ms. Candidate WebUI cannot render that state at all.",
+      "severity": "critical",
+      "surface": "Rust Leptos Browser/WebUI directory browser",
+      "title": "Slow-scan Loading\u2026 pill and state transition are absent"
+    },
+    {
+      "candidate_refs": [
+        "rust/crates/client/ui-directory-picker-browse/src/units/u145b/view.rs:162-180",
+        "rust/crates/client/ui-directory-picker-browse/src/units/u145b/view.rs:709-718"
+      ],
+      "classification": "new",
+      "evidence": "Candidate has the correct 300ms timer, but when slow it appends an ordinary flex-column child after the columns with horizontal padding 24px only. It is not position:absolute right:16px bottom:8px, has no 2px 8px padding and no layer-2 background, so it shifts layout instead of overlaying stale columns.",
+      "id": "BSP-002",
+      "oracle_refs": [
+        "packages/client/ui-directory-picker-browse/src/client/DirectoryBrowser.module.css:329-344"
+      ],
+      "reproduction": "Static exact-source comparison; the u145b GPUI unit is not wired into apps/dsh-gpui main.rs, so runtime user visibility is not established.",
+      "severity": "major",
+      "surface": "Rust GPUI u145b static directory-browser unit",
+      "title": "Loading indicator is a layout row, not the floating bottom-right pill"
+    },
+    {
+      "candidate_refs": [
+        "rust/crates/client/ui-directory-picker-browse/src/units/u145b/view.rs:719-741"
+      ],
+      "classification": "new",
+      "evidence": "Oracle bottom rows are static rows with padding 4px, padding-right 120px, 12/18 text; truncated uses label-secondary and error uses state-error-primary. Candidate uses .px(24) (no 4px vertical padding and no 120px right reservation) and label-tertiary for truncated.",
+      "id": "BSP-003",
+      "oracle_refs": [
+        "packages/client/ui-directory-picker-browse/src/client/DirectoryBrowser.module.css:310-327",
+        "packages/client/ui-directory-picker-browse/src/client/DirectoryBrowser.tsx:954-962"
+      ],
+      "reproduction": "Static exact-source comparison; compare a truncated or failed directory listing.",
+      "severity": "major",
+      "surface": "Rust GPUI u145b static directory-browser unit",
+      "title": "Truncated/error status row geometry and color do not match oracle"
+    }
+  ],
+  "generated_at": "2026-11-29T15:59:00.810461Z",
+  "lane": "browser-status-pill-placement",
+  "oracle_checkout": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "oracle_runtime": {
+    "derived": {
+      "loadingBottomInset": 8,
+      "loadingInsideContent": true,
+      "loadingOverlapsMillerRow": true,
+      "loadingRightInset": 16
+    },
+    "loading_geometry": {
+      "backgroundColor": "rgb(255, 255, 255)",
+      "bottom": "8px",
+      "color": "rgb(97, 102, 107)",
+      "fontSize": "12px",
+      "lineHeight": "18px",
+      "padding": "2px 8px",
+      "position": "absolute",
+      "rect": {
+        "bottom": 498,
+        "height": 22,
+        "left": 816,
+        "right": 884,
+        "top": 476,
+        "width": 68,
+        "x": 816,
+        "y": 476
+      },
+      "right": "16px",
+      "text": "Loading\u2026"
+    },
+    "loading_transition_samples": [
+      {
+        "elapsedMs": 93,
+        "loadingPillCount": 0,
+        "targetMs": 80
+      },
+      {
+        "elapsedMs": 184,
+        "loadingPillCount": 0,
+        "targetMs": 180
+      },
+      {
+        "elapsedMs": 297,
+        "loadingPillCount": 0,
+        "targetMs": 290
+      },
+      {
+        "elapsedMs": 356,
+        "loadingPillCount": 1,
+        "targetMs": 350
+      },
+      {
+        "elapsedMs": 610,
+        "loadingPillCount": 1,
+        "targetMs": 600
+      }
+    ],
+    "measured_at": "2026-11-29T15:57:43.602Z",
+    "measurements": "screenshots/oracle-dom-measurements.json",
+    "screenshots": [
+      "screenshots/oracle-loading-before-300ms.png",
+      "screenshots/oracle-loading.png",
+      "screenshots/oracle-truncated.png",
+      "screenshots/oracle-error.png"
+    ],
+    "status": "measured"
+  },
+  "pass_fail_matrix": [
+    {
+      "check": "300ms slow-scan transition",
+      "evidence": "0 pill at 93/184/297ms; 1 at 356/610ms after scan start",
+      "result": "pass-reference",
+      "surface": "Oracle WebUI"
+    },
+    {
+      "check": "floating pill geometry",
+      "evidence": "absolute, right inset 16, bottom inset 8, 68\u00d722px, padding 2px 8px, overlaps Miller row",
+      "result": "pass-reference",
+      "surface": "Oracle WebUI"
+    },
+    {
+      "check": "loading pill existence/transition",
+      "defect": "BSP-001",
+      "result": "fail",
+      "surface": "Rust Leptos WebUI"
+    },
+    {
+      "check": "runtime DOM screenshot",
+      "evidence": "tokenized URL repeatedly 404 after host ready; no clone DOM available",
+      "result": "blocked",
+      "surface": "Rust Leptos WebUI"
+    },
+    {
+      "check": "truncated/error shared CSS",
+      "evidence": "browser_shell.css:6340-6342 matches oracle values",
+      "result": "pass-static-unverified-at-runtime",
+      "surface": "Rust Leptos WebUI"
+    },
+    {
+      "check": "300ms timing",
+      "evidence": "SLOW_SCAN_MS=300 and per-request timer",
+      "result": "pass-static",
+      "surface": "Rust GPUI u145b"
+    },
+    {
+      "check": "loading pill placement/geometry",
+      "defect": "BSP-002",
+      "result": "fail",
+      "surface": "Rust GPUI u145b"
+    },
+    {
+      "check": "truncated/error rows",
+      "defect": "BSP-003",
+      "result": "fail",
+      "surface": "Rust GPUI u145b"
+    }
+  ],
+  "runtime_summary": "runtime-summary.json",
+  "scope_interpretation": "DirectoryBrowser Browser/WebUI slow-scan floating status pill plus bottom truncated/error rows. An initial wrong turn toward the settings connection indicator was discarded; all connection-pill scratch excerpts were removed.",
+  "status": "fail"
+}

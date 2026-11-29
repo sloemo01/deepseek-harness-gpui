@@ -1,0 +1,69 @@
+2026-11-29T15:22:53Z waiter pid 19809 started; non-stealing short-interval lock acquisition max 25min
+2026-11-29T15:22:53Z poll 1: foreign lock owner lane=workspace-relaunch-autoselect-rpc | pid=15694 | acquired=2026-11-29T15:22:36.397058Z
+2026-11-29T15:23:03Z poll 10000: foreign lock owner lane=workspace-relaunch-autoselect-rpc | pid=15694 | acquired=2026-11-29T15:22:36.397058Z
+2026-11-29T15:23:11Z poll 20000: foreign lock owner lane=workspace-relaunch-autoselect-rpc | pid=15694 | acquired=2026-11-29T15:22:36.397058Z
+2026-11-29T15:23:20Z poll 30000: foreign lock owner lane=workspace-relaunch-autoselect-rpc | pid=15694 | acquired=2026-11-29T15:22:36.397058Z
+2026-11-29T15:23:28Z poll 40000: foreign lock owner lane=workspace-relaunch-autoselect-rpc | pid=15694 | acquired=2026-11-29T15:22:36.397058Z
+2026-11-29T15:23:32Z poll 45072: foreign lock owner <unreadable>
+2026-11-29T15:23:32Z poll 45073: foreign lock owner lane=stop-click-cancel-residual | pid=19351 | acquired_at=2026-11-29T15:23:32.745778Z
+2026-11-29T15:23:36Z poll 50000: foreign lock owner lane=stop-click-cancel-residual | pid=19351 | acquired_at=2026-11-29T15:23:32.745778Z
+2026-11-29T15:23:44Z poll 60000: foreign lock owner lane=stop-click-cancel-residual | pid=19351 | acquired_at=2026-11-29T15:23:32.745778Z
+2026-11-29T15:23:52Z poll 70000: foreign lock owner lane=stop-click-cancel-residual | pid=19351 | acquired_at=2026-11-29T15:23:32.745778Z
+2026-11-29T15:23:59Z poll 80000: foreign lock owner lane=stop-click-cancel-residual | pid=19351 | acquired_at=2026-11-29T15:23:32.745778Z
+2026-11-29T15:24:08Z poll 88655: foreign lock owner <unreadable>
+2026-11-29T15:24:08Z poll 88657: foreign lock owner lane=bash-foreground-env-cwd | pid=23261 | acquired_at=2026-11-29T15:24:08.118430Z
+2026-11-29T15:24:09Z poll 90000: foreign lock owner lane=bash-foreground-env-cwd | pid=23261 | acquired_at=2026-11-29T15:24:08.118430Z
+2026-11-29T15:24:16Z poll 100000: foreign lock owner lane=bash-foreground-env-cwd | pid=23261 | acquired_at=2026-11-29T15:24:08.118430Z
+2026-11-29T15:24:24Z poll 110000: foreign lock owner lane=bash-foreground-env-cwd | pid=23261 | acquired_at=2026-11-29T15:24:08.118430Z
+2026-11-29T15:24:27Z poll 113253: foreign lock owner <unreadable>
+2026-11-29T15:24:27Z poll 113254: foreign lock owner lane=hero-session-list-visual pid=25939 token=1795965867224141000 | acquired=2026-11-29T15:24:27.388610Z
+2026-11-29T15:24:32Z poll 120000: foreign lock owner lane=hero-session-list-visual pid=25939 token=1795965867224141000 | acquired=2026-11-29T15:24:27.388610Z
+2026-11-29T15:24:41Z poll 130000: foreign lock owner lane=hero-session-list-visual pid=25939 token=1795965867224141000 | acquired=2026-11-29T15:24:27.388610Z
+2026-11-29T15:24:50Z poll 140000: foreign lock owner lane=hero-session-list-visual pid=25939 token=1795965867224141000 | acquired=2026-11-29T15:24:27.388610Z
+2026-11-29T15:24:52Z poll 142107: foreign lock owner <unreadable>
+2026-11-29T15:24:52Z poll 142108: foreign lock owner lane=double-escape-cancel-residual | pid=23434 | acquired_at=2026-11-29T15:24:52.207899Z
+2026-11-29T15:24:58Z poll 150000: foreign lock owner lane=double-escape-cancel-residual | pid=23434 | acquired_at=2026-11-29T15:24:52.207899Z
+2026-11-29T15:25:07Z poll 160000: foreign lock owner lane=double-escape-cancel-residual | pid=23434 | acquired_at=2026-11-29T15:24:52.207899Z
+2026-11-29T15:25:16Z poll 170000: foreign lock owner lane=double-escape-cancel-residual | pid=23434 | acquired_at=2026-11-29T15:24:52.207899Z
+2026-11-29T15:25:25Z poll 180000: foreign lock owner lane=double-escape-cancel-residual | pid=23434 | acquired_at=2026-11-29T15:24:52.207899Z
+2026-11-29T15:25:34Z poll 190000: foreign lock owner lane=double-escape-cancel-residual | pid=23434 | acquired_at=2026-11-29T15:24:52.207899Z
+2026-11-29T15:25:39Z poll 195449: foreign lock owner <unreadable>
+2026-11-29T15:25:39Z poll 195450: foreign lock owner lane=runtime-smoke-version-preview | pid=27539 | acquired_at=2026-11-29T15:25:39Z
+2026-11-29T15:25:42Z poll 200000: foreign lock owner lane=runtime-smoke-version-preview | pid=27539 | acquired_at=2026-11-29T15:25:39Z
+2026-11-29T15:25:51Z poll 210000: foreign lock owner lane=runtime-smoke-version-preview | pid=27539 | acquired_at=2026-11-29T15:25:39Z
+2026-11-29T15:25:59Z poll 220000: foreign lock owner lane=runtime-smoke-version-preview | pid=27539 | acquired_at=2026-11-29T15:25:39Z
+2026-11-29T15:26:07Z poll 230000: foreign lock owner lane=runtime-smoke-version-preview | pid=27539 | acquired_at=2026-11-29T15:25:39Z
+2026-11-29T15:26:15Z poll 240000: foreign lock owner lane=runtime-smoke-version-preview | pid=27539 | acquired_at=2026-11-29T15:25:39Z
+2026-11-29T15:26:23Z poll 250000: foreign lock owner lane=runtime-smoke-version-preview | pid=27539 | acquired_at=2026-11-29T15:25:39Z
+2026-11-29T15:26:26Z poll 253778: foreign lock owner <unreadable>
+2026-11-29T15:26:26Z poll 253798: foreign lock owner lane=right-sidebar-panels-residual | pid=26304 | acquired_at=2026-11-29T15:26:26Z
+2026-11-29T15:26:31Z poll 260000: foreign lock owner lane=right-sidebar-panels-residual | pid=26304 | acquired_at=2026-11-29T15:26:26Z
+2026-11-29T15:26:39Z poll 270000: foreign lock owner lane=right-sidebar-panels-residual | pid=26304 | acquired_at=2026-11-29T15:26:26Z
+2026-11-29T15:26:47Z poll 280000: foreign lock owner lane=right-sidebar-panels-residual | pid=26304 | acquired_at=2026-11-29T15:26:26Z
+2026-11-29T15:26:55Z poll 290000: foreign lock owner lane=right-sidebar-panels-residual | pid=26304 | acquired_at=2026-11-29T15:26:26Z
+2026-11-29T15:27:03Z poll 300000: foreign lock owner lane=right-sidebar-panels-residual | pid=26304 | acquired_at=2026-11-29T15:26:26Z
+2026-11-29T15:27:11Z poll 310000: foreign lock owner lane=right-sidebar-panels-residual | pid=26304 | acquired_at=2026-11-29T15:26:26Z
+2026-11-29T15:27:19Z poll 320000: foreign lock owner lane=right-sidebar-panels-residual | pid=26304 | acquired_at=2026-11-29T15:26:26Z
+2026-11-29T15:27:27Z poll 330000: foreign lock owner lane=right-sidebar-panels-residual | pid=26304 | acquired_at=2026-11-29T15:26:26Z
+2026-11-29T15:27:35Z poll 340000: foreign lock owner lane=right-sidebar-panels-residual | pid=26304 | acquired_at=2026-11-29T15:26:26Z
+2026-11-29T15:27:43Z poll 350000: foreign lock owner lane=right-sidebar-panels-residual | pid=26304 | acquired_at=2026-11-29T15:26:26Z
+2026-11-29T15:27:52Z poll 360000: foreign lock owner lane=right-sidebar-panels-residual | pid=26304 | acquired_at=2026-11-29T15:26:26Z
+2026-11-29T15:28:00Z poll 370000: foreign lock owner lane=right-sidebar-panels-residual | pid=26304 | acquired_at=2026-11-29T15:26:26Z
+2026-11-29T15:28:08Z poll 380000: foreign lock owner lane=right-sidebar-panels-residual | pid=26304 | acquired_at=2026-11-29T15:26:26Z
+2026-11-29T15:28:16Z poll 390000: foreign lock owner lane=right-sidebar-panels-residual | pid=26304 | acquired_at=2026-11-29T15:26:26Z
+2026-11-29T15:28:24Z poll 400000: foreign lock owner lane=right-sidebar-panels-residual | pid=26304 | acquired_at=2026-11-29T15:26:26Z
+2026-11-29T15:28:29Z poll 406095: foreign lock owner <unreadable>
+2026-11-29T15:28:29Z poll 406096: foreign lock owner lane=plugin-install-activate-residual pid=29002 token=1795966109600946000 acquired=2026-11-29T15:28:29.601096Z
+2026-11-29T15:28:32Z poll 410000: foreign lock owner lane=plugin-install-activate-residual pid=29002 token=1795966109600946000 acquired=2026-11-29T15:28:29.601096Z
+2026-11-29T15:28:41Z poll 420000: foreign lock owner lane=plugin-install-activate-residual pid=29002 token=1795966109600946000 acquired=2026-11-29T15:28:29.601096Z
+2026-11-29T15:28:48Z poll 430000: foreign lock owner lane=plugin-install-activate-residual pid=29002 token=1795966109600946000 acquired=2026-11-29T15:28:29.601096Z
+2026-11-29T15:28:53Z poll 435736: foreign lock owner <unreadable>
+2026-11-29T15:28:53Z poll 435737: foreign lock owner lane=commands-compact-export-feedback-residual | pid=23530 | acquired=2026-11-29T15:28:53Z
+2026-11-29T15:28:57Z poll 440000: foreign lock owner lane=commands-compact-export-feedback-residual | pid=23530 | acquired=2026-11-29T15:28:53Z
+2026-11-29T15:29:05Z poll 450000: foreign lock owner lane=commands-compact-export-feedback-residual | pid=23530 | acquired=2026-11-29T15:28:53Z
+2026-11-29T15:29:13Z poll 460000: foreign lock owner lane=commands-compact-export-feedback-residual | pid=23530 | acquired=2026-11-29T15:28:53Z
+2026-11-29T15:29:16Z poll 463583: foreign lock owner <unreadable>
+2026-11-29T15:29:16Z poll 463585: foreign lock owner lane=commands-catalog-residual | pid=24269 | acquired=2026-11-29T15:29:16.728875Z | token=24269-commands-catalog
+2026-11-29T15:29:22Z poll 470000: foreign lock owner lane=commands-catalog-residual | pid=24269 | acquired=2026-11-29T15:29:16.728875Z | token=24269-commands-catalog
+2026-11-29T15:29:22Z lock acquired pid=19809 after 470346 polls
+2026-11-29T15:29:39Z lock released rc=0

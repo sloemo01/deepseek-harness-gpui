@@ -1,0 +1,271 @@
+{
+  "lane": "sync-terminal-settings-residual",
+  "central_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "generated_at": "2026-11-29T15:35:21.659264Z",
+  "overall": "fail",
+  "defect_count": 11,
+  "rows": [
+    {
+      "id": "STS-001",
+      "surface": "session event synchronization / stale client",
+      "result": "fail",
+      "classification": "residual-confirmed-static",
+      "severity": "critical",
+      "fleet45_overlap": "residual/stale-carried-forward",
+      "evidence": [
+        "excerpts/rust-remote-session-event-stream.txt",
+        "excerpts/rust-session-control-rebaseline.txt",
+        "excerpts/rust-session-manager-connected.txt",
+        "excerpts/oracle-remote-stream-reconnect.txt",
+        "excerpts/oracle-journal-stream-restart-dispose-repair.txt",
+        "negative-positive-grep-evidence.txt",
+        "source-object-hashes.json",
+        "post-fleet58-feature-overlap.json",
+        "post-fleet58-diff-line-overlap.json",
+        "relevant-region-diff-overlap.json",
+        "exact-candidate-tree-grep.txt",
+        "post-fleet58-commit-log.txt"
+      ]
+    },
+    {
+      "id": "STS-002R",
+      "surface": "session follow restart/rebaseline generation",
+      "result": "fail",
+      "classification": "residual-confirmed-static",
+      "severity": "critical",
+      "fleet45_overlap": "residual regression/stale-carried-forward",
+      "evidence": [
+        "excerpts/rust-remote-session-event-stream.txt",
+        "excerpts/rust-session-control-rebaseline.txt",
+        "excerpts/oracle-remote-stream-reconnect.txt",
+        "source-object-hashes.json",
+        "post-fleet58-feature-overlap.json",
+        "post-fleet58-diff-line-overlap.json",
+        "relevant-region-diff-overlap.json",
+        "exact-candidate-tree-grep.txt",
+        "post-fleet58-commit-log.txt"
+      ]
+    },
+    {
+      "id": "STS-003",
+      "surface": "session journal ordering, transport repair, assistant stream",
+      "result": "fail",
+      "classification": "residual-confirmed-static",
+      "severity": "critical",
+      "fleet45_overlap": "residual/stale-carried-forward",
+      "evidence": [
+        "excerpts/rust-remote-session-event-stream.txt",
+        "excerpts/rust-assistant-stream-fold.txt",
+        "excerpts/rust-assistant-wire-revisions.txt",
+        "excerpts/rust-session-control-rebaseline.txt",
+        "excerpts/oracle-session-transport-revision-buffer.txt",
+        "excerpts/oracle-journal-stream-restart-dispose-repair.txt",
+        "negative-positive-grep-evidence.txt",
+        "source-object-hashes.json",
+        "post-fleet58-feature-overlap.json",
+        "post-fleet58-diff-line-overlap.json",
+        "relevant-region-diff-overlap.json",
+        "excerpts/rust-event-window-incremental-update.txt",
+        "excerpts/rust-main-incremental-transcript-update.txt",
+        "diff-fleet58-to-candidate-event-window.txt",
+        "exact-candidate-tree-grep.txt",
+        "post-fleet58-commit-log.txt"
+      ]
+    },
+    {
+      "id": "STS-004",
+      "surface": "forwarded remote events / multi-client waterfall behavior",
+      "result": "fail",
+      "classification": "residual-confirmed-static",
+      "severity": "high",
+      "fleet45_overlap": "residual but changed from the fleet45 blanket-missing behavior",
+      "evidence": [
+        "excerpts/rust-main-host-event-listener.txt",
+        "excerpts/rust-questions-waterfall.txt",
+        "excerpts/rust-remote-event-downlink-parser.txt",
+        "excerpts/rust-web-client-approval-question-comparison.txt",
+        "excerpts/oracle-remote-events-waterfall-result.txt",
+        "excerpts/oracle-gateway-waterfall-delivery-settlement.txt",
+        "negative-positive-grep-evidence.txt",
+        "relevant-region-diff-overlap.json",
+        "exact-candidate-tree-grep.txt",
+        "source-object-hashes.json",
+        "post-fleet58-feature-overlap.json",
+        "post-fleet58-diff-line-overlap.json",
+        "post-fleet58-commit-log.txt"
+      ]
+    },
+    {
+      "id": "STS-006",
+      "surface": "terminal stale-client cleanup",
+      "result": "fail",
+      "classification": "residual-confirmed-static",
+      "severity": "high",
+      "fleet45_overlap": "residual/stale-carried-forward",
+      "evidence": [
+        "excerpts/rust-terminal-create-close-dispose.txt",
+        "excerpts/oracle-terminal-close-dispose.txt",
+        "source-object-hashes.json",
+        "post-fleet58-feature-overlap.json",
+        "post-fleet58-diff-line-overlap.json",
+        "relevant-region-diff-overlap.json",
+        "exact-candidate-tree-grep.txt",
+        "post-fleet58-commit-log.txt"
+      ]
+    },
+    {
+      "id": "STS-007",
+      "surface": "terminal input-control broadcast on attachment drop",
+      "result": "fail",
+      "classification": "residual-confirmed-static",
+      "severity": "medium",
+      "fleet45_overlap": "residual/stale-carried-forward",
+      "evidence": [
+        "excerpts/rust-terminal-attachment-detach-drop.txt",
+        "excerpts/oracle-terminal-attachment-finally.txt",
+        "source-object-hashes.json",
+        "post-fleet58-feature-overlap.json",
+        "post-fleet58-diff-line-overlap.json",
+        "relevant-region-diff-overlap.json",
+        "exact-candidate-tree-grep.txt",
+        "post-fleet58-commit-log.txt"
+      ]
+    },
+    {
+      "id": "STS-101",
+      "surface": "model picker catalog/settings synchronization and reconnect generation",
+      "result": "fail",
+      "classification": "residual-confirmed-static",
+      "severity": "high",
+      "fleet45_overlap": "residual/stale-carried-forward",
+      "evidence": [
+        "excerpts/rust-main-host-event-listener.txt",
+        "excerpts/oracle-model-service-invalidation-reset.txt",
+        "excerpts/oracle-model-catalog-generation.txt",
+        "excerpts/oracle-model-directory-select-reset.txt",
+        "negative-positive-grep-evidence.txt",
+        "relevant-region-diff-overlap.json",
+        "exact-candidate-tree-grep.txt",
+        "source-object-hashes.json",
+        "post-fleet58-feature-overlap.json",
+        "post-fleet58-diff-line-overlap.json",
+        "post-fleet58-commit-log.txt"
+      ]
+    },
+    {
+      "id": "STS-102",
+      "surface": "session/selectModel reasoningEffort wire shape / model selection synchronization",
+      "result": "fail",
+      "classification": "residual-confirmed-static",
+      "severity": "high",
+      "fleet45_overlap": "residual/stale-carried-forward",
+      "evidence": [
+        "excerpts/rust-main-host-event-listener.txt",
+        "excerpts/rust-select-model-wire-contract.txt",
+        "excerpts/oracle-model-select-effort-omit.txt",
+        "excerpts/oracle-model-directory-select-reset.txt",
+        "excerpts/oracle-llm-reasoning-null-validation.txt",
+        "relevant-region-diff-overlap.json",
+        "source-object-hashes.json",
+        "post-fleet58-feature-overlap.json",
+        "post-fleet58-diff-line-overlap.json",
+        "exact-candidate-tree-grep.txt",
+        "post-fleet58-commit-log.txt"
+      ]
+    },
+    {
+      "id": "STS-103",
+      "surface": "settings/document-updated event routing / model catalog and plugin invalidation",
+      "result": "fail",
+      "classification": "residual-confirmed-static",
+      "severity": "high",
+      "fleet45_overlap": "new-in-fleet55 regression now stale/carried forward",
+      "evidence": [
+        "excerpts/rust-main-host-event-listener.txt",
+        "relevant-region-diff-overlap.json",
+        "excerpts/oracle-settings-models-invalidation.txt",
+        "excerpts/oracle-model-service-invalidation-reset.txt",
+        "source-object-hashes.json",
+        "post-fleet58-feature-overlap.json",
+        "post-fleet58-diff-line-overlap.json",
+        "exact-candidate-tree-grep.txt",
+        "post-fleet58-commit-log.txt"
+      ]
+    },
+    {
+      "id": "STS-104",
+      "surface": "live desktop Models settings page multi-client invalidation",
+      "result": "fail",
+      "classification": "residual-confirmed-static",
+      "severity": "high",
+      "fleet45_overlap": "residual/stale-carried-forward",
+      "evidence": [
+        "excerpts/rust-models-settings-loading.txt",
+        "excerpts/rust-main-models-loading.txt",
+        "excerpts/rust-main-host-event-listener.txt",
+        "excerpts/oracle-settings-models-invalidation.txt",
+        "source-object-hashes.json",
+        "post-fleet58-feature-overlap.json",
+        "excerpts/rust-models-host-invalidation-bridge.txt",
+        "build-models-store-usage.txt",
+        "post-fleet58-diff-line-overlap.json",
+        "relevant-region-diff-overlap.json",
+        "exact-candidate-tree-grep.txt",
+        "post-fleet58-commit-log.txt"
+      ]
+    },
+    {
+      "id": "STS-105",
+      "surface": "timed user-question foreground claim / event synchronization",
+      "result": "fail",
+      "classification": "residual-confirmed-static",
+      "severity": "high",
+      "fleet45_overlap": "new-in-fleet55 defect now stale/carried forward",
+      "evidence": [
+        "excerpts/rust-questions-waterfall.txt",
+        "excerpts/rust-question-waterfall-contract.txt",
+        "excerpts/oracle-user-questions-wait-claim.txt",
+        "excerpts/oracle-user-questions-wait-contract.txt",
+        "excerpts/rust-web-client-approval-question-comparison.txt",
+        "negative-positive-grep-evidence.txt",
+        "relevant-region-diff-overlap.json",
+        "exact-candidate-tree-grep.txt",
+        "source-object-hashes.json",
+        "post-fleet58-feature-overlap.json",
+        "post-fleet58-diff-line-overlap.json",
+        "post-fleet58-commit-log.txt"
+      ]
+    },
+    {
+      "id": "STS-005",
+      "surface": "terminal close/create ordering",
+      "result": "pass",
+      "classification": "fixed-still-passing-static",
+      "severity": "high",
+      "fleet45_overlap": "fixed",
+      "evidence": [
+        "excerpts/rust-terminal-create-close-dispose.txt",
+        "excerpts/oracle-terminal-close-dispose.txt",
+        "source-object-hashes.json",
+        "post-fleet58-feature-overlap.json",
+        "post-fleet58-diff-line-overlap.json",
+        "relevant-region-diff-overlap.json",
+        "exact-candidate-tree-grep.txt",
+        "post-fleet58-commit-log.txt"
+      ]
+    },
+    {
+      "id": "RUNTIME",
+      "surface": "fresh binary runtime measurement",
+      "result": "blocked",
+      "classification": "runtime lock remained owned by other fleet60 lanes throughout the serialized driver wait; no lock was stolen and no app process was launched",
+      "severity": "info",
+      "evidence": [
+        "freshness.json",
+        "runtime-summary.json",
+        "runtime-analysis.json",
+        "logs/runtime-actions.jsonl"
+      ]
+    }
+  ]
+}

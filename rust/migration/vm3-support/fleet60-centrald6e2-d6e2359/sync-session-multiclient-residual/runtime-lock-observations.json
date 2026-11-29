@@ -1,0 +1,42 @@
+[
+  {
+    "time": "2026-11-29T15:22:11Z",
+    "owner": "plugin-invoke-registry-residual pid=16875",
+    "action": "observed busy; did not steal"
+  },
+  {
+    "time": "2026-11-29T15:24:27Z",
+    "owner": "hero-session-list-visual pid=25939",
+    "action": "observed busy; did not steal"
+  },
+  {
+    "time": "2026-11-29T15:25:39Z",
+    "owner": "runtime-smoke-version-preview pid=27539",
+    "action": "observed busy; did not steal"
+  },
+  {
+    "time": "2026-11-29T15:39:21Z",
+    "owner": "sync-session-multiclient-residual pid=55204",
+    "action": "acquired attempt1; released 15:41:09 after Host readiness timeout"
+  },
+  {
+    "time": "2026-11-29T15:44:54Z",
+    "owner": "sync-session-multiclient-residual pid=59216",
+    "action": "acquired attempt2; released 15:45:21; measurement invalidated by poisoned shared payload marker"
+  },
+  {
+    "time": "2026-11-29T15:47:58Z",
+    "owner": "sync-session-multiclient-residual pid=60038",
+    "action": "acquired attempt3; released 15:48:27; valid hash-identical target-artifact measurement"
+  },
+  {
+    "time": "2026-11-29T15:50:18Z",
+    "owner": "sync-session-multiclient-residual pid=60936",
+    "action": "acquired final attempt; released 15:50:46 after process shutdown and temp cleanup"
+  },
+  {
+    "time": "2026-11-29T15:50:53Z",
+    "owner": null,
+    "action": "lock observed free after final release"
+  }
+]

@@ -1,0 +1,12 @@
+{
+  "checked_at": "2026-11-29T15:28:13.921004Z",
+  "note": "run-runtime.py removed the isolated temp tree after final collection; lock release is recorded in runtime-actions.jsonl. Current /tmp/dsh60-runtime-lock, when present, belongs to another serialized lane and was not touched.",
+  "recorded_process_tree_alive": [],
+  "recorded_process_tree_pids": [
+    22828,
+    23770,
+    22825
+  ],
+  "tmp_dir": "/tmp/dsh60-stop-click-cancel-residual",
+  "tmp_dir_exists": false
+}

@@ -1,0 +1,30 @@
+## input_bar.rs exact candidate
+'CursorStyle::Progress': lines=ABSENT count=0
+'cursor: progress': lines=ABSENT count=0
+'reduced_motion': lines=ABSENT count=0
+'InputBarSlot::Plan': lines=[997] count=1
+'on_mouse_down': lines=[930] count=1
+'observe_control_row': lines=ABSENT count=0
+'axis.composer_card_max_width <= 560.0': lines=[1031] count=1
+'let mut dock_row': lines=[1180] count=1
+'if let Some(hint) = hint': lines=[880] count=1
+'icon("stop-fill")': lines=[1110, 1117] count=2
+'composer-stop-exact': lines=ABSENT count=0
+'composer-send-exact': lines=[1144] count=1
+'composer-sending-exact': lines=[1121] count=1
+## main.rs exact candidate
+'InputBarSlot::Plan': lines=ABSENT count=0
+'InputBarSlot::Permission': lines=[19267] count=1
+'InputBarSlot::Model': lines=[19270] count=1
+'compact: false,': lines=[5990, 6810] count=2
+'observe_control_row': lines=ABSENT count=0
+'.child(self.agent_preset_seat.clone())': lines=[19978] count=1
+'render_slot: Some(Box::new': lines=[19258] count=1
+## model_picker.rs exact candidate
+'let trigger_icon': lines=[653] count=1
+'.child(trigger_icon)': lines=[671] count=1
+'trigger.model_label.clone()': lines=[677] count=1
+'compact': lines=ABSENT count=0
+## skeleton_model.rs exact candidate
+'pub fn observe_control_row': lines=[395] count=1
+'data-model-compact': lines=[372] count=1

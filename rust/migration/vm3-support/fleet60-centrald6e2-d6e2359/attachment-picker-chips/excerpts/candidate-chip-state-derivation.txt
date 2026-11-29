@@ -1,0 +1,82 @@
+rust/crates/client/ui-attachment/src/units/u146a/view.rs:350-430 @ d6e23593aa48c69ef4e823a842eaddb61d2ad200
+   350	        let name = if item.name.is_empty() {
+   351	            message(
+   352	                self.locale,
+   353	                if item.image {
+   354	                    "image.pending"
+   355	                } else {
+   356	                    "file.label"
+   357	                },
+   358	            )
+   359	        } else {
+   360	            &item.name
+   361	        };
+   362	        let failed = matches!(item.upload, Upload::Failed { .. });
+   363	        let retry =
+   364	            matches!(item.upload, Upload::Failed { retryable: true }) && item.refusal.is_none();
+   365	        let refused = item.refusal.is_some() || (failed && !retry);
+   366	        let open = !failed && item.original.is_some();
+   367	        // History failures replace the image frame with the oracle's compact
+   368	        // retry control; they do not keep the image sizing or paint a thumbnail.
+   369	        let gallery_error = item.image && failed && !composer;
+   370	        let group: SharedString = format!("attachment:{}", item.id).into();
+   371	        let fit = (single && !gallery_error).then(|| match (item.width, item.height) {
+   372	            (Some(width), Some(height)) => single_fit(width, height),
+   373	            _ => single_fit(240, 240),
+   374	        });
+   375	        let mut frame = div()
+   376	            .id("attachment-frame")
+   377	            .relative()
+   378	            .flex()
+   379	            .items_center()
+   380	            .overflow_hidden()
+   381	            .border(px(0.5))
+   382	            .border_color(if failed && (composer || !item.image) {
+   383	                p.alias_state_error_primary
+   384	            } else if item.image {
+   385	                p.alias_border_l2_darkmode_thin
+   386	            } else {
+   387	                p.alias_border_l2
+   388	            })
+   389	            .bg(if failed && !composer && item.image {
+   390	                p.alias_interactive_bg_hover_danger
+   391	            } else if item.image {
+   392	                p.alias_interactive_bg_hover
+   393	            } else {
+   394	                p.specific_input_major
+   395	            })
+   396	            .rounded(px(if thumbnail_variant {
+   397	                12.
+   398	            } else if gallery_error && single {
+   399	                8.
+   400	            } else if item.image {
+   401	                16.
+   402	            } else {
+   403	                12.
+   404	            }))
+   405	            .when(tile, |frame| {
+   406	                frame
+   407	                    .size(px(64.))
+   408	                    .min_w(px(64.))
+   409	                    .min_h(px(64.))
+   410	                    .when(gallery_error, |frame| frame.p(px(4.)))
+   411	                    .justify_center()
+   412	            })
+   413	            .when(thumbnail_variant, |frame| {
+   414	                frame
+   415	                    .size(px(48.))
+   416	                    .min_w(px(48.))
+   417	                    .min_h(px(48.))
+   418	                    .p(px(2.))
+   419	                    .justify_center()
+   420	            })
+   421	            .when(!item.image, |frame| {
+   422	                frame.w(px(240.)).h(px(64.)).px(px(12.)).gap(px(10.))
+   423	            })
+   424	            .when(single && gallery_error, |frame| {
+   425	                frame.max_w(px(240.)).px(px(12.)).py(px(10.))
+   426	            })
+   427	            .when(single && !gallery_error, |frame| {
+   428	                let fit = fit.expect("loaded single images always compute a fit");
+   429	                frame
+   430	                    .w(px(fit.width as f32))

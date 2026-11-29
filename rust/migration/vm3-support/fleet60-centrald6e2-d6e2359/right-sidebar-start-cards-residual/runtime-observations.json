@@ -1,0 +1,21 @@
+{
+  "abandon_reason": "exact-candidate serialized runtime evidence was already produced by sibling lane right-sidebar-panels-residual; this lane stopped waiting rather than duplicate scarce serialized GUI runtime",
+  "central_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "crosslane_runtime_evidence": "crosslane-runtime-provenance.json",
+  "lane": "right-sidebar-start-cards-residual",
+  "last_wait_event": {
+    "action": "ui_lock_waiting",
+    "elapsed_seconds": 360.3,
+    "owner": "lane=plugin-install-activate-residual pid=29002 token=1795966109600946000 acquired=2026-11-29T15:28:29.601096Z; ",
+    "utc": "2026-11-29T15:28:37Z"
+  },
+  "note": "This lane never stole or removed another lane's lock.",
+  "own_candidate_process_launched": false,
+  "own_gui_driven": false,
+  "own_lock_acquired": false,
+  "own_lock_path": "/tmp/dsh60-runtime-lock",
+  "own_lock_wait_abandoned_at": "2026-11-29T15:29:32Z",
+  "own_lock_wait_started_at": "2026-11-29T15:22:36Z",
+  "runtime_validate_process_running_after_abandon": false,
+  "temp_state_removed": true
+}

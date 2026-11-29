@@ -1,0 +1,24 @@
+{
+  "lane": "stats-pills-elapsed-residual",
+  "status": "fail",
+  "summary": "FAIL: exact candidate d6e23593 still has 10 counted defects (23 pass/10 fail/4 warning). Runtime-confirmed: StatsPills/ContextMeter own-trigger and Escape dismissal fail; TurnUsagePanel Escape/outside dismissal fail, while its content/timing/completed-click/same-trigger toggle pass. Static oracle comparison additionally proves fallback decode accounting, recursive tool-time, sibling-panel, and panel-placement defects. Labels, locale copy, token/cache formatting, normal context occupancy/fallback input paths, durable sessionStats rows, and cache/context native input paths pass.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/stats-pills-elapsed-residual",
+  "defect_count": 10,
+  "central_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "binary_built_at": "2026-11-29T15:20:18.665153+00:00",
+  "runtime_status": "runtime-completed",
+  "binary_sha256": "15935f9946dc94184203e6efcdab01abc7d6260f40663d89277515c441e4f892",
+  "binary_actual_mtime_iso_utc": "2026-11-29T15:10:09.536865Z",
+  "binary_verified_at": "2026-11-29T15:24:58.579220Z",
+  "stats_runtime_launched_at": "2026-11-29T15:29:58.253470Z",
+  "usage_runtime_launched_at": "2026-11-29T15:36:12.480250Z",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "matrix_summary": {
+    "pass": 23,
+    "fail": 10,
+    "warning": 4,
+    "counted_defects": 10
+  },
+  "runtime_launched": true,
+  "generated_at": "2026-11-29T15:42:53.607090Z"
+}

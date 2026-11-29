@@ -1,0 +1,86 @@
+{
+  "reference_type": "keyless recorded oracle snapshot, static oracle-reference baseline pending live capture",
+  "oracle_repo_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "snapshot": "snapshots/web/fresh-round-trip",
+  "system_chars": 6623,
+  "estimated_system_tokens": 1660,
+  "tool_count": 33,
+  "tool_names": [
+    "apply_patch",
+    "ask_user_question",
+    "bash",
+    "cordis_inspect",
+    "create_goal",
+    "edit",
+    "get_goal",
+    "glob",
+    "grep",
+    "job_kill",
+    "job_list",
+    "job_output",
+    "list_agents",
+    "list_subagent_models",
+    "plugin_manager",
+    "present",
+    "read",
+    "read_image",
+    "schedule_create",
+    "schedule_edit",
+    "schedule_list",
+    "schedule_view",
+    "send_message",
+    "skill",
+    "subagent",
+    "subagent_fork",
+    "todo_write",
+    "update_goal",
+    "wait_agent",
+    "web_fetch",
+    "web_search",
+    "workflow",
+    "write"
+  ],
+  "tools_json_chars": 32212,
+  "estimated_tools_tokens": 8057,
+  "user_row_decomposition": [
+    {
+      "kind": "user",
+      "chars": 97,
+      "estimated_tokens": 33,
+      "prefix": "Use the bash tool to run exactly: echo WEB_E2E_OK. Then reply with the single word DONE and stop."
+    },
+    {
+      "kind": "runtime-context",
+      "chars": 846,
+      "estimated_tokens": 220,
+      "prefix": "<system-reminder>\nThe following information describes your current session:\n\nCurrent working directory: \"{{cwd}}\".\n\nCurr"
+    },
+    {
+      "kind": "skill-catalog",
+      "chars": 1393,
+      "estimated_tokens": 357,
+      "prefix": "<system-reminder>\nA skill is a reusable set of task-specific instructions. The following skills are available in this se"
+    },
+    {
+      "kind": "time-context",
+      "chars": 250,
+      "estimated_tokens": 71,
+      "prefix": "Time sampled while preparing turn 1, step 1: {{timeContextTimestamp}}\nBrowser time zone for this request: {{clientTimeZo"
+    }
+  ],
+  "required_context_order_after_user": [
+    "runtime-context",
+    "skill-catalog",
+    "time-context"
+  ],
+  "estimated_wire_tokens_excluding_future_model_output": 10398,
+  "oracle_refs": {
+    "render_prompt": "packages/core/system-prompt/src/index.ts:348-354",
+    "join_context_sections": "packages/core/system-prompt/src/index.ts:373-377",
+    "assemble": "packages/core/system-prompt/src/index.ts:681-691",
+    "runtime_context": "packages/core/agent-loop/src/runtime-context.ts:76-91",
+    "skill_catalog": "packages/skill/tool-skill/src/index.ts:267-295",
+    "time_context": "packages/context/time-context/src/index.ts:199-242",
+    "token_estimator": "packages/llm/token-meter/src/estimate.ts:12-18,55-78,105-112"
+  }
+}

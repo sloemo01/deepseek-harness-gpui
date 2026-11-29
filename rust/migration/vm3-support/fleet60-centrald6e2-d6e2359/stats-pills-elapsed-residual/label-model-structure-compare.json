@@ -1,0 +1,373 @@
+{
+  "generated_at": "2026-11-29T15:24:15.374551Z",
+  "candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "oracle_path": "packages/client/ui-chat/src/client/chat/StatsPills.tsx",
+  "candidate_path": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs",
+  "features": [
+    {
+      "feature": "decode speed absent when decode time is zero",
+      "oracle_present": true,
+      "candidate_present": true,
+      "equal": true,
+      "oracle_lines": [
+        254
+      ],
+      "candidate_lines": [
+        303
+      ],
+      "oracle_patterns": [
+        "stats.decodeMs > 0 ? decodeSpeed(stats, t) : null"
+      ],
+      "candidate_patterns": [
+        "if stats.decode_ms == 0"
+      ]
+    },
+    {
+      "feature": "exact count uses localized count template",
+      "oracle_present": true,
+      "candidate_present": true,
+      "equal": true,
+      "oracle_lines": [
+        144,
+        311
+      ],
+      "candidate_lines": [
+        315,
+        484
+      ],
+      "oracle_patterns": [
+        "t('message.turnUsage.count'"
+      ],
+      "candidate_patterns": [
+        "t_with(\n        locale,\n        \"message.turnUsage.count\""
+      ]
+    },
+    {
+      "feature": "reading segments join with middle dot",
+      "oracle_present": true,
+      "candidate_present": true,
+      "equal": true,
+      "oracle_lines": [
+        154,
+        158
+      ],
+      "candidate_lines": [
+        379
+      ],
+      "oracle_patterns": [
+        "`${first} \u00b7 ${second}`",
+        "<span className={css.sep}"
+      ],
+      "candidate_patterns": [
+        "segments.join(\" \u00b7 \")"
+      ]
+    },
+    {
+      "feature": "activity compact keeps only speed reading",
+      "oracle_present": true,
+      "candidate_present": true,
+      "equal": true,
+      "oracle_lines": [
+        256
+      ],
+      "candidate_lines": [
+        395,
+        470
+      ],
+      "oracle_patterns": [
+        "if (mode === 'compact') return speed === null ? null : <PlainPill stat=\"activity\""
+      ],
+      "candidate_patterns": [
+        "if mode == PerformanceUsageMode::Compact"
+      ]
+    },
+    {
+      "feature": "activity detailed hidden when steps are zero",
+      "oracle_present": true,
+      "candidate_present": true,
+      "equal": true,
+      "oracle_lines": [
+        257
+      ],
+      "candidate_lines": [
+        408
+      ],
+      "oracle_patterns": [
+        "if (stats.steps === 0) return null"
+      ],
+      "candidate_patterns": [
+        "if stats.steps == 0"
+      ]
+    },
+    {
+      "feature": "activity counts use stats.counts template",
+      "oracle_present": true,
+      "candidate_present": true,
+      "equal": true,
+      "oracle_lines": [
+        258
+      ],
+      "candidate_lines": [
+        411
+      ],
+      "oracle_patterns": [
+        "t('stats.counts'"
+      ],
+      "candidate_patterns": [
+        "t_with(\n        locale,\n        \"stats.counts\""
+      ]
+    },
+    {
+      "feature": "activity rows conditional llm time",
+      "oracle_present": true,
+      "candidate_present": true,
+      "equal": true,
+      "oracle_lines": [
+        267
+      ],
+      "candidate_lines": [
+        420
+      ],
+      "oracle_patterns": [
+        "stats.llmMs > 0 && ("
+      ],
+      "candidate_patterns": [
+        "if stats.llm_ms > 0"
+      ]
+    },
+    {
+      "feature": "activity rows conditional tool time",
+      "oracle_present": true,
+      "candidate_present": true,
+      "equal": true,
+      "oracle_lines": [
+        273
+      ],
+      "candidate_lines": [
+        426
+      ],
+      "oracle_patterns": [
+        "stats.toolMs > 0 && ("
+      ],
+      "candidate_patterns": [
+        "if stats.tool_ms > 0"
+      ]
+    },
+    {
+      "feature": "activity rows conditional ttft",
+      "oracle_present": true,
+      "candidate_present": true,
+      "equal": true,
+      "oracle_lines": [
+        279
+      ],
+      "candidate_lines": [
+        432
+      ],
+      "oracle_patterns": [
+        "stats.ttftSteps > 0 && ("
+      ],
+      "candidate_patterns": [
+        "if stats.ttft_steps > 0"
+      ]
+    },
+    {
+      "feature": "activity rows conditional speed",
+      "oracle_present": true,
+      "candidate_present": true,
+      "equal": true,
+      "oracle_lines": [
+        285
+      ],
+      "candidate_lines": [
+        438
+      ],
+      "oracle_patterns": [
+        "speed !== null && ("
+      ],
+      "candidate_patterns": [
+        "if let Some(speed) = &speed"
+      ]
+    },
+    {
+      "feature": "activity static when all rows absent",
+      "oracle_present": true,
+      "candidate_present": true,
+      "equal": true,
+      "oracle_lines": [
+        262
+      ],
+      "candidate_lines": [
+        444
+      ],
+      "oracle_patterns": [
+        "stats.llmMs <= 0 && stats.toolMs <= 0 && stats.ttftSteps <= 0 && speed === null"
+      ],
+      "candidate_patterns": [
+        "let interactive = !rows.is_empty()"
+      ]
+    },
+    {
+      "feature": "activity dialog title keys",
+      "oracle_present": true,
+      "candidate_present": true,
+      "equal": true,
+      "oracle_lines": [
+        265
+      ],
+      "candidate_lines": [
+        450
+      ],
+      "oracle_patterns": [
+        "stats.dialog.title"
+      ],
+      "candidate_patterns": [
+        "\"stats.dialog.title\""
+      ]
+    },
+    {
+      "feature": "usage hidden when absent or zero billing",
+      "oracle_present": true,
+      "candidate_present": true,
+      "equal": true,
+      "oracle_lines": [
+        302
+      ],
+      "candidate_lines": [
+        463
+      ],
+      "oracle_patterns": [
+        "usage === undefined || (billedInputTokens(usage) === 0 && usage.outputTokens === 0)"
+      ],
+      "candidate_patterns": [
+        "if billed_input_tokens(usage) == 0 && usage.output_tokens == 0"
+      ]
+    },
+    {
+      "feature": "usage compact keeps only cache hit",
+      "oracle_present": true,
+      "candidate_present": true,
+      "equal": true,
+      "oracle_lines": [
+        307
+      ],
+      "candidate_lines": [
+        395,
+        470
+      ],
+      "oracle_patterns": [
+        "<PlainPill stat=\"usage\" icon={icon} {...reading(cacheHitText, null)} />"
+      ],
+      "candidate_patterns": [
+        "if mode == PerformanceUsageMode::Compact"
+      ]
+    },
+    {
+      "feature": "usage total is billed input plus output",
+      "oracle_present": true,
+      "candidate_present": true,
+      "equal": true,
+      "oracle_lines": [
+        310
+      ],
+      "candidate_lines": [
+        483
+      ],
+      "oracle_patterns": [
+        "billedInputTokens(usage) + usage.outputTokens"
+      ],
+      "candidate_patterns": [
+        "billed_input_tokens(usage).saturating_add(usage.output_tokens)"
+      ]
+    },
+    {
+      "feature": "usage cache write row conditional nonzero",
+      "oracle_present": true,
+      "candidate_present": true,
+      "equal": true,
+      "oracle_lines": [
+        336
+      ],
+      "candidate_lines": [
+        504
+      ],
+      "oracle_patterns": [
+        "usage.cacheWriteTokens !== 0 && ("
+      ],
+      "candidate_patterns": [
+        "if usage.cache_write_tokens != 0"
+      ]
+    },
+    {
+      "feature": "usage dialog title keys",
+      "oracle_present": true,
+      "candidate_present": true,
+      "equal": true,
+      "oracle_lines": [
+        317
+      ],
+      "candidate_lines": [
+        519
+      ],
+      "oracle_patterns": [
+        "stats.dialog.usageTitle"
+      ],
+      "candidate_patterns": [
+        "\"stats.dialog.usageTitle\""
+      ]
+    }
+  ],
+  "row_order": {
+    "activity": {
+      "oracle": [
+        10868,
+        11040,
+        11217,
+        11403
+      ],
+      "candidate": [
+        14464,
+        14670,
+        14881,
+        15118
+      ]
+    },
+    "usage": {
+      "oracle": [
+        13302,
+        13416,
+        13524,
+        13692,
+        13831
+      ],
+      "candidate": [
+        16662,
+        16810,
+        16966,
+        17169,
+        17341
+      ]
+    },
+    "activity_order_equal": true,
+    "usage_order_equal": true
+  },
+  "identity": {
+    "activity_stat_id": {
+      "oracle": true,
+      "candidate": true
+    },
+    "usage_stat_id": {
+      "oracle": true,
+      "candidate": true
+    },
+    "activity_icon": {
+      "oracle": true,
+      "candidate": true
+    },
+    "usage_icon": {
+      "oracle": true,
+      "candidate": true
+    }
+  },
+  "all_equal": true
+}

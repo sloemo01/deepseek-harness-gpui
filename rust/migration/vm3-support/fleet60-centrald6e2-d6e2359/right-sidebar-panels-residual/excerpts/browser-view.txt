@@ -1,0 +1,306 @@
+--- rust/crates/client/ui-sidebar-browser/src/units/u169b/view.rs:75-190 native attach/event/loading methods (commit d6e23593aa48c69ef4e823a842eaddb61d2ad200)
+75:     pub fn attach_webkit(
+76:         &mut self,
+77:         host: url::Url,
+78:         workspace: &str,
+79:         open_popup: impl Fn(String, &mut App) + 'static,
+80:         cx: &mut Context<Self>,
+81:     ) {
+82:         let (sender, receiver) = async_channel::unbounded();
+83:         self.native = Some(NativeTab {
+84:             carrier: Rc::new(RefCell::new(super::webkit::WebKit::new(
+85:                 host, workspace, sender, cx,
+86:             ))),
+87:             state: super::frame::empty_browser_frame(),
+88:             failure: None,
+89:             visible: true,
+90:         });
+91:         cx.spawn(async move |view, cx| {
+92:             while let Ok(event) = receiver.recv().await {
+93:                 match event {
+94:                     super::webkit::Event::PolicyInstalled(installed) => {
+95:                         if view
+96:                             .update(cx, |this, cx| {
+97:                                 if let Some(native) = &mut this.native {
+98:                                     native.carrier.borrow_mut().install_policy(installed);
+99:                                     if !installed {
+100:                                         native.state.error =
+101:                                             Some(super::frame::BrowserLoadError::default());
+102:                                         native.state.loading = false;
+103:                                         cx.notify();
+104:                                     }
+105:                                 }
+106:                             })
+107:                             .is_err()
+108:                         {
+109:                             break;
+110:                         }
+111:                     }
+112:                     super::webkit::Event::Popup(url) => {
+113:                         if cx.update(|cx| open_popup(url, cx)).is_err() {
+114:                             break;
+115:                         }
+116:                     }
+117:                     super::webkit::Event::Changed { loading, error } => {
+118:                         if view
+119:                             .update(cx, |this, cx| {
+120:                                 let Some(native) = &mut this.native else {
+121:                                     return;
+122:                                 };
+123:                                 let mut state = native.carrier.borrow().state(loading, error);
+124:                                 if state.target.is_none() {
+125:                                     state.target = native.state.target.clone();
+126:                                 }
+127:                                 if let Some(target) = &state.target {
+128:                                     if native.state.target.as_ref().map(|old| &old.url)
+129:                                         != Some(&target.url)
+130:                                     {
+131:                                         this.draft = target.url.clone();
+132:                                         this.select_all = false;
+133:                                     }
+134:                                     if !state.loading && state.error.is_none() {
+135:                                         this.controller.observe_native_target(target.clone());
+136:                                     }
+137:                                 }
+138:                                 native.state = state;
+139:                                 cx.notify();
+140:                             })
+141:                             .is_err()
+142:                         {
+143:                             break;
+144:                         }
+145:                     }
+146:                 }
+147:             }
+148:         })
+149:         .detach();
+150:     }
+151: 
+152:     #[cfg(target_os = "macos")]
+153:     pub fn set_webkit_visible(&mut self, visible: bool, cx: &mut Context<Self>) {
+154:         if let Some(native) = &mut self.native
+155:             && native.visible != visible
+156:         {
+157:             native.visible = visible;
+158:             if !visible {
+159:                 native.carrier.borrow_mut().hide();
+160:             }
+161:             cx.notify();
+162:         }
+163:     }
+164: 
+165:     #[cfg(target_os = "macos")]
+166:     pub fn load_webkit_url(&mut self, value: &str, cx: &mut Context<Self>) {
+167:         let Some(native) = &mut self.native else {
+168:             return;
+169:         };
+170:         let mut carrier = native.carrier.borrow_mut();
+171:         match carrier.parse_address(value) {
+172:             Ok(target) => {
+173:                 let started = carrier.load(&target.url);
+174:                 self.draft = target.url.clone();
+175:                 native.failure = None;
+176:                 native.state.target = Some(target);
+177:                 native.state.loading = started;
+178:                 native.state.error = (!started).then(super::frame::BrowserLoadError::default);
+179:             }
+180:             Err(reason) => native.failure = Some(reason),
+181:         }
+182:         cx.notify();
+183:     }
+184: 
+185:     fn sync_draft(&mut self) {
+186:         let state = self.controller.state();
+187:         if self.draft_revision != state.address_revision {
+188:             self.draft_revision = state.address_revision;
+189:             self.draft = state
+190:                 .frame
+--- rust/crates/client/ui-sidebar-browser/src/units/u169b/view.rs:348-535 Browser chrome, toolbar and native viewport presentation (commit d6e23593aa48c69ef4e823a842eaddb61d2ad200)
+348:     }
+349: }
+350: 
+351: impl Render for BrowserTabView {
+352:     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+353:         self.sync_draft();
+354:         let state = self.state();
+355:         let frame = state.frame.clone();
+356:         let target = frame.target.clone().or(state.restore_target.clone());
+357:         let unknown = frame.address == BrowserAddressState::Unknown;
+358:         let external_url = if unknown {
+359:             None
+360:         } else {
+361:             target.as_ref().map(|target| target.url.clone())
+362:         };
+363:         let p = cx.theme().palette;
+364:         let language = locale(cx);
+365:         let mut toolbar = div()
+366:             .flex()
+367:             .items_center()
+368:             .gap(px(4.0))
+369:             .h(px(40.0))
+370:             .px(px(8.0))
+371:             .border_b(px(0.5))
+372:             .border_color(p.alias_border_l2)
+373:             .bg(p.alias_bg_layer_1);
+374: 
+375:         let back = Self::tool_button(
+376:             "browser-back",
+377:             "chevron-left-outline",
+378:             frame.can_go_back,
+379:             cx,
+380:         )
+381:         .on_click(cx.listener(|this, _, _, cx| {
+382:             this.back();
+383:             cx.notify();
+384:         }));
+385:         let forward = Self::tool_button(
+386:             "browser-forward",
+387:             "chevron-right-outline",
+388:             frame.can_go_forward,
+389:             cx,
+390:         )
+391:         .on_click(cx.listener(|this, _, _, cx| {
+392:             this.forward();
+393:             cx.notify();
+394:         }));
+395:         let reload_enabled = target.is_some();
+396:         let reload = Self::tool_button("browser-reload", "refresh-outline", reload_enabled, cx)
+397:             .on_click(cx.listener(|this, _, _, cx| {
+398:                 this.reload(cx);
+399:                 cx.notify();
+400:             }));
+401:         toolbar = toolbar.child(back).child(forward).child(reload);
+402: 
+403:         let draft = if self.draft.is_empty() {
+404:             text(cx, "address.placeholder")
+405:         } else {
+406:             self.draft.clone().into()
+407:         };
+408:         let address = div()
+409:             .id("browser-address")
+410:             .track_focus(&self.focus)
+411:             .flex()
+412:             .flex_1()
+413:             .min_w_0()
+414:             .items_center()
+415:             .h(px(28.0))
+416:             .px(px(9.0))
+417:             .rounded(px(6.0))
+418:             .border(px(0.5))
+419:             .border_color(if state.address_failure.is_some() {
+420:                 p.alias_state_error_primary
+421:             } else {
+422:                 p.alias_border_l3
+423:             })
+424:             .bg(p.alias_bg_layer_2)
+425:             .when(self.select_all, |element| {
+426:                 element.bg(p.alias_state_business_tertiary)
+427:             })
+428:             .text_color(if self.draft.is_empty() {
+429:                 p.alias_label_tertiary
+430:             } else {
+431:                 p.alias_label_primary
+432:             })
+433:             .text_size(px(13.0))
+434:             .cursor_text()
+435:             .overflow_hidden()
+436:             .whitespace_nowrap()
+437:             .on_key_down(cx.listener(Self::key_down))
+438:             .on_mouse_down(
+439:                 MouseButton::Left,
+440:                 cx.listener(|this, _, window, _| {
+441:                     this.focus.focus(window);
+442:                 }),
+443:             )
+444:             .child(draft)
+445:             .when(unknown, |element| {
+446:                 element.child(
+447:                     div()
+448:                         .ml(px(6.0))
+449:                         .flex_none()
+450:                         .text_color(p.alias_state_warn_primary)
+451:                         .child(text(cx, "address.changed")),
+452:                 )
+453:             });
+454:         toolbar = toolbar.child(address);
+455:         toolbar = toolbar.child(
+456:             Self::tool_button("browser-go", "link-outline", true, cx)
+457:                 .on_click(cx.listener(|this, _, _, cx| this.submit(cx))),
+458:         );
+459:         toolbar = toolbar.child(
+460:             Self::tool_button(
+461:                 "browser-external",
+462:                 "right-up-outline",
+463:                 external_url.is_some(),
+464:                 cx,
+465:             )
+466:             .on_click(cx.listener(move |_, _, _, _| {
+467:                 if let Some(url) = &external_url {
+468:                     Self::open_external(url);
+469:                 }
+470:             })),
+471:         );
+472:         if let Some(sandboxed) = frame.sandbox_enabled {
+473:             toolbar = toolbar.child(
+474:                 Self::tool_button("browser-sandbox", "shield-outline", true, cx)
+475:                     .when(!sandboxed, |element| {
+476:                         element.text_color(p.alias_state_warn_primary)
+477:                     })
+478:                     .on_click(cx.listener(move |this, _, _, cx| {
+479:                         this.controller.set_sandbox(!sandboxed);
+480:                         cx.notify();
+481:                     })),
+482:             );
+483:         }
+484: 
+485:         let viewport = div()
+486:             .id("browser-native-viewport")
+487:             .size_full()
+488:             .bg(p.alias_bg_layer_1);
+489:         #[cfg(target_os = "macos")]
+490:         let viewport = if let Some(native) = &self.native
+491:             && native.visible
+492:             && frame.target.is_some()
+493:             && frame.error.is_none()
+494:         {
+495:             let carrier = native.carrier.clone();
+496:             viewport.child(
+497:                 gpui::canvas(
+498:                     |_, _, _| (),
+499:                     move |bounds, (), window, _| {
+500:                         let bounds = bounds.intersect(&window.content_mask().bounds);
+501:                         carrier.borrow_mut().present(bounds, window);
+502:                     },
+503:                 )
+504:                 .size_full(),
+505:             )
+506:         } else {
+507:             if let Some(native) = &self.native {
+508:                 native.carrier.borrow_mut().hide();
+509:             }
+510:             viewport
+511:         };
+512:         let mut content = div()
+513:             .relative()
+514:             .flex_1()
+515:             .min_h_0()
+516:             .bg(p.alias_bg_base)
+517:             .child(
+518:                 viewport.child(
+519:                     div()
+520:                         .flex()
+521:                         .size_full()
+522:                         .items_center()
+523:                         .justify_center()
+524:                         .text_color(p.alias_label_secondary)
+525:                         .child(if frame.loading {
+526:                             text(cx, "loading")
+527:                         } else {
+528:                             "".into()
+529:                         }),
+530:                 ),
+531:             );
+532:         if let Some(restore) = state.restore_target.clone() {
+533:             content = content.child(
+534:                 div()
+535:                     .absolute()

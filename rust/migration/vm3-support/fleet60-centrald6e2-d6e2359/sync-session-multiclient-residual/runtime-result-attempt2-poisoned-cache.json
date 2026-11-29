@@ -1,0 +1,475 @@
+{
+  "started_at": "2026-11-29T15:44:54Z",
+  "checks": {
+    "session_list_available": {
+      "ok": true,
+      "value": {
+        "items": []
+      }
+    },
+    "create_smc-a-1795967095": {
+      "__remote_error__": {
+        "code": "session/create-failed",
+        "message": "Agent preset standard is unavailable: agent-instructions (@deepseek-ai/dsh-agent-instructions): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-agent-instructions/package.json: No such file or directory (os error 2)\ntime-context (@deepseek-ai/dsh-time-context): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-time-context/package.json: No such file or directory (os error 2)\ntool-fs (@deepseek-ai/dsh-tool-fs): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-fs/package.json: No such file or directory (os error 2)\ntool-fs-search (@deepseek-ai/dsh-tool-fs-search): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-fs-search/package.json: No such file or directory (os error 2)\ntool-schedule (@deepseek-ai/dsh-tool-schedule): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-schedule/package.json: No such file or directory (os error 2)\nskill-filesystem (@deepseek-ai/dsh-skill-filesystem): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-skill-filesystem/package.json: No such file or directory (os error 2)\ntool-skill (@deepseek-ai/dsh-tool-skill): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-skill/package.json: No such file or directory (os error 2)\ncommand-goal (@deepseek-ai/dsh-command-goal): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-command-goal/package.json: No such file or directory (os error 2)\ntool-goal (@deepseek-ai/dsh-tool-goal): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-goal/package.json: No such file or directory (os error 2)\ntool-ask-user (@deepseek-ai/dsh-tool-ask-user): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-ask-user/package.json: No such file or directory (os error 2)\ntool-todo (@deepseek-ai/dsh-tool-todo): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-todo/package.json: No such file or directory (os error 2)\ntool-web (@deepseek-ai/dsh-tool-web): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-web/package.json: No such file or directory (os error 2)\npresent (@deepseek-ai/dsh-tool-present): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-present/package.json: No such file or directory (os error 2)\ntool-office (@deepseek-ai/dsh-tool-office): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-office/package.json: No such file or directory (os error 2)\nplan-mode (@deepseek-ai/dsh-plan-mode): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-plan-mode/package.json: No such file or directory (os error 2)\ncompaction-basic (@deepseek-ai/dsh-compaction-basic): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-compaction-basic/package.json: No such file or directory (os error 2)\ncommand-compact (@deepseek-ai/dsh-command-compact): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-command-compact/package.json: No such file or directory (os error 2)\ntool-result-pruner (@deepseek-ai/dsh-compaction-tool-result-pruner): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-compaction-tool-result-pruner/package.json: No such file or directory (os error 2)\ntool-subagent-control (@deepseek-ai/dsh-tool-subagent-control): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-subagent-control/package.json: No such file or directory (os error 2)\ntool-subagent (@deepseek-ai/dsh-tool-subagent): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-subagent/package.json: No such file or directory (os error 2)\ntool-subagent-fork (@deepseek-ai/dsh-tool-subagent): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-subagent/package.json: No such file or directory (os error 2)\nworkflow-ptc (@deepseek-ai/dsh-workflow-ptc): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-workflow-ptc/package.json: No such file or directory (os error 2)\ntool-workflow (@deepseek-ai/dsh-tool-workflow): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-workflow/package.json: No such file or directory (os error 2)",
+        "details": {}
+      }
+    },
+    "create_smc-b-1795967095": {
+      "__remote_error__": {
+        "code": "session/create-failed",
+        "message": "Agent preset standard is unavailable: agent-instructions (@deepseek-ai/dsh-agent-instructions): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-agent-instructions/package.json: No such file or directory (os error 2)\ntime-context (@deepseek-ai/dsh-time-context): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-time-context/package.json: No such file or directory (os error 2)\ntool-fs (@deepseek-ai/dsh-tool-fs): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-fs/package.json: No such file or directory (os error 2)\ntool-fs-search (@deepseek-ai/dsh-tool-fs-search): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-fs-search/package.json: No such file or directory (os error 2)\ntool-schedule (@deepseek-ai/dsh-tool-schedule): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-schedule/package.json: No such file or directory (os error 2)\nskill-filesystem (@deepseek-ai/dsh-skill-filesystem): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-skill-filesystem/package.json: No such file or directory (os error 2)\ntool-skill (@deepseek-ai/dsh-tool-skill): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-skill/package.json: No such file or directory (os error 2)\ncommand-goal (@deepseek-ai/dsh-command-goal): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-command-goal/package.json: No such file or directory (os error 2)\ntool-goal (@deepseek-ai/dsh-tool-goal): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-goal/package.json: No such file or directory (os error 2)\ntool-ask-user (@deepseek-ai/dsh-tool-ask-user): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-ask-user/package.json: No such file or directory (os error 2)\ntool-todo (@deepseek-ai/dsh-tool-todo): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-todo/package.json: No such file or directory (os error 2)\ntool-web (@deepseek-ai/dsh-tool-web): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-web/package.json: No such file or directory (os error 2)\npresent (@deepseek-ai/dsh-tool-present): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-present/package.json: No such file or directory (os error 2)\ntool-office (@deepseek-ai/dsh-tool-office): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-office/package.json: No such file or directory (os error 2)\nplan-mode (@deepseek-ai/dsh-plan-mode): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-plan-mode/package.json: No such file or directory (os error 2)\ncompaction-basic (@deepseek-ai/dsh-compaction-basic): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-compaction-basic/package.json: No such file or directory (os error 2)\ncommand-compact (@deepseek-ai/dsh-command-compact): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-command-compact/package.json: No such file or directory (os error 2)\ntool-result-pruner (@deepseek-ai/dsh-compaction-tool-result-pruner): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-compaction-tool-result-pruner/package.json: No such file or directory (os error 2)\ntool-subagent-control (@deepseek-ai/dsh-tool-subagent-control): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-subagent-control/package.json: No such file or directory (os error 2)\ntool-subagent (@deepseek-ai/dsh-tool-subagent): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-subagent/package.json: No such file or directory (os error 2)\ntool-subagent-fork (@deepseek-ai/dsh-tool-subagent): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-subagent/package.json: No such file or directory (os error 2)\nworkflow-ptc (@deepseek-ai/dsh-workflow-ptc): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-workflow-ptc/package.json: No such file or directory (os error 2)\ntool-workflow (@deepseek-ai/dsh-tool-workflow): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-workflow/package.json: No such file or directory (os error 2)",
+        "details": {}
+      }
+    },
+    "create_smc-c-1795967095": {
+      "__remote_error__": {
+        "code": "session/create-failed",
+        "message": "Agent preset standard is unavailable: agent-instructions (@deepseek-ai/dsh-agent-instructions): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-agent-instructions/package.json: No such file or directory (os error 2)\ntime-context (@deepseek-ai/dsh-time-context): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-time-context/package.json: No such file or directory (os error 2)\ntool-fs (@deepseek-ai/dsh-tool-fs): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-fs/package.json: No such file or directory (os error 2)\ntool-fs-search (@deepseek-ai/dsh-tool-fs-search): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-fs-search/package.json: No such file or directory (os error 2)\ntool-schedule (@deepseek-ai/dsh-tool-schedule): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-schedule/package.json: No such file or directory (os error 2)\nskill-filesystem (@deepseek-ai/dsh-skill-filesystem): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-skill-filesystem/package.json: No such file or directory (os error 2)\ntool-skill (@deepseek-ai/dsh-tool-skill): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-skill/package.json: No such file or directory (os error 2)\ncommand-goal (@deepseek-ai/dsh-command-goal): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-command-goal/package.json: No such file or directory (os error 2)\ntool-goal (@deepseek-ai/dsh-tool-goal): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-goal/package.json: No such file or directory (os error 2)\ntool-ask-user (@deepseek-ai/dsh-tool-ask-user): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-ask-user/package.json: No such file or directory (os error 2)\ntool-todo (@deepseek-ai/dsh-tool-todo): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-todo/package.json: No such file or directory (os error 2)\ntool-web (@deepseek-ai/dsh-tool-web): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-web/package.json: No such file or directory (os error 2)\npresent (@deepseek-ai/dsh-tool-present): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-present/package.json: No such file or directory (os error 2)\ntool-office (@deepseek-ai/dsh-tool-office): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-office/package.json: No such file or directory (os error 2)\nplan-mode (@deepseek-ai/dsh-plan-mode): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-plan-mode/package.json: No such file or directory (os error 2)\ncompaction-basic (@deepseek-ai/dsh-compaction-basic): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-compaction-basic/package.json: No such file or directory (os error 2)\ncommand-compact (@deepseek-ai/dsh-command-compact): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-command-compact/package.json: No such file or directory (os error 2)\ntool-result-pruner (@deepseek-ai/dsh-compaction-tool-result-pruner): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-compaction-tool-result-pruner/package.json: No such file or directory (os error 2)\ntool-subagent-control (@deepseek-ai/dsh-tool-subagent-control): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-subagent-control/package.json: No such file or directory (os error 2)\ntool-subagent (@deepseek-ai/dsh-tool-subagent): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-subagent/package.json: No such file or directory (os error 2)\ntool-subagent-fork (@deepseek-ai/dsh-tool-subagent): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-subagent/package.json: No such file or directory (os error 2)\nworkflow-ptc (@deepseek-ai/dsh-workflow-ptc): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-workflow-ptc/package.json: No such file or directory (os error 2)\ntool-workflow (@deepseek-ai/dsh-tool-workflow): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-workflow/package.json: No such file or directory (os error 2)",
+        "details": {}
+      }
+    },
+    "projection_b_initial": {
+      "__remote_error__": {
+        "code": "session/not-found",
+        "message": "session \"smc-b-1795967095\" not found",
+        "details": {}
+      }
+    },
+    "control_baselines": {
+      "first_type": "baseline",
+      "second_type": "baseline",
+      "both_baseline": true
+    },
+    "follow_snapshots": {
+      "first_type": null,
+      "second_type": null,
+      "both_snapshot": false
+    },
+    "rename_result": {
+      "__remote_error__": {
+        "code": "session/unavailable",
+        "message": "session \"smc-a-1795967095\" not found",
+        "details": {}
+      }
+    },
+    "rename_follow_events": {
+      "client1_count": 0,
+      "client2_count": 0,
+      "client1_seqs": [],
+      "client2_seqs": [],
+      "expected_seq": null,
+      "exactly_once_each": false
+    },
+    "control_projection_after_rename": {
+      "client1": [],
+      "client2": [],
+      "correct_session_frames_client1": 0,
+      "wrong_session_frames_client1": 0
+    },
+    "duplicate_prompt_responses": [
+      {
+        "__remote_error__": {
+          "code": "session/not-found",
+          "message": "session \"smc-a-1795967095\" not found",
+          "details": {
+            "sessionId": "smc-a-1795967095"
+          }
+        }
+      },
+      {
+        "__remote_error__": {
+          "code": "session/not-found",
+          "message": "session \"smc-a-1795967095\" not found",
+          "details": {
+            "sessionId": "smc-a-1795967095"
+          }
+        }
+      }
+    ],
+    "duplicate_prompt_live_events": {
+      "client1_frames": [],
+      "client2_frames": [],
+      "client1_distinct_seqs": [],
+      "client2_distinct_seqs": [],
+      "exactly_one_distinct_seq": false
+    },
+    "control_projection_after_prompt": {
+      "client1": [],
+      "client2": [],
+      "correct_session_frames_client1": 0,
+      "wrong_session_frames_client1": 0
+    },
+    "events_page_after_prompt": {
+      "__remote_error__": {
+        "code": "session/not-found",
+        "message": "session \"smc-a-1795967095\" not found",
+        "details": {}
+      }
+    },
+    "duplicate_prompt_durable": {
+      "requestId_occurrences": 0,
+      "exactly_one_request_id": false
+    },
+    "rename_malformed": {
+      "input": "\u001b[31m  evil\n\t\u202etitle",
+      "response": {
+        "__remote_error__": {
+          "code": "session/unavailable",
+          "message": "session \"smc-c-1795967095\" not found",
+          "details": {}
+        }
+      },
+      "oracle_expected_normalized": "evil title",
+      "returned_raw_input": false,
+      "returned_oracle_normalized": false
+    },
+    "first_host_shutdown": {
+      "time": "2026-11-29T15:45:20Z"
+    },
+    "second_host_launch": {
+      "launched_at": "2026-11-29T15:45:20Z",
+      "ready_at": "2026-11-29T15:45:21Z",
+      "url": "http://127.0.0.1:53973"
+    },
+    "restart_rename_a": {
+      "__remote_error__": {
+        "code": "session/unavailable",
+        "message": "session \"smc-a-1795967095\" not found",
+        "details": {}
+      }
+    },
+    "cold_projection_b_after_restart": {
+      "__remote_error__": {
+        "code": "session/not-found",
+        "message": "session \"smc-b-1795967095\" not found",
+        "details": {}
+      }
+    },
+    "cold_projection_collision": {
+      "live_a_title": "collision owner title",
+      "cold_b_title": null,
+      "cold_b_workingDirectory": null,
+      "expected_b_workingDirectory": "/tmp/fleet60-sync-session-multiclient-residual-runtime/work-b",
+      "wrongly_inherits_live_a_title": false,
+      "wrongly_inherits_live_a_workingDirectory": false,
+      "correct_b_title": true,
+      "correct_b_workingDirectory": false
+    }
+  },
+  "artifacts": {},
+  "errors": [],
+  "launch": {
+    "launched_at": "2026-11-29T15:44:54Z",
+    "ready_at": "2026-11-29T15:44:55Z",
+    "url": "http://127.0.0.1:53938",
+    "cookie_present": true
+  },
+  "status": "completed",
+  "websocket_frames": {
+    "control-1": [
+      {
+        "type": "item",
+        "streamId": "s-4170d2118e7ef3e9",
+        "value": {
+          "type": "baseline",
+          "value": {
+            "projections": {}
+          }
+        }
+      }
+    ],
+    "control-2": [
+      {
+        "type": "item",
+        "streamId": "s-5265ac8550b24d1a",
+        "value": {
+          "type": "baseline",
+          "value": {
+            "projections": {}
+          }
+        }
+      }
+    ],
+    "follow-1": [
+      {
+        "type": "error",
+        "streamId": "s-c49a411f9c284f57",
+        "error": {
+          "code": "session/not-found",
+          "message": "session \"smc-a-1795967095\" not found",
+          "details": {}
+        }
+      }
+    ],
+    "follow-2": [
+      {
+        "type": "error",
+        "streamId": "s-ddff78d0dacfc2ab",
+        "error": {
+          "code": "session/not-found",
+          "message": "session \"smc-a-1795967095\" not found",
+          "details": {}
+        }
+      }
+    ]
+  },
+  "websocket_errors": {
+    "control-1": [],
+    "control-2": [],
+    "follow-1": [],
+    "follow-2": []
+  },
+  "finished_at": "2026-11-29T15:45:21Z",
+  "control_log": [
+    {
+      "time": "2026-11-29T15:44:54Z",
+      "kind": "control-frame",
+      "value": {
+        "type": "starting",
+        "runId": "2e1ef046-ed59-44e2-9074-381e6aaec70b"
+      }
+    },
+    {
+      "time": "2026-11-29T15:44:55Z",
+      "kind": "control-frame",
+      "value": {
+        "type": "ready",
+        "url": "http://127.0.0.1:53938"
+      }
+    },
+    {
+      "time": "2026-11-29T15:44:55Z",
+      "kind": "unary",
+      "value": {
+        "time": "2026-11-29T15:44:55Z",
+        "endpoint": "session/list",
+        "status": 200,
+        "raw": "{\"type\":\"server-response\",\"rpcId\":\"r-f9f48854482ac7e1\",\"result\":{\"ok\":true,\"value\":{\"items\":[]}}}",
+        "result": {
+          "ok": true,
+          "value": {
+            "items": []
+          }
+        }
+      }
+    },
+    {
+      "time": "2026-11-29T15:44:55Z",
+      "kind": "unary",
+      "value": {
+        "time": "2026-11-29T15:44:55Z",
+        "endpoint": "session/create",
+        "status": 200,
+        "raw": "{\"type\":\"server-response\",\"rpcId\":\"r-1c473effb5088b86\",\"result\":{\"ok\":false,\"error\":{\"code\":\"session/create-failed\",\"message\":\"Agent preset standard is unavailable: agent-instructions (@deepseek-ai/dsh-agent-instructions): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-agent-instructions/package.json: No such file or directory (os error 2)\\ntime-context (@deepseek-ai/dsh-time-context): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-time-context/package.json: No such file or directory (os error 2)\\ntool-fs (@deepseek-ai/dsh-tool-fs): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-fs/package.json: No such file or directory (os error 2)\\ntool-fs-search (@deepseek-ai/dsh-tool-fs-search): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-fs-search/package.json: No such file or directory (os error 2)\\ntool-schedule (@deepseek-ai/dsh-tool-schedule): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-schedule/package.json: No such file or directory (os error 2)\\nskill-filesystem (@deepseek-ai/dsh-skill-filesystem): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-skill-filesystem/package.json: No such file or directory (os error 2)\\ntool-skill (@deepseek-ai/dsh-tool-skill): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-skill/package.json: No such file or directory (os error 2)\\ncommand-goal (@deepseek-ai/dsh-command-goal): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-command-goal/package.json: No such file or directory (os error 2)\\ntool-goal (@deepseek-ai/dsh-tool-goal): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-goal/package.json: No such file or directory (os error 2)\\ntool-ask-user (@deepseek-ai/dsh-tool-ask-user): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-ask-user/package.json: No such file or directory (os error 2)\\ntool-todo (@deepseek-ai/dsh-tool-todo): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-todo/package.json: No such file or directory (os error 2)\\ntool-web (@deepseek-ai/dsh-tool-web): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-web/package.json: No such file or directory (os error 2)\\npresent (@deepseek-ai/dsh-tool-present): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-present/package.json: No such file or directory (os error 2)\\ntool-office (@deepseek-ai/dsh-tool-office): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-office/package.json: No such file or directory (os error 2)\\nplan-mode (@deepseek-ai/dsh-plan-mode): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-plan-mode/package.json: No such file or directory (os error 2)\\ncompaction-basic (@deepseek-ai/dsh-compaction-basic): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-compaction-basic/package.json: No such file or directory (os error 2)\\ncommand-compact (@deepseek-ai/dsh-command-compact): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-command-compact/package.json: No such file or directory (os error 2)\\ntool-result-pruner (@deepseek-ai/dsh-compaction-tool-result-pruner): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-compaction-tool-result-pruner/package.json: No such file or directory (os error 2)\\ntool-subagent-control (@deepseek-ai/dsh-tool-subagent-control): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-subagent-control/package.json: No such file or directory (os error 2)\\ntool-subagent (@deepseek-ai/dsh-tool-subagent): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-subagent/package.json: No such file or directory (os error 2)\\ntool-subagent-fork (@deepseek-ai/dsh-tool-subagent): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-subagent/package.json: No such file or directory (os error 2)\\nworkflow-ptc (@deepseek-ai/dsh-workflow-ptc): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-workflow-ptc/package.json: No such file or directory (os error 2)\\ntool-workflow (@deepseek-ai/dsh-tool-workflow): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-workflow/package.json: No such file or directory (os error 2)\",\"details\":{}}}}",
+        "result": {
+          "ok": false,
+          "error": {
+            "code": "session/create-failed",
+            "message": "Agent preset standard is unavailable: agent-instructions (@deepseek-ai/dsh-agent-instructions): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-agent-instructions/package.json: No such file or directory (os error 2)\ntime-context (@deepseek-ai/dsh-time-context): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-time-context/package.json: No such file or directory (os error 2)\ntool-fs (@deepseek-ai/dsh-tool-fs): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-fs/package.json: No such file or directory (os error 2)\ntool-fs-search (@deepseek-ai/dsh-tool-fs-search): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-fs-search/package.json: No such file or directory (os error 2)\ntool-schedule (@deepseek-ai/dsh-tool-schedule): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-schedule/package.json: No such file or directory (os error 2)\nskill-filesystem (@deepseek-ai/dsh-skill-filesystem): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-skill-filesystem/package.json: No such file or directory (os error 2)\ntool-skill (@deepseek-ai/dsh-tool-skill): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-skill/package.json: No such file or directory (os error 2)\ncommand-goal (@deepseek-ai/dsh-command-goal): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-command-goal/package.json: No such file or directory (os error 2)\ntool-goal (@deepseek-ai/dsh-tool-goal): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-goal/package.json: No such file or directory (os error 2)\ntool-ask-user (@deepseek-ai/dsh-tool-ask-user): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-ask-user/package.json: No such file or directory (os error 2)\ntool-todo (@deepseek-ai/dsh-tool-todo): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-todo/package.json: No such file or directory (os error 2)\ntool-web (@deepseek-ai/dsh-tool-web): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-web/package.json: No such file or directory (os error 2)\npresent (@deepseek-ai/dsh-tool-present): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-present/package.json: No such file or directory (os error 2)\ntool-office (@deepseek-ai/dsh-tool-office): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-office/package.json: No such file or directory (os error 2)\nplan-mode (@deepseek-ai/dsh-plan-mode): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-plan-mode/package.json: No such file or directory (os error 2)\ncompaction-basic (@deepseek-ai/dsh-compaction-basic): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-compaction-basic/package.json: No such file or directory (os error 2)\ncommand-compact (@deepseek-ai/dsh-command-compact): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-command-compact/package.json: No such file or directory (os error 2)\ntool-result-pruner (@deepseek-ai/dsh-compaction-tool-result-pruner): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-compaction-tool-result-pruner/package.json: No such file or directory (os error 2)\ntool-subagent-control (@deepseek-ai/dsh-tool-subagent-control): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-subagent-control/package.json: No such file or directory (os error 2)\ntool-subagent (@deepseek-ai/dsh-tool-subagent): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-subagent/package.json: No such file or directory (os error 2)\ntool-subagent-fork (@deepseek-ai/dsh-tool-subagent): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-subagent/package.json: No such file or directory (os error 2)\nworkflow-ptc (@deepseek-ai/dsh-workflow-ptc): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-workflow-ptc/package.json: No such file or directory (os error 2)\ntool-workflow (@deepseek-ai/dsh-tool-workflow): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-workflow/package.json: No such file or directory (os error 2)",
+            "details": {}
+          }
+        }
+      }
+    },
+    {
+      "time": "2026-11-29T15:44:55Z",
+      "kind": "unary",
+      "value": {
+        "time": "2026-11-29T15:44:55Z",
+        "endpoint": "session/create",
+        "status": 200,
+        "raw": "{\"type\":\"server-response\",\"rpcId\":\"r-2f70033915c31b1b\",\"result\":{\"ok\":false,\"error\":{\"code\":\"session/create-failed\",\"message\":\"Agent preset standard is unavailable: agent-instructions (@deepseek-ai/dsh-agent-instructions): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-agent-instructions/package.json: No such file or directory (os error 2)\\ntime-context (@deepseek-ai/dsh-time-context): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-time-context/package.json: No such file or directory (os error 2)\\ntool-fs (@deepseek-ai/dsh-tool-fs): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-fs/package.json: No such file or directory (os error 2)\\ntool-fs-search (@deepseek-ai/dsh-tool-fs-search): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-fs-search/package.json: No such file or directory (os error 2)\\ntool-schedule (@deepseek-ai/dsh-tool-schedule): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-schedule/package.json: No such file or directory (os error 2)\\nskill-filesystem (@deepseek-ai/dsh-skill-filesystem): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-skill-filesystem/package.json: No such file or directory (os error 2)\\ntool-skill (@deepseek-ai/dsh-tool-skill): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-skill/package.json: No such file or directory (os error 2)\\ncommand-goal (@deepseek-ai/dsh-command-goal): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-command-goal/package.json: No such file or directory (os error 2)\\ntool-goal (@deepseek-ai/dsh-tool-goal): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-goal/package.json: No such file or directory (os error 2)\\ntool-ask-user (@deepseek-ai/dsh-tool-ask-user): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-ask-user/package.json: No such file or directory (os error 2)\\ntool-todo (@deepseek-ai/dsh-tool-todo): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-todo/package.json: No such file or directory (os error 2)\\ntool-web (@deepseek-ai/dsh-tool-web): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-web/package.json: No such file or directory (os error 2)\\npresent (@deepseek-ai/dsh-tool-present): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-present/package.json: No such file or directory (os error 2)\\ntool-office (@deepseek-ai/dsh-tool-office): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-office/package.json: No such file or directory (os error 2)\\nplan-mode (@deepseek-ai/dsh-plan-mode): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-plan-mode/package.json: No such file or directory (os error 2)\\ncompaction-basic (@deepseek-ai/dsh-compaction-basic): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-compaction-basic/package.json: No such file or directory (os error 2)\\ncommand-compact (@deepseek-ai/dsh-command-compact): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-command-compact/package.json: No such file or directory (os error 2)\\ntool-result-pruner (@deepseek-ai/dsh-compaction-tool-result-pruner): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-compaction-tool-result-pruner/package.json: No such file or directory (os error 2)\\ntool-subagent-control (@deepseek-ai/dsh-tool-subagent-control): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-subagent-control/package.json: No such file or directory (os error 2)\\ntool-subagent (@deepseek-ai/dsh-tool-subagent): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-subagent/package.json: No such file or directory (os error 2)\\ntool-subagent-fork (@deepseek-ai/dsh-tool-subagent): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-subagent/package.json: No such file or directory (os error 2)\\nworkflow-ptc (@deepseek-ai/dsh-workflow-ptc): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-workflow-ptc/package.json: No such file or directory (os error 2)\\ntool-workflow (@deepseek-ai/dsh-tool-workflow): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-workflow/package.json: No such file or directory (os error 2)\",\"details\":{}}}}",
+        "result": {
+          "ok": false,
+          "error": {
+            "code": "session/create-failed",
+            "message": "Agent preset standard is unavailable: agent-instructions (@deepseek-ai/dsh-agent-instructions): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-agent-instructions/package.json: No such file or directory (os error 2)\ntime-context (@deepseek-ai/dsh-time-context): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-time-context/package.json: No such file or directory (os error 2)\ntool-fs (@deepseek-ai/dsh-tool-fs): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-fs/package.json: No such file or directory (os error 2)\ntool-fs-search (@deepseek-ai/dsh-tool-fs-search): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-fs-search/package.json: No such file or directory (os error 2)\ntool-schedule (@deepseek-ai/dsh-tool-schedule): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-schedule/package.json: No such file or directory (os error 2)\nskill-filesystem (@deepseek-ai/dsh-skill-filesystem): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-skill-filesystem/package.json: No such file or directory (os error 2)\ntool-skill (@deepseek-ai/dsh-tool-skill): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-skill/package.json: No such file or directory (os error 2)\ncommand-goal (@deepseek-ai/dsh-command-goal): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-command-goal/package.json: No such file or directory (os error 2)\ntool-goal (@deepseek-ai/dsh-tool-goal): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-goal/package.json: No such file or directory (os error 2)\ntool-ask-user (@deepseek-ai/dsh-tool-ask-user): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-ask-user/package.json: No such file or directory (os error 2)\ntool-todo (@deepseek-ai/dsh-tool-todo): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-todo/package.json: No such file or directory (os error 2)\ntool-web (@deepseek-ai/dsh-tool-web): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-web/package.json: No such file or directory (os error 2)\npresent (@deepseek-ai/dsh-tool-present): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-present/package.json: No such file or directory (os error 2)\ntool-office (@deepseek-ai/dsh-tool-office): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-office/package.json: No such file or directory (os error 2)\nplan-mode (@deepseek-ai/dsh-plan-mode): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-plan-mode/package.json: No such file or directory (os error 2)\ncompaction-basic (@deepseek-ai/dsh-compaction-basic): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-compaction-basic/package.json: No such file or directory (os error 2)\ncommand-compact (@deepseek-ai/dsh-command-compact): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-command-compact/package.json: No such file or directory (os error 2)\ntool-result-pruner (@deepseek-ai/dsh-compaction-tool-result-pruner): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-compaction-tool-result-pruner/package.json: No such file or directory (os error 2)\ntool-subagent-control (@deepseek-ai/dsh-tool-subagent-control): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-subagent-control/package.json: No such file or directory (os error 2)\ntool-subagent (@deepseek-ai/dsh-tool-subagent): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-subagent/package.json: No such file or directory (os error 2)\ntool-subagent-fork (@deepseek-ai/dsh-tool-subagent): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-subagent/package.json: No such file or directory (os error 2)\nworkflow-ptc (@deepseek-ai/dsh-workflow-ptc): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-workflow-ptc/package.json: No such file or directory (os error 2)\ntool-workflow (@deepseek-ai/dsh-tool-workflow): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-workflow/package.json: No such file or directory (os error 2)",
+            "details": {}
+          }
+        }
+      }
+    },
+    {
+      "time": "2026-11-29T15:44:55Z",
+      "kind": "unary",
+      "value": {
+        "time": "2026-11-29T15:44:55Z",
+        "endpoint": "session/create",
+        "status": 200,
+        "raw": "{\"type\":\"server-response\",\"rpcId\":\"r-578795df7b478f69\",\"result\":{\"ok\":false,\"error\":{\"code\":\"session/create-failed\",\"message\":\"Agent preset standard is unavailable: agent-instructions (@deepseek-ai/dsh-agent-instructions): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-agent-instructions/package.json: No such file or directory (os error 2)\\ntime-context (@deepseek-ai/dsh-time-context): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-time-context/package.json: No such file or directory (os error 2)\\ntool-fs (@deepseek-ai/dsh-tool-fs): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-fs/package.json: No such file or directory (os error 2)\\ntool-fs-search (@deepseek-ai/dsh-tool-fs-search): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-fs-search/package.json: No such file or directory (os error 2)\\ntool-schedule (@deepseek-ai/dsh-tool-schedule): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-schedule/package.json: No such file or directory (os error 2)\\nskill-filesystem (@deepseek-ai/dsh-skill-filesystem): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-skill-filesystem/package.json: No such file or directory (os error 2)\\ntool-skill (@deepseek-ai/dsh-tool-skill): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-skill/package.json: No such file or directory (os error 2)\\ncommand-goal (@deepseek-ai/dsh-command-goal): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-command-goal/package.json: No such file or directory (os error 2)\\ntool-goal (@deepseek-ai/dsh-tool-goal): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-goal/package.json: No such file or directory (os error 2)\\ntool-ask-user (@deepseek-ai/dsh-tool-ask-user): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-ask-user/package.json: No such file or directory (os error 2)\\ntool-todo (@deepseek-ai/dsh-tool-todo): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-todo/package.json: No such file or directory (os error 2)\\ntool-web (@deepseek-ai/dsh-tool-web): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-web/package.json: No such file or directory (os error 2)\\npresent (@deepseek-ai/dsh-tool-present): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-present/package.json: No such file or directory (os error 2)\\ntool-office (@deepseek-ai/dsh-tool-office): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-office/package.json: No such file or directory (os error 2)\\nplan-mode (@deepseek-ai/dsh-plan-mode): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-plan-mode/package.json: No such file or directory (os error 2)\\ncompaction-basic (@deepseek-ai/dsh-compaction-basic): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-compaction-basic/package.json: No such file or directory (os error 2)\\ncommand-compact (@deepseek-ai/dsh-command-compact): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-command-compact/package.json: No such file or directory (os error 2)\\ntool-result-pruner (@deepseek-ai/dsh-compaction-tool-result-pruner): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-compaction-tool-result-pruner/package.json: No such file or directory (os error 2)\\ntool-subagent-control (@deepseek-ai/dsh-tool-subagent-control): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-subagent-control/package.json: No such file or directory (os error 2)\\ntool-subagent (@deepseek-ai/dsh-tool-subagent): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-subagent/package.json: No such file or directory (os error 2)\\ntool-subagent-fork (@deepseek-ai/dsh-tool-subagent): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-subagent/package.json: No such file or directory (os error 2)\\nworkflow-ptc (@deepseek-ai/dsh-workflow-ptc): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-workflow-ptc/package.json: No such file or directory (os error 2)\\ntool-workflow (@deepseek-ai/dsh-tool-workflow): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-workflow/package.json: No such file or directory (os error 2)\",\"details\":{}}}}",
+        "result": {
+          "ok": false,
+          "error": {
+            "code": "session/create-failed",
+            "message": "Agent preset standard is unavailable: agent-instructions (@deepseek-ai/dsh-agent-instructions): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-agent-instructions/package.json: No such file or directory (os error 2)\ntime-context (@deepseek-ai/dsh-time-context): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-time-context/package.json: No such file or directory (os error 2)\ntool-fs (@deepseek-ai/dsh-tool-fs): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-fs/package.json: No such file or directory (os error 2)\ntool-fs-search (@deepseek-ai/dsh-tool-fs-search): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-fs-search/package.json: No such file or directory (os error 2)\ntool-schedule (@deepseek-ai/dsh-tool-schedule): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-schedule/package.json: No such file or directory (os error 2)\nskill-filesystem (@deepseek-ai/dsh-skill-filesystem): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-skill-filesystem/package.json: No such file or directory (os error 2)\ntool-skill (@deepseek-ai/dsh-tool-skill): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-skill/package.json: No such file or directory (os error 2)\ncommand-goal (@deepseek-ai/dsh-command-goal): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-command-goal/package.json: No such file or directory (os error 2)\ntool-goal (@deepseek-ai/dsh-tool-goal): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-goal/package.json: No such file or directory (os error 2)\ntool-ask-user (@deepseek-ai/dsh-tool-ask-user): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-ask-user/package.json: No such file or directory (os error 2)\ntool-todo (@deepseek-ai/dsh-tool-todo): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-todo/package.json: No such file or directory (os error 2)\ntool-web (@deepseek-ai/dsh-tool-web): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-web/package.json: No such file or directory (os error 2)\npresent (@deepseek-ai/dsh-tool-present): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-present/package.json: No such file or directory (os error 2)\ntool-office (@deepseek-ai/dsh-tool-office): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-office/package.json: No such file or directory (os error 2)\nplan-mode (@deepseek-ai/dsh-plan-mode): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-plan-mode/package.json: No such file or directory (os error 2)\ncompaction-basic (@deepseek-ai/dsh-compaction-basic): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-compaction-basic/package.json: No such file or directory (os error 2)\ncommand-compact (@deepseek-ai/dsh-command-compact): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-command-compact/package.json: No such file or directory (os error 2)\ntool-result-pruner (@deepseek-ai/dsh-compaction-tool-result-pruner): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-compaction-tool-result-pruner/package.json: No such file or directory (os error 2)\ntool-subagent-control (@deepseek-ai/dsh-tool-subagent-control): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-subagent-control/package.json: No such file or directory (os error 2)\ntool-subagent (@deepseek-ai/dsh-tool-subagent): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-subagent/package.json: No such file or directory (os error 2)\ntool-subagent-fork (@deepseek-ai/dsh-tool-subagent): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-subagent/package.json: No such file or directory (os error 2)\nworkflow-ptc (@deepseek-ai/dsh-workflow-ptc): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-workflow-ptc/package.json: No such file or directory (os error 2)\ntool-workflow (@deepseek-ai/dsh-tool-workflow): read /tmp/dsh58-sync-session-multiclient-residual-runtime/home/legacy-plugin-payload/a924e80bb3dd1f462d2c45c3/node_modules/@deepseek-ai/dsh-tool-workflow/package.json: No such file or directory (os error 2)",
+            "details": {}
+          }
+        }
+      }
+    },
+    {
+      "time": "2026-11-29T15:44:55Z",
+      "kind": "unary",
+      "value": {
+        "time": "2026-11-29T15:44:55Z",
+        "endpoint": "session/projections",
+        "status": 200,
+        "raw": "{\"type\":\"server-response\",\"rpcId\":\"r-0b0ff772d171c5d6\",\"result\":{\"ok\":false,\"error\":{\"code\":\"session/not-found\",\"message\":\"session \\\"smc-b-1795967095\\\" not found\",\"details\":{}}}}",
+        "result": {
+          "ok": false,
+          "error": {
+            "code": "session/not-found",
+            "message": "session \"smc-b-1795967095\" not found",
+            "details": {}
+          }
+        }
+      }
+    },
+    {
+      "time": "2026-11-29T15:44:55Z",
+      "kind": "unary",
+      "value": {
+        "time": "2026-11-29T15:44:55Z",
+        "endpoint": "session/rename",
+        "status": 200,
+        "raw": "{\"type\":\"server-response\",\"rpcId\":\"r-08cc0b3add04c780\",\"result\":{\"ok\":false,\"error\":{\"code\":\"session/unavailable\",\"message\":\"session \\\"smc-a-1795967095\\\" not found\",\"details\":{}}}}",
+        "result": {
+          "ok": false,
+          "error": {
+            "code": "session/unavailable",
+            "message": "session \"smc-a-1795967095\" not found",
+            "details": {}
+          }
+        }
+      }
+    },
+    {
+      "time": "2026-11-29T15:45:06Z",
+      "kind": "unary",
+      "value": {
+        "time": "2026-11-29T15:45:06Z",
+        "endpoint": "session/prompt",
+        "status": 200,
+        "raw": "{\"type\":\"server-response\",\"rpcId\":\"r-5acc2e138aa1708d\",\"result\":{\"ok\":false,\"error\":{\"code\":\"session/not-found\",\"message\":\"session \\\"smc-a-1795967095\\\" not found\",\"details\":{\"sessionId\":\"smc-a-1795967095\"}}}}",
+        "result": {
+          "ok": false,
+          "error": {
+            "code": "session/not-found",
+            "message": "session \"smc-a-1795967095\" not found",
+            "details": {
+              "sessionId": "smc-a-1795967095"
+            }
+          }
+        }
+      }
+    },
+    {
+      "time": "2026-11-29T15:45:06Z",
+      "kind": "unary",
+      "value": {
+        "time": "2026-11-29T15:45:06Z",
+        "endpoint": "session/prompt",
+        "status": 200,
+        "raw": "{\"type\":\"server-response\",\"rpcId\":\"r-bd500392814e1699\",\"result\":{\"ok\":false,\"error\":{\"code\":\"session/not-found\",\"message\":\"session \\\"smc-a-1795967095\\\" not found\",\"details\":{\"sessionId\":\"smc-a-1795967095\"}}}}",
+        "result": {
+          "ok": false,
+          "error": {
+            "code": "session/not-found",
+            "message": "session \"smc-a-1795967095\" not found",
+            "details": {
+              "sessionId": "smc-a-1795967095"
+            }
+          }
+        }
+      }
+    },
+    {
+      "time": "2026-11-29T15:45:19Z",
+      "kind": "unary",
+      "value": {
+        "time": "2026-11-29T15:45:19Z",
+        "endpoint": "session/events",
+        "status": 200,
+        "raw": "{\"type\":\"server-response\",\"rpcId\":\"r-098533ac91baba94\",\"result\":{\"ok\":false,\"error\":{\"code\":\"session/not-found\",\"message\":\"session \\\"smc-a-1795967095\\\" not found\",\"details\":{}}}}",
+        "result": {
+          "ok": false,
+          "error": {
+            "code": "session/not-found",
+            "message": "session \"smc-a-1795967095\" not found",
+            "details": {}
+          }
+        }
+      }
+    },
+    {
+      "time": "2026-11-29T15:45:19Z",
+      "kind": "unary",
+      "value": {
+        "time": "2026-11-29T15:45:19Z",
+        "endpoint": "session/rename",
+        "status": 200,
+        "raw": "{\"type\":\"server-response\",\"rpcId\":\"r-c17c6f84fb60602c\",\"result\":{\"ok\":false,\"error\":{\"code\":\"session/unavailable\",\"message\":\"session \\\"smc-c-1795967095\\\" not found\",\"details\":{}}}}",
+        "result": {
+          "ok": false,
+          "error": {
+            "code": "session/unavailable",
+            "message": "session \"smc-c-1795967095\" not found",
+            "details": {}
+          }
+        }
+      }
+    },
+    {
+      "time": "2026-11-29T15:45:20Z",
+      "kind": "control-frame",
+      "value": {
+        "type": "starting",
+        "runId": "16fb5a69-853c-4788-8ede-f7a321978fe5"
+      }
+    },
+    {
+      "time": "2026-11-29T15:45:21Z",
+      "kind": "control-frame",
+      "value": {
+        "type": "ready",
+        "url": "http://127.0.0.1:53973"
+      }
+    },
+    {
+      "time": "2026-11-29T15:45:21Z",
+      "kind": "unary",
+      "value": {
+        "time": "2026-11-29T15:45:21Z",
+        "endpoint": "session/rename",
+        "status": 200,
+        "raw": "{\"type\":\"server-response\",\"rpcId\":\"r-ce8571335691ba72\",\"result\":{\"ok\":false,\"error\":{\"code\":\"session/unavailable\",\"message\":\"session \\\"smc-a-1795967095\\\" not found\",\"details\":{}}}}",
+        "result": {
+          "ok": false,
+          "error": {
+            "code": "session/unavailable",
+            "message": "session \"smc-a-1795967095\" not found",
+            "details": {}
+          }
+        }
+      }
+    },
+    {
+      "time": "2026-11-29T15:45:21Z",
+      "kind": "unary",
+      "value": {
+        "time": "2026-11-29T15:45:21Z",
+        "endpoint": "session/projections",
+        "status": 200,
+        "raw": "{\"type\":\"server-response\",\"rpcId\":\"r-aa0b131928c04f38\",\"result\":{\"ok\":false,\"error\":{\"code\":\"session/not-found\",\"message\":\"session \\\"smc-b-1795967095\\\" not found\",\"details\":{}}}}",
+        "result": {
+          "ok": false,
+          "error": {
+            "code": "session/not-found",
+            "message": "session \"smc-b-1795967095\" not found",
+            "details": {}
+          }
+        }
+      }
+    }
+  ]
+}

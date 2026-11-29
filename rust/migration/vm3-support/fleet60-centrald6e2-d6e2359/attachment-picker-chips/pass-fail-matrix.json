@@ -1,0 +1,93 @@
+{
+  "candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "generated_utc": "2026-11-29T15:34:29.984568Z",
+  "rows": [
+    {
+      "surface": "File slash action / native picker row in composer menu",
+      "oracle": "File row mirrors mounted picker; opens native dialog",
+      "candidate": "absent; rows from remote commands/list + skills only; no picker binding",
+      "verdict": "fail",
+      "method": "exact-candidate negative grep + pick_command_candidate/menu source"
+    },
+    {
+      "surface": "Pathful non-image file intake",
+      "oracle": "@ file-reference mention, no upload chip",
+      "candidate": "every non-directory path becomes an upload chip",
+      "verdict": "fail",
+      "method": "exact-candidate intake-loop source; whitespace-identical since fleet58"
+    },
+    {
+      "surface": "Directory intake",
+      "oracle": "folder reference or visible refusal",
+      "candidate": "`if path.is_dir() { continue; }` silent drop",
+      "verdict": "fail",
+      "method": "exact-candidate intake-loop source"
+    },
+    {
+      "surface": "Chip removal of in-flight upload",
+      "oracle": "dropUpload aborts AbortController",
+      "candidate": "retain-by-id only; upload calls pass None cancellation and no token is stored",
+      "verdict": "fail",
+      "method": "exact-candidate removal/spawn/client source"
+    },
+    {
+      "surface": "Upload admission concurrency queue",
+      "oracle": "queued admission with max concurrency",
+      "candidate": "every upload starts immediately on intake",
+      "verdict": "fail",
+      "method": "exact-candidate intake loop + negative queue grep"
+    },
+    {
+      "surface": "Live locked/machine-busy/upload gate on external drops",
+      "oracle": "admission gated on live shell phase/access",
+      "candidate": "ExternalPaths handlers call intake directly; live gates not consulted",
+      "verdict": "fail",
+      "method": "exact-candidate drop handlers + derive_input_bar comparison"
+    },
+    {
+      "surface": "fileUploads/upload Session-scope access projection",
+      "oracle": "access projected and enforced in intake facts",
+      "candidate": "not projected; endpoint never consulted",
+      "verdict": "fail",
+      "method": "exact-candidate negative access grep + InputBarFacts source"
+    },
+    {
+      "surface": "Shared/free prompt+cancel access states in input bar",
+      "oracle": "useAccess controls presence of Send/Stop",
+      "candidate": "prompt_denied/cancel_denied hardcoded false",
+      "verdict": "fail",
+      "method": "exact-candidate InputBarFacts source"
+    },
+    {
+      "surface": "Refusal/failure explanation propagation to chips",
+      "oracle": "typed refusal, non-retryable where appropriate, pinned explanation",
+      "candidate": "untyped string; refusal None; all failures retryable; stillUploading copy",
+      "verdict": "fail",
+      "method": "exact-candidate upload/projection/chip source"
+    },
+    {
+      "surface": "Preview lightbox focus behavior",
+      "oracle": "close-control initial focus, Tab trap, opener restore",
+      "candidate": "container focus; Escape only; no Tab trap",
+      "verdict": "fail",
+      "method": "exact-candidate ui-attachment view source vs ImageLightbox oracle"
+    },
+    {
+      "surface": "File row presentation data",
+      "oracle": "localized input.file label + paperclip glyph",
+      "candidate": "file excluded from localized label/description/glyph matches despite Add ordering",
+      "verdict": "fail",
+      "method": "exact-candidate command menu source"
+    },
+    {
+      "surface": "Attachment submission paint/retire lifecycle",
+      "oracle": "nextPaint before serialization; abandon on failure; onRetire settlement",
+      "candidate": "on_retire None; no nextPaint/abandon path before inline serialization",
+      "verdict": "fail",
+      "method": "exact-candidate begin/submission source vs oracle service"
+    }
+  ],
+  "pass_count": 0,
+  "fail_count": 12,
+  "note": "12 lane surfaces checked; all fail at exact candidate. Runtime GUI interaction was not available because the shared lock remained owned by other lanes; classifications rest on exact committed source and unchanged oracle contracts, with binaries hash-verified but not launched."
+}

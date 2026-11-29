@@ -1,0 +1,20 @@
+Exact command/harness record (working directory was the artifact directory unless shown otherwise):
+
+1. mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/right-sidebar-start-cards-residual
+2. cat /Users/devin/dsh-fleet60-runtime/build-manifest.json
+3. shasum -a 256 /Users/devin/dsh-fleet60-runtime/dsh /Users/devin/dsh-fleet60-runtime/dsh-gpui
+4. git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t d6e23593aa48c69ef4e823a842eaddb61d2ad200
+5. git -C /Users/devin/repos/deepseek-harness-gpui show --no-patch --format='%H%n%ci%n%s' d6e23593aa48c69ef4e823a842eaddb61d2ad200
+6. git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+7. git -C /Users/devin/repos/deepseek-harness status --short -- packages/client/ui-sidebar-right/src/client/tabs/guide packages/client/ui-sidebar-files/src/client packages/client/ui-sidebar-browser/src/client packages/client/ui-sidebar-terminal/src/client apps/web/tests/expected/shortcuts-panels/guide-close.expected.md
+8. python3 static_validate.py > static-run.log 2>&1
+   (static_validate.py internally uses only `git -C /Users/devin/repos/deepseek-harness-gpui show d6e23593aa48c69ef4e823a842eaddb61d2ad200:<path>` for candidate facts and reads the clean oracle files at oracle HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96)
+9. git -C /Users/devin/repos/deepseek-harness-gpui log --oneline 725e33f29b3c3e336fa9aade145c7de68d95701b..d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-sidebar-browser rust/crates/client/ui-sidebar-files rust/crates/client/ui-sidebar-terminal rust/crates/client/ui-sidebar-right > fleet58-to-candidate-scoped-commits.txt
+10. git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 725e33f29b3c3e336fa9aade145c7de68d95701b..d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-sidebar-browser rust/crates/client/ui-sidebar-files rust/crates/client/ui-sidebar-terminal rust/crates/client/ui-sidebar-right > fleet58-to-candidate-scoped-diffstat.txt
+11. python3 runtime_validate.py > runtime-run.log 2>&1
+    (this harness verified binary hashes, then only waited for /tmp/dsh60-runtime-lock; it never acquired the lock and never launched a candidate process; it was terminated before launch)
+12. cp /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/right-sidebar-panels-residual/screenshots/01b-guide-cards-zoom.png screenshots/crosslane-right-sidebar-panels-01b-guide-cards-zoom.png
+13. cp /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/right-sidebar-panels-residual/screenshots/01a-start-guide-right576.png screenshots/crosslane-right-sidebar-panels-01a-start-guide-right576.png
+14. rm -rf /tmp/dsh60-right-sidebar-start-cards-runtime
+
+Small Python harnesses in the artifact generated static-analysis.json, pass-fail-matrix.json, numbered excerpts, fleet58-region-comparison.json, open-browser-fleet58-to-candidate-region.diff, runtime-observations.json, crosslane-runtime-provenance.json, crosslane-runtime-actions-excerpt.jsonl, result.json, artifact-hashes.json, and structured-output.json. No product source files were edited.

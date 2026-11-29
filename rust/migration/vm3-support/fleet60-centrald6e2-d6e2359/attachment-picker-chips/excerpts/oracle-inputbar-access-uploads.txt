@@ -1,0 +1,47 @@
+packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:60-105 @ oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+    60	  // A page whose access snapshot excludes prompting, stopping, or uploading to this Session is offered
+    61	  // no Send, no Stop, or no file intake rather than a disabled control. `useAccess` is undefined only
+    62	  // without a Session, where the bar is an inert placeholder with no keyboard, stop, or file intake.
+    63	  const promptDenied = useAccess('session/prompt') === false
+    64	  const cancelDenied = useAccess('session/cancel') === false
+    65	  const uploadDenied = useAccess('fileUploads/upload') === false
+    66	  const stopAction = cancelDenied ? undefined : stop
+    67	  void useLexicon // hook seat stays bound by the inject compartment; text-ref decoration rides the shell's editor transforms
+    68	  const commandMenuOpen = useMenuLauncher(source => source === 'command')
+    69	  const [activity, setActivity] = useState(false)
+    70	  useEffect(() => { setActivity(false) }, [sessionId])
+    71	  const promptError = useSession(s => s.promptError) ?? null
+    72	  const running = useSession(s => s.running) ?? false
+    73	  const retryableFailure = useProjection('conversationContinuation') ?? undefined
+    74	  const pendingHumanInput = useProjection('inbox', inbox =>
+    75	    inbox?.['next-step'].some(message =>
+    76	      typeof message === 'object' && message !== null && 'source' in message
+    77	      && typeof message.source === 'object' && message.source !== null && 'kind' in message.source
+    78	      && message.source.kind === 'user') ?? false)
+    79	  const historyOpen = useSession(s => s.openState === 'open') ?? false
+    80	  const submissionPending = useSession(s => s.pendingSubmissions.length > 0) ?? false
+    81	  const subagent = useSession(s => s.subagent) ?? null
+    82	  const removed = useSession(s => s.removed) ?? false
+    83	  // Plan mode swaps the composer placeholder (the projection is the folded
+    84	  // host value; owner-prop placeholders — hero, session-unavailable — win).
+    85	  const planActive = useProjection('plan', plan => plan !== undefined && (plan.pending ? !plan.active : plan.active))
+    86	  // Absent (undefined: no frame yet) and cleared (null) both mean no goal.
+    87	  const hasGoal = useProjection('goal', goal => goal != null)
+    88	  // Session-maybe: the machine faces are absent together while no session is
+    89	  // current; the bar renders the same DOM inert instead of a parallel tree.
+    90	  const live = input !== undefined && keyboard !== undefined && inputActions !== undefined
+    91	  const draft = input?.draft ?? ''
+    92	  const editor = keyboard?.editor ?? null
+    93	  const attachments = useMemo(
+    94	    () => input === undefined || resolveDraftAttachments === undefined ? [] : resolveDraftAttachments(input.attachmentIds),
+    95	    [resolveDraftAttachments, input?.attachmentIds],
+    96	  )
+    97	  const empty = draft.trim() === '' && attachments.length === 0
+    98	  const uploads = useFileUploads(snapshot => snapshot)
+    99	  // Send waits for every picked file and every uploading image: uploading and
+   100	  // failed drafts both hold the gate (a failed upload is retried or removed,
+   101	  // never silently dropped). An image draft without an upload sends inline.
+   102	  const uploadsPending = attachments.some(attachment => attachment.kind === 'file'
+   103	    ? uploads[attachment.id]?.status !== 'ready'
+   104	    : uploads[attachment.id] !== undefined && uploads[attachment.id]?.status !== 'ready')
+   105	  // Transient error banner (machine notices, image-intake rejections, and

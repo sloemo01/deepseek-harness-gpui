@@ -1,0 +1,32 @@
+# Exact validation commands and generators — attachment-picker-chips
+# All git inspection used exact commit d6e23593aa48c69ef4e823a842eaddb61d2ad200 or exact fleet58 baseline 725e33f29b3c3e336fa9aade145c7de68d95701b. No product source edited; no commits/pushes/PRs.
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/attachment-picker-chips
+cat /Users/devin/dsh-fleet60-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet60-runtime/dsh /Users/devin/dsh-fleet60-runtime/dsh-gpui /tmp/dshcentralrel-target/release/dsh /tmp/dshcentralrel-target/release/dsh-gpui
+stat -f '%N %Sm %z' /Users/devin/dsh-fleet60-runtime/dsh /Users/devin/dsh-fleet60-runtime/dsh-gpui /tmp/dshcentralrel-target/release/dsh /tmp/dshcentralrel-target/release/dsh-gpui
+
+# in /Users/devin/repos/deepseek-harness-gpui:
+git diff --name-only 725e33f29b3c3e336fa9aade145c7de68d95701b d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- rust
+git diff --unified=3 725e33f29b3c3e336fa9aade145c7de68d95701b d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- rust/apps/dsh-gpui/src/main.rs
+git diff --name-only 4a8572812 d6e23593aa48c69ef4e823a842eaddb61d2ad200
+git diff --name-only 4a8572812 d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- rust
+git grep -n -E 'prompt_for_paths|pick_files|pickFiles|bind_file_picker|bindFilePicker|ReferenceInsert|browser_app' d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- rust/apps/dsh-gpui/src/main.rs
+git grep -n -E 'maxConcurrentFileUploads|fileUploadQueue|dropUpload|AbortController|activeFileUploads|pumpFileUploads' d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- rust/apps/dsh-gpui/src/main.rs
+git grep -n -E 'session/prompt|session/cancel|fileUploads/upload' d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- rust/apps/dsh-gpui/src/main.rs
+git grep -n -E 'fn intake_composer_paths|path\.is_dir\(\)|fn start_composer_attachment_upload|fn remove_composer_attachment|fn retry_composer_attachment|prompt_denied:|cancel_denied:|upload_denied:|uploads_held_text:|on_drop::<gpui::ExternalPaths>|fn pick_command_candidate|fn command_menu_overlay' d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- rust/apps/dsh-gpui/src/main.rs
+git grep -n -E 'preview_focus|track_focus\(&self\.preview_focus\)|key\.keystroke\.key == "escape"|close-attachment-preview' d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- rust/crates/client/ui-attachment/src/units/u146a/view.rs
+
+# Python generators embedded in shell wrote:
+# static-comparison.json — sha256(git show commit:path) comparison for 121 lane files
+# function-fingerprints.json — whitespace-normalized function-body fingerprints for 12 lane behavior functions
+# excerpts/*.txt — exact git-show/oracle line-numbered source excerpts
+# binary-verification.json, oracle-verification.json, runtime-lock-polls.json, defects.json, pass-fail-matrix.json, result.json
+
+# in /Users/devin/repos/deepseek-harness:
+git rev-parse HEAD
+git status --short
+shasum -a 256 packages/client/ui-conversation/src/client/apply.ts packages/client/ui-conversation/src/client/skeleton/InputBar.tsx packages/client/ui-attachment/src/client/ComposerAttachments.tsx packages/client/ui-attachment/src/AttachmentRail.tsx packages/client/ui-conversation/src/client/service.ts packages/client/ui-conversation/src/client/input/facade.ts packages/client/ui-conversation/src/client/input/editor/view-binding.ts packages/client/ui-attachment/src/client/ComposerAttachments.module.css packages/client/ui-primitives/src/ImageLightbox.tsx
+
+# lock probes (never acquired/stolen):
+if mkdir /tmp/dsh60-runtime-lock 2>/dev/null; then echo acquired; else cat /tmp/dsh60-runtime-lock/owner; fi

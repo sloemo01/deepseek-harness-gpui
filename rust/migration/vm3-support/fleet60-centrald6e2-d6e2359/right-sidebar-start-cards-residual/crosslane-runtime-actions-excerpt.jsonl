@@ -1,0 +1,7 @@
+{"action": "ui_lock_acquired", "utc": "2026-11-29T15:26:26Z", "wait_seconds": 0.0}
+{"action": "launch", "binary": "/Users/devin/dsh-fleet60-runtime/dsh-gpui", "binary_built_at": "2026-11-29T15:20:18.665153+00:00", "pid": 32157, "utc": "2026-11-29T15:26:26Z"}
+{"action": "screenshot", "attempt": 1, "bytes": 1536532, "captured_at": "2026-11-29T15:27:09Z", "file": "screenshots/01-start-guide.png", "sha256": "38c3622a3b436377460d3f7115b017310356593c9329ff285f27583691807566", "utc": "2026-11-29T15:27:09Z"}
+{"action": "screenshot_crop", "bytes": 40985, "captured_at": "2026-11-29T15:27:09Z", "crop": [864, 190, 1440, 1010], "file": "screenshots/01a-start-guide-right576.png", "sha256": "109882329b7a0cb3e6c158ff269afc9cdb1ceee0566ff44f994492c1ce1a5cc7", "utc": "2026-11-29T15:27:09Z"}
+{"action": "screenshot_crop", "bytes": 25674, "captured_at": "2026-11-29T15:27:09Z", "crop": [940, 436, 1420, 895], "file": "screenshots/01b-guide-cards-zoom.png", "sha256": "42452b6ce08524423106655ee83038bfffcc7c2b64c5bfa54d8dc0d9c5dc2239", "utc": "2026-11-29T15:27:09Z"}
+{"action": "click", "name": "browser-guide-card", "utc": "2026-11-29T15:27:13Z", "x": 1290.0, "y": 649.2}
+{"action": "ui_lock_released", "utc": "2026-11-29T15:27:38Z"}

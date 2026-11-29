@@ -1,0 +1,97 @@
+diff --git a/rust/apps/web/src/backend.rs b/rust/apps/web/src/backend.rs
+index 21e9b0558..7993ad4d2 100644
+--- a/rust/apps/web/src/backend.rs
++++ b/rust/apps/web/src/backend.rs
+@@ -6874,80 +6874,81 @@ mod tests {
+         .expect("write settings document");
+     }
+ 
+     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+     async fn concurrent_settings_writes_serialize_and_reject_the_stale_revision() {
+         let root = test_root();
+         std::fs::create_dir_all(&root).expect("create settings root");
+         let settings = SettingsBackend::open(&root).await.expect("open settings");
+-        let first = settings.update("first".into(), json!({"count": 7}), Some(0));
+-        let second = settings.update("first".into(), json!({"count": 8}), Some(0));
++        let first = settings.update("ui-theme".into(), json!({"preference": "light"}), Some(0));
++        let second = settings.update("ui-theme".into(), json!({"preference": "dark"}), Some(0));
+         let (first, second) = tokio::join!(first, second);
+         let outcomes = vec![first, second];
+         assert_eq!(
+             outcomes.iter().filter(|outcome| outcome.is_ok()).count(),
+             1,
+             "exactly one same-revision writer commits"
+         );
+         let conflict = outcomes
+             .into_iter()
+             .find_map(Result::err)
+             .expect("the loser observes a revision conflict");
+         assert_eq!(conflict.code, "settings/conflict");
+         assert_eq!(
+             conflict.message,
+-            "settings namespace \"first\" changed since it was read (expected revision 0, now 1)"
++            "settings namespace \"ui-theme\" changed since it was read (expected revision 0, now 1)"
+         );
+         assert_eq!(
+             conflict.details.get("ns").and_then(Value::as_str),
+-            Some("first")
++            Some("ui-theme")
+         );
+         assert_eq!(
+             conflict.details.get("expected").and_then(Value::as_u64),
+             Some(0)
+         );
+         assert_eq!(
+             conflict.details.get("actual").and_then(Value::as_u64),
+             Some(1)
+         );
+ 
+         // Omitting expectedRevision is the oracle's unordered last-write-wins
+         // path: the write still serializes, but no revision rejection occurs.
+         settings
+-            .update("first".into(), json!({"count": 9}), None)
++            .update("ui-theme".into(), json!({"preference": "system"}), None)
+             .await
+             .expect("unrevisioned write wins after serialization");
+         let rows = settings.state.lock().expect("settings state poisoned");
+-        let row = rows.get("first").expect("first namespace");
++        let row = rows.get("ui-theme").expect("theme namespace");
+         assert_eq!(row["revision"], json!(2));
+-        assert_eq!(row["value"]["count"], json!(9));
++        assert_eq!(row["value"]["preference"], json!("system"));
++        drop(rows);
+ 
+         // The product route exposes the same failure through SettingsController:
+         // code, message, and details are the oracle wire shape.
+         let controller = SettingsController::new(Arc::new(StaticServiceLocator {
+             settings: Some(Arc::new(settings.clone())),
+             credentials: None,
+         }));
+-        let patch = json!({"count": 10})
++        let patch = json!({"preference": "light"})
+             .as_object()
+             .expect("patch object")
+             .clone();
+         let wire = controller
+-            .update("first".into(), patch, Some(1))
++            .update("ui-theme".into(), patch, Some(1))
+             .await
+             .expect_err("controller maps the stale revision");
+         assert_eq!(wire.code, "settings/conflict");
+         assert_eq!(
+             wire.message,
+-            "settings namespace \"first\" changed since it was read (expected revision 1, now 2)"
++            "settings namespace \"ui-theme\" changed since it was read (expected revision 1, now 2)"
+         );
+         assert_eq!(
+             wire.details,
+-            serde_json::json!({"ns":"first","expected":1,"actual":2})
++            serde_json::json!({"ns":"ui-theme","expected":1,"actual":2})
+         );
+         let _ = std::fs::remove_dir_all(root);
+     }
+ 
+     async fn await_settings_event(
+         events: &mut dsh_api_gateway::units::u001::host_events::RemoteEventClientStream,
+         ns: &str,
+     ) -> Value {

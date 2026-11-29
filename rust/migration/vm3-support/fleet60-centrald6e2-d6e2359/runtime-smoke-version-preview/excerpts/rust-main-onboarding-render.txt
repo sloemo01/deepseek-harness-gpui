@@ -1,0 +1,18 @@
+21208:                 &self.settings_panel_focus,
+21209:                 cx.global::<Catalog>().locale(),
+21210:                 &self.settings_dispatch,
+21211:                 cx,
+21212:             ));
+21213:         }
+21214:         if let Some(mount) = &self.onboarding_mount {
+21215:             match mount {
+21216:                 SettingsOnboardingMount::Welcome { entity, .. } => {
+21217:                     root = root.child(entity.clone());
+21218:                 }
+21219:                 SettingsOnboardingMount::DeepSeek { entity, .. } => {
+21220:                     root = root.child(entity.clone());
+21221:                 }
+21222:             }
+21223:         }
+21224:         root = root.child(
+21225:             self.account_ui

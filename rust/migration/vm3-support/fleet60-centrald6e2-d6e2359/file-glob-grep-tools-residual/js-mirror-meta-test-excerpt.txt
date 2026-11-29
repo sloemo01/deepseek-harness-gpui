@@ -1,0 +1,58 @@
+--- rust/crates/core/tools/src/units/u022a/js_mirror.rs:600-632 @ d6e23593aa48c69ef4e823a842eaddb61d2ad200
+  600	        let token = crate::units::u022b::contracts::create_execution_token();
+  601	        let exec = crate::units::u022b::ToolRunContext::from_input(&input, token);
+  602	        let value = (definition.execute)(json!({ "text": "hello-interop" }), exec)
+  603	            .await
+  604	            .expect("execution succeeds");
+  605	        assert_eq!(value["echo"], json!("hello-interop"));
+  606	        assert_eq!(value["callId"], json!("test-call"));
+  607	
+  608	        // Rendering dispatches into the worker as well.
+  609	        let content = (definition.output.render)(&json!({ "text": "x" }), &json!({ "echo": "rv" }))
+  610	            .expect("render succeeds");
+  611	        let text = match &content[0] {
+  612	            dsh_llm_llm::units::u085b::ContentBlock::Text { text, .. } => text.clone(),
+  613	            _ => panic!("expected text content"),
+  614	        };
+  615	        assert_eq!(text, "rendered:rv");
+  616	        let meta = (definition.output.presentation_meta.as_ref().expect("metadata projection"))(
+  617	            &json!({ "text": "hello-interop" }),
+  618	            &value,
+  619	        )
+  620	        .expect("metadata projects");
+  621	        assert_eq!(meta, json!({ "input": "hello-interop", "output": "hello-interop" }));
+  622	
+  623	        for (input_text, code, message) in [
+  624	            ("reject", "SANDBOX_ESCALATION_REJECTED", "Sandbox escalation declined."),
+  625	            ("boom", "JS_TOOL_INVOCATION_FAILED", "JS bridge transport error: tool invocation failed: oracle failure"),
+  626	        ] {
+  627	            let args = json!({ "text": input_text });
+  628	            let input = crate::units::u022b::ToolExecutionInput::root(
+  629	                "test-failure",
+  630	                "oracle_echo",
+  631	                args.clone(),
+  632	                crate::units::u022b::ToolSignal::new(),
+--- rust/crates/core/tools/src/units/u022a/js_mirror.rs:1128-1150 @ d6e23593aa48c69ef4e823a842eaddb61d2ad200
+ 1128	                "file_path": { "type": "string", "description": "Path to write." },
+ 1129	                "content": { "type": "string", "description": "Full UTF-8 text content to write." }
+ 1130	            },
+ 1131	            "required": ["file_path", "content"]
+ 1132	        });
+ 1133	        let capture = JsToolCapture {
+ 1134	            callback_id: "tool-cb-1".into(),
+ 1135	            routing_key: None,
+ 1136	            name: "write".into(),
+ 1137	            description: "Create or fully replace a UTF-8 text file.".into(),
+ 1138	            parameters: compiled.as_object().expect("object schema").clone(),
+ 1139	            output_schema: json!({ "type": "object", "additionalProperties": true }),
+ 1140	            timeout_ms: None,
+ 1141	            defer_loading: None,
+ 1142	            has_render: true,
+ 1143	            has_presentation_meta: false,
+ 1144	        };
+ 1145	        let registry = ToolRegistry::new();
+ 1146	        let mirror = ToolRegistryMirror::new(registry.clone());
+ 1147	        let bridge: Arc<dyn JsBridge> = Arc::new(dsh_cordis::js_bridge::DisabledJsBridge::new());
+ 1148	
+ 1149	        let _dispose = mirror
+ 1150	            .mirror_tool(&capture, bridge)

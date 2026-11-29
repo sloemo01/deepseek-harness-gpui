@@ -1,0 +1,8 @@
+2026-11-29T15:25:05Z waiter started pid=27656
+2026-11-29T15:33:25Z initial 1s waiter stopped before acquisition to match non-stealing fleet58 polling cadence
+2026-11-29T15:33:33Z waiter started pid=50168
+2026-11-29T15:36:16Z bash waiter stopped before acquisition; replaced with same-process Python mkdir waiter due external-sleep cadence
+2026-11-29T15:37:02Z python waiter started pid=48474
+2026-11-29T15:37:17Z lock acquired pid=48474 wait_seconds_approx=7.496
+2026-11-29T15:39:17Z cleanup begin rc=0
+2026-11-29T15:39:21Z cleanup end

@@ -1,0 +1,219 @@
+{
+  "cases": {
+    "install_enabled_false": {
+      "result": {
+        "changed": true,
+        "application": "restart-required",
+        "restartReason": "no-hmr",
+        "stage": "enable",
+        "target": "@fleet60-validation/empty-bundle",
+        "enabled": false,
+        "packageResult": {
+          "exitCode": 0,
+          "output": "Already up to date\n\ndependencies:\n+ @fleet60-validation/empty-bundle link:../../../../tmp/dsh60-plugin-runtime-i8y4mi89/fixture-bundle\n\nUpdate available! 12.8.1 → 12.23.0.\nChangelog: https://pnpm.io/v/12.23.0\nTo update, run: curl -fsSL https://get.pnpm.io/install.sh | sh -\nDone in 139ms using pnpm v12.8.1\n",
+          "truncated": false,
+          "logPath": "/tmp/dsh60-plugin-runtime-i8y4mi89/project/.plugin-manager/logs/operation-9fff70a12fe141eb9b8dc8949b107c94/pnpm.log"
+        },
+        "bundle": "@fleet60-validation/empty-bundle",
+        "version": "0.0.1",
+        "registries": [
+          null
+        ]
+      },
+      "oracle_expectation": "options.enabled=false must leave the new bundle unselected because service-run pnpm uses activateNewBundles:false",
+      "bundle_selected_in_package_json": true,
+      "selected_bundles": [
+        "@deepseek-ai/dsh-base",
+        "@deepseek-ai/dsh-web-app",
+        "@fleet60-validation/empty-bundle"
+      ]
+    },
+    "bundle_after_install": {
+      "name": "@fleet60-validation/empty-bundle",
+      "official": false,
+      "availability": "profile",
+      "version": "0.0.1",
+      "meta": {
+        "title": "@fleet60-validation/empty-bundle",
+        "description": "fleet60 zero-row plugin activation persistence fixture"
+      },
+      "description": "fleet60 zero-row plugin activation persistence fixture",
+      "enabled": true,
+      "installed": true,
+      "source": "link:/tmp/dsh60-plugin-runtime-i8y4mi89/fixture-bundle",
+      "optional": false,
+      "removable": true,
+      "update": "registry",
+      "rows": [],
+      "overrides": []
+    },
+    "disable_fixture_bundle": {
+      "result": {
+        "changed": true,
+        "application": "failed",
+        "stage": "enable",
+        "target": "@fleet60-validation/empty-bundle",
+        "enabled": false,
+        "error": {
+          "code": "operation-error",
+          "diagnostic": "dsh: cannot resolve profile bundle \"@deepseek-ai/dsh-base\" from the dsh installation or /tmp/dsh60-plugin-runtime-i8y4mi89/project; run 'dsh plugin --profile project install' if its dependency is not installed"
+        }
+      },
+      "bundle_selected_in_package_json": false,
+      "selected_bundles": [
+        "@deepseek-ai/dsh-base",
+        "@deepseek-ai/dsh-web-app"
+      ]
+    },
+    "initial_tool_plugin_manager_row": null,
+    "enable_tool_row": {
+      "target_row": null,
+      "result": null,
+      "patch_mentions_enabled_override": false
+    },
+    "host_a_shutdown_returncode": 0,
+    "relaunch_persistence": {
+      "fixture_bundle_row": {
+        "name": "@fleet60-validation/empty-bundle",
+        "official": false,
+        "availability": "profile",
+        "version": "0.0.1",
+        "meta": {
+          "title": "@fleet60-validation/empty-bundle",
+          "description": "fleet60 zero-row plugin activation persistence fixture"
+        },
+        "description": "fleet60 zero-row plugin activation persistence fixture",
+        "enabled": false,
+        "installed": true,
+        "source": "link:/tmp/dsh60-plugin-runtime-i8y4mi89/fixture-bundle",
+        "optional": false,
+        "removable": true,
+        "update": "registry",
+        "rows": [],
+        "overrides": []
+      },
+      "fixture_selected_in_package_json": false,
+      "fixture_enabled_after_relaunch": false,
+      "tool_plugin_manager_row": null,
+      "tool_plugin_manager_enabled_after_relaunch": null,
+      "selected_bundles": [
+        "@deepseek-ai/dsh-base",
+        "@deepseek-ai/dsh-web-app"
+      ]
+    },
+    "management_bundle_protection": {
+      "oracle_expectation": "setBundleEnabled(@deepseek-ai/dsh-base,false) must fail management-required before persistence because the bundle contains plugin-manager/hmr",
+      "result": {
+        "changed": true,
+        "application": "failed",
+        "stage": "enable",
+        "target": "@deepseek-ai/dsh-base",
+        "enabled": false,
+        "error": {
+          "code": "operation-error",
+          "diagnostic": "dsh: cannot resolve profile bundle \"@deepseek-ai/dsh-web-app\" from the dsh installation or /tmp/dsh60-plugin-runtime-i8y4mi89/project; run 'dsh plugin --profile project install' if its dependency is not installed"
+        }
+      },
+      "package_json_changed": true,
+      "base_still_selected": false,
+      "selected_bundles": [
+        "@deepseek-ai/dsh-web-app"
+      ]
+    },
+    "host_b_shutdown_returncode": 0
+  },
+  "files": {
+    "initial_package_json": {
+      "name": "dsh-profile-desktop",
+      "private": true,
+      "dependencies": {},
+      "dsh": {
+        "profile": {
+          "bundles": [
+            "@deepseek-ai/dsh-base",
+            "@deepseek-ai/dsh-web-app"
+          ]
+        }
+      }
+    },
+    "initial_cordis_patch": "# validation patch layer\n[]\n",
+    "after_install_package_json": {
+      "name": "dsh-profile-desktop",
+      "private": true,
+      "dependencies": {
+        "@fleet60-validation/empty-bundle": "link:/tmp/dsh60-plugin-runtime-i8y4mi89/fixture-bundle"
+      },
+      "dsh": {
+        "profile": {
+          "bundles": [
+            "@deepseek-ai/dsh-base",
+            "@deepseek-ai/dsh-web-app",
+            "@fleet60-validation/empty-bundle"
+          ]
+        }
+      }
+    },
+    "after_disable_package_json": {
+      "name": "dsh-profile-desktop",
+      "private": true,
+      "dependencies": {
+        "@fleet60-validation/empty-bundle": "link:/tmp/dsh60-plugin-runtime-i8y4mi89/fixture-bundle"
+      },
+      "dsh": {
+        "profile": {
+          "bundles": [
+            "@deepseek-ai/dsh-base",
+            "@deepseek-ai/dsh-web-app"
+          ]
+        }
+      }
+    },
+    "after_enable_tool_cordis_patch": "# validation patch layer\n[]\n",
+    "relaunch_package_json": {
+      "name": "dsh-profile-desktop",
+      "private": true,
+      "dependencies": {
+        "@fleet60-validation/empty-bundle": "link:/tmp/dsh60-plugin-runtime-i8y4mi89/fixture-bundle"
+      },
+      "dsh": {
+        "profile": {
+          "bundles": [
+            "@deepseek-ai/dsh-base",
+            "@deepseek-ai/dsh-web-app"
+          ]
+        }
+      }
+    },
+    "relaunch_cordis_patch": "# validation patch layer\n[]\n",
+    "after_management_package_json": {
+      "name": "dsh-profile-desktop",
+      "private": true,
+      "dependencies": {
+        "@fleet60-validation/empty-bundle": "link:/tmp/dsh60-plugin-runtime-i8y4mi89/fixture-bundle"
+      },
+      "dsh": {
+        "profile": {
+          "bundles": [
+            "@deepseek-ai/dsh-web-app"
+          ]
+        }
+      }
+    }
+  },
+  "verdicts": {
+    "install_enabled_false_left_unselected": false,
+    "disable_bundle_write_persisted_after_relaunch": true,
+    "row_enable_write_persisted_after_relaunch": false,
+    "management_bundle_write_refused": false
+  },
+  "runtime_overall": "fail",
+  "launch_times": {
+    "host_a": "2026-11-29T15:28:30.025690Z",
+    "host_b": "2026-11-29T15:28:48.152700Z"
+  },
+  "ready_times": {
+    "host_a": "2026-11-29T15:28:47.745709Z",
+    "host_b": "2026-11-29T15:28:49.841163Z"
+  },
+  "finished_at": "2026-11-29T15:28:49.972361Z"
+}

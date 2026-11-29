@@ -1,0 +1,104 @@
+  4644	    header_menu: Option<NativeHeaderMenu>,
+  4645	    project_menu: Option<(String, gpui::Point<gpui::Pixels>)>,
+  4646	    session_panel_state: SessionPanelState,
+  4647	    trajectory_table: Entity<TrajectoryTable>,
+  4648	    pending_trajectory_inspect_call_id: Option<String>,
+  4649	    session_open_target: Entity<OpenTargetButton>,
+  4650	    usage_open_turns: BTreeSet<u32>,
+  4651	    copied_turn: Option<(u32, u64)>,
+  4652	    copied_question_replies: HashMap<String, Task<()>>,
+  4653	    backend_revision: u64,
+  4654	    transcript_list: ListState,
+  4655	    transcript_scrolled_up: bool,
+  4656	    transcript_limits: ResidencyLimits,
+  4657	    compaction_interactions: RefCell<BTreeMap<u64, CompactionInteractionState>>,
+  4658	    compaction_cancellations: RefCell<BTreeMap<(u64, u64), CompactionCancellation>>,
+  4659	    system_prompt_open_rows: RefCell<BTreeSet<String>>,
+  4660	    process_open_rows: RefCell<VecDeque<String>>,
+  4661	    skill_rows: BTreeMap<String, Entity<SkillRow>>,
+  4662	    sidebar_scroll: ScrollHandle,
+  4663	    _central_effects: CentralWorkflowEffects,
+  4664	    central_engine: CentralConversationEngine,
+  4665	    workflow_panels: HashMap<String, Entity<WorkflowRunPanel>>,
+  4666	    session_id: SessionId,
+  4667	    pending_navigations: Rc<RefCell<Vec<SubagentAddress>>>,
+  4668	    session_panel_subagents: Option<(String, Entity<SubagentsSectionView>)>,
+  4669	    files_open: bool,
+  4670	    files_navigator: Entity<FilesNavigatorView>,
+  4671	    document_preview: Entity<DocumentPreview>,
+  4672	    open_target: Entity<OpenTargetButton>,
+  4673	    session_open_path_cell: Rc<RefCell<Option<String>>>,
+  4674	    open_toast: Entity<OpenInAppToast>,
+  4675	    open_toast_source: Rc<OpenInAppToastSource>,
+  4676	    workspace: Option<Arc<WorkspaceBackend>>,
+  4677	    workspace_watch: Option<WorkspaceFileWatch>,
+  4678	    workspace_watch_generation: u64,
+  4679	    manual_workspace: Result<Arc<WorkspaceBackend>, String>,
+  4680	    file_workspace_key: Option<String>,
+  4681	    file_workspace_generation: u64,
+  4682	    workspace_error: Option<String>,
+  4683	    workspace_truncated: bool,
+  4684	    workspace_status: Option<String>,
+  4685	    base_entries: Vec<WorkspaceEntry>,
+  4686	    files_query: String,
+  4687	    files_search_excluded_paths: Vec<String>,
+  4688	    files_search_include_hidden: bool,
+  4689	    files_search_respect_gitignore: bool,
+  4690	    loaded_dirs: BTreeSet<String>,
+  4691	    scan_generation: u64,
+
+ 22256	            mismatches.join("; ")
+ 22257	        );
+ 22258	    }
+ 22259	
+ 22260	    #[gpui::test]
+ 22261	    async fn question_reply_copy_feedback_expires_per_reply(cx: &mut gpui::TestAppContext) {
+ 22262	        let tokio_runtime = tokio::runtime::Runtime::new().expect("tokio runtime");
+ 22263	        cx.update(|cx| dsh_ui_prelude::init(cx, Appearance::Light, Locale::En));
+ 22264	        let executor = cx.executor();
+ 22265	        let runtime = cx.update(|cx| cx.new(|_| ChatRuntime::default()));
+ 22266	        let host_bridge = HostBridge {
+ 22267	            backend: None,
+ 22268	            backend_error: None,
+ 22269	            runtime: tokio_runtime.handle().clone(),
+ 22270	            http: reqwest::Client::new(),
+ 22271	        };
+ 22272	        let (view, cx) = cx.add_window_view(|window, cx| {
+ 22273	            HarnessShell::new(window, cx, runtime, host_bridge)
+ 22274	        });
+ 22275	        view.update(cx, |shell, cx| {
+ 22276	            shell.copy_question_reply("ask-1", "First answer", cx);
+ 22277	            assert!(shell.copied_question_replies.contains_key("ask-1"));
+ 22278	            assert_eq!(
+ 22279	                cx.read_from_clipboard().and_then(|item| item.text()).as_deref(),
+ 22280	                Some("First answer")
+ 22281	            );
+ 22282	        });
+ 22283	        cx.run_until_parked();
+ 22284	        executor.advance_clock(Duration::from_millis(500));
+ 22285	        view.update(cx, |shell, cx| {
+ 22286	            shell.copy_question_reply("ask-1", "Ignored repeat", cx);
+ 22287	            assert_eq!(
+ 22288	                cx.read_from_clipboard().and_then(|item| item.text()).as_deref(),
+ 22289	                Some("First answer")
+ 22290	            );
+ 22291	            shell.copy_question_reply("ask-2", "Second answer", cx);
+ 22292	            assert_eq!(shell.copied_question_replies.len(), 2);
+ 22293	        });
+ 22294	        cx.run_until_parked();
+ 22295	        executor.advance_clock(Duration::from_millis(500));
+ 22296	        cx.run_until_parked();
+ 22297	        view.update(cx, |shell, _| {
+ 22298	            assert!(!shell.copied_question_replies.contains_key("ask-1"));
+ 22299	            assert!(shell.copied_question_replies.contains_key("ask-2"));
+ 22300	        });
+ 22301	        executor.advance_clock(Duration::from_millis(500));
+ 22302	        cx.run_until_parked();
+ 22303	        view.update(cx, |shell, _| assert!(shell.copied_question_replies.is_empty()));
+ 22304	    }
+ 22305	
+ 22306	    fn addressed_subagent(mode: api::SubagentMode) -> api::SubagentAddress {
+ 22307	        api::SubagentAddress {
+ 22308	            parent_session_id: api::SessionId::new("parent"),
+ 22309	            child_session_id: api::SessionId::new("child"),
+ 22310	            mode,

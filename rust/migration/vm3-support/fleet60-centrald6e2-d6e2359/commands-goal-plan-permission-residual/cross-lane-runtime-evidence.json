@@ -1,0 +1,56 @@
+{
+  "source_lane": "plugin-invoke-registry-residual",
+  "source_artifacts": [
+    "runtime-summary.json",
+    "commands-execute-response.json",
+    "runtime-evidence.jsonl"
+  ],
+  "binary_sha256": "39d7ac0d09629d5f2720aa41f64630f1223db53579f93c904d6fe260a940b35a",
+  "manifest_candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "launch_at": "2026-11-29T15:22:11.635131Z",
+  "ready_at": "2026-11-29T15:22:25.596036Z",
+  "finished_at": "2026-11-29T15:22:25.878810Z",
+  "execute_goal_started_at": "2026-11-29T15:22:25.605663Z",
+  "execute_goal_finished_at": "2026-11-29T15:22:25.607846Z",
+  "execute_goal_http_status": 200,
+  "execute_goal_body": {
+    "type": "server-response",
+    "rpcId": "plugin-invoke-execute-1",
+    "result": {
+      "ok": true,
+      "value": {
+        "commandId": "cmd-7a2b5424-1",
+        "result": {
+          "kind": "error",
+          "text": "The goal command is not valid for the current state. Run /goal to view available commands."
+        }
+      }
+    }
+  },
+  "commands_list_after_execute_names": [
+    "compact",
+    "export",
+    "feedback",
+    "goal",
+    "permission",
+    "plan"
+  ],
+  "note": "Exact-candidate cross-lane corroboration only; direct lane probe remains primary.",
+  "feedback_corroboration": {
+    "source_lane": "commands-compact-export-feedback-residual",
+    "binary_sha256": "39d7ac0d09629d5f2720aa41f64630f1223db53579f93c904d6fe260a940b35a",
+    "launch_at": "2026-11-29T15:28:53.474782Z",
+    "ready_at": "2026-11-29T15:29:13.860841Z",
+    "execute_feedback_started_at": "2026-11-29T15:29:13.873675Z",
+    "execute_feedback_finished_at": "2026-11-29T15:29:13.874570Z",
+    "wire_result": {
+      "ok": false,
+      "error": {
+        "code": "commands/execute-failed",
+        "message": "JS bridge transport error: command invocation failed: session.append is not a function",
+        "details": {}
+      }
+    },
+    "relevance": "independently confirms shallow legacy command object lacks session.append and thrown handler failures surface as commands/execute-failed"
+  }
+}

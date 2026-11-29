@@ -1,0 +1,9 @@
+{
+  "lane": "sync-terminal-settings-residual",
+  "status": "fail",
+  "summary": "11 residual synchronization defects reconfirmed at exact d6e23593 by candidate/oracle static evidence: session reconnect/rebaseline/journal repair, generic approval waterfall ownership, terminal stale-client cleanup/control broadcast, model/settings invalidation generations, reasoningEffort null wire shape, and timed user-question attachWait remain defective. One terminal close-ordering overlap remains fixed. Post-fleet58 changes were mechanically reviewed and do not repair these seams. Fresh binaries matched the manifest, but runtime launch was blocked because the shared fleet60 runtime lock stayed with other lanes; no lock was stolen.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/sync-terminal-settings-residual",
+  "defect_count": 11,
+  "central_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "binary_built_at": "2026-11-29T15:20:18.665153+00:00"
+}

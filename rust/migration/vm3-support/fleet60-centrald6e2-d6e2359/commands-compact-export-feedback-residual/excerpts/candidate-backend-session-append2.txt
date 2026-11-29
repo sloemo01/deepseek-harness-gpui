@@ -1,0 +1,71 @@
+6725:         let (_header, events) = backend.read_session(&session_id).await.expect("read log");
+6726:         assert_eq!(events.len(), base_len + 2);
+6727:         let title_events = &events[base_len..];
+6728:         assert_eq!(title_events[0].kind, "session/title");
+6729:         assert_eq!(title_events[1].kind, "session/title");
+6730:         for (index, item) in title_events.iter().enumerate() {
+6731:             assert_eq!(item.seq.get() as usize, base_len + index);
+6732:         }
+6733:         let seq_to_title = title_events
+6734:             .iter()
+6735:             .map(|item| {
+6736:                 (
+6737:                     item.seq.get() as i64,
+6738:                     item.data["title"].as_str().expect("event title").to_owned(),
+6739:                 )
+6740:             })
+6741:             .collect::<HashMap<_, _>>();
+6742:         assert_eq!(
+6743:             seq_to_title.get(&first["seq"].as_i64().expect("first seq")),
+6744:             Some(&"first writer".to_owned())
+6745:         );
+6746:         assert_eq!(
+6747:             seq_to_title.get(&second["seq"].as_i64().expect("second seq")),
+6748:             Some(&"second writer".to_owned())
+6749:         );
+6750: 
+6751:         // The live observer is the single publication path and broadcasts the
+6752:         // authoritative committed seqs, never the caller's provisional values.
+6753:         let mut broadcast_seqs = Vec::new();
+6754:         for _ in 0..2 {
+6755:             let (id, item) = broadcasts.recv().await.expect("title broadcast");
+6756:             assert_eq!(id, session_id);
+6757:             assert_eq!(item.event_type, "session/title");
+6758:             broadcast_seqs.push(item.seq);
+6759:         }
+6760:         broadcast_seqs.sort_unstable();
+6761:         assert_eq!(broadcast_seqs, vec![base_len as i64, base_len as i64 + 1]);
+6762:         let _ = std::fs::remove_dir_all(root);
+6763:     }
+6764: 
+6765:     #[tokio::test]
+6766:     async fn message_feedback_mutations_append_to_the_session_log() {
+6767:         let (backend, id, root) = backend_with_session().await;
+6768:         let session = backend.runtime.materialized_session(&CoreSessionId::from(id.as_str())).unwrap();
+6769:         session.append(SessionEventInput {
+6770:             kind: "assistant/message".into(),
+6771:             data: json!({
+6772:                 "turn": 1, "step": 1, "stream": [],
+6773:                 "message": {"id":"target","role":"assistant","content":[{"type":"text","text":"result"}],
+6774:                     "source":{"kind":"model","provider":"fixture","model":"fixture"}}
+6775:             }),
+6776:             surface_op: Some(json!("append")), source_event_seqs: None, ignorable: None, time: None,
+6777:         }).unwrap();
+6778:         let dispatcher = compose_dispatcher_with_backend(backend);
+6779:         let request = json!({
+6780:             "request": {"sessionId": id, "messageId": "target", "rating": "positive",
+6781:                 "category": "task-result", "note": "useful", "ifVersion": null}
+6782:         });
+6783:         let put = invoke(&dispatcher, "messageFeedback", "put", request.clone()).await.unwrap();
+6784:         assert_eq!(put["ok"], true);
+6785:         assert_eq!(put["value"]["note"], "useful");
+6786:         assert_eq!(session.events().last().unwrap().kind, "feedback/message-put");
+6787:         let conflict = invoke(&dispatcher, "messageFeedback", "put", request).await.unwrap();
+6788:         assert_eq!(conflict["error"]["code"], "version-conflict");
+6789:         let deleted = invoke(&dispatcher, "messageFeedback", "delete", json!({
+6790:             "request": {"sessionId": id, "messageId": "target", "ifVersion": put["value"]["version"]}
+6791:         })).await.unwrap();
+6792:         assert_eq!(deleted["value"]["absent"], true);
+6793:         assert_eq!(session.events().last().unwrap().kind, "feedback/message-delete");
+6794:         drop(dispatcher);
+6795:         let _ = std::fs::remove_dir_all(root);

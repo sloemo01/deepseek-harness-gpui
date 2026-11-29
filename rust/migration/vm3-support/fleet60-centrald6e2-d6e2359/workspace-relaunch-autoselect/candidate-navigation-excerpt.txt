@@ -1,0 +1,147 @@
+     1	//! Workspace archive, directory, selection-restoration, and navigation policy.
+     2	//!
+     3	//! Controller references and RPC calls stay behind narrow traits. This module
+     4	//! owns the externally visible ordering, supersession, reusable-blank, archive,
+     5	//! pin-order, draft-routing, and startup-restoration decisions from
+     6	//! `client/navigation.ts` without depending on a JavaScript service container.
+     7	
+     8	use std::collections::HashMap;
+     9	
+    10	use async_trait::async_trait;
+    11	use serde::{Deserialize, Serialize};
+    12	
+    13	use crate::workspace::model::{
+    14	    SessionId, SessionListState, WorkspaceId, WorkspaceSnapshot, WorkspaceView,
+    15	};
+    16	use crate::workspace::recent_views::RecentSessionViews;
+    17	use crate::workspace::stores::{SessionOrderSource, pin_order_accounts, pin_order_source};
+    18	
+    19	#[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
+    20	#[serde(crate = "serde", default, rename_all = "camelCase")]
+    21	pub struct MainSelection {
+    22	    pub session_id: Option<SessionId>,
+    23	    /// Durable direct-parent subagent address. Kept as its wire string because
+    24	    /// selection restoration must never interpret it.
+    25	    pub subagent_address: Option<String>,
+    26	}
+    27	
+    28	#[derive(Clone, Debug, Default, PartialEq)]
+    29	pub struct StartSessionOptions {
+    30	    pub agent_preset: Option<String>,
+    31	    pub prompt: Option<String>,
+    32	    pub clear_previous_draft: Option<bool>,
+    33	    /// `keep`, `replace`, or host-defined extension values. Draft ownership is
+    34	    /// in conversation UI; navigation passes it through uninterpreted.
+    35	    pub when_draft_exists: Option<String>,
+    36	}
+    37	
+    38	#[derive(Clone, Debug, PartialEq)]
+    39	pub enum SessionTarget {
+    40	    Session(SessionId),
+    41	    Subagent(String),
+    42	}
+    43	
+    44	#[derive(Clone, Debug, PartialEq)]
+    45	pub struct SessionReference {
+    46	    pub session_id: SessionId,
+    47	    pub subagent_address: Option<String>,
+    48	}
+    49	
+    50	#[derive(Clone, Debug, PartialEq)]
+    51	pub struct CreateSessionRequest {
+    52	    pub workspace_id: WorkspaceId,
+    53	    pub session_id: Option<SessionId>,
+    54	    pub agent_preset: Option<String>,
+    55	}
+    56	
+    57	#[derive(Clone, Debug, PartialEq)]
+    58	pub struct RemoteFailure {
+    59	    pub code: String,
+    60	    pub message: String,
+    61	    pub details: serde_json::Value,
+    62	}
+    63	
+    64	#[derive(Debug)]
+    65	pub enum WorkspaceNavigationError {
+    66	    UnknownWorkspace(WorkspaceId),
+    67	    SessionCreate(RemoteFailure),
+    68	    DirectoryBrowse(RemoteFailure),
+    69	    Operation(String),
+    70	}
+    71	impl std::fmt::Display for WorkspaceNavigationError {
+    72	    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    73	        match self {
+    74	            Self::UnknownWorkspace(id) => {
+    75	                write!(f, "uiWorkspace.connectWorkspace: unknown workspace {id}")
+    76	            }
+    77	            Self::SessionCreate(failure) => write!(
+    78	                f,
+    79	                "session create refused: {}: {}",
+    80	                failure.code, failure.message
+    81	            ),
+    82	            Self::DirectoryBrowse(failure) => write!(
+    83	                f,
+    84	                "directory browse failed: {}: {}",
+    85	                failure.code, failure.message
+    86	            ),
+    87	            Self::Operation(message) => f.write_str(message),
+    88	        }
+    89	    }
+    90	}
+
+   320	                self.create_named(request).await
+   321	            }
+   322	            Err(error) => Err(error),
+   323	        }
+   324	    }
+   325	
+   326	    /// Selection restoration decision for one ready pair of snapshots.
+   327	    pub fn restoration_plan(
+   328	        &self,
+   329	        workspaces: &WorkspaceSnapshot,
+   330	        sessions: &SessionListState,
+   331	    ) -> RestorationPlan {
+   332	        if let Some(address) = &self.selection.subagent_address {
+   333	            return RestorationPlan::RestoreSubagent(address.clone());
+   334	        }
+   335	        let summary = self
+   336	            .selection
+   337	            .session_id
+   338	            .as_ref()
+   339	            .and_then(|id| sessions.by_id.get(id));
+   340	        let workspace = summary.and_then(|summary| {
+   341	            workspaces
+   342	                .items
+   343	                .iter()
+   344	                .find(|item| item.session_ids.contains(&summary.id))
+   345	        });
+   346	        if let Some(summary) = summary {
+   347	            if !summary.blank || workspace.is_none() {
+   348	                return RestorationPlan::RestoreSession(summary.id.clone());
+   349	            }
+   350	        }
+   351	        let blank = match (summary, workspace) {
+   352	            (Some(summary), Some(workspace))
+   353	                if summary.cwd.as_deref() == Some(workspace.path.as_str())
+   354	                    && !workspaces.archived_session_ids.contains(&summary.id) =>
+   355	            {
+   356	                Some((workspace.workspace_id.clone(), summary.id.clone()))
+   357	            }
+   358	            _ => None,
+   359	        };
+   360	        let target_workspace = workspace
+   361	            .map(|w| w.workspace_id.clone())
+   362	            .or_else(|| recent_workspace(&workspaces.items, sessions));
+   363	        let initialize_default =
+   364	            target_workspace.is_none() && workspaces.items.is_empty() && sessions.ids.is_empty();
+   365	        RestorationPlan::ConnectWorkspace {
+   366	            blank,
+   367	            target_workspace,
+   368	            initialize_default,
+   369	        }
+   370	    }
+   371	
+   372	    pub fn archived_current_cleared(&mut self, workspaces: &WorkspaceSnapshot) -> bool {
+   373	        let Some(current) = self.main_reference.as_ref().map(|r| r.session_id.clone()) else {
+   374	            return false;
+   375	        };

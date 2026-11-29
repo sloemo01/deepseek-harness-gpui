@@ -1,0 +1,13 @@
+Exact candidate source references (git show d6e23593aa48c69ef4e823a842eaddb61d2ad200:<path>):
+- rust/crates/client/ui-settings-models/src/units/u155c/welcome_view.rs:95-101 — WelcomeNotice.is_visible exposes background-inert hook contract.
+- rust/crates/client/ui-settings-models/src/units/u155c/welcome_view.rs:111-119 — visibility sync captures/restores focus.
+- rust/crates/client/ui-settings-models/src/units/u155c/welcome_view.rs:150-190 — key handling: Tab focuses button and scrolls bottom; Enter/Space activate only focused button; Escape preventDefault; all keys stop propagation.
+- rust/crates/client/ui-settings-models/src/units/u155c/welcome_view.rs:241-294 — 600px card, max_h_full, internal overflow_y_scroll, paragraphs, action row.
+- rust/crates/client/ui-settings-models/src/units/u155c/welcome_view.rs:295-325 — mask, reduced-motion conditional, overlay occlusion/centering.
+- rust/apps/dsh-gpui/src/main.rs:8695-8727 — shell mounts WelcomeOverlay and hardcodes reduce_motion:false at line 8712.
+- rust/apps/dsh-gpui/src/main.rs:8854-8920 — settings onboarding coordination/mounting.
+- rust/apps/dsh-gpui/src/main.rs:9402-9407 — shortcut_modal only account overlay/settings, no welcome notice.
+- rust/apps/dsh-gpui/src/main.rs:21214-21220 — render mount projection.
+- rust/apps/dsh/src/config.rs:272 — -V/--version launcher boundary.
+- rust/apps/dsh/src/main.rs:49-51 — prints dsh_runtime_version().
+- rust/crates/boot/app-boot/src/units/u093a/compatibility.rs:182-189 — DSH_RUNTIME_VERSION override/default 0.2.3-alpha.2.

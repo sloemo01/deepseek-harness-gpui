@@ -1,0 +1,560 @@
+{
+ "candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+ "central_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+ "defect_count": 14,
+ "defects": [
+  {
+   "candidate": "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:454-515,1875-1878",
+   "classification": "residual-unchanged-at-d6e23593",
+   "evidence": [
+    "static/rust-transcript-nested.txt",
+    "static/rust-transcript-native-tool.txt",
+    "static/oracle-tool-call-tree.txt",
+    "static/static-checks.json",
+    "static/fleet58-to-candidate-lane-hash-comparison.json"
+   ],
+   "finding": "Nested subcalls are still recursively emitted as sibling flat rows and indented only by depth*16px padding; the oracle nested bordered subCalls container remains absent. transcript.rs changed only for QuestionReply copy interaction since fleet55, not this shape.",
+   "fleet45_overlap": "residual",
+   "id": "TOOLROWS-002",
+   "mechanical_evidence": {
+    "nested_children_flattened_recursive": true,
+    "nested_geometry_only_padding": true
+   },
+   "oracle": "packages/client/ui-tool/src/client/tool/ToolCallTree.tsx:84-100; ToolCallTree.module.css:5-11; packages/client/ui-chat/src/client/conversation-nodes/tool.ts:121-163,202-263",
+   "reproduction": "Open a session containing a run_code/PTC parent with nested dispatch calls. Oracle renders child ToolCallBranch rows inside a margined/padded left-bordered subCalls container; candidate emits parent and children as sibling rows and only increases left padding.",
+   "revalidation": "residual-unchanged: exact d6e23593 source independently regenerated the same failing mechanical predicates. Post-fleet58 lane-file changes are confined to main.rs browser-workspace storage scoping, terminal session sync, appearance/login-shell tests; the main.rs diff contains zero hunks touching tool_row/sub_calls/parent_call_id/process rows/expansion keys (verified by diff grep). All other tool-row implementation files (u127a render/cards/assembly/row/ask, u126a, u123b, u115a view, ui-core process) are byte-identical to fleet58.",
+   "severity": "major",
+   "surface": "chat nested tool rows"
+  },
+  {
+   "candidate": "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1638-1685",
+   "classification": "residual-unchanged-at-d6e23593",
+   "evidence": [
+    "static/rust-transcript-exact-tool.txt",
+    "static/oracle-tool-call-tree.txt",
+    "static/static-checks.json",
+    "static/fleet58-to-candidate-lane-hash-comparison.json"
+   ],
+   "finding": "exact_tool_block still hard-codes parent_call_id: None twice and sub_calls: Vec::new() twice, discarding nested parent/child identity whenever exact tool blocks are reconstructed.",
+   "fleet45_overlap": "residual",
+   "id": "TOOLROWS-003",
+   "mechanical_evidence": {
+    "exact_tool_parent_none_count": 2,
+    "exact_tool_subcalls_empty_count": 2
+   },
+   "oracle": "packages/client/ui-chat/src/client/conversation-nodes/tool.ts:121-163,202-263; packages/client/ui-tool/src/client/tool/ToolCallTree.tsx:84-100",
+   "reproduction": "Inspect or render a nested relative-file call beneath a PTC parent. BrowserToolCall carries child structure before projection, but exact_tool_block removes parent_call_id/sub_calls, so nested cards/rows behave as roots.",
+   "revalidation": "residual-unchanged: exact d6e23593 source independently regenerated the same failing mechanical predicates. Post-fleet58 lane-file changes are confined to main.rs browser-workspace storage scoping, terminal session sync, appearance/login-shell tests; the main.rs diff contains zero hunks touching tool_row/sub_calls/parent_call_id/process rows/expansion keys (verified by diff grep). All other tool-row implementation files (u127a render/cards/assembly/row/ask, u126a, u123b, u115a view, ui-core process) are byte-identical to fleet58.",
+   "severity": "major",
+   "surface": "chat nested tool identity"
+  },
+  {
+   "candidate": "rust/crates/client/ui-tool/src/units/u127a/render.rs:1203-1228,1401-1434",
+   "classification": "residual-unchanged-at-d6e23593",
+   "evidence": [
+    "static/rust-u127a-tool-row-exact.txt",
+    "static/oracle-disclosure-row.txt",
+    "static/oracle-tool-row.txt",
+    "static/static-checks.json",
+    "static/fleet58-to-candidate-lane-hash-comparison.json"
+   ],
+   "finding": "Collapsed expandable rows still always use the business glyph and have no hover down-chevron preview or hover color transition. Exact-candidate tool_row contains no chevron-down-outline, hover, on_hover, or group_hover in its row chrome.",
+   "fleet45_overlap": "residual",
+   "id": "TOOLROWS-004",
+   "mechanical_evidence": {
+    "generic_collapsed_uses_business_icon": true,
+    "generic_has_chevron_down_outline_in_tool_row": false,
+    "generic_has_hover_in_tool_row": false
+   },
+   "oracle": "packages/client/ui-primitives/src/DisclosureRow.tsx:74-84; DisclosureRow.module.css:30-50,80-102; packages/client/ui-tool/src/client/tool/components/ToolRow.tsx:462-477",
+   "reproduction": "Hover a collapsed expandable tool row. Oracle fades the business glyph out/down chevron in and brightens the row; candidate keeps the business glyph and color unchanged.",
+   "revalidation": "residual-unchanged: exact d6e23593 source independently regenerated the same failing mechanical predicates. Post-fleet58 lane-file changes are confined to main.rs browser-workspace storage scoping, terminal session sync, appearance/login-shell tests; the main.rs diff contains zero hunks touching tool_row/sub_calls/parent_call_id/process rows/expansion keys (verified by diff grep). All other tool-row implementation files (u127a render/cards/assembly/row/ask, u126a, u123b, u115a view, ui-core process) are byte-identical to fleet58.",
+   "severity": "major",
+   "surface": "generic tool row disclosure affordance"
+  },
+  {
+   "candidate": "rust/crates/client/ui-tool/src/units/u127a/render.rs:1203-1228,1248-1355",
+   "classification": "residual-unchanged-at-d6e23593",
+   "evidence": [
+    "static/rust-u127a-tool-row-exact.txt",
+    "static/oracle-tool-row.txt",
+    "static/static-checks.json",
+    "static/fleet58-to-candidate-lane-hash-comparison.json"
+   ],
+   "finding": "row_color red/warning is still applied to the entire header and inherited by the leading glyph/title. Oracle keeps row chrome in the normal inherited color and colors only the collapsed summary segment.",
+   "fleet45_overlap": "residual",
+   "id": "TOOLROWS-005",
+   "mechanical_evidence": {
+    "generic_header_colors_whole_row": true
+   },
+   "oracle": "packages/client/ui-tool/src/client/tool/components/ToolRow.tsx:310-318; ToolRow.module.css:165-173; packages/client/ui-primitives/src/DisclosureRow.module.css:30-40",
+   "reproduction": "Render a non-terminal isError=true result or an interrupted result without an exit capsule. Oracle keeps icon/title in normal row color and makes only summary red/warning; candidate colors the icon/title row chrome red/warning.",
+   "revalidation": "residual-unchanged: exact d6e23593 source independently regenerated the same failing mechanical predicates. Post-fleet58 lane-file changes are confined to main.rs browser-workspace storage scoping, terminal session sync, appearance/login-shell tests; the main.rs diff contains zero hunks touching tool_row/sub_calls/parent_call_id/process rows/expansion keys (verified by diff grep). All other tool-row implementation files (u127a render/cards/assembly/row/ask, u126a, u123b, u115a view, ui-core process) are byte-identical to fleet58.",
+   "severity": "major",
+   "surface": "tool row error/stopped state color"
+  },
+  {
+   "candidate": "rust/apps/dsh-gpui/src/main.rs:20021-20043; rust/crates/client/ui-chat/src/units/u115a/transcript.rs:495-496",
+   "classification": "residual-unchanged-at-d6e23593",
+   "evidence": [
+    "static/rust-main-production-transcript.txt",
+    "static/rust-transcript-nested.txt",
+    "static/oracle-tool-call-tree.txt",
+    "static/static-checks.json",
+    "static/fleet58-to-candidate-lane-hash-comparison.json"
+   ],
+   "finding": "Expansion keys still include mutable row seq (tool:{seq}:{call_id}); seq switches from call.time to result_seq when the result arrives, losing manual expansion state.",
+   "fleet45_overlap": "residual",
+   "id": "TOOLROWS-008",
+   "mechanical_evidence": {
+    "tool_key_includes_seq": true,
+    "tool_seq_uses_result_or_call_time": true
+   },
+   "oracle": "packages/client/ui-tool/src/client/tool/ToolCallTree.tsx:84-99; packages/client/ui-chat/src/client/chat/use-disclosure.ts:11-35",
+   "reproduction": "Expand a running tool row, then let its result event arrive. The row key changes because seq changes, so the stored open key no longer matches and the row closes.",
+   "revalidation": "residual-unchanged: exact d6e23593 source independently regenerated the same failing mechanical predicates. Post-fleet58 lane-file changes are confined to main.rs browser-workspace storage scoping, terminal session sync, appearance/login-shell tests; the main.rs diff contains zero hunks touching tool_row/sub_calls/parent_call_id/process rows/expansion keys (verified by diff grep). All other tool-row implementation files (u127a render/cards/assembly/row/ask, u126a, u123b, u115a view, ui-core process) are byte-identical to fleet58.",
+   "severity": "major",
+   "surface": "tool row expansion persistence"
+  },
+  {
+   "candidate": "rust/apps/dsh-gpui/src/main.rs:1269-1326,20021-20064; rust/crates/client/ui-chat/src/units/u115a/transcript.rs:2167-2169; unused remediation at rust/crates/client/ui-chat/src/units/u126a/turn_process_view.rs:160-183,320-390",
+   "classification": "residual-unchanged-at-d6e23593",
+   "evidence": [
+    "static/rust-main-completed-process-rows.txt",
+    "static/rust-transcript-turnstatus.txt",
+    "static/rust-u126a-turn-process.txt",
+    "static/oracle-turn-process.txt",
+    "static/static-checks.json",
+    "static/fleet58-to-candidate-lane-hash-comparison.json"
+   ],
+   "finding": "Production still lacks the oracle foldable+hasContent+alwaysOpen gate. Every completed turn row receives disclosure interaction without a content check, while stopped/error rows remove the control instead of retaining disabled always-open chrome. The corrected u126a/u115a implementation exists but is not used by production main.rs.",
+   "fleet45_overlap": "residual",
+   "id": "TOOLROWS-009",
+   "mechanical_evidence": {
+    "turn_control_has_no_has_content_gate_in_production": true,
+    "turn_error_disclosure_removed": true
+   },
+   "oracle": "packages/client/ui-chat/src/client/chat/TurnProcessNodeView.tsx:14-59; packages/client/ui-chat/src/client/contract/turn-process.ts:48-58; packages/client/ui-chat/src/client/chat/ChatNodeSeat.tsx:61-117",
+   "reproduction": "Complete a simple no-tool response: oracle disables/no-chevrons the footer when no collapsible content exists, while candidate still gives it process disclosure state. Stop/error a turn: oracle keeps content always open with disabled control; candidate removes disclosure chrome from the flat row.",
+   "revalidation": "residual-unchanged: exact d6e23593 source independently regenerated the same failing mechanical predicates. Post-fleet58 lane-file changes are confined to main.rs browser-workspace storage scoping, terminal session sync, appearance/login-shell tests; the main.rs diff contains zero hunks touching tool_row/sub_calls/parent_call_id/process rows/expansion keys (verified by diff grep). All other tool-row implementation files (u127a render/cards/assembly/row/ask, u126a, u123b, u115a view, ui-core process) are byte-identical to fleet58.",
+   "severity": "major",
+   "surface": "whole-turn process disclosure"
+  },
+  {
+   "candidate": "rust/apps/dsh-gpui/src/main.rs:1269-1326,19987-20203; unused implementation at rust/crates/client/ui-chat/src/units/u115a/view.rs:974-1125,1803-1890",
+   "classification": "residual-unchanged-at-d6e23593",
+   "evidence": [
+    "static/rust-main-completed-process-rows.txt",
+    "static/production-integration-grep.txt",
+    "static/rust-view-process-composition-unwired.txt",
+    "static/rust-u116b-process-group.txt",
+    "static/oracle-process-groups.txt",
+    "static/static-checks.json",
+    "static/fleet58-to-candidate-lane-hash-comparison.json"
+   ],
+   "finding": "Production GPUI transcript still bypasses oracle process-group/activity-row composition: exact main.rs has zero render_chat, render_chat_node, process_group, and ChatProjection references. The candidate still has only a bash-only completed-turn regrouping hack inside completed_process_rows and leaves transcriptView/collapseTiming/foldedReplies as settings-surface state; the fuller u115a/u116b process composition remains unwired.",
+   "fleet45_overlap": "residual",
+   "id": "TOOLROWS-010",
+   "mechanical_evidence": {
+    "completed_process_groups_bash_only": true,
+    "completed_process_ignores_step_grouping_settings": true,
+    "production_chat_projection_mentions": 0,
+    "production_process_group_mentions": 0,
+    "production_render_chat_count": 0,
+    "production_render_chat_node_count": 0
+   },
+   "oracle": "packages/client/ui-chat/src/client/conversation-nodes/process-groups.ts:120-170; packages/client/ui-chat/src/client/conversation-nodes/process-activity.ts:130-170",
+   "reproduction": "Open any completed turn with mixed reasoning, read/edit/search/tool activity under desktop Standard defaults. Oracle emits category icon/title process-group headers with disclosure/grouped members according to work-details mode. Candidate hides flat rows at whole-turn granularity; after opening the turn it groups only consecutive bash rows, leaving reasoning and non-bash tools ungrouped and ignoring step grouping settings.",
+   "revalidation": "residual-unchanged: exact d6e23593 source independently regenerated the same failing mechanical predicates. Post-fleet58 lane-file changes are confined to main.rs browser-workspace storage scoping, terminal session sync, appearance/login-shell tests; the main.rs diff contains zero hunks touching tool_row/sub_calls/parent_call_id/process rows/expansion keys (verified by diff grep). All other tool-row implementation files (u127a render/cards/assembly/row/ask, u126a, u123b, u115a view, ui-core process) are byte-identical to fleet58.",
+   "severity": "critical",
+   "surface": "process/activity group rows integration"
+  },
+  {
+   "candidate": "rust/apps/dsh-gpui/src/main.rs:20036-20043",
+   "classification": "residual-unchanged-at-d6e23593",
+   "evidence": [
+    "static/rust-main-production-transcript.txt",
+    "static/oracle-turn-process.txt",
+    "static/static-checks.json",
+    "static/fleet58-to-candidate-lane-hash-comparison.json"
+   ],
+   "finding": "Turn toggling still only inserts/removes the turn key in process_open_rows and never advances a reset generation or removes inner row keys; manually expanded inner rows remain expanded after collapse/reopen.",
+   "fleet45_overlap": "residual",
+   "id": "TOOLROWS-011",
+   "mechanical_evidence": {
+    "turn_toggle_only_insert_remove": true
+   },
+   "oracle": "packages/client/ui-chat/src/client/chat/ChatNodeSeat.tsx:122-130; packages/client/ui-chat/src/client/chat/use-disclosure.ts:11-35",
+   "reproduction": "Expand a tool row inside a completed turn, collapse the whole-turn process control, reopen the turn, and inspect the row. Oracle resets hidden inner disclosures; candidate retains tool:{seq}:{call_id} and group:{seq} in process_open_rows.",
+   "revalidation": "residual-unchanged: exact d6e23593 source independently regenerated the same failing mechanical predicates. Post-fleet58 lane-file changes are confined to main.rs browser-workspace storage scoping, terminal session sync, appearance/login-shell tests; the main.rs diff contains zero hunks touching tool_row/sub_calls/parent_call_id/process rows/expansion keys (verified by diff grep). All other tool-row implementation files (u127a render/cards/assembly/row/ask, u126a, u123b, u115a view, ui-core process) are byte-identical to fleet58.",
+   "severity": "major",
+   "surface": "inner tool disclosure reset on turn fold"
+  },
+  {
+   "candidate": "rust/crates/client/ui-tool/src/units/u127a/cards.rs:938-945",
+   "classification": "residual-unchanged-at-d6e23593",
+   "evidence": [
+    "static/rust-u127a-terminal-exact.txt",
+    "static/oracle-terminal.txt",
+    "static/static-checks.json",
+    "static/fleet58-to-candidate-lane-hash-comparison.json"
+   ],
+   "finding": "terminal_failed still calls exit_code.flatten(), discarding the explicit-null state. An output ending in [exit code: null] is treated as success instead of oracle failure/noExitCode capsule.",
+   "fleet45_overlap": "residual",
+   "id": "TOOLROWS-012",
+   "mechanical_evidence": {
+    "terminal_null_exit_flattened_to_success": true
+   },
+   "oracle": "packages/client/ui-tool/src/client/tool/models/terminal-card-model.ts:88-113",
+   "reproduction": "Render a settled foreground bash/pwsh result whose output ends with \\n[exit code: null] and whose tool result is not itself isError. Oracle terminalFailed yields true because exitCode is explicitly null; candidate flatten() maps it to absence and leaves terminal_failed false.",
+   "revalidation": "residual-unchanged: exact d6e23593 source independently regenerated the same failing mechanical predicates. Post-fleet58 lane-file changes are confined to main.rs browser-workspace storage scoping, terminal session sync, appearance/login-shell tests; the main.rs diff contains zero hunks touching tool_row/sub_calls/parent_call_id/process rows/expansion keys (verified by diff grep). All other tool-row implementation files (u127a render/cards/assembly/row/ask, u126a, u123b, u115a view, ui-core process) are byte-identical to fleet58.",
+   "severity": "major",
+   "surface": "terminal rows explicit null exit"
+  },
+  {
+   "candidate": "rust/crates/client/ui-tool/src/units/u127a/assembly.rs:20-115, especially body_raw at line 98",
+   "classification": "residual-unchanged-at-d6e23593",
+   "evidence": [
+    "static/rust-u127a-assembly-exact.txt",
+    "static/oracle-generic-tool-card.txt",
+    "static/static-checks.json",
+    "static/fleet58-to-candidate-lane-hash-comparison.json"
+   ],
+   "finding": "assemble_tool_row still passes base.body_raw unconditionally and contains no single_file suppression. Single-file read/write/edit rows can expose the raw JSON args body on generic/fallback expansion even though the oracle suppresses it because the path link/card is the only args interaction.",
+   "fleet45_overlap": "new-post-fleet45-regression",
+   "id": "TOOLROWS-013",
+   "mechanical_evidence": {
+    "assembly_single_file_body_suppression_absent": true
+   },
+   "oracle": "packages/client/ui-tool/src/client/tool/toolviews/GenericToolCard.tsx:60,71-75",
+   "reproduction": "Expand a successful single-file read/write/edit row whose arguments are JSON. Oracle shows the specialized card/output without a duplicate raw-args IN body; candidate retains body_raw; when the corresponding specialized card is absent or not derivable, the generic fallback can render the raw JSON input even though the oracle suppresses it for every single-file row.",
+   "revalidation": "residual-unchanged: exact d6e23593 source independently regenerated the same failing mechanical predicates. Post-fleet58 lane-file changes are confined to main.rs browser-workspace storage scoping, terminal session sync, appearance/login-shell tests; the main.rs diff contains zero hunks touching tool_row/sub_calls/parent_call_id/process rows/expansion keys (verified by diff grep). All other tool-row implementation files (u127a render/cards/assembly/row/ask, u126a, u123b, u115a view, ui-core process) are byte-identical to fleet58.",
+   "severity": "major",
+   "surface": "single-file tool expansion body"
+  },
+  {
+   "candidate": "rust/crates/client/ui-tool/src/units/u127a/assembly.rs:20-115; dead derivation remains at rust/crates/client/ui-tool/src/units/u127a/row.rs:184-200,706-745",
+   "classification": "residual-unchanged-at-d6e23593",
+   "evidence": [
+    "static/rust-u127a-assembly-exact.txt",
+    "static/rust-u127a-ask-inputs-exact.txt",
+    "static/oracle-generic-tool-card.txt",
+    "static/static-checks.json",
+    "static/fleet58-to-candidate-lane-hash-comparison.json"
+   ],
+   "finding": "Assembly still does not detect/localize auto_review_denial, does not suppress specialized cards or raw input, and does not replace output/error summary with the oracle denial copy. The data is still derived in row.rs but dropped by assembly.",
+   "fleet45_overlap": "new-post-fleet45-regression",
+   "id": "TOOLROWS-014",
+   "mechanical_evidence": {
+    "assembly_auto_review_fallback_absent": true
+   },
+   "oracle": "packages/client/ui-tool/src/client/tool/toolviews/GenericToolCard.tsx:47-59,71-76",
+   "reproduction": "Render a result whose error is AutoReviewDeniedError/AUTO_REVIEW_DENIED. Oracle forces the generic fallback, suppresses raw input/specialized cards, and shows localized rejection/not-executed copy; candidate treats it as an ordinary tool failure and may render the denied specialized payload.",
+   "revalidation": "residual-unchanged: exact d6e23593 source independently regenerated the same failing mechanical predicates. Post-fleet58 lane-file changes are confined to main.rs browser-workspace storage scoping, terminal session sync, appearance/login-shell tests; the main.rs diff contains zero hunks touching tool_row/sub_calls/parent_call_id/process rows/expansion keys (verified by diff grep). All other tool-row implementation files (u127a render/cards/assembly/row/ask, u126a, u123b, u115a view, ui-core process) are byte-identical to fleet58.",
+   "severity": "critical",
+   "surface": "Auto Review denied tool rows"
+  },
+  {
+   "candidate": "rust/crates/client/ui-tool/src/units/u127a/assembly.rs:20-115, especially terminal at line 30 and state at line 109",
+   "classification": "residual-unchanged-at-d6e23593",
+   "evidence": [
+    "static/rust-u127a-assembly-exact.txt",
+    "static/rust-u127a-terminal-exact.txt",
+    "static/oracle-generic-tool-card.txt",
+    "static/oracle-terminal.txt",
+    "static/static-checks.json",
+    "static/fleet58-to-candidate-lane-hash-comparison.json"
+   ],
+   "finding": "Assembly never promotes an otherwise successful terminal result with nonzero exit/signal to ToolRowState::Error. Non-ask terminal rows still fall back to base.state; the terminal card/badge logic recognizes nonzero/signal without fixing oracle row state/status.",
+   "fleet45_overlap": "new-post-fleet45-regression",
+   "id": "TOOLROWS-015",
+   "mechanical_evidence": {
+    "assembly_terminal_failure_promotion_absent": true
+   },
+   "oracle": "packages/client/ui-tool/src/client/tool/toolviews/GenericToolCard.tsx:55-59",
+   "reproduction": "Run a foreground bash command exiting 2 with isError=false. Oracle derives row state error from terminalFailed(terminal); candidate leaves state Ok even while terminal_exit_label can render the exit capsule.",
+   "revalidation": "residual-unchanged: exact d6e23593 source independently regenerated the same failing mechanical predicates. Post-fleet58 lane-file changes are confined to main.rs browser-workspace storage scoping, terminal session sync, appearance/login-shell tests; the main.rs diff contains zero hunks touching tool_row/sub_calls/parent_call_id/process rows/expansion keys (verified by diff grep). All other tool-row implementation files (u127a render/cards/assembly/row/ask, u126a, u123b, u115a view, ui-core process) are byte-identical to fleet58.",
+   "severity": "major",
+   "surface": "terminal-backed row failure state"
+  },
+  {
+   "candidate": "rust/crates/client/ui-tool/src/units/u127a/assembly.rs:72-110; full but input-starved model at rust/crates/client/ui-tool/src/units/u127a/ask.rs:344-468; panel omission at rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1862",
+   "classification": "residual-unchanged-at-d6e23593",
+   "evidence": [
+    "static/rust-u127a-assembly-exact.txt",
+    "static/rust-u127a-ask-inputs-exact.txt",
+    "static/rust-transcript-native-tool.txt",
+    "static/oracle-ask-question-row.txt",
+    "static/exact-feature-checks.json",
+    "static/fleet58-to-candidate-lane-hash-comparison.json"
+   ],
+   "finding": "The fleet55 partial improvement remains but the regression is still not fixed. assembly invokes ask_question_row_model for running or result ask_user_question rows, copies summary/state/transcript, and transcript.rs emits separate native QuestionReply bubbles for answered calls. However assembly still passes AskQuestionInputs::default(), never wires revealPanel/reviewPanel or userQuestions/inbox projection facts, drops the model action selection, and native transcript rendering still sets panel: None. It therefore cannot represent answerable pending rows, late-settled rows, queued replies, reopen/review actions, or the timed-question portion of the oracle state machine. The fleet56 copy-feedback addition affects the separate reply bubble only and does not close this tool-row defect.",
+   "fleet45_overlap": "new-post-fleet45-regression",
+   "id": "TOOLROWS-016",
+   "mechanical_evidence": {
+    "ask_action_not_copied": true,
+    "ask_inputs_default_only": true,
+    "ask_panel_action_not_rendered": true,
+    "ask_result_model_used": true,
+    "assembly_ask_question_running_summary_partial": true
+   },
+   "oracle": "packages/client/ui-tool/src/client/tool/toolviews/ask-question-row.tsx:214-366,370-385; packages/client/ui-user-questions/src/client/question-reply.ts:168-241,247-286",
+   "reproduction": "Render (1) a timed pending ask_user_question still present in userQuestions, (2) a late-answered timed question whose original result is pending/timeout, or (3) a queued reply awaiting admission. Oracle uses projection/inbox state to show pending/answered/closed rows and reopen/review panel actions; candidate uses default inputs, so answerable/settled/queued facts are false/None and no panel action is rendered.",
+   "revalidation": "residual-unchanged: exact d6e23593 source independently regenerated the same failing mechanical predicates. Post-fleet58 lane-file changes are confined to main.rs browser-workspace storage scoping, terminal session sync, appearance/login-shell tests; the main.rs diff contains zero hunks touching tool_row/sub_calls/parent_call_id/process rows/expansion keys (verified by diff grep). All other tool-row implementation files (u127a render/cards/assembly/row/ask, u126a, u123b, u115a view, ui-core process) are byte-identical to fleet58.",
+   "severity": "major",
+   "surface": "ask_user_question tool rows"
+  },
+  {
+   "candidate": "rust/crates/client/ui-tool/src/units/u127a/render.rs:1187,1246,1353-1355",
+   "classification": "residual-unchanged-at-d6e23593",
+   "evidence": [
+    "static/rust-u127a-tool-row-exact.txt",
+    "static/oracle-running-shimmer.txt",
+    "static/static-checks.json",
+    "static/fleet58-to-candidate-lane-hash-comparison.json"
+   ],
+   "finding": "Exact 4265dcae tool_row computes/passes running state but renders title and summary as plain SharedString values; no text_shimmer use exists in u127a render. Oracle DisclosureRow wraps title/collapsed content in TextShimmer active={running}, producing the running activity highlight.",
+   "fleet45_overlap": "new-post-fleet45-regression",
+   "id": "TOOLROWS-017",
+   "mechanical_evidence": {
+    "tool_row_has_running_text_shimmer": false,
+    "tool_row_summary_plain_sharedstring": true,
+    "tool_row_title_plain_sharedstring": true
+   },
+   "oracle": "packages/client/ui-primitives/src/DisclosureRow.tsx:114-117; packages/client/ui-primitives/src/TextShimmer.tsx:37-62; packages/client/ui-tool/src/client/tool/components/ToolRow.tsx:462-477",
+   "reproduction": "Open or inspect a running tool row. Oracle animates a shimmer sweep over the title/summary while the call is running; candidate leaves the same text static. Mechanical checks: tool_row_has_running_text_shimmer=false and title/summary plain SharedString=true.",
+   "revalidation": "residual-unchanged: exact d6e23593 source independently regenerated the same failing mechanical predicates. Post-fleet58 lane-file changes are confined to main.rs browser-workspace storage scoping, terminal session sync, appearance/login-shell tests; the main.rs diff contains zero hunks touching tool_row/sub_calls/parent_call_id/process rows/expansion keys (verified by diff grep). All other tool-row implementation files (u127a render/cards/assembly/row/ask, u126a, u123b, u115a view, ui-core process) are byte-identical to fleet58.",
+   "severity": "minor",
+   "surface": "running tool-row shimmer/timing animation"
+  }
+ ],
+ "feature_checks": {
+  "ask_action_not_copied": true,
+  "ask_inputs_default_only": true,
+  "ask_panel_action_not_rendered": true,
+  "ask_result_model_used": true,
+  "candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "generated_at": "2026-11-29T15:24:28.375206Z",
+  "production_process_group_mentions": 0,
+  "production_render_chat_count": 0,
+  "question_reply_bubble_render_present": true,
+  "question_reply_context_surface_present": true,
+  "question_reply_copy_feedback_test_present": true,
+  "question_reply_copy_feedback_wired": true,
+  "question_reply_from_tool_result_present": true,
+  "tool_row_text_shimmer_present": false
+ },
+ "fleet58_baseline": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+ "fleet58_delta": {
+  "assessment": "main.rs diff is browser workspace storage scoping (browser_workspace_key/active_browser_workspace), terminal session sync ordering, appearance cards/login-shell tests. Zero hunks touch tool-row collapse/nesting/timing/icon/error/process composition mechanics. All other lane files byte-identical.",
+  "evidence": [
+   "static/fleet58-to-candidate-main.diff",
+   "static/fleet58-to-candidate-lane-diff.txt",
+   "static/lane-file-hash-comparison.json"
+  ],
+  "lane_files_changed_since_fleet58": [
+   "rust/apps/dsh-gpui/src/main.rs"
+  ]
+ },
+ "generated_at": "2026-11-29T15:51:21.639363Z",
+ "lane": "tool-rows-residual",
+ "oracle_dirty": false,
+ "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+ "pass_count": 8,
+ "passes": [
+  {
+   "classification": "pass-remains-pass",
+   "evidence": [
+    "static/static-checks.json",
+    "static/fleet58-to-candidate-lane-hash-comparison.json"
+   ],
+   "note": "Production wiring remains present: dsh-client-ui-trajectory dependency, NativeSessionView::Trajectory, and trajectory_table clone are still in exact main/Cargo sources.",
+   "surface": "trajectory/activity ledger integration"
+  },
+  {
+   "classification": "pass-remains-pass",
+   "evidence": [
+    "static/rust-u127a-tool-icons.txt",
+    "static/oracle-tool-icons.txt",
+    "static/lane-file-hash-comparison.json",
+    "static/fleet58-to-candidate-lane-hash-comparison.json"
+   ],
+   "note": "u127a icon_name still maps search/read/bash/write/edit/code/others to the oracle-shaped glyph names; render.rs is byte-identical to fleet55.",
+   "surface": "tool variant icons"
+  },
+  {
+   "classification": "pass-remains-pass",
+   "evidence": [
+    "static/rust-main-completed-process-rows.txt",
+    "static/oracle-turn-process.txt",
+    "static/fleet58-to-candidate-lane-hash-comparison.json"
+   ],
+   "note": "completed turn rows still use a minimum one-second duration and suppress duration for stopped/error turns; this does not mitigate TOOLROWS-009.",
+   "surface": "whole-turn elapsed duration basics"
+  },
+  {
+   "classification": "pass-remains-pass-partial",
+   "evidence": [
+    "static/rust-u127a-terminal-exact.txt",
+    "static/oracle-terminal.txt",
+    "static/fleet58-to-candidate-lane-hash-comparison.json"
+   ],
+   "note": "Nonzero/signal settled executions still affect terminal card failure coloring and exit labels; explicit null remains TOOLROWS-012 and whole-row state promotion remains TOOLROWS-015.",
+   "surface": "terminal failure predicate inside expanded card for nonzero/signal"
+  },
+  {
+   "classification": "pass-remains-pass",
+   "evidence": [
+    "static/rust-transcript-question-reply.txt",
+    "static/rust-main-question-reply-copy.txt",
+    "static/rust-question-reply-bubble.txt",
+    "static/oracle-question-reply.txt",
+    "static/exact-feature-checks.json",
+    "static/fleet58-to-candidate-lane-hash-comparison.json"
+   ],
+   "note": "Projection and rendering remain present. Already present at fleet56 71192adb and unchanged at exact 4265dcae, the bubble copy interaction now carries per-reply copied feedback instead of the old plain copy closure.",
+   "surface": "answered ask_user_question separate native reply bubble"
+  },
+  {
+   "candidate": "rust/apps/dsh-gpui/src/main.rs:19233-19249,20171-20200,21938-21980; rust/crates/client/ui-chat/src/units/u115a/transcript.rs:83-86,1901-1918; rust/crates/client/ui-user-questions/src/units/u123b/view.rs:1009-1104",
+   "classification": "fixed-post-fleet55-subsurface",
+   "evidence": [
+    "static/rust-main-question-reply-copy.txt",
+    "static/rust-transcript-question-reply.txt",
+    "static/rust-question-reply-bubble.txt",
+    "static/oracle-question-reply.txt",
+    "static/exact-feature-checks.json",
+    "static/fleet58-to-candidate-lane-hash-comparison.json"
+   ],
+   "note": "fleet56 71192adb added copied_question_replies state; exact 4265dcae retains it byte-identically, a one-second per-reply reset task, QuestionReplyInteraction plumbing, copied/check icon switching, and an exact GPUI test. This is a positive post-fleet55 change but only a bubble chrome sub-surface; it does not close TOOLROWS-016.",
+   "oracle": "packages/client/ui-user-questions/src/client/QuestionReplyView.tsx:127-160",
+   "surface": "question-reply copy feedback"
+  },
+  {
+   "classification": "changed-post-fleet55-not-a-tool-row-defect-closure",
+   "evidence": [
+    "static/fleet55-to-candidate-lane-diff.txt",
+    "static/fleet55-to-candidate-full-diff-stat.txt",
+    "static/rust-u116b-reasoning-post-fleet55.txt",
+    "static/fleet55-to-candidate-reasoning.diff",
+    "static/fleet58-to-candidate-lane-hash-comparison.json"
+   ],
+   "note": "u116b/reasoning.rs changed after fleet55 to add hover chevron affordance and compact markdown body parity. That improvement belongs to the thinking-row surface and does not alter the unwired process grouping or tool-row defects counted here.",
+   "surface": "native Think row disclosure/body rendering"
+  },
+  {
+   "classification": "changed-improved-but-insufficient-remains",
+   "evidence": [
+    "static/rust-u127a-assembly-exact.txt",
+    "static/exact-feature-checks.json",
+    "static/fleet58-to-candidate-lane-hash-comparison.json"
+   ],
+   "note": "The fleet55 specialized-model improvement remains: running rows use ask.waiting and result rows can use ask.answered/transcript cards. It remains insufficient because timed projection inputs and panel actions are absent (TOOLROWS-016).",
+   "surface": "ask_user_question running, cancelled/interrupted, and in-time answered row text/cards"
+  }
+ ],
+ "runtime": {
+  "backend_ready_at": "2026-11-29T15:48:42.594301Z",
+  "binary_built_at": "2026-11-29T15:20:18.665153+00:00",
+  "launched_at": "2026-11-29T15:48:27.496703Z",
+  "lock": "/tmp/dsh60-runtime-lock",
+  "seed_fix": "fleet58-inherited seed emitted \"tools\":\"[]\" as a string literal via {{tools}} token substitution inside quoted JSON; driver3 normalizes stringified/empty tools to omission, matching tightened seed validation first observed at fleet58.",
+  "status": "pass1-seed-format-rejected-stringified-tools; pass2-completed-after-seed-fix; static-verdict-conclusive",
+  "summary": {
+   "backend_ready": true,
+   "backend_ready_at": "2026-11-29T15:48:42.594301Z",
+   "binary_built_at": "2026-11-29T15:20:18.665153+00:00",
+   "exit": null,
+   "launched_at": "2026-11-29T15:48:27.496703Z",
+   "lock": "/tmp/dsh60-runtime-lock",
+   "note": "fresh binary launch, seeded transcript open, process/tool row click probes; exact row verdicts remain static-mechanical where interaction hydration is ambiguous",
+   "observed_at": "2026-11-29T15:48:56.435906Z",
+   "screenshots": [
+    {
+     "bytes": 184148,
+     "captured_at": "2026-11-29T15:48:44.226820Z",
+     "file": "screenshots/00-launch.png",
+     "sha256": "f03ac0119568c77537741f6d1d44fe311554f7015149f424397735416f351c8b",
+     "window_id": "2958"
+    },
+    {
+     "bytes": 278850,
+     "captured_at": "2026-11-29T15:48:51.296865Z",
+     "file": "screenshots/01-seeded-session-open.png",
+     "sha256": "913e9c03a7beaf47360eba1cf98857fc338f283238b7e9294f699323490d4ebe",
+     "window_id": "2958"
+    },
+    {
+     "bytes": 278850,
+     "captured_at": "2026-11-29T15:48:53.153629Z",
+     "file": "screenshots/02-after-turn-process-click.png",
+     "sha256": "913e9c03a7beaf47360eba1cf98857fc338f283238b7e9294f699323490d4ebe",
+     "window_id": "2958"
+    },
+    {
+     "bytes": 256018,
+     "captured_at": "2026-11-29T15:48:54.788341Z",
+     "file": "screenshots/03-after-tool-row-probe.png",
+     "sha256": "776340d3e30a1684d2e3229d20a3bdda1576b4aa0a4b227c99ec6e2e47de264f",
+     "window_id": "2958"
+    },
+    {
+     "bytes": 256328,
+     "captured_at": "2026-11-29T15:48:56.435718Z",
+     "file": "screenshots/04-after-second-tool-row-probe.png",
+     "sha256": "abcc653771e23dc3803b32d952d1ecc02f7b9878342299ff763d5ce0620fec39",
+     "window_id": "2958"
+    }
+   ],
+   "status": "launched-interaction-probe"
+  },
+  "visual_corroboration": [
+   "screenshots/01-seeded-session-open.png: hydrated seeded session, collapsed turn row \"Completed in 1s\", three flat Context injection sibling rows",
+   "screenshots/03-after-tool-row-probe.png: expanded turn reveals FLAT sibling rows \u2014 Think; whole-row-red \"Tool call \u00b7 Error: Cannot present missing.txt\"; flat \"Ran commands\" group row; depth-indented nested \"Tool call \u00b7 present {\\\"files\\\":...}\" child row with raw JSON args; whole-row-red \"# Code \u00b7 Error: code run failed (exception): AFTER_PRESENT\"; Think \u2014 visually corroborating TOOLROWS-002/005/009/010 flattening, error coloring, and bash-only flat grouping",
+   "oracle same-session transcript evidence snapshots/web/present/ui.expected.md:13-28 (copied to static/oracle-present-snapshot-ui.txt): nested mixed-activity group \"Called tools, ran code, ran commands\" inside the \"Completed in\" turn row, small \"Failed\" status segment instead of whole-row red, semantic row titles \"Present files Delivered report.txt\" vs native generic \"Tool call\" + raw JSON args"
+  ]
+ },
+ "static_checks": {
+  "assembly_ask_question_running_summary_partial": true,
+  "assembly_auto_review_fallback_absent": true,
+  "assembly_single_file_body_suppression_absent": true,
+  "assembly_terminal_failure_promotion_absent": true,
+  "candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "candidate_subject": "d6e23593aa48c69ef4e823a842eaddb61d2ad200 2026-11-29T07:16:08-08:00 docs: readme progress \u2014 fusion wave-2 (ask-question, permissions, think rows)",
+  "collapse_timing_mentions_in_main": 3,
+  "completed_process_groups_bash_only": true,
+  "completed_process_ignores_step_grouping_settings": true,
+  "exact_tool_parent_none_count": 2,
+  "exact_tool_subcalls_empty_count": 2,
+  "folded_replies_mentions_in_main": 3,
+  "generated_at": "2026-11-29T15:24:28.017425Z",
+  "generic_collapsed_uses_business_icon": true,
+  "generic_has_chevron_down_outline_in_tool_row": false,
+  "generic_has_hover_in_tool_row": false,
+  "generic_header_colors_whole_row": true,
+  "lane_files_different_from_fleet58prior": [
+   "rust/apps/dsh-gpui/src/main.rs"
+  ],
+  "nested_children_flattened_recursive": true,
+  "nested_geometry_only_padding": true,
+  "oracle_dirty": false,
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "production_chat_projection_mentions": 0,
+  "production_process_group_mentions": 0,
+  "production_render_chat_count": 0,
+  "production_render_chat_node_count": 0,
+  "terminal_null_exit_flattened_to_success": true,
+  "tool_key_includes_seq": true,
+  "tool_row_has_running_text_shimmer": false,
+  "tool_row_summary_plain_sharedstring": true,
+  "tool_row_title_plain_sharedstring": true,
+  "tool_seq_uses_result_or_call_time": true,
+  "trajectory_dependency_present": true,
+  "trajectory_production_view_present": true,
+  "transcript_view_mentions_in_main": 4,
+  "turn_control_has_no_has_content_gate_in_production": true,
+  "turn_error_disclosure_removed": true,
+  "turn_toggle_only_insert_remove": true,
+  "unused_process_composition_exists_in_view": true
+ }
+}

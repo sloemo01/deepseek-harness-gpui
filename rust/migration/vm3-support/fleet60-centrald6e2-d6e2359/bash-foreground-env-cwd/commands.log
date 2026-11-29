@@ -1,0 +1,14 @@
+# Exact principal commands (chronological). Secret values were never printed or written.
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/bash-foreground-env-cwd
+ls -la /Users/devin/dsh-fleet60-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet60-runtime/dsh /Users/devin/dsh-fleet60-runtime/dsh-gpui
+stat -f '%N %Sm %z' /Users/devin/dsh-fleet60-runtime/dsh /Users/devin/dsh-fleet60-runtime/dsh-gpui
+git -C /Users/devin/dsh-central-baea rev-parse HEAD
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t d6e23593aa48c69ef4e823a842eaddb61d2ad200
+git -C /Users/devin/repos/deepseek-harness-gpui diff --name-only 725e33f29b3c3e336fa9aade145c7de68d95701b d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- <lane-adjacent paths>
+git -C /Users/devin/repos/deepseek-harness-gpui diff --unified=30 725e33f29b3c3e336fa9aade145c7de68d95701b d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs > fleet58-to-candidate-sandbox_factories.diff
+python3 extract_static.py > static-extract.stdout.json 2> static-extract.stderr.log
+python3 compare_oracle.py > mechanical-oracle-comparison.stdout.json 2> mechanical-oracle-comparison.stderr.log
+NVIDIA_NIM_API_KEY=<secret-bound-in-process-environment> python3 runtime_host_probe.py > runtime-logs-driver.stdout.log 2> runtime-logs-driver.stderr.log
+python3 generate_reports.py

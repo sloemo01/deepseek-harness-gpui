@@ -1,0 +1,8 @@
+2026-11-29T15:24:30Z python3 driver/outer_run.py
+2026-11-29T15:25:57Z python3 driver/static_validate.py
+2026-11-29T15:28:28Z python3 driver/static_validate.py refresh-workspace-excerpts
+2026-11-29T15:33:01Z python3 driver/build_observations.py
+2026-11-29T15:34:30Z supplemental exact excerpts via git show
+2026-11-29T15:37:51Z python3 driver/build_report.py
+2026-11-29T15:37:58Z python3 driver/write_artifact_manifest.py
+2026-11-29T15:39:07Z wrote logs/exact-commands.md and refreshed manifest

@@ -1,0 +1,2 @@
+bb963a812 Match responsive Appearance cards to the oracle
+2157b8122 Scope native Browser storage to its workspace

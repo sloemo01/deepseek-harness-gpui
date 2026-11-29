@@ -1,0 +1,116 @@
+3200:         let follower = CloseFollower(follow.follower);
+3201:         Ok(stream! {
+3202:             yield encode(SessionReadFrame::Baseline { items: follow.baseline }).map(Some);
+3203:             loop {
+3204:                 match follower.read().await {
+3205:                     Ok(Some(frame)) => yield encode(frame).map(Some),
+3206:                     Ok(None) => break,
+3207:                     Err(error) => {
+3208:                         yield Err(session_status_failure(SessionStatusError::Unavailable(error)));
+3209:                         break;
+3210:                     }
+3211:                 }
+3212:             }
+3213:         }.boxed())
+3214:     }
+3215: 
+3216:     fn remember_stored_header(&self, header: &CoreSessionHeader) {
+3217:         // The startup stored list comes from durable persistence. Newly created
+3218:         // handles are live for the rest of this host process, and the next boot
+3219:         // rediscovers their flushed headers through persistence.
+3220:         self.catalog.add_live(workspace_header(header));
+3221:     }
+3222: 
+3223:     async fn mutate_message_feedback(
+3224:         &self,
+3225:         mutation: FeedbackMutation,
+3226:     ) -> Result<Value, RemoteFailure> {
+3227:         let (session_id, message_id) = match &mutation {
+3228:             FeedbackMutation::Put(request) => (&request.session_id, &request.message_id),
+3229:             FeedbackMutation::Delete(request) => (&request.session_id, &request.message_id),
+3230:         };
+3231:         let _guard = self.feedback_mutations.lock().await;
+3232:         let id = CoreSessionId::from(session_id.as_str());
+3233:         let session = match self.runtime.materialized_session(&id) {
+3234:             Some(session) => session,
+3235:             None => self.runtime.resume_session(&id).await
+3236:                 .map_err(|error| failure("message-feedback/unavailable", error.to_string()))?,
+3237:         };
+3238:         let events = session.events();
+3239:         let feedback = events.iter().filter_map(|event| {
+3240:             let session_id = event.data.get("sessionId")?.as_str()?.to_owned();
+3241:             match event.kind.as_str() {
+3242:                 "feedback/message-put" => Some(FeedbackLogEvent::Put {
+3243:                     session_id,
+3244:                     item: serde_json::from_value(event.data.get("item")?.clone()).ok()?,
+3245:                 }),
+3246:                 "feedback/message-delete" => Some(FeedbackLogEvent::Delete {
+3247:                     session_id,
+3248:                     message_id: event.data.get("messageId")?.as_str()?.to_owned(),
+3249:                 }),
+3250:                 _ => None,
+3251:             }
+3252:         }).collect::<Vec<_>>();
+3253:         let current = current_items(session_id, &feedback);
+3254:         let existing = current.iter().find(|item| item.message_id == message_id.as_str());
+3255:         let (value, change) = match &mutation {
+3256:             FeedbackMutation::Put(request) => {
+3257:                 let note = match resolve_note(request.note.as_deref(), 8192) {
+3258:                     Ok(note) => note,
+3259:                     Err(error) => return Ok(json!({"ok": false, "error": error})),
+3260:                 };
+3261:                 let target_exists = events.iter().any(|event| {
+3262:                     event.kind == "assistant/message"
+3263:                         && event.data.pointer("/message/id").and_then(Value::as_str) == Some(message_id.as_str())
+3264:                 });
+3265:                 match plan_put(session_id, target_exists, existing, message_id,
+3266:                     request.rating, note, request.category, request.if_version.as_deref(), now_ms()) {
+3267:                     PutOutcome::Failure(error) => return Ok(json!({"ok": false, "error": error})),
+3268:                     PutOutcome::Unchanged(item) => (json!(item), None),
+3269:                     PutOutcome::Changed { item, event } => (json!(item), Some(event)),
+3270:                 }
+3271:             }
+3272:             FeedbackMutation::Delete(request) => match plan_delete(session_id, existing, message_id, &request.if_version) {
+3273:                 DeleteOutcome::Failure(error) => return Ok(json!({"ok": false, "error": error})),
+3274:                 DeleteOutcome::AbsentNoop => (json!({"absent": true}), None),
+3275:                 DeleteOutcome::Deleted(event) => (json!({"absent": true}), Some(event)),
+3276:             },
+3277:         };
+3278:         if let Some(change) = change {
+3279:             let (kind, data) = match change {
+3280:                 FeedbackLogEvent::Put { session_id, item } =>
+3281:                     ("feedback/message-put", json!({"sessionId": session_id, "item": item})),
+3282:                 FeedbackLogEvent::Delete { session_id, message_id } =>
+3283:                     ("feedback/message-delete", json!({"sessionId": session_id, "messageId": message_id})),
+3284:                 FeedbackLogEvent::Other(_) => unreachable!(),
+3285:             };
+3286:             self.observe_live_session(session.clone());
+3287:             session.append(SessionEventInput {
+3288:                 kind: kind.into(), data, surface_op: None, source_event_seqs: None,
+3289:                 ignorable: None, time: None,
+3290:             }).map_err(|error| failure("message-feedback/unavailable", error.to_string()))?;
+3291:         }
+3292:         let flushed = self.runtime.flush_session(&session).await
+3293:             .map_err(|error| failure("message-feedback/unavailable", error.to_string()))?;
+3294:         if !flushed {
+3295:             return Err(failure("message-feedback/unavailable", "No session persistence writer"));
+3296:         }
+3297:         Ok(json!({"ok": true, "value": value}))
+3298:     }
+3299: 
+3300:     async fn read_session(
+3301:         &self,
+3302:         session_id: &str,
+3303:     ) -> Result<(CoreSessionHeader, Vec<EventEnvelope>), RemoteFailure> {
+3304:         let id = CoreSessionId::from(session_id);
+3305:         if let Some(session) = self.runtime.materialized_session(&id) {
+3306:             return Ok((session.header(), session.events()));
+3307:         }
+3308:         let inspection = self
+3309:             .runtime
+3310:             .inspect_session(&id)
+3311:             .await
+3312:             .map_err(|error| failure("session/not-found", error.to_string()))?;
+3313:         Ok((inspection.meta, inspection.events))
+3314:     }
+3315: 

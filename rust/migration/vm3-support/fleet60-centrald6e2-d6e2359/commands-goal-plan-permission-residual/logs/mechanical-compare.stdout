@@ -1,0 +1,11 @@
+{
+  "js_mirror_shallow_agent_block": true,
+  "node_worker_handleInvokeCommand_block": true,
+  "backend_live_slash_command_agent_block": true,
+  "backend_execute_error_mapping_block": true,
+  "backend_commands_list_block": true,
+  "desktop_permission_registration_block": true,
+  "permission_handler_trim_block": true,
+  "permission_set_remote_impl_block": true,
+  "node_worker_makeAgentsProjection_block": true
+}

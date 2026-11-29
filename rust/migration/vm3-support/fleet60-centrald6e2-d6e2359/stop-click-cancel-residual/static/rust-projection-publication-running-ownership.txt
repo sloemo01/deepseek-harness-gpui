@@ -1,0 +1,12 @@
+--- rust/crates/api/session-controller/src/units/u002/projection_publication.rs:210-220 at d6e23593aa48c69ef4e823a842eaddb61d2ad200
+   210	        self.inner.cached_projection_values(header)
+   211	    }
+   212	}
+   213	
+   214	/// List-runtime decorator that fills live sequenced projection hints from the
+   215	/// canonical registry. Ownership of agent/running facts and cold cache reads
+   216	/// remains in the wrapped runtime adapter.
+   217	pub struct ProjectedSessionListRuntimeFacade {
+   218	    inner: Arc<dyn SessionListRuntimeFacade>,
+   219	    publication: Arc<SessionProjectionPublication>,
+   220	}

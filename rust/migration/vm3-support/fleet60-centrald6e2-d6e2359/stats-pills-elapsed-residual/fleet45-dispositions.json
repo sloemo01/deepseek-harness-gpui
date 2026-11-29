@@ -1,0 +1,22 @@
+{
+  "generated_at": "2026-11-29T15:40:44.688181Z",
+  "candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "stats_and_context": {
+    "fallback_decode_missing_step_start": "residual; still counted as defect.fallback-decode-missing-start",
+    "fallback_recursive_tool_time": "residual; still counted as defect.fallback-recursive-tool-time",
+    "stats_popover_trigger_suppression": "residual reintroduced regression relative to the fleet45 fixed state; unchanged at d6e23593 and runtime-confirmed",
+    "context_popover_trigger_suppression": "residual; unchanged at d6e23593 and runtime-confirmed",
+    "stats_popover_escape": "residual reintroduced regression relative to the fleet45 fixed state; unchanged at d6e23593 and runtime-confirmed",
+    "context_popover_escape": "residual; unchanged at d6e23593 and runtime-confirmed"
+  },
+  "turn_usage_panel": {
+    "fleet45_D1_outside_pointer_dismissal": "residual at candidate as defect.usage-panel-outside-dismissal; reintroduced relative to fleet45 fixed state and runtime-confirmed",
+    "fleet45_D2_basic_escape_dismissal": "residual at candidate as defect.usage-panel-escape-dismissal; reintroduced relative to fleet45 fixed state and runtime-confirmed",
+    "fleet45_D3_sibling_exclusion": "residual and broadened as defect.usage-panel-sibling-exclusion; exact BTreeSet toggle still never clears siblings",
+    "fleet45_D4_placement_clamping_flip_scroll": "residual unchanged as defect.usage-panel-placement-clamp-scroll",
+    "fleet45_D5_legacy_u115a_dead_implementation": "stale/maintenance-only information; not counted as a separate user-visible defect in this lane",
+    "fleet45_D6_trigger_press_close": "fixed and still fixed: controls.rs:29-35 uses completed click plus non-held Enter/Space; runtime same-trigger close passed",
+    "fleet45_D7_filtered_escape_edges": "stale/superseded because even plain unmodified Escape never closes the panel at exact candidate"
+  },
+  "post_fleet58_disposition": "No counted lane defect was fixed or became stale at d6e23593. All lane-relevant component files are byte-identical to fleet58; main.rs changed only outside the semantic blocks and composer.rs only added scope_key."
+}

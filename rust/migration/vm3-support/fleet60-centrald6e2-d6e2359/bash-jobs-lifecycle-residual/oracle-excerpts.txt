@@ -1,0 +1,1151 @@
+===== packages/jobs/tool-jobs/src/index.ts =====
+--- lines 60-100
+   60	  /**
+   61	   * Largest complete completion notice, in UTF-8 bytes, that carries the
+   62	   * job's output and final result inline (default 2048); a larger one, or one
+   63	   * over the producer's `outputLimitBytes`, leaves them for `job_output`. 0
+   64	   * never inlines.
+   65	   */
+   66	  inlineOutputBytes?: number
+   67	}
+   68	
+   69	export const Config: z<Config> = z.object({
+   70	  waitTimeoutMs: z.number().min(1).default(30_000),
+   71	  maxWaitTimeoutMs: z.number().min(1).default(600_000),
+   72	  completionDelivery: z.union(['quiet', 'wakeup'] as const).default('wakeup'),
+   73	  maxConsecutiveWakes: z.number().min(1),
+   74	  inlineOutputBytes: z.natural().default(2048),
+   75	})
+   76	
+   77	/** Shared schema for job-control outputs. */
+   78	const PUBLIC_JOB_SCHEMA = {
+   79	  type: 'object',
+   80	  additionalProperties: false,
+   81	  properties: {
+   82	    id: { type: 'string', required: true },
+   83	    kind: { type: 'string', required: true },
+   84	    label: { type: 'string', required: true },
+   85	    status: {
+   86	      type: 'string',
+   87	      required: true,
+   88	      enum: ['running', 'stopping', 'completed', 'killed', 'failed'],
+   89	    },
+   90	    detail: { type: 'string' },
+   91	    startedAt: { type: 'integer', required: true },
+   92	    finishedAt: { type: 'integer' },
+   93	  },
+   94	} as const
+   95	
+   96	const encoder = new TextEncoder()
+   97	
+   98	function retainTail(text: string, maxBytes: number): string {
+   99	  const retainer = new TextRetainer({ kind: 'tail', maxBytes })
+  100	  retainer.push(text)
+--- lines 360-430
+  360	  // the model never learns about. Either way, disposal before delivery
+  361	  // discards it with the owner, and a teardown settlement has no reader left.
+  362	  // A settlement this plugin's own released wait is about to collect is
+  363	  // skipped too, so the model receives it once, in that tool result.
+  364	  //
+  365	  // The registry routes each settlement to the scope this plugin was mounted
+  366	  // under, so a mount under one preset never sees another preset's agents;
+  367	  // this listener owns delivery, not the choice of whom to deliver to.
+  368	  /**
+  369	   * Deliver one settlement that no caller already collected.
+  370	   * @param event - the settlement to announce.
+  371	   */
+  372	  const deliverSettlement = (event: SettledEvent): void => {
+  373	    if (event.cause === 'teardown' || event.job.owner === undefined) return
+  374	    // The destination is the agent registered for the owner session now. An
+  375	    // owned job needed the agent registry to start, so the registry is only
+  376	    // absent here when it left before settlement — and then no inbox is left.
+  377	    const owner = ctx.get('agents')?.get(event.job.owner)
+  378	    if (owner === undefined) return
+  379	    // A stream longer than the bound cannot fit, so the read stays in the
+  380	    // registry. A read whose result makes the notice too long is held for
+  381	    // `job_output`, whose result the tool pipeline bounds and spills.
+  382	    const held = inlineBytes > 0 && event.job.output.total <= inlineBytes
+  383	      ? readBody(ctx.jobs.read(event.job.id, event.job.owner)).text
+  384	      : undefined
+  385	    const inline = held === undefined ? undefined : inlineCompletionNotice(event.job, held, inlineBytes)
+  386	    const message = createUserMessage({
+  387	      content: [{
+  388	        type: 'text',
+  389	        text: inline ?? fitCompletionNotice(event.job),
+  390	      }],
+  391	      source: {
+  392	        kind: 'tool-jobs',
+  393	        form: 'notice',
+  394	        summary: completionSummary(event.job),
+  395	      },
+  396	    })
+  397	    pending.set(event.job.id, {
+  398	      owner: event.job.owner, messageId: message.id, inline: inline !== undefined, ...held === undefined ? {} : { held },
+  399	    })
+  400	    if (delivery === 'wakeup' && owner.status === 'idle') {
+  401	      if (wakeBudget === undefined) {
+  402	        owner.followup(message)
+  403	        return
+  404	      }
+  405	      const spent = spentWakes.get(owner) ?? 0
+  406	      if (spent < wakeBudget) {
+  407	        spentWakes.set(owner, spent + 1)
+  408	        owner.followup(message)
+  409	        return
+  410	      }
+  411	    }
+  412	    owner.inject(message)
+  413	  }
+  414	
+  415	  ctx.jobs.events.subscribe({ owners: 'scope' }, (event) => {
+  416	    if (event.type === 'removed') {
+  417	      killedByModel.delete(event.job.id)
+  418	      pending.delete(event.job.id)
+  419	      return
+  420	    }
+  421	    if (event.type !== 'settled') return
+  422	    // The model's own kill result and a live waiter's collection both deliver
+  423	    // this settlement; only a settlement no caller collected is held for a
+  424	    // released read that has not committed yet. Holding an already-delivered
+  425	    // settlement would repeat it when that read never commits.
+  426	    if (killedByModel.delete(event.job.id) || event.awaited) return
+  427	    if (releasedReads.has(event.job.id)) {
+  428	      suppressedSettlements.set(event.job.id, event)
+  429	      return
+  430	    }
+--- lines 434-548
+  434	  ctx.tools.register(defineTool({
+  435	    name: 'job_output',
+  436	    description: 'Read a background job: output since the previous read for stream jobs, or the result of a finished final-output job.',
+  437	    // A timed-out wait returns job state rather than a TOOL_TIMEOUT error, so
+  438	    // this tool owns its deadline instead of using ToolDefinition.timeoutMs.
+  439	    parameters: {
+  440	      job_id: { type: 'string', required: true, description: 'Job id returned by the tool that started the background work.' },
+  441	      wait: { type: 'boolean', description: 'Block until the job finishes or the timeout expires; a timed-out wait leaves the job running. Defaults to false.' },
+  442	      timeout_ms: { type: 'number', description: 'Max wait in milliseconds with wait: true. Defaults to and is capped by configuration.' },
+  443	    },
+  444	    finalizeContent: finalizeJobContent,
+  445	    output: {
+  446	      schema: {
+  447	        type: 'object',
+  448	        additionalProperties: false,
+  449	        properties: {
+  450	          text: { type: 'string', required: true },
+  451	          job: { ...PUBLIC_JOB_SCHEMA, required: true },
+  452	        },
+  453	      },
+  454	      render: (_args, value) => {
+  455	        const body = value.text.length > 0 ? value.text : '(no new output)'
+  456	        const separator = body.endsWith('\n') ? '' : '\n'
+  457	        return [{ type: 'text', text: `${body}${separator}${statusLine(value.job)}` }]
+  458	      },
+  459	    },
+  460	    async execute(args, exec) {
+  461	      const id = validateJobId(args.job_id)
+  462	      if (args.timeout_ms !== undefined && (!Number.isFinite(args.timeout_ms) || args.timeout_ms <= 0)) {
+  463	        throw new ToolArgsError([`invalid timeout_ms: expected a positive number of milliseconds, got ${JSON.stringify(args.timeout_ms)}`])
+  464	      }
+  465	      const jobs = ctx.jobs
+  466	      const agent = exec.agent
+  467	      // A wait this execution ends on next-step input claims the read that
+  468	      // follows it: the claim stays open until that read commits, so a
+  469	      // settlement landing first is delivered by the result, not a notice.
+  470	      // The registry keeps its own abort semantics; this tool's input
+  471	      // controller only ends the wait early, and the catch below reads the
+  472	      // reason from the caller's signals.
+  473	      let endReleasedRead: (() => void) | undefined
+  474	      let releasedBy: string | undefined
+  475	      try {
+  476	        if (args.wait === true) {
+  477	          const input = new AbortController()
+  478	          // FIXME: this treats an inbox insertion whose source is `user` as a
+  479	          // user steer, but the source only says who authored the message: hooks,
+  480	          // subagents, and future hosts also deliver current-step input, and a
+  481	          // plugin may label its own context as `user`. The decision to stop
+  482	          // waiting belongs to the operation that delivered the input, not to
+  483	          // this consumer; a shared steer signal (a broadcast or AbortSignal
+  484	          // raised by the user-input entry points) should let waiters subscribe
+  485	          // and decide locally instead. Tracked in #5965.
+  486	          const checkInput = (): void => {
+  487	            // Only a user-authored message releases the wait. Other current-step
+  488	            // inputs — completion notices and injected context — stay queued for
+  489	            // the next step instead of interrupting a wait the user did not.
+  490	            if (agent === undefined || !agent.inbox.nextStep.some(message => message.source.kind === 'user')) return
+  491	            if (endReleasedRead === undefined) {
+  492	              endReleasedRead = beginReleasedRead(id)
+  493	              releasedBy = 'user steered'
+  494	            }
+  495	            input.abort()
+  496	          }
+  497	          // Subscribe before reading pending input; each parallel wait owns its
+  498	          // listener. The notification follows the durable insertion commit.
+  499	          // FIXME: only this wait stops on the signal. Other blocking waits
+  500	          // (`wait_agent`, future subagent waits) keep waiting for the same
+  501	          // input and need the shared steer signal rather than their own copy of
+  502	          // this release logic. Tracked in #5965.
+  503	          const unsubscribe = agent === undefined ? () => {} : ctx.on('agent/inbox/inserted', ({ agent: subject }) => {
+  504	            if (subject === agent) checkInput()
+  505	          })
+  506	          try {
+  507	            checkInput()
+  508	            await jobs.wait(id, Math.min(args.timeout_ms ?? waitDefault, waitCap), agent?.id, AbortSignal.any([exec.signal, input.signal]))
+  509	          } catch (error) {
+  510	            // The registry reports every abort as a cancellation. A wait this
+  511	            // tool released with its own input controller ends the same way,
+  512	            // so the abort reason is read from the caller's own signal here.
+  513	            if (!input.signal.aborted) throw error
+  514	            // An input released this wait, so the read below carries the
+  515	            // current state; a cancellation leaves no consumer for that read,
+  516	            // and the claim's release delivers the settlement it withheld.
+  517	            if (exec.signal.aborted) {
+  518	              const aborted = new Error('wait aborted')
+  519	              aborted.name = 'AbortError'
+  520	              throw aborted
+  521	            }
+  522	          } finally {
+  523	            unsubscribe()
+  524	          }
+  525	        }
+  526	        const body = readBody(jobs.read(id, exec.agent?.id))
+  527	        // This result carries any settlement the released wait suppressed.
+  528	        if (releasedBy !== undefined) suppressedSettlements.delete(id)
+  529	        const notice = pending.get(id)
+  530	        if (notice !== undefined) {
+  531	          pending.delete(id)
+  532	          // This result covers everything the pending notice reports.
+  533	          ctx.get('agents')?.get(notice.owner)?.inbox.remove(notice.messageId)
+  534	          body.text = `${notice.held ?? ''}${body.text}`
+  535	        }
+  536	        // The result, not the schema, explains an interruption: the model sees
+  537	        // why a running job came back early beside its unchanged progress line.
+  538	        if (releasedBy !== undefined && (body.job.status === 'running' || body.job.status === 'stopping')) {
+  539	          body.job.detail = body.job.detail === undefined ? releasedBy : `${body.job.detail}; ${releasedBy}`
+  540	        }
+  541	        return body
+  542	      } finally {
+  543	        endReleasedRead?.()
+  544	      }
+  545	    },
+  546	    presentCall: args => presentJobCall(`Read output from background job ${args.job_id}`, 'read', args.job_id),
+  547	  }))
+  548	
+--- lines 549-620
+  549	  ctx.tools.register(defineTool({
+  550	    name: 'job_list',
+  551	    description: 'List your background jobs (running and finished) with their ids, kinds, and statuses.',
+  552	    parameters: {},
+  553	    // Listing reads a status snapshot and consumes no output cursor or completion notice.
+  554	    isConcurrencySafe: () => true,
+  555	    output: {
+  556	      schema: { type: 'array', items: PUBLIC_JOB_SCHEMA },
+  557	      render: (_args, jobs) => [{
+  558	        type: 'text',
+  559	        text: jobs.length === 0
+  560	          ? '(no background jobs)'
+  561	          : jobs.map(t => `${t.id} [${t.kind}] ${t.status} — ${t.label}`).join('\n'),
+  562	      }],
+  563	    },
+  564	    execute(_args, exec) {
+  565	      const jobs = ctx.jobs.list(exec.agent?.id)
+  566	      return Promise.resolve(jobs.map(publicJob))
+  567	    },
+  568	    presentCall: () => presentJobCall('List background jobs', 'read'),
+  569	  }))
+  570	
+  571	  ctx.tools.register(defineTool({
+  572	    name: 'job_kill',
+  573	    description: 'Request cancellation of a running background job.',
+  574	    parameters: {
+  575	      job_id: { type: 'string', required: true, description: 'Job id returned by the tool that started the background work.' },
+  576	      reason: { type: 'string', description: 'Optional short reason, recorded in the log and forwarded to the job.' },
+  577	    },
+  578	    finalizeContent: finalizeJobContent,
+  579	    output: {
+  580	      schema: {
+  581	        type: 'object',
+  582	        additionalProperties: false,
+  583	        properties: {
+  584	          outcome: {
+  585	            type: 'string',
+  586	            required: true,
+  587	            enum: ['cancellation-requested', 'already-finished'],
+  588	          },
+  589	          job: { ...PUBLIC_JOB_SCHEMA, required: true },
+  590	        },
+  591	      },
+  592	      render: (_args, value) => [{
+  593	        type: 'text',
+  594	        text: value.outcome === 'already-finished'
+  595	          ? `job ${value.job.id} had already finished ${statusLine(value.job)}`
+  596	          : `requested cancellation of job ${value.job.id}`,
+  597	      }],
+  598	    },
+  599	    execute(args, exec) {
+  600	      const id = validateJobId(args.job_id)
+  601	      const jobs = ctx.jobs
+  602	      const result = jobs.kill(id, exec.agent?.id, args.reason)
+  603	      // The model's own kill is its delivery: the settlement notice would only
+  604	      // repeat what this tool result already said.
+  605	      if (result === 'requested') killedByModel.add(id)
+  606	      // A projection describes current state without consuming pending output.
+  607	      const job = publicJob(jobs.get(id, exec.agent?.id))
+  608	      return Promise.resolve({
+  609	        outcome: result === 'already-finished' ? 'already-finished' as const : 'cancellation-requested' as const,
+  610	        job,
+  611	      })
+  612	    },
+  613	    presentCall: args => presentJobCall(`Kill background job ${args.job_id}`, 'execute', args.job_id),
+  614	  }))
+  615	}
+===== packages/jobs/tool-jobs/src/render.ts =====
+--- lines 1-90
+    1	/**
+    2	 * Model-facing rendering of registry reads: the consuming delta as the
+    3	 * shell tools have always shown it (stdout, then one marked stderr section),
+    4	 * the `[status: …]` line, and the public job projection the tool schemas
+    5	 * expose.
+    6	 * @module @deepseek-ai/dsh-tool-jobs/render
+    7	 */
+    8	
+    9	import type { JobChunk, JobView } from '@deepseek-ai/dsh-jobs/view'
+   10	
+   11	/** Job state safe for model-authored programs; ownership and offsets are omitted. */
+   12	export interface PublicJobSnapshot {
+   13	  id: string
+   14	  kind: string
+   15	  label: string
+   16	  status: JobView['status']
+   17	  /** The live progress line while running, the terminal reason once settled. */
+   18	  detail?: string
+   19	  startedAt: number
+   20	  finishedAt?: number
+   21	}
+   22	
+   23	/**
+   24	 * The one-line qualifier the model reads beside a status: live progress while
+   25	 * the job runs, the terminal reason once it settled.
+   26	 * @param job - the job projection.
+   27	 * @returns the qualifier, or undefined when the job carries neither.
+   28	 */
+   29	export function jobDetail(job: Pick<JobView, 'progress' | 'detail'>): string | undefined {
+   30	  return job.progress ?? job.detail
+   31	}
+   32	
+   33	/**
+   34	 * Remove ownership, offsets, and limits from a registry projection.
+   35	 * @param job - the registry projection.
+   36	 * @returns the model-safe projection.
+   37	 */
+   38	export function publicJob(job: JobView): PublicJobSnapshot {
+   39	  const detail = jobDetail(job)
+   40	  return {
+   41	    id: job.id,
+   42	    kind: job.kind,
+   43	    label: job.label,
+   44	    status: job.status,
+   45	    ...detail !== undefined ? { detail } : {},
+   46	    startedAt: job.startedAt,
+   47	    ...job.finishedAt !== undefined ? { finishedAt: job.finishedAt } : {},
+   48	  }
+   49	}
+   50	
+   51	/**
+   52	 * Render generic status with optional detail.
+   53	 * @param snapshot - job state to render.
+   54	 * @returns a bracketed status line.
+   55	 */
+   56	export function statusLine(snapshot: Pick<PublicJobSnapshot, 'status' | 'detail'>): string {
+   57	  return snapshot.detail !== undefined
+   58	    ? `[status: ${snapshot.status}, ${snapshot.detail}]`
+   59	    : `[status: ${snapshot.status}]`
+   60	}
+   61	
+   62	/**
+   63	 * Render one consuming read for the model: stdout and unlabeled chunks in
+   64	 * order, then every stderr chunk in one `[stderr]` section, exactly as the
+   65	 * shell tools render a foreground result. `log` chunks are producer
+   66	 * narration for observers and never reach the model. Lost bytes — the cursor
+   67	 * fell behind the ring's retention, or a model-visible chunk carries a
+   68	 * producer-side gap — end the read with the shell tools' dropped-output
+   69	 * notice, naming the spill files the job's sources keep.
+   70	 * @param chunks - the chunks since the model cursor, in offset order.
+   71	 * @param lossy - whether bytes before `chunks` were evicted unread.
+   72	 * @param spillPaths - the complete-stream files the job currently advertises (`JobView.output.spillPaths`).
+   73	 * @returns the delta text, possibly empty.
+   74	 */
+   75	export function renderModelDelta(chunks: readonly JobChunk[], lossy: boolean, spillPaths: readonly string[]): string {
+   76	  const visible = chunks.filter(chunk => chunk.channel !== 'log')
+   77	  const out = visible.filter(chunk => chunk.channel !== 'stderr').map(chunk => chunk.text).join('')
+   78	  const err = visible.filter(chunk => chunk.channel === 'stderr').map(chunk => chunk.text).join('')
+   79	  const separator = out.length > 0 && !out.endsWith('\n') ? '\n' : ''
+   80	  const body = out + (err.length > 0 ? `${separator}[stderr]\n${err}` : '')
+   81	  if (!lossy && !visible.some(chunk => chunk.gapBefore === true)) return body
+   82	  const notice = `[some output was dropped from memory; full output: ${spillPaths.length > 0 ? spillPaths.join(', ') : '(unavailable)'}]`
+   83	  return `${body}${body.length > 0 && !body.endsWith('\n') ? '\n' : ''}${notice}`
+   84	}
+===== packages/jobs/jobs-local/src/index.ts =====
+--- lines 360-430
+  360	
+  361	  attachController(name: string): () => void {
+  362	    // One token per call keeps duplicate labels independently disposable.
+  363	    const token = Symbol(name)
+  364	    return this.layers.effect(
+  365	      this.ctx,
+  366	      layer => layer.controllers.append(token),
+  367	      { label: 'jobs.attachController()' },
+  368	    )
+  369	  }
+  370	
+  371	  /**
+  372	   * Resolve a spec's owner session to its live Agent. An owned registration
+  373	   * needs the agent registry, and the session must currently have a live
+  374	   * instance: that instance's disposal is what cancels and drops the job.
+  375	   */
+  376	  private resolveOwner(session: SessionId | undefined): Agent | undefined {
+  377	    if (session === undefined) return undefined
+  378	    const agents = this.selfCtx.get('agents')
+  379	    if (agents === undefined) {
+  380	      throw new JobError('background job ownership requires the agent registry (load @deepseek-ai/dsh-agent)', 'JOB_OWNER_REGISTRY_UNAVAILABLE')
+  381	    }
+  382	    const owner = agents.get(session)
+  383	    if (owner === undefined) {
+  384	      throw new JobError(`session "${session}" has no live agent (background job owner must be live)`, 'JOB_OWNER_NOT_LIVE')
+  385	    }
+  386	    return owner
+  387	  }
+  388	
+  389	  /**
+  390	   * Whether an attached job controller can collect and stop work owned by
+  391	   * `owner`. The global layer holds every controller attached from an unscoped
+  392	   * context — a host composition's own controls — and therefore serves every
+  393	   * owner; a scoped controller serves exactly the agents composed under it.
+  394	   * @param owner - the job's owner, or undefined for unowned work.
+  395	   * @returns whether some reachable controller serves the owner.
+  396	   */
+  397	  private servesOwner(owner?: Agent): boolean {
+  398	    if (!this.layers.global.controllers.isEmpty()) return true
+  399	    return this.layers.chainLayers(owner === undefined ? undefined : scopeOf(owner.ctx))
+  400	      .some(layer => !layer.controllers.isEmpty())
+  401	  }
+  402	
+  403	  /** Count authoritative active records for one exact owner or the shared unowned bucket. */
+  404	  private activeJobCount(owner: Agent | undefined): number {
+  405	    let count = 0
+  406	    for (const job of this.store.values()) {
+  407	      if (job.owner === owner && (job.status === 'running' || job.status === 'stopping')) count += 1
+  408	    }
+  409	    return count
+  410	  }
+  411	
+  412	  /** Look up a job and enforce caller access. */
+  413	  private expect(id: JobId, caller?: SessionId): TrackedJob {
+  414	    const job = this.store.get(id)
+  415	    if (job === undefined) throw new JobError(`unknown job ${id}`, 'JOB_NOT_FOUND')
+  416	    this.assertAccess(job, caller)
+  417	    return job
+  418	  }
+  419	
+  420	  /**
+  421	   * The isolation fence: a job with an owner is reachable only by callers
+  422	   * whose session id matches (`!== undefined` semantics — an unowned job is
+  423	   * open, and a caller-less view can never match an owned one).
+  424	   */
+  425	  private assertAccess(job: TrackedJob, caller: SessionId | undefined): void {
+  426	    if (job.owner !== undefined && job.owner.id !== caller) {
+  427	      throw new JobError(`job ${job.id} belongs to another session`, 'JOB_FOREIGN_SESSION')
+  428	    }
+  429	  }
+  430	
+--- lines 500-545
+  500	  private killJob(job: TrackedJob, reason?: string): 'requested' | 'already-finished' {
+  501	    if (isTerminal(job.status)) return 'already-finished'
+  502	    // Cancel first so a throw leaves lifecycle state unchanged.
+  503	    job.cancel(reason)
+  504	    job.status = 'stopping'
+  505	    // Last writer wins on purpose: the detail reports the latest kill intent.
+  506	    if (reason !== undefined) job.killReason = reason
+  507	    job.settleCause = 'kill'
+  508	    this.emit({ type: 'stopping', job: this.view(job) }, job.owner)
+  509	    return 'requested'
+  510	  }
+  511	
+  512	  private async waitJob(job: TrackedJob, timeoutMs: number, signal?: AbortSignal): Promise<JobView> {
+  513	    if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) {
+  514	      throw new Error(`invalid wait timeout: expected a positive number of milliseconds, got ${JSON.stringify(timeoutMs)}`)
+  515	    }
+  516	    if (!isTerminal(job.status)) {
+  517	      if (signal?.aborted) throw waitAborted()
+  518	      // The scoped deadline distinguishes a successful wait timeout from
+  519	      // caller cancellation and clears its timer on every exit.
+  520	      using d = deadline(signal, timeoutMs, TASK_WAIT_TIMEOUT)
+  521	      await new Promise<void>((resolve, reject) => {
+  522	        const onSettled = (): void => {
+  523	          job.waitResolvers.delete(onSettled)
+  524	          d.signal.removeEventListener('abort', onAbort)
+  525	          resolve()
+  526	        }
+  527	        const onAbort = (): void => {
+  528	          job.waitResolvers.delete(onSettled)
+  529	          // A settled job cannot reach here: settlement releases every waiter
+  530	          // before it announces, and each released waiter detaches this
+  531	          // listener in the same synchronous span, so nothing that reacts to a
+  532	          // settlement can abort a wait the settlement already owed.
+  533	          if (timeoutOf(d.signal, TASK_WAIT_TIMEOUT) !== undefined) {
+  534	            resolve()
+  535	          } else {
+  536	            reject(waitAborted())
+  537	          }
+  538	        }
+  539	        job.waitResolvers.add(onSettled)
+  540	        d.signal.addEventListener('abort', onAbort, { once: true })
+  541	      })
+  542	    }
+  543	    return this.view(job)
+  544	  }
+  545	
+===== packages/jobs/jobs/src/index.ts =====
+--- lines 452-598
+===== packages/shell/tool-bash/src/index.ts =====
+--- lines 239-330
+  239	/** Canonical background-handle properties shared by the bash output union. */
+  240	const BACKGROUND_OUTPUT_PROPERTIES = {
+  241	  kind: { type: 'string', required: true, const: 'background' },
+  242	  jobId: { type: 'string', required: true },
+  243	  cwd: { type: 'string', required: true },
+  244	} as const
+  245	
+  246	export function apply(ctx: Context, config: Config = {}): void {
+  247	  const backgroundEnabled = config.enableRunInBackground ?? true
+  248	  // Keeping a timed-out command needs the whole background surface: the job
+  249	  // tools to collect and stop it, and the registry itself at execution time.
+  250	  const promoteOnTimeout = (config.promoteOnTimeout ?? true) && backgroundEnabled
+  251	  const defaultMode = ctx.shell.sandboxMode
+  252	  const escalationModes: readonly SandboxMode[] = defaultMode === undefined ? [] : ESCALATION_TARGETS
+  253	  const sandboxPolicy: SandboxPolicyService | undefined = defaultMode === undefined ? undefined : ctx.get('sandboxPolicy')
+  254	  if (defaultMode !== undefined && sandboxPolicy === undefined) {
+  255	    throw new Error('tool-bash: the mounted bash executor confines but ctx.sandboxPolicy is missing')
+  256	  }
+  257	  /** Resolve the complete standing policy for this call when a confining executor is mounted. */
+  258	  const resolveSandboxPolicy = (exec: ToolExecution): SandboxExecutionPolicy | undefined =>
+  259	    sandboxPolicy?.resolve(exec.agent === undefined ? {} : { session: exec.agent.session })
+  260	
+  261	  /**
+  262	   * Resolve a sandbox-escalation request through `ctx.approval` BEFORE
+  263	   * anything executes, delegating the shared fail-closed sequence (strict
+  264	   * widening, channel resolution, outcome mapping) to
+  265	   * {@link approveEscalation}. This tool contributes only the approval
+  266	   * ingredients; {@link validateBashArgs} has already rejected the fields when
+  267	   * no sandboxing executor advertises them. The shared policy resolver is
+  268	   * required whenever the executor advertises confinement, so a split
+  269	   * composition fails at tool-plugin load.
+  270	   */
+  271	  const approveBashEscalation = (
+  272	    mode: string,
+  273	    justification: string,
+  274	    exec: ToolExecution,
+  275	    standingPolicy: SandboxExecutionPolicy | undefined,
+  276	  ): Promise<SandboxMode> => {
+  277	    const effectiveMode = (standingPolicy as SandboxExecutionPolicy).mode
+  278	    return approveEscalation(
+  279	      { requestedMode: mode, justification, effectiveMode, subject: 'command' },
+  280	      {
+  281	        approver: ctx.get('approval'),
+  282	        agent: exec.agent,
+  283	        callId: exec.callId,
+  284	        toolName: 'bash',
+  285	        signal: exec.signal,
+  286	      },
+  287	    )
+  288	  }
+  289	
+  290	  // Cross-call guidance belongs in the prompt rather than one-call schema prose.
+  291	  ctx.systemPrompt.section({
+  292	    name: 'tool:bash',
+  293	    order: ctx.systemPrompt.getSectionOrder('TOOL_BASH'),
+  294	    text: 'Check the [exit code: N] marker on every bash result; investigate failures before moving on.',
+  295	    retirement: 'The bash tool is no longer available. Its guidance no longer applies.',
+  296	  })
+  297	
+  298	  /**
+  299	   * One registration of the `bash` tool. With a registry, every call
+  300	   * registers its process as a job at its start; without one the tool is
+  301	   * foreground-only and the executor's deadline kills the command.
+  302	   */
+  303	  const bashTool = (jobs: JobRegistry | undefined): ToolDefinition => {
+  304	    const background = jobs !== undefined
+  305	    const promote = background && promoteOnTimeout
+  306	    /** Register the command as a job; the process spawns inside the starter, after admission. */
+  307	    const startJob = (registry: JobRegistry, args: BashToolArgs, exec: ToolExecution, spec: ShellExecSpec): StartedJob => {
+  308	      let proc: ShellExecution | undefined
+  309	      let stopped: string | undefined
+  310	      let hooks: ProcessJobHooks | undefined
+  311	      const id = registry.start({
+  312	        kind: 'bash',
+  313	        label: args.command,
+  314	        toolCall: { callId: exec.callId, rootCallId: exec.rootCallId },
+  315	        ...exec.agent ? { owner: exec.agent.id } : {},
+  316	        output: processSources(() => proc),
+  317	        run: () => {
+  318	          const job = processJob(
+  319	            async (signal) => {
+  320	              proc = await ctx.shell.execute({ ...spec, signal })
+  321	              return proc
+  322	            },
+  323	            started => processOutcome(started, escalationModes),
+  324	          )
+  325	          hooks = job
+  326	          return {
+  327	            done: job.done,
+  328	            // A kill from outside this call (the human's, a parallel job_kill)
+  329	            // reaches the process here; its reason is what the model reads.
+  330	            cancel: (reason) => {
+--- lines 440-535
+  440	            description: sandboxPermissionsDescription('command'),
+  441	          },
+  442	          justification: {
+  443	            type: 'string' as const,
+  444	            description: 'Required with sandbox_permissions: one sentence for the user explaining why this exact command needs the wider access. '
+  445	              + 'Use the language of the user’s current request.',
+  446	          },
+  447	        } : {},
+  448	      },
+  449	      output: {
+  450	        schema: {
+  451	          oneOf: [
+  452	            {
+  453	              type: 'object',
+  454	              additionalProperties: false,
+  455	              properties: BACKGROUND_OUTPUT_PROPERTIES,
+  456	            },
+  457	            {
+  458	              type: 'object',
+  459	              additionalProperties: false,
+  460	              properties: {
+  461	                kind: { type: 'string', required: true, const: 'promoted' },
+  462	                cwd: { type: 'string', required: true },
+  463	                jobId: { type: 'string', required: true },
+  464	                timeoutMs: { type: 'number', required: true },
+  465	                output: { type: 'string', required: true },
+  466	              },
+  467	            },
+  468	            {
+  469	              type: 'object',
+  470	              additionalProperties: false,
+  471	              properties: {
+  472	                kind: { type: 'string', required: true, const: 'foreground' },
+  473	                cwd: { type: 'string', required: true },
+  474	                exitCode: { required: true, oneOf: [{ type: 'integer' }, { type: 'null' }] },
+  475	                signal: { required: true, oneOf: [{ type: 'string' }, { type: 'null' }] },
+  476	                timedOut: { type: 'boolean', required: true },
+  477	                aborted: { type: 'boolean', required: true },
+  478	                stopped: { type: 'string' },
+  479	                timeoutMs: { type: 'number', required: true },
+  480	                stdout: {
+  481	                  type: 'object',
+  482	                  additionalProperties: false,
+  483	                  required: true,
+  484	                  properties: {
+  485	                    text: { type: 'string', required: true },
+  486	                    truncated: { type: 'boolean', required: true },
+  487	                    spillPath: { type: 'string' },
+  488	                  },
+  489	                },
+  490	                stderr: {
+  491	                  type: 'object',
+  492	                  additionalProperties: false,
+  493	                  required: true,
+  494	                  properties: {
+  495	                    text: { type: 'string', required: true },
+  496	                    truncated: { type: 'boolean', required: true },
+  497	                    spillPath: { type: 'string' },
+  498	                  },
+  499	                },
+  500	                sandbox: {
+  501	                  type: 'object',
+  502	                  additionalProperties: false,
+  503	                  properties: {
+  504	                    mode: { type: 'string', required: true },
+  505	                    denied: { type: 'boolean', required: true },
+  506	                    enforcement: { type: 'string' },
+  507	                    runnerFailed: { type: 'boolean' },
+  508	                  },
+  509	                },
+  510	              },
+  511	            },
+  512	          ],
+  513	        },
+  514	        render: (_args, value) => [{
+  515	          type: 'text',
+  516	          text: value.kind === 'background'
+  517	            ? `started background job ${value.jobId}`
+  518	            : value.kind === 'promoted'
+  519	              ? renderPromoted(value)
+  520	              : renderResult(value as { kind: 'foreground' } & ShellRunResult, escalationModes),
+  521	        }],
+  522	        presentationMeta: (_args, value) => ({ cwd: value.cwd }),
+  523	      },
+  524	      async execute(args: BashToolArgs, exec) {
+  525	        // Description is display metadata; workdir defaults to the caller's session.
+  526	        const standingPolicy = resolveSandboxPolicy(exec)
+  527	        validateBashArgs(args, standingPolicy?.mode, { escalation: escalationModes.length > 0, background: backgroundEnabled })
+  528	        const approvedMode = args.sandbox_permissions !== undefined && args.justification !== undefined
+  529	          ? await approveBashEscalation(args.sandbox_permissions, args.justification, exec, standingPolicy)
+  530	          : undefined
+  531	        const policy = approvedMode === undefined
+  532	          ? standingPolicy
+  533	          : { ...(standingPolicy as SandboxExecutionPolicy), mode: approvedMode }
+  534	        const cwd = exec.agent === undefined ? undefined : await ctx.workingDirectory.ensure(exec.agent, exec.signal)
+  535	        const workdir = resolveWorkdir(args.workdir, cwd)
+--- lines 544-625
+  544	        if (args.run_in_background === true) {
+  545	          if (jobs === undefined) {
+  546	            throw new ToolContextUnavailableError('background jobs unavailable: load @deepseek-ai/dsh-jobs and @deepseek-ai/dsh-tool-jobs')
+  547	          }
+  548	          // The caller owns cancellation until ctx.jobs commits detached ownership.
+  549	          if (exec.signal.aborted) throw toolAborted()
+  550	          const spec = ctx.shell.resolve({ ...request, onExpiry: 'none' })
+  551	          return { kind: 'background' as const, jobId: startJob(jobs, args, exec, spec).id, cwd: spec.workdir }
+  552	        }
+  553	        // A foreground call is a job the tool waits on, so the command is
+  554	        // visible and killable from the moment it starts and outlives the wait
+  555	        // when the timeout passes. Admission refused at the start (the owner's
+  556	        // job limit, no controller) runs the command under the deadline kill
+  557	        // instead, exactly as a composition without a registry does.
+  558	        if (jobs !== undefined && promote) {
+  559	          const spec = ctx.shell.resolve({ ...request, onExpiry: 'none' })
+  560	          let attached: StartedJob | undefined
+  561	          try {
+  562	            attached = startJob(jobs, args, exec, spec)
+  563	          } catch (error) {
+  564	            ctx.logger.warn(`bash: job registration refused, running in the foreground with the timeout kill instead: ${String(error)}`)
+  565	          }
+  566	          if (attached !== undefined) return waitOnJob(jobs, attached, exec, spec)
+  567	        }
+  568	        const spec = ctx.shell.resolve({ ...request, signal: exec.signal })
+  569	        let result: ShellRunResult
+  570	        try {
+  571	          result = await (await ctx.shell.execute(spec)).result()
+  572	        } catch (error) {
+  573	          throw launchFailure(error, exec.signal)
+  574	        }
+  575	        if (result.aborted) throw toolAborted()
+  576	        return { kind: 'foreground' as const, ...canonicalBashResult(result, spec.workdir) }
+  577	      },
+  578	      presentCall: presentBashCall,
+  579	      presentResult: presentBashResult,
+  580	    })
+  581	  }
+  582	
+  583	  // The background surface follows the registry. The foreground-only variant
+  584	  // registers now unless a registry is already composed, the job-backed
+  585	  // variant replaces it for as long as `ctx.jobs` is present, and the
+  586	  // foreground-only one returns when the registry unloads while this plugin
+  587	  // stays. Both registrations belong to this plugin's own fiber.
+  588	  if (!backgroundEnabled) {
+  589	    ctx.tools.register(bashTool(undefined))
+  590	    return
+  591	  }
+  592	  let foregroundOnly = ctx.get('jobs') === undefined ? ctx.tools.register(bashTool(undefined)) : undefined
+  593	  ctx.inject(['jobs'], (jobCtx) => {
+  594	    foregroundOnly?.()
+  595	    foregroundOnly = undefined
+  596	    const unregister = ctx.tools.register(bashTool(jobCtx.jobs))
+  597	    jobCtx.effect(() => () => {
+  598	      unregister()
+  599	      if (ctx.fiber.state === FiberState.ACTIVE) foregroundOnly = ctx.tools.register(bashTool(undefined))
+  600	    })
+  601	  })
+  602	}
+===== packages/core/tools/src/schema.ts =====
+--- lines 445-459
+  445	/**
+  446	 * Compile the implicit open parameter object into raw JSON Schema.
+  447	 * @param spec - per-property parameter definitions.
+  448	 * @returns An object-rooted raw schema with no implicit-root openness override.
+  449	 */
+  450	export function parameterSchemaSpecToJsonSchema(spec: ParameterSchemaSpec): ParameterJsonSchema {
+  451	  const compiled = compilePropertyMap(spec, 'parameters')
+  452	  const schema: ParameterJsonSchema = {
+  453	    type: 'object',
+  454	    properties: compiled.properties,
+  455	    ...(compiled.required === undefined ? {} : { required: compiled.required }),
+  456	  }
+  457	  assertSupportedJsonSchema(schema)
+  458	  return schema
+  459	}
+===== packages/subprocess/subprocess-local/src/spawn.ts =====
+--- lines 340-385
+  340	   * cleanup, retain a failed observation because removing its private evidence
+  341	   * must not turn a later wait into a false success. The first confirmed
+  342	   * absence is the permanent no-more-signals boundary and cancels pending
+  343	   * escalation before stale identity can be used.
+  344	   */
+  345	  const observeRangeExit = (): Promise<void> => {
+  346	    rangeExitObservation ??= (async () => {
+  347	      await launch.owner.waitForExit()
+  348	      rangeExitObserved = true
+  349	      if (graceTimer !== undefined) clearTimeout(graceTimer)
+  350	      graceTimer = undefined
+  351	      spec.signal?.removeEventListener('abort', onAbort)
+  352	      scheduleOwnerCleanup()
+  353	    })().catch((error: unknown) => {
+  354	      if (!settled || !scheduleOwnerCleanup()) rangeExitObservation = undefined
+  355	      throw error
+  356	    })
+  357	    return rangeExitObservation
+  358	  }
+  359	
+  360	  const kill = (sig: 'SIGTERM' | 'SIGKILL', cancellationReason?: unknown): void => {
+  361	    if (rangeExitObserved) return
+  362	    launch.owner.signal(sig, cancellationReason)
+  363	  }
+  364	
+  365	  const terminateWithReason = (cancellationReason: unknown): void => {
+  366	    if (rangeExitObserved || terminationStarted) return
+  367	    terminationStarted = true
+  368	    // Keep the shared observation rejection available to waitForExit() without
+  369	    // leaking an unhandled rejection when a caller only invokes terminate().
+  370	    void observeRangeExit().catch(() => {})
+  371	    kill('SIGTERM', cancellationReason)
+  372	    graceTimer = setTimeout(() => {
+  373	      graceTimer = undefined
+  374	      kill('SIGKILL')
+  375	    }, spec.graceMs)
+  376	  }
+  377	
+  378	  const terminate = (): void => {
+  379	    terminateWithReason(new Error('subprocess terminated before target start'))
+  380	  }
+  381	
+  382	  const terminateForHostExit = (): void => {
+  383	    launch.owner.terminateForHostExit()
+  384	  }
+  385	
+===== packages/shell/bash-local/src/index.ts =====
+--- lines 70-180
+   70	}
+   71	
+   72	/**
+   73	 * Reject a resolved section this executor could not run with. The schema
+   74	 * expresses neither "positive and finite" nor the timer bound `graceMs` has to
+   75	 * fit, so a stored value that cannot be used fails at the next command.
+   76	 * @param config - the live configuration, schema-valid by construction.
+   77	 * @throws Error naming the field that cannot be used.
+   78	 */
+   79	export function assertServiceableBashConfig(config: Config): void {
+   80	  assertPositiveFinite('timeoutMs', config.timeoutMs.get())
+   81	  assertPositiveFinite('maxTimeoutMs', config.maxTimeoutMs.get())
+   82	  assertPositiveFinite('maxOutputBytes', config.maxOutputBytes.get())
+   83	  assertPositiveFinite('maxSpillBytes', config.maxSpillBytes.get())
+   84	  assertPositiveFinite('graceMs', config.graceMs.get())
+   85	  if (config.graceMs.get() > MAX_TIMER_DELAY_MS) {
+   86	    throw new Error(`bash-local: graceMs must be no greater than ${MAX_TIMER_DELAY_MS}`)
+   87	  }
+   88	}
+   89	
+   90	/**
+   91	 * Local bash executor over `ctx.subprocess`. Bounded output, spill files,
+   92	 * managed-range SIGTERM→SIGKILL escalation, and quiescence are the subprocess
+   93	 * service's mechanics; this executor supplies their configured budgets per spawn, so a
+   94	 * still-running background process stays managed (killed and joined at
+   95	 * composition teardown) even across an executor reload.
+   96	 */
+   97	export class LocalBashExecutor extends ShellExecutor {
+   98	  static inject = ['subprocess']
+   99	
+  100	  static Config = z.object({
+  101	    cwd: z.string().volatile(),
+  102	    timeoutMs: z.number().default(120_000).volatile(),
+  103	    maxTimeoutMs: z.number().default(600_000).volatile(),
+  104	    maxOutputBytes: z.number().default(64_000).volatile(),
+  105	    maxSpillBytes: z.number().default(DEFAULT_MAX_SPILL_BYTES).volatile(),
+  106	    graceMs: z.number().default(DEFAULT_GRACE_MS).volatile(),
+  107	  })
+  108	
+  109	  constructor(ctx: Context, readonly config: Config) {
+  110	    super(ctx)
+  111	  }
+  112	
+  113	  /**
+  114	   * Resolve a request into a fully-specified spec: fill `workdir` from
+  115	   * `config.cwd` (else `process.cwd()`), and `timeoutMs` from
+  116	   * `config.timeoutMs`, capped at `config.maxTimeoutMs`. The tool layer calls
+  117	   * this before {@link execute}, so it receives explicit values and never
+  118	   * re-defaults.
+  119	   */
+  120	  resolve(request: ShellExecRequest): ShellExecSpec {
+  121	    assertServiceableBashConfig(this.config)
+  122	    const timeoutMs = clampTimeout(
+  123	      request.timeoutMs,
+  124	      this.config.timeoutMs.get(),
+  125	      this.config.maxTimeoutMs.get(),
+  126	      'bash-local: request.timeoutMs',
+  127	    )
+  128	    const stdoutMaxBytes = request.stdoutMaxBytes ?? this.config.maxOutputBytes.get()
+  129	    assertPositiveFinite('request.stdoutMaxBytes', stdoutMaxBytes)
+  130	    return {
+  131	      command: request.command,
+  132	      workdir: request.workdir ?? this.config.cwd.get() ?? process.cwd(),
+  133	      timeoutMs,
+  134	      onExpiry: request.onExpiry ?? 'kill',
+  135	      stdoutMaxBytes,
+  136	      ...request.signal ? { signal: request.signal } : {},
+  137	      // Carry stdin/ordinary env/trusted dshEnv through verbatim — optional,
+  138	      // no config default. The subprocess service owns the scrub and merge order.
+  139	      ...request.stdin !== undefined ? { stdin: request.stdin } : {},
+  140	      ...request.env !== undefined ? { env: request.env } : {},
+  141	      ...request.dshEnv !== undefined ? { dshEnv: request.dshEnv } : {},
+  142	      // Carry a sandbox policy through verbatim: this executor never
+  143	      // confines, so the field is inert here (the seam contract) — a
+  144	      // sandboxing subclass overrides resolve() to stamp its default instead.
+  145	      sandboxPolicy: request.sandboxPolicy,
+  146	    }
+  147	  }
+  148	
+  149	  /** Map one resolved bash spec and explicit argv onto a fully-specified subprocess spawn. */
+  150	  // XXX(stateful-shell): evaluate persistent cwd or PTY sessions when workflows require shell state.
+  151	  private spawnSpec(
+  152	    spec: ShellExecSpec,
+  153	    argv: readonly string[],
+  154	    stdoutMaxBytes: number,
+  155	    signal: AbortSignal | undefined,
+  156	  ): SubprocessSpawnSpec {
+  157	    const collect = (maxBytes: number): SubprocessCollect =>
+  158	      ({ maxBytes, spill: { maxBytes: this.config.maxSpillBytes.get() } })
+  159	    return {
+  160	      argv,
+  161	      cwd: spec.workdir,
+  162	      stdio: {
+  163	        stdin: spec.stdin !== undefined ? { data: spec.stdin } : 'ignore',
+  164	        stdout: collect(stdoutMaxBytes),
+  165	        stderr: collect(this.config.maxOutputBytes.get()),
+  166	      },
+  167	      graceMs: this.config.graceMs.get(),
+  168	      signal,
+  169	      // One explicit env map for the seam, layered so the trusted dshEnv
+  170	      // snapshot beats both the caller's env and the terminal overrides; the
+  171	      // subprocess service merges the whole map after its ambient scrub.
+  172	      env: { ...ENV_OVERRIDES, ...spec.env, ...spec.dshEnv },
+  173	    }
+  174	  }
+  175	
+  176	  /** The collect-mode readers the executor itself requested (present by construction). */
+  177	  private static collected(handle: SubprocessHandle): { stdout: SubprocessOutputReader; stderr: SubprocessOutputReader } {
+  178	    const { stdout, stderr } = handle.collected
+  179	    /* v8 ignore start -- collect dispositions expose both readers by the seam contract; defensive. */
+  180	    if (stdout === undefined || stderr === undefined) {
+===== packages/shell/shell-env/src/index.ts =====
+--- lines 145-215
+  145	          throw new Error(`bash env key "${key}" is already owned by contributor "${owner}"; contributor "${contributor.name}" cannot also own it`)
+  146	        }
+  147	      }
+  148	
+  149	      this.contributors.set(contributor.name, contributor)
+  150	      for (const [key] of variables) this.keyOwners.set(key, contributor.name)
+  151	      yield () => {
+  152	        this.contributors.delete(contributor.name)
+  153	        for (const [key] of variables) this.keyOwners.delete(key)
+  154	      }
+  155	    }.bind(this), 'bashEnv.register()')
+  156	    return () => void dispose()
+  157	  }
+  158	
+  159	  /**
+  160	   * Build the trusted `DSH_*` snapshot for one shell tool execution.
+  161	   * @param execution - the current tool execution.
+  162	   * @returns an immutable environment overlay containing built-ins and current contributions.
+  163	   */
+  164	  collect(execution: ToolExecution): DshEnvironment {
+  165	    const values: Record<DshEnvironmentKey, string> = {
+  166	      [DSH_HOME_ENV]: this.dshHome,
+  167	      [DSH_SHELL_KEY]: '1',
+  168	    }
+  169	    // A single-executable application runs its embedded entry instead of a script argument. The
+  170	    // browser worker image answers no `node:sea`, so the module is looked up at run time.
+  171	    const sea = process.getBuiltinModule('node:sea') as typeof import('node:sea') | undefined
+  172	    if (sea === undefined || !sea.isSea()) values[DSH_NODE_EXECUTABLE_KEY] = process.execPath
+  173	    if (execution.agent !== undefined) {
+  174	      values[DSH_SESSION_ID_KEY] = execution.agent.session.header.id
+  175	    }
+  176	    const profile = this.ctx.get('profileContext')
+  177	    if (profile !== undefined) {
+  178	      values[DSH_PROFILE_KEY] = profile.name
+  179	      values[DSH_PROFILE_DIR_KEY] = profile.dir
+  180	      values[DSH_INSTALL_DIR_KEY] = dirname(profile.installAnchor)
+  181	    }
+  182	
+  183	    for (const contributor of [...this.contributors.values()].sort((left, right) => left.name.localeCompare(right.name))) {
+  184	      const resolved = contributor.resolve(execution)
+  185	      for (const [rawKey, value] of Object.entries(resolved)) {
+  186	        const key = rawKey as DshEnvironmentKey
+  187	        if (!Object.hasOwn(contributor.variables, key)) {
+  188	          throw new ShellEnvError(`bash env contributor "${contributor.name}" returned undeclared key "${key}"`, 'SHELL_ENV_CONTRIBUTION_INVALID')
+  189	        }
+  190	        if (typeof value !== 'string') {
+  191	          throw new ShellEnvError(
+  192	            `bash env contributor "${contributor.name}" returned a non-string value for "${key}"`,
+  193	            'SHELL_ENV_CONTRIBUTION_INVALID',
+  194	          )
+  195	        }
+  196	        values[key] = value
+  197	      }
+  198	    }
+  199	
+  200	    return Object.freeze(Object.fromEntries(Object.entries(values).sort(([left], [right]) => left.localeCompare(right))))
+  201	  }
+  202	
+  203	  // TODO(bash-env-list-builtins): Include registry-owned built-ins before diagnostics,
+  204	  // prompt, or UI code treats list() as an exhaustive environment catalog.
+  205	  /**
+  206	   * Enumerate plugin-contributed variables without executing their resolvers.
+  207	   * @returns declarations sorted by environment variable name.
+  208	   */
+  209	  list(): BashEnvVariableInfo[] {
+  210	    return [...this.contributors.values()]
+  211	      .flatMap(contributor => Object.entries(contributor.variables).map(([key, variable]) => ({
+  212	        contributor: contributor.name,
+  213	        description: variable.description,
+  214	        key: key as DshEnvironmentKey,
+  215	      })))
+===== packages/session/working-directory/src/index.ts =====
+--- lines 1-140
+    1	/**
+    2	 * Session working directories, durable changes, and model context.
+    3	 * @module @deepseek-ai/dsh-working-directory
+    4	 */
+    5	
+    6	import { isAbsolute } from 'node:path'
+    7	import { Context, Service } from '@deepseek-ai/cordis'
+    8	import z from '@deepseek-ai/schemastery'
+    9	import { z as zod } from 'zod'
+   10	import type { Agent } from '@deepseek-ai/dsh-agent'
+   11	import type {} from '@deepseek-ai/dsh-fs'
+   12	import { createUserMessage } from '@deepseek-ai/dsh-llm'
+   13	import type { Session } from '@deepseek-ai/dsh-session'
+   14	import type { ProjectionHandle } from '@deepseek-ai/dsh-session-projection'
+   15	import type {} from '@deepseek-ai/dsh-system-prompt'
+   16	import { WorkingDirectoryError } from './error.ts'
+   17	
+   18	export type * from './types.ts'
+   19	export { WorkingDirectoryError, type WorkingDirectoryErrorCode } from './error.ts'
+   20	
+   21	declare module '@deepseek-ai/cordis' {
+   22	  interface Events {
+   23	    /**
+   24	     * Coordinate directory validation and publication with a resource operation
+   25	     * on the directory, such as a checkout being removed. A listener that must
+   26	     * wait awaits that operation, then calls `next()`; every other listener
+   27	     * calls `next()` at once. A rejection fails this access and leaves the
+   28	     * recorded directory unchanged; it is not a fallback.
+   29	     * @param request - owner, requested path (null validates the current directory), and the access's cancellation.
+   30	     * @param next - perform validation and commit.
+   31	     * @mode waterfall
+   32	     */
+   33	    'working-directory/access'(
+   34	      request: { agent: Agent; path: string | null; signal: AbortSignal },
+   35	      next: () => Promise<string>,
+   36	    ): Promise<string>
+   37	  }
+   38	  interface Context {
+   39	    workingDirectory: WorkingDirectoryService
+   40	  }
+   41	}
+   42	
+   43	declare module '@deepseek-ai/dsh-llm' {
+   44	  interface MessageSourceMap {
+   45	    /**
+   46	     * Committed working-directory transition notices.
+   47	     * @persistenceAttribution
+   48	     */
+   49	    'working-directory': { kind: 'working-directory' }
+   50	  }
+   51	}
+   52	
+   53	declare module '@deepseek-ai/dsh-session/types' {
+   54	  interface SessionEventMap {
+   55	    /**
+   56	     * Directory change recorded by releases whose model could move the directory. Readers ignore it: a
+   57	     * Session that holds one resumes in its original project, or in the directory of its last
+   58	     * `workspace-root/change`.
+   59	     * @deprecated No writer records this event. `WorkingDirectoryService.set` records
+   60	     * `workspace-root/change`.
+   61	     */
+   62	    'working-directory/change': {
+   63	      /** Absolute directory the Session worked in after the change. */
+   64	      cwd: string
+   65	    }
+   66	    /** Host move of the Session's directory; the immutable Session header retains the original project. */
+   67	    'workspace-root/change': {
+   68	      /** Absolute directory the Session works in from this event on. */
+   69	      cwd: string
+   70	    }
+   71	  }
+   72	}
+   73	
+   74	/** Deployment default for Sessions without an original project directory. */
+   75	export interface Config {
+   76	  /** Absolute execution-world fallback directory; omitted values use the launch directory. */
+   77	  defaultDirectory?: string
+   78	}
+   79	
+   80	/**
+   81	 * One owner for each Session's directory and its model-visible changes.
+   82	 *
+   83	 * A Session works in one directory. Relative paths resolve from it, and it is the workspace root that
+   84	 * the write boundary, file views, and discovery follow. Only Host operations move it, through {@link set}
+   85	 * or the recovery of {@link ensure}. The `working-directory/change` events of a log written while the
+   86	 * model could move the directory do not move it.
+   87	 */
+   88	export class WorkingDirectoryService extends Service {
+   89	  static inject = ['fs', 'sessionProjections', 'systemPrompt']
+   90	
+   91	  static Config: z<Config> = z.object({
+   92	    defaultDirectory: z.string(),
+   93	  })
+   94	
+   95	  /** Absolute deployment fallback for Sessions with no recorded original directory. */
+   96	  readonly defaultDirectory: string
+   97	  private readonly pending = new WeakMap<Session, Promise<void>>()
+   98	  private readonly operations = new Set<Promise<unknown>>()
+   99	  private readonly lifecycle = new AbortController()
+  100	
+  101	  private workingDirectoryProjectionHandle!: ProjectionHandle<string | null>
+  102	
+  103	  constructor(ctx: Context, config: Config) {
+  104	    super(ctx, 'workingDirectory')
+  105	    const directory = config.defaultDirectory ?? process.cwd()
+  106	    if (!isAbsolute(directory)) throw new Error('working-directory: defaultDirectory must be absolute')
+  107	    this.defaultDirectory = directory
+  108	  }
+  109	
+  110	  protected async [Service.init](): Promise<void> {
+  111	    const ctx = this.ctx
+  112	    const directorySchema = zod.string().min(1).refine(isAbsolute).nullable()
+  113	    this.workingDirectoryProjectionHandle = await ctx.sessionProjections.register({
+  114	      key: 'workingDirectory',
+  115	      stateVersion: 3,
+  116	      stateSchema: directorySchema,
+  117	      init: header => header.cwd ?? null,
+  118	      apply: (state, event) => event.type === 'workspace-root/change' ? event.data.cwd : state,
+  119	      wire: { viewSchema: directorySchema, view: state => state },
+  120	    })
+  121	    ctx.systemPrompt.context({
+  122	      name: 'working-directory:current',
+  123	      order: ctx.systemPrompt.getContextOrder('WORKING_DIRECTORY'),
+  124	      required: true,
+  125	      interpolate: false,
+  126	      text: context => context.agent === undefined ? '' : this.contextText(context.agent.session),
+  127	    })
+  128	    ctx.on('system-prompt/assemble', async (_assembly, context, next) => {
+  129	      if (context.agent === undefined) return next()
+  130	      await this.ensure(context.agent, context.signal)
+  131	      const assembly = await next()
+  132	      this.lifecycle.signal.throwIfAborted()
+  133	      const text = this.contextText(context.agent.session)
+  134	      const contribution = assembly.contexts.find(entry => entry.name === 'working-directory:current')
+  135	      if (contribution === undefined) assembly.contexts.unshift({ name: 'working-directory:current', text, interpolate: false })
+  136	      else {
+  137	        contribution.text = text
+  138	        contribution.interpolate = false
+  139	      }
+  140	      return assembly

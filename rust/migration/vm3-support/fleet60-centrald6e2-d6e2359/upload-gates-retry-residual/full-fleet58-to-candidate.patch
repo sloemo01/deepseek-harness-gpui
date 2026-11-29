@@ -1,0 +1,1805 @@
+diff --git a/README.md b/README.md
+index ecf1a4f3a..120256f8f 100644
+--- a/README.md
++++ b/README.md
+@@ -40,7 +40,7 @@ The detailed operational requirements are in [oom-and-operational-issue-research
+ 
+ This is **not ready for users yet**, but the rewrite has moved beyond a scaffold:
+ 
+-- latest central milestones: the **Fusion audit-fix wave is landing directly on central** — `Completed in Xs` now folds at the top of the turn with a nested Ran-commands/Bash disclosure exactly like the oracle, completed native turns render again (transcript layout restored), the right-sidebar Start panel renders the oracle artwork and colors, the browser model catalog/Files workspace path are restored, and two startup-crash regressions are fixed with regression tests, every fix runtime-verified against the live oracle before commit; before that, the **vm4 backend remediation wave-4 deep merge is central** (`baea3d31c2`) after full cross-branch integration repair — it carries session-controller hardening, model-catalog composition with picker directory + composer fallback, endpoint surface expansion, web backend composition fixes, and terminal/workspace depth, validated by green cargo checks across the gpui/web/desktop apps; **two Fusion audit-fix agents are now running continuous compare-then-fix passes** against the live oracle for both the native GPUI app and the browser WebUI, walking every user-visible surface (including scrollable settings contents, right-sidebar panels, dark mode, working-turn states, and animations) and fixing each verified delta in small rebased commits; earlier milestones: **real tool-using turns execute end-to-end** through the live NIM pipeline (oracle `write`/`bash` tools run, not just text responses); the browser WebUI runtime hang is fixed and validated; session reselection correctly restores transcripts with oracle hero/settling phases; transcript typing/markdown rendering is oracle-aligned and runtime-verified (bold markdown renders correctly); the memory-boot explosion is root-caused and fixed; the sandbox host-unary parity matrix passes; Web Settings mutation/composition, composer Enter behavior, plugin settings cards, and post-turn frame parity (session header, Chat/Trajectory tabs, Environment panel, model+effort label, turn counter) are merged; the browser right sidebar now renders its real oracle contents (Workspace files, New terminal, shell chooser, Browser, More tools, split/fullscreen/collapse controls); the bottom-left sidebar item correctly reads `More` in both apps; **the dsh-plugin.org registry compatibility matrix is 20/20 plugins installing and 16/20 activating** with real invocation passing on several, the remaining failure classes under active remediation; integration validation passes cargo checks and pre-push typecheck 5/5 on every merge; fresh runtime validation now confirms Bash/tool transcript rows render in the browser WebUI (live during turns and expandable after completion), the hero surface renders the oracle's centered `Into the Unknown` home with workspace/mode chips, the `Completed in Xs` hierarchy sits at the top of turn output, context-injection rows project during turns, the native session frame and open-in picker exist, and the trajectory swimlane rebuild plus collapsed-rail surfaces have landed in the native app — while browser-client wiring of several of those surfaces, session-title generation, usage-accounting completeness, and exact transcript action chrome remain under active remediation;
++- latest central milestones: the **second Fusion audit-fix wave is central** — interactive Ask-question works end-to-end in the native app (model asks, user answers in the composer, model continues, with oracle answer bubbles), the Workspace Write permission pill genuinely enforces (Read Only blocks real Bash writes), Think rows match the oracle collapsed and expanded (verified by recorded-session replay), auto-generated session titles, the locked Standard-mode header chip, the Environment panel, real model labels, provider rows in Settings › Models with live apply, and the answer-copy affordance all landed, every item runtime-verified against the live oracle; the first **Fusion audit-fix wave** — `Completed in Xs` now folds at the top of the turn with a nested Ran-commands/Bash disclosure exactly like the oracle, completed native turns render again (transcript layout restored), the right-sidebar Start panel renders the oracle artwork and colors, the browser model catalog/Files workspace path are restored, and two startup-crash regressions are fixed with regression tests, every fix runtime-verified against the live oracle before commit; before that, the **vm4 backend remediation wave-4 deep merge is central** (`baea3d31c2`) after full cross-branch integration repair — it carries session-controller hardening, model-catalog composition with picker directory + composer fallback, endpoint surface expansion, web backend composition fixes, and terminal/workspace depth, validated by green cargo checks across the gpui/web/desktop apps; **two Fusion audit-fix agents are now running continuous compare-then-fix passes** against the live oracle for both the native GPUI app and the browser WebUI, walking every user-visible surface (including scrollable settings contents, right-sidebar panels, dark mode, working-turn states, and animations) and fixing each verified delta in small rebased commits; earlier milestones: **real tool-using turns execute end-to-end** through the live NIM pipeline (oracle `write`/`bash` tools run, not just text responses); the browser WebUI runtime hang is fixed and validated; session reselection correctly restores transcripts with oracle hero/settling phases; transcript typing/markdown rendering is oracle-aligned and runtime-verified (bold markdown renders correctly); the memory-boot explosion is root-caused and fixed; the sandbox host-unary parity matrix passes; Web Settings mutation/composition, composer Enter behavior, plugin settings cards, and post-turn frame parity (session header, Chat/Trajectory tabs, Environment panel, model+effort label, turn counter) are merged; the browser right sidebar now renders its real oracle contents (Workspace files, New terminal, shell chooser, Browser, More tools, split/fullscreen/collapse controls); the bottom-left sidebar item correctly reads `More` in both apps; **the dsh-plugin.org registry compatibility matrix is 20/20 plugins installing and 16/20 activating** with real invocation passing on several, the remaining failure classes under active remediation; integration validation passes cargo checks and pre-push typecheck 5/5 on every merge; fresh runtime validation now confirms Bash/tool transcript rows render in the browser WebUI (live during turns and expandable after completion), the hero surface renders the oracle's centered `Into the Unknown` home with workspace/mode chips, the `Completed in Xs` hierarchy sits at the top of turn output, context-injection rows project during turns, the native session frame and open-in picker exist, and the trajectory swimlane rebuild plus collapsed-rail surfaces have landed in the native app — while browser-client wiring of several of those surfaces, session-title generation, usage-accounting completeness, and exact transcript action chrome remain under active remediation;
+ - the Rust workspace contains the migrated backend, session/persistence, tool, provider, plugin, workspace, terminal, settings, chat, and GPUI/Web UI crate families;
+ - the native GPUI application shell and the Rust/Leptos/WASM browser shell exist and share the Rust backend direction;
+ - workspace/session creation, listing, rename/follow behavior, persistence foundations, session projections, live Agent objects, controller facades, token accounting, and large parts of the settings/workspace/terminal/plugin surface are implemented in Rust;
+diff --git a/packages/context/time-context/README.i18n.yaml b/packages/context/time-context/README.i18n.yaml
+index 8b796cecd..c67f785f1 100644
+--- a/packages/context/time-context/README.i18n.yaml
++++ b/packages/context/time-context/README.i18n.yaml
+@@ -18,8 +18,8 @@
+   en: 0289a0503ae95934
+   zh: 8aa8e24f9fcba4f4
+ /deepseek-ai-dsh-time-context/use-this-package/what-the-model-gets:
+-  en: 104b5d5609b00f33
+-  zh: f6115b4eaa24bda7
++  en: 0e21e8d7d9defb2a
++  zh: 0529c69a9550b87e
+ /deepseek-ai-dsh-time-context/use-this-package/configuration:
+   en: e6ac1f330c18c69c
+   zh: 9e969a5b377ba62a
+@@ -48,8 +48,8 @@
+   en: 2d7737ecbb6d396a
+   zh: d143ab388368b54e
+ /deepseek-ai-dsh-time-context/model-experience/preparation-time-temporal-context/what-the-model-sees:
+-  en: 945a84da62e8ff62
+-  zh: 935dc3f93f862f3f
++  en: 1f3112f658eead42
++  zh: 252b8a0d311b7831
+ /deepseek-ai-dsh-time-context/model-experience/preparation-time-temporal-context/what-the-model-sees/first-step:
+   en: 58d49c94906946dd
+   zh: e42ca0fe4ec2878d
+diff --git a/packages/context/time-context/README.md b/packages/context/time-context/README.md
+index 4221bb8c9..c0e13ce52 100644
+--- a/packages/context/time-context/README.md
++++ b/packages/context/time-context/README.md
+@@ -29,7 +29,7 @@ Mount this plugin when the model should interpret unqualified dates and times in
+ 
+ ### What the model gets
+ 
+-Each injected reading has three lines: an ISO-shaped timestamp with numeric offset and IANA zone, the browser-zone policy for the request, and the elapsed duration in compact whole-second units. Step 1 measures from the latest preceding model-visible message; later steps measure from the preceding time-context event in the same turn. A missing baseline reports `unavailable`, and backward wall-clock movement clamps elapsed time to zero.
++Each injected reading has three lines: an ISO-shaped timestamp with numeric offset and IANA zone, the browser-zone policy for the request, and the elapsed duration in compact whole-second units. The message wraps the reading in `<system-reminder>`, while its source section stores the unwrapped reading. Step 1 measures from the latest preceding model-visible message; later steps measure from the preceding time-context event in the same turn. A missing baseline reports `unavailable`, and backward wall-clock movement clamps elapsed time to zero.
+ 
+ ### Configuration
+ 
+@@ -102,22 +102,26 @@ Read these pages when the package-level contract is not enough. They move from t
+ 
+ #### What the model sees
+ 
+-Each injected message contains three lines. `<timestamp>` is an ISO-shaped timestamp with numeric offset and IANA zone; durations use compact whole-second units.
++Each injected message wraps three lines in a reminder. `<timestamp>` is an ISO-shaped timestamp with numeric offset and IANA zone; durations use compact whole-second units.
+ 
+ ##### First step
+ 
+ ```markdown
++<system-reminder>
+ Time sampled while preparing turn <turn>, step 1: <timestamp>
+ Browser time zone for this request: <iana-zone-or-mixed-or-unavailable-policy>.
+ Elapsed since the preceding model-visible message: <duration-or-unavailable>.
++</system-reminder>
+ ```
+ 
+ ##### Later steps
+ 
+ ```markdown
++<system-reminder>
+ Time sampled while preparing turn <turn>, step <step>: <timestamp>
+ Browser time zone for this request: <iana-zone-or-mixed-or-unavailable-policy>.
+ Elapsed since the preceding step context: <duration-or-unavailable>.
++</system-reminder>
+ ```
+ 
+ #### Token effect
+diff --git a/packages/context/time-context/README.zh.md b/packages/context/time-context/README.zh.md
+index 11bd48db8..c4ade8dc4 100644
+--- a/packages/context/time-context/README.zh.md
++++ b/packages/context/time-context/README.zh.md
+@@ -29,7 +29,7 @@ kind: "package-reference"
+ 
+ ### 模型能得到什么
+ 
+-每条注入读数包含三行：带数字偏移与 IANA 时区、形如 ISO 的时间戳，该请求的浏览器时区策略，以及以紧凑整秒单位表示的经过时长。第 1 步从最新一条先前模型可见消息起测量；后续步骤从同一轮次中前一个 time-context 事件起测量。缺少基线时报告 `unavailable`，挂钟时间倒退时把经过时长钳制为零。
++每条注入读数包含三行：带数字偏移与 IANA 时区、形如 ISO 的时间戳，该请求的浏览器时区策略，以及以紧凑整秒单位表示的经过时长。消息用 `<system-reminder>` 包裹读数，来源段落则保留未包裹的读数。第 1 步从最新一条先前模型可见消息起测量；后续步骤从同一轮次中前一个 time-context 事件起测量。缺少基线时报告 `unavailable`，挂钟时间倒退时把经过时长钳制为零。
+ 
+ ### 配置
+ 
+@@ -102,22 +102,26 @@ pre-step 监听器在等待投影注册前安装。激活期间到达的步骤
+ 
+ #### 模型看到的内容
+ 
+-每条注入消息包含三行。`<timestamp>` 是带数字偏移和 IANA 时区、形如 ISO 的时间戳；持续时间使用紧凑的整秒单位。
++每条注入消息以提醒包裹三行内容。`<timestamp>` 是带数字偏移和 IANA 时区、形如 ISO 的时间戳；持续时间使用紧凑的整秒单位。
+ 
+ ##### 第一步
+ 
+ ```markdown
++<system-reminder>
+ Time sampled while preparing turn <turn>, step 1: <timestamp>
+ Browser time zone for this request: <iana-zone-or-mixed-or-unavailable-policy>.
+ Elapsed since the preceding model-visible message: <duration-or-unavailable>.
++</system-reminder>
+ ```
+ 
+ ##### 后续步骤
+ 
+ ```markdown
++<system-reminder>
+ Time sampled while preparing turn <turn>, step <step>: <timestamp>
+ Browser time zone for this request: <iana-zone-or-mixed-or-unavailable-policy>.
+ Elapsed since the preceding step context: <duration-or-unavailable>.
++</system-reminder>
+ ```
+ 
+ #### Token 影响
+diff --git a/packages/context/time-context/src/index.ts b/packages/context/time-context/src/index.ts
+index 160beb9e8..059e63623 100644
+--- a/packages/context/time-context/src/index.ts
++++ b/packages/context/time-context/src/index.ts
+@@ -234,7 +234,7 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
+       messages: [
+         ...decision.messages,
+         createUserMessage({
+-          content: [{ type: 'text', text }],
++          content: [{ type: 'text', text: `<system-reminder>\n${text}\n</system-reminder>` }],
+           source: { kind: name, form: 'snapshot', sections: [{ name, text }] },
+         }),
+       ],
+diff --git a/packages/context/time-context/tests/time-context.spec.ts b/packages/context/time-context/tests/time-context.spec.ts
+index bf4d82376..0a3f64298 100644
+--- a/packages/context/time-context/tests/time-context.spec.ts
++++ b/packages/context/time-context/tests/time-context.spec.ts
+@@ -173,15 +173,16 @@ describe('durable step context', () => {
+     await fire(ctx, sessionAgent(session), 1, 1)
+ 
+     expect(contextTexts(session)).toEqual([
+-      'Time sampled while preparing turn 1, step 1: 2026-07-15T09:01:01+08:00[Asia/Shanghai]\n'
++      '<system-reminder>\n'
++      + 'Time sampled while preparing turn 1, step 1: 2026-07-15T09:01:01+08:00[Asia/Shanghai]\n'
+       + 'Browser time zone for this request: Asia/Shanghai. Interpret otherwise-unqualified dates and times in this zone.\n'
+-      + 'Elapsed since the preceding model-visible message: 1d 1h 1m 1s.',
++      + 'Elapsed since the preceding model-visible message: 1d 1h 1m 1s.\n</system-reminder>',
+     ])
+     const event = session.snapshotEvents().at(-1)
+     expect(event?.type).toBe('user/message')
+     if (event?.type !== 'user/message') throw new Error('missing time context')
+     // The reading is a `snapshot`-form context: one named contribution whose
+-    // text is exactly what the model read, so a consumer attributes it without
++    // text omits the reminder frame, so a consumer attributes it without
+     // re-splitting prose.
+     expect(event.data.source).toEqual({
+       kind: 'time-context',
+@@ -236,9 +237,10 @@ describe('durable step context', () => {
+     await fire(ctx, agent, 3, 2)
+ 
+     expect(contextTexts(session)[1]).toBe(
+-      'Time sampled while preparing turn 3, step 2: 2026-07-14T00:01:01+00:00[UTC]\n'
++      '<system-reminder>\n'
++      + 'Time sampled while preparing turn 3, step 2: 2026-07-14T00:01:01+00:00[UTC]\n'
+       + 'Browser time zone for this request: unavailable. Ask the user to clarify otherwise-unqualified dates and times.\n'
+-      + 'Elapsed since the preceding step context: 1m 1s.',
++      + 'Elapsed since the preceding step context: 1m 1s.\n</system-reminder>',
+     )
+   })
+ 
+@@ -633,6 +635,10 @@ describe('real agent-loop request history', () => {
+ 
+     const firstRequestText = requestText(adapter.requests[0]!)
+     const secondRequestText = requestText(adapter.requests[1]!)
++    const [firstReading, secondReading] = contextTexts(agent.session)
++    expect(firstRequestText).toContain(firstReading)
++    expect(secondRequestText).toContain(firstReading)
++    expect(secondRequestText).toContain(secondReading)
+     expect(firstRequestText).toContain('Time sampled while preparing turn 1, step 1:')
+     expect(firstRequestText).toContain('Elapsed since the preceding model-visible message: unavailable.')
+     expect(firstRequestText).not.toContain('Time sampled while preparing turn 1, step 2:')
+diff --git a/rust/apps/dsh-gpui/src/main.rs b/rust/apps/dsh-gpui/src/main.rs
+index fd8296071..28e4899c3 100644
+--- a/rust/apps/dsh-gpui/src/main.rs
++++ b/rust/apps/dsh-gpui/src/main.rs
+@@ -251,7 +251,7 @@ use dsh_client_ui_sidebar::units::u168a::{
+ use dsh_client_ui_sidebar::units::u168b::official_entry;
+ use dsh_client_ui_sidebar_browser::units::u169b::locales as browser_locales;
+ use dsh_client_ui_sidebar_browser::units::u169b::{
+-    BrowserController, BrowserState, BrowserTabView, SharedBrowserStore,
++    BrowserController, BrowserTabView, SharedBrowserStore,
+ };
+ use dsh_client_ui_sidebar_documentpreview::units::u164a::{
+     document::basename_of,
+@@ -2389,6 +2389,26 @@ fn workspace_location_for_session(
+         .map(|workspace| (workspace.workspace_id.clone(), workspace.path.clone()))
+ }
+ 
++#[cfg(target_os = "macos")]
++fn browser_workspace_key(
++    snapshot: &workspace_api::WorkspaceSnapshot,
++    session_id: &str,
++) -> Option<String> {
++    if snapshot.phase != workspace_api::WorkspaceListPhase::Ready {
++        return None;
++    }
++    Some(
++        snapshot
++            .items
++            .iter()
++            .find(|workspace| workspace.session_ids.iter().any(|id| id == session_id))
++            .map_or_else(
++                || format!("session:{session_id}"),
++                |workspace| format!("cwd:{}", workspace.path),
++            ),
++    )
++}
++
+ #[derive(Clone, Debug, PartialEq, Eq)]
+ enum FileWorkspaceTarget {
+     Manual,
+@@ -4612,8 +4632,8 @@ struct HarnessShell {
+     terminal_error: Option<String>,
+     terminal_scrolls: HashMap<(String, String), ScrollHandle>,
+     terminal_pump_started: bool,
+-    browser_store: SharedBrowserStore,
+-    browser_views: HashMap<String, Entity<BrowserTabView>>,
++    browser_stores: HashMap<String, SharedBrowserStore>,
++    browser_views: HashMap<(String, String), Entity<BrowserTabView>>,
+     #[cfg(target_os = "macos")]
+     browser_host: Option<reqwest::Url>,
+     right_tab_menu: Option<String>,
+@@ -6247,7 +6267,7 @@ impl HarnessShell {
+             terminal_error: None,
+             terminal_scrolls: HashMap::new(),
+             terminal_pump_started: false,
+-            browser_store: Rc::new(RefCell::new(BrowserState::default())),
++            browser_stores: HashMap::new(),
+             browser_views: HashMap::new(),
+             #[cfg(target_os = "macos")]
+             browser_host: None,
+@@ -13837,9 +13857,11 @@ impl HarnessShell {
+             service.close(&session, key, &content_id, None);
+         }
+         if kind.as_deref() == Some("browser") {
+-            self.browser_store.borrow_mut().forget(key);
++            if let Some(store) = self.browser_stores.get(&session) {
++                store.borrow_mut().forget(key);
++            }
++            self.browser_views.remove(&(session.clone(), key.to_owned()));
+         }
+-        self.browser_views.remove(key);
+         if self.right_tab_menu.as_deref() == Some(key) {
+             self.right_tab_menu = None;
+         }
+@@ -14005,19 +14027,33 @@ impl HarnessShell {
+         key
+     }
+ 
+-    fn ensure_browser_view(&mut self, key: &str, cx: &mut Context<Self>) -> Entity<BrowserTabView> {
+-        if let Some(view) = self.browser_views.get(key) {
++    #[cfg(target_os = "macos")]
++    fn active_browser_workspace(&self, cx: &App) -> Option<String> {
++        let snapshot = self.runtime.read(cx).workspaces.as_ref()?.snapshot();
++        browser_workspace_key(&snapshot, &self.terminal_sidebar.session_id)
++    }
++
++    #[cfg(target_os = "macos")]
++    fn ensure_browser_view(
++        &mut self,
++        key: &str,
++        workspace: &str,
++        cx: &mut Context<Self>,
++    ) -> Entity<BrowserTabView> {
++        let session = self.terminal_sidebar.session_id.clone();
++        let view_key = (session.clone(), key.to_owned());
++        if let Some(view) = self.browser_views.get(&view_key) {
+             return view.clone();
+         }
+-        let initial = self.browser_store.borrow().by_tab.get(key).cloned();
++        let store = self.browser_stores.entry(session.clone()).or_default().clone();
++        let initial = store.borrow().by_tab.get(key).cloned();
+         let controller = BrowserController::new(
+             key,
+             "https://app.deepseek.local",
+             initial,
+-            self.browser_store.clone(),
++            store,
+         );
+         let view = cx.new(|cx| BrowserTabView::new(controller, cx));
+-        #[cfg(target_os = "macos")]
+         if let Some(host) = self.browser_host.clone() {
+             let shell = cx.weak_entity();
+             let source_key = key.to_owned();
+@@ -14025,13 +14061,19 @@ impl HarnessShell {
+             view.update(cx, |view, cx| {
+                 view.attach_webkit(
+                     host,
++                    workspace,
+                     move |url, cx| {
+                         let _ = shell.update(cx, |this, cx| {
+-                            if this.right_tab(&source_key).is_none() {
++                            if this.terminal_sidebar.session_id != session
++                                || this.right_tab(&source_key).is_none()
++                            {
+                                 return;
+                             }
++                            let Some(workspace) = this.active_browser_workspace(cx) else {
++                                return;
++                            };
+                             let key = this.open_browser_page();
+-                            this.ensure_browser_view(&key, cx)
++                            this.ensure_browser_view(&key, &workspace, cx)
+                                 .update(cx, |view, cx| view.load_webkit_url(&url, cx));
+                             cx.notify();
+                         });
+@@ -14040,7 +14082,7 @@ impl HarnessShell {
+                 );
+             });
+         }
+-        self.browser_views.insert(key.to_owned(), view.clone());
++        self.browser_views.insert(view_key, view.clone());
+         view
+     }
+ 
+@@ -14073,10 +14115,9 @@ impl HarnessShell {
+         } else {
+             BTreeSet::new()
+         };
+-        for (key, view) in &self.browser_views {
+-            view.update(cx, |view, cx| {
+-                view.set_webkit_visible(visible.contains(key), cx)
+-            });
++        for ((session, key), view) in &self.browser_views {
++            let show = session == &self.terminal_sidebar.session_id && visible.contains(key);
++            view.update(cx, |view, cx| view.set_webkit_visible(show, cx));
+         }
+     }
+ 
+@@ -15626,16 +15667,17 @@ impl HarnessShell {
+             let terminal_title = if tab.guide {
+                 sidebar_copy(cx, "tab.guide.title", &[]).to_string()
+             } else if tab.id == "browser" {
+-                self.browser_store
+-                    .borrow()
+-                    .by_tab
+-                    .get(&key)
+-                    .and_then(|state| {
+-                        dsh_client_ui_sidebar_browser::units::u169b::current_browser_target(Some(state))
++                self.browser_stores
++                    .get(&self.terminal_sidebar.session_id)
++                    .and_then(|store| {
++                        dsh_client_ui_sidebar_browser::units::u169b::current_browser_target(
++                            store.borrow().by_tab.get(&key),
++                        )
++                        .map(|target| target.title.clone())
+                     })
+                     .map_or_else(
+                         || browser_locales::copy(cx.global::<Catalog>().locale(), "type.label", &[]),
+-                        |target| target.title.clone(),
++                        |title| title,
+                     )
+             } else {
+                 host_info
+@@ -16298,11 +16340,18 @@ impl HarnessShell {
+             }
+         } else if active_tab_kind.as_deref() == Some("browser") {
+             #[cfg(target_os = "macos")]
+-            let ready = self.browser_host.is_some();
++            let browser = active_tab_key.as_deref().and_then(|key| {
++                let view_key = (self.terminal_sidebar.session_id.clone(), key.to_owned());
++                if let Some(browser) = self.browser_views.get(&view_key) {
++                    return Some(browser.clone());
++                }
++                self.browser_host.as_ref()?;
++                let workspace = self.active_browser_workspace(cx)?;
++                Some(self.ensure_browser_view(key, &workspace, cx))
++            });
+             #[cfg(not(target_os = "macos"))]
+-            let ready = false;
+-            if let Some(key) = active_tab_key.clone().filter(|_| ready) {
+-                let browser = self.ensure_browser_view(&key, cx);
++            let browser: Option<Entity<BrowserTabView>> = None;
++            if let Some(browser) = browser {
+                 body = body.child(browser);
+             } else {
+                 body = body.child(
+@@ -22104,6 +22153,32 @@ mod tests {
+         });
+     }
+ 
++    #[gpui::test]
++    async fn appearance_cards_share_a_row_or_stack_together(cx: &mut gpui::TestAppContext) {
++        cx.update(|cx| dsh_ui_prelude::init(cx, Appearance::Light, Locale::En));
++        let (_, cx) = cx.add_window_view(|_, cx| {
++            ThemeAppearanceRow::new(ThemeRuntime::new(None, false, None), "en", cx)
++        });
++        let bounds = |cx: &mut gpui::VisualTestContext| {
++            ["appearance-light", "appearance-dark", "appearance-system"]
++                .map(|name| cx.debug_bounds(name).expect("appearance card"))
++        };
++
++        cx.simulate_resize(gpui::size(px(480.0), px(400.0)));
++        cx.run_until_parked();
++        let [light, dark, system] = bounds(cx);
++        assert_eq!(light.origin.y, dark.origin.y, "{light:?} {dark:?} {system:?}");
++        assert_eq!(dark.origin.y, system.origin.y);
++        assert!(light.origin.x < dark.origin.x && dark.origin.x < system.origin.x);
++
++        cx.simulate_resize(gpui::size(px(330.0), px(400.0)));
++        cx.run_until_parked();
++        let [light, dark, system] = bounds(cx);
++        assert_eq!(light.origin.x, dark.origin.x);
++        assert_eq!(dark.origin.x, system.origin.x);
++        assert!(light.origin.y < dark.origin.y && dark.origin.y < system.origin.y);
++    }
++
+     #[gpui::test]
+     async fn shell_hero_composer_layout_uses_conversation_width(cx: &mut gpui::TestAppContext) {
+         let tokio_runtime = tokio::runtime::Runtime::new().expect("tokio runtime");
+@@ -22352,6 +22427,74 @@ mod tests {
+         }
+     }
+ 
++    #[cfg(target_os = "macos")]
++    #[test]
++    fn browser_storage_uses_registered_cwd_and_isolates_ungrouped_sessions() {
++        let mut snapshot = workspace_snapshot(vec![
++            workspace("first", "/project", &["a", "b"]),
++            workspace("renamed-record", "/project", &["c"]),
++            workspace("other", "/other", &["d"]),
++        ]);
++        for session in ["a", "b", "c"] {
++            assert_eq!(
++                browser_workspace_key(&snapshot, session).as_deref(),
++                Some("cwd:/project")
++            );
++        }
++        assert_eq!(
++            browser_workspace_key(&snapshot, "d").as_deref(),
++            Some("cwd:/other")
++        );
++        assert_eq!(
++            browser_workspace_key(&snapshot, "e").as_deref(),
++            Some("session:e")
++        );
++        snapshot.phase = workspace_api::WorkspaceListPhase::Pending;
++        assert_eq!(browser_workspace_key(&snapshot, "a"), None);
++    }
++
++    #[cfg(target_os = "macos")]
++    #[gpui::test]
++    async fn browser_occurrences_are_owned_by_their_sessions(cx: &mut gpui::TestAppContext) {
++        let tokio_runtime = tokio::runtime::Runtime::new().expect("tokio runtime");
++        cx.update(|cx| dsh_ui_prelude::init(cx, Appearance::Light, Locale::En));
++        let runtime = cx.update(|cx| cx.new(|_| ChatRuntime::default()));
++        let host_bridge = HostBridge {
++            backend: None,
++            backend_error: None,
++            runtime: tokio_runtime.handle().clone(),
++            http: reqwest::Client::new(),
++        };
++        let (view, cx) = cx.add_window_view(|window, cx| {
++            HarnessShell::new(window, cx, runtime, host_bridge)
++        });
++        view.update(cx, |shell, cx| {
++            shell.session_id = SessionId("first".into());
++            shell.sync_terminal_session();
++            let first_key = shell.open_browser_page();
++            let first_view = shell.ensure_browser_view(&first_key, "cwd:/first", cx);
++
++            shell.session_id = SessionId("second".into());
++            shell.sync_terminal_session();
++            let second_key = shell.open_browser_page();
++            let second_view = shell.ensure_browser_view(&second_key, "cwd:/second", cx);
++            assert_eq!(first_key, second_key);
++            assert_ne!(first_view.entity_id(), second_view.entity_id());
++            assert!(!Rc::ptr_eq(
++                &shell.browser_stores["first"],
++                &shell.browser_stores["second"],
++            ));
++            shell.close_terminal_tab(&second_key);
++
++            shell.session_id = SessionId("first".into());
++            shell.sync_terminal_session();
++            assert_eq!(
++                shell.ensure_browser_view(&first_key, "cwd:/first", cx).entity_id(),
++                first_view.entity_id()
++            );
++        });
++    }
++
+     #[test]
+     fn file_workspace_target_prefers_session_cwd_over_registered_membership() {
+         let session_id = api::SessionId::new("session-a");
+diff --git a/rust/apps/dsh/src/desktop_remote.rs b/rust/apps/dsh/src/desktop_remote.rs
+index 8f580412e..eec85edca 100644
+--- a/rust/apps/dsh/src/desktop_remote.rs
++++ b/rust/apps/dsh/src/desktop_remote.rs
+@@ -1462,6 +1462,15 @@ mod tests {
+         );
+     }
+ 
++    async fn create_terminal_test_session(state: Arc<HostState>, cwd: &Path) -> String {
++        let created = unary(state, "session/create", json!({"request":{"cwd":cwd}})).await;
++        assert_eq!(created["result"]["ok"], true, "session/create failed: {created}");
++        created["result"]["value"]["sessionId"]
++            .as_str()
++            .expect("created session ID")
++            .to_owned()
++    }
++
+     #[tokio::test]
+     async fn desktop_remote_serves_settings_and_session_unary_endpoints() {
+         let root = tempfile::tempdir().unwrap();
+@@ -1643,7 +1652,7 @@ mod tests {
+             .expect("terminal/shells returns a shell path")
+             .to_owned();
+ 
+-        let session_id = "desktop-terminal-unary-test";
++        let session_id = create_terminal_test_session(state.clone(), root.path()).await;
+         let terminal_id = "desktop-terminal-unary-test";
+         let created = unary(
+             state.clone(),
+@@ -1856,7 +1865,7 @@ mod tests {
+     }
+ 
+     #[tokio::test]
+-    async fn desktop_remote_catalog_endpoints_expose_production_provider_models() {
++    async fn desktop_remote_catalog_endpoints_distinguish_configured_and_routable_models() {
+         use dsh_boot_app_boot::units::u093a::register_core_factories;
+         use dsh_cordis::js_bridge::{DisabledJsBridge, EvalScope};
+         use dsh_vendor_loader::units::u101b::activate;
+@@ -1867,9 +1876,9 @@ mod tests {
+             vec![
+                 json!({"id":"llm","name":"@deepseek-ai/dsh-llm"}),
+                 json!({"id":"deepseek-auth","name":"@deepseek-ai/dsh-deepseek-auth"}),
+-                json!({"id":"llm-deepseek","name":"@deepseek-ai/dsh-llm-deepseek-api-key"}),
++                json!({"id":"llm-deepseek","name":"@deepseek-ai/dsh-llm-deepseek-api-key","config":{"apiKeyEnv": "DSH_CATALOG_TEST_MISSING_DEEPSEEK_KEY"}}),
+                 json!({"id":"llm-deepseek-account","name":"@deepseek-ai/dsh-llm-deepseek-account"}),
+-                json!({"id":"llm-pi-ai","name":"@deepseek-ai/dsh-llm-pi-ai","config":{"providers":{"nvidia":{"displayName":"NVIDIA NIM","apiKeyEnv":"NVIDIA_NIM_API_KEY","api":"openai-completions","baseURL":"https://integrate.api.nvidia.com/v1","models":[{"id":"nvidia/nemotron-3.5-bolt-e4b","name":"Nemotron 3.5 Bolt E4B","input":["text"]}]}}}}),
++                json!({"id":"llm-pi-ai","name":"@deepseek-ai/dsh-llm-pi-ai","config":{"providers":{"nvidia":{"displayName":"NVIDIA NIM","apiKeyEnv":"DSH_CATALOG_TEST_MISSING_NVIDIA_KEY","api":"openai-completions","baseURL":"https://integrate.api.nvidia.com/v1","models":[{"id":"nvidia/nemotron-3.5-bolt-e4b","name":"Nemotron 3.5 Bolt E4B","input":["text"]}]}}}}),
+                 json!({"id":"agent-default-model","name":"@deepseek-ai/dsh-agent-default-model","config":{"provider":"nvidia","model":"nvidia/nemotron-3.5-bolt-e4b"}}),
+             ],
+             &registry,
+@@ -2004,20 +2013,38 @@ mod tests {
+             "DeepSeek settings namespaces must not become pi-ai-style discovery offers: {deepseek_discovery}"
+         );
+ 
++        for (provider, model) in [
++            ("deepseek-official", "deepseek-flash"),
++            ("nvidia", "nvidia/nemotron-3.5-bolt-e4b"),
++        ] {
++            let configured = unary(
++                state.clone(),
++                "llm/listConfiguredModels",
++                json!({"provider": provider}),
++            )
++            .await;
++            assert_eq!(configured["result"]["ok"], true, "{configured}");
++            assert!(
++                configured["result"]["value"]
++                    .as_array()
++                    .is_some_and(|models| models.iter().any(|entry| entry["id"] == model)),
++                "configured model absent for {provider}: {configured}"
++            );
++        }
++
+         let catalog = unary(state, "session/modelCatalog", json!({})).await;
+         assert_eq!(
+             catalog["result"]["ok"], true,
+             "modelCatalog failed: {catalog}"
+         );
+-        let catalog_text = catalog["result"]["value"].to_string();
+-        assert!(
+-            catalog_text.contains("nvidia/nemotron-3.5-bolt-e4b"),
+-            "configured NIM model absent: {catalog}"
+-        );
+-        assert!(
+-            catalog_text.contains("deepseek-flash"),
+-            "production DeepSeek model absent: {catalog}"
++        let catalog = &catalog["result"]["value"];
++        assert_eq!(
++            catalog["default"],
++            json!({"provider":"nvidia","model":"nvidia/nemotron-3.5-bolt-e4b"})
+         );
++        assert_eq!(catalog["routableProviders"], json!([]));
++        assert_eq!(catalog["groups"], json!([]));
++        assert_eq!(catalog["failures"], json!([]));
+         boot.runtime.shutdown().await;
+     }
+ 
+@@ -2338,7 +2365,7 @@ mod tests {
+         ));
+         let address = state.lifecycle().ready().await.expect("host listens");
+ 
+-        let session_id = "desktop-terminal-mux-test";
++        let session_id = create_terminal_test_session(state.clone(), root.path()).await;
+         let terminal_id = "desktop-terminal-mux-test";
+         let shells = unary(
+             state.clone(),
+diff --git a/rust/apps/dsh/src/runtime_boot.rs b/rust/apps/dsh/src/runtime_boot.rs
+index 7dc09724c..fdbb176ba 100644
+--- a/rust/apps/dsh/src/runtime_boot.rs
++++ b/rust/apps/dsh/src/runtime_boot.rs
+@@ -610,6 +610,7 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
+             Some(credentials),
+             booted.runtime.get("deepseekAuth"),
+             booted.runtime.get("sandboxPolicy"),
++            booted.runtime.get("approval"),
+         );
+     }
+     warnings.extend(
+diff --git a/rust/apps/web/src/backend.rs b/rust/apps/web/src/backend.rs
+index 21e9b0558..7993ad4d2 100644
+--- a/rust/apps/web/src/backend.rs
++++ b/rust/apps/web/src/backend.rs
+@@ -6879,8 +6879,8 @@ mod tests {
+         let root = test_root();
+         std::fs::create_dir_all(&root).expect("create settings root");
+         let settings = SettingsBackend::open(&root).await.expect("open settings");
+-        let first = settings.update("first".into(), json!({"count": 7}), Some(0));
+-        let second = settings.update("first".into(), json!({"count": 8}), Some(0));
++        let first = settings.update("ui-theme".into(), json!({"preference": "light"}), Some(0));
++        let second = settings.update("ui-theme".into(), json!({"preference": "dark"}), Some(0));
+         let (first, second) = tokio::join!(first, second);
+         let outcomes = vec![first, second];
+         assert_eq!(
+@@ -6895,11 +6895,11 @@ mod tests {
+         assert_eq!(conflict.code, "settings/conflict");
+         assert_eq!(
+             conflict.message,
+-            "settings namespace \"first\" changed since it was read (expected revision 0, now 1)"
++            "settings namespace \"ui-theme\" changed since it was read (expected revision 0, now 1)"
+         );
+         assert_eq!(
+             conflict.details.get("ns").and_then(Value::as_str),
+-            Some("first")
++            Some("ui-theme")
+         );
+         assert_eq!(
+             conflict.details.get("expected").and_then(Value::as_u64),
+@@ -6913,13 +6913,14 @@ mod tests {
+         // Omitting expectedRevision is the oracle's unordered last-write-wins
+         // path: the write still serializes, but no revision rejection occurs.
+         settings
+-            .update("first".into(), json!({"count": 9}), None)
++            .update("ui-theme".into(), json!({"preference": "system"}), None)
+             .await
+             .expect("unrevisioned write wins after serialization");
+         let rows = settings.state.lock().expect("settings state poisoned");
+-        let row = rows.get("first").expect("first namespace");
++        let row = rows.get("ui-theme").expect("theme namespace");
+         assert_eq!(row["revision"], json!(2));
+-        assert_eq!(row["value"]["count"], json!(9));
++        assert_eq!(row["value"]["preference"], json!("system"));
++        drop(rows);
+ 
+         // The product route exposes the same failure through SettingsController:
+         // code, message, and details are the oracle wire shape.
+@@ -6927,22 +6928,22 @@ mod tests {
+             settings: Some(Arc::new(settings.clone())),
+             credentials: None,
+         }));
+-        let patch = json!({"count": 10})
++        let patch = json!({"preference": "light"})
+             .as_object()
+             .expect("patch object")
+             .clone();
+         let wire = controller
+-            .update("first".into(), patch, Some(1))
++            .update("ui-theme".into(), patch, Some(1))
+             .await
+             .expect_err("controller maps the stale revision");
+         assert_eq!(wire.code, "settings/conflict");
+         assert_eq!(
+             wire.message,
+-            "settings namespace \"first\" changed since it was read (expected revision 1, now 2)"
++            "settings namespace \"ui-theme\" changed since it was read (expected revision 1, now 2)"
+         );
+         assert_eq!(
+             wire.details,
+-            serde_json::json!({"ns":"first","expected":1,"actual":2})
++            serde_json::json!({"ns":"ui-theme","expected":1,"actual":2})
+         );
+         let _ = std::fs::remove_dir_all(root);
+     }
+diff --git a/rust/apps/web/src/bin/dsh-web.rs b/rust/apps/web/src/bin/dsh-web.rs
+index 0e110d65b..7b8d43f32 100644
+--- a/rust/apps/web/src/bin/dsh-web.rs
++++ b/rust/apps/web/src/bin/dsh-web.rs
+@@ -454,6 +454,7 @@ async fn open_profile(
+                     None,
+                     runtime.get("deepseekAuth"),
+                     runtime.get("sandboxPolicy"),
++                    runtime.get("approval"),
+                 );
+             }
+             tracing::info!(services = ?profile.booted.runtime.service_names(), "web root services after profile boot");
+diff --git a/rust/apps/web/src/terminal.rs b/rust/apps/web/src/terminal.rs
+index 4d7d06ee8..111bd5807 100644
+--- a/rust/apps/web/src/terminal.rs
++++ b/rust/apps/web/src/terminal.rs
+@@ -79,7 +79,8 @@ impl TerminalShellRuntime for LocalTerminalRuntime {
+         {
+             let default_shell = std::env::var("SHELL")
+                 .ok()
+-                .filter(|value| !value.is_empty());
++                .filter(|value| !value.is_empty())
++                .or_else(account_login_shell);
+             return Ok(SubprocessTerminalEnvironment {
+                 platform: SubprocessPlatform::Posix,
+                 default_shell,
+@@ -132,6 +133,37 @@ impl TerminalShellRuntime for LocalTerminalRuntime {
+     }
+ }
+ 
++#[cfg(unix)]
++fn account_login_shell() -> Option<String> {
++    let mut entry = std::mem::MaybeUninit::<libc::passwd>::uninit();
++    let mut result = std::ptr::null_mut();
++    let mut buffer = vec![0_u8; 16 * 1024];
++    // SAFETY: getpwuid_r writes into entry and buffer; any returned shell is
++    // copied before either is dropped.
++    unsafe {
++        let status = libc::getpwuid_r(
++            libc::getuid(),
++            entry.as_mut_ptr(),
++            buffer.as_mut_ptr().cast(),
++            buffer.len(),
++            &mut result,
++        );
++        if status != 0 || result.is_null() || (*result).pw_shell.is_null() {
++            return None;
++        }
++        std::ffi::CStr::from_ptr((*result).pw_shell)
++            .to_str()
++            .ok()
++            .filter(|path| !path.is_empty())
++            .map(str::to_owned)
++    }
++}
++
++#[cfg(not(any(unix, windows)))]
++fn account_login_shell() -> Option<String> {
++    None
++}
++
+ #[cfg(windows)]
+ fn windows_executable_candidates(directory: &Path, executable: &str) -> Vec<PathBuf> {
+     if Path::new(executable).extension().is_some() {
+diff --git a/rust/apps/web/src/webhost/unary_api.rs b/rust/apps/web/src/webhost/unary_api.rs
+index 152e6cd0d..73708b53a 100644
+--- a/rust/apps/web/src/webhost/unary_api.rs
++++ b/rust/apps/web/src/webhost/unary_api.rs
+@@ -531,6 +531,6 @@ mod host_tests {
+         assert_eq!(response.status(), StatusCode::PAYLOAD_TOO_LARGE);
+         assert_eq!(response.headers()[header::CONNECTION], "close");
+         let body = to_bytes(response.into_body(), 1024).await.unwrap();
+-        assert_eq!(&body[..], b"payload too large");
++        assert!(body.is_empty());
+     }
+ }
+diff --git a/rust/crates/api/session-controller/src/units/u002/composer.rs b/rust/crates/api/session-controller/src/units/u002/composer.rs
+index e3e4feea7..d60eef7fa 100644
+--- a/rust/crates/api/session-controller/src/units/u002/composer.rs
++++ b/rust/crates/api/session-controller/src/units/u002/composer.rs
+@@ -875,6 +875,7 @@ impl PreStepListener for JsPreStepBridgeListener {
+         let header = self.agent.header();
+         let invocation = JsPreStepInvocation {
+             agent_id: self.agent.id().as_str().to_owned(),
++            scope_key: self.agent.scope_key().id().to_string(),
+             session_cwd: header.cwd,
+             parent_session_id: header.parent_session.map(|id| id.to_string()),
+             delegation_depth: header.delegation_depth,
+diff --git a/rust/crates/api/terminal-controller/src/units/u004b/shells.rs b/rust/crates/api/terminal-controller/src/units/u004b/shells.rs
+index 9832acbc5..a49e9cec9 100644
+--- a/rust/crates/api/terminal-controller/src/units/u004b/shells.rs
++++ b/rust/crates/api/terminal-controller/src/units/u004b/shells.rs
+@@ -2,7 +2,7 @@
+ 
+ use super::signal::CancelToken;
+ use super::types::{SubprocessPlatform, SubprocessTerminalEnvironment, TerminalShell};
+-use std::collections::BTreeMap;
++use std::collections::HashSet;
+ use std::error::Error;
+ use std::fmt::{Display, Formatter};
+ 
+@@ -126,23 +126,64 @@ pub async fn discover_shells(
+     cancellation: &CancelToken,
+ ) -> Result<Vec<TerminalShell>, ShellResolutionError> {
+     let preferred = resolve_shell(runtime, configured, cancellation).await?;
+-    let mut shells = BTreeMap::new();
+-    shells.insert(shell_kind(&preferred.path), preferred);
++    let mut seen = HashSet::from([shell_kind(&preferred.path)]);
++    let mut shells = vec![preferred];
+     for candidate in candidates {
+         let result = resolve_shell(runtime, Some(&shell_profile(candidate)), cancellation).await;
+         if is_not_found(&result) {
+             continue;
+         }
+         let shell = result?;
+-        shells.entry(shell_kind(&shell.path)).or_insert(shell);
++        if seen.insert(shell_kind(&shell.path)) {
++            shells.push(shell);
++        }
+     }
+-    Ok(shells.into_values().collect())
++    Ok(shells)
+ }
+ 
+ #[cfg(test)]
+ mod tests {
+     use super::*;
+ 
++    struct PosixShells;
++
++    #[dsh_prelude::async_trait]
++    impl TerminalShellRuntime for PosixShells {
++        async fn terminal_environment(
++            &self,
++            _: &CancelToken,
++        ) -> Result<SubprocessTerminalEnvironment, ShellResolutionError> {
++            Ok(SubprocessTerminalEnvironment {
++                platform: SubprocessPlatform::Posix,
++                default_shell: Some("/bin/zsh".into()),
++            })
++        }
++
++        async fn resolve_executable(
++            &self,
++            path: &str,
++            _: &CancelToken,
++        ) -> Result<Option<String>, ShellResolutionError> {
++            Ok(Some(path.to_owned()))
++        }
++    }
++
++    #[dsh_prelude::tokio::test]
++    async fn discovery_keeps_the_default_first_and_candidate_order() {
++        let candidates = ["/bin/fish", "/usr/bin/zsh", "/bin/bash"].map(str::to_owned);
++        let token = CancelToken::new();
++        let shells = discover_shells(&PosixShells, None, &candidates, &token).await.unwrap();
++        assert_eq!(
++            shells.iter().map(|shell| shell.path.as_str()).collect::<Vec<_>>(),
++            ["/bin/zsh", "/bin/fish", "/bin/bash"]
++        );
++        let configured = shell_profile("/bin/bash");
++        let shells = discover_shells(&PosixShells, Some(&configured), &candidates, &token)
++            .await
++            .unwrap();
++        assert_eq!(shells.first(), Some(&configured));
++    }
++
+     #[test]
+     fn profiles_match_shell_family() {
+         assert_eq!(shell_profile("/bin/zsh").args, vec!["-i"]);
+diff --git a/rust/crates/boot/app-boot/src/units/u093a/agent_plane_bridge.rs b/rust/crates/boot/app-boot/src/units/u093a/agent_plane_bridge.rs
+index 105e96a7b..29ed6b39e 100644
+--- a/rust/crates/boot/app-boot/src/units/u093a/agent_plane_bridge.rs
++++ b/rust/crates/boot/app-boot/src/units/u093a/agent_plane_bridge.rs
+@@ -2,7 +2,9 @@ use super::subagent_service::NativeSubagentService;
+ use dsh_account_deepseek_auth::units::u004a::DeepSeekAuth;
+ use dsh_cordis::js_bridge::NodeJsBridge;
+ use dsh_core_agent::LiveAgentRegistry;
++use dsh_core_system_prompt::units::u042a::render::SANDBOX_POLICY_CONTEXT_ORDER;
+ use dsh_credentials_credentials::units::u007a::{CredentialKey, CredentialProvider, CredentialRef};
++use dsh_interaction_user_approval::units::u009c::{ApprovalAgent, ApprovalService};
+ use dsh_llm_llm_pi_ai::units::u084a::auth::HarnessCredentialService;
+ use dsh_prelude::tokio;
+ use dsh_sandbox_sandbox_policy::units::u106c::service::{ComposedSandboxPolicy, SandboxPolicyService};
+@@ -36,6 +38,7 @@ struct JsAgentPlaneServiceHandler {
+     credentials: Option<Arc<HarnessCredentialService>>,
+     deepseek_auth: Option<Arc<DeepSeekAuth>>,
+     sandbox_policy: Option<Arc<SandboxPolicyService>>,
++    approval: Option<Arc<ApprovalService>>,
+ }
+ 
+ pub(super) fn sandbox_policy_facts(policy: ComposedSandboxPolicy) -> dsh_prelude::serde_json::Value {
+@@ -53,6 +56,21 @@ fn param_str<'a>(params: &'a dsh_prelude::serde_json::Value, key: &str) -> Optio
+         .and_then(dsh_prelude::serde_json::Value::as_str)
+ }
+ 
++impl JsAgentPlaneServiceHandler {
++    fn exact_live_agent(
++        &self,
++        id: &str,
++        scope: Option<&str>,
++    ) -> Result<Arc<dsh_core_agent::Agent>, String> {
++        self.agents
++            .get(&dsh_core::ids::SessionId::from(id.to_owned()))
++            .filter(|agent| {
++                !agent.is_disposed() && scope == Some(agent.scope_key().id().to_string().as_str())
++            })
++            .ok_or_else(|| "permission policy requires the exact live agent".to_owned())
++    }
++}
++
+ #[dsh_prelude::async_trait]
+ impl dsh_cordis::js_bridge::JsHostServiceHandler for JsAgentPlaneServiceHandler {
+     async fn call(
+@@ -81,16 +99,35 @@ impl dsh_cordis::js_bridge::JsHostServiceHandler for JsAgentPlaneServiceHandler
+                 return Ok(None);
+             };
+             let agent = match param_str(&params, "agentId") {
+-                Some(id) => Some(
+-                    self.agents.get(&dsh_core::ids::SessionId::from(id.to_owned()))
+-                        .filter(|agent| !agent.is_disposed()
+-                            && param_str(&params, "scopeKey") == Some(agent.scope_key().id().to_string().as_str()))
+-                        .ok_or_else(|| "sandbox policy requires the exact live agent".to_owned())?,
+-                ),
++                Some(id) => Some(self.exact_live_agent(id, param_str(&params, "scopeKey"))?),
+                 None => None,
+             };
+             return Ok(Some(sandbox_policy_facts(policy.resolve(agent.as_ref(), None)?)));
+         }
++        if service == "permissions/runtimeContexts" {
++            let id = param_str(&params, "agentId").ok_or("missing live agent id")?;
++            let agent = self.exact_live_agent(id, param_str(&params, "scopeKey"))?;
++            let mut entries = Vec::new();
++            if let Some(policy) = &self.sandbox_policy {
++                entries.push(json!({
++                    "name": "sandbox:policy",
++                    "order": SANDBOX_POLICY_CONTEXT_ORDER,
++                    "text": super::sandbox_factories::render_policy_context(&policy.resolve(Some(&agent), None)?),
++                    "interpolate": false,
++                }));
++            }
++            if let Some(approval) = &self.approval {
++                let agent: Arc<dyn ApprovalAgent> = agent;
++                let context = approval.system_prompt_context(Some(&agent));
++                entries.push(json!({
++                    "name": context.name,
++                    "order": context.order,
++                    "text": context.text,
++                    "interpolate": false,
++                }));
++            }
++            return Ok(Some(Value::Array(entries)));
++        }
+         let Some(method) = service.strip_prefix("subagents/") else {
+             return self.call_agents(service, params).await;
+         };
+@@ -367,6 +404,7 @@ pub fn install_agent_plane_bridge(
+     credentials: Option<Arc<HarnessCredentialService>>,
+     deepseek_auth: Option<Arc<DeepSeekAuth>>,
+     sandbox_policy: Option<Arc<SandboxPolicyService>>,
++    approval: Option<Arc<ApprovalService>>,
+ ) {
+     node_bridge.set_host_service_handler(Some(Arc::new(JsAgentPlaneServiceHandler {
+         agents: agents.clone(),
+@@ -374,6 +412,7 @@ pub fn install_agent_plane_bridge(
+         credentials,
+         deepseek_auth,
+         sandbox_policy,
++        approval,
+     })));
+     let initial_agents = agent_roster_facts(&agents);
+     let initial_subagents = subagents.mirror_snapshot();
+diff --git a/rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs b/rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs
+index 92171bf61..9d02479c7 100644
+--- a/rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs
++++ b/rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs
+@@ -171,7 +171,7 @@ fn legacy_policy(policy: &ComposedSandboxPolicy) -> Policy {
+     }
+ }
+ 
+-fn render_policy_context(policy: &ComposedSandboxPolicy) -> String {
++pub(super) fn render_policy_context(policy: &ComposedSandboxPolicy) -> String {
+     match policy.mode {
+         SandboxMode::ReadOnly => "Current DSH file policy: read-only. Any available operation enforced by the DSH file sandbox cannot modify files in the standing mode. Do not refuse a required modification from this policy alone: try an available tool normally and follow any denial and escalation guidance it returns.".into(),
+         SandboxMode::WorkspaceWrite => {
+diff --git a/rust/crates/client/ui-settings-models/src/units/u155c/section.rs b/rust/crates/client/ui-settings-models/src/units/u155c/section.rs
+index 7ed35dc5b..e105b79c1 100644
+--- a/rust/crates/client/ui-settings-models/src/units/u155c/section.rs
++++ b/rust/crates/client/ui-settings-models/src/units/u155c/section.rs
+@@ -9,7 +9,6 @@ use dsh_ui_prelude::{
+         self, App, Context, Entity, FontWeight, Render, Subscription as GpuiSubscription, Task,
+         Window, prelude::*, px,
+     },
+-    icon,
+     metrics::radius,
+ };
+ 
+@@ -549,11 +548,19 @@ impl ModelsSettingsSection {
+             identity = identity.child(
+                 div()
+                     .flex()
++                    .flex_none()
+                     .items_center()
+-                    .gap(px(5.))
+-                    .text_size(px(12.))
+-                    .text_color(p.alias_label_secondary)
+-                    .child(icon("check-outline").size(12.).color(p.alias_brand_primary))
++                    .gap(px(6.))
++                    .text_size(px(13.))
++                    .line_height(px(20.))
++                    .text_color(p.alias_state_success_primary)
++                    .child(
++                        div()
++                            .flex_none()
++                            .size(px(8.))
++                            .rounded(px(radius::PILL))
++                            .bg(p.alias_state_success_primary),
++                    )
+                     .child(copy.text("accountSignedIn")),
+             );
+         } else if credential_configured || key_configured(row) {
+diff --git a/rust/crates/client/ui-sidebar-browser/src/units/u169b/view.rs b/rust/crates/client/ui-sidebar-browser/src/units/u169b/view.rs
+index 7d61774eb..7cd8272b9 100644
+--- a/rust/crates/client/ui-sidebar-browser/src/units/u169b/view.rs
++++ b/rust/crates/client/ui-sidebar-browser/src/units/u169b/view.rs
+@@ -75,12 +75,15 @@ impl BrowserTabView {
+     pub fn attach_webkit(
+         &mut self,
+         host: url::Url,
++        workspace: &str,
+         open_popup: impl Fn(String, &mut App) + 'static,
+         cx: &mut Context<Self>,
+     ) {
+         let (sender, receiver) = async_channel::unbounded();
+         self.native = Some(NativeTab {
+-            carrier: Rc::new(RefCell::new(super::webkit::WebKit::new(host, sender))),
++            carrier: Rc::new(RefCell::new(super::webkit::WebKit::new(
++                host, workspace, sender, cx,
++            ))),
+             state: super::frame::empty_browser_frame(),
+             failure: None,
+             visible: true,
+diff --git a/rust/crates/client/ui-sidebar-browser/src/units/u169b/webkit.rs b/rust/crates/client/ui-sidebar-browser/src/units/u169b/webkit.rs
+index aa387ebc4..a876ff4e9 100644
+--- a/rust/crates/client/ui-sidebar-browser/src/units/u169b/webkit.rs
++++ b/rust/crates/client/ui-sidebar-browser/src/units/u169b/webkit.rs
+@@ -1,13 +1,15 @@
+ #![allow(deprecated, unexpected_cfgs)]
+ 
++use std::collections::HashMap;
+ use std::ffi::{CStr, CString, c_char, c_void};
+ use std::sync::OnceLock;
+ 
+ use block::{Block, ConcreteBlock};
+ use cocoa::base::{BOOL, NO, YES, id, nil};
+ use cocoa::foundation::{NSPoint, NSRect, NSSize};
+-use dsh_ui_prelude::gpui::{Bounds, Pixels, Window};
++use dsh_ui_prelude::gpui::{App, Bounds, Global, Pixels, Window};
+ use objc::declare::ClassDecl;
++use objc::rc::StrongPtr;
+ use objc::runtime::{Class, Object, Sel};
+ use objc::{class, msg_send, sel, sel_impl};
+ use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+@@ -42,6 +44,11 @@ pub(super) struct WebKit {
+     pending: Option<String>,
+ }
+ 
++#[derive(Default)]
++struct WebKitStores(HashMap<String, StrongPtr>);
++
++impl Global for WebKitStores {}
++
+ fn allowed(raw: &str, host: &Url) -> bool {
+     let Ok(url) = Url::parse(raw) else {
+         return false;
+@@ -202,8 +209,22 @@ fn delegate_class() -> &'static Class {
+ }
+ 
+ impl WebKit {
+-    pub(super) fn new(host: Url, events: async_channel::Sender<Event>) -> Self {
++    pub(super) fn new(
++        host: Url,
++        workspace: &str,
++        events: async_channel::Sender<Event>,
++        cx: &mut App,
++    ) -> Self {
+         unsafe {
++            let store = cx
++                .default_global::<WebKitStores>()
++                .0
++                .entry(workspace.to_owned())
++                .or_insert_with(|| {
++                    let store: id = msg_send![class!(WKWebsiteDataStore), nonPersistentDataStore];
++                    StrongPtr::retain(store)
++                })
++                .clone();
+             let configuration: id = msg_send![class!(WKWebViewConfiguration), new];
+             let controller: id = msg_send![configuration, userContentController];
+             let retained: id = msg_send![controller, retain];
+@@ -247,7 +268,7 @@ impl WebKit {
+             let name: id = msg_send![class!(NSString), stringWithUTF8String: name.as_ptr()];
+             let list_store: id = msg_send![class!(WKContentRuleListStore), defaultStore];
+             let _: () = msg_send![list_store, compileContentRuleListForIdentifier: name encodedContentRuleList: json completionHandler: &*completion];
+-            let store: id = msg_send![class!(WKWebsiteDataStore), nonPersistentDataStore];
++            let store = *store;
+             let _: () = msg_send![configuration, setWebsiteDataStore: store];
+             let view: id = msg_send![class!(WKWebView), alloc];
+             let frame = NSRect::new(NSPoint::new(0., 0.), NSSize::new(0., 0.));
+diff --git a/rust/crates/client/ui-theme/src/units/u138b/rows.rs b/rust/crates/client/ui-theme/src/units/u138b/rows.rs
+index 513da5f8f..a607dd058 100644
+--- a/rust/crates/client/ui-theme/src/units/u138b/rows.rs
++++ b/rust/crates/client/ui-theme/src/units/u138b/rows.rs
+@@ -30,6 +30,7 @@ pub struct AppearanceRow {
+     _runtime_observation: ThemeRuntimeObservation,
+     locale: String,
+     writable: bool,
++    single_column: bool,
+     focus: FocusHandle,
+ }
+ 
+@@ -45,6 +46,7 @@ impl AppearanceRow {
+             _runtime_observation: runtime_observation,
+             locale: locale.into(),
+             writable: false,
++            single_column: false,
+             focus: cx.focus_handle().tab_stop(true),
+         }
+     }
+@@ -75,13 +77,41 @@ impl Render for AppearanceRow {
+         let snapshot = self.runtime.snapshot();
+         let locale = self.locale.clone();
+         let writable = self.writable;
++        let weak = cx.weak_entity();
+         div()
++            .relative()
++            .w_full()
++            .min_w_0()
+             .flex()
+             .flex_col()
+             .gap(px(8.0))
+             .py(px(16.0))
+             .border_b(px(0.5))
+             .border_color(palette.alias_border_l2)
++            .child(
++                div()
++                    .absolute()
++                    .left_0()
++                    .right_0()
++                    .h(px(1.0))
++                    .opacity(0.0)
++                    .on_children_prepainted(move |bounds, window, cx| {
++                        let Some(bounds) = bounds.first() else {
++                            return;
++                        };
++                        let single_column = bounds.size.width <= px(359.0);
++                        let weak = weak.clone();
++                        window.defer(cx, move |_, cx| {
++                            let _ = weak.update(cx, |row, cx| {
++                                if row.single_column != single_column {
++                                    row.single_column = single_column;
++                                    cx.notify();
++                                }
++                            });
++                        });
++                    })
++                    .child(div().size_full()),
++            )
+             .child(
+                 div()
+                     .text_size(px(14.0))
+@@ -91,8 +121,8 @@ impl Render for AppearanceRow {
+             )
+             .child(
+                 div()
+-                    .flex()
+-                    .flex_wrap()
++                    .grid()
++                    .grid_cols(if self.single_column { 1 } else { 3 })
+                     .gap(px(8.0))
+                     .children(
+                         [
+@@ -108,15 +138,17 @@ impl Render for AppearanceRow {
+                         .map(|(preference, label_key, glyph)| {
+                             let selected = snapshot.preference == preference;
+                             div()
++                                .debug_selector(|| {
++                                    format!("appearance-{}", preference.as_str()).into()
++                                })
+                                 .id(gpui::SharedString::from(format!(
+                                     "appearance-{}",
+                                     preference.as_str()
+                                 )))
+                                 .track_focus(&self.focus)
+                                 .focus_ring(cx)
+-                                .flex_1()
+-                                .flex_basis(px(180.0))
+-                                .px(px(32.0))
++                                .min_w_0()
++                                .px(px(12.0))
+                                 .py(px(20.0))
+                                 .rounded(px(dsh_ui_prelude::metrics::radius::XL))
+                                 .border(px(0.5))
+diff --git a/rust/crates/client/web/src/browser_app.rs b/rust/crates/client/web/src/browser_app.rs
+index 5dfb7958b..4e004e036 100644
+--- a/rust/crates/client/web/src/browser_app.rs
++++ b/rust/crates/client/web/src/browser_app.rs
+@@ -1224,6 +1224,7 @@ enum RightDockTabKind {
+     Browser,
+     Plan,
+     ChangesReview,
++    ReviewFile,
+ }
+ 
+ impl RightDockTabKind {
+@@ -1235,6 +1236,7 @@ impl RightDockTabKind {
+             RightDockTabKind::Browser => "browser",
+             RightDockTabKind::Plan => "plan",
+             RightDockTabKind::ChangesReview => "changes-review",
++            RightDockTabKind::ReviewFile => "file",
+         }
+     }
+ }
+@@ -1263,6 +1265,7 @@ struct RightSidebarTab {
+     browser: Option<SidebarBrowserState>,
+     plan: Option<SidebarPlanState>,
+     changes_review: Option<SidebarChangesReview>,
++    review_file: Option<(String, String)>,
+ }
+ 
+ #[derive(Clone, Debug, PartialEq, Eq)]
+@@ -1271,6 +1274,8 @@ struct SidebarChangesReview {
+     seq: i64,
+     summary: std::sync::Arc<Value>,
+     index: usize,
++    split: bool,
++    wrap: bool,
+ }
+ 
+ /// Pointer-opened tab menu state. The oracle context-menu service resolves the
+@@ -7699,7 +7704,15 @@ fn bash_tool_row_view(state: ShellState, call: BrowserToolRow, locale: &str) ->
+ }
+ 
+ #[component]
+-fn WorkspaceFileDiff(session: String, seq: i64, index: usize, locale: Locale, preview: bool) -> impl IntoView {
++fn WorkspaceFileDiff(
++    session: String,
++    seq: i64,
++    index: usize,
++    locale: Locale,
++    preview: bool,
++    #[prop(default = Signal::derive(|| false))] split: Signal<bool>,
++    #[prop(default = Signal::derive(|| false))] wrap: Signal<bool>,
++) -> impl IntoView {
+     let diff = LocalResource::new(move || {
+         let session = session.clone();
+         async move { unary_call("workspaceChanges/diff", json!({ "sessionId": session, "seq": seq, "index": index })).await }
+@@ -7722,37 +7735,122 @@ fn WorkspaceFileDiff(session: String, seq: i64, index: usize, locale: Locale, pr
+             else if data["after"] == false { Some("diff.deleted") }
+             else if data["coarse"] == true { Some("diff.coarse") }
+             else { None };
++        let hunks = data["hunks"].as_array().map(Vec::as_slice).unwrap_or_default();
++        let changes = hunks.iter().flat_map(|hunk| hunk["lines"].as_array().into_iter().flatten())
++            .filter_map(Value::as_str)
++            .fold((false, false), |(add, del), line| (add || line.starts_with('+'), del || line.starts_with('-')));
++        let split = split.get() && changes.0 && changes.1;
++        let wrap = wrap.get();
+         let mut rows = Vec::new();
++        let mut wrapped_rows = Vec::new();
++        let mut sides = [Vec::new(), Vec::new()];
+         let max_lines = if preview { 60 } else { 5_000 };
+-        for hunk in data["hunks"].as_array().into_iter().flatten() {
++        let mut remaining = max_lines;
++        let mut truncated = false;
++        for hunk in hunks {
+             let mut old = hunk["oldStart"].as_u64().unwrap_or_default();
+             let mut new = hunk["newStart"].as_u64().unwrap_or_default();
++            let mut deleted = Vec::new();
++            let mut added = Vec::new();
++            let header = format!("@@ -{},{} +{},{} @@", hunk["oldStart"], hunk["oldLines"], hunk["newStart"], hunk["newLines"]);
++            let heading = || view! { <div class="tm-diffHunk">{header.clone()}</div> }.into_any();
++            if !preview {
++                if split && !wrap {
++                    sides[0].push(heading());
++                    sides[1].push(heading());
++                } else if split {
++                    wrapped_rows.push(heading());
++                } else {
++                    rows.push(heading());
++                }
++            }
++            let mut pair = |left, right| {
++                if wrap {
++                    wrapped_rows.push(view! { <div class="tm-diffSplitLine">{split_diff_cell(left)}{split_diff_cell(right)}</div> }.into_any());
++                } else {
++                    sides[0].push(split_diff_cell(left));
++                    sides[1].push(split_diff_cell(right));
++                }
++            };
++            let mut flush = |deleted: &mut Vec<_>, added: &mut Vec<_>, context| {
++                let mut deleted = std::mem::take(deleted).into_iter();
++                let mut added = std::mem::take(added).into_iter();
++                while deleted.len() + added.len() > 0 {
++                    pair(deleted.next(), added.next());
++                }
++                if let Some((left, right)) = context {
++                    pair(Some(left), Some(right));
++                }
++            };
+             for line in hunk["lines"].as_array().into_iter().flatten().filter_map(Value::as_str) {
+-                if rows.len() > max_lines { break; }
++                if remaining == 0 { truncated = true; break; }
++                remaining -= 1;
+                 let (left, right, kind) = match line.as_bytes().first() {
+                     Some(b'+') => { new += 1; (None, Some(new - 1), "added") }
+                     Some(b'-') => { old += 1; (Some(old - 1), None, "deleted") }
+                     _ => { old += 1; new += 1; (Some(old - 1), Some(new - 1), "context") }
+                 };
+-                rows.push(view! {
+-                    <div class="tm-diffLine" data-diff-kind=kind>
+-                        <span>{left}</span><span>{right}</span><code>{line.to_owned()}</code>
+-                    </div>
+-                });
++                let contents = line.get(1..).unwrap_or(line);
++                if split {
++                    match kind {
++                        "deleted" => deleted.push((left, contents.to_owned(), kind)),
++                        "added" => added.push((right, contents.to_owned(), kind)),
++                        _ => flush(&mut deleted, &mut added, Some((
++                            (left, contents.to_owned(), kind),
++                            (right, contents.to_owned(), kind),
++                        ))),
++                    }
++                } else {
++                    let sign = match kind { "added" => "+", "deleted" => "-", _ => "" };
++                    rows.push(view! {
++                        <div class="tm-diffLine" data-diff-kind=kind>
++                            <span>{left}</span><span>{right}</span><span>{sign}</span><code>{contents.to_owned()}</code>
++                        </div>
++                    }.into_any());
++                }
+             }
+-            if rows.len() > max_lines { break; }
++            if split { flush(&mut deleted, &mut added, None); }
++            if truncated { break; }
+         }
+-        let truncated = rows.len() > max_lines;
+-        rows.truncate(max_lines);
+         view! {
+-            {(!preview).then(|| status.map(notice)).flatten()}
+-            {rows.is_empty().then(|| notice("diff.unchanged"))}
+-            <div class="tm-diffLines">{rows}</div>
++            {(!preview || hunks.is_empty()).then(|| status.map(notice)).flatten()}
++            {(hunks.is_empty() && status.is_none()).then(|| notice("diff.unchanged"))}
++            <div class="tm-diffLines" data-review-view=if split { "split" } else { "unified" } data-review-wrap=wrap.then_some("")>
++                {if split && !wrap {
++                    let [left, right] = sides;
++                    let offsets = StoredValue::new([(0, 0); 2]);
++                    view! {
++                        <div class="tm-diffColumns">
++                            <div data-diff-side="left" on:scroll=move |event| sync_diff_scroll(event, 0, offsets)>{left}</div>
++                            <div data-diff-side="right" on:scroll=move |event| sync_diff_scroll(event, 1, offsets)>{right}</div>
++                        </div>
++                    }.into_any()
++                } else if split { wrapped_rows.into_any() } else { rows.into_any() }}
++            </div>
+             {truncated.then(|| view! { <p class="tm-diffNotice">{label("diff.truncated").replace("{count}", &max_lines.to_string())}</p> })}
+         }.into_any()
+     }
+ }
+ 
++fn split_diff_cell(line: Option<(Option<u64>, String, &'static str)>) -> AnyView {
++    let (number, text, kind) = line.unwrap_or_default();
++    view! { <div class="tm-diffCell" data-diff-kind=kind><span>{number}</span><code>{text}</code></div> }.into_any()
++}
++
++fn sync_diff_scroll(event: web_sys::Event, side: usize, offsets: StoredValue<[(i32, i32); 2]>) {
++    let Some(current) = event.current_target().and_then(|target| target.dyn_into::<web_sys::Element>().ok()) else { return };
++    let peer = if side == 0 { current.next_element_sibling() } else { current.previous_element_sibling() };
++    let Some(peer) = peer else { return };
++    offsets.update_value(|offsets| {
++        let x = current.scroll_left();
++        let y = current.scroll_top();
++        if x != offsets[side].0 { peer.set_scroll_left(x); }
++        if y != offsets[side].1 { peer.set_scroll_top(y); }
++        offsets[side] = (x, y);
++        offsets[1 - side] = (peer.scroll_left(), peer.scroll_top());
++    });
++}
++
+ #[component]
+ fn WorkspaceChangesTarget(
+     state: ShellState,
+@@ -7765,7 +7863,7 @@ fn WorkspaceChangesTarget(
+     children: Children,
+ ) -> impl IntoView {
+     let generation = RwSignal::new(0_u64);
+-    let position = RwSignal::new(None::<(f64, f64, f64)>);
++    let position = RwSignal::new(None::<(f64, f64, f64, f64, bool)>);
+     let dismiss = move || {
+         generation.update(|value| *value += 1);
+         position.set(None);
+@@ -7792,20 +7890,30 @@ fn WorkspaceChangesTarget(
+                     let rect = anchor.get_bounding_client_rect();
+                     let width = window.inner_width().ok().and_then(|value| value.as_f64()).unwrap_or(0.0);
+                     let height = window.inner_height().ok().and_then(|value| value.as_f64()).unwrap_or(0.0);
+-                    let below = rect.bottom() + 6.0;
+-                    let top = if height - below < 265.0 && rect.top() > 271.0 { rect.top() - 271.0 } else { below.min((height - 265.0).max(8.0)) };
+-                    position.set(Some((rect.left().max(8.0), top, rect.width().min((width - rect.left() - 8.0).max(0.0)))));
++                    let bounds = anchor.closest(".tm-changesCard").ok().flatten()
++                        .map(|card| card.get_bounding_client_rect()).unwrap_or_else(|| anchor.get_bounding_client_rect());
++                    let card_width = (bounds.width() - 48.0).min(width - 16.0).max(0.0);
++                    let left = (bounds.left() + 24.0).min(width - card_width - 8.0).max(8.0);
++                    let below_top = (rect.bottom() + 8.0).max(8.0);
++                    let above = (rect.top() - 16.0).max(0.0);
++                    let below = (height - below_top - 8.0).max(0.0);
++                    let on_top = above >= below.min(420.0);
++                    let max_height = (if on_top { above } else { below }).min(420.0);
++                    let offset = if on_top { height - rect.top() + 8.0 } else { below_top };
++                    position.set(Some((left, offset, card_width, max_height, on_top)));
+                 });
+             }
+             on:mouseleave=move |_| dismiss()
+             on:keydown=move |event: web_sys::KeyboardEvent| { if event.key() == "Escape" { dismiss(); } }
+             on:click=move |_| { dismiss(); open_changes_review(state, title.clone(), review.clone()); }
+         >{children()}</button>
+-        {move || position.get().map(|(left, top, width)| {
++        {move || position.get().map(|(left, offset, width, max_height, on_top)| {
+             let path = preview_path.clone();
+             let session = session.clone();
+             view! { <Portal>
+-                <div class="tm-changesPreview" data-changes-diff-preview="" style:left=format!("{left}px") style:top=format!("{top}px") style:width=format!("{width}px")>
++                <div class="tm-changesPreview" data-changes-diff-preview="" style:left=format!("{left}px")
++                    style:top=(!on_top).then(|| format!("{offset}px")) style:bottom=on_top.then(|| format!("{offset}px"))
++                    style:width=format!("{width}px") style:max-height=format!("{max_height}px")>
+                     <div class="tm-diffPath">{path.clone()}</div>
+                     <WorkspaceFileDiff session=session.clone() seq=seq index=index locale=locale preview=true/>
+                 </div>
+@@ -7862,7 +7970,7 @@ fn WorkspaceChangesCard(state: ShellState, turn: u64, sequence: i64, locale: Loc
+             |display| catalog.text("deliverables", "changes.viewDiff").replace("{name}", display),
+         );
+         let preview_hint = catalog.text("deliverables", "presented.preview");
+-        let review = SidebarChangesReview { session, seq, summary: std::sync::Arc::new(summary), index: 0 };
++        let review = SidebarChangesReview { session, seq, summary: std::sync::Arc::new(summary), index: 0, split: true, wrap: false };
+         let header_review = review.clone();
+         let rows = if single.is_none() {
+             review.summary["files"].as_array().into_iter().flatten().enumerate().filter_map(|(index, file)| {
+@@ -12290,6 +12398,7 @@ fn guide_sidebar_tab(locale: &str, pane: u8) -> RightSidebarTab {
+         browser: None,
+         plan: None,
+         changes_review: None,
++        review_file: None,
+     }
+ }
+ 
+@@ -13201,6 +13310,7 @@ fn open_sidebar_kind(state: ShellState, kind: RightDockTabKind) {
+         }),
+         plan: None,
+         changes_review: None,
++        review_file: None,
+     };
+     let active = active_id_for_pane(state, pane);
+     state.rightbar_tabs.update(|tabs| {
+@@ -13263,6 +13373,7 @@ fn open_plan_preview(state: ShellState, identity: String, title: String, markdow
+             markdown,
+         }),
+         changes_review: None,
++        review_file: None,
+     };
+     let pane = tab.pane;
+     let active = active_id_for_pane(state, pane);
+@@ -13281,12 +13392,18 @@ fn open_plan_preview(state: ShellState, identity: String, title: String, markdow
+     set_active_tab(state, pane, Some(id));
+ }
+ 
+-fn open_changes_review(state: ShellState, title: String, review: SidebarChangesReview) {
++fn open_changes_review(state: ShellState, title: String, mut review: SidebarChangesReview) {
+     expand_rightbar(state);
+     if let Some(existing) = state.rightbar_tabs.get_untracked().into_iter().find(|tab| {
+         tab.changes_review.as_ref().is_some_and(|open| open.session == review.session && open.seq == review.seq)
+     }) {
+-        update_rightbar_tab(state, &existing.id, |tab| tab.changes_review = Some(review));
++        update_rightbar_tab(state, &existing.id, |tab| {
++            if let Some(open) = &tab.changes_review {
++                review.split = open.split;
++                review.wrap = open.wrap;
++            }
++            tab.changes_review = Some(review);
++        });
+         set_active_tab(state, existing.pane, Some(existing.id));
+         return;
+     }
+@@ -13302,6 +13419,7 @@ fn open_changes_review(state: ShellState, title: String, review: SidebarChangesR
+         browser: None,
+         plan: None,
+         changes_review: Some(review),
++        review_file: None,
+     };
+     let active = active_id_for_pane(state, pane);
+     state.rightbar_tabs.update(|tabs| {
+@@ -13319,16 +13437,32 @@ fn open_changes_review(state: ShellState, title: String, review: SidebarChangesR
+ #[component]
+ fn RightbarChangesReview(state: ShellState, tab_id: String) -> impl IntoView {
+     let current_id = tab_id.clone();
+-    let review = Memo::new(move |_| state.rightbar_tabs.with(|tabs| {
++    let tab = Memo::new(move |_| state.rightbar_tabs.with(|tabs| {
+         tabs.iter().find(|tab| tab.id == current_id)?.changes_review.clone()
+     }));
++    let review = Memo::new(move |_| tab.with(|tab| {
++        tab.as_ref().map(|review| SidebarChangesReview { split: false, wrap: false, ..review.clone() })
++    }));
++    let split = Signal::derive(move || tab.with(|tab| tab.as_ref().is_some_and(|review| review.split)));
++    let wrap = Signal::derive(move || tab.with(|tab| tab.as_ref().is_some_and(|review| review.wrap)));
+     move || {
+         let review = review.get()?;
+         let locale = Locale::from_tag(&state.locale.get()).unwrap_or_default();
+-        let label = MessageCatalog::new(locale).text("deliverables", "review.selectFile");
++        let label = move |key| MessageCatalog::new(locale).text("deliverables", key);
+         let entries = review.summary["files"].as_array()?;
+         let selected = review.index;
++        let file = entries.get(selected)?;
++        let display = file["display"].as_str()?.to_owned();
++        let path = file["path"].as_str()?.to_owned();
++        let turn_cwd = review.summary["cwd"].as_str().unwrap_or_default();
++        let path = std::path::Path::new(turn_cwd).join(path).to_string_lossy().into_owned();
++        let session = review.session.clone();
++        let file_title = display.rsplit(['/', '\\']).next().unwrap_or(&display).to_owned();
++        let added = label("changes.added").replace("{count}", &file["added"].to_string());
++        let deleted = label("changes.deleted").replace("{count}", &file["deleted"].to_string());
+         let select_id = tab_id.clone();
++        let split_id = tab_id.clone();
++        let wrap_id = tab_id.clone();
+         let options = entries.iter().enumerate().filter_map(|(index, file)| {
+             let display = file["display"].as_str()?.to_owned();
+             Some(view! { <option value=index.to_string() selected=index == selected>{display}</option> })
+@@ -13336,21 +13470,93 @@ fn RightbarChangesReview(state: ShellState, tab_id: String) -> impl IntoView {
+         Some(view! {
+             <div class="tm-changesReview" data-changes-review="">
+                 <div class="tm-changesReviewHeader">
+-                    {file_icon(16)}
+-                    <select aria-label=label on:change=move |event| {
++                    <select aria-label=label("review.selectFile") title=display.clone() on:change=move |event| {
+                         if let Ok(index) = event_target_value(&event).parse() {
+                             update_rightbar_tab(state, &select_id, |tab| {
+                                 if let Some(review) = &mut tab.changes_review { review.index = index; }
+                             });
+                         }
+                     }>{options}</select>
++                    <span class="tm-changesCounts"><span>{added}</span><span>{deleted}</span></span>
++                    <span class="tm-reviewTools">
++                        <button type="button" class="rs-iconButton" data-review-tool="split"
++                            aria-label=label("review.splitAria") aria-pressed=move || split.get().to_string()
++                            title=move || label(if split.get() { "review.unified" } else { "review.split" })
++                            on:click=move |_| update_rightbar_tab(state, &split_id, |tab| {
++                                if let Some(review) = &mut tab.changes_review { review.split = !review.split; }
++                            })>{split_icon(15)}</button>
++                        <button type="button" class="rs-iconButton" data-review-tool="wrap"
++                            aria-label=label("review.wrapAria") aria-pressed=move || wrap.get().to_string()
++                            title=move || label(if wrap.get() { "review.nowrap" } else { "review.wrap" })
++                            on:click=move |_| update_rightbar_tab(state, &wrap_id, |tab| {
++                                if let Some(review) = &mut tab.changes_review { review.wrap = !review.wrap; }
++                            })>
++                            <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
++                                <path d="M2 3.5h12M2 12.5h5"/>
++                                <path d=move || if wrap.get() { "M2 8h12M10 6l4 2-4 2" } else { "M2 8h9a2 2 0 1 1 0 4h-2m1.5-1.5L9 12l1.5 1.5" }/>
++                            </svg>
++                        </button>
++                        <button type="button" class="rs-iconButton" data-review-tool="open-file"
++                            aria-label=label("review.openFileAria").replace("{name}", &display) title=label("review.openFile")
++                            on:click=move |_| open_review_file(state, session.clone(), path.clone(), file_title.clone())>{inspect_icon(15)}</button>
++                    </span>
+                 </div>
+-                <WorkspaceFileDiff session=review.session seq=review.seq index=selected locale=locale preview=false/>
++                <WorkspaceFileDiff session=review.session seq=review.seq index=selected locale=locale preview=false split=split wrap=wrap/>
+             </div>
+         })
+     }
+ }
+ 
++fn open_review_file(state: ShellState, session: String, path: String, title: String) {
++    let resource = Some((session, path));
++    if let Some(tab) = state.rightbar_tabs.get_untracked().into_iter().find(|tab| tab.review_file == resource) {
++        set_active_tab(state, tab.pane, Some(tab.id));
++        return;
++    }
++    let pane = state.rightbar_focused_pane.get_untracked();
++    let id = format!("file-{}", Uuid::new_v4());
++    state.rightbar_tabs.update(|tabs| {
++        if tabs.len() < MAX_SIDEBAR_TABS {
++            tabs.push(RightSidebarTab {
++                id: id.clone(), kind: RightDockTabKind::ReviewFile, pane, title,
++                files: None, terminal: None, browser: None, plan: None,
++                changes_review: None, review_file: resource,
++            });
++        }
++    });
++    if state.rightbar_tabs.with_untracked(|tabs| tabs.iter().any(|tab| tab.id == id)) {
++        set_active_tab(state, pane, Some(id));
++    }
++}
++
++#[component]
++fn RightbarReviewFile(state: ShellState, session: String, path: String) -> impl IntoView {
++    let content = LocalResource::new(move || {
++        let scope = workspace_file_scope(state, &session);
++        let session = session.clone();
++        let path = path.clone();
++        async move {
++            let scope = scope.unwrap_or_else(|| json!({ "sessionId": session, "workspaceRoot": "" }));
++            unary_call("workspaceFiles/read", json!({ "workspaceFileScope": scope, "path": path })).await
++        }
++    });
++    view! {
++        <div class="tm-reviewFile" data-review-file-content="">
++            {move || {
++                let locale = state.locale.get();
++                match content.get() {
++                    None => view! { <p class="tm-diffNotice" role="status">{copy_value(&locale, "sidebarFiles:loading")}</p> }.into_any(),
++                    Some(Ok(page)) => view! {
++                        <pre>{page["text"].as_str().unwrap_or_default().to_owned()}</pre>
++                        {(page["eof"] == false).then(|| view! { <p class="tm-diffNotice">{copy_value(&locale, "sidebarFiles:truncated")}</p> })}
++                    }.into_any(),
++                    Some(Err(_)) => view! { <p class="tm-diffNotice">{copy_value(&locale, "deliverables:diff.error")}</p> }.into_any(),
++                }
++            }}
++        </div>
++    }
++}
++
+ fn strip_terminal_ansi(input: &str) -> String {
+     let mut output = String::with_capacity(input.len());
+     let mut chars = input.chars().peekable();
+@@ -14772,7 +14978,7 @@ fn RightSidebarTabButton(state: ShellState, tab: RightSidebarTab) -> impl IntoVi
+           }
+         }
+       >
+-        <div class="rs-tabTitle"><span class="rs-tabIcon">{match tab.kind { RightDockTabKind::Guide => compass_icon(15, "rs-tabCompass").into_any(), RightDockTabKind::Files => folder_icon(15).into_any(), RightDockTabKind::Terminal => api_variant_icon(16).into_any(), RightDockTabKind::Browser => guide_browser_artwork(15).into_any(), RightDockTabKind::Plan => plan_file_icon(15).into_any(), RightDockTabKind::ChangesReview => file_icon(15).into_any() }}</span>{move || {
++        <div class="rs-tabTitle"><span class="rs-tabIcon">{match tab.kind { RightDockTabKind::Guide => compass_icon(15, "rs-tabCompass").into_any(), RightDockTabKind::Files => folder_icon(15).into_any(), RightDockTabKind::Terminal => api_variant_icon(16).into_any(), RightDockTabKind::Browser => guide_browser_artwork(15).into_any(), RightDockTabKind::Plan => plan_file_icon(15).into_any(), RightDockTabKind::ChangesReview | RightDockTabKind::ReviewFile => file_icon(15).into_any() }}</span>{move || {
+           let current = state.rightbar_tabs.get().into_iter().find(|candidate| candidate.id == title_tab_id).unwrap_or_else(|| title_tab.clone());
+           if current.kind != RightDockTabKind::Terminal {
+             return view! { <span class="rs-tabTitleText">{current.title.clone()}</span> }.into_any();
+@@ -14852,6 +15058,9 @@ fn rightbar_body(state: ShellState, tab: RightSidebarTab) -> AnyView {
+         }
+         RightDockTabKind::Plan => view! { <RightbarPlan state=state tab=tab.clone()/> }.into_any(),
+         RightDockTabKind::ChangesReview => view! { <RightbarChangesReview state=state tab_id=tab.id/> }.into_any(),
++        RightDockTabKind::ReviewFile => tab.review_file.map(|(session, path)| {
++            view! { <RightbarReviewFile state=state session=session path=path/> }
++        }).into_any(),
+     }
+ }
+ 
+diff --git a/rust/crates/client/web/src/browser_shell.css b/rust/crates/client/web/src/browser_shell.css
+index b688528dc..872b47422 100644
+--- a/rust/crates/client/web/src/browser_shell.css
++++ b/rust/crates/client/web/src/browser_shell.css
+@@ -9744,8 +9744,10 @@ body .dsh-ap-dialog-scrim { z-index: 1001; }
+ .tm-changesPreview {
+   position: fixed;
+   z-index: 1000;
+-  max-height: 260px;
++  box-sizing: border-box;
+   overflow: hidden;
++  display: flex;
++  flex-direction: column;
+   pointer-events: none;
+   border: 0.5px solid var(--dsw-alias-border-l1);
+   border-radius: var(--dsw-radius-lg);
+@@ -9753,31 +9755,59 @@ body .dsh-ap-dialog-scrim { z-index: 1001; }
+   color: var(--dsw-alias-label-primary);
+   box-shadow: var(--dsw-elevation-prominent);
+ }
+-.tm-changesReview { height: 100%; overflow: auto; color: var(--dsw-alias-label-primary); }
++.tm-changesReview { display: flex; flex-direction: column; height: 100%; min-height: 0; color: var(--dsw-alias-label-primary); }
+ .tm-changesReviewHeader, .tm-diffPath {
+   display: flex;
++  flex: none;
+   align-items: center;
+-  gap: 8px;
+-  padding: 8px 12px;
+-  border-bottom: 0.5px solid var(--dsw-alias-border-l1);
++  box-sizing: border-box;
++  height: 38px;
++  gap: 6px;
++  padding: 0 6px 0 8px;
++  border-bottom: 0.5px solid var(--dsw-alias-border-l3);
+   font-size: 12px;
+ }
+ .tm-changesReviewHeader select {
+   min-width: 0;
+-  width: 100%;
+-  padding: 4px;
++  max-width: 100%;
++  height: 28px;
++  padding: 0 6px;
+   border: 0;
+-  background: var(--dsw-alias-card-fill);
++  border-radius: var(--dsw-radius-sm);
++  background: transparent;
+   color: inherit;
++  font: inherit;
++  text-overflow: ellipsis;
+ }
+-.tm-diffPath { overflow-wrap: anywhere; }
+-.tm-diffNotice { padding: 6px 12px; color: var(--dsw-alias-label-secondary); font-size: 12px; }
+-.tm-diffLines { overflow: auto; font: 11px/20px var(--ds-font-family-code); }
+-.tm-diffLine { display: grid; grid-template-columns: 36px 36px minmax(max-content, 1fr); min-width: max-content; }
+-.tm-diffLine > span { text-align: right; padding-right: 8px; color: var(--dsw-alias-label-tertiary); }
+-.tm-diffLine > code { white-space: pre; padding-right: 8px; font: inherit; }
+-.tm-diffLine[data-diff-kind="added"] { background: color-mix(in srgb, var(--dsw-alias-state-success-primary) 13%, transparent); }
+-.tm-diffLine[data-diff-kind="deleted"] { background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 13%, transparent); }
++.tm-changesReviewHeader .tm-changesCounts { flex: none; }
++.tm-reviewTools { display: inline-flex; flex: none; gap: 2px; margin-left: auto; }
++.tm-reviewTools .rs-iconButton { width: 28px; height: 28px; }
++.tm-reviewTools [data-review-tool="split"][aria-pressed="true"] svg { transform: rotate(90deg); }
++.tm-diffPath { display: block; align-content: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--ds-font-family-code); color: var(--dsw-alias-label-tertiary); }
++.tm-diffNotice { margin: 0; padding: 4px 16px 8px; color: var(--dsw-alias-label-tertiary); font: var(--dsw-font-xs-13); }
++.tm-diffLines { display: flex; flex-direction: column; min-height: 0; overflow: auto; padding: 8px 0 24px; font: 11px/22px var(--ds-font-family-code); }
++.tm-changesReview .tm-diffLines { flex: 1 1 auto; }
++.tm-diffHunk { padding: 4px 16px; white-space: pre; color: var(--dsw-alias-label-tertiary); }
++.tm-diffColumns { display: grid; flex: 1 1 auto; min-height: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); }
++.tm-diffColumns > div { display: grid; grid-template-columns: minmax(max-content, 100%); align-content: start; overflow: scroll; overscroll-behavior: none; }
++.tm-diffColumns > div + div { border-left: 0.5px solid var(--dsw-alias-border-l3); }
++.tm-diffLine { display: grid; grid-template-columns: 3.5em 3.5em 1.2em minmax(0, 1fr); }
++.tm-diffLines:not([data-review-wrap])[data-review-view="unified"] { display: grid; grid-template-columns: minmax(max-content, 100%); align-content: start; }
++.tm-diffSplitLine { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
++.tm-diffCell { display: grid; grid-template-columns: 3.5em minmax(0, 1fr); min-width: 0; }
++.tm-diffCell + .tm-diffCell { border-left: 0.5px solid var(--dsw-alias-border-l3); }
++.tm-diffLine > span, .tm-diffCell > span { text-align: right; padding-right: 8px; color: var(--dsw-alias-label-tertiary); user-select: none; }
++.tm-diffLine > span:nth-child(3) { padding: 0; text-align: center; }
++.tm-diffLines code { white-space: pre; padding-right: 16px; font: inherit; }
++.tm-diffCell > code { overflow-x: auto; scrollbar-width: none; }
++.tm-diffLines[data-review-wrap] code { white-space: pre-wrap; overflow-wrap: anywhere; }
++.tm-diffLines [data-diff-kind="added"] { --tm-diff-gutter: var(--dsw-alias-file-diff-added-gutter); --tm-diff-marker: var(--dsw-alias-file-diff-added-marker); background: var(--dsw-alias-file-diff-added-bg); }
++.tm-diffLines [data-diff-kind="deleted"] { --tm-diff-gutter: var(--dsw-alias-file-diff-deleted-gutter); --tm-diff-marker: var(--dsw-alias-file-diff-deleted-marker); background: var(--dsw-alias-file-diff-deleted-bg); }
++.tm-diffLines :is([data-diff-kind="added"], [data-diff-kind="deleted"]) > span:not(:nth-child(3)) { background: var(--tm-diff-gutter); color: var(--tm-diff-marker); }
++.tm-diffLines :is([data-diff-kind="added"], [data-diff-kind="deleted"]) > span:first-child { box-shadow: inset 3px 0 0 var(--tm-diff-marker); }
++.tm-diffCell[data-diff-kind=""] { background: color-mix(in srgb, var(--dsw-alias-interactive-bg-hover) 50%, transparent); }
++.tm-reviewFile { height: 100%; overflow: auto; }
++.tm-reviewFile pre { margin: 0; padding: 12px 16px; font: var(--dsw-font-markdown-code-block); }
+ 
+ /* Oracle TerminalBlock-style bash detail. */
+ .tb-block {
+diff --git a/rust/crates/cordis/src/js_bridge/mod.rs b/rust/crates/cordis/src/js_bridge/mod.rs
+index f45745c99..64ff079e7 100644
+--- a/rust/crates/cordis/src/js_bridge/mod.rs
++++ b/rust/crates/cordis/src/js_bridge/mod.rs
+@@ -1331,6 +1331,7 @@ impl JsCompatFacade {
+ #[serde(rename_all = "camelCase")]
+ pub struct JsPreStepInvocation {
+     pub agent_id: String,
++    pub scope_key: String,
+     pub session_cwd: Option<String>,
+     pub parent_session_id: Option<String>,
+     pub delegation_depth: Option<u64>,
+diff --git a/rust/crates/cordis/src/js_bridge/node_worker.rs b/rust/crates/cordis/src/js_bridge/node_worker.rs
+index d6f423a26..f85a536c4 100644
+--- a/rust/crates/cordis/src/js_bridge/node_worker.rs
++++ b/rust/crates/cordis/src/js_bridge/node_worker.rs
+@@ -928,6 +928,15 @@ impl JsBridge for NodeJsBridge {
+         invocation: crate::js_bridge::JsPreStepInvocation,
+         host: Arc<dyn JsToolInvocationHost>,
+     ) -> Result<crate::js_bridge::JsPreStepOutcome, JsBridgeError> {
++        let owner = self.host_service_handler.lock()
++            .expect("host service handler poisoned").clone();
++        let native_runtime_contexts = match owner {
++            Some(owner) => owner.call("permissions/runtimeContexts", json!({
++                "agentId": invocation.agent_id,
++                "scopeKey": invocation.scope_key,
++            })).await.map_err(|message| JsBridgeError::RuntimeTransport { message })?,
++            None => None,
++        };
+         let invocation_id = format!("pre-step-{}", self.next_id.fetch_add(1, Ordering::Relaxed));
+         self.invocation_hosts
+             .lock()
+@@ -948,6 +957,7 @@ impl JsBridge for NodeJsBridge {
+                     "modelSelection": invocation.model_selection,
+                     "messages": invocation.messages,
+                     "fallbackMessages": invocation.fallback_messages,
++                    "nativeRuntimeContexts": native_runtime_contexts,
+                     "sessionEvents": invocation.session_events,
+                     "inheritedEventCount": invocation.inherited_event_count,
+                     "routingKey": invocation.routing_key,
+@@ -3903,7 +3913,9 @@ function makeSystemPromptProjection() {
+         else completeSections.push(spec);
+       };
+       for (const spec of visibleNamed(sections, input.scope).values()) addSpec('section', spec);
+-      for (const spec of visibleNamed(contexts, input.scope).values()) addSpec('context', spec);
++      const effectiveContexts = visibleNamed(contexts, input.scope);
++      for (const spec of input.nativeRuntimeContexts ?? []) effectiveContexts.set(spec.name, spec);
++      for (const spec of effectiveContexts.values()) addSpec('context', spec);
+       const byOrder = (a, b) => a.order - b.order || String(a.name).localeCompare(String(b.name));
+       completeSections.sort(byOrder);
+       runtimeContexts.sort(byOrder);
+@@ -7357,6 +7369,7 @@ async function handleInvokePreStep(params) {
+         scope: agent,
+         signal: controller.signal,
+         modelSelection: params.modelSelection,
++        nativeRuntimeContexts: params.nativeRuntimeContexts,
+         values: { model: params.modelSelection?.model, provider: params.modelSelection?.provider },
+       }));
+       await appends;
+@@ -8148,6 +8161,16 @@ try {
+       || (await prompt.assemble({ scope: 12 })).text !== 'second\n\nsecond') {
+     throw new Error('disposed prompt registrations leaked across preset scopes');
+   }
++  const policyContexts = [
++    { name: 'approval:policy', order: 115, text: 'ask', interpolate: false },
++    { name: 'sandbox:policy', order: 110, text: 'read-only', interpolate: false },
++  ];
++  const assembly = await prompt.assemble({ scope: 12, nativeRuntimeContexts: policyContexts });
++  if (runtimeContextSectionsFromAssembly(assembly).map(({ name }) => name).join(',')
++      !== 'subagent:identity,sandbox:policy,approval:policy'
++      || (await prompt.assemble({ scope: 12 })).contexts.length !== 1) {
++    throw new Error('native policy contexts were not ordered or leaked into a later assembly');
++  }
+   serviceRegistry.cordisInspect = {
+     list: () => [{ id: 'tools', platform: 'host' }],
+     async query(platform, provider, method, input, agent, signal) {

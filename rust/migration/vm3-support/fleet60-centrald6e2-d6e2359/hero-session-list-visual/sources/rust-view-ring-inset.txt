@@ -1,0 +1,9 @@
+  3121	
+  3122	/// The focus ring clips inside animated/rounded containers (`.iconButton`
+  3123	/// keeps its ring inside): the sidebar row padding compensates the ring width.
+  3124	pub(crate) fn view_ring_inset() -> f32 {
+  3125	    dsh_ui_prelude::metrics::focus::RING_WIDTH
+  3126	}
+  3127	
+  3128	impl Focusable for WorkspaceBrowser {
+  3129	    fn focus_handle(&self, cx: &App) -> FocusHandle {

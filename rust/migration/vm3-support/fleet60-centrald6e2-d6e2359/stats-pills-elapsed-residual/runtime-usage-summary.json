@@ -1,0 +1,101 @@
+{
+  "backend_ready": true,
+  "backend_ready_at": "2026-11-29T15:36:27.055546Z",
+  "binary": "/tmp/dshcentralrel-target/release/dsh-gpui",
+  "binary_built_at": "2026-11-29T15:20:18.665153+00:00",
+  "binary_verification": {
+    "binary": "/tmp/dshcentralrel-target/release/dsh-gpui",
+    "binary_built_at": "2026-11-29T15:20:18.665153+00:00",
+    "candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+    "candidate_matches": true,
+    "manifest_mtime": "2026-11-29T15:20:18.576134+00:00",
+    "mtime_ns": 1795965009536865466,
+    "sha256": "15935f9946dc94184203e6efcdab01abc7d6260f40663d89277515c441e4f892",
+    "sha256_matches": true,
+    "size_bytes": 60899936,
+    "size_matches": true,
+    "verified_at": "2026-11-29T15:33:40.439976Z"
+  },
+  "candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "finished_at": "2026-11-29T15:36:48.002322Z",
+  "interaction_completed_at": "2026-11-29T15:36:43.578987Z",
+  "launched_at": "2026-11-29T15:36:12.480250Z",
+  "ocr_usage_open_texts": [
+    "Completed @ Turn usage",
+    "Cache hit",
+    "Uncached input",
+    "Cached input",
+    "\u2022Output",
+    "9 Usage 19K tok",
+    "g 19K tok \u2022 Cache hit 94%"
+  ],
+  "pid": 34506,
+  "process_exit": 0,
+  "runtime_state_removed": true,
+  "screenshot_sha256": {
+    "screenshots/10-usage-backend-ready.png": "a999e4da81aaf5b7b771b9d397be6e45b5174ad18942f5bb2e784026fd78c1b6",
+    "screenshots/11-usage-seeded-session.png": "24bbd4371a4a36f604d7bc8c880ba63c337fc8b772ab814dae080e87ef30b1d2",
+    "screenshots/12-turn-usage-open.png": "7092ae855198030f817e8bcf2626ad349f84049c014396ef85f4ccbfe6975b28",
+    "screenshots/13-turn-usage-after-same-trigger.png": "23669140b2cd5d06d92d7a982b408483feea89acf0140047f3299da35585b51b",
+    "screenshots/14-turn-usage-after-escape.png": "7092ae855198030f817e8bcf2626ad349f84049c014396ef85f4ccbfe6975b28",
+    "screenshots/15-turn-usage-after-outside-click.png": "7092ae855198030f817e8bcf2626ad349f84049c014396ef85f4ccbfe6975b28",
+    "screenshots/16-turn-usage-after-inside-click.png": "7092ae855198030f817e8bcf2626ad349f84049c014396ef85f4ccbfe6975b28"
+  },
+  "screenshots": [
+    {
+      "bytes": 79965,
+      "captured_at": "2026-11-29T15:36:27.411832Z",
+      "file": "screenshots/10-usage-backend-ready.png",
+      "sha256": "a999e4da81aaf5b7b771b9d397be6e45b5174ad18942f5bb2e784026fd78c1b6",
+      "window_id": "2898"
+    },
+    {
+      "bytes": 180784,
+      "captured_at": "2026-11-29T15:36:34.672979Z",
+      "file": "screenshots/11-usage-seeded-session.png",
+      "sha256": "24bbd4371a4a36f604d7bc8c880ba63c337fc8b772ab814dae080e87ef30b1d2",
+      "window_id": "2898"
+    },
+    {
+      "bytes": 196440,
+      "captured_at": "2026-11-29T15:36:36.815182Z",
+      "file": "screenshots/12-turn-usage-open.png",
+      "sha256": "7092ae855198030f817e8bcf2626ad349f84049c014396ef85f4ccbfe6975b28",
+      "window_id": "2898"
+    },
+    {
+      "bytes": 173507,
+      "captured_at": "2026-11-29T15:36:39.754247Z",
+      "file": "screenshots/13-turn-usage-after-same-trigger.png",
+      "sha256": "23669140b2cd5d06d92d7a982b408483feea89acf0140047f3299da35585b51b",
+      "window_id": "2898"
+    },
+    {
+      "bytes": 196440,
+      "captured_at": "2026-11-29T15:36:41.363827Z",
+      "file": "screenshots/14-turn-usage-after-escape.png",
+      "sha256": "7092ae855198030f817e8bcf2626ad349f84049c014396ef85f4ccbfe6975b28",
+      "window_id": "2898"
+    },
+    {
+      "bytes": 196440,
+      "captured_at": "2026-11-29T15:36:42.466709Z",
+      "file": "screenshots/15-turn-usage-after-outside-click.png",
+      "sha256": "7092ae855198030f817e8bcf2626ad349f84049c014396ef85f4ccbfe6975b28",
+      "window_id": "2898"
+    },
+    {
+      "bytes": 196440,
+      "captured_at": "2026-11-29T15:36:43.578794Z",
+      "file": "screenshots/16-turn-usage-after-inside-click.png",
+      "sha256": "7092ae855198030f817e8bcf2626ad349f84049c014396ef85f4ccbfe6975b28",
+      "window_id": "2898"
+    }
+  ],
+  "status": "runtime-completed",
+  "usage_target": {
+    "method": "ocr-adjusted",
+    "screen_x": 731.9999959000002,
+    "screen_y": 835.999999971752
+  }
+}

@@ -1,0 +1,106 @@
+{
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/hero-session-list-visual",
+  "binary_built_at": "2026-11-29T15:20:18.665153+00:00",
+  "candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "central_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "defect_count": 10,
+  "evidence_md": "evidence.md",
+  "fixed_count": 0,
+  "generated_at": "2026-11-29T15:30:34.415664Z",
+  "lane": "hero-session-list-visual",
+  "new_relevant_regression_count": 0,
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "runtime": {
+    "finished_utc": "2026-11-29T15:24:52.207937Z",
+    "launch_timestamp": "2026-11-29T15:24:34.055818Z",
+    "seed_status": "ok",
+    "sessionIds": [
+      "session-53a6b991-e333-4409-874b-9928bded38c6",
+      "hslg-blank-session"
+    ],
+    "steps": {
+      "completed_interactions": true,
+      "exit_after_quit": 0,
+      "process_poll_after_10s": null
+    },
+    "temp_removed": true,
+    "workspaceId": "63bf3874-5a79-42a7-a551-45b79ce94c35"
+  },
+  "screenshot_inventory": {
+    "01-full-initial-hero.png": {
+      "bytes": 1504257,
+      "sha256": "f05a40f735a788d844f2e768ad7076982442e52729ca1ca715ba0d413cc8e5eb"
+    },
+    "01z-hero-center.png": {
+      "bytes": 35926,
+      "sha256": "3bfc057883d3e422309e60ed0147d82d9183833f673c068aeabc78cffcef9fce"
+    },
+    "01z-sidebar-resting.png": {
+      "bytes": 75622,
+      "sha256": "e54423acc9d1c20f420a6f8ad3047cb234ecf3fb10bfaf13ac5dc07f015f23f9"
+    },
+    "02-sidebar-hover-workspace-row.png": {
+      "bytes": 76903,
+      "sha256": "b8fad23ec610ceb20bd110a485dcadd609cc2c529013dec17f664402b56e9372"
+    },
+    "03-full-hover-pinned-row.png": {
+      "bytes": 1504194,
+      "sha256": "c7c6053b9d2537e656ddfef5b9041c9182929ca1bb03ec9b3b3f4aec0a4c3fb1"
+    },
+    "03-sidebar-hover-pinned-row.png": {
+      "bytes": 76960,
+      "sha256": "8afdf3e9c98e430621780f314b4a15a976cf4a314a46d410184d3df517ce03f7"
+    },
+    "04-sidebar-selected-row.png": {
+      "bytes": 75239,
+      "sha256": "bb070567c5c6b57cb1f1f290a6d21097a60b93771fee9dacde7b0e148bad8cd1"
+    },
+    "05-sidebar-resting-after-selection.png": {
+      "bytes": 75239,
+      "sha256": "bb070567c5c6b57cb1f1f290a6d21097a60b93771fee9dacde7b0e148bad8cd1"
+    },
+    "06-sidebar-session-context-menu.png": {
+      "bytes": 86963,
+      "sha256": "3aad7ad861c5bc09fd97974e3d4a163eeb07cac89707c5d1ceae34e2bfda1de4"
+    },
+    "07-sidebar-workspace-context-menu.png": {
+      "bytes": 88679,
+      "sha256": "fa397101223251fef16ec8b1693675fab3b12c05ae7ea0ad99082fe9c7234786"
+    },
+    "oracle-hero-workspace-row-crop.png": {
+      "bytes": 10975,
+      "sha256": "c1eb0dc7f784f8a6b7ec7fb7a6f624339f21404c21780a6f8a501d2858838709"
+    },
+    "oracle-reference-workspace-row.png": {
+      "bytes": 91304,
+      "sha256": "0e08ca6feeda2990586e10bbcbbd698565edd0ca0c3d39512c770b6bb28bb909"
+    },
+    "zoom-01z-sidebar-resting.png": {
+      "bytes": 71731,
+      "sha256": "8c6adcfbb3310a279248bf8f592ce63dc27ea9bc6654616fc1613d6c78848299"
+    },
+    "zoom-02-sidebar-hover-workspace-row.png": {
+      "bytes": 72638,
+      "sha256": "59fa9665d774c420f8d0d95699000feabe62b5b7359e723f55bf00f3d8c52b9a"
+    },
+    "zoom-03-sidebar-hover-pinned-row.png": {
+      "bytes": 72570,
+      "sha256": "0cc941aa2185550590ef8e43746fed1962cf3f1d24ac938b764780e85b7e8bff"
+    },
+    "zoom-05-sidebar-resting-after-selection.png": {
+      "bytes": 70487,
+      "sha256": "161c895eb5b3bd901f70341a55a8bb38d9780af6ed7db2bc70708da84143a9d8"
+    },
+    "zoom-06-sidebar-session-context-menu.png": {
+      "bytes": 84282,
+      "sha256": "67509cf1331e6ba96085f11347f73a16f7e8359729bd7aae5ba9de9d11d2459b"
+    },
+    "zoom-07-sidebar-workspace-context-menu.png": {
+      "bytes": 85772,
+      "sha256": "44a43e805814c239632e4e7455c6ae579bff51b1bbb4fe11bfb0064b50c9c7bf"
+    }
+  },
+  "status": "fail",
+  "summary": "10 residual visual/behavioral defects; 8 scoped surfaces pass; no relevant fixed defects or new relevant regressions found at exact candidate d6e23593. Post-fleet58 main.rs changes are outside the lane-owned defect patterns; ui-workspace view.rs, hero/seat/style/metrics/locales, boolean probes, hero integration text, shell Escape functions, root dismissal snippet, and scoped icons are unchanged. Fresh runtime captures reconfirm the visible failures.",
+  "updated_at": "2026-11-29T15:30:34.415668Z"
+}

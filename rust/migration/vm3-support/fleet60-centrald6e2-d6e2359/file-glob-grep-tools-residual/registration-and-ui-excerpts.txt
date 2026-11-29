@@ -1,0 +1,307 @@
+==== rust/crates/boot/app-boot/src/units/u093a/mod.rs
+-- 90 115
+90: use dsh_cordis::{
+91:     EventPlane, EventPlaneProvider, Plugin,
+92:     js_bridge::{EvalScope, JsBridge},
+93: };
+94: use dsh_prelude::{anyhow::Result, serde_json::json};
+95: use std::{path::{Path, PathBuf}, sync::Arc};
+96: 
+97: /// Register every factory shipped by the composition root. Registrations are
+98: /// defaults so an embedding launcher can install a narrower test double first.
+99: pub fn register_builtin_factories(registry: &mut Registry) {
+100:     register_preset_declarations(registry);
+101:     register_persistence_backends(registry);
+102:     register_core_factories(registry);
+103:     jobs_factories::register_jobs_factories(registry);
+104:     register_host_factories(registry);
+105:     dsh_bundle_acp_app::units::u103a::register_acp_startup(registry);
+106:     dsh_bundle_sdk_app::units::u100b::register_sdk_app_startup(registry);
+107:     dsh_bundle_web_app::units::u099c::register_web_startup(registry);
+108: }
+109: 
+110: fn legacy_module_path(specifier: &str, base_url: Option<&str>) -> Option<PathBuf> {
+111:     if specifier.starts_with("file:") {
+112:         return url::Url::parse(specifier)
+113:             .ok()
+114:             .and_then(|url| url.to_file_path().ok());
+115:     }
+==== rust/crates/boot/app-boot/src/units/u093a/inventory.rs
+-- 610 626
+610:     LegacyAdmission {
+611:         name: "@deepseek-ai/dsh-tool-executor-ptc",
+612:         reason: "first-party product compatibility admission pending native factory implementation",
+613:     },
+614:     LegacyAdmission {
+615:         name: "@deepseek-ai/dsh-tool-fs",
+616:         reason: "first-party product compatibility admission pending native factory implementation",
+617:     },
+618:     LegacyAdmission {
+619:         name: "@deepseek-ai/dsh-tool-fs-search",
+620:         reason: "first-party product compatibility admission pending native factory implementation",
+621:     },
+622:     LegacyAdmission {
+623:         name: "@deepseek-ai/dsh-tool-goal",
+624:         reason: "first-party product compatibility admission pending native factory implementation",
+625:     },
+626:     LegacyAdmission {
+==== rust/crates/fs/tool-fs-search/src/units/u110a/mod.rs
+-- 650 709
+650:         workdir: workdir.to_path_buf(),
+651:     })
+652: }
+653: 
+654: #[derive(Debug, Clone, PartialEq, Eq)]
+655: pub struct GlobValue {
+656:     pub root: String,
+657:     pub paths: Vec<String>,
+658: }
+659: 
+660: pub fn execute_glob(
+661:     input: &GlobInput,
+662:     workdir: &Path,
+663:     caps: SearchCaps,
+664: ) -> SearchResult<GlobValue> {
+665:     let run = run_ripgrep("glob", &build_glob_command(input), workdir, caps)?;
+666:     let root = input
+667:         .path
+668:         .as_deref()
+669:         .map_or(".".into(), |path| to_workdir_relative(path, &run.workdir));
+670:     if run.no_matches {
+671:         return Ok(GlobValue {
+672:             root,
+673:             paths: vec![],
+674:         });
+675:     }
+676:     Ok(GlobValue {
+677:         root,
+678:         paths: run
+679:             .stdout
+680:             .lines()
+681:             .filter(|line| !line.is_empty())
+682:             .map(|line| to_workdir_relative(line, &run.workdir))
+683:             .collect(),
+684:     })
+685: }
+686: 
+687: #[derive(Debug, Clone, PartialEq, Eq)]
+688: pub struct GrepValue {
+689:     pub matches: Vec<GrepMatch>,
+690: }
+691: 
+692: pub fn execute_grep(
+693:     input: &GrepInput,
+694:     workdir: &Path,
+695:     caps: SearchCaps,
+696: ) -> SearchResult<GrepValue> {
+697:     let run = run_ripgrep("grep", &build_grep_command(input), workdir, caps)?;
+698:     if run.no_matches {
+699:         return Ok(GrepValue { matches: vec![] });
+700:     }
+701:     Ok(GrepValue {
+702:         matches: parse_grep_matches(&run.stdout)?
+703:             .into_iter()
+704:             .map(|mut found| {
+705:                 found.path = to_workdir_relative(&found.path, &run.workdir);
+706:                 found
+707:             })
+708:             .collect(),
+709:     })
+==== rust/crates/client/ui-tool/src/units/u127a/render.rs
+-- 769 912
+769: /// Render a grep/glob result card and its capped-search recovery footer.
+770: pub fn search_card(model: &SearchCardModel, t: &TranslateFn<'_>, cx: &App) -> Div {
+771:     let p = cx.theme().palette;
+772:     let mut root = div().flex().flex_col();
+773:     let mut card = div()
+774:         .flex()
+775:         .flex_col()
+776:         .m(px(4.0))
+777:         .ml(px(4.0))
+778:         .border(px(0.5))
+779:         .border_color(p.alias_border_l1)
+780:         .rounded(px(radius::LG))
+781:         .bg(p.alias_markdown_code_block)
+782:         .overflow_hidden();
+783:     match &model.card {
+784:         SearchCardProps::Matches {
+785:             files,
+786:             truncated,
+787:             total,
+788:         } => {
+789:             let mut body = div()
+790:                 .flex()
+791:                 .flex_col()
+792:                 .p(px(8.0))
+793:                 .max_h(px(260.0))
+794:                 .overflow_hidden();
+795:             if files.is_empty() {
+796:                 body = body.child(label_text(
+797:                     tr(t, "search.noResults"),
+798:                     p.alias_label_tertiary,
+799:                     12.0,
+800:                 ));
+801:             }
+802:             for file in files {
+803:                 body = body.child(
+804:                     div()
+805:                         .mt(px(4.0))
+806:                         .text_size(px(12.0))
+807:                         .font_weight(FontWeight::MEDIUM)
+808:                         .text_color(p.alias_label_caption)
+809:                         .child(SharedString::from(file.path.clone())),
+810:                 );
+811:                 for found in &file.matches {
+812:                     body = body.child(
+813:                         div()
+814:                             .flex()
+815:                             .gap(px(8.0))
+816:                             .child(
+817:                                 div()
+818:                                     .w(px(42.0))
+819:                                     .text_right()
+820:                                     .text_size(px(11.0))
+821:                                     .font_family("monospace")
+822:                                     .text_color(p.alias_label_caption)
+823:                                     .child(SharedString::from(found.line_number.to_string())),
+824:                             )
+825:                             .child(
+826:                                 div()
+827:                                     .flex_1()
+828:                                     .text_size(px(12.0))
+829:                                     .line_height(px(18.0))
+830:                                     .font_family("monospace")
+831:                                     .text_color(p.alias_label_secondary)
+832:                                     .child(SharedString::from(found.line.clone())),
+833:                             ),
+834:                     );
+835:                 }
+836:             }
+837:             if *truncated {
+838:                 body = body.child(label_text(
+839:                     trp(
+840:                         t,
+841:                         "search.matches.truncated",
+842:                         &[
+843:                             ("shown", files.len().to_string()),
+844:                             ("total", total.to_string()),
+845:                             ("files", files.len().to_string()),
+846:                         ],
+847:                     ),
+848:                     p.alias_label_tertiary,
+849:                     11.0,
+850:                 ));
+851:             }
+852:             card = card.child(body);
+853:         }
+854:         SearchCardProps::Paths {
+855:             paths,
+856:             truncated,
+857:             total,
+858:         } => {
+859:             let mut body = div()
+860:                 .flex()
+861:                 .flex_col()
+862:                 .p(px(8.0))
+863:                 .max_h(px(260.0))
+864:                 .overflow_hidden();
+865:             if paths.is_empty() {
+866:                 body = body.child(label_text(
+867:                     tr(t, "search.noResults"),
+868:                     p.alias_label_tertiary,
+869:                     12.0,
+870:                 ));
+871:             }
+872:             for path in paths {
+873:                 body = body.child(
+874:                     div()
+875:                         .text_size(px(12.0))
+876:                         .line_height(px(18.0))
+877:                         .font_family("monospace")
+878:                         .text_color(p.alias_label_secondary)
+879:                         .child(SharedString::from(path.clone())),
+880:                 );
+881:             }
+882:             if *truncated {
+883:                 body = body.child(label_text(
+884:                     trp(
+885:                         t,
+886:                         "search.paths.truncated",
+887:                         &[
+888:                             ("shown", paths.len().to_string()),
+889:                             ("total", total.to_string()),
+890:                         ],
+891:                     ),
+892:                     p.alias_label_tertiary,
+893:                     11.0,
+894:                 ));
+895:             }
+896:             card = card.child(body);
+897:         }
+898:     }
+899:     root = root.child(card);
+900:     if let Some(recovery) = &model.recovery {
+901:         root = root.child(
+902:             div()
+903:                 .m(px(4.0))
+904:                 .ml(px(4.0))
+905:                 .text_size(px(12.0))
+906:                 .line_height(px(18.0))
+907:                 .text_color(p.alias_label_tertiary)
+908:                 .child(SharedString::from(recovery.clone())),
+909:         );
+910:     }
+911:     root
+912: }
+==== rust/crates/client/ui-tool/src/units/u127a/cards.rs
+-- 460 509
+460: /// Derive a settled root grep/glob card from persisted metadata.
+461: pub fn search_card_model(block: &ToolCallBlock) -> Option<SearchCardModel> {
+462:     if block.parent_call_id().is_some() {
+463:         return None;
+464:     }
+465:     let result = block.result()?;
+466:     if result.is_error {
+467:         return None;
+468:     }
+469:     let tool = valid_search_call(block)?;
+470:     let meta = result.meta.as_ref()?.as_object()?;
+471:     let truncated = meta.get("truncated")?.as_bool()?;
+472:     let total = meta.get("total")?.as_u64()? as usize;
+473:     let recovery = if truncated {
+474:         flatten_content(&result.content)
+475:     } else {
+476:         None
+477:     };
+478:     if tool == "grep" {
+479:         if meta.get("shape").and_then(Value::as_str) != Some("matches") {
+480:             return None;
+481:         }
+482:         let files = search_files(meta.get("files")?)?;
+483:         return Some(SearchCardModel {
+484:             recovery,
+485:             card: SearchCardProps::Matches {
+486:                 files,
+487:                 truncated,
+488:                 total,
+489:             },
+490:         });
+491:     }
+492:     if meta.get("shape").and_then(Value::as_str) != Some("paths") {
+493:         return None;
+494:     }
+495:     let paths = meta
+496:         .get("paths")?
+497:         .as_array()?
+498:         .iter()
+499:         .map(|path| path.as_str().map(ToOwned::to_owned))
+500:         .collect::<Option<Vec<_>>>()?;
+501:     Some(SearchCardModel {
+502:         recovery,
+503:         card: SearchCardProps::Paths {
+504:             paths,
+505:             truncated,
+506:             total,
+507:         },
+508:     })
+509: }

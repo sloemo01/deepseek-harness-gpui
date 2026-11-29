@@ -1,0 +1,102 @@
+{
+  "generated_at": "2026-11-29T15:40:19.346833Z",
+  "fleet58_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "method": "dynamic symbol-located exact block comparison plus added/removed-line semantic token scan",
+  "snippets": [
+    {
+      "snippet": "close_stats_popover_on_escape",
+      "candidate_lines": [
+        7697,
+        7704
+      ],
+      "fleet58_lines": [
+        7677,
+        7684
+      ],
+      "byte_identical": true,
+      "candidate_sha256": "f2e015b0cb2a8af76a38d5c1e4d6fe3ab8a461535f93e2b40109e6a994137261",
+      "fleet58_sha256": "f2e015b0cb2a8af76a38d5c1e4d6fe3ab8a461535f93e2b40109e6a994137261",
+      "candidate_excerpt": "7697:     fn close_stats_popover_on_escape(&mut self, event: &KeyDownEvent, cx: &mut Context<Self>) {\n7698:         if event.keystroke.key == \"escape\"\n7699:             && self.composer_stats_open != ComposerStatsOpen::default()\n7700:         {\n7701:             self.composer_stats_open = ComposerStatsOpen::default();\n7702:             cx.notify();\n7703:         }\n7704:     }"
+    },
+    {
+      "snippet": "escape_key_down",
+      "candidate_lines": [
+        9623,
+        9633
+      ],
+      "fleet58_lines": [
+        9603,
+        9613
+      ],
+      "byte_identical": true,
+      "candidate_sha256": "f3dd4b3d718b25b1d285ea51986cfba6d8c42807269d365fee8e82f42bdd168a",
+      "fleet58_sha256": "f3dd4b3d718b25b1d285ea51986cfba6d8c42807269d365fee8e82f42bdd168a",
+      "candidate_excerpt": "9623:     fn escape_key_down(\n9624:         &mut self,\n9625:         event: &KeyDownEvent,\n9626:         window: &mut Window,\n9627:         cx: &mut Context<Self>,\n9628:     ) {\n9629:         if gpui_key_identity(&event.keystroke).code == \"Escape\" {\n9630:             self.close_drawer_surface(window, cx);\n9631:             cx.stop_propagation();\n9632:         }\n9633:     }"
+    },
+    {
+      "snippet": "close_drawer_surface",
+      "candidate_lines": [
+        10739,
+        10763
+      ],
+      "fleet58_lines": [
+        10719,
+        10743
+      ],
+      "byte_identical": true,
+      "candidate_sha256": "63ed77baa4b31b40d2f3aacaf6dce87035200f5e582c48547ac79dc046181fdf",
+      "fleet58_sha256": "63ed77baa4b31b40d2f3aacaf6dce87035200f5e582c48547ac79dc046181fdf",
+      "candidate_excerpt": "10739:     fn close_drawer_surface(&mut self, window: &mut Window, cx: &mut Context<Self>) {\n10740:         if self.terminal_shell_menu_open {\n10741:             self.close_terminal_shell_menu();\n10742:             cx.notify();\n10743:             return;\n10744:         }\n10745:         if self.settings_state.open {\n10746:             self.settings_state.close();\n10747:             cx.notify();\n10748:             return;\n10749:         }\n10750:         if self.sidebar_state.more_open {\n10751:             self.sidebar_state.more_open = false;\n10752:             window.focus(&self.sidebar_more_focus.anchor);\n10753:             cx.notify();\n10754:             return;\n10755:         }\n10756:         if SidebarPresentation::for_viewport(f32::from(window.viewport_size().width))\n10757:             == SidebarPresentation::Drawer\n10758:         {\n10759:             self.sidebar_open = false;\n10760:             self.sidebar_state.collapsed = true;\n10761:             cx.notify();\n10762:         }\n10763:     }"
+    },
+    {
+      "snippet": "browser_rows_stats_fallback",
+      "candidate_lines": [
+        19091,
+        19091
+      ],
+      "fleet58_lines": [
+        19042,
+        19042
+      ],
+      "byte_identical": true,
+      "candidate_sha256": "37d85fcd8b953204d45490cdd355466af44c7f17458a54e8c8426952dd88432a",
+      "fleet58_sha256": "37d85fcd8b953204d45490cdd355466af44c7f17458a54e8c8426952dd88432a",
+      "candidate_excerpt": "19091:             .unwrap_or_else(|| derive_stats_from_browser_rows(&transcript.rows));"
+    },
+    {
+      "snippet": "usage_toggle_insert",
+      "candidate_lines": [
+        20371,
+        20371
+      ],
+      "fleet58_lines": [
+        20322,
+        20322
+      ],
+      "byte_identical": true,
+      "candidate_sha256": "82ed485f14b6095409268948b6d151a19e28b6f6bab1f8ccb63c38b4a66419a5",
+      "fleet58_sha256": "82ed485f14b6095409268948b6d151a19e28b6f6bab1f8ccb63c38b4a66419a5",
+      "candidate_excerpt": "20371:                                     if !this.usage_open_turns.insert(turn) {"
+    },
+    {
+      "snippet": "usage_open_type",
+      "candidate_lines": [
+        4650,
+        4650
+      ],
+      "fleet58_lines": [
+        4630,
+        4630
+      ],
+      "byte_identical": true,
+      "candidate_sha256": "ff25c29eedce107c1680cc3277231aee344bbe974fa14566799b5f1ae13057fb",
+      "fleet58_sha256": "ff25c29eedce107c1680cc3277231aee344bbe974fa14566799b5f1ae13057fb",
+      "candidate_excerpt": "4650:     usage_open_turns: BTreeSet<u32>,"
+    }
+  ],
+  "all_snippets_byte_identical": true,
+  "semantic_token_hits": {},
+  "semantic_token_hit_count": 0,
+  "conclusion": "post-fleet58 main.rs/composer.rs changes do not alter lane fallback, stats/context dismissal, or usage-open state handling; composer diff is only the unrelated scope_key addition"
+}

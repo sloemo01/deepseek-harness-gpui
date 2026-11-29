@@ -1,0 +1,11 @@
+TypeScript oracle references at commit 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:
+- packages/client/ui-settings-models/src/client/WelcomeNotice.tsx:57-75 — splits welcomeBody paragraphs and always renders primary Continue inside OnboardingModal.
+- packages/client/ui-settings-models/src/client/OnboardingModal.tsx:26-32 — root inert while mounted.
+- packages/client/ui-settings-models/src/client/OnboardingModal.tsx:39-50 — implicit close ignored; headless modal.
+- packages/client/ui-settings-models/src/client/OnboardingModal.module.css:1-14 — width min(600px,100%), max-height 100%, padded flex content overflow-y auto.
+- packages/client/ui-primitives/src/useModalLayer.ts:73-95 — modal layer owns Escape/Tab and focus traversal.
+- packages/client/ui-primitives/src/Modal.module.css:55-57 — reduced-motion media query disables mask/dialog animation.
+- apps/cli/src/bin.ts:26-29 — runCli obtains getDshRuntimeVersion before parsing.
+- apps/cli/src/args.ts:146-155 — Commander .version(version, '-V, --version').
+- packages/boot/app-boot/src/plugin-compatibility.ts:44-48 — version read only from app-boot package.json.
+- packages/boot/app-boot/package.json — version 0.2.3-alpha.2.

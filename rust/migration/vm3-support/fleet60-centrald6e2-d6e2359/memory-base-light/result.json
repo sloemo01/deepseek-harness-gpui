@@ -1,0 +1,212 @@
+{
+ "lane": "memory-base-light",
+ "status": "fail",
+ "central_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+ "candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+ "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/memory-base-light",
+ "binary_built_at": "2026-11-29T15:20:18.665153+00:00",
+ "binary_verification": {
+  "dsh": {
+   "path": "/Users/devin/dsh-fleet60-runtime/dsh",
+   "sha256": "39d7ac0d09629d5f2720aa41f64630f1223db53579f93c904d6fe260a940b35a",
+   "expected_sha256": "39d7ac0d09629d5f2720aa41f64630f1223db53579f93c904d6fe260a940b35a",
+   "matches_manifest": true,
+   "mtime_utc": "2026-11-29T15:20:18.515532+00:00",
+   "manifest_mtime": "2026-11-29T15:20:18.515532+00:00",
+   "size": 62089168,
+   "expected_size": 62089168
+  },
+  "dsh-gpui": {
+   "path": "/Users/devin/dsh-fleet60-runtime/dsh-gpui",
+   "sha256": "15935f9946dc94184203e6efcdab01abc7d6260f40663d89277515c441e4f892",
+   "expected_sha256": "15935f9946dc94184203e6efcdab01abc7d6260f40663d89277515c441e4f892",
+   "matches_manifest": true,
+   "mtime_utc": "2026-11-29T15:20:18.576134+00:00",
+   "manifest_mtime": "2026-11-29T15:20:18.576134+00:00",
+   "size": 60899936,
+   "expected_size": 60899936
+  },
+  "build_profile": "release",
+  "manifest_written_at": "2026-11-29T15:20:18.665153+00:00",
+  "measurement_launch_at": "2026-11-29T15:34:06Z",
+  "staleness": "binary built 827.3s (13.8min) before launch; launch_time=2026-11-29T15:34:06Z"
+ },
+ "measurement": {
+  "method": "ps-based external process-tree RSS replication of rust/migration/validation/memory-rss-harness; isolated HOME and instance dir; serialized with /tmp/dsh60-runtime-lock; exact-candidate runtime source pinned with DSH_DESKTOP_RUNTIME_DIR=/Users/devin/dsh-central-baea",
+  "launch_time_utc": "2026-11-29T15:34:06Z",
+  "backend_ready": true,
+  "backend_ready_at_utc": "2026-11-29T15:34:23Z",
+  "shell_pid": 64892,
+  "startup_peak_total_mib": 958.7,
+  "startup_peak_at_ms": 9250,
+  "startup_peak_utc": "2026-11-29T15:34:15Z",
+  "quiescent_first_total_mib": 366.3,
+  "quiescent_first_utc": "2026-11-29T15:34:40Z",
+  "quiescent_last_total_mib": 366.3,
+  "quiescent_last_utc": "2026-11-29T15:35:09Z",
+  "quiescent_peak_total_mib": 366.3,
+  "quiescent_peak_utc": "2026-11-29T15:34:40Z",
+  "quiescent_growth_mib_over_30s": 0.0,
+  "quiescent_steady_breakdown_mib": {
+   "dsh-gpui": 94.3,
+   "dsh-host": 70.8,
+   "node-worker": 201.2
+  },
+  "light_use_peak_total_mib": 378.1,
+  "light_use_peak_utc": "2026-11-29T15:35:17Z",
+  "light_use_final_total_mib": 378.1,
+  "light_use_final_utc": "2026-11-29T15:35:40Z",
+  "light_use_final_breakdown_mib": {
+   "dsh-gpui": 106.1,
+   "dsh-host": 70.8,
+   "node-worker": 201.2
+  },
+  "cleanup_remaining_processes": 0,
+  "process_count_steady": 3,
+  "interaction_note": "Automated attempted keyboard dismissal of the versioned welcome/preview notice, hover-grid, clicks, and typing events were delivered during the light-use window. The two light-use screenshots are byte-identical, so visible UI progression is not confirmed. The shell process RSS nevertheless rose from 94.3 MiB at quiescent-final to 106.0 MiB at light-use peak and 106.1 MiB at light-use final, so the delivered events reached the measured application. This is light GUI use, not a model/API agent run; base/startup/light-use process-tree RSS is measured independently of model/API availability.",
+  "screenshot_sha256": {
+   "light-use-composer.png": "ae7fc8908fe1980a64f285c8efea8755bbf999d812a52e5dbde20782b0a21802",
+   "light-use-end.png": "ae7fc8908fe1980a64f285c8efea8755bbf999d812a52e5dbde20782b0a21802"
+  },
+  "timing_events_utc": {
+   "lock_acquired": "2026-11-29T15:34:06Z",
+   "light_use_driving_start": "2026-11-29T15:35:09Z",
+   "light_use_composer_screenshot": "2026-11-29T15:35:16Z",
+   "light_use_end_screenshot": "2026-11-29T15:35:20Z",
+   "gate_finished": "2026-11-29T15:35:43Z",
+   "isolated_profile_removed": "2026-11-29T15:35:48Z",
+   "lock_released_by_lane": "2026-11-29T15:35:48Z"
+  },
+  "legacy_payload_report_stats": {
+   "key": "fca1598b06715c9272f37d16",
+   "packages": 614,
+   "externals": 59,
+   "scannedFiles": 1306,
+   "compiledFiles": 2612,
+   "missing": 0
+  },
+  "sample_counts": {
+   "startup": 30,
+   "quiescent": 15,
+   "light_use": 20
+  }
+ },
+ "pass_fail_matrix": [
+  {
+   "check": "binaries_exist_and_match_manifest",
+   "pass": true,
+   "detail": "sha256 exact match for both runtime binaries and manifest candidate commit exact"
+  },
+  {
+   "check": "backend_ready",
+   "pass": true,
+   "detail": "desktop backend log contained backend Ready"
+  },
+  {
+   "check": "boot_startup_peak_under_150mib",
+   "pass": false,
+   "detail": "startup peak 958.7 MiB at 2026-11-29T15:34:15Z (9250ms) vs 150 MiB budget"
+  },
+  {
+   "check": "whole_app_rss_base_under_150mib",
+   "pass": false,
+   "detail": "quiescent final 366.3 MiB and quiescent peak 366.3 MiB vs 150 MiB budget; breakdown {'dsh-gpui': 94.3, 'dsh-host': 70.8, 'node-worker': 201.2}"
+  },
+  {
+   "check": "whole_app_rss_light_use_under_150mib",
+   "pass": false,
+   "detail": "light-use peak 378.1 MiB vs 150 MiB budget; final 378.1 MiB"
+  },
+  {
+   "check": "quiescent_growth_under_16mib",
+   "pass": true,
+   "detail": "0.0 MiB growth from first to last quiescent sample"
+  },
+  {
+   "check": "process_tree_cleanup",
+   "pass": true,
+   "detail": "0 remaining processes after SIGTERM teardown"
+  },
+  {
+   "check": "no_legacy_npm_payload_boot_work",
+   "pass": false,
+   "detail": "npm/materializer evidence rows=23; legacy_payload_kib=737448"
+  }
+ ],
+ "defects": [
+  {
+   "id": "MEM-BASE-1",
+   "severity": "P1",
+   "classification": "residual",
+   "title": "Fresh-boot base/light-use process-tree RSS remains above the 150 MiB budget (startup peak 958.7 MiB, quiescent final 366.3 MiB, light-use peak 378.1 MiB)",
+   "evidence": "analysis.json startup_peak/quiescent_last/quiescent_peak/light_use_peak; measure-raw.json exact per-process samples and UTC timestamps",
+   "reproduction": "Run lock-runner.py. It serializes /tmp/dsh60-runtime-lock, launches /Users/devin/dsh-fleet60-runtime/dsh-gpui with isolated HOME/instance and DSH_DESKTOP_RUNTIME_DIR=/Users/devin/dsh-central-baea, drives light use, then samples external process-tree RSS with memory_gate.py.",
+   "fleet45_overlap": "residual",
+   "fleet45_comparison": "fleet58 evidence records fleet45 startup peak 910.5 MiB, quiescent final 313.6 MiB, light peak 314.0 MiB; exact d6e23593 measurement here is startup peak 958.7 MiB, quiescent final 366.3 MiB, light peak 378.1 MiB. Direct current evidence controls the classification.",
+   "fleet58_comparison": "fleet58 startup peak 954.0 MiB, quiescent final 389.1 MiB, light peak 389.6 MiB; d6e23593 startup peak 958.7 MiB, quiescent final 366.3 MiB, light peak 378.1 MiB."
+  },
+  {
+   "id": "MEM-BASE-2",
+   "severity": "P1",
+   "classification": "residual",
+   "title": "Fresh-profile boot still performs legacy JavaScript payload/runtime Node/npm work (startup peak 958.7 MiB at 2026-11-29T15:34:15Z / 9250ms; legacy payload 737448 KiB; npm/materializer evidence rows 23)",
+   "evidence": "analysis.json npm_or_payload_process_evidence/startup_peak; profile-size.txt; legacy-payload-materializer.config.json and legacy-payload-complete.json when present; exact source excerpts",
+   "reproduction": "Use a completely fresh isolated HOME as in run-validation.sh; inspect startup process rows/commands and payload directory sizes before cleanup.",
+   "fleet45_overlap": "residual",
+   "fleet45_comparison": "fleet58 evidence records fleet45 npm evidence rows 11 and legacy payload 737448 KiB; exact d6e23593 rows 23, legacy payload 737448 KiB. Exact candidate source still materializes legacy payload through Node/PATH npm.",
+   "fleet58_comparison": "fleet58 npm/materializer rows 24, legacy payload 737448 KiB; d6e23593 rows 23, legacy payload 737448 KiB. Profile-resolution/materializer blobs are unchanged; JS bridge blobs changed as recorded in candidate-vs-fleet58-static-diff.txt."
+  }
+ ],
+ "defect_count": 2,
+ "fleet45_classification": [
+  {
+   "fleet45_defect": "MEM-BASE-1",
+   "classification": "residual",
+   "reason": "same 150 MiB whole-process-tree failure is directly measured at exact d6e23593 candidate"
+  },
+  {
+   "fleet45_defect": "MEM-BASE-2",
+   "classification": "residual",
+   "reason": "runtime Node/npm legacy materialization path remains in exact candidate source and fresh-boot runtime evidence persists"
+  }
+ ],
+ "fleet58_classification": [
+  {
+   "fleet58_baseline_defect": "MEM-BASE-1",
+   "classification": "residual",
+   "change": "changed magnitude",
+   "reason": "startup peak 954.0\u2192958.7 MiB; quiescent final 389.1\u2192366.3 MiB; light-use peak 389.6\u2192378.1 MiB at exact d6e23593"
+  },
+  {
+   "fleet58_baseline_defect": "MEM-BASE-2",
+   "classification": "residual",
+   "change": "same materialization path",
+   "reason": "npm/materializer rows 24\u219223; fleet58 legacy payload 737448 KiB\u2192current 737448 KiB; profile-resolution/materializer blobs unchanged, JS bridge blobs changed per candidate-vs-fleet58-static-diff.txt"
+  }
+ ],
+ "oracle_comparison": "No TypeScript-oracle fresh-boot whole-process-tree RSS benchmark exists (oracle-search.txt). Mechanical oracle comparison used packaging/runtime contracts: apps/desktop/README.md lines 124-127 require release identity, no system Node/pnpm dependency, complete production dependency tree, and exclusive executable package-state ownership. Exact candidate rust/apps/cli/src/profile_resolution.rs lines 24-41 collect admitted legacy entries and invoke materialize_legacy_payload during profile boot; lines 65-73 construct/register the Node bridge and RuntimeLegacyResolver; lines 308-316 default legacy payload materialization to PATH node; rust/apps/cli/src/legacy-payload-materializer.mjs lines 136-147 and 383-389 invoke PATH/default npm. candidate-vs-fleet58-static-diff.txt records unchanged profile-resolution/materializer/memory-harness blobs and changed JS bridge blobs. Memory target is exact candidate rust/migration/validation/memory-rss-harness/src/lib.rs lines 1-7 and 17-18 plus validation README lines 30-37: 150 MiB total RSS and 16 MiB quiescent growth using complete process-tree ps sampling.",
+ "interference_notes": "Runtime serialization used /tmp/dsh60-runtime-lock. The lane waited for existing owners without stealing their locks, acquired the mkdir lock before launch, wrote lane/pid owner files inside it, held it through measurement and teardown, and released it only after memory_gate.py terminated the owned process tree. pre-existing-dsh-processes.txt records processes visible before launch. Measurement sums only descendants of this lane shell_pid; foreign fleet processes outside that tree are not counted. Lock acquire/release timestamps are in lock-wait.log and timestamps.log.",
+ "artifacts": {
+  "raw_samples": "measure-raw.json",
+  "analysis": "analysis.json",
+  "gpui_stderr": "gpui-stderr.log",
+  "screenshots": [
+   "light-use-composer.png",
+   "light-use-end.png"
+  ],
+  "timestamps": "timestamps.log",
+  "commands": "exact-commands.txt",
+  "source_refs": "source-refs.txt",
+  "source_excerpts": "source-excerpts.txt",
+  "profile_size": "profile-size.txt",
+  "static_analysis": "static-analysis.md",
+  "binary_verification": "binary-verification.txt",
+  "candidate_commit_verification": "candidate-commit.txt",
+  "oracle_search": "oracle-search.txt",
+  "oracle_excerpts": "oracle-excerpts.txt",
+  "lock_runner": "lock-runner.py",
+  "candidate_vs_fleet58_static_diff": "candidate-vs-fleet58-static-diff.txt",
+  "temp_cleanup": "temp-cleanup.txt"
+ },
+ "summary": "FAIL: exact-candidate serialized fresh boot startup peak 958.7 MiB; quiescent base 366.3 MiB and light-use peak 378.1 MiB versus the 150 MiB budget. fleet45 MEM-BASE-1 classification=residual; MEM-BASE-2 classification=residual. fleet58 comparison: residual/residual. Quiescent growth 0.0 MiB; cleanup remaining 0."
+}

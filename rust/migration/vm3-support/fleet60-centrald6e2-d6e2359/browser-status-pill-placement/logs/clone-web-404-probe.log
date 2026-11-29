@@ -1,0 +1,4 @@
+Manual serialized probe after `dsh host ready` (exact binary /tmp/dshcentralrel-target/release/dsh, cwd /Users/devin/dsh-central-baea, isolated HOME):
+url http://127.0.0.1:3080/?token=u5h45IukZ9yXAkq24y1HV6-jZlp42P8qSXULOUUVkQ0
+httperr 404 Not Found (8/8 attempts, empty body)
+The repeated Playwright driver attempts likewise failed with net::ERR_HTTP_RESPONSE_CODE_FAILURE; see logs/clone-measure.stderr.log.

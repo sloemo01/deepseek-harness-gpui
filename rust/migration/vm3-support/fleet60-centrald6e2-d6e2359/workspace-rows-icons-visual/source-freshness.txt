@@ -1,0 +1,18 @@
+candidate commit
+d6e23593aa48c69ef4e823a842eaddb61d2ad200
+2026-11-29T07:16:08-08:00
+docs: readme progress — fusion wave-2 (ask-question, permissions, think rows)
+
+oracle HEAD
+4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+2026-11-22T16:50:28+08:00
+Merge pull request #8961 from deepseek-harness/worktree-release-dsh-0.2.3-alpha.2
+
+blob ids at candidate
+100644 blob cb4335c797c6cd3652ae5f0019f9211a7672bb83	rust/crates/client/ui-workspace/src/units/u163b/styles.rs
+100644 blob 559bbfd94b743103246e2d9f765612efe69e72e9	rust/crates/client/ui-workspace/src/units/u165c/view.rs
+100644 blob d34d7f08d53be0da8b39ff8fcfbc4ed3ee21208f	rust/crates/ui-prelude/src/components.rs
+100644 blob 7b83d0d96ea9e7baafdaedbd9a3b2ff760326b5d	rust/crates/ui-prelude/src/generated/icons.rs
+
+diff vs fleet58 central725e for row-relevant files
+(empty output means byte-identical trees for those paths)

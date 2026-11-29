@@ -1,0 +1,42 @@
+--- files EN ---
+89:     ("shortcut.noSession", "Select a session first"),
+90:     ("type.label", "Files"),
+91:     ("guide.title", "Workspace files"),
+92:     (
+93:         "guide.description",
+94:         "Browse files in this session's workspace",
+95:     ),
+96:     ("loading", "Reading…"),
+97:     ("empty", "Empty directory"),
+98:     ("emptyHidden", "Hidden entries are not shown"),
+
+--- terminal EN ---
+58:     ("shellLoading", "Loading shells…"),
+59:     ("shellEmpty", "No shells available"),
+60:     ("description", "Run commands in the Session workspace"),
+61:     ("title", "Terminal"),
+62:     ("new", "New terminal"),
+63:     ("loading", "Reading terminal environment…"),
+64:     ("creating", "Starting…"),
+65:     ("connecting", "Connecting…"),
+66:     ("disconnected", "Disconnected."),
+
+--- browser EN ---
+45: 
+46: pub const EN: &[(&str, &str)] = &[
+47:     ("type.label", "Browser"),
+48:     ("guide.title", "Browser"),
+49:     ("guide.description", "Browse web pages"),
+50:     ("shortcut.noSession", "Open a session first"),
+51:     ("address.placeholder", "Enter an HTTP(S) address"),
+52:     ("address.changed", "URL changed"),
+
+--- right sidebar EN ---
+89:     ("dock.drop.top", "Add top split"),
+90:     ("dock.drop.bottom", "Add bottom split"),
+91:     ("tab.guide.title", "Start"),
+92:     ("tab.guide.more", "More tools"),
+93:     (
+94:         "tab.unavailable",
+95:         "Nothing here can view this kind of content yet.",
+96:     ),

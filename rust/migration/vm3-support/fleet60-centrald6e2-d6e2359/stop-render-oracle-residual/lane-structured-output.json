@@ -1,0 +1,9 @@
+{
+  "lane": "stop-render-oracle-residual",
+  "status": "fail",
+  "summary": "Exact-source oracle validation at d6e23593 found 6 residual stop/composer defects: wrong stop glyph geometry, access/blocked owner facts not projected, missing stopKeys tooltip, no button ARIA/keyboard semantics, disconnected Esc Esc stop shortcut, and missing mouse-down focus preservation. Pure primaryStops/interruptible logic still matches oracle. Runtime not launched because the shared lock remained occupied; binaries were sha/size verified against exact manifest with mtime caveat.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/stop-render-oracle-residual",
+  "defect_count": 6,
+  "central_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "binary_built_at": ""
+}

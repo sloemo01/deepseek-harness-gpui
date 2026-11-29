@@ -1,0 +1,51 @@
+20585:                         },
+20586:                         *label,
+20587:                         move |_, _, cx| {
+20588:                             close(cx);
+20589:                         },
+20590:                         cx,
+20591:                     ));
+20592:                 }
+20593:             } else {
+20594:                 let markdown = native_session_markdown(&snapshot);
+20595:                 let copy_close = close.clone();
+20596:                 rows = rows.child(native_header_menu_row(
+20597:                     "session-copy-markdown",
+20598:                     "copy-outline",
+20599:                     "Copy Session as Markdown",
+20600:                     move |_, _, cx| {
+20601:                         cx.write_to_clipboard(ClipboardItem::new_string(markdown.clone()));
+20602:                         copy_close(cx);
+20603:                     },
+20604:                     cx,
+20605:                 ));
+20606:                 let log = serde_json::to_string_pretty(&snapshot).unwrap_or_default();
+20607:                 let download_close = close.clone();
+20608:                 rows = rows.child(native_header_menu_row(
+20609:                     "session-download-log",
+20610:                     "download-outline",
+20611:                     "Download session log",
+20612:                     move |_, _, cx| {
+20613:                         let path = std::env::var("HOME")
+20614:                             .map(|home| format!("{home}/Downloads/dsh-session-log.json"))
+20615:                             .unwrap_or_else(|_| "dsh-session-log.json".to_owned());
+20616:                         let _ = std::fs::write(path, log.clone());
+20617:                         download_close(cx);
+20618:                     },
+20619:                     cx,
+20620:                 ));
+20621:                 rows = rows.child(div().h(px(1.0)).my(px(4.0)).bg(p.alias_border_l3));
+20622:                 let open_path = self.session_open_path_cell.borrow().clone();
+20623:                 let open_close = close.clone();
+20624:                 rows = rows.child(native_header_menu_row(
+20625:                     "session-open-in",
+20626:                     "folder-open-outline",
+20627:                     "Open in",
+20628:                     move |_, _, cx| {
+20629:                         if let Some(path) = &open_path {
+20630:                             let _ = std::process::Command::new("open").arg(path).spawn();
+20631:                         }
+20632:                         open_close(cx);
+20633:                     },
+20634:                     cx,
+20635:                 ));

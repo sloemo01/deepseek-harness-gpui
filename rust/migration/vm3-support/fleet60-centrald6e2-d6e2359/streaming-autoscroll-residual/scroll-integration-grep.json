@@ -1,0 +1,53 @@
+{
+  "generated_at": "2026-11-29T15:37:52.703891+00:00",
+  "candidate": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "interpretation": "Oracle scroll-composition symbols occur only in their defining library modules/tests; no HarnessShell or app integration match exists. HarnessShell instead uses raw gpui ListState at main.rs:4654,6289,20202-20237,20516-20524.",
+  "searches": {
+    "ChatScrollDecision": {
+      "exit_code": 0,
+      "matches": [
+        "d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-chat/src/units/u115b/scroll.rs:46:pub enum ChatScrollDecision {",
+        "d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-chat/src/units/u115b/scroll.rs:60:pub fn decide_content_scroll(facts: ChatScrollContentFacts) -> ChatScrollDecision {",
+        "d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-chat/src/units/u115b/scroll.rs:64:                return ChatScrollDecision::WaitForInitialLayout;",
+        "d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-chat/src/units/u115b/scroll.rs:71:                return ChatScrollDecision::OwnInputBottom(FollowBehavior::Instant);",
+        "d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-chat/src/units/u115b/scroll.rs:73:            return ChatScrollDecision::FollowTailBottom(if facts.reduced_motion {",
+        "d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-chat/src/units/u115b/scroll.rs:85:            return ChatScrollDecision::OwnInputBottom(behavior);",
+        "d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-chat/src/units/u115b/scroll.rs:88:            return ChatScrollDecision::FollowTailBottom(FollowBehavior::Instant);",
+        "d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-chat/src/units/u115b/scroll.rs:90:        return ChatScrollDecision::RestorePosition;",
+        "d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-chat/src/units/u115b/scroll.rs:95:                return ChatScrollDecision::FollowActiveTurn {",
+        "d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-chat/src/units/u115b/scroll.rs:102:    ChatScrollDecision::None",
+        "d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-chat/src/units/u115b/scroll.rs:175:            ChatScrollDecision::OwnInputBottom(FollowBehavior::Smooth)",
+        "d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-chat/src/units/u115b/scroll.rs:188:            ChatScrollDecision::WaitForInitialLayout"
+      ]
+    },
+    "SCROLL_FOLLOW_THRESHOLD": {
+      "exit_code": 0,
+      "matches": [
+        "d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-chat/src/units/u115b/scroll.rs:20:pub const SCROLL_FOLLOW_THRESHOLD: f64 = 25.0;"
+      ]
+    },
+    "ScrollFollow::new": {
+      "exit_code": 0,
+      "matches": [
+        "d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-chat/src/units/u116c/process_scroll.rs:63:            follow: ScrollFollow::new(false, 1.0),",
+        "d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-core/src/scroll/mod.rs:219:            follow: ScrollFollow::new(following_tail, Self::FOLLOW_THRESHOLD),",
+        "d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-core/src/scroll/mod.rs:507:        let mut follow = ScrollFollow::new(true, 25.0);",
+        "d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-core/src/scroll/mod.rs:530:        let mut follow = ScrollFollow::new(true, 25.0);",
+        "d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-core/src/scroll/mod.rs:622:        let mut follow = AnchorScrollFollow::new(true, 6.0);",
+        "d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-core/src/scroll/mod.rs:634:        let follow = AnchorScrollFollow::new(false, 0.0);"
+      ]
+    },
+    "ChatReading::new": {
+      "exit_code": 1,
+      "matches": []
+    },
+    "decide_content_scroll": {
+      "exit_code": 0,
+      "matches": [
+        "d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-chat/src/units/u115b/scroll.rs:60:pub fn decide_content_scroll(facts: ChatScrollContentFacts) -> ChatScrollDecision {",
+        "d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-chat/src/units/u115b/scroll.rs:163:        let decision = decide_content_scroll(ChatScrollContentFacts {",
+        "d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-chat/src/units/u115b/scroll.rs:182:            decide_content_scroll(ChatScrollContentFacts {"
+      ]
+    }
+  }
+}

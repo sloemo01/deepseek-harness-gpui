@@ -1,0 +1,42 @@
+rust/apps/dsh-gpui/src/main.rs:20525-20565 @ d6e23593aa48c69ef4e823a842eaddb61d2ad200
+ 20525	                                    .child(
+ 20526	                                        icon("chevron-down-outline")
+ 20527	                                            .size(16.0)
+ 20528	                                            .color(p.alias_label_primary),
+ 20529	                                    ),
+ 20530	                            )
+ 20531	                        }),
+ 20532	                )
+ 20533	                .child(
+ 20534	                    div()
+ 20535	                        .when(shell_phase == ConversationShellPhase::Settling, |seat| {
+ 20536	                            seat.invisible()
+ 20537	                        })
+ 20538	                        .child({
+ 20539	                            let shell = cx.weak_entity();
+ 20540	                            div()
+ 20541	                                .size_full()
+ 20542	                                .drag_over::<gpui::ExternalPaths>(|style, _, _, _| {
+ 20543	                                    style.bg(gpui::blue().opacity(0.08))
+ 20544	                                })
+ 20545	                                .on_drop::<gpui::ExternalPaths>(move |paths, _, cx| {
+ 20546	                                    let paths = paths.paths().to_vec();
+ 20547	                                    let _ = shell.update(cx, |this, cx| {
+ 20548	                                        this.intake_composer_paths(&paths, cx);
+ 20549	                                    });
+ 20550	                                })
+ 20551	                                .child(self.composer(false, column, &snapshot, window, cx))
+ 20552	                        }),
+ 20553	                )
+ 20554	                .into_any_element()
+ 20555	        };
+ 20556	        let menu_overlay = self.header_menu.and_then(|menu| {
+ 20557	            if blank || !session_present {
+ 20558	                return None;
+ 20559	            }
+ 20560	            let entity = cx.weak_entity();
+ 20561	            let close = move |cx: &mut App| {
+ 20562	                let _ = entity.update(cx, |this, cx| {
+ 20563	                    this.header_menu = None;
+ 20564	                    cx.notify();
+ 20565	                });

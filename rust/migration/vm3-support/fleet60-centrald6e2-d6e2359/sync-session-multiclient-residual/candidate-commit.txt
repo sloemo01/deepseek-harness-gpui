@@ -1,0 +1,3 @@
+commit=d6e23593aa48c69ef4e823a842eaddb61d2ad200
+date=Sun Nov 29 07:16:08 2026 -0800
+subject=docs: readme progress — fusion wave-2 (ask-question, permissions, think rows)

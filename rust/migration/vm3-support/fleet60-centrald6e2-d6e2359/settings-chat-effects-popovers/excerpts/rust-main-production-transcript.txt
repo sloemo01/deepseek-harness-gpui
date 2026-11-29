@@ -1,0 +1,331 @@
+                    compaction_bindings.push(None);
+                    continue;
+                };
+                let available = compaction_available && summary_event_seq.is_some();
+                let identity = format!(
+                    "{}:{seq}:{}",
+                    compaction_session
+                        .as_ref()
+                        .map(|session| session.as_str())
+                        .unwrap_or("offline"),
+                    summary_event_seq
+                        .map(|summary_seq| summary_seq.to_string())
+                        .unwrap_or_else(|| "none".into())
+                );
+                let interaction = {
+                    let mut states = self.compaction_interactions.borrow_mut();
+                    while states.len() >= 128 && !states.contains_key(seq) {
+                        let Some(oldest) = states.keys().next().copied() else {
+                            break;
+                        };
+                        states.remove(&oldest);
+                    }
+                    let state = states
+                        .entry(*seq)
+                        .or_insert_with(|| CompactionInteractionState::new(identity.clone()));
+                    if let Some(retired) = state.reset_identity(identity) {
+                        if let Some(cancellation) = self
+                            .compaction_cancellations
+                            .borrow_mut()
+                            .remove(&(*seq, retired))
+                        {
+                            cancellation.cancel();
+                        }
+                    }
+                    state.clone()
+                };
+                let open = if let (true, Some(summary_seq)) = (available, *summary_event_seq) {
+                    let weak = shell_weak.clone();
+                    let row_seq = *seq;
+                    std::rc::Rc::new(move |_: &mut Window, cx: &mut App| {
+                        let _ = weak.update(cx, |this, cx| {
+                            this.open_compaction(row_seq, summary_seq, cx);
+                        });
+                    })
+                        as dsh_client_ui_chat::units::u116b::controls::RowCallback
+                } else {
+                    std::rc::Rc::new(|_: &mut Window, _: &mut App| {})
+                        as dsh_client_ui_chat::units::u116b::controls::RowCallback
+                };
+                compaction_bindings.push(Some(CompactionRowBinding {
+                    available,
+                    interaction,
+                    open,
+                }));
+            }
+            if let Some(error) = runtime_error {
+                transcript_rows.push(Row::Error {
+                    seq: 0,
+                    text: error,
+                });
+                compaction_bindings.push(None);
+            }
+            let workflow_rows: Vec<_> = workflow_nodes
+                .iter()
+                .filter_map(|node| self.workflow_panels.get(&node.key).cloned())
+                .collect();
+            let chat_row_count = transcript_rows.len();
+            let workflow_row_count = workflow_rows.len();
+            // The session-level running indicator is already the final
+            // transcript row above, so it participates in tail retention and
+            // memory budgeting. Do not add a second copy outside that window.
+            let row_count = chat_row_count + workflow_row_count;
+            if self.transcript_list.item_count() != row_count {
+                self.transcript_list.reset(row_count);
+            }
+            let detailed_usage = self
+                .setting("ui-chat", "performanceUsage")
+                .and_then(Value::as_str)
+                .and_then(PerformanceUsageMode::parse)
+                .unwrap_or_default()
+                == PerformanceUsageMode::Detailed;
+            let usage_open_turns = self.usage_open_turns.clone();
+            let copied_turn = self.copied_turn.map(|(turn, _)| turn);
+            let shell_entity = cx.entity();
+            let transcript_session_key = compaction_session
+                .as_ref()
+                .map(|session| session.as_str().to_owned())
+                .unwrap_or_else(|| "offline".to_owned());
+            let now_ms = chrono::Utc::now().timestamp_millis();
+            let latest_tail_turn = transcript_rows
+                .iter()
+                .filter_map(|row| match row {
+                    Row::TurnTail { data, .. } => Some(data.turn),
+                    _ => None,
+                })
+                .max();
+            let transcript_scroll_entity = cx.entity();
+            self.transcript_list
+                .set_scroll_handler(move |event, _, cx| {
+                    let scrolled_up = event.is_scrolled && event.visible_range.end < event.count;
+                    let _ = transcript_scroll_entity.update(cx, |this, cx| {
+                        if this.transcript_scrolled_up != scrolled_up {
+                            this.transcript_scrolled_up = scrolled_up;
+                            cx.notify();
+                        }
+                    });
+                });
+            let transcript_list = gpui::list(self.transcript_list.clone(), move |index, _, cx| {
+                let turn_tail_interaction;
+                let system_prompt_interaction;
+                let process_interaction;
+                let row = if index < chat_row_count {
+                    if let Row::SystemPrompt { seq, .. } = &transcript_rows[index] {
+                        let key = format!("{transcript_session_key}:{seq}");
+                        let open = shell_entity
+                            .read(cx)
+                            .system_prompt_open_rows
+                            .borrow()
+                            .contains(&key);
+                        let entity = shell_entity.clone();
+                        let toggle = Rc::new(move |_: &mut Window, cx: &mut App| {
+                            let _ = entity.update(cx, |this, cx| {
+                                let mut rows = this.system_prompt_open_rows.borrow_mut();
+                                if !rows.insert(key.clone()) {
+                                    rows.remove(&key);
+                                }
+                                while rows.len() > 128 {
+                                    let Some(oldest) = rows.iter().next().cloned() else {
+                                        break;
+                                    };
+                                    rows.remove(&oldest);
+                                }
+                                drop(rows);
+                                cx.notify();
+                            });
+                        })
+                            as dsh_client_ui_chat::units::u116b::controls::RowCallback;
+                        system_prompt_interaction = Some(SystemPromptInteraction { open, toggle });
+                    } else {
+                        system_prompt_interaction = None;
+                    }
+                    let process_key = match &transcript_rows[index] {
+                        Row::Reasoning { seq, .. } => Some(format!("reasoning:{seq}")),
+                        Row::Tool { seq, call_id, .. } => Some(format!("tool:{seq}:{call_id}")),
+                        Row::Process { seq, .. } => Some(format!("group:{seq}")),
+                        Row::TurnStatus { seq, .. } => Some(format!("turn:{seq}")),
+                        _ => None,
+                    };
+                    if let Some(identity) = process_key {
+                        let key = format!("{transcript_session_key}:{identity}");
+                        let open = shell_entity
+                            .read(cx)
+                            .process_open_rows
+                            .borrow()
+                            .contains(&key);
+                        let entity = shell_entity.clone();
+                        let toggle = Rc::new(move |_: &mut Window, cx: &mut App| {
+                            let _ = entity.update(cx, |this, cx| {
+                                let mut rows = this.process_open_rows.borrow_mut();
+                                if let Some(index) = rows.iter().position(|row| row == &key) {
+                                    rows.remove(index);
+                                } else {
+                                    rows.push_back(key.clone());
+                                }
+                                while rows.len() > 128 {
+                                    rows.pop_front();
+                                }
+                                drop(rows);
+                                cx.notify();
+                            });
+                        })
+                            as dsh_client_ui_chat::units::u116b::controls::RowCallback;
+                        let inspect = match &transcript_rows[index] {
+                            Row::Tool { call_id, .. } => {
+                                let call_id = call_id.clone();
+                                let entity = shell_entity.clone();
+                                Some(Rc::new(move |_: &mut Window, cx: &mut App| {
+                                    let _ = entity.update(cx, |this, cx| {
+                                        this.open_trajectory_inspect(call_id.clone(), cx);
+                                    });
+                                }) as dsh_client_ui_chat::units::u116b::controls::RowCallback)
+                            }
+                            _ => None,
+                        };
+                        process_interaction = Some(ProcessRowInteraction { open, toggle, inspect });
+                    } else {
+                        process_interaction = None;
+                    }
+                    if let Row::TurnTail {
+                        data,
+                        has_later_chat_node,
+                        ..
+                    } = &transcript_rows[index]
+                    {
+                        let turn = data.turn;
+                        let at_seq = data.seq;
+                        let parent_message_id = data
+                            .closing
+                            .as_ref()
+                            .and_then(|closing| closing.final_node.as_ref())
+                            .and_then(|final_node| final_node.message_id.clone());
+                        let copy_text = data
+                            .closing
+                            .as_ref()
+                            .map(|closing| {
+                                dsh_client_ui_chat::units::u116b::turn_tail::assistant_text(
+                                    &closing.blocks,
+                                )
+                            })
+                            .unwrap_or_default();
+                        let copy_action = {
+                            let entity = shell_entity.clone();
+                            Rc::new(move |_window: &mut Window, cx: &mut App| {
+                                cx.write_to_clipboard(ClipboardItem::new_string(copy_text.clone()));
+                                let mut epoch = 0_u64;
+                                let _ = entity.update(cx, |this, cx| {
+                                    epoch = this
+                                        .copied_turn
+                                        .map(|(_, epoch)| epoch.wrapping_add(1))
+                                        .unwrap_or(0);
+                                    this.copied_turn = Some((turn, epoch));
+                                    cx.notify();
+                                });
+                                let entity = entity.clone();
+                                cx.spawn(async move |cx| {
+                                    Timer::after(Duration::from_secs(1)).await;
+                                    let _ = entity.update(cx, |this, cx| {
+                                        if this.copied_turn == Some((turn, epoch)) {
+                                            this.copied_turn = None;
+                                            cx.notify();
+                                        }
+                                    });
+                                })
+                                .detach();
+                            })
+                                as dsh_client_ui_chat::units::u116b::controls::RowCallback
+                        };
+                        let usage_toggle = {
+                            let entity = shell_entity.clone();
+                            Rc::new(move |_window: &mut Window, cx: &mut App| {
+                                let _ = entity.update(cx, |this, cx| {
+                                    if !this.usage_open_turns.insert(turn) {
+                                        this.usage_open_turns.remove(&turn);
+                                    }
+                                    if this.usage_open_turns.len() > MAX_RESIDENT_TURN_TAILS
+                                        && let Some(oldest) =
+                                            this.usage_open_turns.iter().next().copied()
+                                    {
+                                        this.usage_open_turns.remove(&oldest);
+                                    }
+                                    cx.notify();
+                                });
+                            })
+                                as dsh_client_ui_chat::units::u116b::controls::RowCallback
+                        };
+                        let branch_action = {
+                            let entity = shell_entity.clone();
+                            Rc::new(move |_window: &mut Window, cx: &mut App| {
+                                let _ = entity.update(cx, |this, cx| {
+                                    this.branch_turn_at(at_seq, parent_message_id.clone(), cx);
+                                });
+                            })
+                                as dsh_client_ui_chat::units::u116b::controls::RowCallback
+                        };
+                        turn_tail_interaction = Some(TurnTailInteraction {
+                            view: dsh_client_ui_chat::units::u116b::turn_tail::TurnTailViewModel {
+                                detailed_usage,
+                                fork_allowed: session_connected,
+                                has_later_chat_node: *has_later_chat_node,
+                                ends_with_response: latest_tail_turn == Some(turn)
+                                    && data.closing.is_some(),
+                                usage_open: usage_open_turns.contains(&turn),
+                                copied: copied_turn == Some(turn),
+                                now_ms,
+                            },
+                            copy_action,
+                            branch_action,
+                            usage_toggle,
+                            locale: chat_locale,
+                        });
+                    } else {
+                        turn_tail_interaction = None;
+                    }
+                    if let Some((skill_entity, depth)) =
+                        skill_row_entities.get(index).cloned().flatten()
+                    {
+                        div()
+                            .pl(px((depth as f32) * 16.0))
+                            .child(skill_entity)
+                            .into_any_element()
+                    } else {
+                        let question_reply_interaction = if let Row::QuestionReply { data, .. } =
+                            &transcript_rows[index]
+                        {
+                            let call_id = data.call_id.clone();
+                            let copied = shell_entity
+                                .read(cx)
+                                .copied_question_replies
+                                .contains_key(&call_id);
+                            let text = dsh_client_ui_user_questions::units::u123b::view::question_reply_clipboard(
+                                data, chat_locale,
+                            );
+                            let entity = shell_entity.downgrade();
+                            Some(QuestionReplyInteraction {
+                                copied,
+                                copy: Rc::new(move |_, cx| {
+                                    let _ = entity.update(cx, |this, cx| {
+                                        this.copy_question_reply(&call_id, &text, cx);
+                                    });
+                                }),
+                            })
+                        } else {
+                            None
+                        };
+                        render_row_with_interactions(
+                            &transcript_rows[index],
+                            compaction_bindings[index].as_ref(),
+                            turn_tail_interaction.as_ref(),
+                            system_prompt_interaction.as_ref(),
+                            process_interaction.as_ref(),
+                            question_reply_interaction.as_ref(),
+                            cx,
+                        )
+                    }
+                } else if index - chat_row_count < workflow_row_count {
+                    div()
+                        .flex()
+                        .flex_col()
+                        .w_full()
+                        .child(workflow_rows[index - chat_row_count].clone())
+                        .into_any_element()

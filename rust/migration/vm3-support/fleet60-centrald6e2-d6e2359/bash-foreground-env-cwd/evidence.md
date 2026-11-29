@@ -1,0 +1,123 @@
+# fleet60 `bash-foreground-env-cwd` evidence
+
+Candidate under validation: `d6e23593aa48c69ef4e823a842eaddb61d2ad200` (`gpui-rust-rewrite` direct central snapshot). TypeScript oracle: `4b399c39a6d1479cd84ca591b4d7c88e24d38a96` (unchanged from fleet58). Prior complete baseline: fleet58 candidate `725e33f29b3c3e336fa9aade145c7de68d95701b`.
+
+This lane revalidates foreground Bash cwd/ensure, managed environment facts, truncation/spill, timeout promotion, and oracle-visible text. Rust source evidence was read with `git show d6e23593aa48c69ef4e823a842eaddb61d2ad200:<path>` or exact blob comparison, never the mutable parent checkout. Numbered exact excerpts are in `source-rust-d6e2359/`; oracle excerpts are in `source-oracle/`.
+
+## Binary/runtime freshness
+
+Manifest `build-manifest.copy.json` names exact candidate `d6e23593aa48c69ef4e823a842eaddb61d2ad200`, built at `2026-11-29T15:20:18.665153+00:00`.
+
+- `dsh`: sha256 `39d7ac0d09629d5f2720aa41f64630f1223db53579f93c904d6fe260a940b35a`, size `62089168`, mtime `2026-11-29T15:20:18.515532Z`; matches manifest.
+- `dsh-gpui`: sha256 `15935f9946dc94184203e6efcdab01abc7d6260f40663d89277515c441e4f892`, size `60899936`, mtime `2026-11-29T15:20:18.576134Z`; matches manifest.
+
+Machine-readable verification is in `binary-verification-both.json`. The lane verified `dsh` again immediately before launch at `2026-11-29T15:23:39.684894Z`, acquired `/tmp/dsh60-runtime-lock` at `2026-11-29T15:24:08.118430Z` after waiting `28.43`s without stealing foreign locks, launched exact binary `/Users/devin/dsh-fleet60-runtime/dsh` as desktop-host at `2026-11-29T15:24:08.120560Z`, reached ready at `2026-11-29T15:24:25.248788Z`, completed collection at `2026-11-29T15:24:27.268640Z`, released the lock, killed the process tree, and cleaned lane temp state. This was a headless RPC probe, so no GUI screenshot exists; `runtime-postanalysis.json` records exact timing and cleanup facts. The NVIDIA credential was supplied only as a secret-bound process environment variable; no value is recorded.
+
+## What changed since fleet58 in this lane
+
+`fleet58-to-candidate-lane-adjacent-files.txt` lists five lane-adjacent changed paths. Exact inspection shows:
+
+- `rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs` changed blob `92171bf61b917ebd007d7259f3cea9c9af332c10` -> `9d02479c79e60ebc2e1cb8db5bd6a624f1470271`, but the complete diff (`fleet58-to-candidate-sandbox_factories.diff`, also embedded in `static-diff-check.txt`) is only `fn render_policy_context` becoming `pub(super) fn render_policy_context` so the new permissions runtime-context bridge can call it. No lane-decisive Bash logic moved or changed.
+- `rust/crates/boot/app-boot/src/units/u093a/agent_plane_bridge.rs` adds `permissions/runtimeContexts` and approval context bridging; it does not feed `workingDirectory`, shell environment facts, stream spill, schema registration, or result rendering.
+- `rust/apps/dsh/src/runtime_boot.rs` only passes `approval` into that bridge in the lane-adjacent area.
+- `rust/crates/api/terminal-controller/src/units/u004b/shells.rs` changes terminal shell discovery ordering and tests; it is not the foreground Bash tool executor.
+- `rust/crates/client/web/src/browser_shell.css` is workspace preview presentation only.
+- `bash-sandbox`, integrated `subprocess` execution, `shell-env`, `bash-local`, `core/agent/live.rs`, `inventory.rs`, `profile_context.rs`, `u093a/mod.rs`, and the base patch are byte-identical to fleet58 (`static-analysis.json` / `static-diff-check.txt`).
+
+Thus fleet58 conclusions were not blindly copied: exact candidate diffs were inspected, and the one changed decisive file was mechanically compared rather than assumed unchanged.
+
+## Exact runtime confirmation
+
+The completed desktop-host RPC probe used NVIDIA NIM (`nvidia/nemotron-3.5-bolt-e4b`; profile override in `runtime-logs/profile-patch.yml`) and observed exactly one Bash call (`runtime-logs/bash-calls-results.json`). The model ran the requested byte-truncation/environment command verbatim. Durable result seq 18 shows:
+
+- `PWD=/private/tmp/dsh60-bashprobe-2gamnypd/workspace`, matching launch workspace `/tmp/dsh60-bashprobe-2gamnypd/workspace` after macOS `/tmp` -> `/private/tmp` canonicalization. This confirms only initial cwd behavior; it does not test the missing working-directory projection/ensure path.
+- managed variables exactly `DSH_HOME`, `DSH_SESSION_ID`, and `DSH_SHELL`; `DSH_PROFILE`, `DSH_PROFILE_DIR`, `DSH_INSTALL_DIR`, and `DSH_NODE_EXECUTABLE` are absent, confirming `BASH-ENV-BUILTINS`.
+- `[output truncated; full output: (unavailable)]`, confirming `BASH-SPILL-LOSS`.
+
+The durable `request/header` (`runtime-logs/bash-tool-runtime-schema.json`) proves the runtime Bash request schema has the oracle promotion timeout sentence, exact oracle Bash `run_in_background` sentence, no top-level `additionalProperties`, and the initial jobs-composed conditional surface. Runtime schema evidence does not resolve the static output `integer` mismatch or dynamic registration gap.
+
+## Defect matrix summary
+
+| Row | Surface | Result |
+| --- | --- | --- |
+| FG-CWD-01 | cwd fallback/current projection/ensure | **FAIL static; residual** |
+| FG-CWD-02 | relative workdir join mechanics for a fixed cwd | pass static |
+| FG-ENV-01 | `DSH_HOME`/`DSH_SHELL`/`DSH_SESSION_ID` | partial pass static/runtime-confirmed |
+| FG-ENV-02 | profile/install/Node managed facts | **FAIL static/runtime-confirmed; residual** |
+| FG-SPILL-01 | bounded in-memory tail mechanics | pass static |
+| FG-SPILL-02 | complete-output spill path/file | **FAIL static/runtime-confirmed; residual** |
+| FG-TEXT-01 | ordinary stdout/stderr/no-output/marker order | pass static except null edge |
+| FG-TEXT-02 | timeout/background/output schema oracle text | **FAIL static; request-schema fixes runtime-confirmed, residual unchanged** |
+| FG-TEXT-03 | null exitCode oracle text | **FAIL static; residual** |
+| FG-PROMOTE-01 | timeout promotion control flow | pass static with schema/text residuals |
+| FG-RUNTIME-01 | end-to-end runtime probe | **completed; confirms schema fixes plus env/spill defects and canonical cwd** |
+
+Machine-readable rows are in `matrix.json`; full defect records and reproduction steps are in `defects.json`.
+
+## Defect evidence details
+
+### 1. `BASH-CWD-PROJECTION` — critical residual
+
+Oracle `tool-bash` injects `workingDirectory` (`packages/shell/tool-bash/src/index.ts:36`), awaits `ctx.workingDirectory.ensure(exec.agent, exec.signal)` before constructing the shell request (`index.ts:534-535`), and resolves relative overrides against that ensured current directory (`index.ts:176-183`). Oracle `ensure` reads the projection and validates/recovering-commits the original directory when needed (`packages/session/working-directory/src/index.ts:155-188`).
+
+The candidate production factory requires only `tools`, `shell`, `systemPrompt`, `shellEnv`, and `sandboxPolicy` (`sandbox_factories.rs:697-708`); the string `workingDirectory`/`working_directory` is absent from the file. It derives cwd once per call from `agent.header().cwd` or `policy.workspace_root` (`sandbox_factories.rs:1984-1990`), while `agent.header()` is explicitly the immutable session-header snapshot (`rust/crates/core/agent/src/live.rs:468-471`). The relative join itself is mechanically correct for a fixed fallback (`sandbox_factories.rs:1363-1376`), but there is no projection read and no ensure. `working-directory` remains only a legacy admission (`inventory.rs:714-717`) mounted in the base patch (`cordis.patch.yml:170-171`).
+
+Reproduction: create a session in `/tmp/a`, use the Host working-directory operation to move it to `/tmp/b`, then run Bash `pwd` without `workdir`. Oracle prints `/tmp/b`; candidate remains anchored at `/tmp/a`. If the current directory is deleted, oracle `ensure` validates/recovers before spawn; candidate never performs that validation.
+
+Classification: **residual** from fleet45/fleet58; the post-fleet58 visibility-only diff does not touch this integration.
+
+### 2. `BASH-ENV-BUILTINS` — major residual/runtime-confirmed
+
+Oracle shell environment collection supplies `DSH_HOME`, `DSH_SHELL=1`, normally `DSH_NODE_EXECUTABLE`, `DSH_SESSION_ID`, and `DSH_PROFILE`/`DSH_PROFILE_DIR`/`DSH_INSTALL_DIR` from `profileContext` before contributor overlays (`packages/shell/shell-env/src/index.ts:164-200`).
+
+The Rust collector can represent every one of those facts (`shell-env/.../mod.rs:141-150`) and writes them when supplied (`mod.rs:334-362`). Launcher profile facts exist (`profile_context.rs:21-42`; `runtime_boot.rs:518-535`). But production Bash constructs `ExecutionFacts` with only `session_id` and hard-codes `profile: None` and `node_executable: None` (`sandbox_factories.rs:1991-1998`).
+
+Exact runtime proof: result seq 18 contains only `DSH_HOME`, `DSH_SESSION_ID`, `DSH_SHELL` in the managed `DSH_*` block.
+
+Classification: **residual** and runtime-confirmed at exact candidate.
+
+### 3. `BASH-SPILL-LOSS` — critical residual/runtime-confirmed
+
+Oracle captured streams carry optional `spillPath` (`packages/subprocess/subprocess/src/types.ts:21-29,123-132`); bash-local requests spill-capable collect mode for both streams (`packages/shell/bash-local/src/index.ts:157-166`) and final output propagates the path (`index.ts:56-63,370-382`). Oracle truncation text therefore names a complete output file when available (`tool-bash/src/render.ts:11-15`).
+
+Candidate production uses `bash-sandbox`, not the separate spill-capable bash-local implementation. Production `OutputRead` has only `bytes/next_offset/lossy` (`subprocess/execution.rs:60-65`); `CollectedOutput` has only `text/truncated` (`bash-sandbox/.../mod.rs:663-668`); final collection drops everything else (`mod.rs:1295-1299`); `NormalizedShellResult::from_bash` hard-codes `stdout_spill: None` and `stderr_spill: None` (`sandbox_factories.rs:953-976`); job reads hard-code `spill_path: None` (`sandbox_factories.rs:1439-1458`). The separate bash-local collector implements spill (`bash-local/process.rs:74-113,123-136`), but it is not the production executor mounted by the base/native rows.
+
+Exact runtime proof: with `maxOutputBytes: 2048` and 2,100 `X` bytes before markers, the durable text ends `[output truncated; full output: (unavailable)]`.
+
+Classification: **residual** and runtime-confirmed at exact candidate.
+
+### 4. `BASH-TIMEOUT-SCHEMA-TEXT` — major, partially fixed but residual unchanged
+
+Fixed/narrowed subitems proven at exact runtime:
+
+- Default jobs composition advertises the oracle timeout-promotion sentence verbatim.
+- Bash `run_in_background` uses the exact oracle sentence.
+- The model-facing Bash parameter object omits top-level `additionalProperties`.
+- `run_in_background` is present in the jobs-composed runtime shape; static source removes it when no jobs service exists at initial apply.
+
+Residual mismatch:
+
+- Oracle foreground output `exitCode` is `integer|null` (`packages/shell/tool-bash/src/index.ts:471-475`); candidate remains `number|null` (`sandbox_factories.rs:853-858`).
+- Oracle dynamically unregisters/re-registers foreground-only and job-backed tool definitions as `jobs` loads/unloads (`index.ts:583-601`). Candidate captures `jobs` once during plugin apply and creates one static registration (`sandbox_factories.rs:2252-2305`), so later jobs lifecycle changes cannot produce the oracle schema/behavior transition.
+
+Classification: **partially fixed before fleet57; residual unchanged at d6e23593**.
+
+### 5. `BASH-NULL-EXIT-TEXT` — major residual
+
+Oracle JavaScript interpolation prints null literally: a preparation timeout result with `exitCode: null` renders `[exit code: null]` (`render.ts:52-61`; production shape at `index.ts:365-381`). Candidate has the same production-reachable null shape (`sandbox_factories.rs:1755-1784`), but its renderer tests `as_i64() != Some(0)` and formats `unwrap_or_default()` (`sandbox_factories.rs:1174-1183`). Null therefore becomes `[exit code: 0]`, falsely reporting success for a process that never exited. `null-exit-oracle-diff.txt` shows the exact pure-renderer contrast.
+
+Classification: **residual**.
+
+## Static artifact guide
+
+- `static-analysis.json` — mechanical predicates and blob continuity.
+- `static-diff-check.txt` — blob hashes plus complete fleet58->candidate `sandbox_factories.rs` diff.
+- `fleet58-to-candidate-sandbox_factories.diff` — focused diff showing the sole visibility change.
+- `post-fleet58-lane-adjacent-diffs.txt` — complete diffs for lane-adjacent files that changed.
+- `oracle-schema-comparison.json` — exact oracle/candidate schema-text comparison.
+- `mechanical-oracle-comparison.json` — executable predicate comparison produced by `compare_oracle.py`.
+- `runtime-postanalysis.json` — canonicalized runtime pwd, timing, cleanup, and runtime confirmation facts.
+- `defects.json` — machine-readable defect records with reproduction steps.
+- `matrix.json` — pass/fail matrix.
+- `source-rust-d6e2359/`, `source-oracle/` — numbered exact source excerpts.
+- `commands.log`, `timestamps.txt` — principal commands and timing.

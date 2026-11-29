@@ -1,0 +1,53 @@
+{
+  "oracle_repo": "/Users/devin/repos/deepseek-harness",
+  "head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "status_short": [],
+  "recorded_utc": "2026-11-29T15:34:38.568333Z",
+  "files": [
+    {
+      "path": "packages/client/ui-conversation/src/client/apply.ts",
+      "sha256": "c6f348c9f78d5d0e786b29c43b591617e7c69625358c679aa6a5ba4462ffe96d",
+      "bytes": 26822
+    },
+    {
+      "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+      "sha256": "15c941869aa1cf9cf0a98033174514f6de0d05b3c8835c0ad91975e7afd09e4a",
+      "bytes": 31808
+    },
+    {
+      "path": "packages/client/ui-attachment/src/client/ComposerAttachments.tsx",
+      "sha256": "a34ea6b059ac5d51246c7fb654d101ecea91196c231d155cfbb8af81d0771aef",
+      "bytes": 7813
+    },
+    {
+      "path": "packages/client/ui-attachment/src/AttachmentRail.tsx",
+      "sha256": "45b33aa0203c38fe79fbb75f25c728705a4181e281b06bf048578c766f249905",
+      "bytes": 7251
+    },
+    {
+      "path": "packages/client/ui-conversation/src/client/service.ts",
+      "sha256": "b29e4bd4cfc078913595674680645fc1c41f30007dd81fa1d203437b92525123",
+      "bytes": 28946
+    },
+    {
+      "path": "packages/client/ui-conversation/src/client/input/facade.ts",
+      "sha256": "9cd89ab9fcf9b9bbecddb4fe043e6e9a1935d289bd8515f62234ba374fb6acfd",
+      "bytes": 42537
+    },
+    {
+      "path": "packages/client/ui-conversation/src/client/input/editor/view-binding.ts",
+      "sha256": "dd3c9f97d7905fcc361e662112fe6a215c6950d2857c46c113683daa5edcac6e",
+      "bytes": 7455
+    },
+    {
+      "path": "packages/client/ui-attachment/src/client/ComposerAttachments.module.css",
+      "sha256": "53741fff1484004e55bde50730a8ed7a66c7f87a53d11c90be51c9aaff5c75d7",
+      "bytes": 2263
+    },
+    {
+      "path": "packages/client/ui-primitives/src/ImageLightbox.tsx",
+      "sha256": "7431a61686e515881585187d4d1f7d7955a8e3b6ac73d9aa2a9bbd6ebf86d98c",
+      "bytes": 2942
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "status": "ok",
+  "artifacts": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/plugin-install-activate-residual",
+  "optional_exact_match": false,
+  "binary_exact": true
+}

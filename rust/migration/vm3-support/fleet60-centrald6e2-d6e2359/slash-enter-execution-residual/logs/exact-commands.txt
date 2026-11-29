@@ -1,0 +1,10 @@
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/slash-enter-execution-residual
+shasum -a 256 /tmp/dshcentralrel-target/release/dsh /tmp/dshcentralrel-target/release/dsh-gpui
+shasum -a 256 /Users/devin/dsh-fleet60-runtime/dsh /Users/devin/dsh-fleet60-runtime/dsh-gpui
+cat /Users/devin/dsh-fleet60-runtime/build-manifest.json
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -i "slash\|command menu\|keydown\|Enter" d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- rust
+python3 collect_static.py
+python3 extract_focused.py
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 725e33f29b3c3e336fa9aade145c7de68d95701b d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- rust/apps/dsh-gpui/src/main.rs rust/apps/web/src/backend.rs rust/apps/dsh/src/desktop_remote.rs
+git -C /Users/devin/repos/deepseek-harness-gpui diff --unified=3 725e33f29b3c3e336fa9aade145c7de68d95701b d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- rust/apps/dsh-gpui/src/main.rs rust/apps/web/src/backend.rs rust/apps/dsh/src/desktop_remote.rs
+python3 runtime_validate.py

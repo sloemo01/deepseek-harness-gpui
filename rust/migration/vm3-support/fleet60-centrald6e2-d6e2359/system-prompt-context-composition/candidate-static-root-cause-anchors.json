@@ -1,0 +1,38 @@
+[
+  {
+    "file": "rust/crates/api/session-controller/src/units/u002/composer.rs",
+    "line": 878,
+    "needle": "scope_key: self.agent.scope_key().id().to_string()",
+    "text": "scope_key: self.agent.scope_key().id().to_string(),"
+  },
+  {
+    "file": "rust/crates/api/session-controller/src/units/u002/composer.rs",
+    "line": 956,
+    "needle": "merge_worker_prompt(outcome.prompt_sections)",
+    "text": "self.session.merge_worker_prompt(outcome.prompt_sections)?;"
+  },
+  {
+    "file": "rust/crates/cordis/src/js_bridge/node_worker.rs",
+    "line": 7369,
+    "needle": "scope: agent,",
+    "text": "scope: agent,"
+  },
+  {
+    "file": "rust/crates/cordis/src/js_bridge/node_worker.rs",
+    "line": 7372,
+    "needle": "nativeRuntimeContexts: params.nativeRuntimeContexts",
+    "text": "nativeRuntimeContexts: params.nativeRuntimeContexts,"
+  },
+  {
+    "file": "rust/crates/cordis/src/js_bridge/node_worker.rs",
+    "line": 7376,
+    "needle": "promptSections = assembly.sections",
+    "text": "promptSections = assembly.sections;"
+  },
+  {
+    "file": "rust/crates/api/session-controller/src/units/u002/composition.rs",
+    "line": 860,
+    "needle": "\"time-context\",",
+    "text": "\"time-context\","
+  }
+]

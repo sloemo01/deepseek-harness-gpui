@@ -1,0 +1,4 @@
+oracle_head=4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+oracle_status_porcelain_lines=0
+
+candidate=d6e23593aa48c69ef4e823a842eaddb61d2ad200 docs: readme progress — fusion wave-2 (ask-question, permissions, think rows)

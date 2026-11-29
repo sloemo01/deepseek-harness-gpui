@@ -1,0 +1,27 @@
+--- lines 5982-6006 ---
+ 5982	        let permission_events = cx.subscribe(&permission_picker, |this, _, mutation, cx| {
+ 5983	            this.select_permission_preset(mutation.clone(), cx);
+ 5984	        });
+ 5985	        let permission_session_picker = cx.new(|cx| {
+ 5986	            PermissionPicker::new(
+ 5987	                PermissionSurface::Session {
+ 5988	                    current: String::new(),
+ 5989	                    locked: true,
+ 5990	                    compact: false,
+ 5991	                },
+ 5992	                locale,
+ 5993	                cx,
+ 5994	            )
+ 5995	        });
+ 5996	        let permission_session_events =
+ 5997	            cx.subscribe(&permission_session_picker, |this, _, mutation, cx| {
+ 5998	                this.select_session_permission_preset(mutation.clone(), cx);
+ 5999	            });
+ 6000	
+ 6001	        let model_picker = cx.new(|cx| ModelPicker::new(locale, cx));
+ 6002	        let model_picker_events = cx.subscribe(&model_picker, |this, _, event, cx| match event {
+ 6003	            ModelPickerEvent::Open | ModelPickerEvent::RetryLoad => this.request_model_catalog(cx),
+ 6004	            ModelPickerEvent::Select(selection) => this.select_model(selection.clone(), cx),
+ 6005	        });
+ 6006	
+

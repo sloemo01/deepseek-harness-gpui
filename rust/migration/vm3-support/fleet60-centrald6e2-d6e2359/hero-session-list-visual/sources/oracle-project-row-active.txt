@@ -1,0 +1,51 @@
+   188	    create: create ? () => { props.onCreate(workspaceId) } : undefined,
+   189	    reorder: useWorkspaceAccess(workspaceId, 'workspace/insertBefore'),
+   190	  }
+   191	  return <ProjectRow {...props} actions={actions} />
+   192	}
+   193	
+   194	function ProjectRow({
+   195	  group, containsCurrentDescendant = false, onToggle, drag: offeredDrag, home, newShortcut, t, actions,
+   196	  renderFactorySlot, useContextMenuTarget, useContextMenu,
+   197	}: Omit<ProjectRowItemProps, 'onCreate'> & { actions: ProjectRowActions }) {
+   198	  const { getTriggerProps } = useContextMenu()
+   199	  const drag = actions.reorder ? offeredDrag : undefined
+   200	  const create = actions.create
+   201	  const row = group
+   202	  // The ungrouped bucket has no workspace title: its label is dictionary copy.
+   203	  const label = row.workspaceId === undefined ? t('group.ungrouped') : row.label
+   204	  const active = containsCurrentDescendant || (group.expanded && group.containsCurrent)
+   205	  const menuOpen = useContextMenuTarget(target => target?.kind === 'workspace' && target.value.workspaceId === row.workspaceId)
+   206	  const dragPreview = useRowDragPreview(css.dragPreview as string, DRAG_PREVIEW_PROPERTIES)
+   207	  const workspaceMenuTarget = row.workspaceId !== undefined && row.cwd !== undefined
+   208	    ? { workspaceId: row.workspaceId, path: row.cwd } : undefined
+   209	  const ownRow = (
+   210	    <div
+   211	      className={clsx(css.projectRow, menuOpen && css.menuOpen)}
+   212	      data-row-key={`workspace:${group.key}`}
+   213	      role="treeitem"
+   214	      aria-expanded={row.expanded}
+   215	      onClick={onToggle}
+   216	      {...getTriggerProps(workspaceMenuTarget === undefined ? undefined : { kind: 'workspace', value: { ...workspaceMenuTarget, displayTitle: label } })}
+   217	      draggable={drag !== undefined}
+   218	      onDragStart={drag === undefined
+   219	        ? undefined
+   220	        : (e) => {
+   221	          e.dataTransfer.effectAllowed = 'move'
+   222	          e.dataTransfer.setData('text/plain', row.key)
+   223	          drag.start()
+   224	          dragPreview.start(e)
+   225	        }}
+   226	      onDragEnd={() => { if (dragPreview.clear()) drag?.end() }}
+   227	    >
+   228	      <span className={clsx(css.slot, css.folder, active && css.folderActive)}>
+   229	        {row.expanded ? <IconFolderOpenRegular /> : <IconFolderCloseRegular />}
+   230	      </span>
+   231	      <span className={clsx(css.slot, css.chevron)}>
+   232	        <IconTriangleRightFillRegular className={clsx(css.arrow, row.expanded && css.arrowOpen)} />
+   233	      </span>
+   234	      <span className={css.projectText}>
+   235	        <span className={css.title}>{label}</span>
+   236	      </span>
+   237	      <span className={css.rowActions}>
+   238	        {workspaceMenuTarget !== undefined && (

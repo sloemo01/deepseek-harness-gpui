@@ -1,0 +1,396 @@
+{
+  "lane": "sync-session-multiclient-residual",
+  "status": "fail",
+  "created_at": "2026-11-29T15:53:23Z",
+  "candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "central_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "prior_fleet58_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "binary_built_at": "2026-11-29T15:20:18.665153+00:00",
+  "binary_verification": {
+    "final_launch_binary": "/Users/devin/dsh-fleet60-runtime/dsh",
+    "sha256": "39d7ac0d09629d5f2720aa41f64630f1223db53579f93c904d6fe260a940b35a",
+    "sha256_matches": true,
+    "size_matches": true,
+    "mtime_matches_manifest": true,
+    "prelaunch_verification": "completed before 2026-11-29T15:50:08Z attempt preservation and final 2026-11-29T15:50:18Z lock acquisition; see binary-prelaunch-verification.txt",
+    "consolidated_file_written_at": "2026-11-29T15:50:40Z"
+  },
+  "summary": "fail: 3 residual defects at exact candidate d6e23593. Runtime on the manifest-fresh binary passed the multi-client fixed scope (baselines, snapshots, exactly-once rename, correct projection ownership, one logical duplicate prompt, oracle title normalization, cold/live projection isolation). Static exact-candidate/oracle comparison confirms SMC-003 native follow reconnect/restart ownership, SMC-004 control reconnect mutex reentry, and SMC-008 rename owner supersession bypass remain residual. No new lane defect from post-fleet58 changes.",
+  "defect_count": 3,
+  "defects": [
+    {
+      "id": "SMC-003",
+      "title": "Native session/follow has no carrier-loss supervision/failure callback, and explicit restart reuses a poisoned stop channel",
+      "severity": "major",
+      "status": "residual",
+      "fleet45_overlap": "residual",
+      "confirmation": "confirmed-static at exact candidate; production reachability rechecked",
+      "rust_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:21629-21634",
+        "rust/apps/dsh-gpui/src/remote.rs:687-698",
+        "rust/apps/dsh-gpui/src/remote.rs:857-864",
+        "rust/apps/dsh-gpui/src/remote.rs:870-888",
+        "rust/apps/dsh-gpui/src/remote.rs:900-927",
+        "rust/apps/dsh-gpui/src/remote.rs:948-956",
+        "rust/crates/api/session-controller/src/units/u003/session.rs:824",
+        "rust/crates/api/session-controller/src/units/u003/session.rs:1313"
+      ],
+      "oracle_refs": [
+        "packages/api/gateway/src/client/remote-stream.ts:34-69",
+        "packages/api/gateway/src/client/journal-stream.ts:222-225",
+        "packages/api/session-controller/src/client/sessions/session.ts:755-763"
+      ],
+      "evidence": [
+        "static-results.json:facts.native_follow",
+        "candidate-static-excerpts.txt",
+        "supplementary-exact-excerpts.txt:1-130",
+        "oracle-excerpts.txt"
+      ],
+      "actual": "NativeSessionEventStream stores the StreamFailureListener but exact-candidate search finds zero `(self.failed)` invocations. `open` spawns one follow task and carrier disconnect is terminal. `restart` first sends true on the immutable shared stop channel, creates and discards a fresh channel, then passes `self.stop.subscribe()` to the replacement, so the replacement starts already stopped.",
+      "expected": "The oracle reopens logical streams across physical carrier generations, exposes restart, and wires a failure callback into the client session object.",
+      "reproduction": [
+        "Open a native desktop session follow.",
+        "Drop or restart the Host websocket carrier for session/follow, then commit events from a web client.",
+        "Observe that no supervisor reopens the logical stream or invokes the failure callback.",
+        "Trigger journal restart through older-page invalidation or assistant rebaseline; the replacement inherits stop=true and discards its opening snapshot."
+      ],
+      "impact": "Native desktop silently stops receiving durable/session events while web clients continue; explicit recovery cannot consume a fresh opening snapshot."
+    },
+    {
+      "id": "SMC-004",
+      "title": "Control reconnect holds the non-reentrant manager mutex across synchronous projection-clear listeners",
+      "severity": "critical",
+      "status": "residual",
+      "fleet45_overlap": "residual",
+      "confirmation": "confirmed-static at exact candidate",
+      "rust_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:21629-21634",
+        "rust/apps/dsh-gpui/src/remote.rs:1689-1704",
+        "rust/apps/dsh-gpui/src/remote.rs:1733-1737",
+        "rust/crates/api/session-controller/src/units/u003/manager.rs:150-162",
+        "rust/crates/api/session-controller/src/units/u003/manager.rs:396-412",
+        "rust/crates/api/session-controller/src/units/u003/manager.rs:717-731",
+        "rust/crates/api/session-controller/src/units/u003/manager.rs:880-910",
+        "rust/crates/api/session-controller/src/units/u003/projections.rs:222-243",
+        "rust/crates/api/session-controller/src/units/u003/service.rs:310-313",
+        "rust/crates/api/session-controller/src/units/u003/service.rs:768-770"
+      ],
+      "oracle_refs": [
+        "packages/api/session-controller/src/client/sessions/manager.ts:737-751"
+      ],
+      "evidence": [
+        "static-results.json:facts.control_reconnect",
+        "candidate-static-excerpts.txt",
+        "supplementary-exact-excerpts.txt",
+        "oracle-excerpts.txt"
+      ],
+      "actual": "`handle_connected` holds the ManagerState MutexGuard while `store.clear()` synchronously publishes listener callbacks. The store listener calls `manager.mark_dirty`; the shipped ClientSessions manager listener calls `project_list`; `project_list` calls `list_snapshot`; after cache invalidation `build_list_snapshot` reenters the same non-reentrant mutex before the original guard is released.",
+      "expected": "The TypeScript oracle clears/reloads state in JavaScript with no non-reentrant mutex held across callbacks.",
+      "reproduction": [
+        "Populate at least one projection key in native desktop.",
+        "Drop the control websocket and allow the native reconnect loop to call `handle_connected`.",
+        "The first projection-store clear publishes synchronously; the listener chain reenters manager state and deadlocks the control task before the opening baseline is consumed."
+      ],
+      "impact": "Desktop session control/projection synchronization can freeze permanently on reconnect while web clients continue."
+    },
+    {
+      "id": "SMC-008",
+      "title": "session/rename is normalized but still bypasses the composed session-title service owner",
+      "severity": "major",
+      "status": "residual",
+      "fleet45_overlap": "residual",
+      "confirmation": "confirmed-static at exact candidate; normalization subcheck passes at runtime",
+      "rust_refs": [
+        "rust/apps/web/src/backend.rs:2665-2673",
+        "rust/apps/web/src/backend.rs:2724-2738",
+        "rust/apps/web/src/backend.rs:4570-4601",
+        "rust/apps/web/src/backend.rs:5878-5885",
+        "rust/apps/web/src/title_plane.rs:498-557",
+        "rust/apps/web/src/title_plane.rs:572-594",
+        "rust/crates/api/session-controller/src/units/u002/commands.rs:397-413",
+        "rust/crates/session/session-title/src/units/u037c/mod.rs:432-458",
+        "rust/crates/session/session-title/src/units/u037c/mod.rs:582-600"
+      ],
+      "oracle_refs": [
+        "packages/api/session-controller/src/commands.ts:197-221",
+        "packages/session/session-title/src/index.ts:398-429",
+        "packages/session/session-title/src/normalize.ts:21-31,53-61"
+      ],
+      "evidence": [
+        "static-results.json:facts.rename",
+        "supplementary-exact-excerpts.txt",
+        "runtime-analysis.json:positive_runtime_results.malformed_rename_oracle_normalized",
+        "oracle-excerpts.txt"
+      ],
+      "actual": "The shipped Remote endpoint binds directly to `backend.session_rename`; that method normalizes and directly `append_events` without calling ServiceTitleFacade/SessionTitleService. The composed owner is active and the command plane delegates through `titles.rename`; the service checks exact live ownership and supersedes in-flight automatic generation, but the direct Host path performs neither.",
+      "expected": "The oracle delegates rename to sessionTitle, which verifies exact live-session ownership, normalizes, supersedes in-flight automatic generation, and appends through the owner.",
+      "reproduction": [
+        "Start automatic provider title generation for a first prompt.",
+        "While generation is in flight, rename the session through `session/rename`.",
+        "The direct endpoint does not abort or stale the active provider revision, so the provider may append its generated title after the user-pinned rename."
+      ],
+      "impact": "A user-pinned title can be overwritten by stale automatic generation; rename ownership semantics differ between web/desktop Host and the oracle command plane."
+    }
+  ],
+  "fixed_or_passing_scope": {
+    "SMC-001": "fixed-static",
+    "SMC-002": "fixed-static+runtime",
+    "SMC-005": "fixed-static",
+    "SMC-006": "fixed-static+runtime",
+    "SMC-007": "fixed-static",
+    "SMC-008-normalization-subcheck": "fixed-static+runtime",
+    "post-fleet58-incremental-sync-surface": "changed-no-new-defect"
+  },
+  "fleet45_overlap_classification": {
+    "fixed": [
+      "SMC-001",
+      "SMC-002",
+      "SMC-005",
+      "SMC-006",
+      "SMC-007",
+      "SMC-008 normalization subcheck"
+    ],
+    "residual": [
+      "SMC-003",
+      "SMC-004",
+      "SMC-008 owner supersession bypass"
+    ],
+    "stale": [],
+    "new": []
+  },
+  "runtime": {
+    "final_attempt": "attempt4",
+    "launch": {
+      "launched_at": "2026-11-29T15:50:18Z",
+      "ready_at": "2026-11-29T15:50:20Z",
+      "url": "http://127.0.0.1:54319",
+      "cookie_present": true
+    },
+    "second_host_launch": {
+      "launched_at": "2026-11-29T15:50:44Z",
+      "ready_at": "2026-11-29T15:50:46Z",
+      "url": "http://127.0.0.1:54346"
+    },
+    "finished_at": "2026-11-29T15:50:46Z",
+    "positive_runtime_results": {
+      "two_control_baselines": true,
+      "two_follow_snapshots": true,
+      "rename_exactly_once_each_follow": true,
+      "rename_seq": 3,
+      "rename_client1_seqs": [
+        3
+      ],
+      "rename_client2_seqs": [
+        3
+      ],
+      "control_projection_after_rename": {
+        "correct_session_frames_client1": 1,
+        "wrong_session_frames_client1": 0,
+        "no_wrong_session_frames": true,
+        "has_correct_session_frame": true
+      },
+      "control_projection_after_prompt": {
+        "correct_session_frames_client1": 7,
+        "wrong_session_frames_client1": 0,
+        "no_wrong_session_frames": true,
+        "has_correct_session_frame": true
+      },
+      "malformed_rename_oracle_normalized": true,
+      "cold_projection_no_collision": true,
+      "duplicate_prompt_both_accepted": true
+    },
+    "duplicate_prompt_corrected": {
+      "request_id": "smc-rid-1795967420",
+      "message_id_occurrences": [
+        "b1a32281-6567-4dd9-866c-ffa6cfbe2be9",
+        "b1a32281-6567-4dd9-866c-ffa6cfbe2be9"
+      ],
+      "message_id_seq_type_occurrences": [
+        [
+          "b1a32281-6567-4dd9-866c-ffa6cfbe2be9",
+          4,
+          "agent/inbox/spliced"
+        ],
+        [
+          "b1a32281-6567-4dd9-866c-ffa6cfbe2be9",
+          9,
+          "user/message"
+        ]
+      ],
+      "distinct_message_ids": [
+        "b1a32281-6567-4dd9-866c-ffa6cfbe2be9"
+      ],
+      "distinct_message_id_count": 1,
+      "exactly_one_logical_prompt": true,
+      "raw_durable_check": {
+        "requestId_occurrences": 2,
+        "exactly_one_request_id": false
+      },
+      "why_raw_script_may_flag_false": "the same admitted user message appears first inside agent/inbox/spliced and later as user/message, so raw request-id/string or carrier-seq counts can double-count one logical prompt"
+    },
+    "cold_projection_corrected": {
+      "wrongly_inherits_live_a_title": false,
+      "wrongly_inherits_live_a_workingDirectory": false,
+      "correct_b_title": true,
+      "expected_b_workingDirectory": "/tmp/fleet60-sync-session-multiclient-residual-runtime/work-b",
+      "canonical_expected_b_workingDirectory": "/private/tmp/fleet60-sync-session-multiclient-residual-runtime/work-b",
+      "actual_b_workingDirectory": "/private/tmp/fleet60-sync-session-multiclient-residual-runtime/work-b",
+      "canonical_working_directory_correct": true,
+      "raw_correct_b_workingDirectory": false
+    },
+    "lock": {
+      "acquired_at": "2026-11-29T15:50:18Z",
+      "released_at": "2026-11-29T15:50:46Z",
+      "owner_pid": 60936
+    },
+    "no_screenshot_reason": "headless desktop-host websocket/unary measurement; no GUI/browser window was driven",
+    "temp_state": "/tmp/fleet60-sync-session-multiclient-residual-runtime removed; runtime lock released; no lane process tree remained",
+    "environmental_attempts": "attempt1 timed out behind a stale shared payload materialize lock; attempt2 exposed a poisoned shared a924 completion marker pointing at deleted fleet58 temp paths. Final probe used a lane-local payload root with symlinks to the large cache plus a rewritten tiny completion marker; no product source or shared cache was edited."
+  },
+  "post_fleet58_change_review": {
+    "commit_range": "725e33f29b3c3e336fa9aade145c7de68d95701b..d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+    "changed_implicated_files": [
+      "rust/apps/dsh-gpui/src/main.rs",
+      "rust/apps/web/src/backend.rs",
+      "rust/apps/web/src/bin/dsh-web.rs",
+      "rust/apps/web/src/terminal.rs",
+      "rust/apps/web/src/webhost/unary_api.rs",
+      "rust/crates/api/session-controller/src/units/u002/composer.rs"
+    ],
+    "mechanical_result": "all session prompt/follow/rename/control/projection function bodies compared in function-body-comparison.json are byte-identical except composer.rs, whose only lane-adjacent change is one added scope_key field in JsPreStepInvocation; backend.rs changes are settings tests and main.rs changes are Browser storage/appearance/workspace test surface. No repair or new lane defect."
+  },
+  "pass_fail_matrix": [
+    {
+      "check": "two control clients receive baseline",
+      "result": "pass",
+      "evidence": "runtime-analysis.json positive_runtime_results.two_control_baselines"
+    },
+    {
+      "check": "two follow clients receive snapshot",
+      "result": "pass",
+      "evidence": "runtime-analysis.json positive_runtime_results.two_follow_snapshots"
+    },
+    {
+      "check": "rename reaches each follow exactly once at same seq",
+      "result": "pass",
+      "evidence": "runtime-analysis.json rename seq 3 on both clients"
+    },
+    {
+      "check": "control projection frames remain on correct session after rename/prompt",
+      "result": "pass",
+      "evidence": "runtime-analysis.json zero wrong-session frames"
+    },
+    {
+      "check": "concurrent duplicate prompt request-id admits one logical user message",
+      "result": "pass",
+      "evidence": "runtime-analysis.json exactly_one_logical_prompt after lifecycle correction"
+    },
+    {
+      "check": "malformed rename normalized to oracle title",
+      "result": "pass",
+      "evidence": "runtime-analysis.json malformed_rename_oracle_normalized"
+    },
+    {
+      "check": "cold projection does not inherit live title/cwd after Host restart",
+      "result": "pass",
+      "evidence": "runtime-analysis.json cold_projection_no_collision"
+    },
+    {
+      "check": "single object-guarded live publication / no manual echo / opening subscription ordering / lag failure (SMC-001)",
+      "result": "pass-static",
+      "evidence": "static-results.json verdicts.SMC-001"
+    },
+    {
+      "check": "shared live/cold projection token ownership (SMC-002)",
+      "result": "pass-static+runtime",
+      "evidence": "static-results.json verdicts.SMC-002; runtime cold_projection_no_collision"
+    },
+    {
+      "check": "native follow carrier supervision and restart stop-token ownership (SMC-003)",
+      "result": "fail-static",
+      "evidence": "defect SMC-003"
+    },
+    {
+      "check": "control reconnect projection-clear mutex ownership (SMC-004)",
+      "result": "fail-static",
+      "evidence": "defect SMC-004"
+    },
+    {
+      "check": "control generation repair ordering (SMC-005)",
+      "result": "pass-static",
+      "evidence": "static-results.json verdicts.SMC-005"
+    },
+    {
+      "check": "session/events page access (SMC-006)",
+      "result": "pass-static+runtime",
+      "evidence": "static-results.json verdicts.SMC-006; runtime events page read"
+    },
+    {
+      "check": "title/titleInput projection registration (SMC-007)",
+      "result": "pass-static",
+      "evidence": "static-results.json verdicts.SMC-007"
+    },
+    {
+      "check": "rename normalization / invalid-title shape",
+      "result": "pass-static+runtime",
+      "evidence": "runtime malformed rename oracle normalized"
+    },
+    {
+      "check": "rename owner supersession/liveness through session-title service",
+      "result": "fail-static",
+      "evidence": "defect SMC-008"
+    },
+    {
+      "check": "post-fleet58 incremental changes introduce no new lane defect",
+      "result": "pass-static",
+      "evidence": "function-body-comparison.json and implicated-files-fleet58-to-candidate.diff"
+    }
+  ],
+  "artifact_index": [
+    "analyze-runtime.stderr",
+    "analyze-runtime.stdout",
+    "analyze_runtime.py",
+    "binary-prelaunch-verification.txt",
+    "binary-verification.json",
+    "candidate-commit.txt",
+    "candidate-static-excerpts.txt",
+    "commands.txt",
+    "compare_function_bodies.py",
+    "desktop-host-1.stderr.log",
+    "desktop-host-2.stderr.log",
+    "desktop-host-attempt1-blocked.stderr.log",
+    "desktop-host-attempt2-1.stderr.log",
+    "desktop-host-attempt2-2.stderr.log",
+    "evidence.md",
+    "fleet58-to-candidate-commits.txt",
+    "fleet58-to-candidate-name-status.txt",
+    "function-body-comparison.json",
+    "function-body-comparison.stdout",
+    "implicated-files-fleet58-to-candidate.diff",
+    "oracle-excerpts.txt",
+    "oracle-file-hashes.json",
+    "result.json",
+    "run_runtime_locked.py",
+    "run_runtime_locked.sh",
+    "runtime-analysis-attempt3-valid-target-hash.json",
+    "runtime-analysis.json",
+    "runtime-attempts.txt",
+    "runtime-launch-invocation.txt",
+    "runtime-lock-observations.json",
+    "runtime-lock-status.txt",
+    "runtime-result-attempt1.json",
+    "runtime-result-attempt2-poisoned-cache.json",
+    "runtime-result-attempt3-valid-target-hash.json",
+    "runtime-result.json",
+    "runtime-validate.stderr",
+    "runtime-validate.stdout",
+    "runtime_validate.py",
+    "static-results.json",
+    "static-validate.stderr",
+    "static-validate.stdout",
+    "static_validate.py",
+    "structured-output.json",
+    "supplementary-exact-excerpts.txt"
+  ]
+}

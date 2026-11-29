@@ -1,0 +1,18 @@
+113:   private async run(sessionId: SessionId, signal: AbortSignal, order: number): Promise<void> {
+114:     this.publish(sessionId, { order, open: true, status: 'downloading', error: null })
+115:     try {
+116:       const query = new URLSearchParams({ sessionId, includeDescendants: 'true' })
+117:       const route = `${SESSION_LOG_EXPORT_ROUTE}?${query.toString()}`
+118:       const response = await this.fetcher(route, { method: 'HEAD', signal })
+119:       if (!response.ok) {
+120:         const detail = await response.text().catch(() => '')
+121:         throw new Error(`Export failed: HTTP ${response.status}${detail === '' ? '' : ` ${detail}`}`)
+122:       }
+123:       if (signal.aborted) return
+124:       this.save(route, sessionLogZipFilename(sessionId))
+125:       const open = this.store.getSnapshot().bySession[String(sessionId)]?.open ?? true
+126:       this.publish(sessionId, { order, open, status: 'success', error: null })
+127:     } catch (error: unknown) {
+128:       if (signal.aborted) return
+129:       const open = this.store.getSnapshot().bySession[String(sessionId)]?.open ?? true
+130:       this.publish(sessionId, { order, open, status: 'error', error: messageOf(error) })

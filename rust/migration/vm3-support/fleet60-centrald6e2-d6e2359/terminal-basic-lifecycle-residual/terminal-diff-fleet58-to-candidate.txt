@@ -1,0 +1,468 @@
+git diff --unified=80 725e33f29b3c3e336fa9aade145c7de68d95701b d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- rust/apps/web/src/terminal.rs rust/crates/api/terminal-controller/src/units/u004b/shells.rs
+diff --git a/rust/apps/web/src/terminal.rs b/rust/apps/web/src/terminal.rs
+index 4d7d06ee8..111bd5807 100644
+--- a/rust/apps/web/src/terminal.rs
++++ b/rust/apps/web/src/terminal.rs
+@@ -2,213 +2,245 @@
+ //!
+ //! The controller owns session accounting, validation, stream lifecycle, and
+ //! publication. This adapter owns only local shell/executable discovery and PTY
+ //! process primitives. `portable-pty` supplies the PTY allocation and child
+ //! launch; POSIX foreground/process-group operations stay cfg-gated.
+ 
+ use std::collections::HashMap;
+ use std::io::{Read, Write};
+ use std::path::{Path, PathBuf};
+ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+ use std::sync::{Arc, Mutex};
+ 
+ use async_trait::async_trait;
+ use dsh_api_terminal_controller::units::u004b::controller::{
+     TerminalHostRuntime, TerminalSpawnSpec,
+ };
+ use dsh_api_terminal_controller::units::u004b::shells::{
+     ShellResolutionError, TerminalShellRuntime,
+ };
+ use dsh_api_terminal_controller::units::u004b::signal::CancelToken;
+ use dsh_api_terminal_controller::units::u004b::terminal::BrowserTerminalProcess;
+ use dsh_api_terminal_controller::units::u004b::types::{
+     SandboxExecutionPolicy, SessionId, SubprocessOutcome, SubprocessPlatform,
+     SubprocessTerminalActivity, SubprocessTerminalActivityState, SubprocessTerminalEnvironment,
+     SubprocessTerminalForeground, SubprocessTerminalSignal,
+ };
+ use portable_pty::{CommandBuilder, MasterPty, PtySize, native_pty_system};
+ use tokio::sync::{mpsc, watch};
+ 
+ /// Shared synchronous handoff from the backend's projection-aware working
+ /// directory resolution to the terminal controller's synchronous runtime seam.
+ /// `BrowserBackend` owns writes and refreshes the entry from the committed
+ /// `workingDirectory` projection immediately before environment/spawn use;
+ /// the runtime only reads it. Entries replace one small string per served
+ /// Session, so retention is bounded by the Host's Session catalog and no event
+ /// payloads or terminal output are retained here.
+ pub type TerminalSessionCwdMap = Arc<Mutex<HashMap<String, String>>>;
+ 
+ /// Local execution environment used by the browser/desktop Host composition.
+ pub struct LocalTerminalRuntime {
+     fallback_cwd: String,
+     session_cwds: TerminalSessionCwdMap,
+ }
+ 
+ impl LocalTerminalRuntime {
+     pub fn new(fallback_cwd: impl Into<String>, session_cwds: TerminalSessionCwdMap) -> Arc<Self> {
+         Arc::new(Self {
+             fallback_cwd: fallback_cwd.into(),
+             session_cwds,
+         })
+     }
+ 
+     fn cancellation_error(cancellation: &CancelToken) -> Result<(), ShellResolutionError> {
+         cancellation
+             .throw_if_aborted()
+             .map_err(|error| ShellResolutionError::Cancelled(error.0))
+     }
+ }
+ 
+ #[async_trait]
+ impl TerminalShellRuntime for LocalTerminalRuntime {
+     async fn terminal_environment(
+         &self,
+         cancellation: &CancelToken,
+     ) -> Result<SubprocessTerminalEnvironment, ShellResolutionError> {
+         Self::cancellation_error(cancellation)?;
+         #[cfg(windows)]
+         {
+             let default_shell = std::env::var("ComSpec")
+                 .ok()
+                 .filter(|value| !value.is_empty());
+             return Ok(SubprocessTerminalEnvironment {
+                 platform: SubprocessPlatform::Windows,
+                 default_shell,
+             });
+         }
+         #[cfg(not(windows))]
+         {
+             let default_shell = std::env::var("SHELL")
+                 .ok()
+-                .filter(|value| !value.is_empty());
++                .filter(|value| !value.is_empty())
++                .or_else(account_login_shell);
+             return Ok(SubprocessTerminalEnvironment {
+                 platform: SubprocessPlatform::Posix,
+                 default_shell,
+             });
+         }
+     }
+ 
+     async fn resolve_executable(
+         &self,
+         executable: &str,
+         cancellation: &CancelToken,
+     ) -> Result<Option<String>, ShellResolutionError> {
+         Self::cancellation_error(cancellation)?;
+         if executable.is_empty() {
+             return Err(ShellResolutionError::Transport(
+                 "subprocess-local: executable must be non-empty".into(),
+             ));
+         }
+         let path = Path::new(executable);
+         let has_separator =
+             executable.contains('/') || (cfg!(windows) && executable.contains('\\'));
+         if path.is_absolute() {
+             return Ok(is_executable_file(path).then(|| executable.to_owned()));
+         }
+         if has_separator {
+             return Err(ShellResolutionError::Transport(format!(
+                 "subprocess-local: command {executable:?} is a relative path; use an absolute path or a bare PATH name"
+             )));
+         }
+         let path_env = std::env::var_os("PATH").unwrap_or_default();
+         for directory in std::env::split_paths(&path_env) {
+             Self::cancellation_error(cancellation)?;
+             let directory = if directory.as_os_str().is_empty() {
+                 std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."))
+             } else {
+                 directory
+             };
+             #[cfg(windows)]
+             let candidates = windows_executable_candidates(&directory, executable);
+             #[cfg(not(windows))]
+             let candidates = vec![directory.join(executable)];
+             for candidate in candidates {
+                 if is_executable_file(&candidate) {
+                     return Ok(Some(candidate.display().to_string()));
+                 }
+             }
+         }
+         Self::cancellation_error(cancellation)?;
+         Ok(None)
+     }
+ }
+ 
++#[cfg(unix)]
++fn account_login_shell() -> Option<String> {
++    let mut entry = std::mem::MaybeUninit::<libc::passwd>::uninit();
++    let mut result = std::ptr::null_mut();
++    let mut buffer = vec![0_u8; 16 * 1024];
++    // SAFETY: getpwuid_r writes into entry and buffer; any returned shell is
++    // copied before either is dropped.
++    unsafe {
++        let status = libc::getpwuid_r(
++            libc::getuid(),
++            entry.as_mut_ptr(),
++            buffer.as_mut_ptr().cast(),
++            buffer.len(),
++            &mut result,
++        );
++        if status != 0 || result.is_null() || (*result).pw_shell.is_null() {
++            return None;
++        }
++        std::ffi::CStr::from_ptr((*result).pw_shell)
++            .to_str()
++            .ok()
++            .filter(|path| !path.is_empty())
++            .map(str::to_owned)
++    }
++}
++
++#[cfg(not(any(unix, windows)))]
++fn account_login_shell() -> Option<String> {
++    None
++}
++
+ #[cfg(windows)]
+ fn windows_executable_candidates(directory: &Path, executable: &str) -> Vec<PathBuf> {
+     if Path::new(executable).extension().is_some() {
+         return vec![directory.join(executable)];
+     }
+     let extensions = std::env::var("PATHEXT").unwrap_or_else(|_| ".COM;.EXE;.BAT;.CMD".into());
+     extensions
+         .split(';')
+         .filter(|extension| !extension.is_empty())
+         .map(|extension| directory.join(format!("{executable}{extension}")))
+         .collect()
+ }
+ 
+ #[cfg(unix)]
+ fn is_executable_file(path: &Path) -> bool {
+     use std::os::unix::fs::PermissionsExt;
+     std::fs::metadata(path)
+         .is_ok_and(|metadata| metadata.is_file() && metadata.permissions().mode() & 0o111 != 0)
+ }
+ 
+ #[cfg(not(unix))]
+ fn is_executable_file(path: &Path) -> bool {
+     std::fs::metadata(path).is_ok_and(|metadata| metadata.is_file())
+ }
+ 
+ #[async_trait]
+ impl TerminalHostRuntime for LocalTerminalRuntime {
+     fn working_directory(&self, session: &SessionId) -> String {
+         self.session_cwds
+             .lock()
+             .expect("terminal session cwd map poisoned")
+             .get(session)
+             .cloned()
+             .unwrap_or_else(|| self.fallback_cwd.clone())
+     }
+ 
+     async fn ensure_working_directory(
+         &self,
+         session: &SessionId,
+         cancellation: &CancelToken,
+     ) -> Result<String, String> {
+         cancellation.throw_if_aborted().map_err(|error| error.0)?;
+         let cwd = self.working_directory(session);
+         let metadata = tokio::fs::metadata(&cwd).await.map_err(|error| {
+             format!("terminal working directory {cwd:?} is unavailable: {error}")
+         })?;
+         if !metadata.is_dir() {
+             return Err(format!(
+                 "terminal working directory {cwd:?} is not a directory"
+             ));
+         }
+         tokio::fs::canonicalize(&cwd)
+             .await
+             .map(|path| path.display().to_string())
+             .map_err(|error| {
+                 format!("terminal working directory {cwd:?} does not resolve: {error}")
+             })
+     }
+ 
+     async fn spawn_terminal(
+         &self,
+         spec: TerminalSpawnSpec,
+         cancellation: &CancelToken,
+     ) -> Result<Arc<dyn BrowserTerminalProcess>, String> {
+         cancellation.throw_if_aborted().map_err(|error| error.0)?;
+         PortablePtyProcess::spawn(spec)
+             .map(|process| Arc::new(process) as Arc<dyn BrowserTerminalProcess>)
+     }
+ 
+     async fn confine(
+         &self,
+         _argv: Vec<String>,
+         _policy: SandboxExecutionPolicy,
+         cancellation: &CancelToken,
+     ) -> Result<Option<Vec<String>>, String> {
+         cancellation.throw_if_aborted().map_err(|error| error.0)?;
+         Ok(None)
+     }
+ 
+     async fn remove_file(&self, path: &str, _grace_ms: u64) -> Result<(), String> {
+diff --git a/rust/crates/api/terminal-controller/src/units/u004b/shells.rs b/rust/crates/api/terminal-controller/src/units/u004b/shells.rs
+index 9832acbc5..a49e9cec9 100644
+--- a/rust/crates/api/terminal-controller/src/units/u004b/shells.rs
++++ b/rust/crates/api/terminal-controller/src/units/u004b/shells.rs
+@@ -1,165 +1,206 @@
+ //! Shell selection and executable verification against the target execution provider.
+ 
+ use super::signal::CancelToken;
+ use super::types::{SubprocessPlatform, SubprocessTerminalEnvironment, TerminalShell};
+-use std::collections::BTreeMap;
++use std::collections::HashSet;
+ use std::error::Error;
+ use std::fmt::{Display, Formatter};
+ 
+ /// Execution-provider shell lookup surface required by terminal-controller.
+ #[dsh_prelude::async_trait]
+ pub trait TerminalShellRuntime: Send + Sync {
+     async fn terminal_environment(
+         &self,
+         cancellation: &CancelToken,
+     ) -> Result<SubprocessTerminalEnvironment, ShellResolutionError>;
+ 
+     /// Resolve one executable path or PATH name. `None` means executable not found; other errors are transport failures.
+     async fn resolve_executable(
+         &self,
+         executable: &str,
+         cancellation: &CancelToken,
+     ) -> Result<Option<String>, ShellResolutionError>;
+ }
+ 
+ /// Shell resolution failure, preserving the executable-not-found branch used by discovery.
+ #[derive(Clone, Debug, PartialEq, Eq)]
+ pub enum ShellResolutionError {
+     Cancelled(String),
+     Transport(String),
+ }
+ 
+ impl Display for ShellResolutionError {
+     fn fmt(&self, formatter: &mut Formatter<'_>) -> std::fmt::Result {
+         match self {
+             Self::Cancelled(message) | Self::Transport(message) => formatter.write_str(message),
+         }
+     }
+ }
+ 
+ impl Error for ShellResolutionError {}
+ 
+ /// Resolve the configured shell or the execution environment's default shell.
+ pub async fn resolve_shell(
+     runtime: &dyn TerminalShellRuntime,
+     configured: Option<&TerminalShell>,
+     cancellation: &CancelToken,
+ ) -> Result<TerminalShell, ShellResolutionError> {
+     cancellation
+         .throw_if_aborted()
+         .map_err(|error| ShellResolutionError::Cancelled(error.0))?;
+     let shell = match configured {
+         Some(shell) => shell.clone(),
+         None => {
+             let environment = runtime.terminal_environment(cancellation).await?;
+             let fallback = match environment.platform {
+                 SubprocessPlatform::Windows => "cmd.exe",
+                 SubprocessPlatform::Posix => "/bin/sh",
+             };
+             shell_profile(environment.default_shell.as_deref().unwrap_or(fallback))
+         }
+     };
+     let resolved = runtime
+         .resolve_executable(&shell.path, cancellation)
+         .await?;
+     let Some(path) = resolved else {
+         return Err(ShellResolutionError::Transport(format!(
+             "Executable not found: {}",
+             shell.path
+         )));
+     };
+     Ok(TerminalShell { path, ..shell })
+ }
+ 
+ /// The TypeScript subprocess provider uses a distinct error class. Rust providers report `Ok(None)` for the same
+ /// fact; this helper preserves the discovery behavior in one place.
+ fn is_not_found(result: &Result<TerminalShell, ShellResolutionError>) -> bool {
+     matches!(result, Err(ShellResolutionError::Transport(message)) if message.starts_with("Executable not found:"))
+ }
+ 
+ /// Profile derived from an executable path: interactive POSIX shells, no-logo PowerShell, plain cmd.
+ pub fn shell_profile(path: &str) -> TerminalShell {
+     let kind = shell_kind(path);
+     let args = if kind == "cmd" {
+         Vec::new()
+     } else if kind == "pwsh" || kind == "powershell" {
+         vec!["-NoLogo".to_owned()]
+     } else {
+         vec!["-i".to_owned()]
+     };
+     TerminalShell {
+         path: path.to_owned(),
+         name: executable_name(path),
+         args,
+     }
+ }
+ 
+ /// Find a discovered shell by executable name, ignoring letter case and `.exe`.
+ pub fn find_shell(shells: &[TerminalShell], name: &str) -> Option<TerminalShell> {
+     let kind = shell_kind(name);
+     shells
+         .iter()
+         .find(|shell| shell_kind(&shell.path) == kind)
+         .cloned()
+ }
+ 
+ pub fn executable_name(path: &str) -> String {
+     let slash = path.rfind('/').map_or(0, |index| index + 1);
+     let backslash = path.rfind('\\').map_or(0, |index| index + 1);
+     path[slash.max(backslash)..].to_owned()
+ }
+ 
+ pub fn shell_kind(path: &str) -> String {
+     let mut name = executable_name(path).to_lowercase();
+     if name.ends_with(".exe") {
+         name.truncate(name.len() - 4);
+     }
+     name
+ }
+ 
+ /// List verified candidates after the configured or environment-default shell, one per executable name ignoring
+ /// case and `.exe`. PATH lookup can reach the default through another directory on merged-`/usr` systems.
+ pub async fn discover_shells(
+     runtime: &dyn TerminalShellRuntime,
+     configured: Option<&TerminalShell>,
+     candidates: &[String],
+     cancellation: &CancelToken,
+ ) -> Result<Vec<TerminalShell>, ShellResolutionError> {
+     let preferred = resolve_shell(runtime, configured, cancellation).await?;
+-    let mut shells = BTreeMap::new();
+-    shells.insert(shell_kind(&preferred.path), preferred);
++    let mut seen = HashSet::from([shell_kind(&preferred.path)]);
++    let mut shells = vec![preferred];
+     for candidate in candidates {
+         let result = resolve_shell(runtime, Some(&shell_profile(candidate)), cancellation).await;
+         if is_not_found(&result) {
+             continue;
+         }
+         let shell = result?;
+-        shells.entry(shell_kind(&shell.path)).or_insert(shell);
++        if seen.insert(shell_kind(&shell.path)) {
++            shells.push(shell);
++        }
+     }
+-    Ok(shells.into_values().collect())
++    Ok(shells)
+ }
+ 
+ #[cfg(test)]
+ mod tests {
+     use super::*;
+ 
++    struct PosixShells;
++
++    #[dsh_prelude::async_trait]
++    impl TerminalShellRuntime for PosixShells {
++        async fn terminal_environment(
++            &self,
++            _: &CancelToken,
++        ) -> Result<SubprocessTerminalEnvironment, ShellResolutionError> {
++            Ok(SubprocessTerminalEnvironment {
++                platform: SubprocessPlatform::Posix,
++                default_shell: Some("/bin/zsh".into()),
++            })
++        }
++
++        async fn resolve_executable(
++            &self,
++            path: &str,
++            _: &CancelToken,
++        ) -> Result<Option<String>, ShellResolutionError> {
++            Ok(Some(path.to_owned()))
++        }
++    }
++
++    #[dsh_prelude::tokio::test]
++    async fn discovery_keeps_the_default_first_and_candidate_order() {
++        let candidates = ["/bin/fish", "/usr/bin/zsh", "/bin/bash"].map(str::to_owned);
++        let token = CancelToken::new();
++        let shells = discover_shells(&PosixShells, None, &candidates, &token).await.unwrap();
++        assert_eq!(
++            shells.iter().map(|shell| shell.path.as_str()).collect::<Vec<_>>(),
++            ["/bin/zsh", "/bin/fish", "/bin/bash"]
++        );
++        let configured = shell_profile("/bin/bash");
++        let shells = discover_shells(&PosixShells, Some(&configured), &candidates, &token)
++            .await
++            .unwrap();
++        assert_eq!(shells.first(), Some(&configured));
++    }
++
+     #[test]
+     fn profiles_match_shell_family() {
+         assert_eq!(shell_profile("/bin/zsh").args, vec!["-i"]);
+         assert_eq!(
+             shell_profile("C:\\PowerShell\\pwsh.exe").args,
+             vec!["-NoLogo"]
+         );
+         assert!(shell_profile("cmd.exe").args.is_empty());
+     }
+ 
+     #[test]
+     fn shell_lookup_ignores_case_and_exe() {
+         let shells = vec![
+             shell_profile("/bin/zsh"),
+             shell_profile("C:\\Windows\\System32\\cmd.exe"),
+         ];
+         assert_eq!(find_shell(&shells, "ZSH.EXE").unwrap().path, "/bin/zsh");
+         assert_eq!(find_shell(&shells, "cMd").unwrap().name, "cmd.exe");
+     }
+ }

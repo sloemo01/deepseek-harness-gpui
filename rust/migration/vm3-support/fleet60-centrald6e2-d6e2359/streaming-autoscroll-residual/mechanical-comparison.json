@@ -1,0 +1,71 @@
+{
+  "generated_at": "2026-11-29T15:29:05.016783+00:00",
+  "candidate": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "fleet58": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "oracle": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "file_identity": [
+    {
+      "path": "rust/crates/client/ui-chat/src/units/u115a/transcript.rs",
+      "fleet58_sha256": "4a8efea66da79abf02c47dcd8d9198cee096fd05611190fe3a0b5ba6709de71e",
+      "candidate_sha256": "4a8efea66da79abf02c47dcd8d9198cee096fd05611190fe3a0b5ba6709de71e",
+      "relation": "identical"
+    },
+    {
+      "path": "rust/crates/client/ui-chat/src/units/u115a/assistant.rs",
+      "fleet58_sha256": "eb45b7c4032efc229ced50bb75783deaaaf45946ea6f519ad00a5a985257f1bf",
+      "candidate_sha256": "eb45b7c4032efc229ced50bb75783deaaaf45946ea6f519ad00a5a985257f1bf",
+      "relation": "identical"
+    },
+    {
+      "path": "rust/crates/client/ui-chat/src/units/u115a/markdown_view.rs",
+      "fleet58_sha256": "af2bc34aefc282063e949cdb4ab29d3263d347012dd8a7b76d0e96f01c8b5aa4",
+      "candidate_sha256": "af2bc34aefc282063e949cdb4ab29d3263d347012dd8a7b76d0e96f01c8b5aa4",
+      "relation": "identical"
+    },
+    {
+      "path": "rust/crates/client/ui-chat/src/units/u116b/reasoning.rs",
+      "fleet58_sha256": "59c9c9b0f6d330112d5b76ecf1a6899c6b23a93f20b0968f4301a3fd4ba22df0",
+      "candidate_sha256": "59c9c9b0f6d330112d5b76ecf1a6899c6b23a93f20b0968f4301a3fd4ba22df0",
+      "relation": "identical"
+    },
+    {
+      "path": "rust/crates/ui-prelude/src/components.rs",
+      "fleet58_sha256": "e6930718c256d1bd10e88800c81e992dd2d314991153e2fe45c2e1712260791d",
+      "candidate_sha256": "e6930718c256d1bd10e88800c81e992dd2d314991153e2fe45c2e1712260791d",
+      "relation": "identical"
+    },
+    {
+      "path": "rust/Cargo.lock",
+      "fleet58_sha256": "0eeb728c898e55ca1a198a69e8dfc3e7d1e5c2d67fcb80e7eda27e03a55f61b4",
+      "candidate_sha256": "0eeb728c898e55ca1a198a69e8dfc3e7d1e5c2d67fcb80e7eda27e03a55f61b4",
+      "relation": "identical"
+    }
+  ],
+  "main_scroll_snippet_identity": [
+    {
+      "id": "row_count_reset",
+      "in_fleet58": true,
+      "in_candidate": true,
+      "exact_same_snippet": true
+    },
+    {
+      "id": "scroll_handler_predicate",
+      "in_fleet58": true,
+      "in_candidate": true,
+      "exact_same_snippet": true
+    },
+    {
+      "id": "process_reasoning_key",
+      "in_fleet58": true,
+      "in_candidate": true,
+      "exact_same_snippet": true
+    },
+    {
+      "id": "back_bottom_click",
+      "in_fleet58": true,
+      "in_candidate": true,
+      "exact_same_snippet": true
+    }
+  ],
+  "diff_scope": "Among lane-surface files, only rust/apps/dsh-gpui/src/main.rs differs from fleet58; its post-fleet58 hunks concern Browser storage/workspace-key ownership plus unrelated Appearance tests. The exact row-count reset, scroll visibility predicate, reasoning key, and back-to-bottom click snippets are unchanged; transcript/ui-chat/ui-prelude/Cargo.lock files are byte-identical."
+}

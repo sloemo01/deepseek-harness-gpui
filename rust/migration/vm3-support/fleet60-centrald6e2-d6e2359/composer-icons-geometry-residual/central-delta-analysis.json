@@ -1,0 +1,163 @@
+{
+  "changed_file_count": 25,
+  "changed_rust_file_count": 19,
+  "conclusion": "No direct native composer implementation file changed. main.rs changed, but all focused composer visual host regions are byte-identical after line-shift normalization; remaining fleet58-to-d6e2 changes are time-context system-reminder text/docs/tests, Browser storage/workspace ownership, provider-settings/account/appearance rows, terminal/runtime/js-bridge changes, adjacent Web surfaces, or composer pre-step scope_key data plumbing. None contains native composer icon/button/spacing/alignment/model/mode-row layout repair code. Therefore fleet58 composer residuals remain mechanically residual unless runtime data projection altered visibility.",
+  "direct_composer_file_change_count": 0,
+  "direct_composer_files_changed": [],
+  "files": [
+    {
+      "composer_lane_impact": "docs-only",
+      "path": "README.md",
+      "reason": "repository documentation only",
+      "status": "M"
+    },
+    {
+      "composer_lane_impact": "time-context-system-reminder-not-composer-visual",
+      "path": "packages/context/time-context/README.i18n.yaml",
+      "reason": "changes model-visible time-context reminder text/tests/docs only; no composer icon, button, spacing, alignment, or mode-row layout code",
+      "status": "M"
+    },
+    {
+      "composer_lane_impact": "time-context-system-reminder-not-composer-visual",
+      "path": "packages/context/time-context/README.md",
+      "reason": "changes model-visible time-context reminder text/tests/docs only; no composer icon, button, spacing, alignment, or mode-row layout code",
+      "status": "M"
+    },
+    {
+      "composer_lane_impact": "time-context-system-reminder-not-composer-visual",
+      "path": "packages/context/time-context/README.zh.md",
+      "reason": "changes model-visible time-context reminder text/tests/docs only; no composer icon, button, spacing, alignment, or mode-row layout code",
+      "status": "M"
+    },
+    {
+      "composer_lane_impact": "time-context-system-reminder-not-composer-visual",
+      "path": "packages/context/time-context/src/index.ts",
+      "reason": "changes model-visible time-context reminder text/tests/docs only; no composer icon, button, spacing, alignment, or mode-row layout code",
+      "status": "M"
+    },
+    {
+      "composer_lane_impact": "time-context-system-reminder-not-composer-visual",
+      "path": "packages/context/time-context/tests/time-context.spec.ts",
+      "reason": "changes model-visible time-context reminder text/tests/docs only; no composer icon, button, spacing, alignment, or mode-row layout code",
+      "status": "M"
+    },
+    {
+      "composer_lane_impact": "native-shell-composer-host-changed-but-focused-visual-regions-identical",
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "reason": "browser storage/workspace ownership/test changes dominate the diff; exact composer render_slot closure, hero workspace/agent rows, and permission compact blocks are byte-identical after line-shift normalization",
+      "status": "M"
+    },
+    {
+      "composer_lane_impact": "not-composer-visual",
+      "path": "rust/apps/dsh/src/desktop_remote.rs",
+      "reason": "outside native composer icon/geometry/model/mode-row implementation; no direct repair path for tracked defects identified",
+      "status": "M"
+    },
+    {
+      "composer_lane_impact": "not-composer-visual",
+      "path": "rust/apps/dsh/src/runtime_boot.rs",
+      "reason": "outside native composer icon/geometry/model/mode-row implementation; no direct repair path for tracked defects identified",
+      "status": "M"
+    },
+    {
+      "composer_lane_impact": "adjacent-web-or-web-composer-not-native-gpui",
+      "path": "rust/apps/web/src/backend.rs",
+      "reason": "Web surface change, not native GPUI InputBar rendering",
+      "status": "M"
+    },
+    {
+      "composer_lane_impact": "adjacent-web-or-web-composer-not-native-gpui",
+      "path": "rust/apps/web/src/bin/dsh-web.rs",
+      "reason": "Web surface change, not native GPUI InputBar rendering",
+      "status": "M"
+    },
+    {
+      "composer_lane_impact": "adjacent-web-or-web-composer-not-native-gpui",
+      "path": "rust/apps/web/src/terminal.rs",
+      "reason": "Web surface change, not native GPUI InputBar rendering",
+      "status": "M"
+    },
+    {
+      "composer_lane_impact": "adjacent-web-or-web-composer-not-native-gpui",
+      "path": "rust/apps/web/src/webhost/unary_api.rs",
+      "reason": "Web surface change, not native GPUI InputBar rendering",
+      "status": "M"
+    },
+    {
+      "composer_lane_impact": "composer-data-projection-not-native-visual-geometry",
+      "path": "rust/crates/api/session-controller/src/units/u002/composer.rs",
+      "reason": "can alter data availability but has no native icon/button/geometry/layout implementation",
+      "status": "M"
+    },
+    {
+      "composer_lane_impact": "not-composer-visual",
+      "path": "rust/crates/api/terminal-controller/src/units/u004b/shells.rs",
+      "reason": "outside native composer icon/geometry/model/mode-row implementation; no direct repair path for tracked defects identified",
+      "status": "M"
+    },
+    {
+      "composer_lane_impact": "not-composer-visual",
+      "path": "rust/crates/boot/app-boot/src/units/u093a/agent_plane_bridge.rs",
+      "reason": "outside native composer icon/geometry/model/mode-row implementation; no direct repair path for tracked defects identified",
+      "status": "M"
+    },
+    {
+      "composer_lane_impact": "not-composer-visual",
+      "path": "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs",
+      "reason": "outside native composer icon/geometry/model/mode-row implementation; no direct repair path for tracked defects identified",
+      "status": "M"
+    },
+    {
+      "composer_lane_impact": "not-composer-visual",
+      "path": "rust/crates/client/ui-settings-models/src/units/u155c/section.rs",
+      "reason": "outside native composer icon/geometry/model/mode-row implementation; no direct repair path for tracked defects identified",
+      "status": "M"
+    },
+    {
+      "composer_lane_impact": "not-composer-visual",
+      "path": "rust/crates/client/ui-sidebar-browser/src/units/u169b/view.rs",
+      "reason": "outside native composer icon/geometry/model/mode-row implementation; no direct repair path for tracked defects identified",
+      "status": "M"
+    },
+    {
+      "composer_lane_impact": "not-composer-visual",
+      "path": "rust/crates/client/ui-sidebar-browser/src/units/u169b/webkit.rs",
+      "reason": "outside native composer icon/geometry/model/mode-row implementation; no direct repair path for tracked defects identified",
+      "status": "M"
+    },
+    {
+      "composer_lane_impact": "not-composer-visual",
+      "path": "rust/crates/client/ui-theme/src/units/u138b/rows.rs",
+      "reason": "outside native composer icon/geometry/model/mode-row implementation; no direct repair path for tracked defects identified",
+      "status": "M"
+    },
+    {
+      "composer_lane_impact": "adjacent-web-or-web-composer-not-native-gpui",
+      "path": "rust/crates/client/web/src/browser_app.rs",
+      "reason": "Web surface change, not native GPUI InputBar rendering",
+      "status": "M"
+    },
+    {
+      "composer_lane_impact": "adjacent-web-or-web-composer-not-native-gpui",
+      "path": "rust/crates/client/web/src/browser_shell.css",
+      "reason": "Web surface change, not native GPUI InputBar rendering",
+      "status": "M"
+    },
+    {
+      "composer_lane_impact": "not-composer-visual",
+      "path": "rust/crates/cordis/src/js_bridge/mod.rs",
+      "reason": "outside native composer icon/geometry/model/mode-row implementation; no direct repair path for tracked defects identified",
+      "status": "M"
+    },
+    {
+      "composer_lane_impact": "not-composer-visual",
+      "path": "rust/crates/cordis/src/js_bridge/node_worker.rs",
+      "reason": "outside native composer icon/geometry/model/mode-row implementation; no direct repair path for tracked defects identified",
+      "status": "M"
+    }
+  ],
+  "focused_main_regions_all_identical": true,
+  "new_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "non_rust_file_count": 6,
+  "old_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b"
+}

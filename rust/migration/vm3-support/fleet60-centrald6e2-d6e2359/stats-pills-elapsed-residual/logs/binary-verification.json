@@ -1,0 +1,15 @@
+{
+  "actual_mtime_iso_utc": "2026-11-29T15:10:09.536865Z",
+  "binary": "/tmp/dshcentralrel-target/release/dsh-gpui",
+  "binary_built_at": "2026-11-29T15:20:18.665153+00:00",
+  "candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "candidate_matches": true,
+  "manifest_mtime": "2026-11-29T15:20:18.576134+00:00",
+  "mtime_note": "Actual binary mtime is the reused exact compile artifact mtime; manifest built_at/mtime records when the exact candidate manifest/copy was produced. sha256 and size match the fleet60 manifest exactly.",
+  "mtime_ns": 1795965009536865466,
+  "sha256": "15935f9946dc94184203e6efcdab01abc7d6260f40663d89277515c441e4f892",
+  "sha256_matches": true,
+  "size_bytes": 60899936,
+  "size_matches": true,
+  "verified_at": "2026-11-29T15:24:58.579220Z"
+}

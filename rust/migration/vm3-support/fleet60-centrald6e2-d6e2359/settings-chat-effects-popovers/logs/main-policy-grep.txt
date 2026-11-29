@@ -1,0 +1,9 @@
+# exact-candidate policy wiring grep
+$ git grep -n -E "ChatPresentationPolicy|presentation_policy|presentation_policy_for" d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- rust/apps/dsh-gpui/src/main.rs
+
+$ git grep -n -E "render_row_with_interactions|markdown_document\(text, None" d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-chat/src/units/u115a/transcript.rs
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/apps/dsh-gpui/src/main.rs:111:    merge_turn_tail_rows, render_row_with_interactions, retain_rows_tail_within,
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/apps/dsh-gpui/src/main.rs:20444:                        render_row_with_interactions(
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1358:pub fn render_row_with_interactions(
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1380:    render_row_with_interactions(row, binding, None, None, None, None, cx)
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-chat/src/units/u115a/transcript.rs:2033:            .child(markdown_document(text, None, cx))

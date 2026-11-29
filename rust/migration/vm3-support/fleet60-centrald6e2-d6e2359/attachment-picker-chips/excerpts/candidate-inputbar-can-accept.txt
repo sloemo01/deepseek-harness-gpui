@@ -1,0 +1,37 @@
+rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:220-255 @ d6e23593aa48c69ef4e823a842eaddb61d2ad200
+   220	        disabled,
+   221	        locked,
+   222	        model_seat_locked,
+   223	        machine_busy,
+   224	        sending,
+   225	        workspace_trigger,
+   226	        editor_disabled,
+   227	        editable,
+   228	        steering_available,
+   229	        can_steer_queue,
+   230	        primary_stops,
+   231	        primary_retries,
+   232	        primary_disabled,
+   233	        interruptible,
+   234	        primary_submit_mode,
+   235	        plain_message_draft,
+   236	        primary_label_key,
+   237	        show_primary: !(if primary_stops {
+   238	            facts.cancel_denied
+   239	        } else {
+   240	            facts.prompt_denied
+   241	        }),
+   242	        can_accept_drop: !facts.upload_denied
+   243	            && facts.file_intake_available
+   244	            && (!facts.subagent || facts.continuable_subagent)
+   245	            && !locked
+   246	            && !machine_busy,
+   247	    }
+   248	}
+   249	
+   250	/// Placeholder priority: owner value, unavailable, steer queue, plan, default.
+   251	pub fn input_placeholder(
+   252	    language: &str,
+   253	    facts: &InputBarFacts,
+   254	    decision: &InputBarDecision,
+   255	) -> String {

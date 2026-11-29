@@ -1,0 +1,94 @@
+--- exact candidate rust/crates/client/ui-chat/src/units/u115a/transcript.rs lines 388-409
+  388	                                    }
+  389	                                }),
+  390	                            };
+  391	                            let body = outcome
+  392	                                .as_ref()
+  393	                                .and_then(|outcome| outcome.text.clone())
+  394	                                .filter(|text| text.contains('\n'));
+  395	                            out.push(Row::Command {
+  396	                                seq,
+  397	                                title: name
+  398	                                    .clone()
+  399	                                    .unwrap_or_else(|| t(lang, "command.title", &[])),
+  400	                                summary,
+  401	                                state: match outcome {
+  402	                                    None => "running".into(),
+  403	                                    Some(outcome) if outcome.success => "ok".into(),
+  404	                                    Some(_) => "error".into(),
+  405	                                },
+  406	                                body,
+  407	                            });
+  408	                        }
+  409	                    }
+--- exact candidate rust/crates/client/ui-chat/src/units/u115a/transcript.rs lines 1235-1288
+ 1235	fn render_command_status_row(
+ 1236	    title: &str,
+ 1237	    summary: &str,
+ 1238	    state: &str,
+ 1239	    body: Option<&str>,
+ 1240	    cx: &App,
+ 1241	) -> gpui::AnyElement {
+ 1242	    let c = cx.theme().palette;
+ 1243	    let color = match state {
+ 1244	        "error" => c.alias_state_error_primary,
+ 1245	        "ok" => c.alias_state_success_primary,
+ 1246	        _ => c.alias_label_tertiary,
+ 1247	    };
+ 1248	    let mut card = div().flex().flex_col().py(px(2.0)).child(
+ 1249	        div()
+ 1250	            .flex()
+ 1251	            .flex_row()
+ 1252	            .items_center()
+ 1253	            .h(px(24.0))
+ 1254	            .rounded(px(6.0))
+ 1255	            .text_size(px(13.0))
+ 1256	            .child(div().flex_none().child(title.to_owned()))
+ 1257	            .child(
+ 1258	                div()
+ 1259	                    .flex_none()
+ 1260	                    .size(px(2.0))
+ 1261	                    .mx(px(8.0))
+ 1262	                    .rounded(px(1.0))
+ 1263	                    .bg(c.alias_label_caption),
+ 1264	            )
+ 1265	            .child(
+ 1266	                div()
+ 1267	                    .flex_1()
+ 1268	                    .min_w_0()
+ 1269	                    .overflow_hidden()
+ 1270	                    .whitespace_nowrap()
+ 1271	                    .text_ellipsis()
+ 1272	                    .text_color(color)
+ 1273	                    .child(summary.to_owned()),
+ 1274	            ),
+ 1275	    );
+ 1276	    if let Some(body) = body {
+ 1277	        card = card.child(
+ 1278	            div()
+ 1279	                .mt(px(4.0))
+ 1280	                .pl(px(24.0))
+ 1281	                .text_size(px(12.0))
+ 1282	                .text_color(c.alias_label_secondary)
+ 1283	                .child(body.to_owned()),
+ 1284	        );
+ 1285	    }
+ 1286	    card.into_any_element()
+ 1287	}
+ 1288	
+--- exact candidate rust/crates/client/ui-chat/src/units/u115a/transcript.rs lines 1358-1372
+ 1358	pub fn render_row_with_interactions(
+ 1359	    row: &Row,
+ 1360	    compaction: Option<&CompactionRowBinding>,
+ 1361	    turn_tail: Option<&TurnTailInteraction>,
+ 1362	    system_prompt: Option<&SystemPromptInteraction>,
+ 1363	    process: Option<&ProcessRowInteraction>,
+ 1364	    question_reply: Option<&QuestionReplyInteraction>,
+ 1365	    cx: &App,
+ 1366	) -> gpui::AnyElement {
+ 1367	    if let Row::Compaction { .. } = row {
+ 1368	        return render_compaction_row(row, compaction, cx);
+ 1369	    }
+ 1370	    render_row_impl(row, turn_tail, system_prompt, process, question_reply, cx)
+ 1371	}
+ 1372	

@@ -1,0 +1,421 @@
+{
+  "files": {
+    "analyze_runtime_visual.py": {
+      "bytes": 3262,
+      "sha256": "96ea7af41a1a191161747dff2fa9b97c9c04180b476e75c07c29c9fc6cc9cf5a"
+    },
+    "commands.log": {
+      "bytes": 1483,
+      "sha256": "3636fb3d826c7ce9725363b79e28ebe68a957b2d43625436b537e3333da4760b"
+    },
+    "evidence.md": {
+      "bytes": 25328,
+      "sha256": "77ec7dfc9ba54ecab7ee5978630e53ce874a9c01a4837cddef4fb3ebd4c1a8da"
+    },
+    "finalize_results.py": {
+      "bytes": 8562,
+      "sha256": "0003e965bf9861d1ee048b1cd59c51dc2e5cfb97d4203431c8b852d30b57b8ef"
+    },
+    "generate_evolution.py": {
+      "bytes": 5711,
+      "sha256": "a5f5346ac45b19caad986d0b6d8897dddb20ab1683cda19c4ef201adfd1fb240"
+    },
+    "logs-runtime-validate.exit": {
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    "logs-runtime-validate.stderr.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "logs-runtime-validate.stdout.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "logs/analyze-runtime-visual.exit": {
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    "logs/analyze-runtime-visual.stderr.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "logs/analyze-runtime-visual.stdout.json": {
+      "bytes": 4960,
+      "sha256": "68dc73cb7a9a0d130b5cf6894c08c5d6ddddafa2fab9cff6f2996a730bc8a931"
+    },
+    "logs/binary-verification.json": {
+      "bytes": 1161,
+      "sha256": "2981127b465dacb6fe1a69b074ce68172a4335b8f4413feb3debb91031d5971e"
+    },
+    "logs/binary-verification.log": {
+      "bytes": 385,
+      "sha256": "87cb0947a03c5e73f1be5fe45e83027d4ae830769742903278332d9949cf46f9"
+    },
+    "logs/build-manifest-copy.json": {
+      "bytes": 963,
+      "sha256": "dfe91eb2e0c95d85c486f755323ed9a7861dae197aebd85637d3eec1e6912416"
+    },
+    "logs/candidate-key-line-excerpt.txt": {
+      "bytes": 26352,
+      "sha256": "50df0f03315beb1f973d90dea39f9eff59b52c9e14c1bc8c8ae902beb1a338a2"
+    },
+    "logs/commit-range.log": {
+      "bytes": 759,
+      "sha256": "24b05f435d476a073e75e5560865509020e198db950f9fee59919d64ec3f9d9e"
+    },
+    "logs/defect-pattern-evolution.json": {
+      "bytes": 6752,
+      "sha256": "e2ed946d8c458412271cfd5d53260db684a8ab728df8431171123aa4d878a709"
+    },
+    "logs/defects.json": {
+      "bytes": 14868,
+      "sha256": "19e176cb5d4556354b345efae9c9f79ad75a276ab667cfe9455c6da8693e7dea"
+    },
+    "logs/dsh-gpui.stderr.log": {
+      "bytes": 213,
+      "sha256": "3764dab21f3161f791841f4d5b8de5eae7b18d9c4259a7809f6710e09f18dd92"
+    },
+    "logs/dsh-gpui.stdout.log": {
+      "bytes": 83,
+      "sha256": "08d04db1aa6588827d86444f67b7027a0817f732f1024c262a40bf1c8ba6b6bd"
+    },
+    "logs/finalize-results.exit": {
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    "logs/finalize-results.stderr.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "logs/finalize-results.stdout.json": {
+      "bytes": 78,
+      "sha256": "08ef698e626386d791997661556aee53fc87065e747dc23f0928d5335b1f6ae7"
+    },
+    "logs/full-diff-names-fleet58-to-candidate.log": {
+      "bytes": 1141,
+      "sha256": "dc3695616e0220733df6104c073729a323152dc38ca4d2036ce77fc14b68567e"
+    },
+    "logs/generate-evolution.exit": {
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    "logs/generate-evolution.stderr.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "logs/generate-evolution.stdout.json": {
+      "bytes": 1366,
+      "sha256": "7a693dfdf33c9220d59e6429bac0b2c4f4e5769c3a0f87e2d108200ad10f1388"
+    },
+    "logs/hero-block-evolution.json": {
+      "bytes": 976,
+      "sha256": "90830f76a73a7aba747690d963f41b23aaa8d564d65dcd5ef98417501183ed7a"
+    },
+    "logs/icon-blob-evolution.json": {
+      "bytes": 3190,
+      "sha256": "8192b3d6313dc8a4c3354f05bc291e07c00fb0815b1ec6bec6ad371994ae7115"
+    },
+    "logs/icon-comparison.json": {
+      "bytes": 4425,
+      "sha256": "1f8033d2d15faf48316ca89eea90c05c033af33b1d2c259a58765cf13ab6dca5"
+    },
+    "logs/oracle-reference-provenance.json": {
+      "bytes": 1540,
+      "sha256": "ef3cebca477b7332d666b25bdc1c26778e0e3c493be9f493e58b0ae6c5c9beff"
+    },
+    "logs/pass-fail-matrix.json": {
+      "bytes": 4974,
+      "sha256": "0bb93e4b1d0aebac5d752766e66acb517896bf0d3329207f6f40bfb5f1e61876"
+    },
+    "logs/relevant-diffstat.log": {
+      "bytes": 132,
+      "sha256": "f5ad0ff7f3e42cc2408935a8e4b42784eb4b223735a8a6b250318a8fda6b4b7a"
+    },
+    "logs/relevant-source-blob-evolution.json": {
+      "bytes": 1911,
+      "sha256": "dfe992ee276f4b8219e3f30f5134cdb720911d485f32e62fb0888807d04239bf"
+    },
+    "logs/runtime-actions.jsonl": {
+      "bytes": 4740,
+      "sha256": "b80aa91e2f3ea5eadbb784b4995426adcc5a9d30680fc290fce45f0e4efb303e"
+    },
+    "logs/runtime-preflight.json": {
+      "bytes": 901,
+      "sha256": "4cbc2bbb3905301916f0e2bda3ecc337d4ac35bee3202c33f19e71f9986286db"
+    },
+    "logs/runtime-results.json": {
+      "bytes": 6435,
+      "sha256": "643df19c1c39cca31f564e764d320b40faa9a4bef98930df7308da9af4fdc12b"
+    },
+    "logs/runtime-visual-analysis.json": {
+      "bytes": 4960,
+      "sha256": "68dc73cb7a9a0d130b5cf6894c08c5d6ddddafa2fab9cff6f2996a730bc8a931"
+    },
+    "logs/screenshot-inventory.json": {
+      "bytes": 2867,
+      "sha256": "0a13441588627576cda647841cd60ec0878345a24a3b92297e668201d8dfa1f2"
+    },
+    "logs/static-mechanical-checks.json": {
+      "bytes": 10766,
+      "sha256": "84062f5c15efda2dd8cb1f3e8f8adf22a62af69249037a036b6613fde477397a"
+    },
+    "logs/static-validate.exit": {
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    "logs/static-validate.stdout.json": {
+      "bytes": 10766,
+      "sha256": "84062f5c15efda2dd8cb1f3e8f8adf22a62af69249037a036b6613fde477397a"
+    },
+    "logs/workspace-view-region-evolution.json": {
+      "bytes": 623,
+      "sha256": "96257a2b76996ca6d06869dbb8c28920cc046ba1a59fc6f52f5dbcbb885baebd"
+    },
+    "logs/write-evidence.exit": {
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    "logs/write-evidence.stderr.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "logs/write-evidence.stdout.log": {
+      "bytes": 28,
+      "sha256": "7e74faf838008a17594a3f35adcbfb13e913ccc3c1cbd3e8f9f78cd8e69627d2"
+    },
+    "macgui.py": {
+      "bytes": 2911,
+      "sha256": "e2d07a41775ae39f98cd1f003dabe3b2dbb437cce3da13bdb3ee5025ee8a6c33"
+    },
+    "result.json": {
+      "bytes": 4416,
+      "sha256": "de3913816d85b1506731cfb281884519fbf3c7be9e3e5c14a2d93b72eb7e47fc"
+    },
+    "runtime_validate.py": {
+      "bytes": 14999,
+      "sha256": "4018469091819318734c7199725ef917507aaf0c953816c65e5db01eaf5ce399"
+    },
+    "screenshots/01-full-initial-hero.png": {
+      "bytes": 1504257,
+      "sha256": "f05a40f735a788d844f2e768ad7076982442e52729ca1ca715ba0d413cc8e5eb"
+    },
+    "screenshots/01z-hero-center.png": {
+      "bytes": 35926,
+      "sha256": "3bfc057883d3e422309e60ed0147d82d9183833f673c068aeabc78cffcef9fce"
+    },
+    "screenshots/01z-sidebar-resting.png": {
+      "bytes": 75622,
+      "sha256": "e54423acc9d1c20f420a6f8ad3047cb234ecf3fb10bfaf13ac5dc07f015f23f9"
+    },
+    "screenshots/02-sidebar-hover-workspace-row.png": {
+      "bytes": 76903,
+      "sha256": "b8fad23ec610ceb20bd110a485dcadd609cc2c529013dec17f664402b56e9372"
+    },
+    "screenshots/03-full-hover-pinned-row.png": {
+      "bytes": 1504194,
+      "sha256": "c7c6053b9d2537e656ddfef5b9041c9182929ca1bb03ec9b3b3f4aec0a4c3fb1"
+    },
+    "screenshots/03-sidebar-hover-pinned-row.png": {
+      "bytes": 76960,
+      "sha256": "8afdf3e9c98e430621780f314b4a15a976cf4a314a46d410184d3df517ce03f7"
+    },
+    "screenshots/04-sidebar-selected-row.png": {
+      "bytes": 75239,
+      "sha256": "bb070567c5c6b57cb1f1f290a6d21097a60b93771fee9dacde7b0e148bad8cd1"
+    },
+    "screenshots/05-sidebar-resting-after-selection.png": {
+      "bytes": 75239,
+      "sha256": "bb070567c5c6b57cb1f1f290a6d21097a60b93771fee9dacde7b0e148bad8cd1"
+    },
+    "screenshots/06-sidebar-session-context-menu.png": {
+      "bytes": 86963,
+      "sha256": "3aad7ad861c5bc09fd97974e3d4a163eeb07cac89707c5d1ceae34e2bfda1de4"
+    },
+    "screenshots/07-sidebar-workspace-context-menu.png": {
+      "bytes": 88679,
+      "sha256": "fa397101223251fef16ec8b1693675fab3b12c05ae7ea0ad99082fe9c7234786"
+    },
+    "screenshots/oracle-hero-workspace-row-crop.png": {
+      "bytes": 10975,
+      "sha256": "c1eb0dc7f784f8a6b7ec7fb7a6f624339f21404c21780a6f8a501d2858838709"
+    },
+    "screenshots/oracle-reference-workspace-row.png": {
+      "bytes": 91304,
+      "sha256": "0e08ca6feeda2990586e10bbcbbd698565edd0ca0c3d39512c770b6bb28bb909"
+    },
+    "screenshots/zoom-01z-sidebar-resting.png": {
+      "bytes": 71731,
+      "sha256": "8c6adcfbb3310a279248bf8f592ce63dc27ea9bc6654616fc1613d6c78848299"
+    },
+    "screenshots/zoom-02-sidebar-hover-workspace-row.png": {
+      "bytes": 72638,
+      "sha256": "59fa9665d774c420f8d0d95699000feabe62b5b7359e723f55bf00f3d8c52b9a"
+    },
+    "screenshots/zoom-03-sidebar-hover-pinned-row.png": {
+      "bytes": 72570,
+      "sha256": "0cc941aa2185550590ef8e43746fed1962cf3f1d24ac938b764780e85b7e8bff"
+    },
+    "screenshots/zoom-05-sidebar-resting-after-selection.png": {
+      "bytes": 70487,
+      "sha256": "161c895eb5b3bd901f70341a55a8bb38d9780af6ed7db2bc70708da84143a9d8"
+    },
+    "screenshots/zoom-06-sidebar-session-context-menu.png": {
+      "bytes": 84282,
+      "sha256": "67509cf1331e6ba96085f11347f73a16f7e8359729bd7aae5ba9de9d11d2459b"
+    },
+    "screenshots/zoom-07-sidebar-workspace-context-menu.png": {
+      "bytes": 85772,
+      "sha256": "44a43e805814c239632e4e7455c6ae579bff51b1bbb4fe11bfb0064b50c9c7bf"
+    },
+    "seed-settings.json": {
+      "bytes": 1646,
+      "sha256": "bf34f16bb24843aa47a6b9bb802d694bb23385903e1cf0e379543364daa16bb9"
+    },
+    "sources/gpui-0.2.2-hidden-semantics.txt": {
+      "bytes": 395,
+      "sha256": "c5e486570022b91c059c4411cb3cdbd53680a41efce715623c0ea37ae03987b6"
+    },
+    "sources/gpui-0.2.2-radians-semantics.txt": {
+      "bytes": 144,
+      "sha256": "dff3ba937188d5c3d4dd27ce2c7cfd2615026839505e962c73a51f9b4969b26a"
+    },
+    "sources/oracle-agent-preset-seat-css.txt": {
+      "bytes": 2100,
+      "sha256": "8f9e0b92bf6795f41025b303a06753ec91e441714bb095755a523c06fec108c4"
+    },
+    "sources/oracle-context-menu-lifecycle.txt": {
+      "bytes": 2437,
+      "sha256": "a27bdaa732951ba04079a7b73ea44e1a6351a0b422429e7cdbd4a2a673f3e736"
+    },
+    "sources/oracle-flat-list-css.txt": {
+      "bytes": 330,
+      "sha256": "8620c791fda436e5e06ccaa42e5b4dc9feed241f0a00080be8dd950c973b1624"
+    },
+    "sources/oracle-hero-composition.txt": {
+      "bytes": 1499,
+      "sha256": "bac36d5945391bf13209db7ea510821fd5ddab2562726e39709dcfe9ba7caccf"
+    },
+    "sources/oracle-hero-row-css.txt": {
+      "bytes": 669,
+      "sha256": "7d8638c3e720b90c912ed77ac877e9314808b91db341d4bfc2a55d2e6ed770a2"
+    },
+    "sources/oracle-icon-button-css.txt": {
+      "bytes": 793,
+      "sha256": "36740d97ab961e70874090cea3176cf49ed8548e15f9ea143ec71f543c3267bf"
+    },
+    "sources/oracle-menu-escape.txt": {
+      "bytes": 1220,
+      "sha256": "0ad1483c67e2b2a329d71b9dbc0f679c526310c9ce3c378d277cf66356358452"
+    },
+    "sources/oracle-project-row-active.txt": {
+      "bytes": 2863,
+      "sha256": "4238f91b0094cb7f5306ab59dd864069e8a804ec0faa3ca18fa5ac2cc2dfb3be"
+    },
+    "sources/oracle-project-row-icon-css.txt": {
+      "bytes": 1271,
+      "sha256": "5223a8da2dd22a2e01934dce04c4968019abb4dc921c9b72f80fe3d51aeea279"
+    },
+    "sources/oracle-relative-time.txt": {
+      "bytes": 1735,
+      "sha256": "8e5c793f4ac37b3cf69b1ac4608f489a5f53d0073f6a2a5ff591a68d08c8ebbb"
+    },
+    "sources/oracle-rows-actions-css.txt": {
+      "bytes": 2293,
+      "sha256": "1c31e33bf9e521e94803bb47cca666e6a78d2aa8fdedad1ed185b0d2c5e979af"
+    },
+    "sources/oracle-rows-geometry-css.txt": {
+      "bytes": 776,
+      "sha256": "cb8459fb1ed0b0b1933b94e75ab57b2f73a37508bdf0f1550adb71d7117fe4bf"
+    },
+    "sources/oracle-session-row-composition.txt": {
+      "bytes": 1881,
+      "sha256": "1040659f95ea16a090696449b92a35c7aa90e3664184b87accea8c80969218cd"
+    },
+    "sources/oracle-sidebar-root-vars.txt": {
+      "bytes": 953,
+      "sha256": "bfad9d2b84dc2f07da78920b24ee7f403c1666952bad568c77f7843fdc0e9f4c"
+    },
+    "sources/oracle-statedot-css.txt": {
+      "bytes": 2320,
+      "sha256": "ff4789eb04f896b3b9a5123bc7983400b953d96895d7701ed6ffdafade028eeb"
+    },
+    "sources/oracle-statedot.txt": {
+      "bytes": 1794,
+      "sha256": "850122230ec734b21a2dfcd9061af970a1655b03f18153a8f5169e7bc2fea7b1"
+    },
+    "sources/oracle-workspace-chip.txt": {
+      "bytes": 1192,
+      "sha256": "0bf0db0f6605454c5cfa9d67245d94c20b08c752012ecce24b26affb4f260f7c"
+    },
+    "sources/rust-agent-preset-seat-style.txt": {
+      "bytes": 752,
+      "sha256": "753337d59d54b4cbf5282a6b68326fba02c92be2896d559f97c0d75fc201e6ef"
+    },
+    "sources/rust-agent-preset-seat-view.txt": {
+      "bytes": 3263,
+      "sha256": "1f19e4706df98639b68146c9df7967e1be521cf65f3d66dfc0bf5b96e5223833"
+    },
+    "sources/rust-core-metrics.txt": {
+      "bytes": 1325,
+      "sha256": "47508c95c2d9e9b99d9b8625d4d89524a538e089a9716de439ba3adba72a8505"
+    },
+    "sources/rust-flat-list.txt": {
+      "bytes": 1235,
+      "sha256": "fec1c8e314aa02451aa977e0b291c7cd4a98f2870821d6a1a2b3773d23bc536c"
+    },
+    "sources/rust-gpui-version.txt": {
+      "bytes": 227,
+      "sha256": "6985eb8e991e0a1d990ed097ff08679538ea1f7fbe6a91c0fd20421ed378d0ab"
+    },
+    "sources/rust-hero-row-helper.txt": {
+      "bytes": 1414,
+      "sha256": "6773e5d21d6ebf317f06134d1267276a4ed22bd4a983972357135ea6526ec1ee"
+    },
+    "sources/rust-hero-style-constants.txt": {
+      "bytes": 631,
+      "sha256": "ceba997684ff8d4ecdfaf302b42228ac31f0fdd3f4e622c7f08e93df0ed0504b"
+    },
+    "sources/rust-main-escape-close-drawer.txt": {
+      "bytes": 1811,
+      "sha256": "7aaef7557dba07bd16bbfcf01e52f123d36ea161a76012fed7a2e89c4523d9bb"
+    },
+    "sources/rust-main-hero-placement.txt": {
+      "bytes": 3131,
+      "sha256": "37f7d179897d6e4b2cd18e099073655e1393530c23492b5ec49300e2aeadfa08"
+    },
+    "sources/rust-root-menu-dismissal.txt": {
+      "bytes": 1810,
+      "sha256": "b9202ac62df04e19f120ed9c4935c26ec571615dacce768893fec98c8b16bb7b"
+    },
+    "sources/rust-session-row.txt": {
+      "bytes": 14984,
+      "sha256": "e55eba44285d3ffa5a3fd36d9912e2b1db53c08ae797568a3f30788668ac5bf6"
+    },
+    "sources/rust-time-and-activity.txt": {
+      "bytes": 5580,
+      "sha256": "2d7de09447d626b9ede046cc725ca3abd14230d9ba0b64d45e9e493a44fc6f7c"
+    },
+    "sources/rust-view-ring-inset.txt": {
+      "bytes": 402,
+      "sha256": "e2785d6122ecdb9308816bd4d66908bcb14692620d23a42ccf4188c8f98a63a1"
+    },
+    "sources/rust-workspace-row-actions.txt": {
+      "bytes": 11214,
+      "sha256": "70112beff444046000c1b1c44d178f7dff64dc3c13612d3038360870d7c0c64f"
+    },
+    "static-validate.stderr.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "static_validate.py": {
+      "bytes": 16498,
+      "sha256": "d1ae653c3c539f0ef50bf48d61949f9516659232242e09d36dcf9d5430fc47c3"
+    },
+    "write_evidence.py": {
+      "bytes": 11762,
+      "sha256": "bf080be0d6cc38c8d6118f0f11c615880c4d0b1a26dc05c494cb592da7d344de"
+    }
+  },
+  "generated_at": "2026-11-29T15:31:49.167882Z"
+}

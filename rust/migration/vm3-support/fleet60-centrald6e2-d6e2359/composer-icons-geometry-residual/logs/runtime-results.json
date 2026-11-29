@@ -1,0 +1,20 @@
+{
+  "app_process_launched_by_this_lane": false,
+  "distinct_lock_owners_observed": [
+    "lane=workspace-relaunch-autoselect-rpc; pid=15694; acquired=2026-11-29T15:22:36.397058Z",
+    "lane=stop-click-cancel-residual; pid=19351; acquired_at=2026-11-29T15:23:32.745778Z",
+    "unreadable",
+    "lane=bash-foreground-env-cwd; pid=23261; acquired_at=2026-11-29T15:24:08.118430Z",
+    "lane=hero-session-list-visual pid=25939 token=1795965867224141000; acquired=2026-11-29T15:24:27.388610Z",
+    "lane=double-escape-cancel-residual; pid=23434; acquired_at=2026-11-29T15:24:52.207899Z",
+    "lane=runtime-smoke-version-preview; pid=27539; acquired_at=2026-11-29T15:25:39Z",
+    "lane=right-sidebar-panels-residual; pid=26304; acquired_at=2026-11-29T15:26:26Z"
+  ],
+  "lock_acquired_by_this_lane": false,
+  "lock_observation_count": 44,
+  "probe_started_utc": "see logs/runtime-actions.jsonl",
+  "reason": "/tmp/dsh60-runtime-lock remained occupied by other fleet60 lanes; this lane did not steal or bypass it. Exact-candidate serialized runtime evidence from hero-session-list-visual supplied direct visual corroboration, so the waiting probe was terminated before any dsh/dsh-gpui launch.",
+  "status": "not-launched-by-this-lane",
+  "temp_state_created_by_this_lane": false,
+  "terminated_at_utc": "2026-11-29T15:26:43.557117Z"
+}

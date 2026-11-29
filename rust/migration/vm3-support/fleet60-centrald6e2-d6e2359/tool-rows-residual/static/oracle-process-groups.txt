@@ -1,0 +1,93 @@
+   120	  rebuild(input: ProcessInput, added: ReadonlySet<NodeKey>): { upserts: GroupSnapshot<ProcessGroupData>[]; removes: GroupKey[] } {
+   121	    const roots = new Map<NodeKey, readonly RenderEntry[]>()
+   122	    const groups = new Map<GroupKey, ProcessGroup>()
+   123	    const membership = new Map<NodeKey, GroupKey>()
+   124	    let pending: NodeReference[] = []
+   125	    const upserts: GroupSnapshot<ProcessGroupData>[] = []
+   126	    const emit = (key: NodeKey, entry: RenderEntry): void => {
+   127	      roots.set(key, [...roots.get(key) ?? [], entry])
+   128	    }
+   129	    const flush = (closed: boolean): void => {
+   130	      const first = pending[0]
+   131	      if (first === undefined) return
+   132	      const retained = this.extendedGroup(pending, added)
+   133	      const key = retained?.key ?? brandString<GroupKey>(JSON.stringify(['process', first.key, first.groupPart ?? null]))
+   134	      const previous = this.groups.get(key)
+   135	      const before = previous?.snapshot
+   136	      const group = previous !== undefined && sameMembers(previous.members, pending)
+   137	        ? previous : new ProcessGroup(key, this.turn, pending)
+   138	      group.refresh(input, closed || input.timeline.turns.get(this.turn)?.status === 'closed')
+   139	      groups.set(group.key, group)
+   140	      emit(first.key, { kind: 'group', key: group.key })
+   141	      for (const member of pending) membership.set(member.key, group.key)
+   142	      if (group.snapshot !== before) upserts.push(group.snapshot)
+   143	      pending = []
+   144	    }
+   145	    let previous: NodeKey | undefined
+   146	    let followed = false
+   147	    for (const key of input.readTurn(this.turn)) {
+   148	      const position = readPosition(input, key)
+   149	      if (previous !== undefined && position.previous !== previous) flush(true)
+   150	      previous = key
+   151	      followed = position.next !== undefined
+   152	      const node = readNode(input, key)
+   153	      if (isAtOrOutside(node, 'process')) {
+   154	        flush(true)
+   155	        emit(key, { kind: 'node', key })
+   156	      } else if (node.kind === 'assistant-step') {
+   157	        // One Node, two rows: reasoning joins the step run, a reply stands outside it.
+   158	        if (reasoning(node)) pending.push({ kind: 'node', key, groupPart: 'reasoning' })
+   159	        if (reply(node)) {
+   160	          flush(true)
+   161	          emit(key, { kind: 'node', key, groupPart: 'response' })
+   162	        }
+   163	      } else pending.push({ kind: 'node', key })
+   164	    }
+   165	    flush(followed)
+   166	    const removes = [...this.groups.keys()].filter(key => !groups.has(key))
+   167	    this.groups = groups
+   168	    this.membership = membership
+   169	    this.roots = roots
+   170	    return { upserts, removes }
+
+   130	/**
+   131	 * Rank categories by distinct call count, breaking ties by first appearance.
+   132	 * A group whose members are all Context reports one `context` category counting those members; Context beside other members adds no count.
+   133	 * @param nodes - process members, including recursive tools.
+   134	 * @returns all ranked categories and the latest running tool category and bounded task detail.
+   135	 */
+   136	export function processActivity(nodes: readonly ChatNode[]): ProcessActivitySummary {
+   137	  const counts = new Map<ProcessActivity, number>()
+   138	  const seen = new Set<string>()
+   139	  let running: RunningProcessActivity | undefined
+   140	  let runningDetail = ''
+   141	  let runningTime = -Infinity
+   142	  let preparing: boolean | undefined
+   143	  const visit = (tool: ToolCallBlock): void => {
+   144	    if (seen.has(tool.callId)) return
+   145	    seen.add(tool.callId)
+   146	    const call = isRunningTool(tool) ? tool : tool.call
+   147	    if (call !== null) {
+   148	      const kind = activity(call.name)
+   149	      if (isRunningTool(tool) && tool.time >= runningTime) {
+   150	        running = kind
+   151	        preparing = tool.phase === 'preparing'
+   152	        runningDetail = liveToolDetail(tool.name, tool.args)
+   153	        runningTime = tool.time
+   154	      }
+   155	      counts.set(kind, (counts.get(kind) ?? 0) + 1)
+   156	    }
+   157	    for (const child of tool.subCalls) visit(child)
+   158	  }
+   159	  for (const node of nodes) {
+   160	    if (node.kind === 'tool-call') visit(node.data.root)
+   161	  }
+   162	  if (running === undefined) runningDetail = liveReasoningDetail(nodes)
+   163	  if (nodes.length > 0 && nodes.every(node => node.kind === 'context')) counts.set('context', nodes.length)
+   164	  return {
+   165	    counts: [...counts].map(([kind, count]) => ({ kind, count })).sort((a, b) => b.count - a.count),
+   166	    running,
+   167	    runningDetail,
+   168	    ...preparing ? { preparing: true } : {},
+   169	  }
+   170	}

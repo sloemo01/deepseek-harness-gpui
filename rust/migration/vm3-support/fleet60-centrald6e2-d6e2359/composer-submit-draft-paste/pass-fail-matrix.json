@@ -1,0 +1,92 @@
+[
+  {
+    "defect": "D1",
+    "evidence": "input_bar.rs editable derivation is wired only to can_submit; composer_view.rs mutation methods have no editable gate",
+    "row": "in-flight draft immutable/read-only",
+    "status": "fail"
+  },
+  {
+    "defect": "D1",
+    "evidence": "composer_view.rs:203-206 paste lacks machineBusy/locked refusal",
+    "row": "in-flight paste refused",
+    "status": "fail"
+  },
+  {
+    "defect": "D2",
+    "evidence": "exact-current-draft equality at main.rs:13589",
+    "row": "accepted ordinary submission clears committed draft",
+    "status": "fail"
+  },
+  {
+    "defect": "D4",
+    "evidence": "main.rs:12215 clear precedes main.rs:12221 await",
+    "row": "accepted command clears only after success",
+    "status": "fail"
+  },
+  {
+    "defect": null,
+    "evidence": "clear is gated by admitted; this narrow row does not excuse D1/D2",
+    "row": "failed/refused ordinary submission preserves draft",
+    "status": "pass-static-narrow"
+  },
+  {
+    "defect": "D4",
+    "evidence": "draft and claim discarded before settlement",
+    "row": "failed command preserves draft/claim",
+    "status": "fail"
+  },
+  {
+    "defect": "D4",
+    "evidence": "execute_command_line never updates input phase",
+    "row": "command uses frozen submitting phase",
+    "status": "fail"
+  },
+  {
+    "defect": null,
+    "evidence": "begin_text_submission/session.begin_submission path remains present at main.rs:1684-1742",
+    "row": "local echo before Host prompt",
+    "status": "pass-static"
+  },
+  {
+    "defect": null,
+    "evidence": "composer_submitting/InputPhase::Sending blocks repeated submit, but editing is not locked",
+    "row": "one ordinary in-flight Enter lock",
+    "status": "pass-static-narrow"
+  },
+  {
+    "defect": null,
+    "evidence": "set_draft(Draft::new(\"\")) replaces document object/history; contingent on exact equality",
+    "row": "successful exact-match clear cuts undo",
+    "status": "pass-static-narrow"
+  },
+  {
+    "defect": null,
+    "evidence": "draft_state.rs:173-178 inserts over selection and normalizes CRLF/CR",
+    "row": "paste inserts over selection and normalizes line endings",
+    "status": "pass-static"
+  },
+  {
+    "defect": null,
+    "evidence": "single Draft.insert replacement records one snapshot at draft_state.rs:267-293",
+    "row": "paste is one undo boundary",
+    "status": "pass-static"
+  },
+  {
+    "defect": "D5",
+    "evidence": "only item.text() is consumed; no PasteFiles/PasteImages event",
+    "row": "mixed image/file+text paste preserves both",
+    "status": "fail"
+  },
+  {
+    "defect": "D3",
+    "evidence": "no integrated sanitizer for U+FFFC/U+E100..U+E11D",
+    "row": "paste strips reference placeholders",
+    "status": "fail"
+  },
+  {
+    "defect": "D6",
+    "evidence": "single resident composer, draft_rev 0, no store integration",
+    "row": "per-session drafts survive switch/reload",
+    "status": "fail"
+  }
+]

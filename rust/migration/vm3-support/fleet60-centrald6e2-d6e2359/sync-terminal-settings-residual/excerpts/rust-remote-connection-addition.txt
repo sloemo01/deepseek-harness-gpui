@@ -1,0 +1,116 @@
+# exact candidate d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/apps/dsh/src/desktop_remote.rs
+
+# lines 188-246
+   188	            endpoint,
+   189	            Arc::new(PluginManagerEndpoint {
+   190	                method,
+   191	                namespace: namespace.clone(),
+   192	            }),
+   193	        )?;
+   194	    }
+   195	    Ok(())
+   196	}
+   197	
+   198	enum RemoteConnectionMethod {
+   199	    Status,
+   200	    PairingRequests,
+   201	}
+   202	
+   203	struct RemoteConnectionEndpoint {
+   204	    service: Arc<RemoteConnectionService>,
+   205	    method: RemoteConnectionMethod,
+   206	}
+   207	
+   208	#[async_trait]
+   209	impl RemoteEndpoint for RemoteConnectionEndpoint {
+   210	    async fn call(&self, _invocation: Invocation, payload: Option<Value>) -> RemoteResult {
+   211	        match self.method {
+   212	            RemoteConnectionMethod::Status => {
+   213	                let id = match payload.as_ref().and_then(|payload| payload.pointer("/args/id")) {
+   214	                    None | Some(Value::Null) => None,
+   215	                    Some(Value::String(id)) => Some(id.as_str()),
+   216	                    Some(_) => return Err(RemoteFailure {
+   217	                        code: "gateway/invalid-arguments".into(),
+   218	                        message: "remoteConnection/status expects id to be a string or null".into(),
+   219	                        details: Default::default(),
+   220	                    }),
+   221	                };
+   222	                self.service.status(id).map(Some).map_err(|error| RemoteFailure {
+   223	                    code: "remote-connection/deployment".into(),
+   224	                    message: error.to_string(),
+   225	                    details: Default::default(),
+   226	                })
+   227	            }
+   228	            RemoteConnectionMethod::PairingRequests => Ok(Some(self.service.pairing_requests())),
+   229	        }
+   230	    }
+   231	}
+   232	
+   233	pub(crate) fn install_remote_connection(
+   234	    router: &mut RpcRouter,
+   235	    service: Arc<RemoteConnectionService>,
+   236	) -> anyhow::Result<()> {
+   237	    for (endpoint, method) in [
+   238	        ("remoteConnection/status", RemoteConnectionMethod::Status),
+   239	        ("remoteConnection/pairingRequests", RemoteConnectionMethod::PairingRequests),
+   240	    ] {
+   241	        register(router, endpoint, Arc::new(RemoteConnectionEndpoint {
+   242	            service: service.clone(),
+   243	            method,
+   244	        }))?;
+   245	    }
+   246	    Ok(())
+
+# lines 839-890
+   839	                presets,
+   840	                agents: profile.agents.clone(),
+   841	            })
+   842	        })
+   843	        .transpose()?;
+   844	    let backend = dsh_app_web::backend::BrowserBackend::open_with_options(
+   845	        state_root,
+   846	        dsh_app_web::backend::BrowserBackendOptions {
+   847	            compose_plugin_manager: false,
+   848	            profile_tooling,
+   849	            profile_llm: llm_runtime,
+   850	            profile_default_model: default_model,
+   851	            command_runtime: profile.as_ref().map(|profile| profile.commands.clone()),
+   852	            profile_settings: profile
+   853	                .as_ref()
+   854	                .and_then(|profile| profile.provider_settings.clone())
+   855	                .map(|forms| {
+   856	                    (
+   857	                        crate::settings_profile::PROVIDER_NAMESPACES,
+   858	                        Arc::new(forms)
+   859	                            as Arc<
+   860	                                dyn dsh_api_settings_controller::units::u006b::SettingsFormsPort,
+   861	                            >,
+   862	                    )
+   863	                }),
+   864	            ..dsh_app_web::backend::BrowserBackendOptions::default()
+   865	        },
+   866	    )
+   867	    .await
+   868	    .map_err(|error| anyhow::anyhow!("desktop host backend failed to open: {error}"))?;
+   869	    if let Some(manager) = plugin_manager {
+   870	        backend.install_plugin_manager(manager);
+   871	    }
+   872	    let events = profile
+   873	        .as_ref()
+   874	        .and_then(|profile| profile.event_broker.clone())
+   875	        .unwrap_or_default();
+   876	    backend.install_settings_event_broker(events.clone());
+   877	    let dispatcher = dsh_app_web::backend::compose_dispatcher_with_backend(backend.clone());
+   878	    let dispatcher_unary_endpoints = dispatcher.unary_endpoints();
+   879	    let gateway = Arc::new(TypertGatewayRuntime::new(dispatcher, events));
+   880	
+   881	    if let Some(registry) = agent_presets {
+   882	        register(
+   883	            router,
+   884	            "agentPresets/list",
+   885	            Arc::new(AgentPresetListEndpoint {
+   886	                registry: registry.clone(),
+   887	            }),
+   888	        )?;
+   889	        register(
+   890	            router,

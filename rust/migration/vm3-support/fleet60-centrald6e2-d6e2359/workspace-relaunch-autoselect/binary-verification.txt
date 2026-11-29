@@ -1,0 +1,38 @@
+manifest:
+{
+  "candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "central_branch": "gpui-rust-rewrite",
+  "built_at": "2026-11-29T15:20:18.665153+00:00",
+  "source_worktree": "/Users/devin/dsh-central-baea",
+  "target_dir": "/tmp/dshcentralrel-target",
+  "build_log": "/Users/devin/dsh-centrald6e2-release.log",
+  "build_exit": 0,
+  "post_candidate_central_at_copy": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "note": "d6e23593a is a docs-only commit after 4a8572812; cargo finished in 2.39s because code artifacts were unchanged from the immediately preceding exact build.",
+  "files": {
+    "dsh": {
+      "sha256": "39d7ac0d09629d5f2720aa41f64630f1223db53579f93c904d6fe260a940b35a",
+      "size": 62089168,
+      "mtime": "2026-11-29T15:20:18.515532+00:00"
+    },
+    "dsh-gpui": {
+      "sha256": "15935f9946dc94184203e6efcdab01abc7d6260f40663d89277515c441e4f892",
+      "size": 60899936,
+      "mtime": "2026-11-29T15:20:18.576134+00:00"
+    }
+  }
+}
+
+actual:
+39d7ac0d09629d5f2720aa41f64630f1223db53579f93c904d6fe260a940b35a  /tmp/dshcentralrel-target/release/dsh
+15935f9946dc94184203e6efcdab01abc7d6260f40663d89277515c441e4f892  /tmp/dshcentralrel-target/release/dsh-gpui
+mtime=2026-11-29T07:09:53-0800 size=62089168 path=/tmp/dshcentralrel-target/release/dsh
+mtime=2026-11-29T07:10:09-0800 size=60899936 path=/tmp/dshcentralrel-target/release/dsh-gpui
+verification_utc=2026-11-29T15:21:53Z
+
+canonical runtime copies (byte-identical cross-check after run):
+39d7ac0d09629d5f2720aa41f64630f1223db53579f93c904d6fe260a940b35a  /Users/devin/dsh-fleet60-runtime/dsh
+15935f9946dc94184203e6efcdab01abc7d6260f40663d89277515c441e4f892  /Users/devin/dsh-fleet60-runtime/dsh-gpui
+mtime=2026-11-29T07:20:18-0800 size=62089168 path=/Users/devin/dsh-fleet60-runtime/dsh
+mtime=2026-11-29T07:20:18-0800 size=60899936 path=/Users/devin/dsh-fleet60-runtime/dsh-gpui
+note: launched target-release paths under manifest target_dir=/tmp/dshcentralrel-target; sha256 exactly matches both manifest and canonical runtime copies.

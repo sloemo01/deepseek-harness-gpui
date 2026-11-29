@@ -1,0 +1,146 @@
+{
+ "generated_at": "2026-11-29T15:30:38.772070Z",
+ "candidate": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+ "production_theme_rows_unit": "u138b",
+ "production_import_line": [
+  299
+ ],
+ "dead_u138a_not_production": {
+  "u138a_family_row_lines": [
+   256
+  ],
+  "main_imports_u138a_rows": false
+ },
+ "u138b_family_inputs": {
+  "FamilyFieldInput_use_lines": [
+   20,
+   208,
+   228,
+   291
+  ],
+  "input_entities_lines": [
+   208,
+   291
+  ],
+  "commit_lines": [
+   300
+  ],
+  "editable_control_line": [
+   555
+  ]
+ },
+ "u138b_appearance": {
+  "grid_lines": [
+   124
+  ],
+  "grid_cols_lines": [
+   125
+  ],
+  "single_column_probe_lines": [
+   102,
+   107
+  ],
+  "px12_lines": [
+   151
+  ],
+  "oracle_basis_padding": "oracle flex: 1 1 180px; padding: 20px 32px"
+ },
+ "u138b_appearance_changed_from_fleet58": {
+  "prev_has_flex_wrap": true,
+  "candidate_has_flex_wrap": false,
+  "prev_has_px32": true,
+  "candidate_has_px32": false
+ },
+ "transcript_effects": {
+  "fixed_user_text_14_lines": [
+   1970,
+   1986,
+   2031
+  ],
+  "markdown_none_lines": [
+   2033
+  ],
+  "main_uses_policy": false
+ },
+ "markdown_fonts": {
+  "inline_code_lines": [
+   45,
+   371
+  ],
+  "primitive_monospace_lines": [
+   686,
+   741,
+   772,
+   1041
+  ],
+  "primitive_fixed12_lines": [
+   1111
+  ]
+ },
+ "settings_writes": {
+  "transcript_rpc_lines": [
+   5922
+  ],
+  "enter_rpc_lines": [
+   5942
+  ],
+  "revisioned_helper_lines": [
+   7752
+  ],
+  "link_cycle_lines": [
+   18337
+  ],
+  "performance_cycle_lines": [
+   18375
+  ]
+ },
+ "permission": {
+  "picker_lines": [
+   18113
+  ],
+  "compact_false_lines": [
+   5990,
+   6810
+  ],
+  "settings_error_child_after_picker": true
+ },
+ "popover_rows": {
+  "transcript_click_lines": [
+   191,
+   230
+  ],
+  "transcript_outside_lines": [
+   259
+  ],
+  "transcript_key_lines": [],
+  "enter_click_lines": [
+   116,
+   167
+  ],
+  "enter_outside_lines": [],
+  "enter_key_lines": []
+ },
+ "font_fallback": {
+  "configured_family_lines": [
+   7902
+  ],
+  "split_lines": [
+   7904
+  ],
+  "next_lines": [
+   2893,
+   3420,
+   5075,
+   7101,
+   7905,
+   10215,
+   10536,
+   12545,
+   12559,
+   17324,
+   20147,
+   20257,
+   20376
+  ]
+ }
+}

@@ -1,0 +1,74 @@
+{
+  "lane": "stop-render-oracle-residual",
+  "status": "fail",
+  "candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "fleet58_baseline_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "validated_at": "2026-11-29T15:35:03.487612Z",
+  "defect_count": 6,
+  "defects": [
+    {
+      "id": "DEFECT-1-stop-glyph-geometry-inexact",
+      "classification": "residual",
+      "severity": "visual-oracle-mismatch",
+      "summary": "Both stop seats use stop-fill rounded-square path rather than composer-stop-exact rect x3/y3/w10/h10/rx3.",
+      "reproduction": "Open a running ordinary session in dsh-gpui and inspect either stop glyph; compare with Web oracle. Static embedded SVG is decisive."
+    },
+    {
+      "id": "DEFECT-2-session-access-and-owner-block-facts-not-projected",
+      "classification": "residual",
+      "severity": "shared/free functional parity",
+      "summary": "prompt_denied/cancel_denied are hardcoded false (and blocked false), so denied/shared or blocked sessions cannot hide Stop/Send or retain Stop over a draft as oracle requires.",
+      "reproduction": "Open a shared/read-only running Session whose access excludes session/prompt or session/cancel, or a composer-blocked running session with retained draft. Oracle tests at input-bar.client.spec.tsx:1397-1445 define expected behavior; GPUI owner facts cannot represent it."
+    },
+    {
+      "id": "DEFECT-3-stop-tooltip-missing-stopkeys",
+      "classification": "residual",
+      "severity": "accessibility/discoverability",
+      "summary": "Tooltip model carries only one bare label; no Esc Esc keycaps or joined tooltip accessible name.",
+      "reproduction": "Hover or focus a running composer Stop control. Oracle exposes label plus Esc Esc keycaps; candidate source has no stop-key field or renderer."
+    },
+    {
+      "id": "DEFECT-4-no-button-keyboard-or-aria-semantics",
+      "classification": "residual",
+      "severity": "keyboard/accessibility",
+      "summary": "Stop/Send are Stateful<Div> pointer controls without focus, Enter/Space activation, aria-label, or aria-busy analogue.",
+      "reproduction": "Tab-navigate the composer and press Enter/Space on Stop/Send; inspect accessibility state. Oracle native buttons support this; candidate construction has no path."
+    },
+    {
+      "id": "DEFECT-5-escape-stop-shortcut-disconnected-central-regression",
+      "classification": "residual central regression",
+      "severity": "keyboard cancellation",
+      "summary": "Esc Esc fixed stop spec and EscapeShortcut implementation exist but are not exported/registered/wired; fixed registration covers only menu reservations and main Escape closes drawers.",
+      "reproduction": "Focus a running conversation and press Esc Esc within the stop interval. Oracle cancels; exact candidate source contains no event path to cancellation."
+    },
+    {
+      "id": "DEFECT-6-stop-mousedown-focus-preservation-regressed",
+      "classification": "residual central regression",
+      "severity": "focus interaction",
+      "summary": "Oracle buttons use onMouseDown keepFocus and card excludes nested controls; candidate card focuses editor on left mouse-down and stop/primary controls only install click handlers.",
+      "reproduction": "With draft text focused in a running composer, press Stop. Oracle preserves draft focus/selection; candidate focus path does not implement the contract."
+    }
+  ],
+  "runtime": {
+    "launched": false,
+    "reason": "Shared mkdir lock /tmp/dsh60-runtime-lock was occupied by other fleet60 lanes at both checks; lock was not stolen. Static exact-source comparison is decisive for the lane defects.",
+    "binary_built_at": "2026-11-29T15:20:18.665153+00:00"
+  },
+  "artifacts": [
+    "result.json",
+    "evidence.md",
+    "static-analysis.json",
+    "pass-fail-matrix.json",
+    "primary-expression-comparison.json",
+    "binary-verification.json",
+    "candidate-static-excerpts.txt",
+    "oracle-static-excerpts.txt",
+    "relevant-diff-fleet58-to-candidate.txt",
+    "commands.txt",
+    "build-manifest-copy.json",
+    "artifact-hashes.json",
+    "collect.py",
+    "lane-structured-output.json"
+  ]
+}

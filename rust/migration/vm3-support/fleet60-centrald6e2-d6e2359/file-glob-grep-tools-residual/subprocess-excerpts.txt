@@ -1,0 +1,235 @@
+--- rust/crates/cordis/src/js_bridge/node_worker.rs:5266-5315 @ d6e23593aa48c69ef4e823a842eaddb61d2ad200 ---
+ 5266	function installBridgeProjections(scope, scopeServices) {
+ 5267	  const startupHost = scope?.services?.webStartup?.host;
+ 5268	  if (typeof startupHost === 'string' && startupHost.length > 0) {
+ 5269	    bridgeBindHost = startupHost;
+ 5270	  }
+ 5271	  const names = scope?.serviceNames ?? [];
+ 5272	  if (names.includes('sandboxPolicy') && scope?.services?.sandboxPolicyDefaults !== undefined) {
+ 5273	    const defaults = scope.services.sandboxPolicyDefaults;
+ 5274	    serviceRegistry.sandboxPolicy = {
+ 5275	      __bridgeProjection: 'sandboxPolicy',
+ 5276	      defaultMode: defaults.mode,
+ 5277	      workspaceRoot: defaults.workspaceRoot,
+ 5278	      additionalWritableRoots: defaults.additionalWritableRoots,
+ 5279	      resolve({ session, mode } = {}) {
+ 5280	        const policy = session === undefined ? defaults : invocationContext.getStore()?.sandboxPolicy;
+ 5281	        if (policy == null || (session !== undefined && policy.sessionId !== session.id)) {
+ 5282	          throw new Error('native sandbox policy snapshot unavailable for the calling session');
+ 5283	        }
+ 5284	        return {
+ 5285	          mode: mode ?? policy.mode,
+ 5286	          workspaceRoot: policy.workspaceRoot,
+ 5287	          additionalWritableRoots: [...policy.additionalWritableRoots],
+ 5288	          ...(session === undefined ? {} : { sessionId: policy.sessionId }),
+ 5289	        };
+ 5290	      },
+ 5291	    };
+ 5292	    serviceOwners.set('sandboxPolicy', 'bridge-projection');
+ 5293	  }
+ 5294	  if (names.includes('tools') && serviceRegistry.tools === undefined) {
+ 5295	    serviceRegistry.tools = makeToolsProjection();
+ 5296	    serviceOwners.set('tools', 'bridge-projection');
+ 5297	  }
+ 5298	  if (names.includes('systemPrompt') && serviceRegistry.systemPrompt === undefined) {
+ 5299	    serviceRegistry.systemPrompt = makeSystemPromptProjection();
+ 5300	    serviceOwners.set('systemPrompt', 'bridge-projection');
+ 5301	  }
+ 5302	  if (names.includes('commands') && serviceRegistry.commands === undefined) {
+ 5303	    serviceRegistry.commands = makeCommandsProjection();
+ 5304	    serviceOwners.set('commands', 'bridge-projection');
+ 5305	  }
+ 5306	  if (names.includes('sessionProjections') && serviceRegistry.sessionProjections === undefined) {
+ 5307	    serviceRegistry.sessionProjections = makeSessionProjectionsProjection();
+ 5308	    serviceOwners.set('sessionProjections', 'bridge-projection');
+ 5309	  }
+ 5310	  if (names.includes('workingDirectory') && serviceRegistry.workingDirectory === undefined) {
+ 5311	    serviceRegistry.workingDirectory = makeWorkingDirectoryProjection(scope);
+ 5312	    serviceOwners.set('workingDirectory', 'bridge-projection');
+ 5313	  }
+ 5314	  if ((names.includes('connection') || names.includes('connection.authentication')) && serviceRegistry.connection === undefined) {
+ 5315	    serviceRegistry.connection = makeConnectionProjection();
+--- rust/crates/cordis/src/js_bridge/node_worker.rs:5386-5410 @ d6e23593aa48c69ef4e823a842eaddb61d2ad200 ---
+ 5386	function makeContextView(scope, effectiveEnv) {
+ 5387	  const { dshHomePath, dshPath } = makePathHelpers(scope, effectiveEnv);
+ 5388	  const services = Object.assign(Object.create(null), scope?.services ?? {});
+ 5389	  const serviceNames = new Set(scope?.serviceNames ?? []);
+ 5390	  const ctxObj = Object.create(null);
+ 5391	  ctxObj.dshHomePath = dshHomePath;
+ 5392	  ctxObj.dshPath = dshPath;
+ 5393	  ctxObj.baseUrl = bridgeLoaderBaseUrl;
+ 5394	  const lookup = (name) => {
+ 5395	    if (Object.hasOwn(scope?.isolationRealms ?? {}, name)) {
+ 5396	      const label = scope.isolationRealms[name];
+ 5397	      return scopedServiceRegistry.get(label)?.get(name)?.value;
+ 5398	    }
+ 5399	    // Every projected service is method-based in the oracle; a sanitized
+ 5400	    // scope copy is methodless transport data (loader entry hydration, child
+ 5401	    // scope snapshots) and can never be the oracle service value. Live worker
+ 5402	    // provisions and bridge projections therefore always win over it; the
+ 5403	    // scope copy remains the fallback for data-only services, which have no
+ 5404	    // bridge projection. Deliberate shadows still win through own properties
+ 5405	    // on injected child contexts, never through this lookup.
+ 5406	    if (serviceRegistry[name] !== undefined) return serviceRegistry[name];
+ 5407	    if (Object.prototype.hasOwnProperty.call(services, name)) return services[name];
+ 5408	    if (serviceNames.has(name)) return {};
+ 5409	    return undefined;
+ 5410	  };
+--- rust/crates/core/tools/src/units/u022a/js_mirror.rs:95-142 @ d6e23593aa48c69ef4e823a842eaddb61d2ad200 ---
+   95	#[async_trait]
+   96	impl JsToolInvocationHost for MirrorToolInvocationHost {
+   97	    async fn invoke_service(
+   98	        &self,
+   99	        service: &str,
+  100	        method: &str,
+  101	        args: Value,
+  102	    ) -> Result<Value, String> {
+  103	        if service == "filesystem" && method == "captureIntent" {
+  104	            if let (Some(handler), Some(path)) = (&self.file_intent, args.as_str()) {
+  105	                handler(self.live_agent.clone(), path.to_owned()).await;
+  106	            }
+  107	            return Ok(Value::Null);
+  108	        }
+  109	        if service == "waterfall" {
+  110	            return match &self.events {
+  111	                Some(handler) => {
+  112	                    handler(self.live_agent.clone(), self.signal.clone(), method.to_owned(), args)
+  113	                        .await
+  114	                }
+  115	                None => Ok(Value::Null),
+  116	            };
+  117	        }
+  118	        if service != "workingDirectory" {
+  119	            return Err(format!("unsupported native service projection {service}"));
+  120	        }
+  121	        match method {
+  122	            "ensure" => self
+  123	                .working_directory
+  124	                .ensure(self.agent.clone(), None)
+  125	                .await
+  126	                .map(Value::String)
+  127	                .map_err(|error| error.message),
+  128	            "set" => {
+  129	                let Some(path) = args.get("path").and_then(Value::as_str) else {
+  130	                    return Err("workingDirectory.set requires a string path".to_owned());
+  131	                };
+  132	                self.working_directory
+  133	                    .set(self.agent.clone(), path, None)
+  134	                    .await
+  135	                    .map(Value::String)
+  136	                    .map_err(|error| error.message)
+  137	            }
+  138	            _ => Err(format!(
+  139	                "unsupported workingDirectory method projection {method}"
+  140	            )),
+  141	        }
+  142	    }
+--- rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:195-225 @ d6e23593aa48c69ef4e823a842eaddb61d2ad200 ---
+  195	        }
+  196	        SandboxMode::DangerFullAccess => "Current DSH file policy: danger-full-access. The DSH file sandbox does not restrict file modifications by available operations.".into(),
+  197	    }
+  198	}
+  199	
+  200	struct SubprocessLocalPlugin;
+  201	
+  202	#[async_trait]
+  203	impl Plugin for SubprocessLocalPlugin {
+  204	    fn name(&self) -> &'static str {
+  205	        "subprocess-local"
+  206	    }
+  207	
+  208	    async fn apply(&self, ctx: &Context) -> Result<()> {
+  209	        ctx.provide("subprocess", Arc::new(LocalExecutionProvider))?;
+  210	        Ok(())
+  211	    }
+  212	}
+  213	
+  214	struct SubprocessLocalFactory;
+  215	
+  216	impl NativeFactory for SubprocessLocalFactory {
+  217	    fn required_services(&self) -> &[String] {
+  218	        &[]
+  219	    }
+  220	
+  221	    fn create(&self, _config: Value) -> Result<Arc<dyn Plugin>> {
+  222	        Ok(Arc::new(SubprocessLocalPlugin))
+  223	    }
+  224	}
+  225	
+--- rust/crates/boot/app-boot/src/units/u093a/mod.rs:350-370 @ d6e23593aa48c69ef4e823a842eaddb61d2ad200 ---
+  350	        boot_shell_chain_sandbox_jobs_inner(workspace, mode, approval, sandbox_config, false).await
+  351	    }
+  352	
+  353	    async fn boot_shell_chain_sandbox_jobs_inner(
+  354	        workspace: &Path,
+  355	        mode: &str,
+  356	        approval: bool,
+  357	        sandbox_config: Value,
+  358	        include_jobs: bool,
+  359	    ) -> Booted {
+  360	        let mut rows = vec![
+  361	            json!({"id":"session-projection", "name":"@deepseek-ai/dsh-session-projection"}),
+  362	            json!({"id":"system-prompt", "name":"@deepseek-ai/dsh-system-prompt"}),
+  363	            json!({"id":"tools", "name":"@deepseek-ai/dsh-tools"}),
+  364	            json!({"id":"subprocess", "name":"@deepseek-ai/dsh-subprocess-local"}),
+  365	            json!({"id":"sandbox", "name":"@deepseek-ai/dsh-sandbox-local", "config":sandbox_config}),
+  366	            json!({
+  367	                "id":"sandbox-policy",
+  368	                "name":"@deepseek-ai/dsh-sandbox-policy",
+  369	                "config":{
+  370	                    "mode":mode,
+--- rust/crates/fs/tool-fs-search/src/units/u110a/mod.rs:599-652 @ d6e23593aa48c69ef4e823a842eaddb61d2ad200 ---
+  599	/// Run ripgrep without a shell. `--no-config` prevents host configuration from
+  600	/// injecting preprocessors. Exit 0 means results; exit 1 means a successful
+  601	/// zero-result search. Oversized stdout is never parsed as a partial result.
+  602	pub fn run_ripgrep(
+  603	    tool: &str,
+  604	    argv: &[String],
+  605	    workdir: &Path,
+  606	    caps: SearchCaps,
+  607	) -> SearchResult<RipgrepRun> {
+  608	    let program = env::var_os("DSH_RG_PATH").unwrap_or_else(|| "rg".into());
+  609	    let output = Command::new(program)
+  610	        .arg("--no-config")
+  611	        .args(argv)
+  612	        .current_dir(workdir)
+  613	        .stdin(Stdio::null())
+  614	        .stdout(Stdio::piped())
+  615	        .stderr(Stdio::piped())
+  616	        .output()
+  617	        .map_err(|error| {
+  618	            SearchError::new(
+  619	                "SEARCH_FAILED",
+  620	                format!(
+  621	                    "{tool} could not start its search command (ripgrep launch failed): {error}"
+  622	                ),
+  623	            )
+  624	        })?;
+  625	    if output.stdout.len() > caps.raw_output_max_bytes {
+  626	        return Err(SearchError::new(
+  627	            "SEARCH_RAW_OUTPUT_OVERFLOW",
+  628	            format!(
+  629	                "{tool} produced {} bytes of raw output, over the {}-byte cap; narrow pattern, path, or include and retry",
+  630	                output.stdout.len(),
+  631	                caps.raw_output_max_bytes
+  632	            ),
+  633	        ));
+  634	    }
+  635	    let (stderr, _) = stderr_tail(&output.stderr, caps.stderr_max_bytes);
+  636	    let code = output.status.code();
+  637	    if code.is_none() {
+  638	        return Err(SearchError::new(
+  639	            "SEARCH_FAILED",
+  640	            format!("{tool} search command was killed by signal (unknown)"),
+  641	        ));
+  642	    }
+  643	    let code = code.unwrap();
+  644	    if code != 0 && code != 1 {
+  645	        return Err(classify_run_failure(tool, code, &stderr));
+  646	    }
+  647	    Ok(RipgrepRun {
+  648	        stdout: String::from_utf8_lossy(&output.stdout).into_owned(),
+  649	        no_matches: code == 1,
+  650	        workdir: workdir.to_path_buf(),
+  651	    })
+  652	}

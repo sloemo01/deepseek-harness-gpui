@@ -1,0 +1,8 @@
+{
+  "generated_at": "2026-11-29T15:35:12.880905+00:00",
+  "status": "blocked",
+  "reason": "runtime lock held",
+  "owner": "lane=bash-jobs-lifecycle-residual fleet60\npid=40497\nacquired_at=2026-11-29T15:30:40.814294Z\n",
+  "runtime_launch": false,
+  "interpretation": "No runtime measurements or screenshots exist because the mandatory /tmp/dsh60-runtime-lock serialization lock was continuously owned by other lanes for the driver wait. Static exact-candidate/oracle evidence is authoritative for the reported defects; absence of runtime corroboration is not treated as a pass."
+}

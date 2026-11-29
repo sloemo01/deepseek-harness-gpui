@@ -1,0 +1,74 @@
+[
+  {
+    "function": "intake_composer_paths",
+    "old_fingerprint": "552f38a8b3c95c31dc951d36ce5089a88f28d39be925df4a9d55d0ff5abf7a7d",
+    "new_fingerprint": "552f38a8b3c95c31dc951d36ce5089a88f28d39be925df4a9d55d0ff5abf7a7d",
+    "identical_normalized": true
+  },
+  {
+    "function": "start_composer_attachment_upload",
+    "old_fingerprint": "8871bdd4691ad6f452e3a591d160ac4d6e5e5750b61839f54c3398c65c96155b",
+    "new_fingerprint": "8871bdd4691ad6f452e3a591d160ac4d6e5e5750b61839f54c3398c65c96155b",
+    "identical_normalized": true
+  },
+  {
+    "function": "remove_composer_attachment",
+    "old_fingerprint": "c3017fb9f797b1fcd5e3afbcdbfb508e059b880581e8958db4bff2d0f1a1ff10",
+    "new_fingerprint": "c3017fb9f797b1fcd5e3afbcdbfb508e059b880581e8958db4bff2d0f1a1ff10",
+    "identical_normalized": true
+  },
+  {
+    "function": "retry_composer_attachment",
+    "old_fingerprint": "d783d13f48656c2451dab97ac8da2473ac076a0a3e1a6f9eb20b62d24a03a2fd",
+    "new_fingerprint": "d783d13f48656c2451dab97ac8da2473ac076a0a3e1a6f9eb20b62d24a03a2fd",
+    "identical_normalized": true
+  },
+  {
+    "function": "clear_ready_composer_attachments",
+    "old_fingerprint": "33af522d6688e8372f117aaffcd600dd824cee8f7ce72e03ba05dc6ef3290770",
+    "new_fingerprint": "33af522d6688e8372f117aaffcd600dd824cee8f7ce72e03ba05dc6ef3290770",
+    "identical_normalized": true
+  },
+  {
+    "function": "composer_uploads_pending",
+    "old_fingerprint": "e3fc59d1e8330e8cf0b2a8146fb473c783b7849f9f710de8e0f4081a0ac9e518",
+    "new_fingerprint": "e3fc59d1e8330e8cf0b2a8146fb473c783b7849f9f710de8e0f4081a0ac9e518",
+    "identical_normalized": true
+  },
+  {
+    "function": "composer_prompt_attachment_parts",
+    "old_fingerprint": "a931a7364d58a5132ff824617ea7267cafe4d248d14b1b589846b6ca4c4b1e13",
+    "new_fingerprint": "a931a7364d58a5132ff824617ea7267cafe4d248d14b1b589846b6ca4c4b1e13",
+    "identical_normalized": true
+  },
+  {
+    "function": "pick_command_candidate",
+    "old_fingerprint": "08e38af0e84889adc95144db34db8ad48018cd4f2e7bf02caf9e167263a0084f",
+    "new_fingerprint": "08e38af0e84889adc95144db34db8ad48018cd4f2e7bf02caf9e167263a0084f",
+    "identical_normalized": true
+  },
+  {
+    "function": "command_menu_overlay",
+    "old_fingerprint": "e2a595d778cc392685ed35ec230f5c0dff8adadd3e4913fefecc732089966477",
+    "new_fingerprint": "e2a595d778cc392685ed35ec230f5c0dff8adadd3e4913fefecc732089966477",
+    "identical_normalized": true
+  },
+  {
+    "function": "sync_composer_attachment_view",
+    "old_fingerprint": "b8e47e01a45e6e8f5e05433118930e57a098a01bfbf4933982c64966e65fe0e3",
+    "new_fingerprint": "b8e47e01a45e6e8f5e05433118930e57a098a01bfbf4933982c64966e65fe0e3",
+    "identical_normalized": true
+  },
+  {
+    "function": "composer_image_limits",
+    "old_fingerprint": "9eb6a48ed9e3d05eed2149b6892212e2732bc04c797a76e0d3873f4831e6d28f",
+    "new_fingerprint": "9eb6a48ed9e3d05eed2149b6892212e2732bc04c797a76e0d3873f4831e6d28f",
+    "identical_normalized": true
+  },
+  {
+    "function": "reconcile_composer_attachment_session",
+    "old_fingerprint": "e5dbe64a3973a64f98f07faa5e77d9176de52d905d4bdf7b60806e8b02ae90b6",
+    "new_fingerprint": "e5dbe64a3973a64f98f07faa5e77d9176de52d905d4bdf7b60806e8b02ae90b6",
+    "identical_normalized": true
+  }
+]

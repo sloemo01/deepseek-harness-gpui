@@ -1,0 +1,13 @@
+wait_started=2026-11-29T15:35:31Z pid=7244
+python_fast_wait_started=2026-11-29T15:37:45Z pid=55204
+acquired=2026-11-29T15:39:21Z pid=55204 attempts=240492
+released=2026-11-29T15:41:09Z pid=55204
+python_fast_wait_started=2026-11-29T15:44:42Z pid=59216
+acquired=2026-11-29T15:44:54Z pid=59216 attempts=28849
+released=2026-11-29T15:45:21Z pid=59216
+python_fast_wait_started=2026-11-29T15:47:58Z pid=60038
+acquired=2026-11-29T15:47:58Z pid=60038 attempts=1
+released=2026-11-29T15:48:27Z pid=60038
+python_fast_wait_started=2026-11-29T15:50:11Z pid=60936
+acquired=2026-11-29T15:50:18Z pid=60936 attempts=18184
+released=2026-11-29T15:50:46Z pid=60936

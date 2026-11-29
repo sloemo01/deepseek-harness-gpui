@@ -1,0 +1,119 @@
+--- packages/subprocess/subprocess-local/src/index.ts:288-302 (oracle login-shell fallback)
+   288	      `subprocess-local is using weaker process-tree containment because ${reason}; descendants that escape the process group or direct-parent tree are not guaranteed to terminate or delay waitForExit()`,
+   289	    )
+   290	  }
+   291	
+   292	  /** @inheritdoc */
+   293	  // oxlint-disable-next-line typescript/require-await -- Keep the provider promise rejection semantics for cancelled inspection.
+   294	  async terminalEnvironment(signal?: AbortSignal): Promise<SubprocessTerminalEnvironment> {
+   295	    signal?.throwIfAborted()
+   296	    const platform = process.platform === 'win32' ? 'windows' : 'posix'
+   297	    const defaultShell = platform === 'windows' ? process.env.ComSpec || undefined : process.env.SHELL || userInfo().shell || undefined
+   298	    return { platform, ...defaultShell === undefined ? {} : { defaultShell } }
+   299	  }
+   300	
+   301	  // Local PTY allocation is synchronous, but the provider contract permits remote asynchronous allocation.
+   302	  // oxlint-disable-next-line typescript/require-await -- Preserve promise rejection semantics at the async provider contract.
+
+--- rust/apps/web/src/terminal.rs exact candidate login-shell fallback
+    70	            let default_shell = std::env::var("ComSpec")
+    71	                .ok()
+    72	                .filter(|value| !value.is_empty());
+    73	            return Ok(SubprocessTerminalEnvironment {
+    74	                platform: SubprocessPlatform::Windows,
+    75	                default_shell,
+    76	            });
+    77	        }
+    78	        #[cfg(not(windows))]
+    79	        {
+    80	            let default_shell = std::env::var("SHELL")
+    81	                .ok()
+    82	                .filter(|value| !value.is_empty())
+    83	                .or_else(account_login_shell);
+    84	            return Ok(SubprocessTerminalEnvironment {
+    85	                platform: SubprocessPlatform::Posix,
+    86	                default_shell,
+    87	            });
+    88	        }
+    89	    }
+    90	
+    91	    async fn resolve_executable(
+    92	        &self,
+    93	        executable: &str,
+    94	        cancellation: &CancelToken,
+    95	    ) -> Result<Option<String>, ShellResolutionError> {
+    96	        Self::cancellation_error(cancellation)?;
+    97	        if executable.is_empty() {
+    98	            return Err(ShellResolutionError::Transport(
+    99	                "subprocess-local: executable must be non-empty".into(),
+   100	            ));
+   101	        }
+   102	        let path = Path::new(executable);
+   103	        let has_separator =
+   104	            executable.contains('/') || (cfg!(windows) && executable.contains('\\'));
+   105	        if path.is_absolute() {
+   106	            return Ok(is_executable_file(path).then(|| executable.to_owned()));
+   107	        }
+   108	        if has_separator {
+   109	            return Err(ShellResolutionError::Transport(format!(
+   110	                "subprocess-local: command {executable:?} is a relative path; use an absolute path or a bare PATH name"
+   111	            )));
+   112	        }
+   113	        let path_env = std::env::var_os("PATH").unwrap_or_default();
+   114	        for directory in std::env::split_paths(&path_env) {
+   115	            Self::cancellation_error(cancellation)?;
+   116	            let directory = if directory.as_os_str().is_empty() {
+   117	                std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."))
+   118	            } else {
+   119	                directory
+   120	            };
+   121	            #[cfg(windows)]
+   122	            let candidates = windows_executable_candidates(&directory, executable);
+   123	            #[cfg(not(windows))]
+   124	            let candidates = vec![directory.join(executable)];
+   125	            for candidate in candidates {
+   126	                if is_executable_file(&candidate) {
+   127	                    return Ok(Some(candidate.display().to_string()));
+   128	                }
+   129	            }
+   130	        }
+   131	        Self::cancellation_error(cancellation)?;
+   132	        Ok(None)
+   133	    }
+   134	}
+   135	
+   136	#[cfg(unix)]
+   137	fn account_login_shell() -> Option<String> {
+   138	    let mut entry = std::mem::MaybeUninit::<libc::passwd>::uninit();
+   139	    let mut result = std::ptr::null_mut();
+   140	    let mut buffer = vec![0_u8; 16 * 1024];
+   141	    // SAFETY: getpwuid_r writes into entry and buffer; any returned shell is
+   142	    // copied before either is dropped.
+   143	    unsafe {
+   144	        let status = libc::getpwuid_r(
+   145	            libc::getuid(),
+   146	            entry.as_mut_ptr(),
+   147	            buffer.as_mut_ptr().cast(),
+   148	            buffer.len(),
+   149	            &mut result,
+   150	        );
+   151	        if status != 0 || result.is_null() || (*result).pw_shell.is_null() {
+   152	            return None;
+   153	        }
+   154	        std::ffi::CStr::from_ptr((*result).pw_shell)
+   155	            .to_str()
+   156	            .ok()
+   157	            .filter(|path| !path.is_empty())
+   158	            .map(str::to_owned)
+   159	    }
+   160	}
+   161	
+   162	#[cfg(not(any(unix, windows)))]
+   163	fn account_login_shell() -> Option<String> {
+   164	    None
+   165	}
+   166	
+   167	#[cfg(windows)]
+   168	fn windows_executable_candidates(directory: &Path, executable: &str) -> Vec<PathBuf> {
+   169	    if Path::new(executable).extension().is_some() {
+   170	        return vec![directory.join(executable)];

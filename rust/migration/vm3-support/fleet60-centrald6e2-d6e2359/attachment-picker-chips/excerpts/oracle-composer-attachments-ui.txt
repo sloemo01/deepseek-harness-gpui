@@ -1,0 +1,79 @@
+packages/client/ui-attachment/src/client/ComposerAttachments.tsx:78-155 @ oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+    78	                    {...upload?.status === 'uploading' && upload.total !== undefined && upload.total > 0
+    79	                      ? { progress: upload.loaded / upload.total }
+    80	                      : {}}
+    81	                    labels={fileCardLabels(t, attachment.file.name)}
+    82	                    onRemove={() => { onRemoveAttachment(attachment.id) }}
+    83	                    onRetry={() => { onRetryFile(attachment.id) }}
+    84	                  />
+    85	                )
+    86	              }
+    87	              // An uploading image shows its progress; a failed upload turns the thumbnail into its retry
+    88	              // control, except one the Host refused, which explains why and leaves removal as the way out.
+    89	              // The refusal is the only explanation of its warning, so a tap or click also pins it.
+    90	              const upload = uploads[attachment.id]
+    91	              const name = attachment.file.name || t('image.pending')
+    92	              const refusal = upload?.status === 'error' && upload.reason !== undefined
+    93	                ? uploadFailureText(upload.reason)
+    94	                : undefined
+    95	              return (
+    96	                <div className={css.imageItem}>
+    97	                  {refusal !== undefined
+    98	                    ? (
+    99	                      <Tooltip label={refusal} side="top" delayMs={300} portal openOnClick>
+   100	                        <button
+   101	                          type="button"
+   102	                          className={`${css.thumbnail} ${css.thumbnailFailed} ${css.thumbnailRefused}`}
+   103	                          aria-label={refusal}
+   104	                        >
+   105	                          <img src={attachment.previewUrl} alt="" />
+   106	                          <span className={css.failureGlyph} aria-hidden><IconWarningOutlineRegular size={16} /></span>
+   107	                        </button>
+   108	                      </Tooltip>
+   109	                    )
+   110	                    : upload?.status === 'error'
+   111	                      ? (
+   112	                        <Tooltip label={t('file.uploadFailed')} side="top" delayMs={300} portal>
+   113	                          <button
+   114	                            type="button"
+   115	                            className={`${css.thumbnail} ${css.thumbnailFailed}`}
+   116	                            aria-label={t('file.retry', { name })}
+   117	                            onClick={() => { onRetryFile(attachment.id) }}
+   118	                          >
+   119	                            <img src={attachment.previewUrl} alt="" />
+   120	                            <span className={css.failureGlyph} aria-hidden><IconRefreshOutlineRegular size={16} /></span>
+   121	                          </button>
+   122	                        </Tooltip>
+   123	                      )
+   124	                      : (
+   125	                        <button
+   126	                          type="button"
+   127	                          className={css.thumbnail}
+   128	                          title={t('image.openOriginal')}
+   129	                          aria-busy={upload?.status === 'uploading'}
+   130	                          onClick={() => { setPreview(attachment) }}
+   131	                        >
+   132	                          <img src={attachment.previewUrl} alt={name} />
+   133	                        </button>
+   134	                      )}
+   135	                  {upload?.status === 'uploading' && (
+   136	                    <span className={css.progressTrack} aria-hidden>
+   137	                      <span
+   138	                        className={css.progressBar}
+   139	                        style={upload.total === undefined || upload.total <= 0
+   140	                          ? undefined
+   141	                          : { width: `${String(Math.min(1, upload.loaded / upload.total) * 100)}%` }}
+   142	                      />
+   143	                    </span>
+   144	                  )}
+   145	                  <button
+   146	                    type="button"
+   147	                    className={css.remove}
+   148	                    aria-label={t('image.remove', { name })}
+   149	                    onClick={() => { onRemoveAttachment(attachment.id) }}
+   150	                  >
+   151	                    <IconCloseFillRegular size={12} />
+   152	                  </button>
+   153	                </div>
+   154	              )
+   155	            }}

@@ -1,0 +1,24 @@
+# Exact command record (supporting Python/shell scripts are preserved in this artifact)
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/sync-session-multiclient-residual
+cat /Users/devin/dsh-fleet60-runtime/build-manifest.json
+shasum -a 256 /tmp/dshcentralrel-target/release/dsh /tmp/dshcentralrel-target/release/dsh-gpui
+shasum -a 256 /Users/devin/dsh-fleet60-runtime/dsh
+stat -f '%N %m %Sm %z' /tmp/dshcentralrel-target/release/dsh /tmp/dshcentralrel-target/release/dsh-gpui
+
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t d6e23593aa48c69ef4e823a842eaddb61d2ad200
+git -C /Users/devin/repos/deepseek-harness-gpui log -1 --format='%H%n%cd%n%s' d6e23593aa48c69ef4e823a842eaddb61d2ad200
+git -C /Users/devin/repos/deepseek-harness-gpui log --format='%H %s' --reverse 725e33f29b3c3e336fa9aade145c7de68d95701b..d6e23593aa48c69ef4e823a842eaddb61d2ad200
+git -C /Users/devin/repos/deepseek-harness-gpui diff --name-status 725e33f29b3c3e336fa9aade145c7de68d95701b d6e23593aa48c69ef4e823a842eaddb61d2ad200
+git -C /Users/devin/repos/deepseek-harness-gpui diff -U5 725e33f29b3c3e336fa9aade145c7de68d95701b d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- rust/apps/web/src/backend.rs rust/apps/dsh-gpui/src/main.rs rust/crates/api/session-controller/src/units/u002/composer.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/apps/dsh-gpui/src/remote.rs | grep -nF '(self.failed)' || true
+
+python3 static_validate.py > static-validate.stdout 2> static-validate.stderr
+python3 compare_function_bodies.py > function-body-comparison.stdout
+python3 run_runtime_locked.py   # atomic mkdir /tmp/dsh60-runtime-lock; internally runs: python3 runtime_validate.py
+python3 analyze_runtime.py > analyze-runtime.stdout 2> analyze-runtime.stderr
+python3 -m json.tool result.json >/dev/null
+
+# runtime_validate.py final launch binary:
+# /Users/devin/dsh-fleet60-runtime/dsh desktop-host /Users/devin/repos/deepseek-harness /tmp/fleet60-sync-session-multiclient-residual-runtime/profile-desktop
+# (fork/exec details, fd-3 control socket, websocket/unary probes, shutdown, and cleanup are in runtime_validate.py)

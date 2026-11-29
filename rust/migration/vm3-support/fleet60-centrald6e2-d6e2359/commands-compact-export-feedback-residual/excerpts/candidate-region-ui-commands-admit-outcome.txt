@@ -1,0 +1,18 @@
+607: pub fn admit_outcome(
+608:     line: &str,
+609:     result: Option<&HostCommandResult>,
+610:     attachments: usize,
+611: ) -> (AdmitOutcome, Option<String>) {
+612:     let Some(result) = result else {
+613:         return (
+614:             AdmitOutcome::Error(format!("unknown or malformed command: {line}")),
+615:             None,
+616:         );
+617:     };
+618:     let name = submitted_command_name(line);
+619:     if attachments > 0 && result.is_error {
+620:         return (AdmitOutcome::Error(result.text.clone()), Some(name));
+621:     }
+622:     (AdmitOutcome::Success, Some(name))
+623: }
+624: 

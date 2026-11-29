@@ -1,0 +1,14 @@
+38: 
+39: /**
+40:  * Read this app-boot package's version in both source and bundled installations.
+41:  * @returns the validated runtime semantic version, preserving its exact spelling.
+42:  * @throws if package.json cannot be read or its version is missing or invalid.
+43:  */
+44: export function getDshRuntimeVersion(): string {
+45:   // The executable's virtual filesystem intercepts string paths, not URL arguments.
+46:   const filename = fileURLToPath(new URL('../package.json', import.meta.url))
+47:   const manifest = objectOf(JSON.parse(fs.readFileSync(filename, 'utf8')), 'app-boot package.json')
+48:   return runtimeVersionOf(Object.hasOwn(manifest, 'version') ? manifest.version : undefined)
+49: }
+50: 
+51: function satisfies(runtimeVersion: string, range: string): boolean {

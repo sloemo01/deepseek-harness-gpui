@@ -1,0 +1,142 @@
+{
+  "generated_at": "2026-11-29T15:24:15.835338Z",
+  "old_commit": "4265dcaee0524760e053106a80a1dab890e3831f",
+  "candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "conclusion": "post-fleet57 changes do not alter this lane's StatsPills/ContextMeter semantic inputs or interaction handlers",
+  "lane_file_drift": [],
+  "browser_row_schema_blocks": [
+    {
+      "type": "pub struct BrowserAssistantTiming",
+      "candidate_lines": [
+        280,
+        284
+      ],
+      "fleet57_lines": [
+        280,
+        284
+      ],
+      "byte_identical": true,
+      "candidate_sha256": "def4610d7678cfd853a33aa9a259d9ebd2d3ddd8086af2177df7b1ac44b4d4d2",
+      "fleet57_sha256": "def4610d7678cfd853a33aa9a259d9ebd2d3ddd8086af2177df7b1ac44b4d4d2"
+    },
+    {
+      "type": "pub struct BrowserAssistantRow",
+      "candidate_lines": [
+        289,
+        306
+      ],
+      "fleet57_lines": [
+        289,
+        306
+      ],
+      "byte_identical": true,
+      "candidate_sha256": "9b918f4cba8087155379a2659de1e795aaa25296e0f84b0f8edb43ee84d66354",
+      "fleet57_sha256": "9b918f4cba8087155379a2659de1e795aaa25296e0f84b0f8edb43ee84d66354"
+    },
+    {
+      "type": "pub struct BrowserToolError",
+      "candidate_lines": [
+        310,
+        315
+      ],
+      "fleet57_lines": [
+        310,
+        315
+      ],
+      "byte_identical": true,
+      "candidate_sha256": "c3132fbad22554b7b5a0c637a268de3103432c47f72c30759672dfb1644d1866",
+      "fleet57_sha256": "c3132fbad22554b7b5a0c637a268de3103432c47f72c30759672dfb1644d1866"
+    },
+    {
+      "type": "pub struct BrowserToolCallSummary",
+      "candidate_lines": [
+        322,
+        325
+      ],
+      "fleet57_lines": [
+        322,
+        325
+      ],
+      "byte_identical": true,
+      "candidate_sha256": "eb2f816eaf95948420f6d2dbd3374824e090e5198685e9837067b93f9cfb2daa",
+      "fleet57_sha256": "eb2f816eaf95948420f6d2dbd3374824e090e5198685e9837067b93f9cfb2daa"
+    },
+    {
+      "type": "pub struct BrowserToolCall",
+      "candidate_lines": [
+        322,
+        325
+      ],
+      "fleet57_lines": [
+        322,
+        325
+      ],
+      "byte_identical": true,
+      "candidate_sha256": "eb2f816eaf95948420f6d2dbd3374824e090e5198685e9837067b93f9cfb2daa",
+      "fleet57_sha256": "eb2f816eaf95948420f6d2dbd3374824e090e5198685e9837067b93f9cfb2daa"
+    },
+    {
+      "type": "pub struct BrowserToolRow",
+      "candidate_lines": [
+        367,
+        371
+      ],
+      "fleet57_lines": [
+        367,
+        371
+      ],
+      "byte_identical": true,
+      "candidate_sha256": "9f594d72c7b8469b9cd8e7f6f265337df97fd977f96b6679db85542025fb8b40",
+      "fleet57_sha256": "9f594d72c7b8469b9cd8e7f6f265337df97fd977f96b6679db85542025fb8b40"
+    },
+    {
+      "type": "pub enum BrowserTranscriptRow",
+      "candidate_lines": [
+        435,
+        440
+      ],
+      "fleet57_lines": [
+        435,
+        440
+      ],
+      "byte_identical": true,
+      "candidate_sha256": "c1677b959daeef3670cfeecdc6f4cbc2d548a18aa4f7991c23cec4a6561d6e9f",
+      "fleet57_sha256": "c1677b959daeef3670cfeecdc6f4cbc2d548a18aa4f7991c23cec4a6561d6e9f"
+    }
+  ],
+  "all_browser_row_schema_blocks_byte_identical": true,
+  "semantic_diff_scan": [
+    {
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "added_or_removed_lines": 441,
+      "semantic_token_hits": {},
+      "semantic_token_hit_count": 0
+    },
+    {
+      "path": "rust/crates/client/ui-chat/src/browser.rs",
+      "added_or_removed_lines": 33,
+      "semantic_token_hits": {},
+      "semantic_token_hit_count": 0
+    },
+    {
+      "path": "rust/crates/client/ui-chat/src/units/u115a/transcript.rs",
+      "added_or_removed_lines": 40,
+      "semantic_token_hits": {},
+      "semantic_token_hit_count": 0
+    },
+    {
+      "path": "rust/crates/api/session-controller/src/units/u002/composer.rs",
+      "added_or_removed_lines": 57,
+      "semantic_token_hits": {},
+      "semantic_token_hit_count": 0
+    }
+  ],
+  "semantic_diff_scan_total_hits": 0,
+  "interpretation": [
+    "stats_pills.rs, context_meter.rs, input_bar.rs, format.rs, controls.rs, generated locales, and durable session-stats are byte-identical to fleet57.",
+    "main.rs/browser.rs/transcript.rs/composer.rs changed for incremental streaming, workspace-change turns, tool ordering, and Browser/WebKit work, but added/removed diff lines contain none of the lane semantic tokens scanned above.",
+    "Browser row schema blocks consumed by derive_stats_from_browser_rows are byte-identical.",
+    "The production fallback expression and shell Escape/fallback snippets are byte-identical after dynamic symbol relocation; line numbers shifted because unrelated main.rs code changed.",
+    "composer.rs additions alter workspace-change listeners and model-facing tool ordering only; cache bucket and request/context write strings remain present at exact candidate lines recorded in native-context-cache-accounting.json."
+  ]
+}

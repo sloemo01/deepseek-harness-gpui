@@ -1,0 +1,10 @@
+# Exact validation commands/operations (all read-only against product source)
+# Static source reads used: git -C /Users/devin/repos/deepseek-harness-gpui show d6e23593aa48c69ef4e823a842eaddb61d2ad200:<path>
+# Oracle reads used files under /Users/devin/repos/deepseek-harness at HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96.
+# Diff command: git -C /Users/devin/repos/deepseek-harness-gpui diff --name-status 725e33f29b3c3e336fa9aade145c7de68d95701b d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- <lane-relevant paths>
+# Static collector: python3 collect_static_fleet60.py
+# Runtime wrapper: python3 run_when_lock_free.py
+# Runtime launcher inside validate_runtime.py: os.posix_spawn('/Users/devin/dsh-fleet60-runtime/dsh', [dsh, 'desktop-host', '/Users/devin/dsh-central-baea', <temp-project>], file_actions=[stdin=/dev/null, stdout=log, stderr=log, fd3=control-socket], setsid=True)
+# Runtime control: JSON lines over fd 3; desktop-auth secret redacted; shutdown requested through {"type":"shutdown"}.
+# HTTP probes: POST /api/session/create, /api/commands/list, /api/commands/execute, /api/session/events; HEAD/GET /api/session.export?sessionId=<live>&includeDescendants=true with private desktop cookie and separately minted ordinary signed web cookie.
+# Cleanup: validate_runtime.py finally killed the process tree if needed and removed the isolated /tmp/dsh60-cef-residual-* tree. No payload/cache trees were copied.

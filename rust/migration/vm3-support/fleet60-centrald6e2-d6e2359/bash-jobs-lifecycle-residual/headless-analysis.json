@@ -1,0 +1,27 @@
+{
+  "session_file": "session-ae177f11-5d00-4c8a-b6b6-bb40271c48d9-decompressed.jsonl",
+  "event_count": 13,
+  "system_sections": [
+    "harness:identity",
+    "deployment:persona-prefix"
+  ],
+  "request_header": {
+    "type": "request/header",
+    "seq": 7,
+    "time": 1795966254294,
+    "data": {
+      "header": {
+        "config": {
+          "provider": "nvidia-nim",
+          "model": "moonshotai/kimi-k3.1-pro"
+        }
+      },
+      "reason": "initial"
+    }
+  },
+  "request_header_has_tools_key": false,
+  "tool_call_events": 0,
+  "tool_result_events": 0,
+  "final_assistant_text": "runtime-bash-ok",
+  "classification": "fail: production headless profile exposes no model-visible bash/jobs tools or no durable tool use"
+}

@@ -1,0 +1,45 @@
+2952:     async fn execute_slash_command(
+2953:         &self,
+2954:         agent_id: &str,
+2955:         line: &str,
+2956:         attachments: &[CommandSubmitAttachment],
+2957:         invocation: &GatewayInvocation,
+2958:     ) -> Result<Value, RemoteFailure> {
+2959:         self.agent_host.resolve_agent(agent_id).await.map_err(|error| {
+2960:             failure_with_details(&error.code, error.message, error.details)
+2961:         })?;
+2962:         let agent = self
+2963:             .agent_host
+2964:             .live_registry()
+2965:             .get(&CoreSessionId::from(agent_id))
+2966:             .ok_or_else(|| failure("session/not-found", "command target is no longer live"))?;
+2967:         self.forward_live_session_events(agent_id);
+2968:         let preset = self.command_preset_scope(&agent);
+2969:         let (controller, signal) = AbortController::new();
+2970:         let cancellation = invocation.signal.clone();
+2971:         if cancellation.is_cancelled() {
+2972:             controller.abort(cancellation.reason());
+2973:         }
+2974:         let forward = async {
+2975:             cancellation.wait().await;
+2976:             controller.abort(cancellation.reason());
+2977:         };
+2978:         let execution = self.command_runtime.execute(
+2979:             Arc::new(LiveSlashCommandAgent { agent, preset }),
+2980:             line,
+2981:             attachments,
+2982:             &signal,
+2983:         );
+2984:         tokio::pin!(execution);
+2985:         let result = tokio::select! {
+2986:             result = &mut execution => result,
+2987:             _ = forward => execution.await,
+2988:         };
+2989:         encode(result.map_err(|error| {
+2990:             failure(
+2991:                 if error.is_abort() { "gateway/cancelled" } else { "commands/execute-failed" },
+2992:                 error.message,
+2993:             )
+2994:         })?)
+2995:     }
+2996: 

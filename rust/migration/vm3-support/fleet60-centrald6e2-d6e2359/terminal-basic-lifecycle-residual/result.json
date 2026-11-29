@@ -1,0 +1,328 @@
+{
+  "lane": "terminal-basic-lifecycle-residual",
+  "status": "fail",
+  "central_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/terminal-basic-lifecycle-residual",
+  "defect_count": 12,
+  "binary_built_at": "2026-11-29T15:20:18.665153+00:00",
+  "oracle_repo_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "generated_at": "2026-11-29T15:44:23.299507Z",
+  "binary_sha256_verified": {
+    "verified_at": "2026-11-29T15:28:44.997271Z",
+    "manifest_path": "/Users/devin/dsh-fleet60-runtime/build-manifest.json",
+    "candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+    "built_at": "2026-11-29T15:20:18.665153+00:00",
+    "files": {
+      "dsh": {
+        "path": "/Users/devin/dsh-fleet60-runtime/dsh",
+        "sha256": "39d7ac0d09629d5f2720aa41f64630f1223db53579f93c904d6fe260a940b35a",
+        "expected_sha256": "39d7ac0d09629d5f2720aa41f64630f1223db53579f93c904d6fe260a940b35a",
+        "sha256_match": true,
+        "size": 62089168,
+        "expected_size": 62089168,
+        "size_match": true,
+        "mtime_epoch": 1795965618.5155318,
+        "mtime_local": "2026-11-29T07:20:18.515532",
+        "expected_mtime": "2026-11-29T15:20:18.515532+00:00",
+        "exists": true
+      },
+      "dsh-gpui": {
+        "path": "/Users/devin/dsh-fleet60-runtime/dsh-gpui",
+        "sha256": "15935f9946dc94184203e6efcdab01abc7d6260f40663d89277515c441e4f892",
+        "expected_sha256": "15935f9946dc94184203e6efcdab01abc7d6260f40663d89277515c441e4f892",
+        "sha256_match": true,
+        "size": 60899936,
+        "expected_size": 60899936,
+        "size_match": true,
+        "mtime_epoch": 1795965618.5761342,
+        "mtime_local": "2026-11-29T07:20:18.576134",
+        "expected_mtime": "2026-11-29T15:20:18.576134+00:00",
+        "exists": true
+      }
+    },
+    "commands": [
+      "cat /Users/devin/dsh-fleet60-runtime/build-manifest.json",
+      "shasum -a 256 /Users/devin/dsh-fleet60-runtime/dsh /Users/devin/dsh-fleet60-runtime/dsh-gpui",
+      "stat -f %N:%Sm:%z /Users/devin/dsh-fleet60-runtime/dsh /Users/devin/dsh-fleet60-runtime/dsh-gpui"
+    ],
+    "manifest_exact_candidate": true,
+    "all_sha256_match": true,
+    "all_size_match": true
+  },
+  "runtime": {
+    "generated_at": "2026-11-29T15:44:23.297210Z",
+    "runtime_status": "completed",
+    "binary_built_at": "2026-11-29T15:20:18.665153+00:00",
+    "binary_verified_at": "2026-11-29T15:28:44.997271Z",
+    "lock_acquired_at": "2026-11-29T15:43:30Z",
+    "lock_released_at": "2026-11-29T15:43:53Z",
+    "host1_launch_requested_at": "2026-11-29T15:43:31Z",
+    "host1_ready_at": "2026-11-29T15:43:34Z",
+    "host2_launch_requested_at": "2026-11-29T15:43:48Z",
+    "host2_ready_at": "2026-11-29T15:43:50Z",
+    "screenshot_time": null,
+    "screenshot_disposition": "not-run: native sidebar defects are exact static integration absences; lifecycle/input/output runtime used the verified dsh Host wire binary",
+    "probe_exits": {
+      "basic": 0,
+      "attach_abort": 0,
+      "lifecycle_main": 0,
+      "postrestart": 0
+    },
+    "terminal_e2e": {
+      "environment": {
+        "cwd": "/private/tmp/dsh60-terminal-basic-lifecycle-host/workspace",
+        "maxBufferedBytes": 2097152,
+        "maxCols": 500,
+        "maxInputBytes": 65536,
+        "maxRows": 200,
+        "scrollback": 1000
+      },
+      "shell_names": [
+        "zsh",
+        "bash"
+      ],
+      "shell_paths": [
+        "/bin/zsh",
+        "/opt/homebrew/bin/bash"
+      ],
+      "created_id": "lane-e2e-terminal",
+      "created_shell_name": "zsh",
+      "created_shell_path": "/bin/zsh",
+      "idempotent_equal": true,
+      "snapshot_writable": true,
+      "input_ack_sequence": 1,
+      "output_marker_seen": true,
+      "output_marker_sequence": 9,
+      "resize_ack_sequence": 2,
+      "gap_error_frame_count": 1,
+      "list_after_close_count": 0
+    },
+    "attach_abort": {
+      "state_broadcast": false,
+      "frame_count": 0
+    },
+    "lifecycle": {
+      "ordering_created": [
+        "order-a",
+        "order-b",
+        "order-c"
+      ],
+      "ordering_listed": [
+        "order-a",
+        "order-c",
+        "order-b"
+      ],
+      "ordering_matches": false,
+      "ids_after_explicit_close": [
+        "order-a",
+        "order-c"
+      ],
+      "exited_close_remaining_ids": [
+        "order-a",
+        "order-c"
+      ],
+      "race_iterations": 16,
+      "race_leak_count": 0,
+      "race_close_finished_before_create_count": 3,
+      "host_alive_after_sigterm_wait": false,
+      "direct_child_survivor_count": 0,
+      "postrestart_count": 0
+    }
+  },
+  "fixed_since_fleet58": [
+    {
+      "id": "T53-1",
+      "title": "Shell discovery default-first/candidate ordering",
+      "classification": "fixed",
+      "static_evidence": "rust/crates/api/terminal-controller/src/units/u004b/shells.rs:128-141 now starts shells with vec![preferred], uses HashSet only for duplicate detection, pushes candidates in input order, and no longer contains BTreeMap/into_values().",
+      "oracle": "packages/api/terminal-controller/src/shells.ts:48-76 documents default first and returns insertion-ordered JavaScript Map values.",
+      "runtime_evidence": "terminal/shells order ['zsh', 'bash']; terminal/create selected zsh at /bin/zsh"
+    }
+  ],
+  "pass_fail_matrix_file": "pass-fail-matrix.json",
+  "defects": [
+    {
+      "id": "T45-1",
+      "fleet45_overlap": "residual",
+      "severity": "minor",
+      "status": "static-exact+runtime-correlated",
+      "title": "Abrupt attachment drop clears controller without broadcasting control release",
+      "rust": "rust/crates/api/terminal-controller/src/units/u004b/terminal.rs:835-848 Drop removes the follower and clears controller without broadcast_state; explicit detach at 787-823 broadcasts. rust/apps/web/src/backend.rs:3725-3739 places detach after the stream loop, while rust/crates/api/gateway/src/units/u001/stream_server.rs:455-464 cancels/fails streams and aborts done on socket close.",
+      "oracle": "packages/api/terminal-controller/src/terminal.ts:108-120 finally removes the follower, clears controller, broadcasts state, returns uplink, and joins input.",
+      "reproduction": "Attach follower A then follower B; abruptly close B TCP/WebSocket carrier without logical cancel. A must receive state showing control released, but the Drop-only path publishes none.",
+      "fleet45_overlap_classification": "residual",
+      "classification": "residual",
+      "prior_fleet58_status": "residual",
+      "fleet60_status": "residual",
+      "current_candidate_verification": "Exact candidate d6e23593aa48c69ef4e823a842eaddb61d2ad200 was inspected with git show, not the mutable checkout. controller/terminal/model/client/inventory, rust/apps/dsh-gpui/src/terminal.rs, and ui-sidebar-terminal locales are byte-identical to fleet58; the six integrated GPUI terminal lifecycle/input/roster functions and all nine backend terminal RPC functions are byte-identical after line shifts. Mechanical check drop_release_broadcast_absent defect_present=True at the exact candidate; oracle mechanical checks all pass at 4b399c39a6d1479cd84ca591b4d7c88e24d38a96.",
+      "fleet60_runtime_correlation": "Fresh runtime abruptly closed the controlling attachment carrier; follower observed state_broadcast=False with frame_count=0 on the verified d6e2359 binary."
+    },
+    {
+      "id": "T45-2",
+      "fleet45_overlap": "residual",
+      "severity": "minor",
+      "status": "static-exact+runtime-correlated",
+      "title": "Host terminal list/watch order remains nondeterministic HashMap iteration",
+      "rust": "rust/crates/api/terminal-controller/src/units/u004b/controller.rs:137-143 stores terminals/pending/allocations in HashMap; list_from_owners at 1330-1357 collects unordered HashMap values.",
+      "oracle": "packages/api/terminal-controller/src/index.ts:178-183 reads insertion-ordered JavaScript Map values.",
+      "reproduction": "Create terminals order-a, order-b, order-c and compare terminal/list or terminal/watch order across processes or hash seeds.",
+      "fleet45_overlap_classification": "residual",
+      "classification": "residual",
+      "prior_fleet58_status": "residual",
+      "fleet60_status": "residual",
+      "current_candidate_verification": "Exact candidate d6e23593aa48c69ef4e823a842eaddb61d2ad200 was inspected with git show, not the mutable checkout. controller/terminal/model/client/inventory, rust/apps/dsh-gpui/src/terminal.rs, and ui-sidebar-terminal locales are byte-identical to fleet58; the six integrated GPUI terminal lifecycle/input/roster functions and all nine backend terminal RPC functions are byte-identical after line shifts. Mechanical check host_hashmap_order defect_present=True at the exact candidate; oracle mechanical checks all pass at 4b399c39a6d1479cd84ca591b4d7c88e24d38a96.",
+      "fleet60_runtime_correlation": "Fresh runtime created ['order-a', 'order-b', 'order-c'] but terminal/list returned ['order-a', 'order-c', 'order-b'] (matches=False) on the verified d6e2359 binary."
+    },
+    {
+      "id": "T45-3",
+      "fleet45_overlap": "residual, changed/narrowed (owner.pending publication was added but the check/reservation race remains)",
+      "severity": "major",
+      "status": "static-exact",
+      "title": "Agent terminal capacity check remains non-atomic across concurrent opens",
+      "rust": "rust/crates/api/terminal-controller/src/units/u004b/controller.rs:428-478 calls require_capacity, scans Agent control, inserts agent_pending at 470-474, and only then calls begin_pending at 478 (pending insertion at 1010-1017). The user-create allocation_lock at 379 is not taken in open_for_agent, so no single mutex covers the composite check-plus-reservation. Rust tasks run on a multi-threaded runtime, so two Agent opens (or Agent/user overlap) can both pass capacity before either reservation. require_capacity at 869-895 counts already published pending rows, but that does not close the race.",
+      "oracle": "packages/api/terminal-controller/src/index.ts:222-243 performs the capacity/control scan and agentPending.add without interleaving in the single-threaded JavaScript runtime; allocate at 409-432 publishes owner.pending before the first allocation await.",
+      "reproduction": "With seven retained terminals at maxTerminals=8, start two concurrent Agent terminal opens before either publishes pending. Both can pass the capacity check and commit nine terminals.",
+      "fleet45_overlap_classification": "residual",
+      "classification": "residual",
+      "prior_fleet58_status": "residual",
+      "fleet60_status": "residual",
+      "current_candidate_verification": "Exact candidate d6e23593aa48c69ef4e823a842eaddb61d2ad200 was inspected with git show, not the mutable checkout. controller/terminal/model/client/inventory, rust/apps/dsh-gpui/src/terminal.rs, and ui-sidebar-terminal locales are byte-identical to fleet58; the six integrated GPUI terminal lifecycle/input/roster functions and all nine backend terminal RPC functions are byte-identical after line shifts. Mechanical check capacity_atomicity defect_present=True at the exact candidate; oracle mechanical checks all pass at 4b399c39a6d1479cd84ca591b4d7c88e24d38a96."
+    },
+    {
+      "id": "T52-13",
+      "fleet45_overlap": "residual newly carried forward from fleet52; pre-existing but absent from fleet45 rows",
+      "severity": "minor",
+      "status": "static-exact",
+      "title": "Host terminal/watch listeners are never removed after cancellation",
+      "rust": "rust/crates/api/terminal-controller/src/units/u004b/controller.rs:649-687 pushes every watch listener into owner rosters and the spawned task exits on cancellation, but no finally/removal path deletes the listener or empty roster entry.",
+      "oracle": "packages/api/terminal-controller/src/index.ts:278-301 uses try/finally to remove the abort listener, delete the roster listener, and delete the empty roster set.",
+      "reproduction": "Open and cancel terminal/watch repeatedly, then create or update terminals. The Host owner roster vector retains every cancelled listener and keeps notifying stale Arc<Notify> entries, growing memory/work with watch count.",
+      "fleet45_overlap_classification": "residual",
+      "classification": "residual",
+      "prior_fleet58_status": "residual",
+      "fleet60_status": "residual",
+      "current_candidate_verification": "Exact candidate d6e23593aa48c69ef4e823a842eaddb61d2ad200 was inspected with git show, not the mutable checkout. controller/terminal/model/client/inventory, rust/apps/dsh-gpui/src/terminal.rs, and ui-sidebar-terminal locales are byte-identical to fleet58; the six integrated GPUI terminal lifecycle/input/roster functions and all nine backend terminal RPC functions are byte-identical after line shifts. Mechanical check watch_listener_cleanup_absent defect_present=True at the exact candidate; oracle mechanical checks all pass at 4b399c39a6d1479cd84ca591b4d7c88e24d38a96."
+    },
+    {
+      "id": "T45-4",
+      "fleet45_overlap": "residual",
+      "severity": "major",
+      "status": "static-exact",
+      "title": "Retry after terminal-list failure reuses the cached failure",
+      "rust": "rust/crates/api/terminal-controller/src/units/u004c/model.rs:188-239 has no retry computation and always calls inventory.read(false); inventory.rs:68-80 returns cached failure when refresh is false.",
+      "oracle": "packages/api/terminal-controller/src/client/model.ts:124-134 computes retry from a non-idle phase and passes it to inventory.read(retry).",
+      "reproduction": "Restore an existing terminal while discovery fails, restore connectivity, then click Retry; the cached failure is returned instead of a fresh list request.",
+      "fleet45_overlap_classification": "residual",
+      "classification": "residual",
+      "prior_fleet58_status": "residual",
+      "fleet60_status": "residual",
+      "current_candidate_verification": "Exact candidate d6e23593aa48c69ef4e823a842eaddb61d2ad200 was inspected with git show, not the mutable checkout. controller/terminal/model/client/inventory, rust/apps/dsh-gpui/src/terminal.rs, and ui-sidebar-terminal locales are byte-identical to fleet58; the six integrated GPUI terminal lifecycle/input/roster functions and all nine backend terminal RPC functions are byte-identical after line shifts. Mechanical check client_retry_cached_failure defect_present=True at the exact candidate; oracle mechanical checks all pass at 4b399c39a6d1479cd84ca591b4d7c88e24d38a96."
+    },
+    {
+      "id": "T45-5",
+      "fleet45_overlap": "residual",
+      "severity": "major",
+      "status": "static-exact",
+      "title": "New terminal after exit/closure opens an additional tab instead of replacing the ended tab",
+      "rust": "rust/apps/dsh-gpui/src/main.rs:16066-16080 wires terminal-new-ended to open_terminal(None); open_terminal at 13662-13711 always mints a fresh content id/open_content tab and only replaces a guide.",
+      "oracle": "packages/client/ui-sidebar-terminal/src/client/terminal.tsx:31-34 creates New terminal with openTab(..., replaceTab: true); lines 53-64 use it for ended terminals.",
+      "reproduction": "Type exit in a terminal, wait for Process exited, click New terminal; the corpse remains and another terminal tab opens.",
+      "fleet45_overlap_classification": "residual",
+      "classification": "residual",
+      "prior_fleet58_status": "residual",
+      "fleet60_status": "residual",
+      "current_candidate_verification": "Exact candidate d6e23593aa48c69ef4e823a842eaddb61d2ad200 was inspected with git show, not the mutable checkout. controller/terminal/model/client/inventory, rust/apps/dsh-gpui/src/terminal.rs, and ui-sidebar-terminal locales are byte-identical to fleet58; the six integrated GPUI terminal lifecycle/input/roster functions and all nine backend terminal RPC functions are byte-identical after line shifts. Mechanical check new_terminal_does_not_replace_ended defect_present=True at the exact candidate; oracle mechanical checks all pass at 4b399c39a6d1479cd84ca591b4d7c88e24d38a96."
+    },
+    {
+      "id": "T45-6",
+      "fleet45_overlap": "residual",
+      "severity": "major",
+      "status": "static-exact",
+      "title": "Missing-terminal empty state and in-place replacement action are absent from the integrated GPUI body",
+      "rust": "Exact-candidate grep finds no missingTerminal, terminal-new-missing, or TerminalBodyView use in rust/apps/dsh-gpui/src/main.rs. The integrated body renders issue only through the generic bottom error path at main.rs:16183-16193.",
+      "oracle": "packages/client/ui-sidebar-terminal/src/client/terminal.tsx:31-45 returns centered artwork, missingTerminal copy, and a primary New terminal button before rendering the screen.",
+      "reproduction": "Bind/restore a sidebar tab to a terminal the Host no longer retains; the integrated body falls through to blank/normal screen plus footer error instead of the dedicated recovery empty state.",
+      "fleet45_overlap_classification": "residual",
+      "classification": "residual",
+      "prior_fleet58_status": "residual",
+      "fleet60_status": "residual",
+      "current_candidate_verification": "Exact candidate d6e23593aa48c69ef4e823a842eaddb61d2ad200 was inspected with git show, not the mutable checkout. controller/terminal/model/client/inventory, rust/apps/dsh-gpui/src/terminal.rs, and ui-sidebar-terminal locales are byte-identical to fleet58; the six integrated GPUI terminal lifecycle/input/roster functions and all nine backend terminal RPC functions are byte-identical after line shifts. Mechanical check missing_terminal_empty_state_absent defect_present=True at the exact candidate; oracle mechanical checks all pass at 4b399c39a6d1479cd84ca591b4d7c88e24d38a96."
+    },
+    {
+      "id": "T45-7",
+      "fleet45_overlap": "residual",
+      "severity": "major",
+      "status": "static-exact",
+      "title": "Agent-terminal roster removal bypasses close-handler cleanup and leaves client attachments mounted",
+      "rust": "rust/apps/dsh-gpui/src/main.rs:14323-14354 directly closes layout rows and removes views/presentations/scrolls; it never invokes the terminal close service or TerminalPresentation::unmount (rust/apps/dsh-gpui/src/terminal.rs:262-266).",
+      "oracle": "packages/client/ui-sidebar-terminal/src/client/index.ts:113-125 closes ended Agent tabs through sidebarRight.closeIn; ui-sidebar-right service.ts:453-464 invokes the registered close handler, and ui-sidebar-terminal/index.ts:76-78 routes it to webTerminals.close.",
+      "reproduction": "Let an Agent-controlled terminal leave the roster while its sidebar tab exists; the tab disappears but the mounted TerminalView attachment/detach ownership is dropped without being called.",
+      "fleet45_overlap_classification": "residual",
+      "classification": "residual",
+      "prior_fleet58_status": "residual",
+      "fleet60_status": "residual",
+      "current_candidate_verification": "Exact candidate d6e23593aa48c69ef4e823a842eaddb61d2ad200 was inspected with git show, not the mutable checkout. controller/terminal/model/client/inventory, rust/apps/dsh-gpui/src/terminal.rs, and ui-sidebar-terminal locales are byte-identical to fleet58; the six integrated GPUI terminal lifecycle/input/roster functions and all nine backend terminal RPC functions are byte-identical after line shifts. Mechanical check agent_roster_removal_bypasses_close_handler defect_present=True at the exact candidate; oracle mechanical checks all pass at 4b399c39a6d1479cd84ca591b4d7c88e24d38a96."
+    },
+    {
+      "id": "T45-8",
+      "fleet45_overlap": "residual, changed but not fixed",
+      "severity": "major",
+      "status": "static-exact",
+      "title": "Fresh terminal startup work is serialized rather than coalesced, so duplicate adopt/connect generations remain possible",
+      "rust": "rust/crates/api/terminal-controller/src/units/u004c/client.rs:157-160 starts refresh when the model is created and model.rs:164-180 can start it again at mount. TerminalView has no creation/loading future fields (model.rs:105-126); refresh only takes operation_lock at 188-265, so the second call reruns after the first and adopt at 303-335 can spawn duplicate retain/connect generations.",
+      "oracle": "packages/api/terminal-controller/src/client/index.ts:112-117 also starts refresh at creation, but model.ts:124-134 returns an existing creation/loading promise before starting another operation, making factory and mount startup share one operation.",
+      "reproduction": "Open a fresh terminal from the shell menu or shortcut. Factory-driven and mount-driven refresh overlap; after the serialized second refresh, duplicate retain/connect generations can interleave and leave the visible attachment read-only.",
+      "fleet45_overlap_classification": "residual",
+      "classification": "residual",
+      "prior_fleet58_status": "residual",
+      "fleet60_status": "residual",
+      "current_candidate_verification": "Exact candidate d6e23593aa48c69ef4e823a842eaddb61d2ad200 was inspected with git show, not the mutable checkout. controller/terminal/model/client/inventory, rust/apps/dsh-gpui/src/terminal.rs, and ui-sidebar-terminal locales are byte-identical to fleet58; the six integrated GPUI terminal lifecycle/input/roster functions and all nine backend terminal RPC functions are byte-identical after line shifts. Mechanical check fresh_startup_coalescing_absent defect_present=True at the exact candidate; oracle mechanical checks all pass at 4b399c39a6d1479cd84ca591b4d7c88e24d38a96."
+    },
+    {
+      "id": "T45-10",
+      "fleet45_overlap": "residual",
+      "severity": "major",
+      "status": "static-exact",
+      "title": "Client dispose returns without attachment/stream/input cleanup quiescence",
+      "rust": "rust/crates/api/terminal-controller/src/units/u004c/model.rs:727-766 aborts lifetime/attachments/tasks and returns; no detached-cleanup collection is tracked or awaited.",
+      "oracle": "packages/api/terminal-controller/src/client/model.ts:327-343 tracks each detached stream cleanup in detaching and dispose() awaits Promise.all(this.detaching).",
+      "reproduction": "Mount a terminal with slow input/render or detach during output, then dispose the view/plugin. Dispose returns after cancellation signals rather than after active and detached stream iterators close.",
+      "fleet45_overlap_classification": "residual",
+      "classification": "residual",
+      "prior_fleet58_status": "residual",
+      "fleet60_status": "residual",
+      "current_candidate_verification": "Exact candidate d6e23593aa48c69ef4e823a842eaddb61d2ad200 was inspected with git show, not the mutable checkout. model.rs is byte-identical to fleet58; lines 727-766 abort lifetime/connections/attachments/tasks and return without tracking or awaiting detached stream cleanup. Oracle mechanical checks all pass at 4b399c39a6d1479cd84ca591b4d7c88e24d38a96."
+    },
+    {
+      "id": "T45-11",
+      "fleet45_overlap": "residual",
+      "severity": "major",
+      "status": "static-exact",
+      "title": "Integrated terminal keyboard/paste encoding remains simplified and does not use the xterm parity implementation",
+      "rust": "rust/apps/dsh-gpui/src/main.rs:14221-14268 hard-codes a small key table: Shift+Tab still sends TAB, modified arrows/function keys are absent, and paste writes raw clipboard text. Exact-candidate grep finds no evaluate_terminal_key or terminal_paste_data use in main.rs even though u168c exports them.",
+      "oracle": "packages/client/ui-sidebar-terminal/src/client/terminal.tsx:100-121 constructs xterm.js and forwards xterm-encoded onData to model.write; xterm owns standard modified-key and paste encoding.",
+      "reproduction": "Focus a terminal and press Shift+Tab or a modified arrow in an application reading key input. Oracle xterm emits the modified sequence; integrated GPUI sends the unmodified key. Bracketed-paste applications also do not receive the paste wrapper.",
+      "fleet45_overlap_classification": "residual",
+      "classification": "residual",
+      "prior_fleet58_status": "residual",
+      "fleet60_status": "residual",
+      "current_candidate_verification": "Exact candidate d6e23593aa48c69ef4e823a842eaddb61d2ad200 was inspected with git show, not the mutable checkout. controller/terminal/model/client/inventory, rust/apps/dsh-gpui/src/terminal.rs, and ui-sidebar-terminal locales are byte-identical to fleet58; the six integrated GPUI terminal lifecycle/input/roster functions and all nine backend terminal RPC functions are byte-identical after line shifts. Mechanical check keyboard_paste_xterm_parity_absent defect_present=True at the exact candidate; oracle mechanical checks all pass at 4b399c39a6d1479cd84ca591b4d7c88e24d38a96."
+    },
+    {
+      "id": "T45-12",
+      "fleet45_overlap": "residual",
+      "severity": "major",
+      "status": "static-exact",
+      "title": "Terminal output remains non-selectable/non-copyable in the integrated sidebar despite the selection implementation",
+      "rust": "rust/apps/dsh-gpui/src/main.rs:16104-16179 renders rows as static styled text and installs only key-down plus mouse-down focus handlers at 16142-16151; exact-candidate grep finds no terminal_selection_text/terminal_cell_in_selection/terminal_word_selection use in main.rs.",
+      "oracle": "packages/client/ui-sidebar-terminal/src/client/terminal.tsx:100-121 embeds xterm.js in the terminal surface; xterm provides pointer selection/copy behavior on rendered terminal output.",
+      "reproduction": "Drag across terminal output in the native sidebar and attempt to copy a range. There is no integrated selection model or mouse-drag lifecycle; oracle xterm selects the range.",
+      "fleet45_overlap_classification": "residual",
+      "classification": "residual",
+      "prior_fleet58_status": "residual",
+      "fleet60_status": "residual",
+      "current_candidate_verification": "Exact candidate d6e23593aa48c69ef4e823a842eaddb61d2ad200 was inspected with git show, not the mutable checkout. controller/terminal/model/client/inventory, rust/apps/dsh-gpui/src/terminal.rs, and ui-sidebar-terminal locales are byte-identical to fleet58; the six integrated GPUI terminal lifecycle/input/roster functions and all nine backend terminal RPC functions are byte-identical after line shifts. Mechanical check selection_copy_absent defect_present=True at the exact candidate; oracle mechanical checks all pass at 4b399c39a6d1479cd84ca591b4d7c88e24d38a96."
+    }
+  ]
+}

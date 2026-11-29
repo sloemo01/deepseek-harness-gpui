@@ -1,0 +1,83 @@
+{
+  "core": {
+    "generated_at": "2026-11-29T15:25:55Z",
+    "new_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+    "new_sha256": "be5e9eae00fda384734abdd029d4c6b038513b6cba17c7c153beaf14a51b5931",
+    "old_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+    "old_sha256": "be5e9eae00fda384734abdd029d4c6b038513b6cba17c7c153beaf14a51b5931",
+    "path": "rust/crates/core/agent/src/live.rs",
+    "relevant_lines": {
+      "created_publication": [
+        1239,
+        1254
+      ],
+      "registry_insertion_before_return": [
+        1273,
+        1282
+      ]
+    },
+    "unchanged_from_fleet58_baseline": true
+  },
+  "overlap": {
+    "append_events_writer_error_mapping": {
+      "baseline_same_line_region_sha256": "9ac28033cc1d49f19d27785fd06a06530765a46930ccdf9211cd7affdc484ef6",
+      "byte_content_changed": false,
+      "candidate_region_sha256": "9ac28033cc1d49f19d27785fd06a06530765a46930ccdf9211cd7affdc484ef6",
+      "new_lines": [
+        3384,
+        3417
+      ],
+      "overlapping_zero_context_hunks": []
+    },
+    "cold_projection_token_allocator": {
+      "baseline_same_line_region_sha256": "91d557d76613920fe8bcb15ded54a4589d6a002818851ef5f3e55291e99277be",
+      "byte_content_changed": false,
+      "candidate_region_sha256": "91d557d76613920fe8bcb15ded54a4589d6a002818851ef5f3e55291e99277be",
+      "new_lines": [
+        3001,
+        3012
+      ],
+      "overlapping_zero_context_hunks": []
+    },
+    "direct_session_rename": {
+      "baseline_same_line_region_sha256": "31921cff7bd087d11e5900c9aa53a222c0777a3cb90140178e28a51eab12d274",
+      "byte_content_changed": false,
+      "candidate_region_sha256": "31921cff7bd087d11e5900c9aa53a222c0777a3cb90140178e28a51eab12d274",
+      "new_lines": [
+        4570,
+        4601
+      ],
+      "overlapping_zero_context_hunks": []
+    },
+    "production_create_registration": {
+      "baseline_same_line_region_sha256": "f3ba61d0b46782a198c83a99d550881996d996aa72a2087288ae957497aa2bcd",
+      "byte_content_changed": false,
+      "candidate_region_sha256": "f3ba61d0b46782a198c83a99d550881996d996aa72a2087288ae957497aa2bcd",
+      "new_lines": [
+        5852,
+        5861
+      ],
+      "overlapping_zero_context_hunks": []
+    },
+    "production_rename_registration": {
+      "baseline_same_line_region_sha256": "f21270211493d282ab1a70ea7ab296bd1754d53f3468b1ef3cdf404c9b534c5a",
+      "byte_content_changed": false,
+      "candidate_region_sha256": "f21270211493d282ab1a70ea7ab296bd1754d53f3468b1ef3cdf404c9b534c5a",
+      "new_lines": [
+        5878,
+        5887
+      ],
+      "overlapping_zero_context_hunks": []
+    },
+    "resolve_session_create_and_direct_create": {
+      "baseline_same_line_region_sha256": "cf59af34105f5da809fe7fe4102f9dbd8160f3bd9cba3db9bbc276977b1aaa12",
+      "byte_content_changed": false,
+      "candidate_region_sha256": "cf59af34105f5da809fe7fe4102f9dbd8160f3bd9cba3db9bbc276977b1aaa12",
+      "new_lines": [
+        4309,
+        4568
+      ],
+      "overlapping_zero_context_hunks": []
+    }
+  }
+}

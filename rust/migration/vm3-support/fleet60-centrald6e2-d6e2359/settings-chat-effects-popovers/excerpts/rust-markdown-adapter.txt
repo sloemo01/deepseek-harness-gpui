@@ -1,0 +1,62 @@
+-- rust/crates/client/ui-chat/src/units/u115a/markdown_view.rs:41-59 at d6e23593aa48c69ef4e823a842eaddb61d2ad200; anchor 'MarkdownKind::InlineCode(code) => {' line 45
+    41	    for node in nodes {
+    42	        let start = out.text.len();
+    43	        match &node.kind {
+    44	            MarkdownKind::Text(text) => out.text.push_str(text),
+    45	            MarkdownKind::InlineCode(code) => {
+    46	                out.text.push_str(code);
+    47	                let end = out.text.len();
+    48	                out.highlights.push((
+    49	                    start..end,
+    50	                    HighlightStyle {
+    51	                        background_color: Some(palette.alias_markdown_inline_code.into()),
+    52	                        ..style
+    53	                    },
+    54	                ));
+    55	                continue;
+    56	            }
+    57	            MarkdownKind::SoftBreak => out.text.push('\n'),
+    58	            MarkdownKind::HardBreak => out.text.push('\n'),
+    59	            MarkdownKind::Rule => out.text.push_str("───"),
+
+-- rust/crates/client/ui-chat/src/units/u115a/markdown_view.rs:230-248 at d6e23593aa48c69ef4e823a842eaddb61d2ad200; anchor 'MarkdownKind::CodeBlock { info, text } => {' line 234
+   230	    match &node.kind {
+   231	        // Oracle CodeBlock: radius-lg code-block background, banner in the
+   232	        // banner tone with an 11/18 code-family infostring, 16px content
+   233	        // padding, content in the markdown code-block font (11/19 + delta).
+   234	        MarkdownKind::CodeBlock { info, text } => {
+   235	            let scale = &cx.theme().typography;
+   236	            let code_delta = scale.code_font_size - 11.0;
+   237	            div()
+   238	                .flex()
+   239	                .flex_col()
+   240	                .rounded(px(dsh_ui_prelude::metrics::radius::LG))
+   241	                .bg(p.alias_markdown_code_block)
+   242	                .child(
+   243	                    div()
+   244	                        .px(px(14.0))
+   245	                        .py(px(9.0))
+   246	                        .rounded_t(px(dsh_ui_prelude::metrics::radius::LG))
+   247	                        .bg(p.alias_markdown_code_block_banner)
+   248	                        .font_family(cx.theme().typography.code_family.clone())
+
+-- rust/crates/client/ui-chat/src/units/u115a/markdown_view.rs:367-385 at d6e23593aa48c69ef4e823a842eaddb61d2ad200; anchor 'MarkdownKind::InlineCode(code) => div()' line 371
+   367	                }
+   368	            }
+   369	        }
+   370	        MarkdownKind::Text(text) => div().child(text.clone()).into_any_element(),
+   371	        MarkdownKind::InlineCode(code) => div()
+   372	            .font_family(cx.theme().typography.code_family.clone())
+   373	            .bg(p.alias_markdown_inline_code)
+   374	            .child(code.clone())
+   375	            .into_any_element(),
+   376	        MarkdownKind::SoftBreak | MarkdownKind::HardBreak => div().h(px(12.0)).into_any_element(),
+   377	        // `.markdown hr { margin: 32px 0; height: 0.5px }` in the oracle sheet.
+   378	        MarkdownKind::Rule => div()
+   379	            .my(px(32.0))
+   380	            .h(px(0.5))
+   381	            .bg(p.alias_border_l2)
+   382	            .into_any_element(),
+   383	        MarkdownKind::TaskMarker(checked) => div()
+   384	            .child(if *checked { "☑" } else { "☐" })
+   385	            .into_any_element(),

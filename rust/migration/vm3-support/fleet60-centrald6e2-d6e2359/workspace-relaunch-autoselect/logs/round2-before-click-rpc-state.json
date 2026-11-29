@@ -1,0 +1,32 @@
+{
+  "captured_at": "2026-11-29T15:23:19.622312Z",
+  "round": "round2-before-click",
+  "selection": {
+    "exists": true,
+    "parsed": {
+      "sessionId": "session-58f0215c-d38a-42dc-aec0-070e784c3771"
+    },
+    "path": "/tmp/dsh60-workspace-relaunch-rpc-runtime/instance/client-local-storage.json",
+    "raw": {
+      "dsh.sessions.current": "{\"sessionId\":\"session-58f0215c-d38a-42dc-aec0-070e784c3771\"}"
+    }
+  },
+  "sessions": [
+    {
+      "contains_probe": true,
+      "event_lines": 16,
+      "session_id": "session-58f0215c-d38a-42dc-aec0-070e784c3771",
+      "sha256": "f0a3d22d3f405c9a2771f0932b9d28022d6b1e4642027393927cbb5048a200f1",
+      "size": 13455,
+      "text_excerpt": "{\"type\":\"session\",\"version\":4,\"id\":\"session-58f0215c-d38a-42dc-aec0-070e784c3771\",\"createdAt\":1795965773776,\"isSeeded\":false,\"delegationDepth\":0,\"cwd\":\"/private/tmp/dsh60-workspace-relaunch-rpc-runtime/workspace-target\",\"agentPreset\":\"standard\"}\n{\"type\":\"permission/preset\",\"seq\":0,\"time\":1795965773776,\"data\":{\"preset\":\"workspace-write\"}}\n{\"type\":\"sandbox/mode\",\"seq\":1,\"time\":1795965773776,\"data\":{\"mode\":\"workspace-write\"}}\n{\"type\":\"approval/policy\",\"seq\":2,\"time\":1795965773776,\"data\":{\"policy\":\"ask\"}}\n{\"type\":\"session/title\",\"seq\":3,\"time\":1795965773781,\"data\":{\"title\":\"fleet60 relaunch probe row\",\"messageSeqs\":[],\"source\":{\"kind\":\"user\"}}}\n{\"type\":\"agent/inbox/spliced\",\"seq\":4,\"time\":1795965773784,\"data\":{\"target\":\"next-turn\",\"start\":0,\"inserted\":[{\"id\":\"e6bbca21-1c3e-436d-a891-d5fe61c17d75\",\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"fleet60 relaunch hydration probe alpha\"}],\"source\":{\"kind\":\"user\",\"rpcId\":\"wra60-prompt\"}}]}}\n{\"type\":\"turn/start\",\"seq\":5,\"time\":1795965773784,\"data\":{\"turn\":1}}\n{\"type\":\"agent/inbox/spliced\",\"seq\":6,\"time\":1795965773784,\"data\":{\"target\":\"next-turn\",\"start\":0,\"removedCount\":1,\"inserted\":[]}}"
+    },
+    {
+      "contains_probe": false,
+      "event_lines": 4,
+      "session_id": "session-6fd0b74a-7167-44a5-a792-a3540df91d88",
+      "sha256": "eca913fbc3edbe7785e6d27df4eecfc2931cff2bb90bee101aabbaafde620fd2",
+      "size": 344,
+      "text_excerpt": "{\"type\":\"session\",\"version\":4,\"id\":\"session-6fd0b74a-7167-44a5-a792-a3540df91d88\",\"createdAt\":1795965779978,\"isSeeded\":false,\"delegationDepth\":0,\"cwd\":\"/private/tmp/dsh60-workspace-relaunch-rpc-runtime/workspace-target\",\"agentPreset\":\"standard\"}\n{\"type\":\"permission/preset\",\"seq\":0,\"time\":1795965779978,\"data\":{\"preset\":\"workspace-write\"}}\n{\"type\":\"sandbox/mode\",\"seq\":1,\"time\":1795965779978,\"data\":{\"mode\":\"workspace-write\"}}\n{\"type\":\"approval/policy\",\"seq\":2,\"time\":1795965779978,\"data\":{\"policy\":\"ask\"}}"
+    }
+  ]
+}

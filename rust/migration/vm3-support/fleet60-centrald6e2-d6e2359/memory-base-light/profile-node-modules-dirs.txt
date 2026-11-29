@@ -1,0 +1,2 @@
+/tmp/dsh60-memlight-profile/home/.dsh/legacy-plugin-payload/fca1598b06715c9272f37d16/node_modules
+/tmp/dsh60-memlight-profile/home/.dsh/legacy-plugin-payload/.build-tools/node_modules

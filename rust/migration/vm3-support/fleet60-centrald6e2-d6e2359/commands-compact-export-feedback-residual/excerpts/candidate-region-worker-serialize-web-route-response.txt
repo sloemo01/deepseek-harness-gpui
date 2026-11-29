@@ -1,0 +1,27 @@
+6663: async function serializeWebRouteResponse(response) {
+6664:   const headers = [];
+6665:   if (response.headers && typeof response.headers.forEach === 'function') {
+6666:     response.headers.forEach((value, name) => {
+6667:       // Fetch Headers join set-cookie; the oracle keeps each line separate.
+6668:       if (name === 'set-cookie' && typeof response.headers.getSetCookie === 'function') return;
+6669:       headers.push([name, value]);
+6670:     });
+6671:     if (typeof response.headers.getSetCookie === 'function') {
+6672:       for (const cookie of response.headers.getSetCookie()) {
+6673:         headers.push(['set-cookie', cookie]);
+6674:       }
+6675:     }
+6676:   }
+6677:   let bodyBase64;
+6678:   if (response.body !== null && response.body !== undefined) {
+6679:     const buffer = Buffer.from(await response.arrayBuffer());
+6680:     if (buffer.length > 0) bodyBase64 = buffer.toString('base64');
+6681:   }
+6682:   return {
+6683:     status: response.status ?? 200,
+6684:     statusText: typeof response.statusText === 'string' && response.statusText.length > 0 ? response.statusText : undefined,
+6685:     headers,
+6686:     bodyBase64,
+6687:   };
+6688: }
+6689: 

@@ -1,0 +1,6 @@
+candidate_commit=d6e23593aa48c69ef4e823a842eaddb61d2ad200
+candidate_revparse=d6e23593aa48c69ef4e823a842eaddb61d2ad200
+oracle_head=4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+rust_checkout_head=57a22bc1c9747bb065bf72aa8a7435697f503641
+note=mutable checkout HEAD not used for candidate source
+oracle_relevant_files_status=clean

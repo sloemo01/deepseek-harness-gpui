@@ -1,0 +1,4 @@
+165	    pasteText: (text) => {
+166	      if (gate.current.machineBusy || gate.current.locked) return
+167	      keyboard.paste(text)
+168	    },

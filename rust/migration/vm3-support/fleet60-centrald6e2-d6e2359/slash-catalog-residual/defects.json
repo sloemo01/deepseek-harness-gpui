@@ -1,0 +1,281 @@
+{
+  "generated_at": "2026-11-29T15:25:26.494435Z",
+  "candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "oracle_repo_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "defect_count": 10,
+  "defects": [
+    {
+      "id": "SLASH-CATALOG-001",
+      "severity": "high",
+      "classification": "residual",
+      "title": "Client contribution semantics absent in GPUI: /model and /file rows are never synthesized",
+      "status": "fail",
+      "fleet58_overlap": "residual",
+      "oracle_refs": [
+        "packages/client/ui-commands/src/client/service.ts:226-251",
+        "packages/client/ui-conversation/src/client/apply.ts:302-310",
+        "packages/client/ui-model-selection/src/client/index.ts:124-164"
+      ],
+      "rust_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:12833-12899",
+        "rust/apps/dsh-gpui/src/main.rs:19201-19231",
+        "rust/apps/dsh-gpui/src/main.rs:12858-12890"
+      ],
+      "evidence": [
+        "exact-source-grep.txt count client_file_or_model_rows=0",
+        "candidate-main-excerpts.txt",
+        "fleet58-exact-comparison.json"
+      ],
+      "details": "Oracle appends available client contributions after host commands and gives /file a paperclip action and /model a data-icon popupSelect. Exact GPUI rows come only from command_catalog plus converted skills; no file/model synthesis or paperclip/data glyph references exist. Dead ordering keys for file/model remain but no rows can use them.",
+      "reproduction": [
+        "Open a GPUI session composer and type `/` with an empty query.",
+        "Compare rows with oracle: `/file` and `/model` are absent even when available.",
+        "Static exact-source check: `client_file_or_model_rows` grep count is 0; command_menu_overlay is byte-identical to fleet58."
+      ]
+    },
+    {
+      "id": "SLASH-CATALOG-002",
+      "severity": "high",
+      "classification": "residual",
+      "title": "popupSelect commands are not integrated into the slash composer",
+      "status": "fail",
+      "fleet58_overlap": "residual",
+      "oracle_refs": [
+        "packages/client/ui-commands/src/client/service.ts:254-316",
+        "packages/client/ui-commands/src/client/popup.ts:132-189",
+        "packages/client/ui-model-selection/src/client/index.ts:129-164",
+        "packages/client/ui-permission-presets/src/client/index.ts:186-201"
+      ],
+      "rust_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:12301-12321",
+        "rust/apps/dsh-gpui/src/main.rs:12824-12963",
+        "rust/apps/dsh-gpui/Cargo.toml"
+      ],
+      "evidence": [
+        "gpui-popup-grep.txt count=0",
+        "candidate-u144b-unwired-excerpts.txt",
+        "candidate-main-excerpts.txt"
+      ],
+      "details": "Oracle dispatches contribution/decorated host rows into PopupSelectController. The Rust u144b popup core exists but the GPUI app has zero references to u144b/popupSelect/InputTriggerController/ui-commands and Cargo.toml does not depend on ui-commands. Product behavior remains a hand-rolled picker that either inserts text or immediately executes a bare command.",
+      "reproduction": [
+        "Pick `/permission` or `/model` in oracle: a searchable popup select opens.",
+        "In GPUI exact source, `pick_command_candidate` has no popup controller path; bare commands execute and input commands insert a token.",
+        "Run the lane grep: no popup integration references exist in the GPUI app."
+      ]
+    },
+    {
+      "id": "SLASH-CATALOG-003",
+      "severity": "medium",
+      "classification": "residual",
+      "title": "Canonical built-in definitionId is dropped; behavior keys off exact command spellings",
+      "status": "fail",
+      "fleet58_overlap": "residual",
+      "oracle_refs": [
+        "packages/interaction/commands/src/types.ts:56-66",
+        "packages/interaction/commands/src/builtin.ts:4-49",
+        "packages/client/ui-commands/src/client/presentation.ts:57-64"
+      ],
+      "rust_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:1338-1343",
+        "rust/apps/dsh-gpui/src/main.rs:12307-12320",
+        "rust/apps/dsh-gpui/src/main.rs:12840-12858",
+        "rust/crates/interaction/commands/src/units/u007c/types.rs:179-190",
+        "rust/apps/web/src/backend.rs:5812-5824"
+      ],
+      "evidence": [
+        "exact-source-grep.txt definition_identity count=0",
+        "candidate-main-excerpts.txt"
+      ],
+      "details": "Backend wire descriptors carry definition_id and oracle resolves built-ins through stable plugin-owned identity, surviving localized/shadowed spellings. GPUI deserializes only name/description/input; localization, ordering, icons, and picking repeat exact English command-name branches.",
+      "reproduction": [
+        "Register or localize/shadow a built-in spelling while preserving its backend definition identity.",
+        "Oracle still resolves the built-in face/alias through definitionId.",
+        "GPUI exact source cannot: NativeCommandDescriptor has no definition_id field and grep count is zero."
+      ]
+    },
+    {
+      "id": "SLASH-CATALOG-004",
+      "severity": "high",
+      "classification": "residual",
+      "title": "Command and skill catalogs are fetch-once caches; first failure permanently becomes empty",
+      "status": "fail",
+      "fleet58_overlap": "residual",
+      "oracle_refs": [
+        "packages/client/ui-commands/src/client/service.ts:127-132",
+        "packages/client/ui-skill/src/client/index.ts:118-157"
+      ],
+      "rust_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:12113-12149",
+        "rust/apps/dsh-gpui/src/main.rs:12153-12179",
+        "rust/apps/dsh-gpui/src/main.rs:3453",
+        "rust/apps/dsh-gpui/src/main.rs:7184"
+      ],
+      "evidence": [
+        "candidate-main-excerpts.txt",
+        "exact-source-grep.txt commands_change_or_preset_selected=0"
+      ],
+      "details": "Oracle invalidates on commands/change, preset selection, and connection reset; a failed skill fetch is deleted so the next consumer retries. GPUI inserts Vec::new() on commands/list error and unwrap_or_default() on skills/list error, then future ensure calls return because the key exists. It never subscribes to commands/change or agent-preset/selected; connection/reset forwarding does not clear these maps.",
+      "reproduction": [
+        "Start a GPUI session while commands/list or skills/list fails.",
+        "Restore the backend/plugin and reopen the slash menu in the same session.",
+        "GPUI keeps the cached empty catalog; oracle retries/invalidates and shows recovered rows."
+      ]
+    },
+    {
+      "id": "SLASH-CATALOG-005",
+      "severity": "medium",
+      "classification": "residual",
+      "title": "Skills are merged into commands and same-name skills are dropped instead of forming an independent source group",
+      "status": "fail",
+      "fleet58_overlap": "residual",
+      "oracle_refs": [
+        "packages/client/ui-skill/src/client/index.ts:167-180",
+        "packages/client/ui-input-trigger/src/core/menu.ts:1-14,30-44,94-128"
+      ],
+      "rust_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:19201-19231",
+        "rust/crates/client/ui-commands/src/units/u144b/skill_menu.rs:1-31,82-168"
+      ],
+      "evidence": [
+        "candidate-main-excerpts.txt",
+        "candidate-u144b-unwired-excerpts.txt"
+      ],
+      "details": "Oracle uses independent command and skill input-trigger sources with independent filtering/generations. GPUI appends converted skills into the same commands vector, skips any skill sharing a command name, manufactures input:Some(empty hint), and therefore mishandles leading/inline filtering. The correct u144b skill projection is present but unwired.",
+      "reproduction": [
+        "Expose a skill whose name matches a command and another skill while typing `/` inline.",
+        "Oracle keeps both source groups and correct skill rows.",
+        "GPUI drops the colliding skill and treats all skills as input commands because input is manufactured."
+      ]
+    },
+    {
+      "id": "SLASH-CATALOG-006",
+      "severity": "high",
+      "classification": "residual",
+      "title": "Typed-query fuzzy ranking mechanically differs from oracle fuzzysort",
+      "status": "fail",
+      "fleet58_overlap": "residual",
+      "oracle_refs": [
+        "packages/util/text-search/src/index.ts:178-230",
+        "packages/client/ui-commands/src/client/service.ts:250-251"
+      ],
+      "rust_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:12870-12879",
+        "rust/crates/util/text-search/src/units/u078a/mod.rs"
+      ],
+      "evidence": [
+        "textsearch-comparison.json mismatchCount=1",
+        "compare-textsearch.mjs",
+        "fleet58-exact-comparison.json"
+      ],
+      "details": "Fresh exact-candidate comparison against oracle fuzzysort reproduces one ordering mismatch for query `mdl`: oracle orders [model, big-model, model-list, mxoxdxexl], Rust u078a orders [model-list, model, big-model, mxoxdxexl]. u078a is byte-identical to fleet58.",
+      "reproduction": [
+        "Run `ORACLE_HEAD=$(git -C /Users/devin/repos/deepseek-harness rev-parse HEAD) node compare-textsearch.mjs` in the artifact directory.",
+        "Observe mismatchCount=1 for query `mdl`.",
+        "In UI terms, typed slash filtering can rank rows differently from the TypeScript oracle."
+      ]
+    },
+    {
+      "id": "SLASH-CATALOG-007",
+      "severity": "medium",
+      "classification": "residual",
+      "title": "Slash-row icons are incomplete and exact-name-only; permission uses the wrong glyph",
+      "status": "fail",
+      "fleet58_overlap": "residual",
+      "oracle_refs": [
+        "packages/client/ui-commands/src/client/presentation.ts:40-48",
+        "packages/client/ui-conversation/src/client/apply.ts:302-310",
+        "packages/client/ui-model-selection/src/client/index.ts:129-134"
+      ],
+      "rust_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:12951-12959",
+        "rust/apps/dsh-gpui/src/main.rs:1338-1343"
+      ],
+      "evidence": [
+        "candidate-main-excerpts.txt",
+        "exact-source-grep.txt client_file_or_model_rows=0"
+      ],
+      "details": "Oracle uses canonical built-in faces and PermissionIconFullAccessRegular, plus paperclip for /file and data icon for /model. GPUI uses exact-name string glyphs, permission is shield-outline, file/model glyphs do not exist, and any renamed built-in falls through to no icon because definition identity is discarded.",
+      "reproduction": [
+        "Open `/` in oracle and compare row glyphs.",
+        "GPUI has no file/model rows or glyphs and permission does not match oracle artwork.",
+        "Rename/localize a host command spelling: GPUI loses icon/face while oracle retains it by definitionId."
+      ]
+    },
+    {
+      "id": "SLASH-CATALOG-008",
+      "severity": "high",
+      "classification": "residual",
+      "title": "Slash-trigger tracking always uses Plain guard and composer blocked state is hard-coded false",
+      "status": "fail",
+      "fleet58_overlap": "residual",
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/input/facade.ts:96-108",
+        "packages/client/ui-conversation/src/client/input/facade.ts:469-501"
+      ],
+      "rust_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:13626-13634",
+        "rust/apps/dsh-gpui/src/main.rs:18941-18947",
+        "rust/apps/dsh-gpui/src/main.rs:19133-19152"
+      ],
+      "evidence": [
+        "candidate-main-excerpts.txt",
+        "fleet58-exact-comparison.json"
+      ],
+      "details": "Oracle derives plain/claimed/frozen guard tiers from input phase and force-closes/tracks frozen menus during submit/sending. GPUI calls detect_trigger with GuardTier::Plain in both tracking and launcher paths, and InputBarFacts hard-codes blocked:false even while Sending/Claimed are represented.",
+      "reproduction": [
+        "Open a slash menu, then submit/send or otherwise move the composer into a sending/adjudicating state.",
+        "Oracle freezes/dismisses transient input layers according to phase.",
+        "GPUI exact source still detects slash as Plain and reports blocked:false, leaving incorrect menu/interaction semantics."
+      ]
+    },
+    {
+      "id": "SLASH-CATALOG-009",
+      "severity": "medium",
+      "classification": "residual",
+      "title": "Plus/command-menu launcher mutates the draft instead of opening a synthetic menu over current selection",
+      "status": "fail",
+      "fleet58_overlap": "residual",
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/apply.ts:546-558"
+      ],
+      "rust_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:13626-13651"
+      ],
+      "evidence": [
+        "candidate-main-excerpts.txt",
+        "fleet58-exact-comparison.json"
+      ],
+      "details": "Oracle toggleCommandMenu dismisses popups and opens inputTriggers source `command` with a synthetic trigger/query/span based on the current selection, without editing the draft. GPUI appends whitespace if needed, appends `/`, and calls input.set_draft(Draft::new(&next)), destroying exact draft/selection semantics.",
+      "reproduction": [
+        "Enter draft text, place a non-end selection/caret, and invoke the plus/command-menu launcher.",
+        "Oracle opens the menu without mutating the draft.",
+        "GPUI appends a slash into the draft through set_draft; the function is byte-identical to fleet58."
+      ]
+    },
+    {
+      "id": "SLASH-CATALOG-010",
+      "severity": "medium",
+      "classification": "residual",
+      "title": "Loading/empty state is one aggregate state instead of independent source generations",
+      "status": "fail",
+      "fleet58_overlap": "residual",
+      "oracle_refs": [
+        "packages/client/ui-input-trigger/src/core/menu.ts:1-14,30-44,81-128"
+      ],
+      "rust_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:12893-12924",
+        "rust/apps/dsh-gpui/src/main.rs:19198-19231"
+      ],
+      "evidence": [
+        "candidate-main-excerpts.txt",
+        "candidate-u144b-unwired-excerpts.txt"
+      ],
+      "details": "Oracle seeds one pending group per source, keeps stale rows during revalidation, drops failed groups independently, and auto-closes only when every group is ready-empty. GPUI ORs command/skill loading into one bool, premerges rows, shows skeletons only when the combined vector is empty, and closes when the combined vector is empty.",
+      "reproduction": [
+        "Make command and skill catalogs settle at different times or make only one source fail/return empty.",
+        "Oracle independently renders/settles the two source groups.",
+        "GPUI cannot represent that state because sources are merged before rendering and loading is a single ORed boolean."
+      ]
+    }
+  ]
+}

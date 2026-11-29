@@ -1,0 +1,102 @@
+{
+  "candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "generated_at": "2026-11-29T15:32:46.306406Z",
+  "rows": [
+    {
+      "classification": null,
+      "defect": null,
+      "evidence": "binary-verification.json: dsh and dsh-gpui sha256/size/mtime match build-manifest-copy.json for exact candidate d6e23593aa48c69ef4e823a842eaddb61d2ad200; built_at 2026-11-29T15:20:18.665153+00:00",
+      "id": "R1",
+      "name": "binary freshness and exact candidate manifest",
+      "status": "pass"
+    },
+    {
+      "classification": null,
+      "defect": null,
+      "evidence": "turn/start, step/start, request/header present; streaming visibility probe count reaches 1217 dark glyph pixels; no turn/end before Escape",
+      "id": "R2",
+      "name": "active live streaming model turn established before Escape",
+      "status": "pass"
+    },
+    {
+      "classification": "residual-critical",
+      "defect": "D1",
+      "evidence": "presses 266.459 ms apart before-to-before, 309.715 ms apart after-to-after, and 432.461 ms first-before-to-second-after; turn_end_reasons=[]",
+      "id": "R3",
+      "name": "quick double-Escape cancels within oracle interval",
+      "status": "fail"
+    },
+    {
+      "classification": "residual-critical",
+      "defect": "D1",
+      "evidence": "first-second-before interval 827.124 ms exceeds 500 ms and second-third-before interval 269.407 ms is within 500 ms, but expiry_probe_turn_end_reasons=[]",
+      "id": "R4",
+      "name": "expiry/rearm generation probe",
+      "status": "fail"
+    },
+    {
+      "classification": "stale-subsumed-by-regression",
+      "defect": "D2",
+      "evidence": "no fixed input observer/reset path exists statically; runtime cannot distinguish reset behavior because cancellation is absent",
+      "id": "R5",
+      "name": "pointer reset semantics",
+      "status": "fail"
+    },
+    {
+      "classification": "residual",
+      "defect": "D1",
+      "evidence": "rust/apps/dsh-gpui/src/main.rs:9623-9633; rust/apps/dsh-gpui/src/main.rs:10739-10763; rust/apps/dsh-gpui/src/main.rs:20948-20954; no StopSequence/EscapeShortcut/cancel_active_session/observe_fixed_input production refs",
+      "id": "S1",
+      "name": "production GPUI shell installs a double-Escape cancellation path",
+      "status": "fail"
+    },
+    {
+      "classification": "residual",
+      "defect": "D2",
+      "evidence": "u121c/mod.rs:1-5 exports only contracts; stop.rs and shortcut.rs exist but have no production caller",
+      "id": "S2",
+      "name": "u121c stop/shortcut files compiled and wired",
+      "status": "fail"
+    },
+    {
+      "classification": "residual-incomplete-even-if-wired",
+      "defect": "D2",
+      "evidence": "shortcut.rs:81-85 fixed interval plus empty release; shortcut.rs:116-121 generation: 0; oracle stop-shortcut.ts:25-30,56-62 uses volatile stopSequenceMs, binding object identity, and watcher release/establishment",
+      "id": "S3",
+      "name": "timing/reset/generation oracle parity",
+      "status": "fail"
+    },
+    {
+      "classification": "residual-fleet45-R4-native",
+      "defect": "D3",
+      "evidence": "apply.rs:395-406 dead definition; shortcuts.rs:249-267 registers only ui::fixed_commands; fixed.rs:28-52 only move/select/dismiss; native binary lacks response.stop. Adjacent standalone Web catalog row exists at browser_app.rs:8972 but does not fix native GPUI.",
+      "id": "S4",
+      "name": "native response.stop fixed shortcut metadata",
+      "status": "fail"
+    },
+    {
+      "classification": "residual-fleet45-R5",
+      "defect": "D4",
+      "evidence": "session.rs:609-633 records prompt_error; main.rs has no prompt_error reference, rust/apps/dsh-gpui/src/main.rs:13604-13618 writes runtime.error, rust/apps/dsh-gpui/src/main.rs:19166-19176 has toast None",
+      "id": "S5",
+      "name": "stop failure composer promptError toast",
+      "status": "fail"
+    },
+    {
+      "classification": null,
+      "defect": null,
+      "evidence": "native-relevant-file-comparison.json: every relevant non-main Escape/stop/cancellation file is byte-identical to fleet58",
+      "id": "C1",
+      "name": "non-main relevant files changed since fleet58",
+      "status": "pass"
+    },
+    {
+      "classification": null,
+      "defect": null,
+      "evidence": "native-relevant-file-comparison.json: all anchored relevant hunks byte-identical apart from line shifts; main.rs/browser_app.rs diffs are unrelated candidate work",
+      "id": "C2",
+      "name": "relevant Escape/stop/browser hunks changed since fleet58",
+      "status": "pass"
+    }
+  ]
+}

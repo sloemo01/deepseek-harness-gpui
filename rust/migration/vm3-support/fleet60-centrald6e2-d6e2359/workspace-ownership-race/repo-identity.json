@@ -1,0 +1,13 @@
+{
+  "candidate": {
+    "commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+    "object_type": "commit",
+    "show": "d6e23593aa48c69ef4e823a842eaddb61d2ad200\n2026-11-29 07:16:08 -0800\ndocs: readme progress \u2014 fusion wave-2 (ask-question, permissions, think rows)"
+  },
+  "fleet59_note": "fleet59 was killed minutes after launch and was not treated as complete evidence",
+  "oracle": {
+    "head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+    "status_porcelain": ""
+  },
+  "prior_complete_baseline": "725e33f29b3c3e336fa9aade145c7de68d95701b"
+}

@@ -1,0 +1,51 @@
+264:            .map(|entry| entry.policy.clone())
+265:    }
+266:
+267:    /// Decide one gateway request. Owner and `remoteAccess/follow` are always allowed.
+268:    pub fn decide(&self, request: RemoteAccessRequest<'_>) -> RemoteAccessDecision {
+269:        if request.principal.kind == "owner" || request.action == FOLLOW_ACTION {
+270:            return RemoteAccessDecision::allow();
+271:        }
+272:        let Some(policy) = self.policy(&request.principal.kind) else {
+273:            return RemoteAccessDecision::deny("no-allow");
+274:        };
+275:        let bindings = match policy.bindings(request.principal) {
+276:            Ok(bindings) => bindings,
+277:            Err(_) => return RemoteAccessDecision::deny("policy-failed"),
+278:        };
+279:        for resource in request.resources {
+280:            match evaluate(bindings.as_slice(), request.action, resource, request.args) {
+281:                Evaluation::Allow => {}
+282:                Evaluation::Failed => return RemoteAccessDecision::deny("policy-failed"),
+283:                Evaluation::Refuse(reason) => {
+284:                    if let Some(reason) = reason {
+285:                        return RemoteAccessDecision::deny(reason);
+286:                    }
+287:                    return match policy.explain(&request) {
+288:                        Ok(Some(reason)) => RemoteAccessDecision::deny(reason),
+289:                        Ok(None) => RemoteAccessDecision::deny("no-allow"),
+290:                        Err(_) => RemoteAccessDecision::deny("policy-failed"),
+291:                    };
+292:                }
+293:            }
+294:        }
+295:        RemoteAccessDecision::allow()
+296:    }
+297:
+298:    /// Direct list filtering primitive: whether the endpoint action is allowed
+299:    /// on one resource without call arguments.
+300:    pub fn allows(
+301:        &self,
+302:        principal: Option<&Principal>,
+303:        action: &str,
+304:        resource: &RemoteAccessResource,
+305:    ) -> bool {
+306:        let Some(principal) = principal else {
+307:            return true;
+308:        };
+309:        if principal.kind == "owner" {
+310:            return true;
+311:        }
+312:        self.decide(RemoteAccessRequest {
+313:            principal,
+314:            action,

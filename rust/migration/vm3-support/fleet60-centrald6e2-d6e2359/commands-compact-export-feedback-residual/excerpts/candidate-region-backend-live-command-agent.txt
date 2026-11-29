@@ -1,0 +1,47 @@
+1876: struct LiveSlashCommandAgent {
+1877:     agent: Arc<dsh_core_agent::Agent>,
+1878:     preset: Option<ScopeKey>,
+1879: }
+1880: 
+1881: impl CommandAgent for LiveSlashCommandAgent {
+1882:     fn scope_key(&self) -> ScopeKey {
+1883:         ScopeKey::new(self.agent.id().as_str())
+1884:     }
+1885: 
+1886:     fn preset_scope_key(&self) -> Option<ScopeKey> {
+1887:         self.preset.clone()
+1888:     }
+1889: 
+1890:     fn session_log(&self) -> Arc<dyn CommandSessionLog> {
+1891:         Arc::new(LiveSlashCommandLog(self.agent.session()))
+1892:     }
+1893: }
+1894: 
+1895: struct LiveSlashCommandLog(LiveSession);
+1896: 
+1897: impl LiveSlashCommandLog {
+1898:     fn append(&self, kind: &str, event: impl serde::Serialize) -> Result<(), CommandLogError> {
+1899:         self.0
+1900:             .append(SessionEventInput {
+1901:                 kind: kind.to_owned(),
+1902:                 data: serde_json::to_value(event).map_err(|error| CommandLogError(error.to_string()))?,
+1903:                 surface_op: None,
+1904:                 source_event_seqs: None,
+1905:                 ignorable: None,
+1906:                 time: None,
+1907:             })
+1908:             .map(|_| ())
+1909:             .map_err(|error| CommandLogError(error.to_string()))
+1910:     }
+1911: }
+1912: 
+1913: impl CommandSessionLog for LiveSlashCommandLog {
+1914:     fn append_command_run(&self, event: CommandRunEvent) -> Result<(), CommandLogError> {
+1915:         self.append("command/run", event)
+1916:     }
+1917: 
+1918:     fn append_command_done(&self, event: CommandDoneEvent) -> Result<(), CommandLogError> {
+1919:         self.append("command/done", event)
+1920:     }
+1921: }
+1922: 

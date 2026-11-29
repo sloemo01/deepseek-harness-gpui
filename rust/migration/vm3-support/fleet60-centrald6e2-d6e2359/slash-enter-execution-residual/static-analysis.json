@@ -1,0 +1,523 @@
+{
+  "behavioral_file_changes_since_fleet58": "Whole files main.rs, backend.rs, and desktop_remote.rs changed for unrelated streaming/browser/backend work, but every focused slash/menu/execution/trigger behavior block extracted by marker is byte-identical to fleet58 candidate 4265dcae. input_bar.rs, composer_view.rs, draft_state.rs, ui-input-trigger, remote/session command facade, command runtime, desktop.rs, factories.rs, and the validation contract are whole-file identical. See git diff artifact.",
+  "candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "candidate_locations": {
+    "rust/apps/dsh-gpui/src/main.rs": {
+      "\"commands/list\"": [
+        12129
+      ],
+      "*self.command_menu_candidates.borrow_mut() = rows": [
+        12897
+      ],
+      "InputBarEvent::Submit { draft, mode, .. }": [
+        5071
+      ],
+      "command_menu_open: slash_trigger_open || reference_trigger_open,": [
+        19161
+      ],
+      "command_with_attachments": [],
+      "enter_claimed: slash_trigger_open || reference_trigger_open,": [
+        19162
+      ],
+      "fn ensure_command_catalog": [
+        12113
+      ],
+      "fn execute_command_line": [
+        12208
+      ],
+      "fn handle_command_menu_key": [
+        12231
+      ],
+      "if candidates.is_empty() {": [
+        12269
+      ],
+      "if clear_draft {": [
+        12212
+      ],
+      "if let Err(error) = session.command(line).await": [
+        12221
+      ],
+      "if self.command_catalog.contains_key(&key) || self.command_catalog_loading.contains(&key)": [
+        12122
+      ],
+      "let slash_trigger_open = !command_menu_dismissed": [
+        18967
+      ],
+      "self.command_catalog_loading.contains(key)": [
+        18978,
+        19201
+      ],
+      "self.composer_submitting = true;": [
+        13532
+      ],
+      "this.command_catalog": [
+        5078,
+        12134,
+        12137,
+        12140
+      ],
+      "this.command_catalog.insert(key, Vec::new());": [
+        12140
+      ],
+      "this.execute_command_line(line, true, cx);": [
+        5119
+      ],
+      "this.submit_composer_admission(draft.clone(), *mode, cx);": [
+        5123
+      ],
+      "tier: GuardTier::Plain,": [
+        13632,
+        18945
+      ]
+    },
+    "rust/apps/dsh-gpui/src/remote.rs": {
+      ".filter(|value| !value.is_null())": [
+        381
+      ],
+      "commands/execute returned an invalid result": [
+        390
+      ]
+    },
+    "rust/apps/dsh/src/desktop.rs": {
+      "commands,": [
+        222
+      ],
+      "get::<dsh_interaction_commands::units::u007c::CommandRuntime>(\"commands\")": [
+        203
+      ]
+    },
+    "rust/apps/dsh/src/desktop_remote.rs": {
+      "command_runtime: profile.as_ref().map(|profile| profile.commands.clone())": [
+        851
+      ]
+    },
+    "rust/apps/web/src/backend.rs": {
+      "\"execute\",": [
+        5831
+      ],
+      "LiveSlashCommandAgent": [
+        1876,
+        1881,
+        2979
+      ],
+      "backend.execute_slash_command(&id, &line, &attachments, &invocation).await": [
+        5847
+      ],
+      "command_runtime: options": [
+        2787
+      ],
+      "install_command_serving": [
+        2812,
+        2848,
+        9061,
+        9099
+      ]
+    },
+    "rust/crates/api/session-controller/src/units/u003/remote.rs": {
+      "Ok(Some(_)) is a matched command admission; `Ok(None)` is no match": [],
+      "RemoteResult<Option<Value>>": [
+        181,
+        193
+      ]
+    },
+    "rust/crates/api/session-controller/src/units/u003/session.rs": {
+      ".map(|value| value.is_some())": [
+        669
+      ],
+      "pub async fn command(&self, line: impl Into<String>) -> RemoteResult<bool>": [
+        652
+      ],
+      "self.command_with_attachments(line, Vec::new()).await": [
+        653
+      ]
+    },
+    "rust/crates/boot/app-boot/src/units/u093a/factories.rs": {
+      "CommandRuntime::new()": [
+        1239
+      ],
+      "ctx.provide(\"commands\", self.runtime.clone())?": [
+        1219
+      ]
+    },
+    "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs": {
+      "\"up\" | \"down\" | \"home\" | \"end\" | \"enter\" | \"tab\" | \"escape\"": [
+        760
+      ],
+      "cx.emit(InputBarEvent::CommandMenuKey(key.to_owned()));": [
+        763
+      ],
+      "debug_selector(|| \"composer-card\".into())": [
+        912
+      ],
+      "if !this.props.facts.command_menu_open": [
+        754
+      ]
+    },
+    "rust/crates/client/ui-core/src/composer/draft_state.rs": {
+      "EnterAction::Consume": [
+        344,
+        451,
+        459,
+        461
+      ],
+      "claimed_by_overlay": [
+        320,
+        343,
+        455
+      ],
+      "self.claimed_by_overlay || self.repeat || !self.can_submit": [
+        343
+      ]
+    },
+    "rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs": {
+      "if guard.tier != GuardTier::Claimed && boundary_ok(draft, slash_index)": [
+        499
+      ],
+      "pub fn detect_trigger": [
+        472
+      ]
+    },
+    "rust/crates/interaction/commands/src/units/u007c/runtime.rs": {
+      "Returns `Ok(None)` when syntax or name does not resolve": [
+        756
+      ],
+      "return Ok(None);": [
+        765,
+        770
+      ]
+    },
+    "rust/crates/ui-prelude/src/composer_view.rs": {
+      ".on_key_down(cx.listener(Self::key_down))": [
+        254
+      ],
+      "cx.stop_propagation();": [
+        216
+      ],
+      "gesture.claimed_by_overlay = (self.claim_enter)(&self.draft);": [
+        100
+      ],
+      "if key == \"enter\"": [
+        89
+      ],
+      "pub enum ComposerInputEvent": [
+        16
+      ],
+      "window.prevent_default();": [
+        215
+      ]
+    },
+    "rust/migration/validation/gpui-desktop-backend-contract.md": {
+      "GPUI-BC-004": [
+        35,
+        65
+      ],
+      "`commands/execute` `{agentId,line,submittedAttachments}` is consumed by the shell but is **not composed**": [
+        35
+      ]
+    }
+  },
+  "checks": {
+    "all_typed_commands_use_detached_execute_line": true,
+    "backend_commands_execute_route_registered": true,
+    "backend_live_slash_command_agent_used": true,
+    "cache_miss_falls_through_to_prompt_admission": true,
+    "catalog_error_is_cached_empty": true,
+    "catalog_present_or_loading_blocks_retry": true,
+    "composer_input_consumes_and_stops_enter_after_overlay_claim": true,
+    "composer_input_event_has_no_command_key_variant": true,
+    "desktop_command_runtime_injected": true,
+    "detached_command_handles_only_err": true,
+    "enter_claimed_is_raw_trigger_open": true,
+    "execute_line_clears_draft_before_rpc": true,
+    "input_bar_captures_menu_keyboard_when_raw_open": true,
+    "main_has_no_command_with_attachments_call": true,
+    "menu_empty_key_handler_returns": true,
+    "menu_open_is_raw_loading_or_nonempty_catalog_state": true,
+    "oracle_busy_enter_is_ignored_while_submitting": true,
+    "oracle_claim_submit_forwards_attachments": true,
+    "oracle_claimed_guard_feeds_trigger_tracking": true,
+    "oracle_detached_admission_miss_notice": true,
+    "oracle_empty_ready_groups_autoclose": true,
+    "oracle_enter_strong_waits_catalog": true,
+    "oracle_no_highlight_enter_passes": true,
+    "ordinary_prompt_path_has_submitting_flag": true,
+    "session_command_convenience_sends_empty_attachments": true,
+    "session_command_maps_absent_admission_to_false": true,
+    "slash_detection_hardcoded_plain_count": 2,
+    "trigger_suppresses_slash_only_for_claimed_tier": true,
+    "typed_enter_resolves_only_synchronous_command_catalog_cache": true,
+    "validation_contract_still_claims_execute_not_composed": true
+  },
+  "fleet58_comparison_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "fleet58_file_continuity": {
+    "rust/apps/dsh-gpui/src/main.rs": {
+      "candidate_sha256": "68d31bb4b79e974911006ca85a339070d61242ec349fb87f0c74870ba40a54f8",
+      "fleet58_sha256": "228f3b1fb5d52d8ab79104a227595bd318b36d76efeacbbf437e0f2c6b5018af",
+      "identical_to_fleet58": false
+    },
+    "rust/apps/dsh-gpui/src/remote.rs": {
+      "candidate_sha256": "228669a9eda7456caee63f969319809677e76e28ded5c278052bbd099df2e6b8",
+      "fleet58_sha256": "228669a9eda7456caee63f969319809677e76e28ded5c278052bbd099df2e6b8",
+      "identical_to_fleet58": true
+    },
+    "rust/apps/dsh/src/desktop.rs": {
+      "candidate_sha256": "025dd1a0a7f36ab53c9169174a016bc4214869e276c44ca2e7d959cbcffc7c2e",
+      "fleet58_sha256": "025dd1a0a7f36ab53c9169174a016bc4214869e276c44ca2e7d959cbcffc7c2e",
+      "identical_to_fleet58": true
+    },
+    "rust/apps/dsh/src/desktop_remote.rs": {
+      "candidate_sha256": "c0dea129a30d0f588457b023b4d2e8c14cca352910946cbd645e92690a6621c9",
+      "fleet58_sha256": "083735442f74e67449aef904f24935e568923c1b5ff5a1693c34c0c03654e334",
+      "identical_to_fleet58": false
+    },
+    "rust/apps/web/src/backend.rs": {
+      "candidate_sha256": "430c2019ece1264b48f0b47bed0ed2b8d73f1fdb48147f35667f755def60d511",
+      "fleet58_sha256": "adc50840fe2091b3dcdd28112a77fd66032ab7ad1b91a2f848b61f3907887cfc",
+      "identical_to_fleet58": false
+    },
+    "rust/crates/api/session-controller/src/units/u003/remote.rs": {
+      "candidate_sha256": "7ebee332f731f5e47818a7f698d9d4c3c51bacb6ee894a2762dc001e6d7824b1",
+      "fleet58_sha256": "7ebee332f731f5e47818a7f698d9d4c3c51bacb6ee894a2762dc001e6d7824b1",
+      "identical_to_fleet58": true
+    },
+    "rust/crates/api/session-controller/src/units/u003/session.rs": {
+      "candidate_sha256": "1e0c24f9ddd399d04023ae4d6cbde49c03ad85055f4003005142ebc925ad2fe6",
+      "fleet58_sha256": "1e0c24f9ddd399d04023ae4d6cbde49c03ad85055f4003005142ebc925ad2fe6",
+      "identical_to_fleet58": true
+    },
+    "rust/crates/boot/app-boot/src/units/u093a/factories.rs": {
+      "candidate_sha256": "bd39a2fbf3fce965ea9983663b859e5effef54c43835e91425837e466ddc10e0",
+      "fleet58_sha256": "bd39a2fbf3fce965ea9983663b859e5effef54c43835e91425837e466ddc10e0",
+      "identical_to_fleet58": true
+    },
+    "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs": {
+      "candidate_sha256": "b20f37ed4d544b9a917ccd2745eaa193e59973f982965feee22d694eb98b38cb",
+      "fleet58_sha256": "b20f37ed4d544b9a917ccd2745eaa193e59973f982965feee22d694eb98b38cb",
+      "identical_to_fleet58": true
+    },
+    "rust/crates/client/ui-core/src/composer/draft_state.rs": {
+      "candidate_sha256": "b46362e94710fa0f9f4804ab141dec69ba8ebc868e8ddc34d0e8c198ce13565c",
+      "fleet58_sha256": "b46362e94710fa0f9f4804ab141dec69ba8ebc868e8ddc34d0e8c198ce13565c",
+      "identical_to_fleet58": true
+    },
+    "rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs": {
+      "candidate_sha256": "77d25c5874d2db2bdf3e5f0e7b12b7a8e5ae779eb5fa972eba12f924fe690b09",
+      "fleet58_sha256": "77d25c5874d2db2bdf3e5f0e7b12b7a8e5ae779eb5fa972eba12f924fe690b09",
+      "identical_to_fleet58": true
+    },
+    "rust/crates/interaction/commands/src/units/u007c/runtime.rs": {
+      "candidate_sha256": "b6309ca75c1c6fefc12c2f8be674d8d489d8a73daaa986bf8936e0605ec43102",
+      "fleet58_sha256": "b6309ca75c1c6fefc12c2f8be674d8d489d8a73daaa986bf8936e0605ec43102",
+      "identical_to_fleet58": true
+    },
+    "rust/crates/ui-prelude/src/composer_view.rs": {
+      "candidate_sha256": "5e7bd06f0dbdf7bd92e4f8ef7baee16205fbce7c22ebd148872567e1b8fb620e",
+      "fleet58_sha256": "5e7bd06f0dbdf7bd92e4f8ef7baee16205fbce7c22ebd148872567e1b8fb620e",
+      "identical_to_fleet58": true
+    },
+    "rust/migration/validation/gpui-desktop-backend-contract.md": {
+      "candidate_sha256": "6603055021786aa20c27c2fd4a3b23df330fe15cc8f42f9e28aaa3d9aedb5459",
+      "fleet58_sha256": "6603055021786aa20c27c2fd4a3b23df330fe15cc8f42f9e28aaa3d9aedb5459",
+      "identical_to_fleet58": true
+    }
+  },
+  "fleet58_focused_block_continuity": {
+    "command_menu_key_and_pick": {
+      "candidate_line": 12231,
+      "candidate_sha256": "2dafc794e6ede56b78c742f611e1d8314e192cc288876878cf5327643e8f2afd",
+      "end_marker": "fn ensure_reference_menu",
+      "fleet58_line": 12211,
+      "fleet58_sha256": "2dafc794e6ede56b78c742f611e1d8314e192cc288876878cf5327643e8f2afd",
+      "identical_to_fleet58": true,
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "start_marker": "fn handle_command_menu_key"
+    },
+    "composer_input_key_handling": {
+      "candidate_line": 86,
+      "candidate_sha256": "57fc9ab65e63901cb5caa2f77d49bb9672d314afe785f9ecd8450df1bed82393",
+      "end_marker": "fn mouse_down",
+      "fleet58_line": 86,
+      "fleet58_sha256": "57fc9ab65e63901cb5caa2f77d49bb9672d314afe785f9ecd8450df1bed82393",
+      "identical_to_fleet58": true,
+      "path": "rust/crates/ui-prelude/src/composer_view.rs",
+      "start_marker": "fn key_down(&mut self, event: &KeyDownEvent"
+    },
+    "ensure_command_catalog": {
+      "candidate_line": 12113,
+      "candidate_sha256": "330b101b50a6ab22ceab65ed3231daa9886b5258291522bad5db373d3698f174",
+      "end_marker": "fn ensure_skill_catalog",
+      "fleet58_line": 12093,
+      "fleet58_sha256": "330b101b50a6ab22ceab65ed3231daa9886b5258291522bad5db373d3698f174",
+      "identical_to_fleet58": true,
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "start_marker": "fn ensure_command_catalog"
+    },
+    "execute_command_line": {
+      "candidate_line": 12208,
+      "candidate_sha256": "26ddd2f9cde4619a0924fc7dd555c41d9d7e1d40289950aeb767e73a9bbbeac1",
+      "end_marker": "fn handle_command_menu_key",
+      "fleet58_line": 12188,
+      "fleet58_sha256": "26ddd2f9cde4619a0924fc7dd555c41d9d7e1d40289950aeb767e73a9bbbeac1",
+      "identical_to_fleet58": true,
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "start_marker": "fn execute_command_line"
+    },
+    "inputbar_facts_and_menu_overlay": {
+      "candidate_line": 19102,
+      "candidate_sha256": "8140697124d8fd65f56e74d5bd10633684e98c5c1ae1aa6290cd52d85651a71b",
+      "end_marker": "let command_menu = Rc::new",
+      "fleet58_line": 19053,
+      "fleet58_sha256": "8140697124d8fd65f56e74d5bd10633684e98c5c1ae1aa6290cd52d85651a71b",
+      "identical_to_fleet58": true,
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "start_marker": "let command_claim = if draft.starts_with"
+    },
+    "inputbar_parent_key_listener": {
+      "candidate_line": 753,
+      "candidate_sha256": "14c2357681aafd6ffb6ffe5866e4505aecd8abdefa0ed46b23133a14d2bd6909",
+      "end_marker": "}));",
+      "fleet58_line": 753,
+      "fleet58_sha256": "14c2357681aafd6ffb6ffe5866e4505aecd8abdefa0ed46b23133a14d2bd6909",
+      "identical_to_fleet58": true,
+      "path": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs",
+      "start_marker": ".on_key_down(cx.listener(|this, event: &KeyDownEvent"
+    },
+    "render_trigger_state": {
+      "candidate_line": 18941,
+      "candidate_sha256": "e33730d64d86d3b76bb2820055c6e4d9e32e964042164118986ce1ada5cbf773",
+      "end_marker": "let continuable_subagent =",
+      "fleet58_line": 18892,
+      "fleet58_sha256": "e33730d64d86d3b76bb2820055c6e4d9e32e964042164118986ce1ada5cbf773",
+      "identical_to_fleet58": true,
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "start_marker": "let trigger_hit = detect_trigger"
+    },
+    "toggle_command_menu_plain_guard": {
+      "candidate_line": 13626,
+      "candidate_sha256": "06b7d235134ffe0eaecb3ffe99278c2070bbe192f445fff80e798ab960ff6869",
+      "end_marker": "fn toggle_terminal",
+      "fleet58_line": 13606,
+      "fleet58_sha256": "06b7d235134ffe0eaecb3ffe99278c2070bbe192f445fff80e798ab960ff6869",
+      "identical_to_fleet58": true,
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "start_marker": "fn toggle_composer_command_menu"
+    },
+    "typed_submit_slash_admission": {
+      "candidate_line": 5071,
+      "candidate_sha256": "317761a2ded0741f49c1db542a74330b58b9bd01f9c1fada5a46862c8a42c412",
+      "end_marker": "InputBarEvent::SteerQueue =>",
+      "fleet58_line": 5051,
+      "fleet58_sha256": "317761a2ded0741f49c1db542a74330b58b9bd01f9c1fada5a46862c8a42c412",
+      "identical_to_fleet58": true,
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "start_marker": "InputBarEvent::Submit { draft, mode, .. } => {"
+    }
+  },
+  "generated_at": "2026-11-29T15:23:17.727528Z",
+  "method": "git show exact commits only; substring/line mechanical extraction; sha256 continuity comparison; focused behavior blocks compared byte-for-byte; no mutable parent source used",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "oracle_locations": {
+    "packages/client/ui-commands/src/client/directory.ts": {
+      "async ensureReady": [
+        136
+      ],
+      "throw new Error(`command directory warmup failed": [
+        143
+      ],
+      "void this.refresh(sessionId)": [
+        75,
+        97,
+        140
+      ]
+    },
+    "packages/client/ui-commands/src/client/service.ts": {
+      "await this.directory.ensureReady(session.sessionId, signal)": [
+        292,
+        344
+      ],
+      "if (outcome.kind === 'error') this.noticeFor": [
+        472
+      ],
+      "if (result.value === undefined) return { kind: 'error', text: `unknown or malformed command: ${line}` }": [
+        427
+      ],
+      "private runDetached": [
+        468
+      ],
+      "submit: (args, _actx, attachments) => this.execute(session, line + args, attachments)": [
+        405
+      ],
+      "this.runDetached(desc, session, canonical)": [
+        366
+      ]
+    },
+    "packages/client/ui-conversation/src/client/input/editor/keymap.ts": {
+      "handlers.submit(event?.ctrlKey === true || event?.metaKey === true)": [
+        339
+      ],
+      "if (handlers.arbitrate('enter', false) !== 'pass')": [
+        332
+      ]
+    },
+    "packages/client/ui-conversation/src/client/input/facade.ts": {
+      "case 'claimed': return 'claimed'": [
+        100
+      ],
+      "this.projection.detectText, caret, { tier: guardOf(this.core.state.phase) }, this.rev": [
+        259
+      ]
+    },
+    "packages/client/ui-conversation/src/client/input/machine.ts": {
+      "if (this.phase === 'adjudicating' || this.phase === 'submitting' || this.phase === 'sending') return []": [
+        139
+      ],
+      "if (trimmed.startsWith('/'))": [
+        149
+      ],
+      "private onAdjudicationFailed": [
+        178
+      ],
+      "private onSubmitSettled": [
+        186
+      ],
+      "return [{ type: 'adjudicate', attempt, draft }]": [
+        151
+      ],
+      "return [{ type: 'notice', level: 'error', text: message }]": [
+        182
+      ],
+      "this.phase = 'submitting'": [
+        143,
+        164
+      ]
+    },
+    "packages/client/ui-input-trigger/src/client/controller.ts": {
+      "if (!state.open) return 'pass'": [
+        268
+      ],
+      "if (group === undefined || group.status !== 'ready') return 'consumed'": [
+        293,
+        302
+      ],
+      "if (state.highlight === null) return 'pass'": [
+        288,
+        298
+      ],
+      "this.pick(state.highlight.source, state.highlight.index)": [
+        294,
+        309
+      ]
+    },
+    "packages/client/ui-input-trigger/src/core/menu.ts": {
+      "const allReadyEmpty": [
+        78
+      ],
+      "if (allReadyEmpty(groups)) return closed(state)": [
+        118
+      ],
+      "if (groups.length === 0 || allReadyEmpty(groups)) return closed(state)": [
+        126
+      ]
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+ "generated_at": "2026-11-29T15:22:34Z",
+ "candidate": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+ "probes": {
+  "presentation_policy_not_referenced_by_shell": true,
+  "transcript_user_fixed_14": true,
+  "primitive_markdown_no_theme_font_sizes": true,
+  "font_fallback_first_only": true,
+  "assistant_markdown_handler_none": true,
+  "transcript_direct_rpc_no_revision": true,
+  "enter_direct_rpc_no_revision": true,
+  "popupselect_absent": true,
+  "compact_false_count": 2,
+  "permission_error_appended": false
+ }
+}

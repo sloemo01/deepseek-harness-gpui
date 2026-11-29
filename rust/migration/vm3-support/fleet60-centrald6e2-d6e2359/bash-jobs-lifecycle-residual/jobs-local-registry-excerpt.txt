@@ -1,0 +1,666 @@
+--- 1 160
+    1	//! Process-local in-memory job registry.
+    2	//!
+    3	//! This is the Rust port of `packages/jobs/jobs-local/src/index.ts`. Cordis
+    4	//! fibers and the real Agent/Session objects are cross-lane integration
+    5	//! surfaces; this unit exposes narrow owner/session/scope facades while
+    6	//! implementing the complete registry state machine locally.
+    7	
+    8	use std::collections::{HashMap, HashSet};
+    9	use std::sync::atomic::{AtomicU64, Ordering};
+   10	use std::sync::{Arc, Mutex};
+   11	use std::time::{SystemTime, UNIX_EPOCH};
+   12	
+   13	use dsh_prelude::futures::FutureExt;
+   14	use dsh_prelude::serde::{Deserialize, Serialize};
+   15	use dsh_prelude::serde_json::{Map, Value, json};
+   16	use dsh_prelude::tokio::{self, sync::watch};
+   17	use dsh_prelude::uuid::Uuid;
+   18	
+   19	use super::events::{
+   20	    ControllerRegistration, EventSubscription, JobEventHub, JobEventListener, JobScopeLayers,
+   21	    ScopeGraph, ScopeKey, WarnSink, attach_controller,
+   22	};
+   23	use super::pump::{PumpHandle, PumpSink, start_pump};
+   24	use super::ring::OutputRing;
+   25	use super::types::{
+   26	    JobAppendOptions, JobDoneFuture, JobError, JobErrorCode, JobEvent, JobEventFilter, JobHooks,
+   27	    JobId, JobOutcome, JobOutputRead, JobOutputSource, JobRead, JobSettleCause, JobStatus,
+   28	    JobToolCall, JobView, MAX_SAFE_INTEGER, SessionId, json_number,
+   29	};
+   30	
+   31	/// Timeout code that distinguishes a bounded wait from caller cancellation.
+   32	pub const TASK_WAIT_TIMEOUT: &str = "TASK_WAIT_TIMEOUT";
+   33	
+   34	const DEFAULT_MAX_CONCURRENT_JOBS_PER_OWNER: u64 = 10;
+   35	const DEFAULT_RETAIN_BYTES: u64 = 256 * 1024;
+   36	const DEFAULT_SETTLED_RETAIN_BYTES: u64 = 16 * 1024;
+   37	const DEFAULT_PUMP_POLL_MS: u64 = 150;
+   38	const MAX_TIMER_DELAY_MS: f64 = 2_147_483_647.0;
+   39	
+   40	/// Configuration for the process-local job registry.
+   41	#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize)]
+   42	#[serde(crate = "dsh_prelude::serde", rename_all = "camelCase")]
+   43	pub struct Config {
+   44	    pub max_concurrent_jobs_per_owner: Option<f64>,
+   45	    pub retain_bytes: Option<f64>,
+   46	    pub settled_retain_bytes: Option<f64>,
+   47	    pub pump_poll_ms: Option<f64>,
+   48	}
+   49	
+   50	#[derive(Debug, Clone, Copy)]
+   51	struct ResolvedConfig {
+   52	    max_concurrent_jobs_per_owner: u64,
+   53	    retain_bytes: u64,
+   54	    settled_retain_bytes: u64,
+   55	    pump_poll_ms: u64,
+   56	}
+   57	
+   58	fn positive_safe_integer(name: &str, value: f64) -> Result<u64, JobError> {
+   59	    if !value.is_finite() || value.fract() != 0.0 || value <= 0.0 || value > MAX_SAFE_INTEGER as f64
+   60	    {
+   61	        return Err(JobError::plain(format!(
+   62	            "invalid {name}: expected a positive safe integer, got {}",
+   63	            json_number(value)
+   64	        )));
+   65	    }
+   66	    Ok(value as u64)
+   67	}
+   68	
+   69	impl Config {
+   70	    fn resolve(self) -> Result<ResolvedConfig, JobError> {
+   71	        Ok(ResolvedConfig {
+   72	            max_concurrent_jobs_per_owner: self
+   73	                .max_concurrent_jobs_per_owner
+   74	                .map(|value| positive_safe_integer("maxConcurrentJobsPerOwner", value))
+   75	                .transpose()?
+   76	                .unwrap_or(DEFAULT_MAX_CONCURRENT_JOBS_PER_OWNER),
+   77	            retain_bytes: self
+   78	                .retain_bytes
+   79	                .map(|value| positive_safe_integer("retainBytes", value))
+   80	                .transpose()?
+   81	                .unwrap_or(DEFAULT_RETAIN_BYTES),
+   82	            settled_retain_bytes: self
+   83	                .settled_retain_bytes
+   84	                .map(|value| positive_safe_integer("settledRetainBytes", value))
+   85	                .transpose()?
+   86	                .unwrap_or(DEFAULT_SETTLED_RETAIN_BYTES),
+   87	            pump_poll_ms: self
+   88	                .pump_poll_ms
+   89	                .map(|value| positive_safe_integer("pumpPollMs", value))
+   90	                .transpose()?
+   91	                .unwrap_or(DEFAULT_PUMP_POLL_MS),
+   92	        })
+   93	    }
+   94	}
+   95	
+   96	fn epoch_ms() -> u64 {
+   97	    SystemTime::now()
+   98	        .duration_since(UNIX_EPOCH)
+   99	        .unwrap_or_default()
+  100	        .as_millis()
+  101	        .min(u128::from(MAX_SAFE_INTEGER)) as u64
+  102	}
+  103	
+  104	/// Session lifecycle appender adaptation point. The integration lane binds
+  105	/// this to `Session.append`; this unit supplies exact event names and payloads.
+  106	pub type SessionEventAppender = Arc<dyn Fn(&str, Value) -> Result<(), String> + Send + Sync>;
+  107	
+  108	/// Exact live owner instance. Reusing a session id after owner replacement
+  109	/// deliberately creates a different `instance`, so old cleanup cannot cancel
+  110	/// replacement work.
+  111	#[derive(Clone)]
+  112	pub struct JobOwner {
+  113	    id: SessionId,
+  114	    instance: Uuid,
+  115	    scope: Option<ScopeKey>,
+  116	    append_event: SessionEventAppender,
+  117	}
+  118	
+  119	impl JobOwner {
+  120	    pub fn new(id: SessionId, scope: Option<ScopeKey>, append_event: SessionEventAppender) -> Self {
+  121	        Self {
+  122	            id,
+  123	            instance: Uuid::new_v4(),
+  124	            scope,
+  125	            append_event,
+  126	        }
+  127	    }
+  128	
+  129	    pub fn id(&self) -> &SessionId {
+  130	        &self.id
+  131	    }
+  132	
+  133	    pub fn scope(&self) -> Option<ScopeKey> {
+  134	        self.scope
+  135	    }
+  136	
+  137	    fn same_instance(&self, other: &Self) -> bool {
+  138	        self.instance == other.instance
+  139	    }
+  140	}
+  141	
+  142	impl std::fmt::Debug for JobOwner {
+  143	    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+  144	        f.debug_struct("JobOwner")
+  145	            .field("id", &self.id)
+  146	            .field("instance", &self.instance)
+  147	            .field("scope", &self.scope)
+  148	            .finish_non_exhaustive()
+  149	    }
+  150	}
+  151	
+  152	/// Narrow owner registry facade mirroring the live-agent lookup contract.
+  153	#[derive(Clone, Default)]
+  154	pub struct OwnerDirectory {
+  155	    owners: Arc<Mutex<HashMap<SessionId, JobOwner>>>,
+  156	}
+  157	
+  158	impl OwnerDirectory {
+  159	    pub fn new() -> Self {
+  160	        Self::default()
+--- 300 450
+  300	    Producer,
+  301	    Pump,
+  302	}
+  303	
+  304	/// Producer face of one registered job.
+  305	#[derive(Clone)]
+  306	pub struct JobHandle {
+  307	    id: JobId,
+  308	    shared: Arc<Mutex<JobShared>>,
+  309	    hub: JobEventHub,
+  310	    retain_bytes: u64,
+  311	    warn: WarnSink,
+  312	}
+  313	
+  314	impl JobHandle {
+  315	    pub fn id(&self) -> &JobId {
+  316	        &self.id
+  317	    }
+  318	
+  319	    /// Append one chunk to the output ring. Empty chunks are dropped without
+  320	    /// waking observers; post-settlement producer writes warn and drop.
+  321	    pub fn append(&self, text: impl Into<String>, options: Option<JobAppendOptions>) {
+  322	        self.append_with_writer(text.into(), options, Writer::Producer);
+  323	    }
+  324	
+  325	    /// Replace the live progress line. Settlement clears it.
+  326	    pub fn update_progress(&self, line: impl Into<String>) {
+  327	        let line = line.into();
+  328	        let emission = {
+  329	            let mut job = lock_shared(&self.shared);
+  330	            if job.status.is_terminal() {
+  331	                (self.warn)(format!(
+  332	                    "jobs: progress update on settled job {} dropped",
+  333	                    job.id
+  334	                ));
+  335	                None
+  336	            } else {
+  337	                job.progress = Some(line);
+  338	                job.registered.then(|| (job_view(&job), job.owner.clone()))
+  339	            }
+  340	        };
+  341	        if let Some((view, owner)) = emission {
+  342	            emit_job_event(&self.hub, JobEvent::Progress { job: view }, owner.as_ref());
+  343	        }
+  344	    }
+  345	
+  346	    fn append_with_writer(&self, text: String, options: Option<JobAppendOptions>, writer: Writer) {
+  347	        let emission = {
+  348	            let mut job = lock_shared(&self.shared);
+  349	            if job.status.is_terminal() {
+  350	                if writer == Writer::Producer {
+  351	                    (self.warn)(format!("jobs: append to settled job {} dropped", job.id));
+  352	                }
+  353	                None
+  354	            } else if !job.ring.append(&text, options, self.retain_bytes) {
+  355	                None
+  356	            } else if job.registered {
+  357	                Some((job.id.clone(), job.owner.clone(), job.ring.total))
+  358	            } else {
+  359	                None
+  360	            }
+  361	        };
+  362	        if let Some((id, owner, total)) = emission {
+  363	            emit_output_event(&self.hub, id, owner.as_ref(), total);
+  364	        }
+  365	    }
+  366	}
+  367	
+  368	fn emit_job_event(hub: &JobEventHub, event: JobEvent, owner: Option<&JobOwner>) {
+  369	    hub.emit(
+  370	        event,
+  371	        owner.map(JobOwner::id),
+  372	        owner.and_then(JobOwner::scope),
+  373	    );
+  374	}
+  375	
+  376	fn emit_output_event(hub: &JobEventHub, id: JobId, owner: Option<&JobOwner>, total: u64) {
+  377	    let event = JobEvent::Output {
+  378	        id,
+  379	        owner: owner.map(|owner| owner.id.clone()),
+  380	        total,
+  381	    };
+  382	    hub.emit(
+  383	        event,
+  384	        owner.map(JobOwner::id),
+  385	        owner.and_then(JobOwner::scope),
+  386	    );
+  387	}
+  388	
+  389	#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+  390	enum OwnerBucketKey {
+  391	    Unowned,
+  392	    Instance(Uuid),
+  393	}
+  394	
+  395	fn owner_bucket_key(owner: Option<&JobOwner>) -> OwnerBucketKey {
+  396	    owner.map_or(OwnerBucketKey::Unowned, |owner| {
+  397	        OwnerBucketKey::Instance(owner.instance)
+  398	    })
+  399	}
+  400	
+  401	#[derive(Default)]
+  402	struct RegistryState {
+  403	    order: Vec<JobId>,
+  404	    jobs: HashMap<JobId, Arc<TrackedJob>>,
+  405	    // Starting a producer is observable but does not commit its row until the
+  406	    // starter returns. Reserve an active slot across that window so concurrent
+  407	    // Rust callers cannot overrun a limit that was atomic in JavaScript.
+  408	    pending_active: HashMap<OwnerBucketKey, u64>,
+  409	}
+  410	
+  411	impl RegistryState {
+  412	    fn insert(&mut self, job: Arc<TrackedJob>) {
+  413	        let id = lock_shared(&job.shared).id.clone();
+  414	        self.order.push(id.clone());
+  415	        self.jobs.insert(id, job);
+  416	    }
+  417	
+  418	    fn remove(&mut self, id: &JobId) -> Option<Arc<TrackedJob>> {
+  419	        let removed = self.jobs.remove(id);
+  420	        if removed.is_some() {
+  421	            self.order.retain(|candidate| candidate != id);
+  422	        }
+  423	        removed
+  424	    }
+  425	}
+  426	
+  427	static NEXT_WAITER_ID: AtomicU64 = AtomicU64::new(1);
+  428	
+  429	/// The in-memory `jobs` registry.
+  430	#[derive(Clone)]
+  431	pub struct LocalJobRegistry {
+  432	    state: Arc<Mutex<RegistryState>>,
+  433	    layers: JobScopeLayers,
+  434	    hub: JobEventHub,
+  435	    owners: Option<OwnerDirectory>,
+  436	    config: ResolvedConfig,
+  437	    warn: WarnSink,
+  438	}
+  439	
+  440	impl LocalJobRegistry {
+  441	    /// Construct with an owner directory and a fresh scope graph.
+  442	    pub fn new(config: Config) -> Result<Self, JobError> {
+  443	        Self::with_owner_directory(
+  444	            config,
+  445	            Some(OwnerDirectory::new()),
+  446	            ScopeGraph::new(),
+  447	            Arc::new(|message| dsh_prelude::tracing::warn!("{message}")),
+  448	        )
+  449	    }
+  450	
+--- 500 620
+  500	
+  501	    /// Register the live owner instance used for session-id resolution.
+  502	    pub fn register_owner(&self, owner: JobOwner) -> Result<(), JobError> {
+  503	        self.owners
+  504	            .as_ref()
+  505	            .ok_or_else(|| {
+  506	                JobError::coded(
+  507	                    JobErrorCode::OwnerRegistryUnavailable,
+  508	                    "background job ownership requires the agent registry (load @deepseek-ai/dsh-agent)",
+  509	                )
+  510	            })?
+  511	            .register(owner)
+  512	    }
+  513	
+  514	    /// Preflight, start producer work, atomically register it, and return its id.
+  515	    pub fn start(&self, spec: JobSpec) -> Result<JobId, JobError> {
+  516	        let owner = self.resolve_owner(spec.owner.as_ref())?;
+  517	        if !self.serves_owner(owner.as_ref()) {
+  518	            return Err(JobError::coded(
+  519	                JobErrorCode::ControllerUnavailable,
+  520	                "background jobs unavailable: no job controller serves this agent (load @deepseek-ai/dsh-tool-jobs in its composition)",
+  521	            ));
+  522	        }
+  523	        if spec.kind.is_empty() {
+  524	            return Err(JobError::plain(
+  525	                "invalid job kind: expected a non-empty string",
+  526	            ));
+  527	        }
+  528	        if spec.label.is_empty() {
+  529	            return Err(JobError::plain(
+  530	                "invalid job label: expected a non-empty string",
+  531	            ));
+  532	        }
+  533	        if let Some(limit) = spec.output_limit_bytes
+  534	            && (limit == 0 || limit > MAX_SAFE_INTEGER)
+  535	        {
+  536	            return Err(JobError::plain(format!(
+  537	                "invalid outputLimitBytes: expected a positive safe integer, got {limit}"
+  538	            )));
+  539	        }
+  540	
+  541	        let reservation = owner_bucket_key(owner.as_ref());
+  542	        if !self.reserve_active_slot(reservation, owner.as_ref()) {
+  543	            return Err(JobError::coded(
+  544	                JobErrorCode::LimitReached,
+  545	                format!(
+  546	                    "background job limit reached for this owner (limit: {}); use job_kill to stop an unneeded job, wait for it to finish, then retry",
+  547	                    self.config.max_concurrent_jobs_per_owner
+  548	                ),
+  549	            ));
+  550	        }
+  551	
+  552	        let id = self.allocate_id(&spec.kind);
+  553	        let shared = Arc::new(Mutex::new(JobShared {
+  554	            id: id.clone(),
+  555	            tool_call: spec.tool_call.clone(),
+  556	            kind: spec.kind.clone(),
+  557	            label: spec.label.clone(),
+  558	            output_limit_bytes: spec.output_limit_bytes,
+  559	            owner: owner.clone(),
+  560	            status: JobStatus::Running,
+  561	            ring: OutputRing::new(),
+  562	            model_cursor: 0,
+  563	            result_delivered: false,
+  564	            progress: None,
+  565	            detail: None,
+  566	            exit_code: None,
+  567	            result: None,
+  568	            started_at: epoch_ms(),
+  569	            finished_at: None,
+  570	            kill_reason: None,
+  571	            settle_cause: None,
+  572	            waiter_ids: HashSet::new(),
+  573	            spill_paths: Vec::new(),
+  574	            registered: false,
+  575	        }));
+  576	        let handle = JobHandle {
+  577	            id: id.clone(),
+  578	            shared: shared.clone(),
+  579	            hub: self.hub.clone(),
+  580	            retain_bytes: self.config.retain_bytes,
+  581	            warn: self.warn.clone(),
+  582	        };
+  583	
+  584	        let hooks = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+  585	            (spec.run)(handle.clone()).map_err(JobError::plain)
+  586	        }));
+  587	        let hooks = match hooks {
+  588	            Ok(Ok(hooks)) => hooks,
+  589	            Ok(Err(error)) => {
+  590	                self.release_active_slot(reservation);
+  591	                return Err(error);
+  592	            }
+  593	            Err(payload) => {
+  594	                self.release_active_slot(reservation);
+  595	                std::panic::resume_unwind(payload);
+  596	            }
+  597	        };
+  598	        let (settled_tx, _) = watch::channel(false);
+  599	        let tracked = Arc::new(TrackedJob {
+  600	            shared: shared.clone(),
+  601	            cancel: hooks.cancel.clone(),
+  602	            settled_tx,
+  603	            pump: Mutex::new(None),
+  604	        });
+  605	
+  606	        // Binding registration is the commit: writes staged inside the starter
+  607	        // are already present and later handle calls emit normally.
+  608	        lock_shared(&shared).registered = true;
+  609	        {
+  610	            let mut state = self.state.lock().expect("job registry lock poisoned");
+  611	            state.insert(tracked.clone());
+  612	            Self::release_active_slot_in(&mut state, reservation);
+  613	        }
+  614	        self.record_session_event(&tracked, None);
+  615	        self.emit(
+  616	            JobEvent::Registered {
+  617	                job: self.view_tracked(&tracked),
+  618	            },
+  619	            owner.as_ref(),
+  620	        );
+--- 680 805
+  680	                    (registry.warn)(format!(
+  681	                        "jobs: job {id} producer done promise rejected (producer contract violation): {error}"
+  682	                    ));
+  683	                    (
+  684	                        JobOutcome {
+  685	                            status: super::types::JobOutcomeStatus::Failed,
+  686	                            detail: Some(error),
+  687	                            exit_code: None,
+  688	                            result: None,
+  689	                        },
+  690	                        false,
+  691	                    )
+  692	                }
+  693	            };
+  694	            let cause = lock_shared(&tracked_for_settlement.shared)
+  695	                .settle_cause
+  696	                .unwrap_or(JobSettleCause::Producer);
+  697	            registry.settle(&tracked_for_settlement, outcome, cause, producer_reported);
+  698	        });
+  699	        Ok(id)
+  700	    }
+  701	
+  702	    /// List caller-owned and unowned jobs in registration order.
+  703	    pub fn list(&self, caller: Option<&SessionId>) -> Vec<JobView> {
+  704	        let jobs = {
+  705	            let state = self.state.lock().expect("job registry lock poisoned");
+  706	            state
+  707	                .order
+  708	                .iter()
+  709	                .filter_map(|id| state.jobs.get(id).cloned())
+  710	                .collect::<Vec<_>>()
+  711	        };
+  712	        jobs.into_iter()
+  713	            .filter(|job| {
+  714	                let shared = lock_shared(&job.shared);
+  715	                shared
+  716	                    .owner
+  717	                    .as_ref()
+  718	                    .is_none_or(|owner| Some(owner.id()) == caller)
+  719	            })
+  720	            .map(|job| self.view_tracked(&job))
+  721	            .collect()
+  722	    }
+  723	
+  724	    /// Project one job without changing its cursor.
+  725	    pub fn get(&self, id: &JobId, caller: Option<&SessionId>) -> Result<JobView, JobError> {
+  726	        Ok(self.view_tracked(&self.expect(id, caller)?))
+  727	    }
+  728	
+  729	    /// Consume output from the model cursor and advance it to the current total.
+  730	    pub fn read(&self, id: &JobId, caller: Option<&SessionId>) -> Result<JobRead, JobError> {
+  731	        let tracked = self.expect(id, caller)?;
+  732	        let mut job = lock_shared(&tracked.shared);
+  733	        let read = job.ring.read_from(job.model_cursor);
+  734	        job.model_cursor = job.ring.total;
+  735	        let result = if job.status.is_terminal() && !job.result_delivered {
+  736	            job.result.clone()
+  737	        } else {
+  738	            None
+  739	        };
+  740	        if result.is_some() {
+  741	            job.result_delivered = true;
+  742	        }
+  743	        if job.status.is_terminal() {
+  744	            job.ring.trim(self.config.settled_retain_bytes);
+  745	        }
+  746	        Ok(JobRead {
+  747	            chunks: read.chunks,
+  748	            lossy: read.lossy,
+  749	            result,
+  750	            job: job_view(&job),
+  751	        })
+  752	    }
+  753	
+  754	    /// Read retained output at an absolute offset without moving the model cursor.
+  755	    pub fn read_at(
+  756	        &self,
+  757	        id: &JobId,
+  758	        from: u64,
+  759	        caller: Option<&SessionId>,
+  760	    ) -> Result<JobOutputRead, JobError> {
+  761	        let tracked = self.expect(id, caller)?;
+  762	        if from > MAX_SAFE_INTEGER {
+  763	            return Err(JobError::plain(format!(
+  764	                "invalid output read offset: expected a non-negative safe integer, got {from}"
+  765	            )));
+  766	        }
+  767	        Ok(lock_shared(&tracked.shared).ring.read_from(from))
+  768	    }
+  769	
+  770	    /// Request cancellation and mark the job stopping.
+  771	    pub fn kill(
+  772	        &self,
+  773	        id: &JobId,
+  774	        caller: Option<&SessionId>,
+  775	        reason: Option<String>,
+  776	    ) -> Result<KillResult, JobError> {
+  777	        let tracked = self.expect(id, caller)?;
+  778	        if lock_shared(&tracked.shared).status.is_terminal() {
+  779	            return Ok(KillResult::AlreadyFinished);
+  780	        }
+  781	        // Cancel first so a producer error leaves lifecycle state unchanged.
+  782	        call_cancel(&tracked.cancel, reason.clone()).map_err(JobError::plain)?;
+  783	        let emission = {
+  784	            let mut job = lock_shared(&tracked.shared);
+  785	            if job.status.is_terminal() {
+  786	                None
+  787	            } else {
+  788	                job.status = JobStatus::Stopping;
+  789	                if let Some(reason) = reason {
+  790	                    job.kill_reason = Some(reason);
+  791	                }
+  792	                job.settle_cause = Some(JobSettleCause::Kill);
+  793	                Some((job_view(&job), job.owner.clone()))
+  794	            }
+  795	        };
+  796	        if let Some((view, owner)) = emission {
+  797	            emit_job_event(&self.hub, JobEvent::Stopping { job: view }, owner.as_ref());
+  798	        }
+  799	        Ok(KillResult::Requested)
+  800	    }
+  801	
+  802	    /// Wait for settlement or timeout without cancelling the job.
+  803	    pub async fn wait(
+  804	        &self,
+  805	        id: &JobId,
+--- 803 905
+  803	    pub async fn wait(
+  804	        &self,
+  805	        id: &JobId,
+  806	        timeout_ms: f64,
+  807	        caller: Option<&SessionId>,
+  808	    ) -> Result<JobView, JobError> {
+  809	        self.wait_with_cancellation(id, timeout_ms, caller, std::future::pending::<()>())
+  810	            .await
+  811	    }
+  812	
+  813	    /// Wait with an explicit cancellation future. Cancellation rejects only
+  814	    /// the wait; after settlement the terminal projection wins.
+  815	    pub async fn wait_with_cancellation<F>(
+  816	        &self,
+  817	        id: &JobId,
+  818	        timeout_ms: f64,
+  819	        caller: Option<&SessionId>,
+  820	        cancellation: F,
+  821	    ) -> Result<JobView, JobError>
+  822	    where
+  823	        F: std::future::Future + Send,
+  824	    {
+  825	        let tracked = self.expect(id, caller)?;
+  826	        if !timeout_ms.is_finite() || timeout_ms <= 0.0 {
+  827	            return Err(JobError::plain(format!(
+  828	                "invalid wait timeout: expected a positive number of milliseconds, got {}",
+  829	                json_number(timeout_ms)
+  830	            )));
+  831	        }
+  832	        if timeout_ms > MAX_TIMER_DELAY_MS {
+  833	            return Err(JobError::plain(
+  834	                "deadline timeoutMs must be a positive finite number no greater than 2147483647",
+  835	            ));
+  836	        }
+  837	        let mut settled_rx = tracked.settled_tx.subscribe();
+  838	        let waiter_id = NEXT_WAITER_ID.fetch_add(1, Ordering::Relaxed);
+  839	        {
+  840	            let mut job = lock_shared(&tracked.shared);
+  841	            if job.status.is_terminal() {
+  842	                return Ok(job_view(&job));
+  843	            }
+  844	            job.waiter_ids.insert(waiter_id);
+  845	        }
+  846	        let duration = std::time::Duration::from_secs_f64(timeout_ms / 1000.0);
+  847	        let mut cancellation = cancellation.boxed();
+  848	        enum Wake {
+  849	            Settled,
+  850	            Timeout,
+  851	            Cancelled,
+  852	        }
+  853	        let wake = tokio::select! {
+  854	            biased;
+  855	            _ = &mut cancellation => Wake::Cancelled,
+  856	            result = settled_rx.changed() => {
+  857	                if result.is_ok() { Wake::Settled } else { Wake::Settled }
+  858	            }
+  859	            _ = tokio::time::sleep(duration) => Wake::Timeout,
+  860	        };
+  861	        let terminal = {
+  862	            let mut job = lock_shared(&tracked.shared);
+  863	            job.waiter_ids.remove(&waiter_id);
+  864	            job.status.is_terminal()
+  865	        };
+  866	        match wake {
+  867	            Wake::Settled | Wake::Timeout => Ok(self.view_tracked(&tracked)),
+  868	            // The oracle settlement synchronously releases every waiter before
+  869	            // anything else can react, so a wait whose job has already settled
+  870	            // resolves even when the caller's cancellation lands in the same
+  871	            // window; only a genuinely unsettled wait reports the abort.
+  872	            Wake::Cancelled if terminal => Ok(self.view_tracked(&tracked)),
+  873	            Wake::Cancelled => Err(JobError::wait_aborted()),
+  874	        }
+  875	    }
+  876	
+  877	    /// Drop one settled job's record from the visible set and announce removal.
+  878	    pub fn remove(&self, id: &JobId, caller: Option<&SessionId>) -> Result<(), JobError> {
+  879	        let tracked = self.expect(id, caller)?;
+  880	        let status = lock_shared(&tracked.shared).status;
+  881	        if !status.is_terminal() {
+  882	            return Err(JobError::plain(format!(
+  883	                "job {id} is still {}; kill it and wait for settlement before removing it",
+  884	                status.as_str()
+  885	            )));
+  886	        }
+  887	        self.drop_jobs(vec![tracked]);
+  888	        Ok(())
+  889	    }
+  890	
+  891	    /// Drain one exact owner instance: cancel live jobs, await settlement,
+  892	    /// and remove every owned record. Old cleanup cannot affect a same-session
+  893	    /// replacement because instance identity must match exactly.
+  894	    pub async fn dispose_owner(&self, owner: &JobOwner) {
+  895	        if let Some(directory) = &self.owners {
+  896	            directory.unregister(owner);
+  897	        }
+  898	        let owned = self.jobs_matching(|job| {
+  899	            job.owner
+  900	                .as_ref()
+  901	                .is_some_and(|candidate| candidate.same_instance(owner))
+  902	        });
+  903	        self.cancel_for_teardown(&owned, "owner disposed");
+  904	        for job in &owned {
+  905	            wait_for_terminal(job).await;

@@ -1,0 +1,6 @@
+{
+  "status": "blocked",
+  "reason": "runtime lock held",
+  "owner": "lane=bash-jobs-lifecycle-residual fleet60\npid=40497\nacquired_at=2026-11-29T15:30:40.814294Z\n",
+  "utc": "2026-11-29T15:30:59.044503Z"
+}

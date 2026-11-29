@@ -1,0 +1,236 @@
+[
+  {
+    "id": "CEF60-01",
+    "severity": "critical",
+    "classification": "residual",
+    "fleet45_overlap": "CEF-01 residual",
+    "fleet58_overlap": "CEF58-01 residual",
+    "changed_since_fleet58": false,
+    "title": "/compact fails oracle fresh-idle behavior",
+    "candidate_refs": [
+      "rust/apps/web/src/backend.rs:1876-1922",
+      "rust/apps/web/src/backend.rs:2952-2996",
+      "rust/apps/web/src/backend.rs:5809-5851",
+      "rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:71-98",
+      "rust/crates/cordis/src/js_bridge/node_worker.rs:6623-6649"
+    ],
+    "oracle_refs": [
+      "packages/compaction/command-compact/src/index.ts:59-108",
+      "packages/compaction/compaction-basic/src/index.ts:425-477"
+    ],
+    "runtime_evidence": [
+      "cef60-compact-bare-response.json",
+      "runtime-command-analysis.json",
+      "cef60-session-events-response.json"
+    ],
+    "static_evidence": [
+      "excerpts/candidate-region-backend-live-command-agent.txt",
+      "excerpts/candidate-js-mirror-agent.txt",
+      "excerpts/oracle-compact.txt",
+      "excerpts/oracle-compaction-basic-maintenance-busy.txt"
+    ],
+    "reproduction": "Launch the exact dsh desktop-host binary with the fd-3 private control channel, create a fresh standard session, and POST commands/execute with line `/compact`. At d6e23593 it returned kind=error text `Compaction is unavailable because this process has an active compaction, or the agent is not idle.`; the oracle fresh-idle result is success `No compactable history yet.` The mirrored JavaScript invocation.agent remains an id-only object, while oracle compactNow calls agent.runMaintenance and uses agent.session."
+  },
+  {
+    "id": "CEF60-02",
+    "severity": "critical",
+    "classification": "residual",
+    "fleet45_overlap": "CEF-02 residual",
+    "fleet58_overlap": "CEF58-02 residual",
+    "changed_since_fleet58": false,
+    "title": "Nonempty /feedback is not durably appended or acknowledged",
+    "candidate_refs": [
+      "rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:71-98",
+      "rust/crates/cordis/src/js_bridge/node_worker.rs:6623-6649"
+    ],
+    "oracle_refs": [
+      "packages/feedback/command-feedback/src/index.ts:52-128"
+    ],
+    "runtime_evidence": [
+      "cef60-feedback-text-response.json",
+      "cef60-session-events-response.json",
+      "runtime-command-analysis.json"
+    ],
+    "static_evidence": [
+      "excerpts/candidate-js-mirror-agent.txt",
+      "excerpts/oracle-feedback.txt"
+    ],
+    "reproduction": "POST `/feedback fleet60 validation feedback` to a live fresh session. Candidate returns commands/execute-failed: `JS bridge transport error: command invocation failed: session.append is not a function`; session/events contains command/run and command/done but zero feedback/record events. Oracle recordFeedback calls session.append(`feedback/record`, ...) before returning the success acknowledgement."
+  },
+  {
+    "id": "CEF60-03",
+    "severity": "major",
+    "classification": "residual",
+    "fleet45_overlap": "CEF-03 residual",
+    "fleet58_overlap": "CEF58-03 residual",
+    "changed_since_fleet58": false,
+    "title": "Unmatched command admission is dropped in GPUI and browser fallback copy is not oracle-exact",
+    "candidate_refs": [
+      "rust/apps/dsh-gpui/src/main.rs:12208-12230",
+      "rust/crates/api/session-controller/src/units/u003/session.rs:650-670",
+      "rust/crates/client/ui-commands/src/units/u144b/surface.rs:607-624",
+      "rust/crates/client/web/src/browser_app.rs:4150-4199"
+    ],
+    "oracle_refs": [
+      "packages/client/ui-commands/src/client/service.ts:420-478"
+    ],
+    "runtime_evidence": [
+      "cef60-unmatched-response.json",
+      "runtime-command-analysis.json"
+    ],
+    "static_evidence": [
+      "excerpts/candidate-region-gpui-execute-command-line.txt",
+      "excerpts/candidate-region-browser-execute-slash-command.txt",
+      "excerpts/candidate-session-command-bool.txt",
+      "excerpts/oracle-client-commands-execute.txt"
+    ],
+    "reproduction": "POST unknown line `/cef60-unmatched-command`. Host admission correctly returns value=null, but Session.command maps the Remote value to `value.is_some()` and GPUI ignores the boolean after clearing the draft, so no oracle `unknown or malformed command: <line>` notice appears. Browser hardcodes `Unknown or unavailable slash command`, which omits the oracle prefix and offending line."
+  },
+  {
+    "id": "CEF60-04",
+    "severity": "critical",
+    "classification": "residual",
+    "fleet45_overlap": "CEF-04 residual",
+    "fleet58_overlap": "CEF58-04 residual",
+    "changed_since_fleet58": false,
+    "title": "Successful /export acknowledgement has no oracle command/executed download hook in GPUI or native browser",
+    "candidate_refs": [
+      "rust/apps/dsh-gpui/src/main.rs:12208-12230",
+      "rust/crates/session-query/session-log-export/src/units/u030b/client.rs:73-122",
+      "rust/crates/client/web/src/browser_app.rs:4150-4199"
+    ],
+    "oracle_refs": [
+      "packages/client/ui-commands/src/client/service.ts:420-478",
+      "packages/session-query/session-log-export/src/client/index.ts:82-84",
+      "packages/session-query/session-log-export/src/client/controller.ts:35-49,113-130"
+    ],
+    "runtime_evidence": [
+      "cef60-export-bare-response.json",
+      "static-grep-evidence.txt"
+    ],
+    "static_evidence": [
+      "static-analysis.json",
+      "excerpts/candidate-export-client.txt",
+      "excerpts/oracle-export-client-hook.txt",
+      "excerpts/oracle-export-controller-download.txt"
+    ],
+    "reproduction": "POST `/export`; host admission succeeds with exact copy `Session log download requested.`, but exact grep evidence finds no `command/executed` in the GPUI/native browser/export-controller production files and the native controller has copy state but no download method. Oracle emits command/executed for admitted commands and downloads when commandName is export and result.kind is success."
+  },
+  {
+    "id": "CEF60-05",
+    "severity": "major",
+    "classification": "residual",
+    "fleet45_overlap": "CEF-05 residual",
+    "fleet58_overlap": "CEF58-05 residual",
+    "changed_since_fleet58": false,
+    "title": "GPUI session-menu download writes a fixed overwritten JSON file rather than the oracle ZIP flow",
+    "candidate_refs": [
+      "rust/apps/dsh-gpui/src/main.rs:20606-20620"
+    ],
+    "oracle_refs": [
+      "packages/session-query/session-log-export/src/client/controller.ts:35-49,113-130",
+      "packages/session-query/session-log-export/src/index.ts:89-103"
+    ],
+    "runtime_evidence": [
+      "excerpts/candidate-region-gpui-session-menu-download.txt",
+      "static-analysis.json"
+    ],
+    "static_evidence": [
+      "excerpts/candidate-region-gpui-session-menu-download.txt",
+      "excerpts/oracle-export-controller-head.txt"
+    ],
+    "reproduction": "Open the GPUI session menu and choose Download session log. Candidate serializes the in-memory snapshot as pretty JSON and writes it to `$HOME/Downloads/dsh-session-log.json` (or fixed relative fallback), ignoring write failure. It does not HEAD `/api/session.export?sessionId=<id>&includeDescendants=true`, does not use a session-specific `.zip` filename, and repeated exports overwrite the same JSON file."
+  },
+  {
+    "id": "CEF60-06",
+    "severity": "critical",
+    "classification": "residual",
+    "fleet45_overlap": "CEF-07 residual",
+    "fleet58_overlap": "CEF58-06 residual",
+    "changed_since_fleet58": false,
+    "title": "Export ZIP route does not serve the desktop owner credential as a valid ZIP",
+    "candidate_refs": [
+      "rust/apps/dsh/src/desktop.rs:151-176",
+      "rust/apps/dsh/src/desktop.rs:281-341",
+      "rust/crates/host/webserver/src/units/u007c/server.rs:1108-1265",
+      "rust/crates/host/authentication-desktop/src/units/u007a/plugin.rs:94-149"
+    ],
+    "oracle_refs": [
+      "apps/desktop-host/src/index.ts:153-168",
+      "packages/host/authentication-desktop/src/index.ts:23-42"
+    ],
+    "runtime_evidence": [
+      "export-route-observation.json",
+      "runtime-summary.json"
+    ],
+    "static_evidence": [
+      "static-grep-evidence.txt",
+      "excerpts/candidate-desktop-composition-auth.txt",
+      "excerpts/candidate-desktop-webserver-attach.txt",
+      "excerpts/oracle-desktop-auth-compose.txt",
+      "excerpts/oracle-desktop-auth-provider.txt"
+    ],
+    "reproduction": "Use the same canonical dsh-desktop-session cookie that authorizes unary RPCs. Session creation and command execution succeed, but HEAD/GET `/api/session.export?sessionId=<live>&includeDescendants=true` return 401/401 with no ZIP entries. Oracle desktop-host activates DesktopAuthentication and authenticates the startup credential through connection.authentication before serving web routes as owner."
+  },
+  {
+    "id": "CEF60-07",
+    "severity": "critical",
+    "classification": "residual",
+    "fleet45_overlap": "not directly runtime-proven in fleet45; residual since fleet58",
+    "fleet58_overlap": "CEF58-07 residual",
+    "changed_since_fleet58": false,
+    "title": "Ordinary authenticated browser cookie export route does not return a valid ZIP",
+    "candidate_refs": [
+      "rust/crates/cordis/src/js_bridge/node_worker.rs:4718-4733",
+      "rust/crates/cordis/src/js_bridge/node_worker.rs:6663-6687",
+      "rust/crates/cordis/src/js_bridge/node_worker.rs:7141-7206"
+    ],
+    "oracle_refs": [
+      "packages/session-query/session-log-export/src/index.ts:89-103",
+      "packages/session-query/session-log-export/src/archive.ts:80-91,347-425"
+    ],
+    "runtime_evidence": [
+      "authenticated-export-archive-observation.json"
+    ],
+    "static_evidence": [
+      "excerpts/candidate-worker-fetch-route-buffering.txt",
+      "excerpts/candidate-worker-command-route-buffering.txt",
+      "excerpts/oracle-export-command-route.txt",
+      "excerpts/oracle-archive-streaming.txt"
+    ],
+    "reproduction": "Mint the ordinary signed web owner cookie through the printed token sign-in (303 plus one auth cookie), then HEAD/GET the export URL for the live session. Candidate returned 500/500; GET body prefix is `session log export failed to read the stored log`, zip_magic=false, zip_valid=false, zip_entries=[]. Oracle flushes the live session, reads the stored log, and returns a ZIP response for the owner."
+  },
+  {
+    "id": "CEF60-08",
+    "severity": "major",
+    "classification": "residual",
+    "fleet45_overlap": "CEF-06 residual",
+    "fleet58_overlap": "CEF58-08 residual",
+    "changed_since_fleet58": false,
+    "title": "Archive implementation/transfer is not oracle-equivalent: whole-body buffering/base64 and an in-memory uncompressed v2-only native ZIP",
+    "candidate_refs": [
+      "rust/crates/cordis/src/js_bridge/node_worker.rs:4718-4733",
+      "rust/crates/cordis/src/js_bridge/node_worker.rs:6663-6687",
+      "rust/crates/cordis/src/js_bridge/node_worker.rs:7141-7206",
+      "rust/crates/session-query/session-log-export/src/units/u030b/archive.rs:5-15",
+      "rust/crates/session-query/session-log-export/src/units/u030b/archive.rs:246-324",
+      "rust/crates/session-query/session-log-export/src/units/u030b/routes.rs:26-55"
+    ],
+    "oracle_refs": [
+      "packages/session-query/session-log-export/src/archive.ts:94-103",
+      "packages/session-query/session-log-export/src/archive.ts:347-425",
+      "packages/session-query/session-log-export/src/archive.ts:496-673"
+    ],
+    "runtime_evidence": [
+      "authenticated-export-archive-observation.json",
+      "static-grep-evidence.txt"
+    ],
+    "static_evidence": [
+      "excerpts/candidate-archive-all.txt",
+      "excerpts/candidate-worker-fetch-route-buffering.txt",
+      "excerpts/candidate-worker-response-buffer-write.txt",
+      "excerpts/oracle-archive-streaming.txt"
+    ],
+    "reproduction": "Inspect the compatibility bridge and native archive at the exact commit. Fetch route responses are fully arrayBuffered before res.end; Fetch Responses are fully arrayBuffered and base64-crossed; synthetic node responses concatenate all chunks then base64-cross them. Native write_zip returns one complete uncompressed Vec and hard-codes session.v2.jsonl. Exact git grep shows zip_route_response/session_log_zip_entries only at their definitions, so the native ZIP path is dormant. Oracle derives the current generation filename, streams bounded DEFLATE chunks with pull backpressure, includes descendants/attachments, and records missing attachments."
+  }
+]

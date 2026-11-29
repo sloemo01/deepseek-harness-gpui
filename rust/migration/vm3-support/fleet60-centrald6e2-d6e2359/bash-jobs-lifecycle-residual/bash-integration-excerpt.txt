@@ -1,0 +1,267 @@
+--- 1390 1485
+ 1390	    }
+ 1391	}
+ 1392	
+ 1393	#[derive(Debug, serde::Deserialize)]
+ 1394	#[serde(rename_all = "camelCase")]
+ 1395	struct ShellToolConfigRow {
+ 1396	    enable_run_in_background: Option<bool>,
+ 1397	    promote_on_timeout: Option<bool>,
+ 1398	}
+ 1399	
+ 1400	fn parse_shell_tool_config(value: Value) -> Result<ShellToolConfig> {
+ 1401	    if value.is_null() {
+ 1402	        return Ok(ShellToolConfig::default());
+ 1403	    }
+ 1404	    let row: ShellToolConfigRow = serde_json::from_value(value)?;
+ 1405	    let enable = row.enable_run_in_background.unwrap_or(true);
+ 1406	    Ok(ShellToolConfig {
+ 1407	        enable_run_in_background: enable,
+ 1408	        promote_on_timeout: row.promote_on_timeout.unwrap_or(true) && enable,
+ 1409	    })
+ 1410	}
+ 1411	
+ 1412	struct BashJobShared {
+ 1413	    process: Mutex<Option<SandboxedBashExecution>>,
+ 1414	    stopped: Mutex<Option<String>>,
+ 1415	    failure: Mutex<Option<HarnessError>>,
+ 1416	    result: Mutex<Option<Result<BashRunResult, HarnessError>>>,
+ 1417	}
+ 1418	
+ 1419	struct StartedBashJob {
+ 1420	    id: LocalJobId,
+ 1421	    shared: Arc<BashJobShared>,
+ 1422	}
+ 1423	
+ 1424	fn bash_job_owner(exec: &ToolRunContext) -> Option<JobSessionId> {
+ 1425	    exec.agent
+ 1426	        .as_ref()
+ 1427	        .map(|agent| JobSessionId::from(agent.session().id().as_str()))
+ 1428	}
+ 1429	
+ 1430	fn job_error_harness(error: dsh_jobs_jobs_local::units::u039c::JobError) -> HarnessError {
+ 1431	    HarnessError {
+ 1432	        message: error.message,
+ 1433	        code: error.code.map(|code| code.as_str().to_owned()),
+ 1434	        name: Some(error.name.to_owned()),
+ 1435	        reason: None,
+ 1436	    }
+ 1437	}
+ 1438	
+ 1439	fn bash_job_source(
+ 1440	    shared: Arc<BashJobShared>,
+ 1441	    stream: OutputStream,
+ 1442	    channel: JobChannel,
+ 1443	) -> JobOutputSource {
+ 1444	    JobOutputSource::new(Some(channel), move |from_byte| {
+ 1445	        let read = shared
+ 1446	            .process
+ 1447	            .lock()
+ 1448	            .expect("bash job process poisoned")
+ 1449	            .as_ref()
+ 1450	            .map(|process| process.observed_output(stream, from_byte))
+ 1451	            .unwrap_or_default();
+ 1452	        Ok(JobSourceRead {
+ 1453	            text: String::from_utf8_lossy(&read.bytes).into_owned(),
+ 1454	            next_offset: read.next_offset,
+ 1455	            lossy: read.lossy,
+ 1456	            spill_path: None,
+ 1457	        })
+ 1458	    })
+ 1459	}
+ 1460	
+ 1461	fn bash_job_outcome(result: &BashRunResult) -> JobOutcome {
+ 1462	    let killed = result.signal.is_some() || result.aborted || result.timed_out;
+ 1463	    let mut detail = if killed {
+ 1464	        result.signal.map_or_else(
+ 1465	            || "killed before exit".to_owned(),
+ 1466	            |signal| format!("signal: {}", signal_name(signal)),
+ 1467	        )
+ 1468	    } else {
+ 1469	        format!("exit code: {}", result.exit_code.unwrap_or(0))
+ 1470	    };
+ 1471	    let mut notes = Vec::new();
+ 1472	    if let Some(sandbox) = &result.sandbox {
+ 1473	        if sandbox.runner_failed {
+ 1474	            notes.push(format!(
+ 1475	                "[sandbox: the sandbox runner itself failed under {} mode — the command did not run; this is a sandbox problem, not a command failure]",
+ 1476	                sandbox.mode.as_str()
+ 1477	            ));
+ 1478	        } else if sandbox.denied {
+ 1479	            notes.push(sandbox_denial_marker(sandbox.mode));
+ 1480	            notes.push(dsh_sandbox_sandbox::units::u110b::escalation_hint_marker(
+ 1481	                "command",
+ 1482	            ));
+ 1483	        }
+ 1484	    }
+ 1485	    if !notes.is_empty() {
+--- 1980 2148
+ 1980	            policy = escalated;
+ 1981	        }
+ 1982	    }
+ 1983	
+ 1984	    let session_cwd = exec
+ 1985	        .agent
+ 1986	        .as_ref()
+ 1987	        .and_then(|agent| agent.header().cwd.clone())
+ 1988	        .map(PathBuf::from)
+ 1989	        .unwrap_or_else(|| policy.workspace_root.clone());
+ 1990	    let cwd = resolve_tool_workdir(&args, &session_cwd)?;
+ 1991	    let facts = shell_env::ExecutionFacts {
+ 1992	        session_id: policy.session_id.as_deref(),
+ 1993	        profile: None,
+ 1994	        node_executable: None,
+ 1995	    };
+ 1996	    let managed_env = shell_env
+ 1997	        .collect(&facts)
+ 1998	        .map_err(|error| HarnessError::harness(error.to_string(), error.code.as_str()))?;
+ 1999	    let timeout = args
+ 2000	        .get("timeoutMs")
+ 2001	        .and_then(Value::as_f64)
+ 2002	        .map(|milliseconds| Duration::from_secs_f64(milliseconds / 1000.0));
+ 2003	    let cancellation = CancellationToken::default();
+ 2004	    let forward_cancellation = cancellation.clone();
+ 2005	    let signal = exec.signal();
+ 2006	    let forward = dsh_prelude::tokio::spawn(async move {
+ 2007	        signal.wait().await;
+ 2008	        forward_cancellation.cancel();
+ 2009	    });
+ 2010	
+ 2011	    let result = match (kind, shell.as_ref()) {
+ 2012	        (ShellToolKind::Bash, ComposedShell::Bash(executor)) => {
+ 2013	            if run_in_background {
+ 2014	                if exec.signal().aborted() {
+ 2015	                    forward.abort();
+ 2016	                    return Err(exec.signal().reason().unwrap_or_else(|| {
+ 2017	                        HarnessError::abort(
+ 2018	                            "tool call aborted",
+ 2019	                            dsh_core_tools::units::u022b::TOOL_ABORTED,
+ 2020	                        )
+ 2021	                    }));
+ 2022	                }
+ 2023	                let request = BashExecRequest {
+ 2024	                    command,
+ 2025	                    workdir: Some(cwd.clone()),
+ 2026	                    timeout,
+ 2027	                    on_expiry: ExpiryPolicy::None,
+ 2028	                    cancellation,
+ 2029	                    dsh_env: managed_env,
+ 2030	                    sandbox_policy: Some(bash_execution_policy(&policy)),
+ 2031	                    ..Default::default()
+ 2032	                };
+ 2033	                let spec = executor
+ 2034	                    .resolve(request)
+ 2035	                    .map_err(|error| bash_execution_error(&error))?;
+ 2036	                let attached = start_bash_job(
+ 2037	                    jobs.clone()
+ 2038	                        .expect("background jobs checked before dispatch"),
+ 2039	                    executor.clone(),
+ 2040	                    spec,
+ 2041	                    &exec,
+ 2042	                )
+ 2043	                .map_err(job_error_harness)?;
+ 2044	                forward.abort();
+ 2045	                return Ok(json!({
+ 2046	                    "kind":"background",
+ 2047	                    "jobId":attached.id.as_str(),
+ 2048	                    "cwd":cwd.to_string_lossy(),
+ 2049	                }));
+ 2050	            }
+ 2051	            let promote = tool_config.promote_on_timeout && jobs.is_some();
+ 2052	            if promote {
+ 2053	                let request = BashExecRequest {
+ 2054	                    command: command.clone(),
+ 2055	                    workdir: Some(cwd.clone()),
+ 2056	                    timeout,
+ 2057	                    on_expiry: ExpiryPolicy::None,
+ 2058	                    cancellation: cancellation.clone(),
+ 2059	                    dsh_env: managed_env.clone(),
+ 2060	                    sandbox_policy: Some(bash_execution_policy(&policy)),
+ 2061	                    ..Default::default()
+ 2062	                };
+ 2063	                let spec = executor
+ 2064	                    .resolve(request)
+ 2065	                    .map_err(|error| bash_execution_error(&error))?;
+ 2066	                let timeout = spec.timeout;
+ 2067	                let sandbox_mode = spec.sandbox_policy.mode;
+ 2068	                if let Ok(attached) = start_bash_job(
+ 2069	                    jobs.clone()
+ 2070	                        .expect("promotion jobs checked before dispatch"),
+ 2071	                    executor.clone(),
+ 2072	                    spec,
+ 2073	                    &exec,
+ 2074	                ) {
+ 2075	                    forward.abort();
+ 2076	                    return wait_on_bash_job(
+ 2077	                        jobs.clone()
+ 2078	                            .expect("promotion jobs checked before dispatch"),
+ 2079	                        attached,
+ 2080	                        &exec,
+ 2081	                        cwd,
+ 2082	                        timeout,
+ 2083	                        sandbox_mode,
+ 2084	                    )
+ 2085	                    .await;
+ 2086	                }
+ 2087	            }
+ 2088	            let request = BashExecRequest {
+ 2089	                command,
+ 2090	                workdir: Some(cwd.clone()),
+ 2091	                timeout,
+ 2092	                cancellation,
+ 2093	                dsh_env: managed_env,
+ 2094	                sandbox_policy: Some(bash_execution_policy(&policy)),
+ 2095	                ..Default::default()
+ 2096	            };
+ 2097	            let spec = executor
+ 2098	                .resolve(request)
+ 2099	                .map_err(|error| bash_execution_error(&error))?;
+ 2100	            let execution = executor
+ 2101	                .execute(spec)
+ 2102	                .await
+ 2103	                .map_err(|error| bash_execution_error(&error))?;
+ 2104	            let result = execution
+ 2105	                .result()
+ 2106	                .await
+ 2107	                .map_err(|error| bash_execution_error(&error))?;
+ 2108	            Ok(NormalizedShellResult::from_bash(cwd, result).to_value())
+ 2109	        }
+ 2110	        (ShellToolKind::Pwsh, ComposedShell::Pwsh(executor)) => {
+ 2111	            let request = dsh_shell_pwsh_sandbox::units::u109b::ShellExecRequest {
+ 2112	                shell: ShellRequest {
+ 2113	                    command,
+ 2114	                    cwd: Some(cwd.clone()),
+ 2115	                    timeout,
+ 2116	                    cancellation,
+ 2117	                    env: managed_env
+ 2118	                        .into_iter()
+ 2119	                        .map(|(key, value)| (key, Some(value)))
+ 2120	                        .collect(),
+ 2121	                    ..Default::default()
+ 2122	                },
+ 2123	                sandbox_policy: Some(pwsh_execution_policy(&policy)),
+ 2124	            };
+ 2125	            let spec = executor
+ 2126	                .resolve(request)
+ 2127	                .map_err(|error| execution_error(&error, None))?;
+ 2128	            let execution = executor
+ 2129	                .execute(spec)
+ 2130	                .await
+ 2131	                .map_err(|error| execution_error(&error, None))?;
+ 2132	            let result = execution
+ 2133	                .settle()
+ 2134	                .await
+ 2135	                .map_err(|error| execution_error(&error, None))?;
+ 2136	            Ok(NormalizedShellResult::from_pwsh(cwd, result).to_value())
+ 2137	        }
+ 2138	        (ShellToolKind::Bash, ComposedShell::Pwsh(_))
+ 2139	        | (ShellToolKind::Pwsh, ComposedShell::Bash(_)) => Err(HarnessError::harness(
+ 2140	            format!(
+ 2141	                "{} tool executed against the wrong shell executor",
+ 2142	                kind.tool_name()
+ 2143	            ),
+ 2144	            "TOOL_CONTEXT_UNAVAILABLE",
+ 2145	        )),
+ 2146	    };
+ 2147	    forward.abort();
+ 2148	    let result = result?;

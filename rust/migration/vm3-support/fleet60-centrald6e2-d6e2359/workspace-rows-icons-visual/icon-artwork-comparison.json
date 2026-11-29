@@ -1,0 +1,83 @@
+{
+  "folder-close": {
+    "status": "pass",
+    "oracle_size": 16.0,
+    "rust_size": 16.0,
+    "regular_byte_identical": true,
+    "medium_byte_identical": true,
+    "oracle_regular_sha256": "cf66d4eb8451ed1974636aabe52346bdd22c8b51bcf28a10c09610cedd32a382",
+    "rust_regular_sha256": "cf66d4eb8451ed1974636aabe52346bdd22c8b51bcf28a10c09610cedd32a382"
+  },
+  "folder-open": {
+    "status": "pass",
+    "oracle_size": 16.0,
+    "rust_size": 16.0,
+    "regular_byte_identical": true,
+    "medium_byte_identical": true,
+    "oracle_regular_sha256": "bd1ce4d74bd52a70c1276a829bee36cb4234972e06cc7ca50c9e6a2491ab60a2",
+    "rust_regular_sha256": "bd1ce4d74bd52a70c1276a829bee36cb4234972e06cc7ca50c9e6a2491ab60a2"
+  },
+  "triangle-right-fill": {
+    "status": "pass",
+    "oracle_size": 14.0,
+    "rust_size": 14.0,
+    "regular_byte_identical": true,
+    "medium_byte_identical": true,
+    "oracle_regular_sha256": "0ea489bd0a7a707754d3d18ce2b96f8cfceb1035cc3f3a5c087b966e62452214",
+    "rust_regular_sha256": "0ea489bd0a7a707754d3d18ce2b96f8cfceb1035cc3f3a5c087b966e62452214"
+  },
+  "ellipsis-outline": {
+    "status": "pass",
+    "oracle_size": 16.0,
+    "rust_size": 16.0,
+    "regular_byte_identical": true,
+    "medium_byte_identical": true,
+    "oracle_regular_sha256": "fe08b1b020c452a8887c22c846ce995fce5f0e54cb2110f25a356886fc1ad1ad",
+    "rust_regular_sha256": "fe08b1b020c452a8887c22c846ce995fce5f0e54cb2110f25a356886fc1ad1ad"
+  },
+  "new-chat-outline": {
+    "status": "pass",
+    "oracle_size": 16.0,
+    "rust_size": 16.0,
+    "regular_byte_identical": true,
+    "medium_byte_identical": true,
+    "oracle_regular_sha256": "45725b09f70d960bb6612c0fa17d36f28baf72e632b89715e6988ebdd9413145",
+    "rust_regular_sha256": "45725b09f70d960bb6612c0fa17d36f28baf72e632b89715e6988ebdd9413145"
+  },
+  "pin-fill": {
+    "status": "pass",
+    "oracle_size": 16.0,
+    "rust_size": 16.0,
+    "regular_byte_identical": true,
+    "medium_byte_identical": true,
+    "oracle_regular_sha256": "018b95a0c9e5de557811a7ec571e3d4dd77adbd3144395ee4f451917510ecb96",
+    "rust_regular_sha256": "018b95a0c9e5de557811a7ec571e3d4dd77adbd3144395ee4f451917510ecb96"
+  },
+  "pin-outline": {
+    "status": "pass",
+    "oracle_size": 16.0,
+    "rust_size": 16.0,
+    "regular_byte_identical": true,
+    "medium_byte_identical": true,
+    "oracle_regular_sha256": "6a56b00d5b93dede5839838b86a384dd71fe114a1c2d205004cec44784c7993b",
+    "rust_regular_sha256": "6a56b00d5b93dede5839838b86a384dd71fe114a1c2d205004cec44784c7993b"
+  },
+  "archive-outline": {
+    "status": "pass",
+    "oracle_size": 20.0,
+    "rust_size": 20.0,
+    "regular_byte_identical": true,
+    "medium_byte_identical": true,
+    "oracle_regular_sha256": "80988c9665ab364808d24c5856eee6830e4a0bf344cd81db44d86055e6a888b6",
+    "rust_regular_sha256": "80988c9665ab364808d24c5856eee6830e4a0bf344cd81db44d86055e6a888b6"
+  },
+  "unarchive-outline": {
+    "status": "pass",
+    "oracle_size": 20.0,
+    "rust_size": 20.0,
+    "regular_byte_identical": true,
+    "medium_byte_identical": true,
+    "oracle_regular_sha256": "a7256f7fca6f841bfeed5243e1ae0f1c0c61b84932f15b81263f792bc69ae334",
+    "rust_regular_sha256": "a7256f7fca6f841bfeed5243e1ae0f1c0c61b84932f15b81263f792bc69ae334"
+  }
+}

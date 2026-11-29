@@ -1,0 +1,29 @@
+# Exact command record (validation/evidence only; no product edits)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/thinking-rows-residual
+cat /Users/devin/dsh-fleet60-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet60-runtime/dsh /Users/devin/dsh-fleet60-runtime/dsh-gpui
+stat -f '%Sm %N' -t '%Y-%m-%dT%H:%M:%S%z' /Users/devin/dsh-fleet60-runtime/dsh /Users/devin/dsh-fleet60-runtime/dsh-gpui
+# Python script in binary-manifest-verification.json generation: read manifest, sha256 both binaries, compare size/mtime.
+mkdir /tmp/dsh60-runtime-lock   # probes only; failed because busy at every attempt; owner/pid read, lock never stolen
+cat /tmp/dsh60-runtime-lock/owner /tmp/dsh60-runtime-lock/pid
+
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t d6e23593aa48c69ef4e823a842eaddb61d2ad200
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 725e33f29b3c3e336fa9aade145c7de68d95701b
+git -C /Users/devin/repos/deepseek-harness-gpui diff --name-status 725e33f29b3c3e336fa9aade145c7de68d95701b d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- rust/crates/client/ui-chat rust/crates/client/ui-primitives rust/apps/dsh-gpui
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 725e33f29b3c3e336fa9aade145c7de68d95701b d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- rust/crates/client/ui-chat rust/crates/client/ui-primitives rust/apps/dsh-gpui
+git -C /Users/devin/repos/deepseek-harness-gpui diff --unified=25 725e33f29b3c3e336fa9aade145c7de68d95701b d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- rust/apps/dsh-gpui/src/main.rs
+git -C /Users/devin/repos/deepseek-harness-gpui diff -U0 725e33f29b3c3e336fa9aade145c7de68d95701b d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- rust/apps/dsh-gpui/src/main.rs | grep '^@@'
+# Python blob comparison: git rev-parse <rev>:<path> for lane files; wrote fleet58-candidate-blob-comparison.json
+
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n <symbol> d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-chat/src rust/crates/client/ui-primitives/src
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n 'bind_disclosure\|DisclosureState::new\|reset_to' d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-chat/src
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n 'text_shimmer' d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- rust/apps/dsh-gpui/src rust/crates/client
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n 'paused\|disconnected\|connecting' d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-chat/src/units/u126a/running.rs
+
+git -C /Users/devin/repos/deepseek-harness-gpui show d6e23593aa48c69ef4e823a842eaddb61d2ad200:<path> | nl -ba | sed -n <ranges>   # exact candidate excerpts copied into candidate-excerpts.txt
+cd /Users/devin/repos/deepseek-harness && nl -ba <oracle files> | sed -n <ranges>                      # oracle excerpts copied into oracle-excerpts.txt
+cd /Users/devin/repos/deepseek-harness && git rev-parse HEAD && git status --porcelain -- <relevant oracle files> && shasum -a 256 <relevant oracle files>
+
+git -C /Users/devin/repos/deepseek-harness-gpui ls-tree -r d6e23593aa48c69ef4e823a842eaddb61d2ad200 | grep running-whale
+# Python PNG chunk scan: git show exact blob, parse PNG chunk types, compare sha256 with oracle asset; wrote running-whale-png-chunks.json
+nl -ba /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/gpui-0.2.2/src/elements/img.rs | sed -n '249,368p;620,700p'

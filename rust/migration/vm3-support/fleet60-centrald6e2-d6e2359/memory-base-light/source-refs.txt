@@ -1,0 +1,14 @@
+candidate exact commit: d6e23593aa48c69ef4e823a842eaddb61d2ad200
+dsh-central-baea HEAD: d6e23593aa48c69ef4e823a842eaddb61d2ad200
+dsh-central-baea status --short:
+
+memory target refs:
+rust/migration/validation/README.md lines 30-37 (150 MiB release contract)
+rust/migration/validation/memory-rss-harness/src/lib.rs lines 1-7 and 17-18 (150 MiB total RSS, 16 MiB growth)
+rust/apps/cli/src/profile_resolution.rs lines 24-41 (admitted legacy entries/materialize at boot)
+rust/apps/cli/src/profile_resolution.rs lines 65-73 (NodeJsBridge + RuntimeLegacyResolver)
+rust/apps/cli/src/profile_resolution.rs lines 308-316 (default node executable/spawn)
+rust/apps/cli/src/legacy-payload-materializer.mjs lines 136-147 (npm install typescript)
+rust/apps/cli/src/legacy-payload-materializer.mjs lines 383-389 (npm install externals)
+rust/crates/cordis/src/js_bridge/node_worker.rs lines 86-123 (single lazily replaced worker process structure)
+rust/crates/cordis/src/js_bridge/node_worker.rs lines 928-970 (post-fleet58 native runtime-context transport addition)

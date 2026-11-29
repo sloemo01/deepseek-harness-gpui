@@ -1,0 +1,18 @@
+packages/client/ui-conversation/src/client/input/editor/view-binding.ts:102-118 @ oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+   102	/**
+   103	 * Bind this view's file dialog through the existing keyboard face.
+   104	 * @param keyboard - the Session-owned composer operations.
+   105	 * @param gate - live intake availability retained by InputBar.
+   106	 * @param fileInputRef - the view's native file input.
+   107	 * @returns the picker unbind disposer.
+   108	 */
+   109	export function installDraftFilePicker(
+   110	  keyboard: ComposerKeyboard,
+   111	  gate: MutableRefObject<Pick<DraftViewGate, 'canAcceptDrop'>>,
+   112	  fileInputRef: RefObject<HTMLInputElement>,
+   113	): () => void {
+   114	  return keyboard.bindFilePicker({
+   115	    available: () => gate.current.canAcceptDrop && fileInputRef.current !== null && !fileInputRef.current.disabled,
+   116	    open: () => { fileInputRef.current?.click() },
+   117	  })
+   118	}

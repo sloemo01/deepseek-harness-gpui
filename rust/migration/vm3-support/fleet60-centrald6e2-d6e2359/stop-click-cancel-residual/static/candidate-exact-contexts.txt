@@ -1,0 +1,959 @@
+--- candidate rust/apps/dsh-gpui/src/main.rs:3379-3509 at d6e23593aa48c69ef4e823a842eaddb61d2ad200
+  3379	async fn host_event_generation(
+  3380	    bridge: &HostBridge,
+  3381	    events: &mpsc::Sender<HostEvent>,
+  3382	    invalidation_pending: &Arc<AtomicBool>,
+  3383	    settings_invalidation_pending: &Arc<AtomicBool>,
+  3384	) -> Result<(), HostRpcError> {
+  3385	    use tokio_tungstenite::tungstenite::Message;
+  3386	
+  3387	    let backend = bridge
+  3388	        .backend
+  3389	        .clone()
+  3390	        .ok_or_else(|| HostRpcError::transport("desktop backend is unavailable"))?;
+  3391	    let (base_url, cookie) = host_ready_metadata(&backend).await?;
+  3392	    let request = remote::mux_request(&base_url, &cookie).map_err(|error| {
+  3393	        HostRpcError::transport(format!("Remote event request failed: {error}"))
+  3394	    })?;
+  3395	    let socket_config = tokio_tungstenite::tungstenite::protocol::WebSocketConfig::default()
+  3396	        .read_buffer_size(16 * 1024)
+  3397	        .write_buffer_size(8 * 1024)
+  3398	        .max_write_buffer_size(64 * 1024)
+  3399	        .max_message_size(Some(64 * 1024))
+  3400	        .max_frame_size(Some(16 * 1024));
+  3401	    let (socket, _) =
+  3402	        tokio_tungstenite::connect_async_with_config(request, Some(socket_config), false)
+  3403	            .await
+  3404	            .map_err(|error| {
+  3405	                HostRpcError::transport(format!("Remote event socket failed: {error}"))
+  3406	            })?;
+  3407	    let (mut writer, mut reader) = socket.split();
+  3408	    let stream_id = uuid::Uuid::new_v4().to_string();
+  3409	    let open = json!({
+  3410	        "type": "open",
+  3411	        "streamId": stream_id,
+  3412	        "endpoint": "$events",
+  3413	        "payload": { "args": {} },
+  3414	    });
+  3415	    writer
+  3416	        .send(Message::Text(open.to_string().into()))
+  3417	        .await
+  3418	        .map_err(|error| HostRpcError::transport(format!("Remote event open failed: {error}")))?;
+  3419	    let mut ready = false;
+  3420	    while let Some(message) = reader.next().await {
+  3421	        let message = message.map_err(|error| {
+  3422	            HostRpcError::transport(format!("Remote event read failed: {error}"))
+  3423	        })?;
+  3424	        let Message::Text(text) = message else {
+  3425	            if matches!(message, Message::Close(_)) {
+  3426	                break;
+  3427	            }
+  3428	            continue;
+  3429	        };
+  3430	        let frame: Value = serde_json::from_str(&text).map_err(|error| {
+  3431	            HostRpcError::transport(format!("Remote event frame was invalid JSON: {error}"))
+  3432	        })?;
+  3433	        if frame.get("streamId").and_then(Value::as_str) != Some(stream_id.as_str()) {
+  3434	            continue;
+  3435	        }
+  3436	        match frame.get("type").and_then(Value::as_str) {
+  3437	            Some("item") => {
+  3438	                let value = frame.get("value").cloned().unwrap_or(Value::Null);
+  3439	                use dsh_client_ui_core::interaction::{
+  3440	                    RemoteEventDownlink, parse_remote_event_downlink,
+  3441	                };
+  3442	                let Ok(downlink) = parse_remote_event_downlink(&value) else {
+  3443	                    continue;
+  3444	                };
+  3445	                if matches!(downlink, RemoteEventDownlink::Ready { .. }) {
+  3446	                    ready = true;
+  3447	                    let _ = events.send(HostEvent {
+  3448	                        method: "questions/events",
+  3449	                        result: Ok(value),
+  3450	                    });
+  3451	                    for (name, args) in [
+  3452	                        ("plugin-manager/changed", json!([{ "reason": "connection-replaced" }])),
+  3453	                        ("connection/reset", json!([])),
+  3454	                    ] {
+  3455	                        let _ = events.send(HostEvent {
+  3456	                            method: "$events",
+  3457	                            result: Ok(json!({ "event": name, "args": args })),
+  3458	                        });
+  3459	                    }
+  3460	                    let _ = events.send(HostEvent {
+  3461	                        method: "permissionPresets/events-ready",
+  3462	                        result: Ok(Value::Null),
+  3463	                    });
+  3464	                    continue;
+  3465	                }
+  3466	                if !ready {
+  3467	                    return Err(HostRpcError::transport(
+  3468	                        "Remote event stream did not begin with ready",
+  3469	                    ));
+  3470	                }
+  3471	                if matches!(
+  3472	                    downlink,
+  3473	                    RemoteEventDownlink::Waterfall(_) | RemoteEventDownlink::Cancel { .. }
+  3474	                ) {
+  3475	                    let _ = events.send(HostEvent {
+  3476	                        method: "questions/events",
+  3477	                        result: Ok(value),
+  3478	                    });
+  3479	                } else if let RemoteEventDownlink::Emit { event, args } = downlink {
+  3480	                    let (method, pending) = match event.as_str() {
+  3481	                        "permission-presets/catalog-changed" => {
+  3482	                            ("permission-presets/catalog-changed", invalidation_pending)
+  3483	                        }
+  3484	                        "settings/document-updated" => {
+  3485	                            ("settings/document-updated", settings_invalidation_pending)
+  3486	                        }
+  3487	                        _ => {
+  3488	                            let _ = events.send(HostEvent {
+  3489	                                method: "$events",
+  3490	                                result: Ok(json!({ "event": event, "args": args })),
+  3491	                            });
+  3492	                            continue;
+  3493	                        }
+  3494	                    };
+  3495	                    if !pending.swap(true, Ordering::SeqCst)
+  3496	                        && events
+  3497	                            .send(HostEvent {
+  3498	                                method,
+  3499	                                result: Ok(Value::Null),
+  3500	                            })
+  3501	                            .is_err()
+  3502	                    {
+  3503	                        pending.store(false, Ordering::SeqCst);
+  3504	                        return Err(HostRpcError::transport(
+  3505	                            "Remote event listener receiver is closed",
+  3506	                        ));
+  3507	                    }
+  3508	                }
+  3509	            }
+
+--- candidate rust/apps/dsh-gpui/src/main.rs:5128-5135 at d6e23593aa48c69ef4e823a842eaddb61d2ad200
+  5128	                    this.runtime.update(cx, |runtime, cx| {
+  5129	                        runtime.error = Some(text);
+  5130	                        cx.notify();
+  5131	                    });
+  5132	                }
+  5133	                InputBarEvent::Stop => this.stop_composer(cx),
+  5134	                InputBarEvent::RetryContinuation => this.retry_composer_continuation(cx),
+  5135	                InputBarEvent::ToggleCommandMenu => {
+
+--- candidate rust/apps/dsh-gpui/src/main.rs:7139-7212 at d6e23593aa48c69ef4e823a842eaddb61d2ad200
+  7139	    fn apply_host_event(&mut self, event: HostEvent, cx: &mut Context<Self>) {
+  7140	        if event.method == "questions/events" {
+  7141	            if let Ok(value) = event.result {
+  7142	                questions::apply(self, value, cx);
+  7143	            }
+  7144	            return;
+  7145	        }
+  7146	        if event.method == "$events" {
+  7147	            if let Ok(value) = event.result {
+  7148	                let name = value.get("event").and_then(Value::as_str).unwrap_or("");
+  7149	                let args = value.get("args").cloned().unwrap_or(Value::Null);
+  7150	                if matches!(
+  7151	                    name,
+  7152	                    "llm/adapters-updated"
+  7153	                        | "llm/models-updated"
+  7154	                        | "settings/document-updated"
+  7155	                        | "credentials/record-updated"
+  7156	                        | "credentials/reference-updated"
+  7157	                ) {
+  7158	                    self.refresh_model_catalog(cx);
+  7159	                }
+  7160	                if name == "goal/activation-changed" {
+  7161	                    let event = args.as_array().and_then(|args| args.first());
+  7162	                    let session_matches = event
+  7163	                        .and_then(|event| event.get("sessionId"))
+  7164	                        .and_then(Value::as_str)
+  7165	                        .is_some_and(|session_id| {
+  7166	                            session_id == self.goal_session_id.borrow().as_str()
+  7167	                        });
+  7168	                    if session_matches {
+  7169	                        let activation = event
+  7170	                            .and_then(|event| event.get("goal"))
+  7171	                            .filter(|goal| !goal.is_null())
+  7172	                            .and_then(|goal| {
+  7173	                                Some(GoalLiveActivation {
+  7174	                                    id: goal.get("id")?.as_str()?.to_owned(),
+  7175	                                    revision: goal.get("revision")?.as_u64()?,
+  7176	                                    activation: serde_json::from_value(
+  7177	                                        goal.get("activation")?.clone(),
+  7178	                                    )
+  7179	                                    .ok()?,
+  7180	                                })
+  7181	                            });
+  7182	                        self.goal_activation_bus.notify_activation(activation);
+  7183	                    }
+  7184	                } else if name == "connection/reset" {
+  7185	                    self.goal_activation_bus.notify_reset();
+  7186	                } else if name.starts_with("plugin-manager/") {
+  7187	                    self.plugin_manager_surface.update(cx, |surface, cx| {
+  7188	                        surface.host_event(name, &args, cx);
+  7189	                    });
+  7190	                } else if name == "web/providers-changed" {
+  7191	                    self.plugin_manager_surface.update(cx, |surface, cx| {
+  7192	                        surface.web_providers_changed(cx);
+  7193	                    });
+  7194	                } else if name == "credentials/reference-updated" {
+  7195	                    let reference = args
+  7196	                        .as_array()
+  7197	                        .and_then(|args| args.first())
+  7198	                        .and_then(Value::as_str)
+  7199	                        .or_else(|| args.as_str())
+  7200	                        .unwrap_or("")
+  7201	                        .to_owned();
+  7202	                    self.plugin_manager_surface.update(cx, |surface, cx| {
+  7203	                        surface.web_credential_changed(&reference, cx);
+  7204	                    });
+  7205	                } else if matches!(name, "llm/adapters-updated" | "settings/document-updated") {
+  7206	                    self.plugin_manager_surface.update(cx, |surface, cx| {
+  7207	                        surface.subagent_catalog_changed(cx);
+  7208	                    });
+  7209	                }
+  7210	            }
+  7211	            return;
+  7212	        }
+
+--- candidate rust/apps/dsh-gpui/src/main.rs:13604-13618 at d6e23593aa48c69ef4e823a842eaddb61d2ad200
+ 13604	    fn stop_composer(&mut self, cx: &mut Context<Self>) {
+ 13605	        let Some(session) = self.runtime.read(cx).session.clone() else {
+ 13606	            return;
+ 13607	        };
+ 13608	        let runtime_entity = self.runtime.clone();
+ 13609	        cx.spawn(async move |_, cx| {
+ 13610	            if let Err(error) = session.cancel().await {
+ 13611	                let _ = runtime_entity.update(cx, |runtime, cx| {
+ 13612	                    runtime.error = Some(error.to_string());
+ 13613	                    cx.notify();
+ 13614	                });
+ 13615	            }
+ 13616	        })
+ 13617	        .detach();
+ 13618	    }
+
+--- candidate rust/apps/dsh-gpui/src/main.rs:19002-19042 at d6e23593aa48c69ef4e823a842eaddb61d2ad200
+ 19002	        ) = {
+ 19003	            let runtime = self.runtime.read(cx);
+ 19004	            let session_facts = runtime.session.as_ref().map(|session| {
+ 19005	                let snapshot = session.snapshot();
+ 19006	                let inbox = session
+ 19007	                    .projections
+ 19008	                    .get("inbox")
+ 19009	                    .map(|inbox| decode_inbox_projection(&inbox));
+ 19010	                let plan_active = session
+ 19011	                    .projections
+ 19012	                    .get("plan")
+ 19013	                    .and_then(|plan| {
+ 19014	                        let active = plan.get("active").and_then(Value::as_bool)?;
+ 19015	                        let pending = plan
+ 19016	                            .get("pending")
+ 19017	                            .and_then(Value::as_bool)
+ 19018	                            .unwrap_or(false);
+ 19019	                        Some(if pending { !active } else { active })
+ 19020	                    })
+ 19021	                    .unwrap_or(false);
+ 19022	                (
+ 19023	                    snapshot.running,
+ 19024	                    snapshot.subagent,
+ 19025	                    snapshot.removed,
+ 19026	                    Some(snapshot.open_state),
+ 19027	                    !snapshot.pending_submissions.is_empty(),
+ 19028	                    inbox.as_ref().map_or(0, |inbox| inbox.next_turn.len()),
+ 19029	                    inbox.as_ref().is_some_and(|inbox| {
+ 19030	                        inbox.next_step.iter().any(HubQueuedMessage::is_user_source)
+ 19031	                    }),
+ 19032	                    session
+ 19033	                        .projections
+ 19034	                        .get("conversationContinuation")
+ 19035	                        .is_some(),
+ 19036	                    plan_active,
+ 19037	                    session
+ 19038	                        .projections
+ 19039	                        .get("goal")
+ 19040	                        .is_some_and(|goal| !goal.is_null()),
+ 19041	                )
+ 19042	            });
+
+--- candidate rust/apps/dsh-gpui/src/main.rs:19155-19181 at d6e23593aa48c69ef4e823a842eaddb61d2ad200
+ 19155	            history_open: open_state == Some(api::OpenState::Open),
+ 19156	            submission_pending: pending_submissions,
+ 19157	            subagent: subagent.is_some(),
+ 19158	            continuable_subagent,
+ 19159	            plan_active,
+ 19160	            has_goal,
+ 19161	            command_menu_open: slash_trigger_open || reference_trigger_open,
+ 19162	            enter_claimed: slash_trigger_open || reference_trigger_open,
+ 19163	            busy_enter: busy_enter_preference(self.setting("ui-conversation", "busyEnter")),
+ 19164	            workspace_trigger_available: true,
+ 19165	            workspace_picker_open: self.workspace_picker_open,
+ 19166	            prompt_denied: false,
+ 19167	            cancel_denied: false,
+ 19168	            upload_denied: !session_present || (subagent.is_some() && !continuable_subagent),
+ 19169	            file_intake_available: session_present && (!subagent.is_some() || continuable_subagent),
+ 19170	            uploads_pending: composer_uploads_pending,
+ 19171	            uploads_held_text: cx.t(ns::CONVERSATION, "file.stillUploading"),
+ 19172	            notice: None,
+ 19173	            toast: None,
+ 19174	            owner_placeholder: Some(cx.t(ns::CONVERSATION, placeholder_key)),
+ 19175	            session_present,
+ 19176	            column_width: column,
+ 19177	            user_width: None,
+ 19178	            activity_expanded: false,
+ 19179	            context_pressure: projections.context_pressure,
+ 19180	            context_breakdown: projections.context_breakdown,
+ 19181	        };
+
+--- candidate rust/apps/dsh-gpui/src/main.rs:20185-20191 at d6e23593aa48c69ef4e823a842eaddb61d2ad200
+ 20185	            if let Some(error) = runtime_error {
+ 20186	                transcript_rows.push(Row::Error {
+ 20187	                    seq: 0,
+ 20188	                    text: error,
+ 20189	                });
+ 20190	                compaction_bindings.push(None);
+ 20191	            }
+
+--- candidate rust/apps/dsh-gpui/src/remote.rs:1678-1800 at d6e23593aa48c69ef4e823a842eaddb61d2ad200
+  1678	/// Owns the reconnecting `session/control` stream generation chain feeding
+  1679	/// Host projection frames into the Client Session state. Each carrier
+  1680	/// generation reinstalls the client state exactly as the oracle's connection
+  1681	/// generation does: `handle_connected` realigns sequence spaces before the
+  1682	/// opening baseline arrives, then frames apply in order. Dropping the control
+  1683	/// aborts the carrier.
+  1684	pub struct NativeSessionControl {
+  1685	    stop: watch::Sender<bool>,
+  1686	    task: tokio::task::JoinHandle<()>,
+  1687	}
+  1688	
+  1689	impl NativeSessionControl {
+  1690	    pub fn start(client: HostUnaryClient, sessions: Arc<ClientSessions>) -> Self {
+  1691	        let (stop, stop_rx) = watch::channel(false);
+  1692	        let task = tokio::spawn(async move {
+  1693	            loop {
+  1694	                if *stop_rx.borrow() {
+  1695	                    break;
+  1696	                }
+  1697	                session_control_generation(client.clone(), sessions.clone()).await;
+  1698	                if *stop_rx.borrow() {
+  1699	                    break;
+  1700	                }
+  1701	                tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+  1702	            }
+  1703	        });
+  1704	        Self { stop, task }
+  1705	    }
+  1706	}
+  1707	
+  1708	impl Drop for NativeSessionControl {
+  1709	    fn drop(&mut self) {
+  1710	        self.stop.send_replace(true);
+  1711	        self.task.abort();
+  1712	    }
+  1713	}
+  1714	
+  1715	async fn session_control_generation(client: HostUnaryClient, sessions: Arc<ClientSessions>) {
+  1716	    let result: RemoteResult<()> = async {
+  1717	        let request = mux_request(client.base_url(), client.cookie()).map_err(transport_error)?;
+  1718	        let (socket, _) = tokio_tungstenite::connect_async(request)
+  1719	            .await
+  1720	            .map_err(transport_error)?;
+  1721	        let (mut writer, mut reader) = socket.split();
+  1722	        let stream_id = uuid::Uuid::new_v4().to_string();
+  1723	        let open = json!({
+  1724	            "type": "open",
+  1725	            "streamId": stream_id,
+  1726	            "endpoint": "session/control",
+  1727	            "payload": { "args": {} },
+  1728	        });
+  1729	        writer
+  1730	            .send(Message::Text(open.to_string().into()))
+  1731	            .await
+  1732	            .map_err(transport_error)?;
+  1733	        // The carrier is open: realign every projection sequence space before
+  1734	        // the generation's opening baseline, mirroring the oracle's
+  1735	        // connection-generation `handleConnected` ordering.
+  1736	        sessions.handle_connected();
+  1737	        let mut baseline = false;
+  1738	        while let Some(message) = reader.next().await {
+  1739	            let message = message.map_err(transport_error)?;
+  1740	            let Message::Text(text) = message else {
+  1741	                if matches!(message, Message::Close(_)) {
+  1742	                    break;
+  1743	                }
+  1744	                continue;
+  1745	            };
+  1746	            let frame: Value = serde_json::from_str(&text).map_err(transport_error)?;
+  1747	            match frame.get("type").and_then(Value::as_str) {
+  1748	                Some("item") => {
+  1749	                    let value = frame.get("value").cloned().unwrap_or(Value::Null);
+  1750	                    let control_frame: SessionControlFrame = serde_json::from_value(value)
+  1751	                        .map_err(|error| failure("gateway/result-invalid", error.to_string()))?;
+  1752	                    match (&control_frame, baseline) {
+  1753	                        (SessionControlFrame::Baseline { .. }, true) => {
+  1754	                            return Err(failure(
+  1755	                                "gateway/result-invalid",
+  1756	                                "session/control emitted more than one baseline",
+  1757	                            ));
+  1758	                        }
+  1759	                        (SessionControlFrame::Baseline { .. }, false) => baseline = true,
+  1760	                        (SessionControlFrame::Projection { .. }, false) => {
+  1761	                            return Err(failure(
+  1762	                                "gateway/result-invalid",
+  1763	                                "session/control emitted a projection before its baseline",
+  1764	                            ));
+  1765	                        }
+  1766	                        _ => {}
+  1767	                    }
+  1768	                    sessions.handle_control_frame(control_frame);
+  1769	                }
+  1770	                Some("error") => {
+  1771	                    let error = frame.get("error").cloned().unwrap_or(Value::Null);
+  1772	                    let remote: RemoteFailure =
+  1773	                        serde_json::from_value(error).unwrap_or_else(|_| {
+  1774	                            failure("gateway/internal", "Remote control stream failed")
+  1775	                        });
+  1776	                    return Err(remote);
+  1777	                }
+  1778	                Some("end") => {
+  1779	                    return Err(failure(
+  1780	                        "gateway/internal",
+  1781	                        "session/control stream ended without a terminal result",
+  1782	                    ));
+  1783	                }
+  1784	                _ => {}
+  1785	            }
+  1786	        }
+  1787	        if baseline {
+  1788	            Ok(())
+  1789	        } else {
+  1790	            Err(failure(
+  1791	                "gateway/internal",
+  1792	                "session/control disconnected before its baseline",
+  1793	            ))
+  1794	        }
+  1795	    }
+  1796	    .await;
+  1797	    if let Err(error) = result {
+  1798	        eprintln!("dsh-gpui: session control stream generation failed: {error}");
+  1799	    }
+  1800	}
+
+--- candidate rust/crates/api/session-controller/src/units/u003/manager.rs:284-300 at d6e23593aa48c69ef4e823a842eaddb61d2ad200
+   284	                            })
+   285	                    })
+   286	            });
+   287	            (summary, catalogued_child)
+   288	        };
+   289	        if let Some(summary) = summary {
+   290	            let engaged = self.lock().engaged_sessions.contains(&session_id);
+   291	            session.handle_blank(summary.blank && !engaged);
+   292	            session.handle_running(summary.running);
+   293	        } else if catalogued_child.is_some() {
+   294	            session.handle_blank(false);
+   295	            session.handle_running(false);
+   296	        } else {
+   297	            session.handle_blank(true);
+   298	        }
+   299	        session
+   300	    }
+
+--- candidate rust/crates/api/session-controller/src/units/u003/manager.rs:742-762 at d6e23593aa48c69ef4e823a842eaddb61d2ad200
+   742	    /// Apply a complete control baseline or one later per-event projection frame.
+   743	    pub fn handle_control_frame(self: &Arc<Self>, frame: SessionControlFrame) {
+   744	        match frame {
+   745	            SessionControlFrame::Baseline { value } => {
+   746	                for (session_id, block) in value.projections {
+   747	                    self.projection_store(&session_id).seed(&block);
+   748	                }
+   749	            }
+   750	            SessionControlFrame::Projection {
+   751	                session_id,
+   752	                seq,
+   753	                changes,
+   754	            } => {
+   755	                let store = self.projection_store(&session_id);
+   756	                for change in changes {
+   757	                    store.apply(change.key, change.val, seq);
+   758	                }
+   759	            }
+   760	        }
+   761	        self.mark_dirty();
+   762	    }
+
+--- candidate rust/crates/api/session-controller/src/units/u003/manager.rs:846-862 at d6e23593aa48c69ef4e823a842eaddb61d2ad200
+   846	    /// Apply one live Agent running-state change.
+   847	    pub fn handle_session_status(&self, session_id: &SessionId, running: bool) {
+   848	        {
+   849	            let mut state = self.lock();
+   850	            if !state.disposed && running {
+   851	                state.engaged_sessions.insert(session_id.clone());
+   852	            }
+   853	        }
+   854	        self.record_mutation(SessionListMutation::Status {
+   855	            session_id: session_id.clone(),
+   856	            running,
+   857	            agent_available: true,
+   858	        });
+   859	        if let Some(session) = self.lock().sessions.get(session_id).cloned() {
+   860	            session.handle_running(running);
+   861	        }
+   862	    }
+
+--- candidate rust/crates/api/session-controller/src/units/u003/manager.rs:895-910 at d6e23593aa48c69ef4e823a842eaddb61d2ad200
+   895	                    parents.insert(address.parent_session_id.clone());
+   896	                }
+   897	            }
+   898	            state.projection_loads.clear();
+   899	            parents.into_iter().collect::<Vec<_>>()
+   900	        };
+   901	        let manager = Arc::clone(self);
+   902	        tokio::spawn(async move { manager.refresh_list().await });
+   903	        for parent in parents {
+   904	            let manager = Arc::clone(self);
+   905	            tokio::spawn(async move { manager.refresh_projections(parent).await });
+   906	        }
+   907	    }
+   908	
+   909	    fn build_list_snapshot(&self) -> SessionListSnapshot {
+   910	        let state = self.lock();
+
+--- candidate rust/crates/api/session-controller/src/units/u003/session.rs:130-140 at d6e23593aa48c69ef4e823a842eaddb61d2ad200
+   130	    pub removed: bool,
+   131	    pub open_state: OpenState,
+   132	    pub open_error: Option<RemoteFailure>,
+   133	    pub has_more: bool,
+   134	    pub history_was_partial: bool,
+   135	    pub loading_older: bool,
+   136	    pub history_load_status: HistoryLoadStatus,
+   137	    pub prompt_error: Option<PromptError>,
+   138	    pub blank: bool,
+   139	    pub last_agent_error: Option<String>,
+   140	    pub prompt_attempted: bool,
+
+--- candidate rust/crates/api/session-controller/src/units/u003/session.rs:395-404 at d6e23593aa48c69ef4e823a842eaddb61d2ad200
+   395	            open_state: state.open_state,
+   396	            open_error: state.open_error.clone(),
+   397	            has_more: state.has_more,
+   398	            history_was_partial: state.history_was_partial,
+   399	            loading_older: state.history_load_status == HistoryLoadStatus::Loading,
+   400	            history_load_status: state.history_load_status,
+   401	            prompt_error: state.prompt_error.clone(),
+   402	            blank: state.blank,
+   403	            last_agent_error: state.last_agent_error.clone(),
+   404	            prompt_attempted: state.prompt_attempted,
+
+--- candidate rust/crates/api/session-controller/src/units/u003/session.rs:608-633 at d6e23593aa48c69ef4e823a842eaddb61d2ad200
+   608	    /// Stop the active turn while preserving pending inbox work.
+   609	    pub async fn cancel(&self) -> RemoteResult<SessionCancelValue> {
+   610	        let address = self.lock().address.clone();
+   611	        let result = if let Some(address) = address {
+   612	            self.remote
+   613	                .subagents
+   614	                .interrupt_by_user(address.child_session_id)
+   615	                .await
+   616	                .map(|_| AcceptedValue { accepted: true })
+   617	        } else {
+   618	            self.remote
+   619	                .session
+   620	                .cancel(SessionCancelRequest {
+   621	                    session_id: self.session_id.clone(),
+   622	                })
+   623	                .await
+   624	        };
+   625	        if let Err(error) = &result {
+   626	            self.lock().prompt_error = Some(PromptError {
+   627	                op: PromptOperation::Stop,
+   628	                error: error.clone(),
+   629	            });
+   630	            self.mark_dirty();
+   631	        }
+   632	        result
+   633	    }
+
+--- candidate rust/crates/api/session-controller/src/units/u003/wire.rs:110-130 at d6e23593aa48c69ef4e823a842eaddb61d2ad200
+   110	        Self::new(
+   111	            "gateway/bad-request",
+   112	            message,
+   113	            Value::Object(Default::default()),
+   114	        )
+   115	    }
+   116	
+   117	    pub fn cancelled(message: impl Into<String>) -> Self {
+   118	        Self::new(
+   119	            "gateway/cancelled",
+   120	            message,
+   121	            Value::Object(Default::default()),
+   122	        )
+   123	    }
+   124	}
+   125	
+   126	impl fmt::Display for RemoteFailure {
+   127	    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+   128	        write!(f, "{}: {}", self.code, self.message)
+   129	    }
+   130	}
+
+--- candidate rust/crates/api/session-controller/src/units/u003/wire.rs:963-980 at d6e23593aa48c69ef4e823a842eaddb61d2ad200
+   963	/// Host-wide live state stream. Each generation starts with exactly one baseline.
+   964	#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+   965	#[serde(
+   966	    tag = "type",
+   967	    rename_all = "camelCase",
+   968	    rename_all_fields = "camelCase"
+   969	)]
+   970	pub enum SessionControlFrame {
+   971	    Baseline {
+   972	        value: SessionControlBaseline,
+   973	    },
+   974	    Projection {
+   975	        session_id: SessionId,
+   976	        seq: i64,
+   977	        #[serde(default)]
+   978	        changes: Vec<SessionProjectionChangeValue>,
+   979	    },
+   980	}
+
+--- candidate rust/crates/api/session-controller/src/units/u002/commands.rs:837-860 at d6e23593aa48c69ef4e823a842eaddb61d2ad200
+   837	    /// Cancel one live ordinary Agent while retaining pending inbox work.
+   838	    pub fn cancel(&self, request: SessionCancelRequest) -> RemoteResult<SessionCancelValue> {
+   839	        let Some(agent) = self.resolver.live_agent(&request.session_id) else {
+   840	            return Err(RemoteError::new(
+   841	                "session/not-found",
+   842	                format!(
+   843	                    "session \"{}\" not found (not attached)",
+   844	                    request.session_id
+   845	                ),
+   846	                json!({ "sessionId": request.session_id }),
+   847	            ));
+   848	        };
+   849	        if has_api_session_subagent_owner(&agent.header()) {
+   850	            return Err(api_session_subagent_ownership_error(&request.session_id));
+   851	        }
+   852	        agent.cancel_user_keep_inbox().map_err(|reason| {
+   853	            RemoteError::new(
+   854	                "session/agent-busy",
+   855	                "prompt rejected",
+   856	                json!({ "reason": reason }),
+   857	            )
+   858	        })?;
+   859	        Ok(SessionCancelValue { accepted: true })
+   860	    }
+
+--- candidate rust/crates/api/session-controller/src/units/u002/live.rs:260-275 at d6e23593aa48c69ef4e823a842eaddb61d2ad200
+   260	                .agent
+   261	                .remove_inbox_message(item_id)
+   262	                .map(|_| ())
+   263	                .map_err(|error| error.to_string());
+   264	        }
+   265	        Err(format!("inbox message \"{item_id}\" not found"))
+   266	    }
+   267	
+   268	    fn cancel_user_keep_inbox(&self) -> Result<(), String> {
+   269	        self.agent
+   270	            .cancel(CancelCause::User, true)
+   271	            .map_err(|error| error.to_string())
+   272	    }
+   273	}
+   274	
+   275	#[async_trait]
+
+--- candidate rust/crates/core/agent/src/live.rs:995-1025 at d6e23593aa48c69ef4e823a842eaddb61d2ad200
+   995	    /// Clear queued and steering work — unless `keep_inbox` — and abort the
+   996	    /// active turn or between-turn task. First cause wins. Queue-write
+   997	    /// failures still abort the activity and propagate to the caller.
+   998	    pub fn cancel(&self, cause: CancelCause, keep_inbox: bool) -> Result<(), AgentError> {
+   999	        let mut result = Ok(());
+  1000	        if !keep_inbox {
+  1001	            result = self.clear_inbox();
+  1002	        }
+  1003	        let mut guard = self.inner.phase.lock().expect("agent phase lock poisoned");
+  1004	        match &mut guard.phase {
+  1005	            Phase::Idle { .. } => {}
+  1006	            Phase::Maintenance {
+  1007	                cancel,
+  1008	                wake_requested,
+  1009	                ..
+  1010	            }
+  1011	            | Phase::Running {
+  1012	                cancel,
+  1013	                wake_requested,
+  1014	                ..
+  1015	            } => {
+  1016	                if !keep_inbox {
+  1017	                    *wake_requested = false;
+  1018	                }
+  1019	                cancel.cancel(cause);
+  1020	            }
+  1021	        }
+  1022	        result
+  1023	    }
+  1024	
+  1025	    /// Resolve after the current whole-agent activity reaches quiescence.
+
+--- candidate rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:160-210 at d6e23593aa48c69ef4e823a842eaddb61d2ad200
+   160	        facts.phase,
+   161	        InputPhase::Adjudicating | InputPhase::Submitting | InputPhase::Sending
+   162	    );
+   163	    let sending = facts.phase == InputPhase::Sending;
+   164	    let workspace_trigger = facts.inert && !facts.removed && facts.workspace_trigger_available;
+   165	    let editor_disabled = facts.removed || (locked && !workspace_trigger);
+   166	    let editable = live && !locked && !machine_busy;
+   167	    let steering_available = !facts.subagent || facts.continuable_subagent;
+   168	    let can_steer_queue = !locked
+   169	        && !machine_busy
+   170	        && !facts.command_menu_open
+   171	        && empty
+   172	        && facts.running
+   173	        && steering_available
+   174	        && facts.queue_len > 0;
+   175	    let primary_stops = facts.running && !facts.subagent && !sending && (empty || facts.blocked);
+   176	    let primary_retries = !facts.running
+   177	        && !facts.subagent
+   178	        && empty
+   179	        && facts.retryable_failure
+   180	        && facts.retry_available
+   181	        && !facts.pending_human_input
+   182	        && facts.history_open
+   183	        && !facts.submission_pending
+   184	        && !disabled
+   185	        && facts.queue_len == 0
+   186	        && facts.phase == InputPhase::Plain;
+   187	    let primary_disabled = if primary_stops {
+   188	        facts.cancel_denied
+   189	    } else {
+   190	        (!primary_retries && empty) || disabled || machine_busy || facts.uploads_pending
+   191	    };
+   192	    let interruptible =
+   193	        facts.running && (facts.continuable_subagent || (sending && !facts.subagent));
+   194	    let primary_submit_mode =
+   195	        resolve_submit_mode(facts.busy_enter, facts.running, false, steering_available);
+   196	    let plain_message_draft =
+   197	        !empty && facts.phase == InputPhase::Plain && !facts.draft.trim_start().starts_with('/');
+   198	    let primary_label_key = if primary_stops {
+   199	        "input.stop"
+   200	    } else if sending {
+   201	        "input.sending"
+   202	    } else if primary_retries {
+   203	        "input.continue"
+   204	    } else if facts.running
+   205	        && steering_available
+   206	        && !disabled
+   207	        && !facts.uploads_pending
+   208	        && plain_message_draft
+   209	    {
+   210	        match primary_submit_mode {
+
+--- candidate rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:635-650 at d6e23593aa48c69ef4e823a842eaddb61d2ad200
+   635	    fn emit_primary(&mut self, cx: &mut Context<Self>) {
+   636	        let decision = derive_input_bar(&self.props.facts);
+   637	        if decision.primary_disabled {
+   638	            return;
+   639	        }
+   640	        if decision.primary_stops {
+   641	            cx.emit(InputBarEvent::Stop);
+   642	        } else if decision.primary_retries {
+   643	            cx.emit(InputBarEvent::RetryContinuation);
+   644	        } else {
+   645	            let draft = self.editor.read(cx).draft().text().to_owned();
+   646	            cx.emit(InputBarEvent::Submit {
+   647	                draft,
+   648	                mode: decision.primary_submit_mode,
+   649	                source: SubmissionSource::Click,
+   650	            });
+
+--- candidate rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1101-1125 at d6e23593aa48c69ef4e823a842eaddb61d2ad200
+  1101	        if decision.interruptible && !facts.cancel_denied {
+  1102	            let mut stop = Self::circular_button(
+  1103	                "composer-independent-stop",
+  1104	                stop_label.clone(),
+  1105	                false,
+  1106	                true,
+  1107	                false,
+  1108	                cx,
+  1109	            )
+  1110	            .child(icon("stop-fill").size(16.0));
+  1111	            stop = stop.on_click(cx.listener(|_, _, _, cx| cx.emit(InputBarEvent::Stop)));
+  1112	            trailing = trailing.child(stop);
+  1113	        }
+  1114	
+  1115	        if decision.show_primary {
+  1116	            let icon_element: AnyElement = if decision.primary_stops {
+  1117	                icon("stop-fill").size(16.0).into_any_element()
+  1118	            } else if decision.sending {
+  1119	                svg()
+  1120	                    .path(icon_asset_path(
+  1121	                        "composer-sending-exact",
+  1122	                        IconWeight::Regular,
+  1123	                    ))
+  1124	                    .size(px(16.0))
+  1125	                    .with_animation(
+
+--- candidate rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:45-75 at d6e23593aa48c69ef4e823a842eaddb61d2ad200
+    45	            code: code.into(),
+    46	            message: message.into(),
+    47	            attachment_reason: None,
+    48	        }
+    49	    }
+    50	}
+    51	
+    52	/// Exact InputBar promptError toast text. Operation identity deliberately
+    53	/// does not alter copy in the oracle; it remains useful diagnostic ownership
+    54	/// for the caller.
+    55	pub fn prompt_error_text(
+    56	    language: &str,
+    57	    error: &PromptErrorSurface,
+    58	    limits: Option<ImageAttachmentLimits>,
+    59	) -> String {
+    60	    if error.code == "session/writer-held" {
+    61	        return l10n::t(language, "error.sessionInUse", &[]);
+    62	    }
+    63	    if matches!(
+    64	        error.code.as_str(),
+    65	        "session/attachment-invalid" | "subagent/attachment-invalid"
+    66	    ) {
+    67	        return attachment_error_text(
+    68	            language,
+    69	            error.attachment_reason.as_deref().unwrap_or(""),
+    70	            limits,
+    71	        );
+    72	    }
+    73	    format!("{} ({})", error.message, error.code)
+    74	}
+    75	
+
+--- candidate rust/crates/api/session-controller/src/units/u002/composer/profile_model.rs:97-110 at d6e23593aa48c69ef4e823a842eaddb61d2ad200
+    97	    fn context_window(&self) -> Option<u64> {
+    98	        self.call
+    99	            .context
+   100	            .as_ref()
+   101	            .map(|context| context.context_window as u64)
+   102	    }
+   103	
+   104	    fn retry_policy(&self) -> Option<Value> {
+   105	        dsh_prelude::serde_json::to_value(&self.call.retry_policy).ok()
+   106	    }
+   107	
+   108	    fn stream(
+   109	        self: Box<Self>,
+   110	        request: ModelRequest,
+
+--- candidate rust/crates/llm/llm-retry/src/units/u089a/mod.rs:190-215 at d6e23593aa48c69ef4e823a842eaddb61d2ad200
+   190	    pub async fn recover<Fut>(
+   191	        &self,
+   192	        input: RequestErrorHookInput,
+   193	        downstream: Fut,
+   194	    ) -> Result<Option<RequestErrorAction>, Failure>
+   195	    where
+   196	        Fut: Future<Output = Result<Option<RequestErrorAction>, Failure>> + Send + 'static,
+   197	    {
+   198	        let mut downstream = Some(downstream);
+   199	        let Some(policy_value) = input.retry_policy.clone() else {
+   200	            return downstream.take().expect("request-error continuation").await;
+   201	        };
+   202	        let policy = resolve_retry_policy_json(Some(&policy_value), "retryPolicy")
+   203	            .map_err(|error| Failure::new("INVALID_RETRY_POLICY", error.to_string()))?;
+   204	        if input.signal.cause().is_some() {
+   205	            return Ok(None);
+   206	        }
+   207	
+   208	        if matches!(policy, ResolvedRetryPolicy::Always { .. }) {
+   209	            let downstream_task =
+   210	                tokio::spawn(downstream.take().expect("request-error continuation"));
+   211	            let downstream_outcome = tokio::select! {
+   212	                biased;
+   213	                _ = input.signal.cancelled() => return Ok(None),
+   214	                settled = downstream_task => settled,
+   215	            };
+
+--- candidate rust/crates/llm/llm/src/units/u085b/retry_policy.rs:93-121 at d6e23593aa48c69ef4e823a842eaddb61d2ad200
+    93	/// Fully resolved immutable provider policy captured with route registration.
+    94	#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+    95	#[serde(tag = "mode")]
+    96	pub enum ResolvedRetryPolicy {
+    97	    #[serde(rename = "normal")]
+    98	    Normal {
+    99	        #[serde(rename = "maxRetries")]
+   100	        max_retries: f64,
+   101	        #[serde(rename = "retryableCodes")]
+   102	        retryable_codes: Vec<String>,
+   103	        #[serde(rename = "initialDelayMs")]
+   104	        initial_delay_ms: f64,
+   105	        #[serde(rename = "maxDelayMs")]
+   106	        max_delay_ms: f64,
+   107	        #[serde(rename = "jitterRatio")]
+   108	        jitter_ratio: f64,
+   109	    },
+   110	    #[serde(rename = "always")]
+   111	    Always {
+   112	        #[serde(rename = "initialDelayMs")]
+   113	        initial_delay_ms: f64,
+   114	        #[serde(rename = "maxDelayMs")]
+   115	        max_delay_ms: f64,
+   116	        #[serde(rename = "jitterRatio")]
+   117	        jitter_ratio: f64,
+   118	    },
+   119	}
+   120	
+   121	impl ResolvedRetryPolicy {
+
+--- candidate rust/crates/llm/llm/src/units/u085b/retry_policy.rs:235-247 at d6e23593aa48c69ef4e823a842eaddb61d2ad200
+   235	impl std::error::Error for RetryPolicyError {}
+   236	
+   237	fn invalid(message: impl Into<String>) -> RetryPolicyError {
+   238	    RetryPolicyError(message.into())
+   239	}
+   240	
+   241	const NORMAL_POLICY_KEYS: &[&str] = &["mode", "maxRetries", "retryableCodes", "backoff"];
+   242	const ALWAYS_POLICY_KEYS: &[&str] = &["mode", "maxRetries", "retryableCodes", "backoff"];
+   243	const BACKOFF_KEYS: &[&str] = &["initialDelayMs", "maxDelayMs", "jitterRatio"];
+   244	
+   245	fn validate_keys(
+   246	    object: &serde_json::Map<String, Value>,
+   247	    allowed: &[&str],
+
+--- candidate rust/crates/llm/llm/src/units/u085b/retry_policy.rs:441-468 at d6e23593aa48c69ef4e823a842eaddb61d2ad200
+   441	/// Resolve one untrusted JSON/config-boundary value, including exact unknown-key
+   442	/// validation that statically typed Rust values cannot express.
+   443	pub fn resolve_retry_policy_json(
+   444	    value: Option<&Value>,
+   445	    path: &str,
+   446	) -> Result<ResolvedRetryPolicy, RetryPolicyError> {
+   447	    let Some(value) = value else {
+   448	        return resolve_retry_policy(None, path);
+   449	    };
+   450	    let Some(object) = value.as_object() else {
+   451	        return Err(invalid(format!(
+   452	            "{path}.mode must be \"normal\" or \"always\""
+   453	        )));
+   454	    };
+   455	    let mode = object.get("mode").and_then(Value::as_str).unwrap_or("");
+   456	    if mode != "normal" && mode != "always" {
+   457	        return Err(invalid(format!(
+   458	            "{path}.mode must be \"normal\" or \"always\""
+   459	        )));
+   460	    }
+   461	    validate_keys(
+   462	        object,
+   463	        match mode {
+   464	            "always" => ALWAYS_POLICY_KEYS,
+   465	            _ => NORMAL_POLICY_KEYS,
+   466	        },
+   467	        path,
+   468	    )?;
+
+--- candidate rust/crates/core/agent-loop/src/contracts.rs:698-710 at d6e23593aa48c69ef4e823a842eaddb61d2ad200
+   698	pub trait PreparedModel: Send + Sync {
+   699	    /// Effective route and resolved controls for the request header.
+   700	    fn route(&self) -> &ModelRoute;
+   701	
+   702	    /// Capacity of the prepared route, when the adapter advertises one.
+   703	    fn context_window(&self) -> Option<u64> {
+   704	        None
+   705	    }
+   706	
+   707	    /// Resolved request-error retry policy supplied by the adapter, when any.
+   708	    fn retry_policy(&self) -> Option<Value> {
+   709	        None
+   710	    }

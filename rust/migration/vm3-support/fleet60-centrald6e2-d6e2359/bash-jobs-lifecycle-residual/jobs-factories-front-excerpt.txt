@@ -1,0 +1,349 @@
+    1	use super::{NativeFactory, Registry};
+    2	use dsh_cordis::{Context, Plugin, WeakServices};
+    3	use dsh_core::ids::SessionId as CoreSessionId;
+    4	use dsh_core_agent::live::{
+    5	    Agent, AgentLifecycleEdge, InboxNotification, LiveAgentRegistry, UserMessage,
+    6	};
+    7	use dsh_core_session::units::u023a::SessionEventPublication;
+    8	use dsh_core_system_prompt::units::u042a::{PromptSection, SystemPrompt};
+    9	use dsh_core_tools::units::u022a::TOOL_REGISTRATION_SCOPE_SERVICE;
+   10	use dsh_core_tools::units::u022b::{ContentBlock, HarnessError, ToolDefinition, tool_args_error};
+   11	use dsh_jobs_jobs_local::units::u039c::{
+   12	    self as jobs_local, Config as JobsConfig, JobEvent as LocalEvent, JobEventFilter, JobHooks,
+   13	    JobId, JobOwner, JobSpec, LocalJobRegistry, ScopeGraph, ScopeKey, ScopeParentResolver,
+   14	    SessionId,
+   15	};
+   16	use dsh_jobs_tool_jobs::units::u037b::{
+   17	    self as tj, AgentToken, Config as ToolConfig, JobChannel, JobChunk, JobOutputCoords, JobRead,
+   18	    JobSettleCause, JobStatus, JobView, JobsFacade, KillOutcome, KillResult as ToolKillResult,
+   19	    ResolvedConfig, SettledEvent, ToolJobsController, ToolJobsEvent,
+   20	};
+   21	use dsh_prelude::{
+   22	    anyhow::{Result, anyhow},
+   23	    async_trait,
+   24	    serde_json::{Value, json},
+   25	    tokio,
+   26	    uuid::Uuid,
+   27	};
+   28	use dsh_preset_agent_preset_registry::units::u103b::AgentPresetRegistry;
+   29	use std::collections::HashMap;
+   30	use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+   31	use std::sync::{Arc, Mutex, Weak};
+   32	
+   33	type InboxClaimedCallback = Arc<dyn Fn(AgentToken, bool) + Send + Sync>;
+   34	
+   35	struct InboxClaimedObserver {
+   36	    scope: Option<ScopeKey>,
+   37	    callback: InboxClaimedCallback,
+   38	}
+   39	
+   40	static NEXT_INBOX_CLAIMED_OBSERVER: AtomicU64 = AtomicU64::new(1);
+   41	
+   42	/// Exact registration returned for one wake-budget observer.
+   43	pub struct InboxClaimedSubscription {
+   44	    observers: Arc<Mutex<HashMap<u64, Arc<InboxClaimedObserver>>>>,
+   45	    id: u64,
+   46	    active: AtomicBool,
+   47	}
+   48	
+   49	impl InboxClaimedSubscription {
+   50	    pub fn dispose(&self) {
+   51	        if self.active.swap(false, Ordering::SeqCst) {
+   52	            self.observers
+   53	                .lock()
+   54	                .expect("inbox claimed observers poisoned")
+   55	                .remove(&self.id);
+   56	        }
+   57	    }
+   58	}
+   59	
+   60	/// `ctx.jobs`: the oracle-local registry plus the exact live-agent owner
+   61	/// adapter. Jobs state itself is never copied into this adapter.
+   62	pub struct JobsService {
+   63	    registry: LocalJobRegistry,
+   64	    agents: Option<Arc<LiveAgentRegistry>>,
+   65	    services: Option<WeakServices>,
+   66	    owners: Mutex<HashMap<String, JobOwner>>,
+   67	    inbox_claimed_observers: Arc<Mutex<HashMap<u64, Arc<InboxClaimedObserver>>>>,
+   68	}
+   69	
+   70	impl std::fmt::Debug for JobsService {
+   71	    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+   72	        f.debug_struct("JobsService").finish_non_exhaustive()
+   73	    }
+   74	}
+   75	
+   76	impl JobsService {
+   77	    fn new(
+   78	        config: JobsConfig,
+   79	        agents: Option<Arc<LiveAgentRegistry>>,
+   80	        services: Option<WeakServices>,
+   81	    ) -> std::result::Result<Self, jobs_local::JobError> {
+   82	        Ok(Self {
+   83	            registry: LocalJobRegistry::with_owner_directory(
+   84	                config,
+   85	                Some(jobs_local::OwnerDirectory::new()),
+   86	                ScopeGraph::new(),
+   87	                Arc::new(|message| dsh_prelude::tracing::warn!("{message}")),
+   88	            )?,
+   89	            agents,
+   90	            services,
+   91	            owners: Mutex::new(HashMap::new()),
+   92	            inbox_claimed_observers: Arc::new(Mutex::new(HashMap::new())),
+   93	        })
+   94	    }
+   95	
+   96	    /// Subscribe to exact-agent inbox claims under `scope` (`None` for an
+   97	    /// unscoped/global listener). The adapter owns one agent-local fanout per
+   98	    /// live agent; each plugin registration remains independently disposable
+   99	    /// even though the agent observer itself is agent-lifetime.
+  100	    pub fn observe_inbox_claimed(
+  101	        &self,
+  102	        scope: Option<ScopeKey>,
+  103	        observer: impl Fn(AgentToken, bool) + Send + Sync + 'static,
+  104	    ) -> InboxClaimedSubscription {
+  105	        let id = NEXT_INBOX_CLAIMED_OBSERVER.fetch_add(1, Ordering::Relaxed);
+  106	        self.inbox_claimed_observers
+  107	            .lock()
+  108	            .expect("inbox claimed observers poisoned")
+  109	            .insert(
+  110	                id,
+  111	                Arc::new(InboxClaimedObserver {
+  112	                    scope,
+  113	                    callback: Arc::new(observer),
+  114	                }),
+  115	            );
+  116	        InboxClaimedSubscription {
+  117	            observers: self.inbox_claimed_observers.clone(),
+  118	            id,
+  119	            active: AtomicBool::new(true),
+  120	        }
+  121	    }
+  122	
+  123	    fn bind_agents(self: &Arc<Self>) {
+  124	        let Some(agents) = &self.agents else { return };
+  125	        let weak: Weak<Self> = Arc::downgrade(self);
+  126	        agents.observe_lifecycle(move |agent, edge| {
+  127	            let Some(service) = weak.upgrade() else {
+  128	                return;
+  129	            };
+  130	            match edge {
+  131	                AgentLifecycleEdge::Created => {
+  132	                    service.register_agent(agent);
+  133	                }
+  134	                AgentLifecycleEdge::Disposed => {
+  135	                    service
+  136	                        .registry
+  137	                        .scope_graph()
+  138	                        .unbind_scope_parent(ScopeKey::from_raw(agent.scope_key().id()));
+  139	                    let owner = service
+  140	                        .owners
+  141	                        .lock()
+  142	                        .expect("jobs owners poisoned")
+  143	                        .remove(agent.id().as_str());
+  144	                    if let Some(owner) = owner {
+  145	                        let registry = service.registry.clone();
+  146	                        tokio::spawn(async move { registry.dispose_owner(&owner).await });
+  147	                    }
+  148	                }
+  149	            }
+  150	        });
+  151	        for agent in agents.list() {
+  152	            self.register_agent(&agent);
+  153	        }
+  154	    }
+  155	
+  156	    fn register_agent(&self, agent: &Arc<Agent>) -> Option<JobOwner> {
+  157	        let key = agent.id().as_str().to_owned();
+  158	        if let Some(owner) = self.owners.lock().expect("jobs owners poisoned").get(&key) {
+  159	            return Some(owner.clone());
+  160	        }
+  161	        let raw_scope = agent.scope_key().id();
+  162	        let owner_scope = ScopeKey::from_raw(raw_scope);
+  163	        if let Some(services) = &self.services {
+  164	            let services = services.clone();
+  165	            let resolve_parent: ScopeParentResolver = Arc::new(move || {
+  166	                services
+  167	                    .get::<AgentPresetRegistry>("agentPresets")
+  168	                    .and_then(|presets| presets.generation_key_for_scope(raw_scope))
+  169	                    .map(ScopeKey::from_raw)
+  170	            });
+  171	            self.registry
+  172	                .scope_graph()
+  173	                .bind_dynamic_scope_parent(owner_scope, resolve_parent)
+  174	                .expect("agent execution scopes are unique and bind exactly once");
+  175	        }
+  176	        let observers = self.inbox_claimed_observers.clone();
+  177	        let graph = self.registry.scope_graph();
+  178	        let agent_token = AgentToken(raw_scope);
+  179	        agent.observe_inbox(move |notification| {
+  180	            let InboxNotification::Claimed { message, .. } = notification else {
+  181	                return;
+  182	            };
+  183	            let source_is_user = message.as_value()["source"]["kind"].as_str() == Some("user");
+  184	            let observers: Vec<Arc<InboxClaimedObserver>> = observers
+  185	                .lock()
+  186	                .expect("inbox claimed observers poisoned")
+  187	                .values()
+  188	                .cloned()
+  189	                .collect();
+  190	            let chain = graph.scope_chain_of(Some(owner_scope));
+  191	            for observer in observers {
+  192	                if observer.scope.is_some_and(|scope| !chain.contains(&scope)) {
+  193	                    continue;
+  194	                }
+  195	                (observer.callback)(agent_token, source_is_user);
+  196	            }
+  197	        });
+  198	        let append_agent = agent.clone();
+  199	        let owner = JobOwner::new(
+  200	            SessionId::from(agent.session().id().as_str()),
+  201	            Some(owner_scope),
+  202	            Arc::new(move |kind, data| {
+  203	                append_agent
+  204	                    .append_event(&kind, data)
+  205	                    .map(|_| ())
+  206	                    .map_err(|error| error.to_string())
+  207	            }),
+  208	        );
+  209	        if self.registry.register_owner(owner.clone()).is_ok() {
+  210	            self.owners
+  211	                .lock()
+  212	                .expect("jobs owners poisoned")
+  213	                .insert(key, owner.clone());
+  214	            Some(owner)
+  215	        } else {
+  216	            self.owners
+  217	                .lock()
+  218	                .expect("jobs owners poisoned")
+  219	                .get(&key)
+  220	                .cloned()
+  221	        }
+  222	    }
+  223	
+  224	    pub fn registry(&self) -> &LocalJobRegistry {
+  225	        &self.registry
+  226	    }
+  227	
+  228	    pub fn start(&self, spec: JobSpec) -> std::result::Result<JobId, jobs_local::JobError> {
+  229	        if let (Some(owner), Some(agents)) = (&spec.owner, &self.agents)
+  230	            && let Some(agent) = agents.get(&CoreSessionId::from(owner.as_str()))
+  231	        {
+  232	            self.register_agent(&agent);
+  233	        }
+  234	        self.registry.start(spec)
+  235	    }
+  236	}
+  237	
+  238	fn caller(exec: &dsh_core_tools::units::u022b::ToolRunContext) -> Option<String> {
+  239	    exec.agent
+  240	        .as_ref()
+  241	        .map(|agent| agent.session().id().as_str().to_owned())
+  242	}
+  243	
+  244	fn sid(caller: Option<&str>) -> Option<SessionId> {
+  245	    caller.map(SessionId::from)
+  246	}
+  247	
+  248	fn jid(id: &str) -> JobId {
+  249	    JobId::from(id)
+  250	}
+  251	
+  252	fn local_error(error: jobs_local::JobError) -> HarnessError {
+  253	    HarnessError {
+  254	        message: error.message,
+  255	        code: error.code.map(|code| code.as_str().to_owned()),
+  256	        name: Some(error.name.to_owned()),
+  257	        reason: None,
+  258	    }
+  259	}
+  260	
+  261	fn convert_status(status: jobs_local::JobStatus) -> JobStatus {
+  262	    match status {
+  263	        jobs_local::JobStatus::Running => JobStatus::Running,
+  264	        jobs_local::JobStatus::Stopping => JobStatus::Stopping,
+  265	        jobs_local::JobStatus::Completed => JobStatus::Completed,
+  266	        jobs_local::JobStatus::Killed => JobStatus::Killed,
+  267	        jobs_local::JobStatus::Failed => JobStatus::Failed,
+  268	    }
+  269	}
+  270	
+  271	fn convert_view(view: jobs_local::JobView) -> JobView {
+  272	    JobView {
+  273	        id: view.id.as_str().to_owned(),
+  274	        kind: view.kind,
+  275	        label: view.label,
+  276	        owner: view.owner.map(|owner| owner.as_str().to_owned()),
+  277	        output_limit_bytes: view.output_limit_bytes,
+  278	        status: convert_status(view.status),
+  279	        progress: view.progress,
+  280	        detail: view.detail,
+  281	        exit_code: view.exit_code.map(|code| code as i64),
+  282	        started_at: view.started_at as f64,
+  283	        finished_at: view.finished_at.map(|at| at as f64),
+  284	        output: JobOutputCoords {
+  285	            total: view.output.total,
+  286	            earliest: view.output.earliest,
+  287	            spill_paths: view.output.spill_paths,
+  288	        },
+  289	    }
+  290	}
+  291	
+  292	fn convert_read(read: jobs_local::JobRead) -> JobRead {
+  293	    JobRead {
+  294	        chunks: read
+  295	            .chunks
+  296	            .into_iter()
+  297	            .map(|chunk| JobChunk {
+  298	                at: chunk.at,
+  299	                text: chunk.text,
+  300	                channel: match chunk.channel {
+  301	                    None => None,
+  302	                    Some(jobs_local::JobChannel::Stdout) => Some(JobChannel::Stdout),
+  303	                    Some(jobs_local::JobChannel::Stderr) => Some(JobChannel::Stderr),
+  304	                    Some(jobs_local::JobChannel::Log) => Some(JobChannel::Log),
+  305	                },
+  306	                gap_before: chunk.gap_before,
+  307	            })
+  308	            .collect(),
+  309	        lossy: read.lossy,
+  310	        result: read.result,
+  311	        job: convert_view(read.job),
+  312	    }
+  313	}
+  314	
+  315	fn convert_event(event: LocalEvent) -> ToolJobsEvent {
+  316	    match event {
+  317	        LocalEvent::Removed { job } => ToolJobsEvent::Removed {
+  318	            job: convert_view(job),
+  319	        },
+  320	        LocalEvent::Settled {
+  321	            job,
+  322	            cause,
+  323	            awaited,
+  324	        } => ToolJobsEvent::Settled(SettledEvent {
+  325	            job: convert_view(job),
+  326	            cause: match cause {
+  327	                jobs_local::JobSettleCause::Producer => JobSettleCause::Producer,
+  328	                jobs_local::JobSettleCause::Kill => JobSettleCause::Kill,
+  329	                jobs_local::JobSettleCause::Teardown => JobSettleCause::Teardown,
+  330	            },
+  331	            awaited,
+  332	        }),
+  333	        _ => ToolJobsEvent::Other,
+  334	    }
+  335	}
+  336	
+  337	struct ComposedJobsFacade(Arc<JobsService>);
+  338	
+  339	impl ComposedJobsFacade {
+  340	    fn list_sync(&self, caller: Option<&str>) -> Vec<JobView> {
+  341	        self.0
+  342	            .registry
+  343	            .list(sid(caller).as_ref())
+  344	            .into_iter()
+  345	            .map(convert_view)
+  346	            .collect()
+  347	    }
+  348	}
+  349	

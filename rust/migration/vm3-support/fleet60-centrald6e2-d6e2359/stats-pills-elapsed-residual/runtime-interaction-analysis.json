@@ -1,0 +1,86 @@
+{
+  "runtime_summary": "runtime-summary.json",
+  "binary_built_at": "2026-11-29T15:20:18.665153+00:00",
+  "binary_verified_at": "2026-11-29T15:24:58.579220Z",
+  "launched_at": "2026-11-29T15:29:58.253470Z",
+  "backend_ready_at": "2026-11-29T15:30:17.099613Z",
+  "interaction_completed_at": "2026-11-29T15:30:36.187636Z",
+  "screenshot_times": {
+    "00-backend-ready.png": "2026-11-29T15:30:18.476265Z",
+    "01-seeded-session.png": "2026-11-29T15:30:26.827157Z",
+    "02-activity-open.png": "2026-11-29T15:30:29.023751Z",
+    "03-activity-after-same-trigger.png": "2026-11-29T15:30:30.088146Z",
+    "04-activity-after-tab-escape.png": "2026-11-29T15:30:32.040142Z",
+    "05-context-open.png": "2026-11-29T15:30:33.109644Z",
+    "06-context-after-same-trigger.png": "2026-11-29T15:30:34.190095Z",
+    "07-context-after-tab-escape.png": "2026-11-29T15:30:36.187405Z"
+  },
+  "stats_popover": {
+    "open_sha256": "1136fa620b57d23d7b572632c40735de960b22c5070e39496510ce346d415663",
+    "same_trigger_sha256": "1136fa620b57d23d7b572632c40735de960b22c5070e39496510ce346d415663",
+    "tab_escape_sha256": "1136fa620b57d23d7b572632c40735de960b22c5070e39496510ce346d415663",
+    "same_trigger_left_image_pixel_identical_to_open": true,
+    "tab_escape_left_image_pixel_identical_to_open": true,
+    "interpretation": "Pixel-identical captures after pressing the same trigger and after Tab+Escape prove the open StatsPills dialog did not dismiss in either interaction.",
+    "visible_content_ocr": [
+      "() Session statistics",
+      "LLM time",
+      "Tool time",
+      "Avg time to first token (TTFT)",
+      "Tokens per second (TPS)",
+      "9 19K tok • Cache hit 94%"
+    ]
+  },
+  "context_popover": {
+    "open_sha256": "b87f0fbac4ad4bacf82cab4b0432d58e0894127f4395535055a285d34a47b5af",
+    "same_trigger_sha256": "b87f0fbac4ad4bacf82cab4b0432d58e0894127f4395535055a285d34a47b5af",
+    "tab_escape_sha256": "b87f0fbac4ad4bacf82cab4b0432d58e0894127f4395535055a285d34a47b5af",
+    "same_trigger_left_image_pixel_identical_to_open": true,
+    "tab_escape_left_image_pixel_identical_to_open": true,
+    "interpretation": "Pixel-identical captures after pressing the same context trigger and after Tab+Escape prove the open ContextMeter popover did not dismiss in either interaction.",
+    "visible_content_ocr": [
+      "8%of context used",
+      "• System prompt",
+      "• Tool definitions",
+      "Eo Select model v • Messages"
+    ]
+  },
+  "bottom_pill_ocr": {
+    "activity": {
+      "h": 14.000000000000012,
+      "lower": "• 1 turns 2 steps • 5581 tok/s @ 19k tok • cache hit 94%",
+      "relx": 562.0000061999998,
+      "rely": 797.9999999666667,
+      "screen_x": 908.0000061999998,
+      "screen_y": 994.9999999666667,
+      "text": "• 1 turns 2 steps • 5581 tok/s @ 19K tok • Cache hit 94%",
+      "w": 372.0,
+      "x": 562.0000061999998,
+      "y": 797.9999999666667
+    },
+    "context": {
+      "h": 14.000000000000012,
+      "lower": "• 8%",
+      "relx": 1076.0000005666666,
+      "rely": 798.0000002333334,
+      "screen_x": 1255.0000005666666,
+      "screen_y": 995.0000002333334,
+      "text": "• 8%",
+      "w": 37.99999999999997,
+      "x": 1076.0000005666666,
+      "y": 798.0000002333334
+    },
+    "usage": {
+      "h": 14.000000000000012,
+      "lower": "• 1 turns 2 steps • 5581 tok/s @ 19k tok • cache hit 94%",
+      "relx": 562.0000061999998,
+      "rely": 797.9999999666667,
+      "screen_x": 908.0000061999998,
+      "screen_y": 994.9999999666667,
+      "text": "• 1 turns 2 steps • 5581 tok/s @ 19K tok • Cache hit 94%",
+      "w": 372.0,
+      "x": 562.0000061999998,
+      "y": 797.9999999666667
+    }
+  }
+}

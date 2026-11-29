@@ -1,0 +1,47 @@
+{
+  "candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "extracted_at": "2026-11-29T15:44:07Z",
+  "events": [
+    {
+      "seq": 15,
+      "time": 1795967045976,
+      "type": "tool/call",
+      "data": {
+        "turn": 1,
+        "step": 1,
+        "callId": "call-f5e33d01-9391-4044-a2dd-f0b4c2856d05",
+        "name": "glob",
+        "arguments": "{\"pattern\":\"*.txt\"}"
+      }
+    },
+    {
+      "seq": 16,
+      "time": 1795967045993,
+      "type": "tool/result",
+      "data": {
+        "turn": 1,
+        "step": 1,
+        "message": {
+          "role": "tool",
+          "id": "e94dd945-368a-4729-910a-5d4e18cb1601",
+          "content": [
+            {
+              "type": "text",
+              "text": "Error: JS bridge transport error: tool invocation failed: glob could not start its search command (ripgrep launch failed)"
+            }
+          ],
+          "source": {
+            "kind": "tool",
+            "callId": "call-f5e33d01-9391-4044-a2dd-f0b4c2856d05"
+          },
+          "toolCallId": "call-f5e33d01-9391-4044-a2dd-f0b4c2856d05",
+          "isError": true
+        },
+        "error": {
+          "name": "HarnessError",
+          "code": "JS_TOOL_INVOCATION_FAILED"
+        }
+      }
+    }
+  ]
+}

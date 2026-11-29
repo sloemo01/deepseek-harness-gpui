@@ -1,0 +1,12 @@
+{
+  "generated_utc": "2026-11-29T15:33:31.740593Z",
+  "lock_never_stolen": true,
+  "runtime_note": "Runtime GUI interaction was blocked by the shared /tmp/dsh60-runtime-lock: attempt started 2026-11-29T15:25:30.331006Z and ended as blocked-shared-runtime-lock-active; attempt started 2026-11-29T15:26:58.349722Z and ended as blocked-shared-runtime-lock-active. This lane never acquired, launched, removed, or stole the lock. Static-phase owner evidence: lane=runtime-smoke-version-preview; pid=27539; acquired_at=2026-11-29T15:25:39Z; final owner evidence: lane=bash-jobs-lifecycle-residual fleet60; pid=40497; acquired_at=2026-11-29T15:30:40.814294Z. See runtime-results*.json, logs/runtime-actions*.jsonl, runtime-lock-state-static-phase.json, and runtime-lock-state-final-phase.json. Exact candidate static source evidence remains conclusive for the listed defects.",
+  "runtime_status": "blocked-shared-runtime-lock-active",
+  "runtime_would_add": [
+    "visual line-ending paste",
+    "freeze/mutation timing screenshots",
+    "durable session user-text hex"
+  ],
+  "static_source_sufficient_for_defects": true
+}

@@ -1,0 +1,9 @@
+input={kind:"foreground",exitCode:null,signal:null,timedOut:true,timeoutMs:100,stdout/stderr empty}
+--- oracle renderResult (packages/shell/tool-bash/src/render.ts:57-60) ---
+(no output)
+[timed out after 100ms]
+[exit code: null]
+--- candidate render_shell_result (sandbox_factories.rs:1174-1183) ---
+(no output)
+[timed out after 100ms]
+[exit code: 0]

@@ -1,0 +1,249 @@
+===== TypeScript oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96 :: packages/goal/goal/src/index.ts:465-478 =====
+  465	        'GOAL_STALE_REVISION',
+  466	      )
+  467	    }
+  468	    return state
+  469	  }
+  470	
+  471	  /** Enforce exact live-agent identity rather than trusting a matching id. */
+  472	  private assertLive(agent: Agent): void {
+  473	    if (this.ctx.agents.get(agent.id) !== agent) {
+  474	      throw new GoalError(`agent "${agent.id}" is not live in this registry`, 'GOAL_AGENT_NOT_LIVE')
+  475	    }
+  476	  }
+  477	
+  478	  /** Read the current durable projection maintained by the registry. */
+
+===== TypeScript oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96 :: packages/goal/goal/src/index.ts:608-625 =====
+  608	  /** Commit one mutation into the goal log and live event stream. */
+  609	  private commit(agent: Agent, runtime: GoalRuntimeState, change: GoalChangeMeta, activation: GoalActivation): void {
+  610	    const ref = goalChangeRef(change)
+  611	    runtime.pendingActivation = { offset: agent.session.seq, activation }
+  612	    try {
+  613	      const event = agent.session.append('goal/change', change)
+  614	      /* v8 ignore next -- Session.append returns the event committed at the pre-append seq. */
+  615	      if (SessionSeq(runtime.pendingActivation.offset) === event.seq) runtime.activation = activation
+  616	    } finally {
+  617	      runtime.pendingActivation = undefined
+  618	    }
+  619	    const goal = this.view(this.state(agent.session), runtime)
+  620	    const notification: GoalChanged = {
+  621	      operation: change.operation,
+  622	      ref: { ...ref },
+  623	      ...goal === undefined ? {} : { goal },
+  624	    }
+  625	    agentEvents(this.ctx, agent).emit('goal/changed', { change: notification })
+
+===== TypeScript oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96 :: packages/plan/plan-mode/src/index.ts:277-285 =====
+  277	          const outcome = this.set(agent, true)
+  278	          if (message !== '' || attachments.length > 0) {
+  279	            agent.steer(createUserMessage({
+  280	              content: [
+  281	                ...attachments,
+  282	                ...(message === '' ? [] : [{ type: 'text' as const, text: message }]),
+  283	              ],
+  284	              source: { kind: 'user' },
+  285	            }))
+
+===== TypeScript oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96 :: packages/plan/plan-mode/src/index.ts:405-420 =====
+  405	  }
+  406	
+  407	  /** The state a proposed step presents: a pending selection, else the logged state. */
+  408	  private selectedActive(session: Session): boolean {
+  409	    return this.pendingIntents.get(session)?.active ?? this.loggedActive(session)
+  410	  }
+  411	
+  412	  private hasOpenTurn(session: Session): boolean {
+  413	    return this.ctx.agents.turnBoundaryOf(session).openTurnStartSeq !== null
+  414	  }
+  415	
+  416	  private planState(session: Session): PlanUnitState {
+  417	    if (this.planProjectionHandle === undefined) {
+  418	      throw new PlanModeError('plan mode is not ready; await plugin activation before running an agent', 'PLAN_STATE_UNAVAILABLE')
+  419	    }
+  420	    return this.planProjectionHandle.stateOf(session)
+
+===== TypeScript oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96 :: packages/plan/plan-mode/src/index.ts:453-471 =====
+  453	  set(agent: Agent, active: boolean): 'committed' | 'queued' | 'cancelled' | 'noop' {
+  454	    const session = agent.session
+  455	    const pending = this.pendingIntents.get(session)
+  456	    const target = pending?.active ?? this.loggedActive(session)
+  457	    if (active === target) return 'noop'
+  458	    if (this.hasOpenTurn(session)) {
+  459	      this.pendingIntents.set(session, { active, narrate: true })
+  460	      return this.loggedActive(session) === active ? 'cancelled' : 'queued'
+  461	    }
+  462	    // No open turn: commit now. Delete only after append succeeds so a
+  463	    // failed durable write leaves the selection retryable, not dropped.
+  464	    if (active === this.loggedActive(session)) {
+  465	      this.pendingIntents.delete(session)
+  466	      return 'cancelled'
+  467	    }
+  468	    session.append('plan/mode', { active })
+  469	    this.pendingIntents.delete(session)
+  470	    agent.inject(this.narration(active))
+  471	    return 'committed'
+
+===== TypeScript oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96 :: packages/interaction/commands/src/index.ts:309-320 =====
+  309	  /**
+  310	   * List the effective immutable command descriptors for one agent.
+  311	   * @param agent - exact receiving agent and scoped-layer key.
+  312	   * @returns name-sorted descriptors after scoped shadowing.
+  313	   */
+  314	  @Remote
+  315	  list(agent: Agent): readonly CommandDescriptor[] {
+  316	    return Object.freeze([...this.view(agent).values()]
+  317	      .map(command => command.descriptor)
+  318	      // Names are unique in the effective view, so equality is impossible.
+  319	      .sort((left, right) => left.name < right.name ? -1 : 1))
+  320	  }
+
+===== TypeScript oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96 :: packages/interaction/commands/src/index.ts:421-428 =====
+  421	    const invocation = Object.freeze({ commandId, agent, rawInput: parsed.rawInput, attachments, signal })
+  422	    let result: CommandResult
+  423	    try {
+  424	      const output = command.definition.handler(invocation)
+  425	      result = normalizeResult(parsed.name, await withAbort(Promise.resolve(output), signal))
+  426	    } catch (error: unknown) {
+  427	      this.settleThrown(agent.session, parsed.name, commandId, error)
+  428	      throw error
+
+===== TypeScript oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96 :: packages/interaction/permission-presets/src/index.ts:271-280 =====
+  271	        handler: ({ agent, rawInput }) => {
+  272	          const name = rawInput.trim()
+  273	          if (name === '') {
+  274	            return { kind: 'success', text: `current preset ${this.current(agent.session)} (available: ${this.names.join(', ')})` }
+  275	          }
+  276	          if (!this.names.includes(name)) {
+  277	            return { kind: 'error', text: `unknown preset "${name}" (available: ${this.names.join(', ')})` }
+  278	          }
+  279	          this.apply(agent.session, name, (policy) => { this.ctx.approval.setPolicy(agent, policy) })
+  280	          return { kind: 'success', text: `preset ${name}` }
+
+===== TypeScript oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96 :: packages/interaction/permission-presets/src/index.ts:325-368 =====
+  325	  @Remote({ name: 'set' })
+  326	  setPreset(request: PermissionPresetSetRequest): PermissionSelection {
+  327	    return this.switchPreset(request, (session, policy) => { setApprovalPolicy(session, policy) })
+  328	  }
+  329	
+  330	  /**
+  331	   * Apply one preset switch, letting the caller own the approval write.
+  332	   *
+  333	   * A Remote parameter cannot carry an Agent, so a caller that holds the
+  334	   * target's Agent supplies a setter routing the approval knob through the
+  335	   * approval service; that caller then keeps the model-visible policy notice
+  336	   * its own switch produces. {@link setPreset} writes the knob directly.
+  337	   * @param request - live target Session and the preset name to switch to.
+  338	   * @param setApproval - writes the approval policy on the resolved Session.
+  339	   * @returns the Session's current selection after the switch.
+  340	   * @throws {RemoteError} `gateway/bad-request` for an unknown preset name or a
+  341	   * Session this process does not hold live; neither call writes.
+  342	   */
+  343	  private switchPreset(
+  344	    request: PermissionPresetSetRequest,
+  345	    setApproval: (session: Session, policy: ApprovalPolicy) => void,
+  346	  ): PermissionSelection {
+  347	    const session = this.callSession(request.sessionId)
+  348	    try {
+  349	      this.apply(session, request.preset, (policy) => { setApproval(session, policy) })
+  350	    } catch (error: unknown) {
+  351	      /* v8 ignore next -- the setters and the log append only throw Error subclasses, so `String` has nothing to render. */
+  352	      const message = error instanceof Error ? error.message : String(error)
+  353	      throw new RemoteError('gateway/bad-request', message, {}, { cause: error })
+  354	    }
+  355	    return { currentValue: this.current(session) }
+  356	  }
+  357	
+  358	  /**
+  359	   * Read the live Session one Remote call names.
+  360	   * @param sessionId - id carried by the request.
+  361	   * @returns the live Session.
+  362	   * @throws {RemoteError} `gateway/bad-request` when no live Session carries the id.
+  363	   */
+  364	  private callSession(sessionId: PermissionPresetSetRequest['sessionId']): Session {
+  365	    const session = this.ctx.sessions.get(sessionId)
+  366	    if (session === undefined) {
+  367	      throw new RemoteError('gateway/bad-request', `permission: no live session "${sessionId}"`, {})
+  368	    }
+
+===== TypeScript oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96 :: packages/api/gateway/src/index.ts:1493-1505 =====
+ 1493	function rpcFailure(error: unknown): ConnectionRpcResult {
+ 1494	  const remote = remoteErrorOf(error)
+ 1495	  if (remote !== undefined) {
+ 1496	    return { ok: false, error: { code: remote.code, message: remote.message, details: remote.details } }
+ 1497	  }
+ 1498	  return {
+ 1499	    ok: false,
+ 1500	    error: {
+ 1501	      code: 'gateway/internal',
+ 1502	      message: error instanceof Error ? error.message : String(error),
+ 1503	      details: {},
+ 1504	    },
+ 1505	  }
+
+===== TypeScript oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96 :: packages/api/session-controller/src/agent.ts:128-139 =====
+  128	  initialize(): void {
+  129	    const ctx = this.ctx
+  130	    ctx.typert.lookups.configure('agent', async (sessionId: SessionId) => {
+  131	      const found = await this.resolveAgent(sessionId)
+  132	      if ('error' in found) throw found.error
+  133	      return found.agent
+  134	    })
+  135	    ctx.typert.lookups.configure('session', async (sessionId: SessionId) => {
+  136	      const found = await this.resolveAgent(sessionId)
+  137	      if ('error' in found) throw found.error
+  138	      return found.agent.session
+  139	    })
+
+===== TypeScript oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96 :: packages/api/session-controller/src/agent.ts:152-189 =====
+  152	  async resolveAgent(sessionId: SessionId): Promise<ApiSessionAgentResult> {
+  153	    return this.resolve(sessionId)
+  154	  }
+  155	
+  156	  /**
+  157	   * Resolve one ordinary Session from an already-retained exact observation.
+  158	   * @param observation - Host-owned observation whose preparation stays pinned through setup.
+  159	   * @returns the live Agent or a stable Session-domain failure.
+  160	   */
+  161	  async resolveObservedAgent(observation: SessionObservation): Promise<ApiSessionAgentResult> {
+  162	    return this.resolve(observation.header.id, observation)
+  163	  }
+  164	
+  165	  private async resolve(
+  166	    sessionId: SessionId,
+  167	    observation?: SessionObservation,
+  168	  ): Promise<ApiSessionAgentResult> {
+  169	    const live = this.liveAgent(sessionId)
+  170	    if (live !== undefined) return live
+  171	    const attached = this.ctx.sessions.get(sessionId)
+  172	    if (attached !== undefined && hasApiSessionSubagentOwner(attached)) {
+  173	      return { error: apiSessionSubagentOwnershipError(sessionId) }
+  174	    }
+  175	
+  176	    let resume = this.resumes.get(sessionId)
+  177	    if (resume === undefined) {
+  178	      resume = this.resume(sessionId, observation).finally(() => { this.resumes.delete(sessionId) })
+  179	      this.resumes.set(sessionId, resume)
+  180	    }
+  181	    try {
+  182	      const agent = await resume
+  183	      // A shared resume can publish an identity that subagent routing adopts
+  184	      // before every waiter observes it; apply the live ownership policy again.
+  185	      const published = this.liveAgent(sessionId)
+  186	      return published ?? { agent }
+  187	    } catch (error: unknown) {
+  188	      if (error instanceof ApiSessionNotFound) {
+  189	        return { error: new RemoteError('session/not-found', error.message, { sessionId }) }
+
+===== TypeScript oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96 :: packages/goal/command-goal/src/index.ts:35-45 =====
+   35	/** Parse only the grammar owned by `/goal`; arbitrary other input is an objective. */
+   36	function parseGoalCommand(rawInput: string): GoalCommand {
+   37	  const input = rawInput.trim()
+   38	  if (input.length === 0) return { kind: 'show' }
+   39	  const control = input.toLowerCase()
+   40	  if (control === 'clear') return { kind: 'clear' }
+   41	  if (control === 'pause') return { kind: 'pause' }
+   42	  if (control === 'resume') return { kind: 'resume' }
+   43	  if (control === 'edit') return { kind: 'invalid-edit' }
+   44	  if (/^edit(?=\s)/iu.test(input)) return { kind: 'edit', objective: input.slice(4).trim() }
+   45	  return { kind: 'create', objective: input }

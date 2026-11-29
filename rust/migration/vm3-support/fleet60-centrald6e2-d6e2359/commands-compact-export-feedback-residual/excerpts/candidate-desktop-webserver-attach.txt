@@ -1,0 +1,61 @@
+281:     let router = router.with_gateway(gateway);
+282:     // Plugin routes registered on the composition's `webServer` service serve
+283:     // through the same listener, exactly as the oracle's single node server.
+284:     let host_webserver = runtime
+285:         .booted
+286:         .runtime
+287:         .get::<dsh_host_webserver::units::u007c::WebServer>("webServer");
+288:     let state = Arc::new(match host_webserver.clone() {
+289:         Some(webserver) => HostState::new(router).with_webserver(webserver),
+290:         None => HostState::new(router),
+291:     });
+292:     let (stop, stopped) = oneshot::channel::<()>();
+293:     let server = tokio::spawn(serve_until(
+294:         HostOptions::desktop(),
+295:         state.clone(),
+296:         async move {
+297:             let _ = stopped.await;
+298:         },
+299:     ));
+300:     let address = match state.lifecycle().ready().await {
+301:         Ok(address) => {
+302:             if let Some(webserver) = host_webserver.as_ref() {
+303:                 webserver.set_listened_port(address.port());
+304:             }
+305:             address
+306:         }
+307:         Err(_) => {
+308:             runtime.mark_transport_failed();
+309:             let message = match server.await {
+310:                 Ok(Err(error)) => format!("dsh desktop host could not listen: {error}"),
+311:                 _ => "dsh desktop host stopped before it was ready".to_owned(),
+312:             };
+313:             runtime.shutdown().await;
+314:             events
+315:                 .send(HostEvent::Fatal {
+316:                     message,
+317:                     diagnostic: None,
+318:                 })
+319:                 .await?;
+320:             return Ok(ExitCode::FAILURE);
+321:         }
+322:     };
+323:     runtime.mark_transport_ready();
+324:     let web_app = runtime
+325:         .booted
+326:         .runtime
+327:         .get::<dsh_boot_app_boot::units::u093a::WebAppService>("webApp");
+328:     let startup_surface = if let (Some(webserver), Some(web_app)) = (host_webserver, web_app) {
+329:         let advertised = web_app
+330:             .advertised_url()
+331:             .expect("webserver origin is available after the desktop listener becomes ready");
+332:         let config = web_app.startup_config();
+333:         Some(crate::startup_surface::publish_startup_surface(
+334:             &config,
+335:             &advertised,
+336:             &webserver,
+337:             launched_through_ssh,
+338:         ))
+339:     } else {
+340:         None
+341:     };

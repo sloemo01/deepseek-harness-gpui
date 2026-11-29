@@ -1,0 +1,9 @@
+{
+  "lane": "commands-goal-plan-permission-residual",
+  "status": "fail",
+  "summary": "FAIL: five goal/plan/permission defects are residual at exact d6e23593 and directly runtime-confirmed on the fresh exact binary: shallow legacy /goal and /plan facades prevent goal/change and plan/mode live-state effects; permissionPresets/set remains HTTP 404; U+FEFF /permission is unknown-preset rather than empty-input current-preset; thrown handler errors use commands/execute-failed; stale commands/list succeeds. Ordinary /permission read-only/workspace-write passed with permission/preset and sandbox/mode events.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/commands-goal-plan-permission-residual",
+  "defect_count": 5,
+  "central_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "binary_built_at": "2026-11-29T15:20:18.665153+00:00"
+}

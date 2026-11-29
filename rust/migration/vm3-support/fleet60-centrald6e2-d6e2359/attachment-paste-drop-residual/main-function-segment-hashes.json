@@ -1,0 +1,36 @@
+{
+  "baseline": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "candidate": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "segments": {
+    "intake_composer_paths": {
+      "identical": true,
+      "fleet58_sha256": "d6bfbe00c9a9461083a90d90afe5d174cddc1cd743ae901e8b0ae193ac75209c",
+      "candidate_sha256": "d6bfbe00c9a9461083a90d90afe5d174cddc1cd743ae901e8b0ae193ac75209c",
+      "bytes": 4578
+    },
+    "start_composer_attachment_upload": {
+      "identical": true,
+      "fleet58_sha256": "e64ea8696c5c7aa34a7b173cb8b74d2d0e7287dc882dc8050d5ee3789dfbfad9",
+      "candidate_sha256": "e64ea8696c5c7aa34a7b173cb8b74d2d0e7287dc882dc8050d5ee3789dfbfad9",
+      "bytes": 1587
+    },
+    "retry_and_upload_state": {
+      "identical": true,
+      "fleet58_sha256": "907b662ac65dc1d292c9b5b32af58ea158c542a49e15f08409ff1a5712be5099",
+      "candidate_sha256": "907b662ac65dc1d292c9b5b32af58ea158c542a49e15f08409ff1a5712be5099",
+      "bytes": 2852
+    },
+    "submit_admission_attachment_prefix": {
+      "identical": true,
+      "fleet58_sha256": "ff875a3c392aa103665accfc0e79e4fa38bbdebb60082fcce2f76b1b8a34f46d",
+      "candidate_sha256": "ff875a3c392aa103665accfc0e79e4fa38bbdebb60082fcce2f76b1b8a34f46d",
+      "bytes": 1810
+    },
+    "upload_composer_path": {
+      "identical": true,
+      "fleet58_sha256": "7053c984c297a30ae137a995f399c38d5d5aabcebbcf6184e6d847f95f9f5077",
+      "candidate_sha256": "7053c984c297a30ae137a995f399c38d5d5aabcebbcf6184e6d847f95f9f5077",
+      "bytes": 2279
+    }
+  }
+}

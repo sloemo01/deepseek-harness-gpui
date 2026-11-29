@@ -1,0 +1,31 @@
+180:        .map(PathBuf::from)
+181:        .unwrap_or_else(|| layout.runtime_dir.join("runtime/primary-runtime"));
+182:    let mut env = vec![
+183:        (
+184:            "DSH_DESKTOP_RUNTIME_DIR".into(),
+185:            layout.runtime_dir.clone().into(),
+186:        ),
+187:        (
+188:            "DSH_DESKTOP_PROJECT_DIR".into(),
+189:            layout.project_dir.clone().into(),
+190:        ),
+191:        ("DSH_PRIMARY_RUNTIME".into(), primary_runtime.into()),
+192:    ];
+193:    for key in ["DSH_INSTALL_DIR", "DSH_RUNTIME_DIR", "DSH_HOME"] {
+194:        if let Some(value) = std::env::var_os(key).filter(|value| !value.is_empty()) {
+195:            env.push((key.into(), value));
+196:        }
+197:    }
+198:    Ok(HostLaunch {
+199:        program,
+200:        args: vec![
+201:            "desktop-host".into(),
+202:            layout.runtime_dir.clone().into_os_string(),
+203:            layout.project_dir.clone().into_os_string(),
+204:        ],
+205:        env,
+206:        cwd: Some(layout.project_dir),
+207:    })
+208:}
+209:
+210:/// Profile-scoped ownership directory, overridable for isolated profiles.

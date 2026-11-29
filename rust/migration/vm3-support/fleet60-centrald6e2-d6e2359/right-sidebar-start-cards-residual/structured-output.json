@@ -1,0 +1,9 @@
+{
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/right-sidebar-start-cards-residual",
+  "binary_built_at": "2026-11-29T15:20:18.665153+00:00",
+  "central_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "defect_count": 5,
+  "lane": "right-sidebar-start-cards-residual",
+  "status": "fail",
+  "summary": "Exact immutable-source validation at d6e23593 passes the four-card order (Workspace files, New terminal, Browser, More tools) and exact basic English copy, with ordinary card numerics matching, but finds 5 defects: residual hardcoded Workspace-files shortcut chip (\u2325\u2318P instead of desktop \u2318P), residual unsafe overflow centering, residual existing-Files reveal returning before guide close, and residual fleet58 Browser-card defects (missing effective \u2318T chip and missing flex:1 text geometry). The guide composition and Browser card regions are byte-identical to fleet58 aside from line shifts. Own GUI launch remained blocked by the serialized fleet lock and was abandoned without launching; exact-candidate sibling runtime screenshots produced inside the fleet lock visually corroborate order/copy, the wrong Workspace-files chip, and the missing Browser chip."
+}

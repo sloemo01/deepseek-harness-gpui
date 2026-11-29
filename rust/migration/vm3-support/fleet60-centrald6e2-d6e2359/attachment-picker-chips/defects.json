@@ -1,0 +1,316 @@
+{
+  "candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "central_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "prior_exact_baseline_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "generated_utc": "2026-11-29T15:34:15.058762Z",
+  "defect_count": 11,
+  "classification_summary": {
+    "residual": 11,
+    "fixed": 0,
+    "new": 0,
+    "stale": 0
+  },
+  "defects": [
+    {
+      "id": "APC-001",
+      "title": "Pathful non-image files upload as chips instead of becoming file-reference mentions; directories silently vanish",
+      "severity": "major",
+      "status": "open",
+      "fleet45_overlap_classification": "residual",
+      "fleet58_classification": "residual",
+      "fleet60_classification": "residual",
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:13163-13247",
+        "excerpts/candidate-attachment-intake-upload-removal.txt",
+        "candidate-line-scan.txt"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/apply.ts:498-538",
+        "excerpts/oracle-addfiles-pathrefs.txt"
+      ],
+      "reproduction": [
+        "In an ordinary desktop Session, drop or otherwise admit /tmp/notes.pdf.",
+        "Oracle expectation: insert an @/tmp/notes.pdf file mention and do not create an upload chip (apply.ts:515-523).",
+        "Candidate: every non-directory path is pushed into composer_attachments and non-inline rows immediately start upload (main.rs:13211-13245); exact grep finds no ReferenceInsert/path-mention branch in dsh-gpui.",
+        "Drop a directory. Oracle creates a folder reference or visible refusal; candidate executes `if path.is_dir() { continue; }` at main.rs:13212-13214 with no chip, mention, or error."
+      ],
+      "impact": "Users unknowingly upload potentially sensitive local files rather than referencing paths; directory intake is invisible.",
+      "current_runtime_evidence": "No lane runtime interaction: /tmp/dsh60-runtime-lock was continuously owned by other fleet60 lanes during polling (runtime-lock-polls.json). Fresh exact binaries were hash/size/mtime-verified (binary-verification.json) but never launched; no stale binary used. Static exact-source/oracle mismatch is behavior-decisive.",
+      "static_evidence": "Exact-candidate mechanical evidence: rust/apps/dsh-gpui/src/main.rs lane behavior functions have whitespace-normalized fingerprints identical to fleet58 (function-fingerprints.json); all other lane crates are byte-identical between 725e33f2 and d6e23593 (static-comparison.json); the only main.rs delta is Browser storage/session ownership, Appearance-card tests, and unrelated imports (main-rs-fleet58-to-candidate.diff). d6e23593 itself changes only README.md after 4a8572812 and has zero rust/ diff (docs-only-crosscheck.txt). Oracle remains 4b399c39a6, unchanged from fleet58."
+    },
+    {
+      "id": "APC-002",
+      "title": "The oracle File slash action and native file picker are absent; intake is effectively external-drop-only",
+      "severity": "major",
+      "status": "open",
+      "fleet45_overlap_classification": "residual/changed (fleet45 row existed but bypassed its gate; current row/picker feature is missing entirely)",
+      "fleet58_classification": "residual",
+      "fleet60_classification": "residual",
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:12301-12324",
+        "rust/apps/dsh-gpui/src/main.rs:12824-12910",
+        "candidate-line-scan.txt",
+        "excerpts/candidate-command-pick.txt"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/apply.ts:302-310",
+        "packages/client/ui-conversation/src/client/input/facade.ts:738-760",
+        "packages/client/ui-conversation/src/client/input/editor/view-binding.ts:109-117",
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:522-529"
+      ],
+      "reproduction": [
+        "Open an ordinary Session composer and activate the plus/command menu or type / at leading position.",
+        "Oracle expectation: a File row mirrors mounted picker availability and opens the native file dialog.",
+        "Candidate: rows derive from remote commands/list plus skills only; exact grep finds no prompt_for_paths, pick_files/pickFiles, bind_file_picker/bindFilePicker, ReferenceInsert, or browser_app use in dsh-gpui main.rs.",
+        "Even if a host row named file appeared, pick_command_candidate would insert or execute a slash command rather than invoke a picker (main.rs:12301-12324)."
+      ],
+      "impact": "Mouse/keyboard users cannot deliberately pick files through the oracle UI contract.",
+      "current_runtime_evidence": "No lane runtime interaction: /tmp/dsh60-runtime-lock was continuously owned by other fleet60 lanes during polling (runtime-lock-polls.json). Fresh exact binaries were hash/size/mtime-verified (binary-verification.json) but never launched; no stale binary used. Static exact-source/oracle mismatch is behavior-decisive.",
+      "static_evidence": "Exact-candidate mechanical evidence: rust/apps/dsh-gpui/src/main.rs lane behavior functions have whitespace-normalized fingerprints identical to fleet58 (function-fingerprints.json); all other lane crates are byte-identical between 725e33f2 and d6e23593 (static-comparison.json); the only main.rs delta is Browser storage/session ownership, Appearance-card tests, and unrelated imports (main-rs-fleet58-to-candidate.diff). d6e23593 itself changes only README.md after 4a8572812 and has zero rust/ diff (docs-only-crosscheck.txt). Oracle remains 4b399c39a6, unchanged from fleet58."
+    },
+    {
+      "id": "APC-005",
+      "title": "Removing a composer chip does not cancel its in-flight upload; no cancellation owner or operation token exists",
+      "severity": "major",
+      "status": "open",
+      "fleet45_overlap_classification": "residual/changed/narrowed (stale-retry event clobbering mostly latent; in-flight removal cancellation remains fully reproducible)",
+      "fleet58_classification": "residual",
+      "fleet60_classification": "residual",
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:1424-1483",
+        "rust/apps/dsh-gpui/src/main.rs:13252-13299",
+        "rust/crates/client/file-upload/src/units/u167a/client.rs:147-180",
+        "excerpts/candidate-upload-types-transport.txt"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/service.ts:382-445",
+        "packages/client/ui-conversation/src/client/service.ts:508-523"
+      ],
+      "reproduction": [
+        "Pick or drop a large file in an ordinary Session so its chip remains Loading.",
+        "Click the chip removal control before upload completion.",
+        "Oracle expectation: releaseDraftAttachment/dropUpload deletes the operation and aborts its AbortController.",
+        "Candidate: remove_composer_attachment only retains rows with a different id (main.rs:13294-13299). upload_composer_path passes None for the file-upload client cancellation parameter (main.rs:1462 and 1473), and start_composer_attachment_upload stores no task or token, so the network operation continues invisibly."
+      ],
+      "impact": "Removal does not mean cancellation: network/memory use continues and a user may believe they prevented upload of sensitive bytes while upload proceeds.",
+      "current_runtime_evidence": "No lane runtime interaction: /tmp/dsh60-runtime-lock was continuously owned by other fleet60 lanes during polling (runtime-lock-polls.json). Fresh exact binaries were hash/size/mtime-verified (binary-verification.json) but never launched; no stale binary used. Static exact-source/oracle mismatch is behavior-decisive.",
+      "static_evidence": "Exact-candidate mechanical evidence: rust/apps/dsh-gpui/src/main.rs lane behavior functions have whitespace-normalized fingerprints identical to fleet58 (function-fingerprints.json); all other lane crates are byte-identical between 725e33f2 and d6e23593 (static-comparison.json); the only main.rs delta is Browser storage/session ownership, Appearance-card tests, and unrelated imports (main-rs-fleet58-to-candidate.diff). d6e23593 itself changes only README.md after 4a8572812 and has zero rust/ diff (docs-only-crosscheck.txt). Oracle remains 4b399c39a6, unchanged from fleet58."
+    },
+    {
+      "id": "APC-007",
+      "title": "Attachment submission lacks next-paint/onRetire settlement, and pre-prompt serialization failure can strand the pending echo",
+      "severity": "major",
+      "status": "open",
+      "fleet45_overlap_classification": "residual",
+      "fleet58_classification": "residual",
+      "fleet60_classification": "residual",
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:1684-1708",
+        "rust/apps/dsh-gpui/src/main.rs:1737-1764",
+        "rust/apps/dsh-gpui/src/main.rs:13467-13600",
+        "rust/crates/api/session-controller/src/units/u003/session.rs:153-163",
+        "rust/crates/api/session-controller/src/units/u003/session.rs:410-452"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/service.ts:239-320"
+      ],
+      "reproduction": [
+        "In a continuable subagent, admit an inline image, then delete or rename its source file before submitting.",
+        "Submit the composer.",
+        "Oracle expectation: await nextPaint, serialize before Host admission, and call submission.abandon() when serialization fails; onRetire settles or releases attachments.",
+        "Candidate registers the echo with on_retire: None (main.rs:1701), then reads inline image bytes later inside submit_composer_prompt (main.rs:1753). A read failure becomes an error string but no abandon/retire callback runs, so the local pending echo can remain stranded."
+      ],
+      "impact": "Local echo and draft attachment lifecycle diverge from Host admission after serialization failure.",
+      "current_runtime_evidence": "No lane runtime interaction: /tmp/dsh60-runtime-lock was continuously owned by other fleet60 lanes during polling (runtime-lock-polls.json). Fresh exact binaries were hash/size/mtime-verified (binary-verification.json) but never launched; no stale binary used. Static exact-source/oracle mismatch is behavior-decisive.",
+      "static_evidence": "Exact-candidate mechanical evidence: rust/apps/dsh-gpui/src/main.rs lane behavior functions have whitespace-normalized fingerprints identical to fleet58 (function-fingerprints.json); all other lane crates are byte-identical between 725e33f2 and d6e23593 (static-comparison.json); the only main.rs delta is Browser storage/session ownership, Appearance-card tests, and unrelated imports (main-rs-fleet58-to-candidate.diff). d6e23593 itself changes only README.md after 4a8572812 and has zero rust/ diff (docs-only-crosscheck.txt). Oracle remains 4b399c39a6, unchanged from fleet58."
+    },
+    {
+      "id": "APC-008",
+      "title": "Shared/free prompt and cancel access states are hardcoded out of the input bar",
+      "severity": "major",
+      "status": "open",
+      "fleet45_overlap_classification": "residual",
+      "fleet58_classification": "residual",
+      "fleet60_classification": "residual",
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:19166-19167",
+        "excerpts/candidate-inputbar-access-facts.txt",
+        "candidate-line-scan.txt"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:60-66",
+        "excerpts/oracle-inputbar-access-uploads.txt"
+      ],
+      "reproduction": [
+        "Open a shared/free Session view whose access frame omits session/prompt or session/cancel.",
+        "Oracle expectation: Send or Stop is omitted rather than merely failing later because useAccess is honored.",
+        "Candidate hard-codes prompt_denied: false and cancel_denied: false at main.rs:19166-19167; exact grep finds no session/prompt or session/cancel endpoint consulted in dsh-gpui main.rs."
+      ],
+      "impact": "Shared/free viewers see actions the access contract says they do not have.",
+      "current_runtime_evidence": "No lane runtime interaction: /tmp/dsh60-runtime-lock was continuously owned by other fleet60 lanes during polling (runtime-lock-polls.json). Fresh exact binaries were hash/size/mtime-verified (binary-verification.json) but never launched; no stale binary used. Static exact-source/oracle mismatch is behavior-decisive.",
+      "static_evidence": "Exact-candidate mechanical evidence: rust/apps/dsh-gpui/src/main.rs lane behavior functions have whitespace-normalized fingerprints identical to fleet58 (function-fingerprints.json); all other lane crates are byte-identical between 725e33f2 and d6e23593 (static-comparison.json); the only main.rs delta is Browser storage/session ownership, Appearance-card tests, and unrelated imports (main-rs-fleet58-to-candidate.diff). d6e23593 itself changes only README.md after 4a8572812 and has zero rust/ diff (docs-only-crosscheck.txt). Oracle remains 4b399c39a6, unchanged from fleet58."
+    },
+    {
+      "id": "APC-009",
+      "title": "File row presentation data remains incomplete/dead: no localized input.file label or paperclip glyph",
+      "severity": "minor",
+      "status": "open",
+      "fleet45_overlap_classification": "residual",
+      "fleet58_classification": "residual",
+      "fleet60_classification": "residual",
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:12835-12970",
+        "excerpts/candidate-command-menu-presentation.txt"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/apply.ts:302-310"
+      ],
+      "reproduction": [
+        "Cause a command named file to appear in the candidate slash catalog or inspect the presentation table.",
+        "Oracle expectation: localized File label, paperclip icon, Add section.",
+        "Candidate puts file in Add-section ordering (main.rs:12858 and 12883) but excludes file from localized label/description matches and from the glyph match (main.rs:12840-12857, 12951-12958), leaving dead/incomplete presentation data."
+      ],
+      "impact": "Even a future/host-supplied file row would render unlocalized and glyphless, and still would not open a picker (APC-002).",
+      "current_runtime_evidence": "No lane runtime interaction: /tmp/dsh60-runtime-lock was continuously owned by other fleet60 lanes during polling (runtime-lock-polls.json). Fresh exact binaries were hash/size/mtime-verified (binary-verification.json) but never launched; no stale binary used. Static exact-source/oracle mismatch is behavior-decisive.",
+      "static_evidence": "Exact-candidate mechanical evidence: rust/apps/dsh-gpui/src/main.rs lane behavior functions have whitespace-normalized fingerprints identical to fleet58 (function-fingerprints.json); all other lane crates are byte-identical between 725e33f2 and d6e23593 (static-comparison.json); the only main.rs delta is Browser storage/session ownership, Appearance-card tests, and unrelated imports (main-rs-fleet58-to-candidate.diff). d6e23593 itself changes only README.md after 4a8572812 and has zero rust/ diff (docs-only-crosscheck.txt). Oracle remains 4b399c39a6, unchanged from fleet58."
+    },
+    {
+      "id": "APC-010",
+      "title": "Refusal/failure explanations never reach chips; every failure is retryable; refusal UI has no click-to-pin; failed-upload hold copy is wrong",
+      "severity": "major",
+      "status": "open",
+      "fleet45_overlap_classification": "residual",
+      "fleet58_classification": "residual",
+      "fleet60_classification": "residual",
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:1380-1385",
+        "rust/apps/dsh-gpui/src/main.rs:1479-1482",
+        "rust/apps/dsh-gpui/src/main.rs:13061-13094",
+        "rust/apps/dsh-gpui/src/main.rs:19170-19171",
+        "rust/crates/client/ui-attachment/src/units/u146a/view.rs:362-365",
+        "rust/crates/client/ui-attachment/src/units/u146a/view.rs:688-713"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/service.ts:423-428",
+        "packages/client/ui-attachment/src/client/ComposerAttachments.tsx:87-123",
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:116-123"
+      ],
+      "reproduction": [
+        "Force a Host attachment refusal such as an image dimension/type violation.",
+        "Oracle expectation: upload state carries reason; chip shows localized refusal, is non-retryable for refusals, and click/tap pins the explanation.",
+        "Candidate converts the wire error to error.message only (main.rs:1481), stores an untyped string, projects refusal=None (main.rs:13080), and NativeComposerAttachment.upload_state constructs Failed { retryable: true } for every failure (main.rs:1383-1384).",
+        "Press Enter with a failed upload. Oracle explains the first failure/refusal; candidate InputBarFacts always uses file.stillUploading (main.rs:19171)."
+      ],
+      "impact": "Users cannot distinguish retryable transport failure from permanent Host refusal and receive misleading hold copy.",
+      "current_runtime_evidence": "No lane runtime interaction: /tmp/dsh60-runtime-lock was continuously owned by other fleet60 lanes during polling (runtime-lock-polls.json). Fresh exact binaries were hash/size/mtime-verified (binary-verification.json) but never launched; no stale binary used. Static exact-source/oracle mismatch is behavior-decisive.",
+      "static_evidence": "Exact-candidate mechanical evidence: rust/apps/dsh-gpui/src/main.rs lane behavior functions have whitespace-normalized fingerprints identical to fleet58 (function-fingerprints.json); all other lane crates are byte-identical between 725e33f2 and d6e23593 (static-comparison.json); the only main.rs delta is Browser storage/session ownership, Appearance-card tests, and unrelated imports (main-rs-fleet58-to-candidate.diff). d6e23593 itself changes only README.md after 4a8572812 and has zero rust/ diff (docs-only-crosscheck.txt). Oracle remains 4b399c39a6, unchanged from fleet58."
+    },
+    {
+      "id": "APC-011",
+      "title": "Preview lightbox focus goes to the container and has no close-control initial focus or Tab trap",
+      "severity": "minor",
+      "status": "open",
+      "fleet45_overlap_classification": "residual",
+      "fleet58_classification": "residual",
+      "fleet60_classification": "residual",
+      "candidate_refs": [
+        "rust/crates/client/ui-attachment/src/units/u146a/view.rs:318-334",
+        "rust/crates/client/ui-attachment/src/units/u146a/view.rs:1387-1484",
+        "excerpts/candidate-preview-lightbox.txt"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-primitives/src/ImageLightbox.tsx:37-53",
+        "excerpts/oracle-image-lightbox.txt"
+      ],
+      "reproduction": [
+        "Open an image preview from a composer chip.",
+        "Inspect initial focus and press Tab.",
+        "Oracle expectation: close control initially focused; Tab is prevented and returned to close; Escape/backdrop close and opener focus restores.",
+        "Candidate focuses preview_focus attached to the full-screen container at open (view.rs:321, 1399). Its only key handler is Escape; no Tab branch exists. Close restores prior focus if any, but initial focus is not the close control."
+      ],
+      "impact": "Keyboard/modal behavior does not meet the oracle exact UI state.",
+      "current_runtime_evidence": "No lane runtime interaction: /tmp/dsh60-runtime-lock was continuously owned by other fleet60 lanes during polling (runtime-lock-polls.json). Fresh exact binaries were hash/size/mtime-verified (binary-verification.json) but never launched; no stale binary used. Static exact-source/oracle mismatch is behavior-decisive.",
+      "static_evidence": "Exact-candidate mechanical evidence: rust/apps/dsh-gpui/src/main.rs lane behavior functions have whitespace-normalized fingerprints identical to fleet58 (function-fingerprints.json); all other lane crates are byte-identical between 725e33f2 and d6e23593 (static-comparison.json); the only main.rs delta is Browser storage/session ownership, Appearance-card tests, and unrelated imports (main-rs-fleet58-to-candidate.diff). d6e23593 itself changes only README.md after 4a8572812 and has zero rust/ diff (docs-only-crosscheck.txt). Oracle remains 4b399c39a6, unchanged from fleet58."
+    },
+    {
+      "id": "APC-012",
+      "title": "fileUploads/upload Session-scope access is not projected or enforced in composer intake facts",
+      "severity": "major",
+      "status": "open",
+      "fleet45_overlap_classification": "residual",
+      "fleet58_classification": "residual",
+      "fleet60_classification": "residual",
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:19168-19169",
+        "candidate-line-scan.txt",
+        "excerpts/candidate-inputbar-access-facts.txt"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:60-66",
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:244-285"
+      ],
+      "reproduction": [
+        "Open a shared/free Session whose Session resource omits fileUploads/upload.",
+        "Oracle expectation: file intake is absent/disabled exactly because uploadDenied = useAccess(fileUploads/upload) === false.",
+        "Candidate sets upload_denied only from session presence/non-continuable-subagent state and file_intake_available the same way; exact grep finds no fileUploads/upload endpoint in dsh-gpui main.rs."
+      ],
+      "impact": "Unauthorized shared/free intake appears available and fails only later or may admit work the UI contract forbids.",
+      "current_runtime_evidence": "No lane runtime interaction: /tmp/dsh60-runtime-lock was continuously owned by other fleet60 lanes during polling (runtime-lock-polls.json). Fresh exact binaries were hash/size/mtime-verified (binary-verification.json) but never launched; no stale binary used. Static exact-source/oracle mismatch is behavior-decisive.",
+      "static_evidence": "Exact-candidate mechanical evidence: rust/apps/dsh-gpui/src/main.rs lane behavior functions have whitespace-normalized fingerprints identical to fleet58 (function-fingerprints.json); all other lane crates are byte-identical between 725e33f2 and d6e23593 (static-comparison.json); the only main.rs delta is Browser storage/session ownership, Appearance-card tests, and unrelated imports (main-rs-fleet58-to-candidate.diff). d6e23593 itself changes only README.md after 4a8572812 and has zero rust/ diff (docs-only-crosscheck.txt). Oracle remains 4b399c39a6, unchanged from fleet58."
+    },
+    {
+      "id": "APC-014",
+      "title": "External-path drop admission bypasses the live locked/machine-busy/upload gate",
+      "severity": "major",
+      "status": "open",
+      "fleet45_overlap_classification": "residual",
+      "fleet58_classification": "residual",
+      "fleet60_classification": "residual",
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:13126-13204",
+        "rust/apps/dsh-gpui/src/main.rs:19986-19991",
+        "rust/apps/dsh-gpui/src/main.rs:20545-20550",
+        "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:242-247"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:244-285",
+        "packages/client/ui-conversation/src/client/apply.ts:498-503"
+      ],
+      "reproduction": [
+        "Put the composer into adjudicating/submitting/sending, locked, blocked, or upload-denied state.",
+        "Drop a file onto the hero or docked composer seat.",
+        "Oracle expectation: intakeFiles returns before admission because uploadDenied/locked/machineBusy/addFiles gate fails.",
+        "Candidate ExternalPaths handlers call intake_composer_paths directly. That function checks only session/backend/noncontinuable-child/image-limit preconditions; it never reads derive_input_bar, can_accept_drop, machine_busy, locked, upload_denied, or file_intake_available."
+      ],
+      "impact": "Files can enter the chip rail and upload during states where the oracle bars intake.",
+      "current_runtime_evidence": "No lane runtime interaction: /tmp/dsh60-runtime-lock was continuously owned by other fleet60 lanes during polling (runtime-lock-polls.json). Fresh exact binaries were hash/size/mtime-verified (binary-verification.json) but never launched; no stale binary used. Static exact-source/oracle mismatch is behavior-decisive.",
+      "static_evidence": "Exact-candidate mechanical evidence: rust/apps/dsh-gpui/src/main.rs lane behavior functions have whitespace-normalized fingerprints identical to fleet58 (function-fingerprints.json); all other lane crates are byte-identical between 725e33f2 and d6e23593 (static-comparison.json); the only main.rs delta is Browser storage/session ownership, Appearance-card tests, and unrelated imports (main-rs-fleet58-to-candidate.diff). d6e23593 itself changes only README.md after 4a8572812 and has zero rust/ diff (docs-only-crosscheck.txt). Oracle remains 4b399c39a6, unchanged from fleet58."
+    },
+    {
+      "id": "APC-015",
+      "title": "GPUI attachment intake bypasses the implemented upload concurrency queue and starts every upload immediately",
+      "severity": "major",
+      "status": "open",
+      "fleet45_overlap_classification": "residual",
+      "fleet58_classification": "residual",
+      "fleet60_classification": "residual",
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:13211-13245",
+        "rust/apps/dsh-gpui/src/main.rs:13252-13291",
+        "candidate-line-scan.txt"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/service.ts:382-460"
+      ],
+      "reproduction": [
+        "Pick or drop more than two large files/images in an ordinary Session.",
+        "Oracle expectation: at most maxConcurrentFileUploads (or absent-limit default) run; remaining drafts queue.",
+        "Candidate invokes start_composer_attachment_upload inside the per-path loop; each call immediately spawns an independent host upload. Exact grep finds no fileUploadQueue, pumpFileUploads, activeFileUploads, maxConcurrentFileUploads, or dropUpload owner in dsh-gpui main.rs."
+      ],
+      "impact": "Large batches can consume unbounded concurrent network/memory resources contrary to admission policy.",
+      "current_runtime_evidence": "No lane runtime interaction: /tmp/dsh60-runtime-lock was continuously owned by other fleet60 lanes during polling (runtime-lock-polls.json). Fresh exact binaries were hash/size/mtime-verified (binary-verification.json) but never launched; no stale binary used. Static exact-source/oracle mismatch is behavior-decisive.",
+      "static_evidence": "Exact-candidate mechanical evidence: rust/apps/dsh-gpui/src/main.rs lane behavior functions have whitespace-normalized fingerprints identical to fleet58 (function-fingerprints.json); all other lane crates are byte-identical between 725e33f2 and d6e23593 (static-comparison.json); the only main.rs delta is Browser storage/session ownership, Appearance-card tests, and unrelated imports (main-rs-fleet58-to-candidate.diff). d6e23593 itself changes only README.md after 4a8572812 and has zero rust/ diff (docs-only-crosscheck.txt). Oracle remains 4b399c39a6, unchanged from fleet58."
+    }
+  ]
+}

@@ -1,0 +1,114 @@
+diff --git a/rust/crates/cordis/src/js_bridge/node_worker.rs b/rust/crates/cordis/src/js_bridge/node_worker.rs
+index d6f423a26..f85a536c4 100644
+--- a/rust/crates/cordis/src/js_bridge/node_worker.rs
++++ b/rust/crates/cordis/src/js_bridge/node_worker.rs
+@@ -923,16 +923,25 @@ impl JsBridge for NodeJsBridge {
+         })
+     }
+ 
+     async fn invoke_agent_pre_step(
+         &self,
+         invocation: crate::js_bridge::JsPreStepInvocation,
+         host: Arc<dyn JsToolInvocationHost>,
+     ) -> Result<crate::js_bridge::JsPreStepOutcome, JsBridgeError> {
++        let owner = self.host_service_handler.lock()
++            .expect("host service handler poisoned").clone();
++        let native_runtime_contexts = match owner {
++            Some(owner) => owner.call("permissions/runtimeContexts", json!({
++                "agentId": invocation.agent_id,
++                "scopeKey": invocation.scope_key,
++            })).await.map_err(|message| JsBridgeError::RuntimeTransport { message })?,
++            None => None,
++        };
+         let invocation_id = format!("pre-step-{}", self.next_id.fetch_add(1, Ordering::Relaxed));
+         self.invocation_hosts
+             .lock()
+             .await
+             .insert(invocation_id.clone(), host);
+         let response = self
+             .call_worker_with_timeout(
+                 "invokePreStep",
+@@ -943,16 +952,17 @@ impl JsBridge for NodeJsBridge {
+                     "parentSessionId": invocation.parent_session_id,
+                     "delegationDepth": invocation.delegation_depth,
+                     "nextStepInbox": invocation.next_step_inbox,
+                     "turn": invocation.turn,
+                     "step": invocation.step,
+                     "modelSelection": invocation.model_selection,
+                     "messages": invocation.messages,
+                     "fallbackMessages": invocation.fallback_messages,
++                    "nativeRuntimeContexts": native_runtime_contexts,
+                     "sessionEvents": invocation.session_events,
+                     "inheritedEventCount": invocation.inherited_event_count,
+                     "routingKey": invocation.routing_key,
+                 }),
+                 Duration::from_secs(120),
+             )
+             .await;
+         self.invocation_hosts.lock().await.remove(&invocation_id);
+@@ -3898,17 +3908,19 @@ function makeSystemPromptProjection() {
+       const completeSections = [];
+       const runtimeContexts = [];
+       const addSpec = (kind, spec) => {
+         if (spec.suppress === true || suppressed.has(spec.name)) return;
+         if (kind === 'context') runtimeContexts.push(spec);
+         else completeSections.push(spec);
+       };
+       for (const spec of visibleNamed(sections, input.scope).values()) addSpec('section', spec);
+-      for (const spec of visibleNamed(contexts, input.scope).values()) addSpec('context', spec);
++      const effectiveContexts = visibleNamed(contexts, input.scope);
++      for (const spec of input.nativeRuntimeContexts ?? []) effectiveContexts.set(spec.name, spec);
++      for (const spec of effectiveContexts.values()) addSpec('context', spec);
+       const byOrder = (a, b) => a.order - b.order || String(a.name).localeCompare(String(b.name));
+       completeSections.sort(byOrder);
+       runtimeContexts.sort(byOrder);
+       const blocks = [];
+       const assembledSections = [];
+       const assembledContexts = [];
+       const toolCallbacks = [...promptCallbacks.values()].map((spec) => spec.tools).filter((tool) => typeof tool === 'function');
+       const inputWithContext = { ...input, contexts: contextValues, sections: completeSections, runtimeContexts };
+@@ -7352,16 +7364,17 @@ async function handleInvokePreStep(params) {
+     let promptSections = [];
+     if (serviceRegistry.systemPrompt !== undefined) {
+       const assembly = await invocationContext.run(invocation, () => serviceRegistry.systemPrompt.assemble({
+         agent,
+         session,
+         scope: agent,
+         signal: controller.signal,
+         modelSelection: params.modelSelection,
++        nativeRuntimeContexts: params.nativeRuntimeContexts,
+         values: { model: params.modelSelection?.model, provider: params.modelSelection?.provider },
+       }));
+       await appends;
+       promptSections = assembly.sections;
+       if (!fallbackMessages.some((message) => message?.source?.kind === 'runtime-context')) {
+         const runtime = projectRuntimeContextMessage(session, runtimeContextSectionsFromAssembly(assembly));
+         if (runtime !== undefined) fallbackMessages.push(runtime);
+       }
+@@ -8143,16 +8156,26 @@ try {
+       || (await prompt.assemble()).text !== 'root\n\nroot') {
+     throw new Error('prompt registrations did not isolate by preset scope');
+   }
+   for (const dispose of first.disposers.reverse()) dispose();
+   if ((await prompt.assemble({ scope: 11 })).text !== 'root\n\nroot'
+       || (await prompt.assemble({ scope: 12 })).text !== 'second\n\nsecond') {
+     throw new Error('disposed prompt registrations leaked across preset scopes');
+   }
++  const policyContexts = [
++    { name: 'approval:policy', order: 115, text: 'ask', interpolate: false },
++    { name: 'sandbox:policy', order: 110, text: 'read-only', interpolate: false },
++  ];
++  const assembly = await prompt.assemble({ scope: 12, nativeRuntimeContexts: policyContexts });
++  if (runtimeContextSectionsFromAssembly(assembly).map(({ name }) => name).join(',')
++      !== 'subagent:identity,sandbox:policy,approval:policy'
++      || (await prompt.assemble({ scope: 12 })).contexts.length !== 1) {
++    throw new Error('native policy contexts were not ordered or leaked into a later assembly');
++  }
+   serviceRegistry.cordisInspect = {
+     list: () => [{ id: 'tools', platform: 'host' }],
+     async query(platform, provider, method, input, agent, signal) {
+       if (method === 'unknown') throw Object.assign(new Error('unknown method'), { code: 'INSPECT_METHOD_NOT_FOUND' });
+       return { platform, provider, method, input, agent, aborted: signal.aborted };
+     },
+   };
+   const directory = await handleInvokeCordisInspect({ request: { kind: 'list' } });

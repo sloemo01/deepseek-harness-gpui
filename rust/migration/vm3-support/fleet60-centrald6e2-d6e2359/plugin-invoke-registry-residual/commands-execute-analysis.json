@@ -1,0 +1,9 @@
+{
+  "http_status": 200,
+  "is_404_missing_route": false,
+  "http_success": true,
+  "result_ok": true,
+  "body_text": "{\"type\":\"server-response\",\"rpcId\":\"plugin-invoke-execute-1\",\"result\":{\"ok\":true,\"value\":{\"commandId\":\"cmd-7a2b5424-1\",\"result\":{\"kind\":\"error\",\"text\":\"The goal command is not valid for the current state. Run /goal to view available commands.\"}}}}",
+  "request_started_at": "2026-11-29T15:22:25.605663Z",
+  "response_finished_at": "2026-11-29T15:22:25.607846Z"
+}

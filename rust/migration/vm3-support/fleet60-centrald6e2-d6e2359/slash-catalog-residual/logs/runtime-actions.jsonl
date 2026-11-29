@@ -1,0 +1,7 @@
+{"action": "runtime_lock_observed", "owner": "lane=workspace-relaunch-autoselect-rpc\npid=15694\nacquired=2026-11-29T15:22:36.397058Z\n", "utc": "2026-11-29T15:23:16.052129Z"}
+{"action": "runtime_lock_observed", "owner": "lane=stop-click-cancel-residual\npid=19351\nacquired_at=2026-11-29T15:23:32.745778Z\n", "utc": "2026-11-29T15:23:33.192345Z"}
+{"action": "runtime_lock_observed", "owner": "", "utc": "2026-11-29T15:24:08.117168Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-foreground-env-cwd\npid=23261\nacquired_at=2026-11-29T15:24:08.118430Z\n", "utc": "2026-11-29T15:24:08.620433Z"}
+{"action": "runtime_lock_observed", "owner": "lane=hero-session-list-visual pid=25939 token=1795965867224141000\nacquired=2026-11-29T15:24:27.388610Z\n", "utc": "2026-11-29T15:24:27.743973Z"}
+{"action": "runtime_lock_observed", "owner": "lane=double-escape-cancel-residual\npid=23434\nacquired_at=2026-11-29T15:24:52.207899Z\n", "utc": "2026-11-29T15:24:52.378057Z"}
+{"action": "runtime_lock_timeout", "observation_count": 6, "utc": "2026-11-29T15:25:16.547173Z"}

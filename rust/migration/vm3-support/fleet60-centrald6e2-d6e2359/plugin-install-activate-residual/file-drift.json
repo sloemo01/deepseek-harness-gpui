@@ -1,0 +1,103 @@
+{
+  "generated_at": "2026-11-29T15:25:46.145979Z",
+  "candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "previous_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "files": [
+    {
+      "path": "rust/apps/dsh-gpui/src/plugin_manager.rs",
+      "fleet58_blob": "59cd755d54f12114a29d011bae5f875b798e375f",
+      "candidate_blob": "59cd755d54f12114a29d011bae5f875b798e375f",
+      "byte_identical_to_previous": true
+    },
+    {
+      "path": "rust/apps/dsh-gpui/Cargo.toml",
+      "fleet58_blob": "d67a6755d81a65dd4664092ad331489954c5baac",
+      "candidate_blob": "d67a6755d81a65dd4664092ad331489954c5baac",
+      "byte_identical_to_previous": true
+    },
+    {
+      "path": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs",
+      "fleet58_blob": "dcb5bde533c234b4a382a638f16ee02df31ccaab",
+      "candidate_blob": "dcb5bde533c234b4a382a638f16ee02df31ccaab",
+      "byte_identical_to_previous": true
+    },
+    {
+      "path": "rust/crates/boot/plugin-manager/src/units/u094c/operations.rs",
+      "fleet58_blob": "94efb3b0be6838b8f2c71b5044457ddeb0f8281a",
+      "candidate_blob": "94efb3b0be6838b8f2c71b5044457ddeb0f8281a",
+      "byte_identical_to_previous": true
+    },
+    {
+      "path": "rust/crates/boot/plugin-manager/src/units/u094a/git_transport.rs",
+      "fleet58_blob": "1f58e2980ad56c53ce987552bc374f3305bdc893",
+      "candidate_blob": "1f58e2980ad56c53ce987552bc374f3305bdc893",
+      "byte_identical_to_previous": true
+    },
+    {
+      "path": "rust/crates/boot/plugin-manager/src/units/u094a/mod.rs",
+      "fleet58_blob": "f0f4a2666db0ee2fddef8b67f26c25ebffcdbaf4",
+      "candidate_blob": "f0f4a2666db0ee2fddef8b67f26c25ebffcdbaf4",
+      "byte_identical_to_previous": true
+    },
+    {
+      "path": "rust/crates/boot/app-boot/src/units/u093a/inventory.rs",
+      "fleet58_blob": "3609c66c0e2363490e758e8fa64d07b22d054415",
+      "candidate_blob": "3609c66c0e2363490e758e8fa64d07b22d054415",
+      "byte_identical_to_previous": true
+    },
+    {
+      "path": "rust/crates/boot/app-boot/src/units/u093a/factories.rs",
+      "fleet58_blob": "1178114465b1fcebb058f2295730c9896c45fcb8",
+      "candidate_blob": "1178114465b1fcebb058f2295730c9896c45fcb8",
+      "byte_identical_to_previous": true
+    },
+    {
+      "path": "rust/crates/boot/app-boot/src/units/u093a/mod.rs",
+      "fleet58_blob": "4158cb44ee3b03b36828fffd5f45b16e245622c5",
+      "candidate_blob": "4158cb44ee3b03b36828fffd5f45b16e245622c5",
+      "byte_identical_to_previous": true
+    },
+    {
+      "path": "rust/apps/dsh/src/runtime_boot.rs",
+      "fleet58_blob": "7dc09724c88995417df21fb9125ae19539fc0019",
+      "candidate_blob": "fdbb176ba088fc80ea52fb5042048e5dc993454c",
+      "byte_identical_to_previous": false
+    },
+    {
+      "path": "rust/crates/client/ui-plugin-manager/src/units/u153c/slots.rs",
+      "fleet58_blob": "314b415b6d0d5227c13cd6ec4b88555270821c83",
+      "candidate_blob": "314b415b6d0d5227c13cd6ec4b88555270821c83",
+      "byte_identical_to_previous": true
+    },
+    {
+      "path": "rust/crates/client/ui-plugin-manager/src/units/u153a/config_ledger.rs",
+      "fleet58_blob": "1bc14132d12451972fecb5ec1f7f0b97087e5b49",
+      "candidate_blob": "1bc14132d12451972fecb5ec1f7f0b97087e5b49",
+      "byte_identical_to_previous": true
+    },
+    {
+      "path": "rust/crates/util/official-bundles/src/units/u072b/mod.rs",
+      "fleet58_blob": "c9ee8783470edd2e1a29905a729c4badc2b9d057",
+      "candidate_blob": "c9ee8783470edd2e1a29905a729c4badc2b9d057",
+      "byte_identical_to_previous": true
+    },
+    {
+      "path": "rust/crates/client/ui-plugin-manager/src/units/u151a/page_view.rs",
+      "fleet58_blob": "696e5ba49607c989a1226cf12c1b82f5cfc05090",
+      "candidate_blob": "696e5ba49607c989a1226cf12c1b82f5cfc05090",
+      "byte_identical_to_previous": true
+    },
+    {
+      "path": "rust/crates/client/ui-plugin-manager/src/units/u151a/page_model.rs",
+      "fleet58_blob": "d6130fef0aff7045fceabe28cbc2b86fb936324c",
+      "candidate_blob": "d6130fef0aff7045fceabe28cbc2b86fb936324c",
+      "byte_identical_to_previous": true
+    },
+    {
+      "path": "rust/crates/client/ui-plugin-manager/src/units/u153b/presentation.rs",
+      "fleet58_blob": "3ddd18fa95ec33bdcf3b1284bd83309ab788359e",
+      "candidate_blob": "3ddd18fa95ec33bdcf3b1284bd83309ab788359e",
+      "byte_identical_to_previous": true
+    }
+  ]
+}

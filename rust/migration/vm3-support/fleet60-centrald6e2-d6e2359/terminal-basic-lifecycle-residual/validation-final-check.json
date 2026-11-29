@@ -1,0 +1,24 @@
+{
+  "generated_at": "2026-11-29T15:45:30.593108Z",
+  "result_schema_fields": {
+    "lane": "terminal-basic-lifecycle-residual",
+    "status": "fail",
+    "central_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+    "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/terminal-basic-lifecycle-residual",
+    "defect_count": 12,
+    "binary_built_at": "2026-11-29T15:20:18.665153+00:00"
+  },
+  "runtime_probe_exits": {
+    "basic": 0,
+    "attach_abort": 0,
+    "lifecycle_main": 0,
+    "postrestart": 0
+  },
+  "runtime_lock_released": true,
+  "temp_host_removed": true,
+  "artifact_size_bytes": 406407,
+  "artifact_files_over_1mb": [],
+  "org_secret_scan_matches": [],
+  "unredacted_cookie_artifact_lines": [],
+  "secret_scan": "pass"
+}

@@ -1,0 +1,133 @@
+$ rust/crates/client/ui-theme/src/units/u138b/rows.rs
+diff --git a/rust/crates/client/ui-theme/src/units/u138b/rows.rs b/rust/crates/client/ui-theme/src/units/u138b/rows.rs
+index 513da5f8f..a607dd058 100644
+--- a/rust/crates/client/ui-theme/src/units/u138b/rows.rs
++++ b/rust/crates/client/ui-theme/src/units/u138b/rows.rs
+@@ -25,31 +25,33 @@ fn key(role: FontRole, suffix: &str) -> String {
+ 
+ /// Appearance preference row: title plus Light/Dark/System cubes. Selection
+ /// follows the persisted preference, never the resolved active theme.
+ pub struct AppearanceRow {
+     runtime: Arc<ThemeRuntime>,
+     _runtime_observation: ThemeRuntimeObservation,
+     locale: String,
+     writable: bool,
++    single_column: bool,
+     focus: FocusHandle,
+ }
+ 
+ impl AppearanceRow {
+     pub fn new(
+         runtime: Arc<ThemeRuntime>,
+         locale: impl Into<String>,
+         cx: &mut Context<Self>,
+     ) -> Self {
+         let runtime_observation = observe_theme_runtime(&runtime, cx);
+         Self {
+             runtime,
+             _runtime_observation: runtime_observation,
+             locale: locale.into(),
+             writable: false,
++            single_column: false,
+             focus: cx.focus_handle().tab_stop(true),
+         }
+     }
+ 
+     pub fn set_writable(&mut self, writable: bool, cx: &mut Context<Self>) {
+         if self.writable != writable {
+             self.writable = writable;
+             cx.notify();
+@@ -70,58 +72,88 @@ impl AppearanceRow {
+ }
+ 
+ impl Render for AppearanceRow {
+     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl gpui::IntoElement {
+         let palette = &cx.theme().palette;
+         let snapshot = self.runtime.snapshot();
+         let locale = self.locale.clone();
+         let writable = self.writable;
++        let weak = cx.weak_entity();
+         div()
++            .relative()
++            .w_full()
++            .min_w_0()
+             .flex()
+             .flex_col()
+             .gap(px(8.0))
+             .py(px(16.0))
+             .border_b(px(0.5))
+             .border_color(palette.alias_border_l2)
++            .child(
++                div()
++                    .absolute()
++                    .left_0()
++                    .right_0()
++                    .h(px(1.0))
++                    .opacity(0.0)
++                    .on_children_prepainted(move |bounds, window, cx| {
++                        let Some(bounds) = bounds.first() else {
++                            return;
++                        };
++                        let single_column = bounds.size.width <= px(359.0);
++                        let weak = weak.clone();
++                        window.defer(cx, move |_, cx| {
++                            let _ = weak.update(cx, |row, cx| {
++                                if row.single_column != single_column {
++                                    row.single_column = single_column;
++                                    cx.notify();
++                                }
++                            });
++                        });
++                    })
++                    .child(div().size_full()),
++            )
+             .child(
+                 div()
+                     .text_size(px(14.0))
+                     .line_height(px(22.0))
+                     .text_color(palette.alias_label_primary)
+                     .child(locales::t(&locale, "appearance.title")),
+             )
+             .child(
+                 div()
+-                    .flex()
+-                    .flex_wrap()
++                    .grid()
++                    .grid_cols(if self.single_column { 1 } else { 3 })
+                     .gap(px(8.0))
+                     .children(
+                         [
+                             (ThemePreference::Light, "appearance.light", "light-outline"),
+                             (ThemePreference::Dark, "appearance.dark", "dark-outline"),
+                             (
+                                 ThemePreference::System,
+                                 "appearance.system",
+                                 "followsystem-outline",
+                             ),
+                         ]
+                         .into_iter()
+                         .map(|(preference, label_key, glyph)| {
+                             let selected = snapshot.preference == preference;
+                             div()
++                                .debug_selector(|| {
++                                    format!("appearance-{}", preference.as_str()).into()
++                                })
+                                 .id(gpui::SharedString::from(format!(
+                                     "appearance-{}",
+                                     preference.as_str()
+                                 )))
+                                 .track_focus(&self.focus)
+                                 .focus_ring(cx)
+-                                .flex_1()
+-                                .flex_basis(px(180.0))
+-                                .px(px(32.0))
++                                .min_w_0()
++                                .px(px(12.0))
+                                 .py(px(20.0))
+                                 .rounded(px(dsh_ui_prelude::metrics::radius::XL))
+                                 .border(px(0.5))
+                                 .border_color(if selected {
+                                     palette.alias_border_selected
+                                 } else {
+                                     palette.alias_border_l4
+                                 })

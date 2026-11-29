@@ -1,0 +1,37 @@
+{
+  "lock": "/tmp/dsh60-runtime-lock",
+  "rule": "mkdir serialization lock; never stolen",
+  "polls": [
+    {
+      "utc": "2026-11-29T15:25:50Z",
+      "state": "occupied",
+      "owner": "lane=runtime-smoke-version-preview pid=27539 acquired_at=2026-11-29T15:25:39Z"
+    },
+    {
+      "utc": "2026-11-29T15:28:42Z",
+      "state": "occupied",
+      "owner": "lane=plugin-install-activate-residual pid=29002 acquired=2026-11-29T15:28:29.601096Z"
+    },
+    {
+      "utc": "2026-11-29T15:29:57Z",
+      "state": "occupied",
+      "owner": "lane=file-rwe-tools-residual pid=24098 acquired_at=2026-11-29T15:29:39.440295Z"
+    },
+    {
+      "utc": "2026-11-29T15:32:05Z",
+      "state": "occupied",
+      "owner": "lane=bash-jobs-lifecycle-residual pid=40497 acquired_at=2026-11-29T15:30:40.814294Z"
+    },
+    {
+      "utc": "2026-11-29T15:32:52.580890Z",
+      "state": "occupied",
+      "owner": "lane=bash-jobs-lifecycle-residual fleet60; pid=40497; acquired_at=2026-11-29T15:30:40.814294Z"
+    },
+    {
+      "utc": "2026-11-29T15:36:23Z",
+      "state": "occupied",
+      "owner": "lane=memory-payload-node-attribution; pid=48474; acquired=2026-11-29T15:37:17Z"
+    }
+  ],
+  "outcome": "occupied by other lanes throughout validation window (final observed owner: lane=memory-payload-node-attribution; pid=48474; acquired=2026-11-29T15:37:17Z); no dsh/dsh-gpui process launched by this lane"
+}

@@ -1,0 +1,187 @@
+{
+  "lane": "bash-foreground-env-cwd",
+  "central_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "started_at": "2026-11-29T15:23:39.655160Z",
+  "runtime_status": "completed",
+  "errors": [],
+  "binary_verification": {
+    "binary": "/Users/devin/dsh-fleet60-runtime/dsh",
+    "manifest": "/Users/devin/dsh-fleet60-runtime/build-manifest.json",
+    "verified_at": "2026-11-29T15:23:39.684894Z",
+    "candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+    "commit_matches": true,
+    "built_at": "2026-11-29T15:20:18.665153+00:00",
+    "mtime_utc": "2026-11-29T15:20:18.515532Z",
+    "size": 62089168,
+    "size_matches": true,
+    "sha256": "39d7ac0d09629d5f2720aa41f64630f1223db53579f93c904d6fe260a940b35a",
+    "sha256_matches": true
+  },
+  "runtime_lock": {
+    "path": "/tmp/dsh60-runtime-lock",
+    "acquired": true,
+    "waited_seconds": 28.43360209465027,
+    "acquired_at": "2026-11-29T15:24:08.118430Z",
+    "owner": "lane=bash-foreground-env-cwd\npid=23261\nacquired_at=2026-11-29T15:24:08.118430Z\n",
+    "observations": [
+      {
+        "at": "2026-11-29T15:23:39.685250Z",
+        "waited_seconds": 0.0,
+        "owner": "lane=stop-click-cancel-residual\npid=19351\nacquired_at=2026-11-29T15:23:32.745778Z\n"
+      },
+      {
+        "at": "2026-11-29T15:23:40.185328Z",
+        "waited_seconds": 0.5,
+        "owner": "lane=stop-click-cancel-residual\npid=19351\nacquired_at=2026-11-29T15:23:32.745778Z\n"
+      },
+      {
+        "at": "2026-11-29T15:23:40.685324Z",
+        "waited_seconds": 1.0,
+        "owner": "lane=stop-click-cancel-residual\npid=19351\nacquired_at=2026-11-29T15:23:32.745778Z\n"
+      },
+      {
+        "at": "2026-11-29T15:23:41.185331Z",
+        "waited_seconds": 1.5,
+        "owner": "lane=stop-click-cancel-residual\npid=19351\nacquired_at=2026-11-29T15:23:32.745778Z\n"
+      },
+      {
+        "at": "2026-11-29T15:23:41.687501Z",
+        "waited_seconds": 2.002,
+        "owner": "lane=stop-click-cancel-residual\npid=19351\nacquired_at=2026-11-29T15:23:32.745778Z\n"
+      },
+      {
+        "at": "2026-11-29T15:23:42.187544Z",
+        "waited_seconds": 2.502,
+        "owner": "lane=stop-click-cancel-residual\npid=19351\nacquired_at=2026-11-29T15:23:32.745778Z\n"
+      },
+      {
+        "at": "2026-11-29T15:23:42.687519Z",
+        "waited_seconds": 3.002,
+        "owner": "lane=stop-click-cancel-residual\npid=19351\nacquired_at=2026-11-29T15:23:32.745778Z\n"
+      },
+      {
+        "at": "2026-11-29T15:23:43.187528Z",
+        "waited_seconds": 3.502,
+        "owner": "lane=stop-click-cancel-residual\npid=19351\nacquired_at=2026-11-29T15:23:32.745778Z\n"
+      },
+      {
+        "at": "2026-11-29T15:23:43.687521Z",
+        "waited_seconds": 4.002,
+        "owner": "lane=stop-click-cancel-residual\npid=19351\nacquired_at=2026-11-29T15:23:32.745778Z\n"
+      },
+      {
+        "at": "2026-11-29T15:23:44.187517Z",
+        "waited_seconds": 4.502,
+        "owner": "lane=stop-click-cancel-residual\npid=19351\nacquired_at=2026-11-29T15:23:32.745778Z\n"
+      },
+      {
+        "at": "2026-11-29T15:23:44.687524Z",
+        "waited_seconds": 5.002,
+        "owner": "lane=stop-click-cancel-residual\npid=19351\nacquired_at=2026-11-29T15:23:32.745778Z\n"
+      },
+      {
+        "at": "2026-11-29T15:23:45.187527Z",
+        "waited_seconds": 5.502,
+        "owner": "lane=stop-click-cancel-residual\npid=19351\nacquired_at=2026-11-29T15:23:32.745778Z\n"
+      },
+      {
+        "at": "2026-11-29T15:23:45.687555Z",
+        "waited_seconds": 6.002,
+        "owner": "lane=stop-click-cancel-residual\npid=19351\nacquired_at=2026-11-29T15:23:32.745778Z\n"
+      },
+      {
+        "at": "2026-11-29T15:23:46.187548Z",
+        "waited_seconds": 6.502,
+        "owner": "lane=stop-click-cancel-residual\npid=19351\nacquired_at=2026-11-29T15:23:32.745778Z\n"
+      },
+      {
+        "at": "2026-11-29T15:23:46.687536Z",
+        "waited_seconds": 7.002,
+        "owner": "lane=stop-click-cancel-residual\npid=19351\nacquired_at=2026-11-29T15:23:32.745778Z\n"
+      },
+      {
+        "at": "2026-11-29T15:23:47.187554Z",
+        "waited_seconds": 7.502,
+        "owner": "lane=stop-click-cancel-residual\npid=19351\nacquired_at=2026-11-29T15:23:32.745778Z\n"
+      },
+      {
+        "at": "2026-11-29T15:23:47.687513Z",
+        "waited_seconds": 8.002,
+        "owner": "lane=stop-click-cancel-residual\npid=19351\nacquired_at=2026-11-29T15:23:32.745778Z\n"
+      },
+      {
+        "at": "2026-11-29T15:23:48.187521Z",
+        "waited_seconds": 8.502,
+        "owner": "lane=stop-click-cancel-residual\npid=19351\nacquired_at=2026-11-29T15:23:32.745778Z\n"
+      },
+      {
+        "at": "2026-11-29T15:23:48.687571Z",
+        "waited_seconds": 9.002,
+        "owner": "lane=stop-click-cancel-residual\npid=19351\nacquired_at=2026-11-29T15:23:32.745778Z\n"
+      },
+      {
+        "at": "2026-11-29T15:23:49.187558Z",
+        "waited_seconds": 9.502,
+        "owner": "lane=stop-click-cancel-residual\npid=19351\nacquired_at=2026-11-29T15:23:32.745778Z\n"
+      }
+    ]
+  },
+  "launch": {
+    "at": "2026-11-29T15:24:08.120560Z",
+    "argv": [
+      "/Users/devin/dsh-fleet60-runtime/dsh",
+      "desktop-host",
+      "/Users/devin/dsh-central-baea",
+      "/tmp/dsh60-bashprobe-2gamnypd/home/profiles/desktop"
+    ],
+    "pid": 24467,
+    "cwd": "/tmp/dsh60-bashprobe-2gamnypd/workspace",
+    "screenshot_time": null,
+    "screenshot_note": "headless desktop-host RPC probe; no GUI driven"
+  },
+  "ready_at": "2026-11-29T15:24:25.248788Z",
+  "collection_finished_at": "2026-11-29T15:24:27.268640Z",
+  "terminal_event_observed": true,
+  "tool_events": {
+    "bash_call_count": 1,
+    "tool_result_count": 1,
+    "bash_inputs": [
+      {
+        "command": "python3 -c 'print(\"X\"*2100,end=\"\")'; printf '\\nMARKERS\\nPWD='; pwd; printf '\\nDSH_ENV_BEGIN\\n'; env | grep '^DSH_' | sort; printf 'DSH_ENV_END\\n'",
+        "description": "Probe shell environment and truncation"
+      }
+    ]
+  },
+  "schema_checks": {
+    "runtime_schema_present": true,
+    "top_level_additionalProperties_present": false,
+    "timeoutMs_description": "Timeout in milliseconds. The executor applies its configured default and cap; on expiry the command moves to the background as a job instead of being killed.",
+    "timeout_promote_oracle_exact": true,
+    "run_in_background_present": true,
+    "run_in_background_oracle_exact": true
+  },
+  "checks": {
+    "bash_exactly_once": true,
+    "stdout_truncation_notice_present": true,
+    "truncation_notice_unavailable": true,
+    "spill_path_present_in_notice": false,
+    "pwd_is_launch_workspace": false,
+    "dsh_vars": {
+      "DSH_HOME": "/tmp/dsh60-bashprobe-2gamnypd/home",
+      "DSH_SESSION_ID": "session-2b297bf2-0fa0-4412-858a-113a23d2e5bf",
+      "DSH_SHELL": "1"
+    },
+    "has_DSH_HOME": true,
+    "has_DSH_SHELL": true,
+    "has_DSH_SESSION_ID": true,
+    "has_DSH_PROFILE": false,
+    "has_DSH_PROFILE_DIR": false,
+    "has_DSH_INSTALL_DIR": false,
+    "has_DSH_NODE_EXECUTABLE": false
+  },
+  "defect_evidence": {
+    "BASH-ENV-BUILTINS": "runtime-confirmed-missing",
+    "BASH-SPILL-LOSS": "runtime-confirmed-unavailable"
+  },
+  "finished_at": "2026-11-29T15:24:27.387343Z"
+}

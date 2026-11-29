@@ -1,0 +1,2 @@
+# git diff --stat 725e33f29b3c3e336fa9aade145c7de68d95701b..d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- rust/crates/client/ui-commands rust/crates/client/ui-conversation rust/crates/client/ui-input-trigger rust/crates/client/ui-model-selection rust/crates/client/ui-permission-presets rust/crates/client/ui-skill rust/crates/util/text-search
+# end (empty diff means no changes in these lane crates)

@@ -1,0 +1,32 @@
+{
+  "binaries": {
+    "dsh": {
+      "manifest": {
+        "mtime": "2026-11-29T15:20:18.515532+00:00",
+        "sha256": "39d7ac0d09629d5f2720aa41f64630f1223db53579f93c904d6fe260a940b35a",
+        "size": 62089168
+      },
+      "mtime_utc": "2026-11-29T15:20:18Z",
+      "path": "/Users/devin/dsh-fleet60-runtime/dsh",
+      "sha256": "39d7ac0d09629d5f2720aa41f64630f1223db53579f93c904d6fe260a940b35a",
+      "size": 62089168
+    },
+    "dsh-gpui": {
+      "manifest": {
+        "mtime": "2026-11-29T15:20:18.576134+00:00",
+        "sha256": "15935f9946dc94184203e6efcdab01abc7d6260f40663d89277515c441e4f892",
+        "size": 60899936
+      },
+      "mtime_utc": "2026-11-29T15:20:18Z",
+      "path": "/Users/devin/dsh-fleet60-runtime/dsh-gpui",
+      "sha256": "15935f9946dc94184203e6efcdab01abc7d6260f40663d89277515c441e4f892",
+      "size": 60899936
+    }
+  },
+  "fresh": true,
+  "manifest": "/Users/devin/dsh-fleet60-runtime/build-manifest.json",
+  "manifest_built_at": "2026-11-29T15:20:18.665153+00:00",
+  "manifest_candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "mismatches": [],
+  "verified_at": "2026-11-29T15:26:26Z"
+}

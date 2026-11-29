@@ -1,0 +1,516 @@
+diff --git a/rust/apps/dsh/src/runtime_boot.rs b/rust/apps/dsh/src/runtime_boot.rs
+index 7dc09724c..fdbb176ba 100644
+--- a/rust/apps/dsh/src/runtime_boot.rs
++++ b/rust/apps/dsh/src/runtime_boot.rs
+@@ -593,40 +593,41 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
+             approval,
+             (*agents).clone(),
+         ))));
+     }
+     if let (Some(agents), Some(subagents), Some(credentials)) = (
+         booted.runtime.get::<LiveAgentRegistry>("agents"),
+         booted
+             .runtime
+             .get::<NativeSubagentService>("subagents.runtime"),
+         booted
+             .runtime
+             .get::<HarnessCredentialService>("credentials"),
+     ) {
+         install_agent_plane_bridge(
+             &node_bridge,
+             (*agents).clone(),
+             subagents,
+             Some(credentials),
+             booted.runtime.get("deepseekAuth"),
+             booted.runtime.get("sandboxPolicy"),
++            booted.runtime.get("approval"),
+         );
+     }
+     warnings.extend(
+         booted
+             .warnings
+             .iter()
+             .map(|warning| format!("{}: {}", warning.id, warning.message)),
+     );
+     let provider_settings = match provider_settings_profile {
+         Some(source) => match source.forms(&booted.runtime, &facade, &scope).await {
+             Ok(forms) => Some(forms),
+             Err(error) => {
+                 booted.runtime.shutdown().await;
+                 return Err(error);
+             }
+         },
+         None => None,
+     };
+     let boot_diff = app_boot::boot_diff(&inventory, &booted.activations);
+     Ok(RuntimeBoot {
+diff --git a/rust/crates/api/terminal-controller/src/units/u004b/shells.rs b/rust/crates/api/terminal-controller/src/units/u004b/shells.rs
+index 9832acbc5..a49e9cec9 100644
+--- a/rust/crates/api/terminal-controller/src/units/u004b/shells.rs
++++ b/rust/crates/api/terminal-controller/src/units/u004b/shells.rs
+@@ -1,25 +1,25 @@
+ //! Shell selection and executable verification against the target execution provider.
+ 
+ use super::signal::CancelToken;
+ use super::types::{SubprocessPlatform, SubprocessTerminalEnvironment, TerminalShell};
+-use std::collections::BTreeMap;
++use std::collections::HashSet;
+ use std::error::Error;
+ use std::fmt::{Display, Formatter};
+ 
+ /// Execution-provider shell lookup surface required by terminal-controller.
+ #[dsh_prelude::async_trait]
+ pub trait TerminalShellRuntime: Send + Sync {
+     async fn terminal_environment(
+         &self,
+         cancellation: &CancelToken,
+     ) -> Result<SubprocessTerminalEnvironment, ShellResolutionError>;
+ 
+     /// Resolve one executable path or PATH name. `None` means executable not found; other errors are transport failures.
+     async fn resolve_executable(
+         &self,
+         executable: &str,
+         cancellation: &CancelToken,
+     ) -> Result<Option<String>, ShellResolutionError>;
+ }
+ 
+ /// Shell resolution failure, preserving the executable-not-found branch used by discovery.
+@@ -109,57 +109,98 @@ pub fn executable_name(path: &str) -> String {
+     path[slash.max(backslash)..].to_owned()
+ }
+ 
+ pub fn shell_kind(path: &str) -> String {
+     let mut name = executable_name(path).to_lowercase();
+     if name.ends_with(".exe") {
+         name.truncate(name.len() - 4);
+     }
+     name
+ }
+ 
+ /// List verified candidates after the configured or environment-default shell, one per executable name ignoring
+ /// case and `.exe`. PATH lookup can reach the default through another directory on merged-`/usr` systems.
+ pub async fn discover_shells(
+     runtime: &dyn TerminalShellRuntime,
+     configured: Option<&TerminalShell>,
+     candidates: &[String],
+     cancellation: &CancelToken,
+ ) -> Result<Vec<TerminalShell>, ShellResolutionError> {
+     let preferred = resolve_shell(runtime, configured, cancellation).await?;
+-    let mut shells = BTreeMap::new();
+-    shells.insert(shell_kind(&preferred.path), preferred);
++    let mut seen = HashSet::from([shell_kind(&preferred.path)]);
++    let mut shells = vec![preferred];
+     for candidate in candidates {
+         let result = resolve_shell(runtime, Some(&shell_profile(candidate)), cancellation).await;
+         if is_not_found(&result) {
+             continue;
+         }
+         let shell = result?;
+-        shells.entry(shell_kind(&shell.path)).or_insert(shell);
++        if seen.insert(shell_kind(&shell.path)) {
++            shells.push(shell);
++        }
+     }
+-    Ok(shells.into_values().collect())
++    Ok(shells)
+ }
+ 
+ #[cfg(test)]
+ mod tests {
+     use super::*;
+ 
++    struct PosixShells;
++
++    #[dsh_prelude::async_trait]
++    impl TerminalShellRuntime for PosixShells {
++        async fn terminal_environment(
++            &self,
++            _: &CancelToken,
++        ) -> Result<SubprocessTerminalEnvironment, ShellResolutionError> {
++            Ok(SubprocessTerminalEnvironment {
++                platform: SubprocessPlatform::Posix,
++                default_shell: Some("/bin/zsh".into()),
++            })
++        }
++
++        async fn resolve_executable(
++            &self,
++            path: &str,
++            _: &CancelToken,
++        ) -> Result<Option<String>, ShellResolutionError> {
++            Ok(Some(path.to_owned()))
++        }
++    }
++
++    #[dsh_prelude::tokio::test]
++    async fn discovery_keeps_the_default_first_and_candidate_order() {
++        let candidates = ["/bin/fish", "/usr/bin/zsh", "/bin/bash"].map(str::to_owned);
++        let token = CancelToken::new();
++        let shells = discover_shells(&PosixShells, None, &candidates, &token).await.unwrap();
++        assert_eq!(
++            shells.iter().map(|shell| shell.path.as_str()).collect::<Vec<_>>(),
++            ["/bin/zsh", "/bin/fish", "/bin/bash"]
++        );
++        let configured = shell_profile("/bin/bash");
++        let shells = discover_shells(&PosixShells, Some(&configured), &candidates, &token)
++            .await
++            .unwrap();
++        assert_eq!(shells.first(), Some(&configured));
++    }
++
+     #[test]
+     fn profiles_match_shell_family() {
+         assert_eq!(shell_profile("/bin/zsh").args, vec!["-i"]);
+         assert_eq!(
+             shell_profile("C:\\PowerShell\\pwsh.exe").args,
+             vec!["-NoLogo"]
+         );
+         assert!(shell_profile("cmd.exe").args.is_empty());
+     }
+ 
+     #[test]
+     fn shell_lookup_ignores_case_and_exe() {
+         let shells = vec![
+             shell_profile("/bin/zsh"),
+             shell_profile("C:\\Windows\\System32\\cmd.exe"),
+         ];
+         assert_eq!(find_shell(&shells, "ZSH.EXE").unwrap().path, "/bin/zsh");
+         assert_eq!(find_shell(&shells, "cMd").unwrap().name, "cmd.exe");
+     }
+ }
+diff --git a/rust/crates/boot/app-boot/src/units/u093a/agent_plane_bridge.rs b/rust/crates/boot/app-boot/src/units/u093a/agent_plane_bridge.rs
+index 105e96a7b..29ed6b39e 100644
+--- a/rust/crates/boot/app-boot/src/units/u093a/agent_plane_bridge.rs
++++ b/rust/crates/boot/app-boot/src/units/u093a/agent_plane_bridge.rs
+@@ -1,113 +1,150 @@
+ use super::subagent_service::NativeSubagentService;
+ use dsh_account_deepseek_auth::units::u004a::DeepSeekAuth;
+ use dsh_cordis::js_bridge::NodeJsBridge;
+ use dsh_core_agent::LiveAgentRegistry;
++use dsh_core_system_prompt::units::u042a::render::SANDBOX_POLICY_CONTEXT_ORDER;
+ use dsh_credentials_credentials::units::u007a::{CredentialKey, CredentialProvider, CredentialRef};
++use dsh_interaction_user_approval::units::u009c::{ApprovalAgent, ApprovalService};
+ use dsh_llm_llm_pi_ai::units::u084a::auth::HarnessCredentialService;
+ use dsh_prelude::tokio;
+ use dsh_sandbox_sandbox_policy::units::u106c::service::{ComposedSandboxPolicy, SandboxPolicyService};
+ use std::sync::Arc;
+ 
+ /// Mirrorable facts for one live agent. `parentSessionId`/`cwd` are the
+ /// session-header facts plugin code reads synchronously in the oracle.
+ fn agent_facts(agent: &Arc<dsh_core_agent::Agent>) -> dsh_prelude::serde_json::Value {
+     let header = agent.header();
+     dsh_prelude::serde_json::json!({
+         "id": agent.id().to_string(),
+         "scopeKey": agent.scope_key().id().to_string(),
+         "parentSessionId": header.parent_session.map(|id| id.to_string()),
+         "delegationDepth": header.delegation_depth,
+         "cwd": header.cwd,
+         "isSubagent": agent.is_subagent(),
+     })
+ }
+ 
+ fn agent_roster_facts(registry: &LiveAgentRegistry) -> Vec<dsh_prelude::serde_json::Value> {
+     registry.list().iter().map(agent_facts).collect()
+ }
+ 
+ /// Native owner of the worker's agent-plane and subagent-plane projection
+ /// operations. Every operation re-resolves exact live identity facts against
+ /// the canonical registries, so a serialized worker reference carries
+ /// authority only while the oracle's exact-live rule would.
+ struct JsAgentPlaneServiceHandler {
+     agents: LiveAgentRegistry,
+     subagents: Arc<NativeSubagentService>,
+     credentials: Option<Arc<HarnessCredentialService>>,
+     deepseek_auth: Option<Arc<DeepSeekAuth>>,
+     sandbox_policy: Option<Arc<SandboxPolicyService>>,
++    approval: Option<Arc<ApprovalService>>,
+ }
+ 
+ pub(super) fn sandbox_policy_facts(policy: ComposedSandboxPolicy) -> dsh_prelude::serde_json::Value {
+     dsh_prelude::serde_json::json!({
+         "mode": policy.mode.as_str(),
+         "workspaceRoot": policy.workspace_root,
+         "additionalWritableRoots": policy.additional_writable_roots,
+         "sessionId": policy.session_id,
+     })
+ }
+ 
+ fn param_str<'a>(params: &'a dsh_prelude::serde_json::Value, key: &str) -> Option<&'a str> {
+     params
+         .get(key)
+         .and_then(dsh_prelude::serde_json::Value::as_str)
+ }
+ 
++impl JsAgentPlaneServiceHandler {
++    fn exact_live_agent(
++        &self,
++        id: &str,
++        scope: Option<&str>,
++    ) -> Result<Arc<dsh_core_agent::Agent>, String> {
++        self.agents
++            .get(&dsh_core::ids::SessionId::from(id.to_owned()))
++            .filter(|agent| {
++                !agent.is_disposed() && scope == Some(agent.scope_key().id().to_string().as_str())
++            })
++            .ok_or_else(|| "permission policy requires the exact live agent".to_owned())
++    }
++}
++
+ #[dsh_prelude::async_trait]
+ impl dsh_cordis::js_bridge::JsHostServiceHandler for JsAgentPlaneServiceHandler {
+     async fn call(
+         &self,
+         service: &str,
+         params: dsh_prelude::serde_json::Value,
+     ) -> Result<Option<dsh_prelude::serde_json::Value>, String> {
+         use dsh_prelude::serde_json::{Value, json};
+         if service == "mirror/snapshot" {
+             return Ok(Some(json!({
+                 "agents": agent_roster_facts(&self.agents),
+                 "subagents": self.subagents.mirror_snapshot(),
+             })));
+         }
+         if service.strip_prefix("credentials/").is_some() {
+             return self.call_credentials(service, params).await;
+         }
+         if let Some(method) = service.strip_prefix("deepseekAuth/") {
+             return match &self.deepseek_auth {
+                 Some(auth) => super::deepseek_auth_bridge::call(auth, method, params).await,
+                 None => Ok(None),
+             };
+         }
+         if service == "sandboxPolicy/toolSnapshot" {
+             let Some(policy) = &self.sandbox_policy else {
+                 return Ok(None);
+             };
+             let agent = match param_str(&params, "agentId") {
+-                Some(id) => Some(
+-                    self.agents.get(&dsh_core::ids::SessionId::from(id.to_owned()))
+-                        .filter(|agent| !agent.is_disposed()
+-                            && param_str(&params, "scopeKey") == Some(agent.scope_key().id().to_string().as_str()))
+-                        .ok_or_else(|| "sandbox policy requires the exact live agent".to_owned())?,
+-                ),
++                Some(id) => Some(self.exact_live_agent(id, param_str(&params, "scopeKey"))?),
+                 None => None,
+             };
+             return Ok(Some(sandbox_policy_facts(policy.resolve(agent.as_ref(), None)?)));
+         }
++        if service == "permissions/runtimeContexts" {
++            let id = param_str(&params, "agentId").ok_or("missing live agent id")?;
++            let agent = self.exact_live_agent(id, param_str(&params, "scopeKey"))?;
++            let mut entries = Vec::new();
++            if let Some(policy) = &self.sandbox_policy {
++                entries.push(json!({
++                    "name": "sandbox:policy",
++                    "order": SANDBOX_POLICY_CONTEXT_ORDER,
++                    "text": super::sandbox_factories::render_policy_context(&policy.resolve(Some(&agent), None)?),
++                    "interpolate": false,
++                }));
++            }
++            if let Some(approval) = &self.approval {
++                let agent: Arc<dyn ApprovalAgent> = agent;
++                let context = approval.system_prompt_context(Some(&agent));
++                entries.push(json!({
++                    "name": context.name,
++                    "order": context.order,
++                    "text": context.text,
++                    "interpolate": false,
++                }));
++            }
++            return Ok(Some(Value::Array(entries)));
++        }
+         let Some(method) = service.strip_prefix("subagents/") else {
+             return self.call_agents(service, params).await;
+         };
+         let result: Value = match method {
+             "startActivation" => {
+                 let spec = params.get("spec").cloned().unwrap_or(Value::Null);
+                 let parent_id = spec
+                     .get("parent")
+                     .and_then(|parent| parent.get("id"))
+                     .and_then(Value::as_str)
+                     .ok_or_else(|| {
+                         "subagent creation requires the exact live parent agent".to_owned()
+                     })?;
+                 let parent = self.subagents.exact_live_by_id(parent_id)?;
+                 self.subagents.start_activation(parent, spec).await?
+             }
+             "sendMessage" | "deliverToMember" => {
+                 let sender_id = param_str(&params, "senderId")
+                     .or_else(|| param_str(&params, "rootId"))
+                     .ok_or_else(|| "subagent message requires a live sender".to_owned())?;
+@@ -350,47 +387,49 @@ impl JsAgentPlaneServiceHandler {
+                         "agent idle observation requires the exact live agent".to_owned()
+                     })?;
+                 agent.when_idle().await;
+                 Ok(Some(Value::Null))
+             }
+             _ => Ok(None),
+         }
+     }
+ }
+ 
+ /// Install the agent-plane bridge owner and mirror maintenance: worker
+ /// projections pull one hydration snapshot per activation scope and receive a
+ /// full replacement snapshot on every canonical registry mutation.
+ pub fn install_agent_plane_bridge(
+     node_bridge: &Arc<NodeJsBridge>,
+     agents: LiveAgentRegistry,
+     subagents: Arc<NativeSubagentService>,
+     credentials: Option<Arc<HarnessCredentialService>>,
+     deepseek_auth: Option<Arc<DeepSeekAuth>>,
+     sandbox_policy: Option<Arc<SandboxPolicyService>>,
++    approval: Option<Arc<ApprovalService>>,
+ ) {
+     node_bridge.set_host_service_handler(Some(Arc::new(JsAgentPlaneServiceHandler {
+         agents: agents.clone(),
+         subagents: subagents.clone(),
+         credentials,
+         deepseek_auth,
+         sandbox_policy,
++        approval,
+     })));
+     let initial_agents = agent_roster_facts(&agents);
+     let initial_subagents = subagents.mirror_snapshot();
+     let bridge = node_bridge.clone();
+     tokio::spawn(async move {
+         bridge
+             .push_event(
+                 "agents/snapshot",
+                 dsh_prelude::serde_json::json!(initial_agents),
+             )
+             .await;
+         bridge
+             .push_event("subagents/snapshot", initial_subagents)
+             .await;
+     });
+     let bridge = node_bridge.clone();
+     let registry = agents.clone();
+     agents.observe_lifecycle(move |_agent, _edge| {
+         let bridge = bridge.clone();
+         let registry = registry.clone();
+diff --git a/rust/crates/client/web/src/browser_shell.css b/rust/crates/client/web/src/browser_shell.css
+index b688528dc..872b47422 100644
+--- a/rust/crates/client/web/src/browser_shell.css
++++ b/rust/crates/client/web/src/browser_shell.css
+@@ -9727,74 +9727,104 @@ body .dsh-ap-dialog-scrim { z-index: 1001; }
+   font-weight: 500;
+ }
+ .tm-changesCounts {
+   display: flex;
+   gap: 6px;
+   font: 10px/16px var(--ds-font-family-code);
+ }
+ .tm-changesCounts > :first-child { color: var(--dsw-alias-state-success-primary); }
+ .tm-changesCounts > :last-child { color: var(--dsw-alias-state-error-primary); }
+ .tm-changesPreviewHint {
+   display: none;
+   color: var(--dsw-alias-label-tertiary);
+   font-size: 10px;
+   line-height: 16px;
+ }
+ .tm-changesHeader[data-diff-previewable]:is(:hover, :focus-visible) .tm-changesCounts { display: none; }
+ .tm-changesHeader[data-diff-previewable]:is(:hover, :focus-visible) .tm-changesPreviewHint { display: block; }
+ .tm-changesPreview {
+   position: fixed;
+   z-index: 1000;
+-  max-height: 260px;
++  box-sizing: border-box;
+   overflow: hidden;
++  display: flex;
++  flex-direction: column;
+   pointer-events: none;
+   border: 0.5px solid var(--dsw-alias-border-l1);
+   border-radius: var(--dsw-radius-lg);
+   background: var(--dsw-alias-bg-layer-2);
+   color: var(--dsw-alias-label-primary);
+   box-shadow: var(--dsw-elevation-prominent);
+ }
+-.tm-changesReview { height: 100%; overflow: auto; color: var(--dsw-alias-label-primary); }
++.tm-changesReview { display: flex; flex-direction: column; height: 100%; min-height: 0; color: var(--dsw-alias-label-primary); }
+ .tm-changesReviewHeader, .tm-diffPath {
+   display: flex;
++  flex: none;
+   align-items: center;
+-  gap: 8px;
+-  padding: 8px 12px;
+-  border-bottom: 0.5px solid var(--dsw-alias-border-l1);
++  box-sizing: border-box;
++  height: 38px;
++  gap: 6px;
++  padding: 0 6px 0 8px;
++  border-bottom: 0.5px solid var(--dsw-alias-border-l3);
+   font-size: 12px;
+ }
+ .tm-changesReviewHeader select {
+   min-width: 0;
+-  width: 100%;
+-  padding: 4px;
++  max-width: 100%;
++  height: 28px;
++  padding: 0 6px;
+   border: 0;
+-  background: var(--dsw-alias-card-fill);
++  border-radius: var(--dsw-radius-sm);
++  background: transparent;
+   color: inherit;
++  font: inherit;
++  text-overflow: ellipsis;
+ }
+-.tm-diffPath { overflow-wrap: anywhere; }
+-.tm-diffNotice { padding: 6px 12px; color: var(--dsw-alias-label-secondary); font-size: 12px; }
+-.tm-diffLines { overflow: auto; font: 11px/20px var(--ds-font-family-code); }
+-.tm-diffLine { display: grid; grid-template-columns: 36px 36px minmax(max-content, 1fr); min-width: max-content; }
+-.tm-diffLine > span { text-align: right; padding-right: 8px; color: var(--dsw-alias-label-tertiary); }
+-.tm-diffLine > code { white-space: pre; padding-right: 8px; font: inherit; }
+-.tm-diffLine[data-diff-kind="added"] { background: color-mix(in srgb, var(--dsw-alias-state-success-primary) 13%, transparent); }
+-.tm-diffLine[data-diff-kind="deleted"] { background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 13%, transparent); }
++.tm-changesReviewHeader .tm-changesCounts { flex: none; }
++.tm-reviewTools { display: inline-flex; flex: none; gap: 2px; margin-left: auto; }
++.tm-reviewTools .rs-iconButton { width: 28px; height: 28px; }
++.tm-reviewTools [data-review-tool="split"][aria-pressed="true"] svg { transform: rotate(90deg); }
++.tm-diffPath { display: block; align-content: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--ds-font-family-code); color: var(--dsw-alias-label-tertiary); }
++.tm-diffNotice { margin: 0; padding: 4px 16px 8px; color: var(--dsw-alias-label-tertiary); font: var(--dsw-font-xs-13); }
++.tm-diffLines { display: flex; flex-direction: column; min-height: 0; overflow: auto; padding: 8px 0 24px; font: 11px/22px var(--ds-font-family-code); }
++.tm-changesReview .tm-diffLines { flex: 1 1 auto; }
++.tm-diffHunk { padding: 4px 16px; white-space: pre; color: var(--dsw-alias-label-tertiary); }
++.tm-diffColumns { display: grid; flex: 1 1 auto; min-height: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); }
++.tm-diffColumns > div { display: grid; grid-template-columns: minmax(max-content, 100%); align-content: start; overflow: scroll; overscroll-behavior: none; }
++.tm-diffColumns > div + div { border-left: 0.5px solid var(--dsw-alias-border-l3); }
++.tm-diffLine { display: grid; grid-template-columns: 3.5em 3.5em 1.2em minmax(0, 1fr); }
++.tm-diffLines:not([data-review-wrap])[data-review-view="unified"] { display: grid; grid-template-columns: minmax(max-content, 100%); align-content: start; }
++.tm-diffSplitLine { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
++.tm-diffCell { display: grid; grid-template-columns: 3.5em minmax(0, 1fr); min-width: 0; }
++.tm-diffCell + .tm-diffCell { border-left: 0.5px solid var(--dsw-alias-border-l3); }
++.tm-diffLine > span, .tm-diffCell > span { text-align: right; padding-right: 8px; color: var(--dsw-alias-label-tertiary); user-select: none; }
++.tm-diffLine > span:nth-child(3) { padding: 0; text-align: center; }
++.tm-diffLines code { white-space: pre; padding-right: 16px; font: inherit; }
++.tm-diffCell > code { overflow-x: auto; scrollbar-width: none; }
++.tm-diffLines[data-review-wrap] code { white-space: pre-wrap; overflow-wrap: anywhere; }
++.tm-diffLines [data-diff-kind="added"] { --tm-diff-gutter: var(--dsw-alias-file-diff-added-gutter); --tm-diff-marker: var(--dsw-alias-file-diff-added-marker); background: var(--dsw-alias-file-diff-added-bg); }
++.tm-diffLines [data-diff-kind="deleted"] { --tm-diff-gutter: var(--dsw-alias-file-diff-deleted-gutter); --tm-diff-marker: var(--dsw-alias-file-diff-deleted-marker); background: var(--dsw-alias-file-diff-deleted-bg); }
++.tm-diffLines :is([data-diff-kind="added"], [data-diff-kind="deleted"]) > span:not(:nth-child(3)) { background: var(--tm-diff-gutter); color: var(--tm-diff-marker); }
++.tm-diffLines :is([data-diff-kind="added"], [data-diff-kind="deleted"]) > span:first-child { box-shadow: inset 3px 0 0 var(--tm-diff-marker); }
++.tm-diffCell[data-diff-kind=""] { background: color-mix(in srgb, var(--dsw-alias-interactive-bg-hover) 50%, transparent); }
++.tm-reviewFile { height: 100%; overflow: auto; }
++.tm-reviewFile pre { margin: 0; padding: 12px 16px; font: var(--dsw-font-markdown-code-block); }
+ 
+ /* Oracle TerminalBlock-style bash detail. */
+ .tb-block {
+   position: relative;
+   margin: 4px 0 4px 4px;
+   border: .5px solid var(--dsw-alias-border-l1);
+   border-radius: 8px;
+   overflow: hidden;
+   background: var(--dsw-alias-surface-l1);
+   color: var(--dsw-alias-label-primary);
+   font-family: var(--ds-font-family-code);
+   font-size: 12px;
+   line-height: 18px;
+ }
+ .tb-header {
+   display: flex;
+   align-items: flex-start;
+   gap: 8px;
+   min-height: 32px;
+   padding: 7px 8px 6px 10px;

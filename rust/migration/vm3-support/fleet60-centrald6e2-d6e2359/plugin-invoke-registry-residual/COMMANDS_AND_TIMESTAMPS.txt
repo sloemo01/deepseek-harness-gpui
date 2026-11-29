@@ -1,0 +1,18 @@
+2026-11-29T15:21Z mkdir /tmp/dsh60-runtime-lock (acquired before any lane runtime process; owner file written)
+2026-11-29T15:21Z cp fleet58 oracle-catalog.expected.json and driver scripts into lane artifact; edited only artifact-local copies for fleet60 paths/commits
+2026-11-29T15:22:01.021194Z python3 driver/validate_current_static.py (exact git show/git grep at d6e23593aa48c69ef4e823a842eaddb61d2ad200; oracle read at 4b399c39a6d1479cd84ca591b4d7c88e24d38a96)
+2026-11-29T15:22:03.286051Z python3 driver/validate_supplemental_static.py (exact git show/git grep at candidate)
+2026-11-29T15:22:11.632472Z sha256/stat verification of /Users/devin/dsh-fleet60-runtime/dsh against build-manifest.json; runtime source root exact clean candidate
+2026-11-29T15:22:11.635131Z launch: /Users/devin/dsh-fleet60-runtime/dsh desktop-host /Users/devin/dsh-central-baea /tmp/dsh60-plugin-invoke-registry-ff7eikcf/project (pid 16892; private temp DSH_HOME)
+2026-11-29T15:22:25.596112Z HTTP session/create through production desktop-host unary API
+2026-11-29T15:22:25.604740Z HTTP commands/list immediately after create
+2026-11-29T15:22:25.605663Z HTTP commands/execute bare /goal
+2026-11-29T15:22:25.608268Z HTTP commands/execute /goal with valid 1x1 PNG submittedAttachment
+2026-11-29T15:22:25.762382Z HTTP commands/list after execute
+2026-11-29T15:22:25.763337Z sent production control shutdown
+2026-11-29T15:22:25.878705Z desktop-host exited returncode 0
+2026-11-29T15:22:36Z removed /tmp/dsh60-runtime-lock after process-tree cleanup; other later owners not touched
+post-runtime python3 artifact-only generators: candidate-vs-fleet58-file-hashes.json, relevant-candidate-diff.txt, defects.json, pass-fail-matrix.json, evidence.md, result.json
+verification command: ls -d /tmp/dsh60-plugin-invoke-registry-* -> no_lane_temp_dirs
+exact grep commands: see mechanical-grep.txt
+exact diff command: see header of relevant-candidate-diff.txt

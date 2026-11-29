@@ -1,0 +1,81 @@
+                                                .bg(p.alias_state_business_tertiary)
+                                                .text_color(p.alias_label_primary_bluish)
+                                                .font_family(typography.code_family.clone())
+                                                .text_size(px(12.0))
+                                                .line_height(px(18.0))
+                                                .font_weight(FontWeight::MEDIUM)
+                                                .whitespace_nowrap()
+                                                .child(cx.t(ns::CONVERSATION, "hero.preview")),
+                                        ),
+                                ),
+                        )
+                        .child(
+                            div()
+                                .relative()
+                                .flex()
+                                .items_center()
+                                .gap(px(2.0))
+                                .w_full()
+                                .mt(px(4.0))
+                                .pl(px(20.0))
+                                .pr(px(16.0))
+                                .child(workspace_chip)
+                                .when_some(self.workspace_picker.clone(), |row, picker| {
+                                    row.child(
+                                        div().absolute().top(px(30.0)).left(px(20.0)).child(picker),
+                                    )
+                                }),
+                        )
+                        .child(self.agent_preset_seat.clone())
+                        .child({
+                            let shell = cx.weak_entity();
+                            div()
+                                .size_full()
+                                .drag_over::<gpui::ExternalPaths>(|style, _, _, _| {
+                                    style.bg(gpui::blue().opacity(0.08))
+                                })
+                                .on_drop::<gpui::ExternalPaths>(move |paths, _, cx| {
+                                    let paths = paths.paths().to_vec();
+                                    let _ = shell.update(cx, |this, cx| {
+                                        this.intake_composer_paths(&paths, cx);
+                                    });
+                                })
+                                .child(self.composer(true, column, &snapshot, window, cx))
+                        }),
+                )
+                .into_any_element()
+        } else if self.session_view == NativeSessionView::Trajectory {
+            div()
+                .flex()
+                .flex_1()
+                .min_h_0()
+                .min_w_0()
+                .child(self.trajectory_table.clone())
+                .into_any_element()
+        } else {
+            let width = conv::chat_content_width(column);
+            let mut terminal_rows =
+                completed_turn_rows(&turn_statuses, &snapshot.turn_facts, chat_locale);
+            for row in &mut terminal_rows {
+                if let Row::TurnStatus { seq, .. } = row {
+                    *seq = seq.saturating_mul(1024).saturating_sub(1);
+                }
+            }
+            let browser_rows = browser_rows_tail_within(
+                &snapshot,
+                chat_language,
+                self.transcript_limits.max_item_bytes,
+                self.transcript_limits.max_items,
+                self.transcript_limits.max_bytes,
+            );
+            let mut base_rows = browser_rows;
+            base_rows.extend(terminal_rows);
+            base_rows.sort_by_key(Row::seq);
+            if !turn_statuses.is_empty() {
+                let session = compaction_session
+                    .as_ref()
+                    .map_or("offline", |session| session.as_str());
+                base_rows = completed_process_rows(
+                    base_rows,
+                    &turn_statuses,
+                    session,

@@ -1,0 +1,14 @@
+# commands executed in artifact workdir unless otherwise noted
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/hero-session-list-visual
+cat /Users/devin/dsh-fleet60-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet60-runtime/dsh /Users/devin/dsh-fleet60-runtime/dsh-gpui
+python3 static_validate.py > logs/static-validate.stdout.json 2> static-validate.stderr.log
+python3 generate_evolution.py > logs/generate-evolution.stdout.json 2> logs/generate-evolution.stderr.log
+python3 runtime_validate.py > logs-runtime-validate.stdout.log 2> logs-runtime-validate.stderr.log
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 725e33f29b3c3e336fa9aade145c7de68d95701b d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- <lane relevant paths>
+git -C /Users/devin/repos/deepseek-harness-gpui diff --name-only 725e33f29b3c3e336fa9aade145c7de68d95701b d6e23593aa48c69ef4e823a842eaddb61d2ad200
+python3 analyze_runtime_visual.py > logs/analyze-runtime-visual.stdout.json 2> logs/analyze-runtime-visual.stderr.log
+python3 finalize_results.py > logs/finalize-results.stdout.json 2> logs/finalize-results.stderr.log
+python3 write_evidence.py > logs/write-evidence.stdout.log 2> logs/write-evidence.stderr.log
+ffmpeg -hide_banner -loglevel error -y -i screenshots/<capture>.png -vf scale=iw*2:ih*2:flags=neighbor screenshots/zoom-<capture>.png
+python3 - <<'PY'  # artifact hash/index generation and small JSON provenance corrections

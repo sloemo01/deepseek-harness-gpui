@@ -1,0 +1,106 @@
+5780:         let backend = backend.clone();
+5781:         Arc::new(move |args, invocation| {
+5782:             let backend = backend.clone();
+5783:             Box::pin(async move {
+5784:                 require_reading_owner(&invocation)?;
+5785:                 backend.mark_session_reading(
+5786:                     decode(&args, 0, "session id")?,
+5787:                     decode(&args, 1, "reading action")?,
+5788:                 ).await
+5789:             })
+5790:         })
+5791:     });
+5792:     register_unary(&mut dispatcher, "session", "list", vec!["_request"], {
+5793:         let backend = backend.clone();
+5794:         Arc::new(move |_args, _invocation| {
+5795:             let backend = backend.clone();
+5796:             Box::pin(async move { backend.session_list().await })
+5797:         })
+5798:     });
+5799:     register_unary(&mut dispatcher, "session", "search", vec!["request"], {
+5800:         let backend = backend.clone();
+5801:         Arc::new(move |args, _invocation| {
+5802:             let backend = backend.clone();
+5803:             Box::pin(async move {
+5804:                 let request = decode(&args, 0, "session/search request")?;
+5805:                 backend.session_search(request).await
+5806:             })
+5807:         })
+5808:     });
+5809:     // Oracle anchor: `packages/interaction/commands/src/index.ts` `list` —
+5810:     // name-sorted effective descriptors of the receiving agent's scope after
+5811:     // scoped shadowing, read live from the one backend-owned registry.
+5812:     register_unary(&mut dispatcher, "commands", "list", vec!["agentId"], {
+5813:         let backend = backend.clone();
+5814:         Arc::new(move |args, _invocation| {
+5815:             let backend = backend.clone();
+5816:             Box::pin(async move {
+5817:                 let agent_id: String = decode(&args, 0, "commands/list agentId")?;
+5818:                 let scope = ScopeKey::new(agent_id.as_str());
+5819:                 let preset = backend
+5820:                     .agent_host
+5821:                     .live_registry()
+5822:                     .get(&CoreSessionId::from(agent_id.as_str()))
+5823:                     .and_then(|agent| backend.command_preset_scope(&agent));
+5824:                 encode(backend.command_runtime().list_with_preset(Some(&scope), preset.as_ref()))
+5825:             })
+5826:         })
+5827:     });
+5828:     register_unary_cancellable(
+5829:         &mut dispatcher,
+5830:         "commands",
+5831:         "execute",
+5832:         vec!["agentId", "line", "submittedAttachments"],
+5833:         {
+5834:             let backend = backend.clone();
+5835:             Arc::new(move |args, invocation| {
+5836:                 let backend = backend.clone();
+5837:                 Box::pin(async move {
+5838:                     if invocation.peer.principal.kind
+5839:                         != dsh_api_gateway::units::u001::types::PrincipalKind::Owner
+5840:                     {
+5841:                         return Err(failure("remote-access/denied", "Command execution requires owner access"));
+5842:                     }
+5843:                     let id: String = decode(&args, 0, "commands/execute agentId")?;
+5844:                     let line: String = decode(&args, 1, "commands/execute line")?;
+5845:                     let attachments: Vec<CommandSubmitAttachment> =
+5846:                         decode(&args, 2, "commands/execute submittedAttachments")?;
+5847:                     backend.execute_slash_command(&id, &line, &attachments, &invocation).await
+5848:                 })
+5849:             })
+5850:         },
+5851:     );
+5852:     register_unary(&mut dispatcher, "session", "create", vec!["request"], {
+5853:         let backend = backend.clone();
+5854:         Arc::new(move |args, _invocation| {
+5855:             let backend = backend.clone();
+5856:             Box::pin(async move {
+5857:                 let request = decode(&args, 0, "session/create request")?;
+5858:                 backend.session_create(request).await
+5859:             })
+5860:         })
+5861:     });
+5862:     register_unary(
+5863:         &mut dispatcher,
+5864:         "session",
+5865:         "selectModel",
+5866:         vec!["request"],
+5867:         {
+5868:             let backend = backend.clone();
+5869:             Arc::new(move |args, _invocation| {
+5870:                 let backend = backend.clone();
+5871:                 Box::pin(async move {
+5872:                     let request = decode(&args, 0, "session/selectModel request")?;
+5873:                     backend.session_select_model(request).await
+5874:                 })
+5875:             })
+5876:         },
+5877:     );
+5878:     register_unary(&mut dispatcher, "session", "rename", vec!["request"], {
+5879:         let backend = backend.clone();
+5880:         Arc::new(move |args, _invocation| {
+5881:             let backend = backend.clone();
+5882:             Box::pin(async move {
+5883:                 let request = decode(&args, 0, "session/rename request")?;
+5884:                 backend.session_rename(request).await
+5885:             })

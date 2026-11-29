@@ -1,0 +1,9 @@
+{
+  "generated_at": "2026-11-29T15:26:21.443Z",
+  "input_units": 2006,
+  "cut_units": 2001,
+  "code_unit_1999_hex": "d83d",
+  "cut_last_before_ellipsis_hex": "d83d",
+  "json_contains_escaped_lone_high_surrogate": true,
+  "payload_prefix": "{\"result\":{\"text\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+}

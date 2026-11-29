@@ -1,0 +1,45 @@
+{"action": "runtime_lock_observed", "owner": "lane=workspace-ownership-race; pid=59173; acquired=2026-11-29T15:45:21Z", "utc": "2026-11-29T15:46:31.066230Z"}
+{"action": "runtime_lock_observed", "owner": "lane=workspace-ownership-race; pid=59173; acquired=2026-11-29T15:45:21Z", "utc": "2026-11-29T15:46:32.072637Z"}
+{"action": "runtime_lock_observed", "owner": "lane=workspace-ownership-race; pid=59173; acquired=2026-11-29T15:45:21Z", "utc": "2026-11-29T15:46:33.080111Z"}
+{"action": "runtime_lock_observed", "owner": "lane=workspace-ownership-race; pid=59173; acquired=2026-11-29T15:45:21Z", "utc": "2026-11-29T15:46:34.085956Z"}
+{"action": "runtime_lock_observed", "owner": "lane=workspace-ownership-race; pid=59173; acquired=2026-11-29T15:45:21Z", "utc": "2026-11-29T15:46:35.091768Z"}
+{"action": "runtime_lock_observed", "owner": "lane=workspace-ownership-race; pid=59173; acquired=2026-11-29T15:45:21Z", "utc": "2026-11-29T15:46:36.097166Z"}
+{"action": "runtime_lock_observed", "owner": "lane=workspace-ownership-race; pid=59173; acquired=2026-11-29T15:45:21Z", "utc": "2026-11-29T15:46:37.098898Z"}
+{"action": "runtime_lock_observed", "owner": "lane=workspace-ownership-race; pid=59173; acquired=2026-11-29T15:45:21Z", "utc": "2026-11-29T15:46:38.105913Z"}
+{"action": "runtime_lock_observed", "owner": "lane=workspace-ownership-race; pid=59173; acquired=2026-11-29T15:45:21Z", "utc": "2026-11-29T15:46:39.120014Z"}
+{"action": "runtime_lock_observed", "owner": "lane=workspace-ownership-race; pid=59173; acquired=2026-11-29T15:45:21Z", "utc": "2026-11-29T15:46:40.129659Z"}
+{"action": "runtime_lock_observed", "owner": "lane=workspace-ownership-race; pid=59173; acquired=2026-11-29T15:45:21Z", "utc": "2026-11-29T15:46:41.136273Z"}
+{"action": "runtime_lock_observed", "owner": "lane=workspace-ownership-race; pid=59173; acquired=2026-11-29T15:45:21Z", "utc": "2026-11-29T15:46:42.142727Z"}
+{"action": "runtime_lock_observed", "owner": "lane=workspace-ownership-race; pid=59173; acquired=2026-11-29T15:45:21Z", "utc": "2026-11-29T15:46:43.143746Z"}
+{"action": "runtime_lock_observed", "owner": "lane=workspace-ownership-race; pid=59173; acquired=2026-11-29T15:45:21Z", "utc": "2026-11-29T15:46:44.155995Z"}
+{"action": "runtime_lock_observed", "owner": "lane=workspace-ownership-race; pid=59173; acquired=2026-11-29T15:45:21Z", "utc": "2026-11-29T15:46:45.163691Z"}
+{"action": "runtime_lock_observed", "owner": "lane=workspace-ownership-race; pid=59173; acquired=2026-11-29T15:45:21Z", "utc": "2026-11-29T15:46:46.179980Z"}
+{"action": "runtime_lock_observed", "owner": "lane=workspace-ownership-race; pid=59173; acquired=2026-11-29T15:45:21Z", "utc": "2026-11-29T15:46:47.192081Z"}
+{"action": "runtime_lock_observed", "owner": "lane=workspace-ownership-race; pid=59173; acquired=2026-11-29T15:45:21Z", "utc": "2026-11-29T15:46:48.199441Z"}
+{"action": "runtime_lock_observed", "owner": "lane=workspace-ownership-race; pid=59173; acquired=2026-11-29T15:45:21Z", "utc": "2026-11-29T15:46:49.204905Z"}
+{"action": "runtime_lock_observed", "owner": "lane=workspace-ownership-race; pid=59173; acquired=2026-11-29T15:45:21Z", "utc": "2026-11-29T15:46:50.207884Z"}
+{"action": "runtime_lock_observed", "owner": "lane=workspace-ownership-race; pid=59173; acquired=2026-11-29T15:45:21Z", "utc": "2026-11-29T15:46:51.213238Z"}
+{"action": "runtime_lock_observed", "owner": "lane=workspace-ownership-race; pid=59173; acquired=2026-11-29T15:45:21Z", "utc": "2026-11-29T15:46:52.221251Z"}
+{"action": "runtime_lock_observed", "owner": "lane=workspace-ownership-race; pid=59173; acquired=2026-11-29T15:45:21Z", "utc": "2026-11-29T15:46:53.226823Z"}
+{"action": "runtime_lock_observed", "owner": "lane=workspace-ownership-race; pid=59173; acquired=2026-11-29T15:45:21Z", "utc": "2026-11-29T15:46:54.232970Z"}
+{"action": "runtime_lock_acquired", "utc": "2026-11-29T15:46:55.244435Z"}
+{"action": "seed_start", "utc": "2026-11-29T15:46:55.244593Z"}
+{"action": "seed_done", "utc": "2026-11-29T15:46:58.277858Z"}
+{"action": "launch", "binary": "/Users/devin/dsh-fleet60-runtime/dsh-gpui", "binary_built_at": "2026-11-29T15:20:18.665153+00:00", "launch_timestamp": "2026-11-29T15:46:58.278268Z", "pid": 59805, "utc": "2026-11-29T15:46:58.280370Z"}
+{"action": "screenshot", "bytes": 1503179, "file": "01-initial-session.png", "region": null, "sha256": "e80fe9337595eb059ff05eb20ad3d0332b7b0b21b7d22fc070f3f9d3f9204070", "taken_at": "2026-11-29T15:47:09.531059Z", "utc": "2026-11-29T15:47:09.531189Z"}
+{"action": "click", "label": "seeded-nonblank-session-row", "rx": 0.105, "ry": 0.458, "utc": "2026-11-29T15:47:09.689351Z", "x": 294, "y": 566}
+{"action": "screenshot", "bytes": 1504837, "file": "01b-seeded-session-selected.png", "region": null, "sha256": "7c504466c6232320c1852bbd4141fb128ca084d62220948d6fb59247f424d9c4", "taken_at": "2026-11-29T15:47:11.403629Z", "utc": "2026-11-29T15:47:11.403771Z"}
+{"action": "key", "code": 3, "label": "toggle-files-cmd-shift-f", "mods": ["command down", "shift down"], "utc": "2026-11-29T15:47:11.403928Z"}
+{"action": "screenshot", "bytes": 1521973, "file": "02-after-toggle-files.png", "region": null, "sha256": "c71bf92d43f2ff7aee46b92e506d0d880b6bdd9b98b21dfba3ebeb9734916b2d", "taken_at": "2026-11-29T15:47:13.234923Z", "utc": "2026-11-29T15:47:13.235075Z"}
+{"action": "screenshot", "bytes": 33086, "file": "02a-files-tree-rightdock.png", "region": [0.56, 0, 0.44, 0.48], "sha256": "68e0519ca3a35dadbabcca350a194ca2567ef14ba5284c63ca9d354c4bb45364", "taken_at": "2026-11-29T15:47:13.457692Z", "utc": "2026-11-29T15:47:13.457824Z"}
+{"action": "click", "label": "files-search-toggle", "rx": 0.984, "ry": 0.1, "utc": "2026-11-29T15:47:13.591426Z", "x": 1420, "y": 272}
+{"action": "screenshot", "bytes": 1519766, "file": "03-search-open-zh.png", "region": null, "sha256": "8e8d6f03af6497ded9c5112a4ee97b609ee3f7d8f9ae632b477cbefd2d8c4fde", "taken_at": "2026-11-29T15:47:14.594399Z", "utc": "2026-11-29T15:47:14.594571Z"}
+{"action": "screenshot", "bytes": 29559, "file": "03a-search-open-rightdock.png", "region": [0.56, 0, 0.44, 0.34], "sha256": "62255d5327a17e67f4af480ac8e8156b76cbb194d163e4f709f4e569b82e9972", "taken_at": "2026-11-29T15:47:14.806589Z", "utc": "2026-11-29T15:47:14.806716Z"}
+{"action": "click", "label": "files-search-input", "rx": 0.8, "ry": 0.15, "utc": "2026-11-29T15:47:14.935062Z", "x": 1184, "y": 313}
+{"action": "type", "label": "ascii-directory-query", "text": "parentdir", "utc": "2026-11-29T15:47:15.079739Z"}
+{"action": "screenshot", "bytes": 1513016, "file": "04-parentdir-directory-match-count.png", "region": null, "sha256": "ff3d708a5037ac312a74c66f8eb9d41b9583469960ff2140e2d7fdfd842967c1", "taken_at": "2026-11-29T15:47:16.920658Z", "utc": "2026-11-29T15:47:16.920809Z"}
+{"action": "screenshot", "bytes": 24026, "file": "04a-parentdir-directory-match-count-rightdock.png", "region": [0.56, 0, 0.44, 0.42], "sha256": "67b87e46284b4a028162fd5b91a539f4a6ef6991731dcfac11f05f30fb1c64fe", "taken_at": "2026-11-29T15:47:17.169919Z", "utc": "2026-11-29T15:47:17.170071Z"}
+{"action": "key", "code": 53, "label": "escape-clear-query", "mods": [], "utc": "2026-11-29T15:47:17.170245Z"}
+{"action": "type", "label": "unicode-accent-query", "text": "\u00e9", "utc": "2026-11-29T15:47:17.778697Z"}
+{"action": "fatal", "error": "gui ('type', '\u00e9'): Traceback (most recent call last):\n  File \"/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/workspace-search-locale-residual/macgui.py\", line 51, in <module>\n    if __name__=='__main__': main()\n                             ^^^^^^\n  File \"/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/workspace-search-locale-residual/macgui.py\", line 44, in main\n    elif cmd=='type': keystroke(sys.argv[2])\n                      ^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/workspace-search-locale-residual/macgui.py\", line 22, in keystroke\n    def keystroke(text): osa('tell application \"System Events\" to keystroke '+json.dumps(text))\n                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/workspace-search-locale-residual/macgui.py\", line 20, in osa\n    if r.returncode: raise RuntimeError(r.stderr.strip())\n                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nRuntimeError: 48:49: syntax error: Expected \u201c\"\u201d but found unknown token. (-2741)", "utc": "2026-11-29T15:47:17.858887Z"}
+{"action": "runtime_lock_released", "utc": "2026-11-29T15:47:18.707850Z"}

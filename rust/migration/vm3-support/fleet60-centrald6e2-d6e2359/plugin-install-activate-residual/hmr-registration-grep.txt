@@ -1,0 +1,12 @@
+$ git -C /Users/devin/repos/deepseek-harness-gpui grep -n -e @deepseek-ai/dsh-hmr d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- rust/crates/boot/app-boot rust/apps/dsh rust/crates/boot/plugin-manager
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/boot/app-boot/src/units/u093a/inventory.rs:431:        name: "@deepseek-ai/dsh-hmr",
+exit=0
+
+$ git -C /Users/devin/repos/deepseek-harness-gpui grep -n -e dsh_boot_hmr::units::u100a::Hmr -e HMR_SERVICE d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- rust/crates/boot/app-boot rust/apps/dsh rust/crates/boot/plugin-manager
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:2038:impl PluginHmrFacade for dsh_boot_hmr::units::u100a::Hmr {
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:2043:        let result = dsh_boot_hmr::units::u100a::Hmr::reconcile_profile(self, required)
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:2296:            ctx.get::<dsh_boot_hmr::units::u100a::Hmr>(dsh_boot_hmr::units::u100a::HMR_SERVICE);
+exit=0
+
+$ git -C /Users/devin/repos/deepseek-harness-gpui grep -n -e hmr -e Hmr d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- rust/crates/boot/app-boot/src/units/u093a/factories.rs
+exit=1

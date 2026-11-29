@@ -1,0 +1,109 @@
+{
+  "binary_verification": {
+    "files": {
+      "dsh": {
+        "binary_built_at": "2026-11-29T15:20:18.665153+00:00",
+        "candidate_commit_matches": true,
+        "manifest_mtime": "2026-11-29T15:20:18.515532+00:00",
+        "manifest_sha256": "39d7ac0d09629d5f2720aa41f64630f1223db53579f93c904d6fe260a940b35a",
+        "manifest_size": 62089168,
+        "mtime_epoch": 1795965618.5155318,
+        "mtime_local": "2026-11-29T07:20:18.515532",
+        "path": "/Users/devin/dsh-fleet60-runtime/dsh",
+        "sha256": "39d7ac0d09629d5f2720aa41f64630f1223db53579f93c904d6fe260a940b35a",
+        "sha256_matches": true,
+        "size": 62089168,
+        "size_matches": true
+      },
+      "dsh-gpui": {
+        "binary_built_at": "2026-11-29T15:20:18.665153+00:00",
+        "candidate_commit_matches": true,
+        "manifest_mtime": "2026-11-29T15:20:18.576134+00:00",
+        "manifest_sha256": "15935f9946dc94184203e6efcdab01abc7d6260f40663d89277515c441e4f892",
+        "manifest_size": 60899936,
+        "mtime_epoch": 1795965618.5761342,
+        "mtime_local": "2026-11-29T07:20:18.576134",
+        "path": "/Users/devin/dsh-fleet60-runtime/dsh-gpui",
+        "sha256": "15935f9946dc94184203e6efcdab01abc7d6260f40663d89277515c441e4f892",
+        "sha256_matches": true,
+        "size": 60899936,
+        "size_matches": true
+      }
+    },
+    "manifest": {
+      "build_exit": 0,
+      "build_log": "/Users/devin/dsh-centrald6e2-release.log",
+      "built_at": "2026-11-29T15:20:18.665153+00:00",
+      "candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+      "central_branch": "gpui-rust-rewrite",
+      "files": {
+        "dsh": {
+          "mtime": "2026-11-29T15:20:18.515532+00:00",
+          "sha256": "39d7ac0d09629d5f2720aa41f64630f1223db53579f93c904d6fe260a940b35a",
+          "size": 62089168
+        },
+        "dsh-gpui": {
+          "mtime": "2026-11-29T15:20:18.576134+00:00",
+          "sha256": "15935f9946dc94184203e6efcdab01abc7d6260f40663d89277515c441e4f892",
+          "size": 60899936
+        }
+      },
+      "note": "d6e23593a is a docs-only commit after 4a8572812; cargo finished in 2.39s because code artifacts were unchanged from the immediately preceding exact build.",
+      "post_candidate_central_at_copy": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+      "source_worktree": "/Users/devin/dsh-central-baea",
+      "target_dir": "/tmp/dshcentralrel-target"
+    },
+    "verified_at": "2026-11-29T15:28:51.756101Z"
+  },
+  "finished_utc": "2026-11-29T15:33:57.558106Z",
+  "lock_observations": [
+    {
+      "action": "runtime_lock_observed",
+      "owner": "lane=right-sidebar-panels-residual\npid=26304\nacquired_at=2026-11-29T15:26:26Z\n",
+      "utc": "2026-11-29T15:27:47.350059Z"
+    },
+    {
+      "action": "runtime_lock_observed",
+      "owner": "lane=plugin-install-activate-residual pid=29002 token=1795966109600946000 acquired=2026-11-29T15:28:29.601096Z\n",
+      "utc": "2026-11-29T15:28:30.489660Z"
+    },
+    {
+      "action": "runtime_lock_observed",
+      "owner": "lane=commands-compact-export-feedback-residual\npid=23530\nacquired=2026-11-29T15:28:53Z\n",
+      "utc": "2026-11-29T15:28:53.545898Z"
+    },
+    {
+      "action": "runtime_lock_observed",
+      "owner": "lane=commands-catalog-residual\npid=24269\nacquired=2026-11-29T15:29:16.728875Z\ntoken=24269-commands-catalog\n",
+      "utc": "2026-11-29T15:29:17.638568Z"
+    },
+    {
+      "action": "runtime_lock_observed",
+      "owner": "lane=commands-goal-plan-permission-residual\npid=19809\nacquired=2026-11-29T15:29:22Z\n",
+      "utc": "2026-11-29T15:29:22.655715Z"
+    },
+    {
+      "action": "runtime_lock_observed",
+      "owner": "lane=file-rwe-tools-residual\npid=24098\nacquired_at=2026-11-29T15:29:39.440295Z\n",
+      "utc": "2026-11-29T15:29:39.732622Z"
+    },
+    {
+      "action": "runtime_lock_observed",
+      "owner": "lane=stats-pills-elapsed-residual\npid=27316\nacquired=2026-11-29T15:29:58.243239Z\n",
+      "utc": "2026-11-29T15:29:58.839780Z"
+    },
+    {
+      "action": "runtime_lock_observed",
+      "owner": "lane=bash-jobs-lifecycle-residual fleet60\npid=40497\nacquired_at=2026-11-29T15:30:40.814294Z\n",
+      "utc": "2026-11-29T15:30:41.027002Z"
+    }
+  ],
+  "lock_policy": "/tmp/dsh60-runtime-lock was continuously owned by other fleet60 lanes; this lane never acquired it, never launched dsh/dsh-gpui, and did not steal the lock. The waiting probe was stopped to avoid monopolizing validation time.",
+  "matching_temp_processes_at_cleanup": [],
+  "runtime_evidence_scope": "no fresh runtime interaction; all behavioral verdicts are exact-source/oracle mechanical evidence",
+  "runtime_status": "blocked-shared-runtime-lock-active",
+  "screenshots": [],
+  "started_utc": "2026-11-29T15:27:47Z (approximate; first lock observation in runtime-actions.jsonl)",
+  "temp_process_cleanup_note": "ps self-match from the cleanup command text was discarded; no dsh/dsh-gpui process was ever launched because the lock was not acquired.",
+  "temp_removed": true
+}

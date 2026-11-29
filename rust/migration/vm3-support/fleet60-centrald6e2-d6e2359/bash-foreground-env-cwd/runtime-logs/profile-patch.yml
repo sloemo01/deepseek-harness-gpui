@@ -1,0 +1,7 @@
+- id: bash-sandbox
+  config:
+    maxOutputBytes: 2048
+- id: agent-default-model
+  config:
+    provider: nvidia-nim
+    model: nvidia/nemotron-3.5-bolt-e4b

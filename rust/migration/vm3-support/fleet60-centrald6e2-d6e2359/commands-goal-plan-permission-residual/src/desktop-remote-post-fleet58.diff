@@ -1,0 +1,159 @@
+diff --git a/rust/apps/dsh/src/desktop_remote.rs b/rust/apps/dsh/src/desktop_remote.rs
+index 8f580412e..eec85edca 100644
+--- a/rust/apps/dsh/src/desktop_remote.rs
++++ b/rust/apps/dsh/src/desktop_remote.rs
+@@ -1457,16 +1457,25 @@ mod tests {
+             "oracle replace preserves ordinary inherited config: {replaced}"
+         );
+         assert_eq!(
+             replaced["result"]["value"]["value"]["performanceUsage"],
+             "compact"
+         );
+     }
+ 
++    async fn create_terminal_test_session(state: Arc<HostState>, cwd: &Path) -> String {
++        let created = unary(state, "session/create", json!({"request":{"cwd":cwd}})).await;
++        assert_eq!(created["result"]["ok"], true, "session/create failed: {created}");
++        created["result"]["value"]["sessionId"]
++            .as_str()
++            .expect("created session ID")
++            .to_owned()
++    }
++
+     #[tokio::test]
+     async fn desktop_remote_serves_settings_and_session_unary_endpoints() {
+         let root = tempfile::tempdir().unwrap();
+         let mut router = RpcRouter::new(Arc::new(Admit));
+         let gateway =
+             install_desktop_remote(&mut router, root.path(), None, None, None, None, None, None)
+                 .await
+                 .expect("desktop remote composition installs");
+@@ -1638,17 +1647,17 @@ mod tests {
+         );
+         let shell_path = shells["result"]["value"]
+             .as_array()
+             .and_then(|shells| shells.first())
+             .and_then(|shell| shell["path"].as_str())
+             .expect("terminal/shells returns a shell path")
+             .to_owned();
+ 
+-        let session_id = "desktop-terminal-unary-test";
++        let session_id = create_terminal_test_session(state.clone(), root.path()).await;
+         let terminal_id = "desktop-terminal-unary-test";
+         let created = unary(
+             state.clone(),
+             "terminal/create",
+             json!({
+                 "agentId": session_id,
+                 "request": {
+                     "shellPath": shell_path,
+@@ -1851,30 +1860,30 @@ mod tests {
+         )
+         .await;
+         assert_eq!(switched["result"]["value"]["result"]["kind"], "success", "{switched}");
+         let updated = unary(state, "session/projections", request).await;
+         assert_eq!(updated["result"]["value"]["values"]["permissions"]["currentValue"], "workspace-write", "{updated}");
+     }
+ 
+     #[tokio::test]
+-    async fn desktop_remote_catalog_endpoints_expose_production_provider_models() {
++    async fn desktop_remote_catalog_endpoints_distinguish_configured_and_routable_models() {
+         use dsh_boot_app_boot::units::u093a::register_core_factories;
+         use dsh_cordis::js_bridge::{DisabledJsBridge, EvalScope};
+         use dsh_vendor_loader::units::u101b::activate;
+ 
+         let mut registry = dsh_vendor_loader::units::u101b::Registry::default();
+         register_core_factories(&mut registry);
+         let boot = activate(
+             vec![
+                 json!({"id":"llm","name":"@deepseek-ai/dsh-llm"}),
+                 json!({"id":"deepseek-auth","name":"@deepseek-ai/dsh-deepseek-auth"}),
+-                json!({"id":"llm-deepseek","name":"@deepseek-ai/dsh-llm-deepseek-api-key"}),
++                json!({"id":"llm-deepseek","name":"@deepseek-ai/dsh-llm-deepseek-api-key","config":{"apiKeyEnv": "DSH_CATALOG_TEST_MISSING_DEEPSEEK_KEY"}}),
+                 json!({"id":"llm-deepseek-account","name":"@deepseek-ai/dsh-llm-deepseek-account"}),
+-                json!({"id":"llm-pi-ai","name":"@deepseek-ai/dsh-llm-pi-ai","config":{"providers":{"nvidia":{"displayName":"NVIDIA NIM","apiKeyEnv":"NVIDIA_NIM_API_KEY","api":"openai-completions","baseURL":"https://integrate.api.nvidia.com/v1","models":[{"id":"nvidia/nemotron-3.5-bolt-e4b","name":"Nemotron 3.5 Bolt E4B","input":["text"]}]}}}}),
++                json!({"id":"llm-pi-ai","name":"@deepseek-ai/dsh-llm-pi-ai","config":{"providers":{"nvidia":{"displayName":"NVIDIA NIM","apiKeyEnv":"DSH_CATALOG_TEST_MISSING_NVIDIA_KEY","api":"openai-completions","baseURL":"https://integrate.api.nvidia.com/v1","models":[{"id":"nvidia/nemotron-3.5-bolt-e4b","name":"Nemotron 3.5 Bolt E4B","input":["text"]}]}}}}),
+                 json!({"id":"agent-default-model","name":"@deepseek-ai/dsh-agent-default-model","config":{"provider":"nvidia","model":"nvidia/nemotron-3.5-bolt-e4b"}}),
+             ],
+             &registry,
+             Arc::new(DisabledJsBridge::default()),
+             EvalScope::default(),
+             &[
+                 "llm".into(),
+                 "deepseek-auth".into(),
+@@ -1999,30 +2008,48 @@ mod tests {
+         assert_eq!(deepseek_discovery["result"]["ok"], false);
+         assert!(
+             deepseek_discovery["result"]["error"]["message"]
+                 .as_str()
+                 .is_some_and(|message| message.contains("no model discovery is registered")),
+             "DeepSeek settings namespaces must not become pi-ai-style discovery offers: {deepseek_discovery}"
+         );
+ 
++        for (provider, model) in [
++            ("deepseek-official", "deepseek-flash"),
++            ("nvidia", "nvidia/nemotron-3.5-bolt-e4b"),
++        ] {
++            let configured = unary(
++                state.clone(),
++                "llm/listConfiguredModels",
++                json!({"provider": provider}),
++            )
++            .await;
++            assert_eq!(configured["result"]["ok"], true, "{configured}");
++            assert!(
++                configured["result"]["value"]
++                    .as_array()
++                    .is_some_and(|models| models.iter().any(|entry| entry["id"] == model)),
++                "configured model absent for {provider}: {configured}"
++            );
++        }
++
+         let catalog = unary(state, "session/modelCatalog", json!({})).await;
+         assert_eq!(
+             catalog["result"]["ok"], true,
+             "modelCatalog failed: {catalog}"
+         );
+-        let catalog_text = catalog["result"]["value"].to_string();
+-        assert!(
+-            catalog_text.contains("nvidia/nemotron-3.5-bolt-e4b"),
+-            "configured NIM model absent: {catalog}"
+-        );
+-        assert!(
+-            catalog_text.contains("deepseek-flash"),
+-            "production DeepSeek model absent: {catalog}"
++        let catalog = &catalog["result"]["value"];
++        assert_eq!(
++            catalog["default"],
++            json!({"provider":"nvidia","model":"nvidia/nemotron-3.5-bolt-e4b"})
+         );
++        assert_eq!(catalog["routableProviders"], json!([]));
++        assert_eq!(catalog["groups"], json!([]));
++        assert_eq!(catalog["failures"], json!([]));
+         boot.runtime.shutdown().await;
+     }
+ 
+     #[tokio::test]
+     async fn desktop_mux_delivers_forwarded_user_questions() {
+         use std::time::Duration;
+ 
+         use dsh_api_remotes::units::u010b::host::ApiRemotesPlugin;
+@@ -2333,17 +2360,17 @@ mod tests {
+             dsh_host::HostOptions::desktop(),
+             state.clone(),
+             async move {
+                 let _ = stopped.await;
+             },
+         ));
+         let address = state.lifecycle().ready().await.expect("host listens");
+ 
+-        let session_id = "desktop-terminal-mux-test";
++        let session_id = create_terminal_test_session(state.clone(), root.path()).await;
+         let terminal_id = "desktop-terminal-mux-test";
+         let shells = unary(
+             state.clone(),
+             "terminal/shells",
+             json!({ "agentId": session_id }),
+         )
+         .await;
+         assert_eq!(

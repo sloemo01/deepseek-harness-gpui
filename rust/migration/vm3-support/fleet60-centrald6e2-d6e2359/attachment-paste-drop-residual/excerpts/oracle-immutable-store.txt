@@ -1,0 +1,83 @@
+   203	/**
+   204	 * Publish one immutable content-addressed object below a versioned attachment
+   205	 * root: staged write, fsync, hard-link into place, digest-verified EEXIST
+   206	 * deduplication, read-only mode, and durable directory entries from the
+   207	 * target's parent up to (excluding) `root`.
+   208	 * @param root - absolute `DSH_HOME/attachments/v1` root.
+   209	 * @param target - absolute final object path below `root`.
+   210	 * @param data - exact object bytes whose digest is `sha256`.
+   211	 * @param sha256 - hex digest the stored bytes must match on deduplication.
+   212	 */
+   213	export async function publishImmutableObject(
+   214	  root: string,
+   215	  target: string,
+   216	  data: Uint8Array,
+   217	  sha256: string,
+   218	): Promise<void> {
+   219	  const staged = await stageImmutableObject(root, (function* (): Iterable<Uint8Array> {
+   220	    yield data
+   221	  })())
+   222	  if (staged.sha256 !== sha256) {
+   223	    await removeTemporary(staged.path)
+   224	    throw new AttachmentError('Attachment bytes do not match their publication digest.', 'ATTACHMENT_CORRUPT')
+   225	  }
+   226	  await publishStagedObject(root, target, staged)
+   227	}
+   228	
+   229	/** Digest and byte count produced while streaming one immutable object to disk. */
+   230	export interface StreamedImmutableObject {
+   231	  readonly sha256: string
+   232	  readonly bytes: number
+   233	}
+   234	
+   235	/**
+   236	 * Stream one immutable object from bounded chunks into a staging file, then
+   237	 * publish it at a digest-derived target without collecting the complete object in memory.
+   238	 * @param root - absolute `DSH_HOME/attachments/v1` root.
+   239	 * @param data - exact object bytes in order.
+   240	 * @param targetFor - derive the final absolute target from the completed digest and byte count.
+   241	 * @param signal - optional cancellation for source reads and storage writes.
+   242	 * @returns digest and exact byte count of the published object.
+   243	 */
+   244	export async function publishImmutableObjectStream(
+   245	  root: string,
+   246	  data: AsyncIterable<Uint8Array>,
+   247	  targetFor: (sha256: string, bytes: number) => string,
+   248	  signal?: AbortSignal,
+   249	): Promise<StreamedImmutableObject> {
+   250	  const staged = await stageImmutableObject(root, data, signal)
+   251	  let target: string
+   252	  try {
+   253	    target = targetFor(staged.sha256, staged.bytes)
+   254	  } catch (error) {
+   255	    /* v8 ignore start -- The local target callback constructs a validated reference from this function's digest. */
+   256	    await removeTemporary(staged.path)
+   257	    throw error
+   258	    /* v8 ignore stop */
+   259	  }
+   260	  await publishStagedObject(root, target, staged)
+   261	  return { sha256: staged.sha256, bytes: staged.bytes }
+   262	}
+   263	
+   264	/**
+   265	 * Publish another durable hard-link name for an existing immutable object.
+   266	 * @param root - absolute versioned attachment root.
+   267	 * @param source - existing content-addressed object below `root`.
+   268	 * @param target - new alias below `root`.
+   269	 * @param sha256 - expected object digest for an existing-target race.
+   270	 */
+   271	export async function publishImmutableAlias(
+   272	  root: string,
+   273	  source: string,
+   274	  target: string,
+   275	  sha256: string,
+   276	): Promise<void> {
+   277	  const parent = dirname(target)
+   278	  try {
+   279	    const boundary = await ensureDurableHome(dirname(dirname(resolve(root))))
+   280	    await ensureDurableDirectory(parent, boundary)
+   281	    try {
+   282	      await link(source, target)
+   283	    } catch (error) {
+   284	      /* v8 ignore next -- Private same-filesystem directories make EEXIST the only recoverable link race. */
+   285	      if (!(error instanceof Error && 'code' in error && error.code === 'EEXIST')) throw error

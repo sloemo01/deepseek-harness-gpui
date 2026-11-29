@@ -1,0 +1,36 @@
+# Exact principal command log (artifact path abbreviated as $ART; all source reads used exact commits)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/composer-icons-geometry-residual
+cat /Users/devin/dsh-fleet60-runtime/build-manifest.json
+shasum -a 256 /tmp/dshcentralrel-target/release/dsh /tmp/dshcentralrel-target/release/dsh-gpui
+stat -f '%N %z %m %Sm' /tmp/dshcentralrel-target/release/dsh /tmp/dshcentralrel-target/release/dsh-gpui
+shasum -a 256 /Users/devin/dsh-fleet60-runtime/dsh /Users/devin/dsh-fleet60-runtime/dsh-gpui
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t d6e23593aa48c69ef4e823a842eaddb61d2ad200
+git -C /Users/devin/repos/deepseek-harness-gpui diff --name-only 725e33f29b3c3e336fa9aade145c7de68d95701b d6e23593aa48c69ef4e823a842eaddb61d2ad200
+git -C /Users/devin/repos/deepseek-harness-gpui diff --name-status 725e33f29b3c3e336fa9aade145c7de68d95701b d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- rust
+git -C /Users/devin/repos/deepseek-harness-gpui diff --unified=3 725e33f29b3c3e336fa9aade145c7de68d95701b d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- rust/apps/dsh-gpui/src/main.rs
+git -C /Users/devin/repos/deepseek-harness-gpui diff --unified=5 725e33f29b3c3e336fa9aade145c7de68d95701b d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- rust/crates/api/session-controller/src/units/u002/composer.rs rust/crates/client/ui-settings-models/src/units/u155c/section.rs rust/apps/dsh-gpui/src/model_picker.rs rust/crates/client/ui-model-selection/src/units/u142b/mod.rs
+git -C /Users/devin/repos/deepseek-harness-gpui diff --unified=3 725e33f29b3c3e336fa9aade145c7de68d95701b d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- packages/context/time-context/src/index.ts
+cp fleet58-central725e-725e33f/composer-icons-geometry-residual/validate_static.py $ART/validate_static.py
+cp fleet58-central725e-725e33f/composer-icons-geometry-residual/runtime_validate.py $ART/runtime_validate.py
+cp fleet58-central725e-725e33f/composer-icons-geometry-residual/macgui.py $ART/macgui.py
+cp fleet58-central725e-725e33f/composer-icons-geometry-residual/seed-settings.json $ART/seed-settings.json
+python3 - <<'PY' ... PY   # only edited artifact-local copies: fleet58->fleet60 names/paths, candidate d6e23593, prior 725e33f2, lock /tmp/dsh60-runtime-lock
+python3 validate_static.py > static-validate.log 2>&1
+# validate_static.py internally uses only exact object reads:
+#   git -C /Users/devin/repos/deepseek-harness-gpui show d6e23593aa48c69ef4e823a842eaddb61d2ad200:<path>
+#   git -C /Users/devin/repos/deepseek-harness-gpui show 725e33f29b3c3e336fa9aade145c7de68d95701b:<path>
+#   git -C /Users/devin/repos/deepseek-harness show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:<path>
+python3 runtime_validate.py > runtime_validate.stdout.log 2>&1
+# runtime_validate.py verified exact manifest hashes, then waited for mkdir lock /tmp/dsh60-runtime-lock. It never acquired the lock and never launched dsh/dsh-gpui; the lane terminated only its own waiting probe with kill 20585 20576.
+# focused-main-inputbar-stability.json, central-delta-analysis.json, oracle-source-object-hashes.json, binary-verification.json, matrix JSON/CSV, targeted-grep.log, provenance, and result/evidence were assembled by small Python scripts embedded in the shell; each used exact git objects or artifact-local inputs.
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n "Select model\|selectModel\|select model" d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- rust/apps/dsh-gpui/src rust/crates/client
+git -C /Users/devin/repos/deepseek-harness grep -n "Select model\|selectModel\|select model" 4b399c39a6d1479cd84ca591b4d7c88e24d38a96 -- packages/client
+cp fleet58-central725e-725e33f/composer-icons-geometry-residual/oracle-hero-composer-4b399c39.png $ART/oracle-hero-composer-4b399c39.png
+cp fleet58-central725e-725e33f/composer-icons-geometry-residual/oracle-hero-composer-crop.png $ART/oracle-hero-composer-crop.png
+cp fleet60-centrald6e2-d6e2359/hero-session-list-visual/screenshots/01z-hero-center.png $ART/corroborating-candidate-hero-center.png
+cp fleet60-centrald6e2-d6e2359/hero-session-list-visual/screenshots/01-full-initial-hero.png $ART/corroborating-candidate-full-initial.png
+cp fleet60-centrald6e2-d6e2359/hero-session-list-visual/logs/runtime-actions.jsonl $ART/corroborating-runtime-actions.jsonl
+ffmpeg -y -loglevel error -i $ART/corroborating-candidate-full-initial.png -vf "crop=800:300:550:450,scale=1600:600:flags=neighbor" $ART/corroborating-crops/exact-candidate-hero-composer-row-crop.png
+ffmpeg -y -loglevel error -i $ART/corroborating-candidate-full-initial.png -vf "crop=760:145:585:575,scale=1520:290:flags=neighbor" $ART/corroborating-crops/exact-candidate-control-row-crop.png
+ffmpeg -y -loglevel error -i $ART/oracle-hero-composer-crop.png -i $ART/corroborating-crops/exact-candidate-hero-composer-row-crop.png -filter_complex "[0:v]scale=1600:365:force_original_aspect_ratio=decrease,pad=1600:365:(ow-iw)/2:(oh-ih)/2:white[top];[1:v]scale=1600:600[bottom];[top][bottom]vstack=inputs=2" $ART/oracle-vs-candidate-hero-composer.png
+# No cargo builds, dependency installs, broad test suites, product-source edits, commits, pushes, branch switches, PR operations, lock stealing, or artifact binary copies were performed. /tmp/dsh60-composer-icons-geometry-runtime was never created.

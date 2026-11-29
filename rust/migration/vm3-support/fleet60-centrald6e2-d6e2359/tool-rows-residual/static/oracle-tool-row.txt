@@ -1,0 +1,149 @@
+   214	  const inputRaw = bodyRaw ?? null
+   215	  const outputText = output ?? null
+   216	  const card = askQuestionBody ?? terminalBody ?? diffBody ?? readBody ?? imageBody ?? searchBody ?? webBody ?? detailsBody
+   217	  const expandable = state !== 'preparing' && (inputRaw !== null || outputText !== null || card !== null)
+   218	  const open = expanded && expandable
+   219	  const bodyText = useMemo(
+   220	    () => open && card === null && inputRaw !== null ? formatToolBody(variant, inputRaw) : null,
+   221	    [card, inputRaw, open, variant],
+   222	  )
+   223	  const status = stateStatus(state, t)
+   224	  const running = state === 'running' || state === 'preparing'
+   225	  const normalSummary = terminalBody?.description ?? (open ? detailsBody?.expandedSummary ?? summary : summary)
+   226	  const exitLabel = terminalExitLabel(terminal, t)
+   227	  // Generic failures retain their first result line; command exits keep their description.
+   228	  const failureLine = state === 'error' && exitLabel === null ? errorSummary ?? normalSummary : null
+   229	  const summaryText = failureLine ?? normalSummary
+   230	  // Diff totals remain visible after the optional summary suffix.
+   231	  const diffStat = useMemo(() => diffBody === null ? null : diffTotals(diffBody.card.diffs), [diffBody])
+   232	  const settledWithCue = state === 'error' || state === 'stopped'
+   233	  const suffix = settledWithCue ? null : summarySuffix ?? null
+   234	  const totals = settledWithCue ? null : diffStat
+   235	  const openFile = useMemo(() => filePath !== undefined && onOpenFile !== undefined && !settledWithCue
+   236	    ? (event: MouseEvent<HTMLButtonElement>) => {
+   237	      event.stopPropagation()
+   238	      if (filePathLine === undefined) onOpenFile(filePath)
+   239	      else onOpenFile(filePath, { line: filePathLine })
+   240	    }
+   241	    : undefined, [filePath, filePathLine, onOpenFile, settledWithCue])
+   242	  const linkHref = settledWithCue ? undefined : href
+   243	  // Per-file links appear only on a successful result: TextShimmer accepts no
+   244	  // buttons, so running and failed rows keep the plain summary text.
+   245	  const openTarget = state === 'ok' && fileTargets?.some(target => target.filePath !== undefined) === true
+   246	    ? onOpenFile : undefined
+   247	  // Keep Enter/Space on the focused path or URL link from bubbling to the row's
+   248	  // keydown handler, which would preventDefault() the key and toggle expand
+   249	  // instead of activating the link — the keyboard analogue of the click
+   250	  // handlers' stopPropagation. Enter activates both links and Space activates
+   251	  // the path button; Space on a URL link does nothing.
+   252	  const summaryLinkKeyDown = useCallback((event: KeyboardEvent<HTMLElement>) => {
+   253	    if (event.key === 'Enter' || event.key === ' ') event.stopPropagation()
+   254	  }, [])
+   255	  // The code variant's program renders through CodeBlock (shiki), so only its
+   256	  // output joins the IN/OUT card; every other variant's input does too.
+   257	  const cardBody = variant === 'code' ? null : bodyText
+   258	  const collapsedContent = useMemo(() => summaryText !== '' && (
+   259	    /* An empty summary drops the separator with it (a row that is only
+   260	       its title shows no trailing dot). */
+   261	    <>
+   262	      <span className={css.sep} data-shimmer-decoration aria-hidden />
+   263	      {exitLabel === null && fileTargets !== undefined && openTarget !== undefined ? (
+   264	        <span className={css.fileLinks}>
+   265	          {fileTargets.map((target, index) => (
+   266	            <Fragment key={target.id}>
+   267	              {index > 0 && FILE_TARGET_SEPARATOR}
+   268	              {target.from !== undefined && `${target.from}${FILE_TARGET_MOVE}`}
+   269	              {target.filePath === undefined ? target.label : (
+   270	                <FileTargetLink
+   271	                  label={target.label}
+   272	                  path={target.filePath}
+   273	                  onOpenFile={openTarget}
+   274	                  contextMenuProps={fileTargetContextMenuProps?.(target.filePath)}
+   275	                  onLinkKeyDown={summaryLinkKeyDown}
+   276	                />
+   277	              )}
+   278	            </Fragment>
+   279	          ))}
+   280	        </span>
+   281	      ) : exitLabel === null && openFile !== undefined ? (
+   282	        <button
+   283	          type="button"
+   284	          className={css.fileLink}
+   285	          {...fileContextMenuProps}
+   286	          onClick={openFile}
+   287	          onKeyDown={(event) => {
+   288	            summaryLinkKeyDown(event)
+   289	            fileContextMenuProps?.onKeyDown?.(event)
+   290	          }}
+   291	        >
+   292	          <TextShimmer>{summaryText}</TextShimmer>
+   293	        </button>
+   294	      ) : exitLabel === null && linkHref !== undefined ? (
+   295	        <a
+   296	          className={css.fileLink}
+   297	          href={linkHref}
+   298	          {...urlContextMenuProps}
+   299	          target="_blank"
+   300	          rel="noopener noreferrer"
+   301	          onClick={stopLinkClick}
+   302	          onKeyDown={(event) => {
+   303	            summaryLinkKeyDown(event)
+   304	            urlContextMenuProps?.onKeyDown?.(event)
+   305	          }}
+   306	        >
+   307	          <TextShimmer>{summaryText}</TextShimmer>
+   308	        </a>
+   309	      ) : (
+   310	        <span
+   311	          className={clsx(
+   312	            css.summary,
+   313	            exitLabel === null && state === 'error' && css.errorSummary,
+   314	            exitLabel === null && state === 'stopped' && css.stoppedSummary,
+   315	          )}
+   316	        >
+   317	          <TextShimmer>{summaryText}</TextShimmer>
+   318	        </span>
+   319	      )}
+   320	      {exitLabel !== null && <ExitCodeBadge label={exitLabel} />}
+   321	      {suffix !== null && (
+   322	        <TextShimmer className={css.summarySuffix}>{suffix}</TextShimmer>
+   323	      )}
+   324	      {totals !== null && (
+   325	        <TextShimmer className={clsx(css.summarySuffix, css.diffStat)}>
+   326	          <span className={css.diffAdded}>{`+${totals.added}`}</span>{' '}<span className={css.diffRemoved}>{`-${totals.removed}`}</span>
+   327	        </TextShimmer>
+   328	      )}
+   329	    </>
+   330	  ), [summaryLinkKeyDown, fileContextMenuProps, urlContextMenuProps, linkHref, openFile, fileTargets, openTarget,
+   331	    fileTargetContextMenuProps, state, suffix, totals, summaryText, exitLabel])
+
+   459	  return (
+   460	    <div className={css.root} data-variant={variant} data-tool={toolName} data-state={state}>
+   461	      {status !== null && <span className={css.visuallyHidden}>{status}</span>}
+   462	      <DisclosureRow
+   463	        rowClassName={css.row}
+   464	        leadingClassName={css.leading}
+   465	        titleClassName={css.title}
+   466	        icon={icon}
+   467	        title={title}
+   468	        running={running}
+   469	        open={open}
+   470	        expandable={expandable}
+   471	        expandOnRowClick
+   472	        keepContentWhenOpen
+   473	        onToggle={toggleExpand}
+   474	        collapsedContent={collapsedContent}
+   475	      >
+   476	        {expandedContent}
+   477	      </DisclosureRow>
+   478	    </div>
+
+   165	/* Error row's collapsed summary: the failure's first line in the error color. */
+   166	.errorSummary {
+   167	  color: var(--dsw-alias-state-error-primary);
+   168	}
+   169	
+   170	/* Interrupted rows retain their business glyph and replace the summary with a visible warning. */
+   171	.stoppedSummary {
+   172	  color: var(--dsw-alias-state-warn-label);
+   173	}

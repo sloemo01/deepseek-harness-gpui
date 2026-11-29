@@ -1,0 +1,222 @@
+--- rust/crates/core/tools/src/units/u022a/js_mirror.rs:57-77 @ d6e23593aa48c69ef4e823a842eaddb61d2ad200 ---
+   57	impl ToolRegistryMirror {
+   58	    pub fn new(registry: ToolRegistry) -> Arc<Self> {
+   59	        let launch_directory = std::env::current_dir()
+   60	            .expect("launch directory must resolve for the working-directory service")
+   61	            .to_string_lossy()
+   62	            .into_owned();
+   63	        let service_directory = launch_directory.clone();
+   64	        let working_directory = WorkingDirectoryService::new(
+   65	            Arc::new(HostFsFacade),
+   66	            WorkingDirectoryConfig {
+   67	                default_directory: Some(service_directory),
+   68	            },
+   69	            move || launch_directory,
+   70	            None,
+   71	        )
+   72	        .expect("absolute launch directory constructs the working-directory service");
+   73	        Arc::new(Self {
+   74	            registry,
+   75	            registrations: Arc::new(AtomicUsize::new(0)),
+   76	            working_directory,
+   77	        })
+--- rust/crates/core/tools/src/units/u022a/js_mirror.rs:118-141 @ d6e23593aa48c69ef4e823a842eaddb61d2ad200 ---
+  118	        if service != "workingDirectory" {
+  119	            return Err(format!("unsupported native service projection {service}"));
+  120	        }
+  121	        match method {
+  122	            "ensure" => self
+  123	                .working_directory
+  124	                .ensure(self.agent.clone(), None)
+  125	                .await
+  126	                .map(Value::String)
+  127	                .map_err(|error| error.message),
+  128	            "set" => {
+  129	                let Some(path) = args.get("path").and_then(Value::as_str) else {
+  130	                    return Err("workingDirectory.set requires a string path".to_owned());
+  131	                };
+  132	                self.working_directory
+  133	                    .set(self.agent.clone(), path, None)
+  134	                    .await
+  135	                    .map(Value::String)
+  136	                    .map_err(|error| error.message)
+  137	            }
+  138	            _ => Err(format!(
+  139	                "unsupported workingDirectory method projection {method}"
+  140	            )),
+  141	        }
+--- rust/crates/cordis/src/js_bridge/node_worker.rs:3972-3994 @ d6e23593aa48c69ef4e823a842eaddb61d2ad200 ---
+ 3972	function makeWorkingDirectoryProjection(scope) {
+ 3973	  const defaultDirectory = scope?.cwd ?? process.cwd();
+ 3974	  return {
+ 3975	    __bridgeProjection: 'workingDirectory',
+ 3976	    defaultDirectory,
+ 3977	    get(session) {
+ 3978	      return session?.workingDirectory ?? session?.header?.cwd ?? defaultDirectory;
+ 3979	    },
+ 3980	    async ensure(agent, signal) {
+ 3981	      if (signal?.aborted) throw signal.reason ?? new Error('This operation was aborted');
+ 3982	      if (agent === undefined || agent === null) {
+ 3983	        throw new TypeError('workingDirectory.ensure requires an agent');
+ 3984	      }
+ 3985	      return await hostInvoke('workingDirectory', 'ensure', { agent });
+ 3986	    },
+ 3987	    async set(agent, path, signal) {
+ 3988	      if (signal?.aborted) throw signal.reason ?? new Error('This operation was aborted');
+ 3989	      if (agent === undefined || agent === null) {
+ 3990	        throw new TypeError('workingDirectory.set requires an agent');
+ 3991	      }
+ 3992	      return await hostInvoke('workingDirectory', 'set', { agent, path });
+ 3993	    },
+ 3994	  };
+--- rust/crates/cordis/src/js_bridge/node_worker.rs:5818-5845 @ d6e23593aa48c69ef4e823a842eaddb61d2ad200 ---
+ 5818	      let unpublished = false;
+ 5819	      const unpublish = () => {
+ 5820	        if (unpublished) return false;
+ 5821	        unpublished = true;
+ 5822	        if (capture) delete providedServices[key];
+ 5823	        removeRegistration();
+ 5824	        return unpublishScope();
+ 5825	      };
+ 5826	      firePendingInjects();
+ 5827	      workerEvents.emit(receiver, 'internal/service', key, value);
+ 5828	      return unpublish;
+ 5829	    },
+ 5830	    get(name) {
+ 5831	      const scoped = lookupScopedService(this, name);
+ 5832	      const value = scoped !== undefined || hasIsolationBoundary(this, name) ? scoped : lookup(name);
+ 5833	      const invocation = invocationContext.getStore();
+ 5834	      if (name === 'workingDirectory' && value !== undefined && invocation?.workingDirectory) {
+ 5835	        return invocation.workingDirectory;
+ 5836	      }
+ 5837	      return activation.commandScope === undefined ? value : tracePresetService(this, serviceForCaller(this, name, value));
+ 5838	    },
+ 5839	    set(name, value) {
+ 5840	      return writeServiceValue(this, name, value, activationId);
+ 5841	    },
+ 5842	    accessor(name, options) {
+ 5843	      return pluginCtx.reflect.accessor(name, options);
+ 5844	    },
+ 5845	    mixin(source, mixins) {
+--- rust/crates/cordis/src/js_bridge/node_worker.rs:6595-6602 @ d6e23593aa48c69ef4e823a842eaddb61d2ad200 ---
+ 6595	      controller.signal.throwIfAborted();
+ 6596	      execShim.agent = agent;
+ 6597	      const workingDirectory = invocationId && agent ? makeWorkingDirectoryProjection({ cwd: facts.cwd }) : undefined;
+ 6598	      const result = await invocationContext.run(
+ 6599	        { invocationId, exec: execShim, agentId: agent?.id, requestContext: facts.agent?.session?.requestContext ?? undefined,
+ 6600	          workingDirectory, sandboxPolicy: params.sandboxPolicy, deepseekAuth: params.deepseekAuth,
+ 6601	          captureFileIntents: facts.captureFileIntents },
+ 6602	        () => definition.execute(args, execShim),
+--- rust/crates/session/working-directory/src/units/u030c/service.rs:227-252 @ d6e23593aa48c69ef4e823a842eaddb61d2ad200 ---
+  227	    /// Register a `working-directory/access` waterfall listener; the returned
+  228	    /// disposer removes it, mirroring cordis effect disposal.
+  229	    pub fn on_access(self: &Arc<Self>, listener: AccessListener) -> impl FnOnce() + Send + 'static {
+  230	        let id = {
+  231	            let mut table = self
+  232	                .access_listeners
+  233	                .write()
+  234	                .expect("access listeners poisoned");
+  235	            table.0 += 1;
+  236	            let id = table.0;
+  237	            let mut listeners = (*table.1).clone();
+  238	            listeners.push((id, listener));
+  239	            table.1 = Arc::new(listeners);
+  240	            id
+  241	        };
+  242	        let service = Arc::clone(self);
+  243	        move || {
+  244	            let mut table = service
+  245	                .access_listeners
+  246	                .write()
+  247	                .expect("access listeners poisoned");
+  248	            let mut listeners = (*table.1).clone();
+  249	            listeners.retain(|(existing, _)| *existing != id);
+  250	            table.1 = Arc::new(listeners);
+  251	        }
+  252	    }
+--- rust/crates/session/working-directory/src/units/u030c/service.rs:296-318 @ d6e23593aa48c69ef4e823a842eaddb61d2ad200 ---
+  296	    pub async fn ensure(
+  297	        self: &Arc<Self>,
+  298	        agent: Arc<dyn AgentFacade>,
+  299	        signal: Option<CancellationToken>,
+  300	    ) -> Result<String, HarnessError> {
+  301	        let service = Arc::clone(self);
+  302	        self.serialize(agent.clone(), signal, move |control| {
+  303	            let service = service.clone();
+  304	            let agent = agent.clone();
+  305	            Box::pin(async move {
+  306	                let terminal_service = service.clone();
+  307	                service
+  308	                    .access_waterfall(agent.clone(), None, control.clone(), move || {
+  309	                        let service = terminal_service.clone();
+  310	                        let agent = agent.clone();
+  311	                        let control = control.clone();
+  312	                        Box::pin(async move { service.ensure_validated(agent, control).await })
+  313	                    })
+  314	                    .await
+  315	            })
+  316	        })
+  317	        .await
+  318	    }
+--- rust/crates/session/working-directory/src/units/u030c/service.rs:331-363 @ d6e23593aa48c69ef4e823a842eaddb61d2ad200 ---
+  331	    pub async fn set(
+  332	        self: &Arc<Self>,
+  333	        agent: Arc<dyn AgentFacade>,
+  334	        path: impl Into<String>,
+  335	        signal: Option<CancellationToken>,
+  336	    ) -> Result<String, HarnessError> {
+  337	        let path = path.into();
+  338	        let service = Arc::clone(self);
+  339	        self.serialize(agent.clone(), signal, move |control| {
+  340	            let service = service.clone();
+  341	            let agent = agent.clone();
+  342	            Box::pin(async move {
+  343	                let terminal_service = service.clone();
+  344	                service
+  345	                    .access_waterfall(
+  346	                        agent.clone(),
+  347	                        Some(path.clone()),
+  348	                        control.clone(),
+  349	                        move || {
+  350	                            let service = terminal_service.clone();
+  351	                            let agent = agent.clone();
+  352	                            let control = control.clone();
+  353	                            let path = path.clone();
+  354	                            Box::pin(
+  355	                                async move { service.set_validated(agent, path, control).await },
+  356	                            )
+  357	                        },
+  358	                    )
+  359	                    .await
+  360	            })
+  361	        })
+  362	        .await
+  363	    }
+--- rust/crates/session/working-directory/src/units/u030c/service.rs:486-512 @ d6e23593aa48c69ef4e823a842eaddb61d2ad200 ---
+  486	    /// Run the `working-directory/access` waterfall: listeners in registration
+  487	    /// order delegate through `next`; the innermost step validates and commits.
+  488	    async fn access_waterfall(
+  489	        &self,
+  490	        agent: Arc<dyn AgentFacade>,
+  491	        path: Option<String>,
+  492	        control: CancellationToken,
+  493	        terminal: impl FnOnce() -> BoxFuture<'static, Result<String, HarnessError>> + Send + 'static,
+  494	    ) -> Result<String, HarnessError> {
+  495	        let listeners = self
+  496	            .access_listeners
+  497	            .read()
+  498	            .expect("access listeners poisoned")
+  499	            .1
+  500	            .clone();
+  501	        let chain = AccessChain {
+  502	            listeners,
+  503	            index: 0,
+  504	            request: AccessRequest {
+  505	                agent,
+  506	                path,
+  507	                signal: control,
+  508	            },
+  509	            terminal: Some(Box::new(terminal)),
+  510	        };
+  511	        chain.next().await
+  512	    }

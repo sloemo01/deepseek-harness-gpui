@@ -1,0 +1,36 @@
+# exact candidate negative/positive grep evidence
+commit=d6e23593aa48c69ef4e823a842eaddb61d2ad200
+
+## picker/path-reference negative grep in rust/apps/dsh-gpui/src/main.rs
+(no matches)
+
+## upload cancellation/queue terms in main upload implementation
+(no matches)
+
+## access endpoints in GPUI main
+(no matches)
+
+## positive lane anchors
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/apps/dsh-gpui/src/main.rs:5035:                        uploads_held_text: cx.t(ns::CONVERSATION, "file.stillUploading"),
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/apps/dsh-gpui/src/main.rs:12301:    fn pick_command_candidate(
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/apps/dsh-gpui/src/main.rs:12824:    fn command_menu_overlay(
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/apps/dsh-gpui/src/main.rs:13126:    fn intake_composer_paths(&mut self, paths: &[std::path::PathBuf], cx: &mut Context<Self>) {
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/apps/dsh-gpui/src/main.rs:13172:                    directory: path.is_dir(),
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/apps/dsh-gpui/src/main.rs:13212:            if path.is_dir() {
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/apps/dsh-gpui/src/main.rs:13252:    fn start_composer_attachment_upload(
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/apps/dsh-gpui/src/main.rs:13294:    fn remove_composer_attachment(&mut self, id: &str, cx: &mut Context<Self>) {
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/apps/dsh-gpui/src/main.rs:13301:    fn retry_composer_attachment(&mut self, id: &str, cx: &mut Context<Self>) {
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/apps/dsh-gpui/src/main.rs:19166:            prompt_denied: false,
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/apps/dsh-gpui/src/main.rs:19167:            cancel_denied: false,
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/apps/dsh-gpui/src/main.rs:19168:            upload_denied: !session_present || (subagent.is_some() && !continuable_subagent),
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/apps/dsh-gpui/src/main.rs:19171:            uploads_held_text: cx.t(ns::CONVERSATION, "file.stillUploading"),
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/apps/dsh-gpui/src/main.rs:19986:                                .on_drop::<gpui::ExternalPaths>(move |paths, _, cx| {
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/apps/dsh-gpui/src/main.rs:20545:                                .on_drop::<gpui::ExternalPaths>(move |paths, _, cx| {
+
+## preview focus/key anchors
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-attachment/src/units/u146a/view.rs:145:    preview_focus: FocusHandle,
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-attachment/src/units/u146a/view.rs:166:            preview_focus: cx.focus_handle(),
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-attachment/src/units/u146a/view.rs:321:            window.focus(&self.preview_focus);
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-attachment/src/units/u146a/view.rs:1399:                .track_focus(&self.preview_focus)
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-attachment/src/units/u146a/view.rs:1404:                    if key.keystroke.key == "escape" {
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-attachment/src/units/u146a/view.rs:1439:                            .id("close-attachment-preview")

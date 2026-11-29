@@ -1,0 +1,551 @@
+Oracle commit 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+--- packages/api/gateway/src/client/remote-stream.ts:1-95 at 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+    1	/** Reconnecting lifecycle for one single-consumer Remote stream. */
+    2	
+    3	import { RemoteError, remoteErrorOf } from '@deepseek-ai/dsh-typert-protocol'
+    4	import type { ConnectionHandle } from '@deepseek-ai/dsh-client-connection/client'
+    5	import { isRemoteStreamCarrierFailure, type RemoteStreamCarrierFailure } from './stream-client.ts'
+    6	
+    7	/** One item annotated with the physical Remote-stream generation that delivered it. */
+    8	export interface RemoteStreamItem<Item> {
+    9	  /** Monotone physical generation number within this logical stream. */
+   10	  readonly generation: number
+   11	  /** Decoded item yielded by the generated Remote method. */
+   12	  readonly value: Item
+   13	  /** Cancellation lifetime of the generation that delivered this item. */
+   14	  readonly signal: AbortSignal
+   15	  /** Mark this generation's opening baseline or cursor as accepted. */
+   16	  accept(): void
+   17	}
+   18	
+   19	/** Domain-owned operations used by {@link RemoteStream}. */
+   20	export interface RemoteStreamOptions<Item> {
+   21	  /** Diagnostic owner name used for cancellation failures. */
+   22	  readonly name: string
+   23	  /** Open one physical generation of the logical stream. */
+   24	  readonly open: (signal: AbortSignal) => AsyncIterable<Item>
+   25	  /**
+   26	   * Classify a normal generation end after or before its opening item was accepted; a returned error whose `code` is
+   27	   * `gateway/carrier-lost` reconnects, and any other error is terminal.
+   28	   */
+   29	  readonly ended: (accepted: boolean) => Error
+   30	  /** Observe a retryable carrier loss before the supervisor waits or reopens. */
+   31	  readonly carrierFailed?: (error: RemoteStreamCarrierFailure) => void
+   32	}
+   33	
+   34	/**
+   35	 * Reopens one logical Remote stream across carrier generations.
+   36	 *
+   37	 * Connection owns physical retry timing; Gateway performs each requested
+   38	 * replacement. The domain consumer owns its opening item and every later
+   39	 * item, and calls {@link RemoteStreamItem.accept} only after validating the
+   40	 * opening baseline or cursor.
+   41	 */
+   42	export class RemoteStream<Item> implements AsyncIterable<RemoteStreamItem<Item>> {
+   43	  private readonly lifetime = new AbortController()
+   44	  private generationAbort: AbortController | undefined
+   45	  private iterator: AsyncGenerator<RemoteStreamItem<Item>> | undefined
+   46	  private closing: Promise<void> | undefined
+   47	  private revision = 0
+   48	  private taken = false
+   49	
+   50	  /**
+   51	   * @param connection - observable Host generation source used to pace retries.
+   52	   * @param options - domain stream opener, end classification, and diagnostics.
+   53	   */
+   54	  constructor(
+   55	    private readonly connection: Pick<ConnectionHandle, 'generation'>,
+   56	    private readonly options: RemoteStreamOptions<Item>,
+   57	  ) {}
+   58	
+   59	  /** Cancellation lifetime shared by the stream and sibling page requests. */
+   60	  get signal(): AbortSignal {
+   61	    return this.lifetime.signal
+   62	  }
+   63	
+   64	  /** Interrupt the current generation and immediately request a replacement. */
+   65	  restart(): void {
+   66	    if (this.lifetime.signal.aborted) return
+   67	    this.revision++
+   68	    this.generationAbort?.abort(new Error(`${this.options.name} generation restarted`))
+   69	  }
+   70	
+   71	  /**
+   72	   * Permanently stop this stream and wait for its iterator to close.
+   73	   * @returns when the active generation and consumer iterator are quiescent.
+   74	   */
+   75	  dispose(): Promise<void> {
+   76	    if (this.closing !== undefined) return this.closing
+   77	    if (!this.lifetime.signal.aborted) {
+   78	      const reason = new Error(`${this.options.name} disposed`)
+   79	      this.lifetime.abort(reason)
+   80	      this.generationAbort?.abort(reason)
+   81	    }
+   82	    const iterator = this.iterator
+   83	    if (iterator === undefined) return Promise.resolve()
+   84	    const closing = closeRemoteStreamIterator(iterator)
+   85	    this.closing = closing
+   86	    return closing
+   87	  }
+   88	
+   89	  /** @inheritdoc */
+   90	  [Symbol.asyncIterator](): AsyncIterator<RemoteStreamItem<Item>> {
+   91	    if (this.taken) throw new Error(`${this.options.name} already has a consumer`)
+   92	    this.taken = true
+   93	    const iterator = this.read()
+   94	    this.iterator = iterator
+   95	    return iterator
+--- packages/api/gateway/src/client/journal-stream.ts:205-235 at 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+  205	    if (first !== undefined) this.firstCursor = this.options.first(first)
+  206	    this.options.publish({
+  207	      type: 'prepend',
+  208	      page,
+  209	      entries: accepted,
+  210	      hasMore: this.options.hasMore(page),
+  211	    })
+  212	  }
+  213	
+  214	  /**
+  215	   * Record that the domain no longer publishes entries before `cursor`, so a later page may return them again.
+  216	   * @param cursor - first cursor of an entry the open, published window still holds.
+  217	   */
+  218	  protected releaseBefore(cursor: Cursor): void {
+  219	    this.firstCursor = cursor
+  220	  }
+  221	
+  222	  /** Replace the active physical generation while retaining the published window. */
+  223	  restart(): void {
+  224	    this.stream.restart()
+  225	  }
+  226	
+  227	  /**
+  228	   * Permanently stop follow, page requests, and the background consumer.
+  229	   * @returns when no stream work or publication callback can still run.
+  230	   */
+  231	  dispose(): Promise<void> {
+  232	    if (this.closing !== undefined) return this.closing
+  233	    this.disposed = true
+  234	    const done = this.done
+  235	    const closing = (async () => {
+--- packages/api/session-controller/src/client/sessions/session.ts:735-775 at 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+  735	    // Unsettled echoes retire as failed so their owners can restore or
+  736	    // release browser resources; admitted echoes keep their observed outcome.
+  737	    for (const [requestId, settlement] of [...this.submissionSettlements]) {
+  738	      if (settlement.admitted !== undefined) this.scheduleObservedRetirement(requestId, settlement.admitted)
+  739	      else this.retireFailedSubmission(requestId)
+  740	    }
+  741	    this.openGeneration++
+  742	    this.clearOlderHistory()
+  743	    const events = this.events
+  744	    this.events = undefined
+  745	    await events?.dispose()
+  746	  }
+  747	
+  748	  // ---- Private ----
+  749	
+  750	  /** @param generation - openGeneration at launch; stale passes cannot publish after replacement. */
+  751	  private async doOpen(generation: number): Promise<void> {
+  752	    this.openState = 'loading'
+  753	    this.openError = null
+  754	    this.notifier.markDirty()
+  755	    const events = new SessionEventStream(this.remote, this.sessionAddress(), {
+  756	      publish: (change) => {
+  757	        if (generation !== this.openGeneration || this.events !== events) return
+  758	        this.acceptEventChange(change)
+  759	      },
+  760	      failed: (error) => {
+  761	        this.failEventStream(events, generation, error)
+  762	      },
+  763	    })
+  764	    this.events = events
+  765	    try {
+  766	      await events.open(HISTORY_PAGE_OPTIONS)
+  767	      if (generation !== this.openGeneration || this.events !== events) return
+  768	      this.openState = 'open'
+  769	    } catch (error) {
+  770	      if (generation !== this.openGeneration || this.events !== events) return
+  771	      if (!isRemoteFailure(error)) throw error
+  772	      this.events = undefined
+  773	      this.openState = 'error'
+  774	      this.openError = error
+  775	    } finally {
+--- packages/api/session-controller/src/client/sessions/manager.ts:720-760 at 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+  720	  }
+  721	
+  722	  /**
+  723	   * Surface one live Agent failure on an already-materialized Session.
+  724	   * @param sessionId - Session whose Agent failed.
+  725	   * @param message - caller-visible failure description.
+  726	   */
+  727	  handleSessionError(sessionId: SessionId, message: string): void {
+  728	    this.sessions.get(sessionId)?.handleAgentError(message)
+  729	  }
+  730	
+  731	  /**
+  732	   * Repair one re-established Host-event generation with queryable baselines.
+  733	   * Discard old projection cuts before new queries, including cold Sessions
+  734	   * absent from the process-local control baseline.
+  735	   * Opened Session follow streams resume independently through API Gateway.
+  736	   */
+  737	  handleConnected(): void {
+  738	    for (const store of this.projectionStores.values()) store.clear()
+  739	    this.listMutations = null
+  740	    this.listInflight = null
+  741	    void this.refreshList()
+  742	    const parents = new Set(this.projectionLoads.keys())
+  743	    for (const id of this.sessions.keys()) {
+  744	      const address = this.addresses.get(id)
+  745	      if (address !== undefined) parents.add(address.parentSessionId)
+  746	    }
+  747	    for (const { controller } of this.projectionInflight.values()) controller.abort()
+  748	    this.projectionInflight.clear()
+  749	    this.projectionLoads.clear()
+  750	    for (const parentSessionId of parents) void this.refreshProjections(parentSessionId)
+  751	  }
+  752	
+  753	  private buildListSnapshot(): SessionListSnapshot {
+  754	    const merged: TitledSessionSummary[] = this.summaries.map((summary) => {
+  755	      // List rows read the generic 'title' projection key (host-computed unit
+  756	      // value; there is no dedicated title frame).
+  757	      const projectionStore = this.projectionStores.get(summary.sessionId)
+  758	      const title = projectionStore?.get('title')
+  759	      const projectionValues = projectionStore?.values()
+  760	      const metadata = projectionValues?.sessionListMetadata
+--- packages/api/session-controller/src/commands.ts:185-230 at 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+  185	        return { selected: { ...selected } }
+  186	      } catch (error) {
+  187	        if (remoteErrorOf(error) !== undefined) throw error
+  188	        throw new RemoteError(
+  189	          'session/model-unavailable',
+  190	          error instanceof Error ? error.message : String(error),
+  191	          { provider: request.provider, model: request.model },
+  192	        )
+  193	      }
+  194	    })
+  195	  }
+  196	
+  197	  /**
+  198	   * Normalize and append a user-owned Session title.
+  199	   * @param request - Session identity and proposed title.
+  200	   * @returns the accepted title and durable event sequence.
+  201	   */
+  202	  async rename(request: SessionRenameRequest): Promise<SessionRenameValue> {
+  203	    const agent = await this.resolveAgent(request.sessionId)
+  204	    const titles = this.ctx.get('sessionTitle')
+  205	    if (titles === undefined) {
+  206	      throw new RemoteError('gateway/internal', 'renaming is unavailable: this deployment mounts no session-title service', {})
+  207	    }
+  208	    try {
+  209	      const accepted = titles.rename(agent.session, request.title)
+  210	      return { title: accepted.title, seq: accepted.eventSeq }
+  211	    } catch (error) {
+  212	      if (error instanceof SessionTitleInvalidError) {
+  213	        throw new RemoteError('session/title-invalid', error.message, { sessionId: request.sessionId })
+  214	      }
+  215	      throw new RemoteError(
+  216	        'gateway/internal',
+  217	        `failed to rename session "${request.sessionId}": ${String(error)}`,
+  218	        {},
+  219	      )
+  220	    }
+  221	  }
+  222	
+  223	  /**
+  224	   * Create a new ordinary Session from an exact event prefix. An explicit
+  225	   * `atSeq` is the inclusive cut; an omitted value selects the latest
+  226	   * completed-turn prefix. An open cut receives synthetic fork closers.
+  227	   * @param request - source Session and optional exact event boundary.
+  228	   * @returns the new Session identity.
+  229	   */
+  230	  async fork(request: SessionForkRequest): Promise<SessionForkValue> {
+--- packages/session/session-title/src/index.ts:380-440 at 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+  380	          first: state.first ?? message,
+  381	          count: state.count + 1,
+  382	          lastSeq: message.seq,
+  383	        }
+  384	      },
+  385	    })
+  386	  }
+  387	
+  388	  /**
+  389	   * Read the latest folded title from one live or replayed session.
+  390	   * @param session - session whose log is the title source of truth.
+  391	   * @returns latest title snapshot, or `undefined` before eligible input.
+  392	   */
+  393	  get(session: Session): SessionTitleSnapshot | undefined {
+  394	    // oxlint-disable-next-line typescript/no-deprecated -- Existing Session history read; migration deferred.
+  395	    return foldSessionTitle(session.snapshotEvents())
+  396	  }
+  397	
+  398	  /**
+  399	   * Accept an explicit user title. Appends a `session/title` event with the
+  400	   * `user` source, which pins the title: in-flight automatic generation is
+  401	   * superseded and later user messages schedule none (an explicit
+  402	   * {@link SessionTitleService.refresh} remains the deliberate unpin).
+  403	   * @param session - exact live session to rename.
+  404	   * @param title - raw user input; normalized before acceptance.
+  405	   * @returns the accepted title snapshot.
+  406	   * @throws {SessionTitleInvalidError} when the title normalizes to empty.
+  407	   * @throws {Error} when the session is not live or the service is disposed.
+  408	   */
+  409	  rename(session: Session, title: string): SessionTitleSnapshot {
+  410	    this.assertServiceActive()
+  411	    if (this.ctx.sessions.get(session.id) !== session) {
+  412	      throw new Error(`session "${session.id}" is not live in this store`)
+  413	    }
+  414	    const normalized = normalizeSessionTitle(title, this.config.maxTitleBytes)
+  415	    if (normalized.length === 0) {
+  416	      throw new SessionTitleInvalidError('session title must contain visible characters')
+  417	    }
+  418	    const state = this.stateFor(session)
+  419	    this.supersede(state, 'user rename superseded automatic title generation')
+  420	    session.append('session/title', {
+  421	      title: normalized,
+  422	      messageSeqs: [],
+  423	      source: { kind: 'user' },
+  424	    })
+  425	    const snapshot = this.get(session)
+  426	    /* v8 ignore next -- unreachable: the append above just committed a session/title event. */
+  427	    if (snapshot === undefined) throw new Error('renamed title failed to fold')
+  428	    return snapshot
+  429	  }
+  430	
+  431	  /**
+  432	   * Explicitly retry the registered provider, or materialize the built-in
+  433	   * fallback when no provider is registered.
+  434	   * @param session - exact live session to refresh.
+  435	   * @param signal - optional caller cancellation.
+  436	   * @returns latest accepted title, or `undefined` when no eligible text exists.
+  437	   */
+  438	  async refresh(session: Session, signal?: AbortSignal): Promise<SessionTitleSnapshot | undefined> {
+  439	    signal?.throwIfAborted()
+  440	    this.assertServiceActive()
+--- packages/session/session-title/src/normalize.ts:1-75 at 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+    1	/** Title text normalization and UTF-8-safe truncation. */
+    2	
+    3	/** Operating-system-command escape sequences, including unterminated tails. */
+    4	const OSC_SEQUENCE = /(?:\u001B\]|\u009D)(?:(?!\u0007|\u001B\\)[\s\S])*(?:\u0007|\u001B\\|$)/gu
+    5	/** Control-sequence-introducer escapes such as SGR color codes. */
+    6	const CSI_SEQUENCE = /(?:\u001B\[|\u009B)[0-?]*[ -/]*[@-~]/gu
+    7	/** Remaining two-byte ESC control sequences. */
+    8	const ESC_SEQUENCE = /\u001B[@-_]/gu
+    9	/** Non-whitespace C0/C1 control characters. */
+   10	const CONTROL_CHARACTER = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F]/gu
+   11	/** Directional and invisible controls that can make a displayed title deceptive. */
+   12	const DIRECTIONAL_CONTROL = /[\u200B\u200E\u200F\u202A-\u202E\u2060-\u2064\u2066-\u206F\uFEFF]/gu
+   13	
+   14	/** Reject an invalid public text limit. */
+   15	function assertPositiveInteger(name: string, value: number): void {
+   16	  if (!Number.isInteger(value) || value <= 0) {
+   17	    throw new Error(`${name} must be a positive integer`)
+   18	  }
+   19	}
+   20	
+   21	/** Remove controls and produce one trimmed, whitespace-normalized line. */
+   22	function cleanTitleText(input: string): string {
+   23	  return input
+   24	    .replace(OSC_SEQUENCE, '')
+   25	    .replace(CSI_SEQUENCE, '')
+   26	    .replace(ESC_SEQUENCE, '')
+   27	    .replace(CONTROL_CHARACTER, '')
+   28	    .replace(DIRECTIONAL_CONTROL, '')
+   29	    .replace(/\s+/gu, ' ')
+   30	    .trim()
+   31	}
+   32	
+   33	/**
+   34	 * Truncate a string to a UTF-8 byte budget without splitting a Unicode code point.
+   35	 * @param input - normalized title text.
+   36	 * @param maxBytes - positive UTF-8 byte budget.
+   37	 * @returns the longest leading code-point prefix within the budget.
+   38	 */
+   39	export function truncateTitleUtf8(input: string, maxBytes: number): string {
+   40	  assertPositiveInteger('maxBytes', maxBytes)
+   41	  if (Buffer.byteLength(input, 'utf8') <= maxBytes) return input
+   42	  let used = 0
+   43	  let output = ''
+   44	  for (const character of input) {
+   45	    const bytes = Buffer.byteLength(character, 'utf8')
+   46	    if (used + bytes > maxBytes) break
+   47	    output += character
+   48	    used += bytes
+   49	  }
+   50	  return output
+   51	}
+   52	
+   53	/**
+   54	 * Normalize one accepted session title and enforce its UTF-8 byte budget.
+   55	 * @param input - untrusted title text.
+   56	 * @param maxBytes - positive maximum encoded size.
+   57	 * @returns a terminal-safe one-line title, possibly empty after sanitization.
+   58	 */
+   59	export function normalizeSessionTitle(input: string, maxBytes: number): string {
+   60	  return truncateTitleUtf8(cleanTitleText(input), maxBytes).trimEnd()
+   61	}
+   62	
+   63	/**
+   64	 * Derive the deterministic first-prompt fallback.
+   65	 * @param input - text from the first eligible human message.
+   66	 * @param maxWords - positive whitespace-delimited word cap.
+   67	 * @param maxBytes - positive UTF-8 byte cap.
+   68	 * @returns the normalized leading words within both limits.
+   69	 */
+   70	export function fallbackSessionTitle(input: string, maxWords: number, maxBytes: number): string {
+   71	  assertPositiveInteger('maxWords', maxWords)
+   72	  const words = cleanTitleText(input).split(' ').filter(Boolean).slice(0, maxWords)
+   73	  return truncateTitleUtf8(words.join(' '), maxBytes).trimEnd()
+   74	}
+--- packages/api/session-controller/src/web/controller.ts:35-90 at 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+   35	    using queue = new ListenerBuffer<SessionFollowFrame>(this.ctx, signal)
+   36	    using listener = new EventListener(this.ctx, sessionId, signal, queue)
+   37	    const streams = this.historyController.streamsListener
+   38	    using assistantListener = request.assistantStream === true
+   39	      ? streams.bind(sessionId, signal, queue)
+   40	      : undefined
+   41	    using observation = await this.historyController.usingObservation({ sessionId, projection: true }, signal)
+   42	      .catch((error: unknown) => {
+   43	        if (remoteErrorOf(error)?.code === 'session/not-found') rejectNotFound(request.address)
+   44	        throw error
+   45	      })
+   46	    validateObservationAddress(request.address, observation)
+   47	    let opening: SessionFollowFrame = {
+   48	      type: 'snapshot',
+   49	      header: { ...observation.header },
+   50	      projections: projections(observation),
+   51	      ...history(observation, spec),
+   52	    }
+   53	    listener.setCursor(opening.cursor)
+   54	    if (assistantListener !== undefined) {
+   55	      const { baseline: assistantStream, ordinal } = assistantListener.snapshot()
+   56	      opening = { ...opening, assistantStream }
+   57	      assistantListener.setOrdinalCut(ordinal)
+   58	    }
+   59	    // Increments come from the queue, so the opening ends this lease in every branch;
+   60	    // activation continues on its own retained lease. Promotion starts before the opening is
+   61	    // delivered, so a consumer that stops after the snapshot still gets the activation it asked for.
+   62	    if (request.activate === true && !signal.aborted
+   63	      && observation.header.origin !== 'subagent' && observation.source === 'prepared') {
+   64	      const promotion = observation.retain()
+   65	      observation[Symbol.dispose]()
+   66	      try {
+   67	        this.promote(promotion)
+   68	      } catch (error: unknown) {
+   69	        promotion[Symbol.dispose]()
+   70	        throw error
+   71	      }
+   72	    } else {
+   73	      observation[Symbol.dispose]()
+   74	    }
+   75	    yield opening
+   76	    yield* queue.items()
+   77	  }
+   78	}
+--- packages/api/session-controller/src/client/contract/events.ts:97-204 at 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+   97	/** Exact delta that produced the latest event-window revision. */
+   98	export type SessionEventChange =
+   99	  | { readonly kind: 'replace'; readonly entries: readonly SessionEventLikeEntry[] }
+  100	  | { readonly kind: 'prepend'; readonly entries: readonly SessionEventLikeEntry[] }
+  101	  | { readonly kind: 'append'; readonly entries: readonly SessionEventLikeEntry[] }
+  102	  | {
+  103	    readonly kind: 'settle-assistant'
+  104	    readonly attemptId: LlmAttemptId
+  105	    readonly entry?: SessionAssistantSettlementEntry
+  106	  }
+  107	
+  108	/** Current contiguous event window and its latest synchronous delta. */
+  109	export interface SessionEventWindow {
+  110	  readonly entries: readonly SessionEventLikeEntry[]
+  111	  readonly hasMore: boolean
+  112	  readonly revision: number
+  113	  readonly change: SessionEventChange
+  114	}
+  115	
+  116	/** Conversation-facing event source exposed by one Session binding. */
+  117	export type SessionEventSource = ObservableSnapshot<SessionEventWindow>
+  118	
+  119	/** Session-owned event feed; every accepted window mutation publishes synchronously. */
+  120	export class MutableSessionEventSource implements SessionEventSource {
+  121	  private readonly listeners = new Set<() => void>()
+  122	  private window: EventWindowNode = leaf([])
+  123	  private snapshot: SessionEventWindow = windowSnapshot(
+  124	    this.window,
+  125	    false,
+  126	    0,
+  127	    { kind: 'replace', entries: [] },
+  128	  )
+  129	
+  130	  /** @returns the cached event-window snapshot. */
+  131	  getSnapshot(): SessionEventWindow { return this.snapshot }
+  132	
+  133	  /**
+  134	   * Subscribe to synchronous window publication.
+  135	   * @param listener - invalidation callback.
+  136	   * @returns unsubscribe function.
+  137	   */
+  138	  subscribe(listener: () => void): () => void {
+  139	    this.listeners.add(listener)
+  140	    return () => { this.listeners.delete(listener) }
+  141	  }
+  142	
+  143	  /**
+  144	   * Replace the complete contiguous window.
+  145	   * @param entries - complete window.
+  146	   * @param hasMore - whether older history remains.
+  147	   */
+  148	  replace(entries: readonly SessionEventLikeEntry[], hasMore: boolean): void {
+  149	    this.window = leaf(entries)
+  150	    this.publish(hasMore, { kind: 'replace', entries })
+  151	  }
+  152	
+  153	  /**
+  154	   * Prepend one older contiguous page.
+  155	   * @param entries - newly loaded older entries.
+  156	   * @param hasMore - whether still older history remains.
+  157	   */
+  158	  prepend(entries: readonly SessionEventLikeEntry[], hasMore: boolean): void {
+  159	    this.window = concat(leaf(entries), this.window)
+  160	    this.publish(hasMore, { kind: 'prepend', entries })
+  161	  }
+  162	
+  163	  /**
+  164	   * Append one contiguous live entry.
+  165	   * @param entry - live tail entry.
+  166	   */
+  167	  append(entry: SessionEventLikeEntry): void {
+  168	    const entries = [entry]
+  169	    this.window = concat(this.window, leaf(entries))
+  170	    this.publish(this.snapshot.hasMore, {
+  171	      kind: 'append',
+  172	      entries,
+  173	    })
+  174	  }
+  175	
+  176	  /**
+  177	   * Replace one attempt's transient rows with its committed durable settlement.
+  178	   * @param attemptId - process-local attempt whose live rows are now redundant.
+  179	   * @param entry - durable settlement committed for that attempt.
+  180	   */
+  181	  settleAssistant(attemptId: LlmAttemptId, entry?: SessionAssistantSettlementEntry): void {
+  182	    const entries = materialize(this.window).filter(candidate => (
+  183	      candidate.type !== 'transient' || candidate.event.data.attemptId !== attemptId
+  184	    ))
+  185	    if (entry !== undefined) {
+  186	      const index = entries.findIndex(candidate => candidate.event.seq > entry.event.seq)
+  187	      if (index < 0) entries.push(entry)
+  188	      else entries.splice(index, 0, entry)
+  189	    }
+  190	    this.window = leaf(entries)
+  191	    this.publish(this.snapshot.hasMore, {
+  192	      kind: 'settle-assistant',
+  193	      attemptId,
+  194	      ...(entry === undefined ? {} : { entry }),
+  195	    })
+  196	  }
+  197	
+  198	  private publish(
+  199	    hasMore: boolean,
+  200	    change: SessionEventChange,
+  201	  ): void {
+  202	    this.snapshot = windowSnapshot(this.window, hasMore, this.snapshot.revision + 1, change)
+  203	    notifySubscribers(this.listeners, '[session-controller] event feed')
+  204	  }

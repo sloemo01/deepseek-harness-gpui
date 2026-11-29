@@ -1,0 +1,345 @@
+## rust/migration/validation/README.md lines 30-55
+    30	## Whole-app memory RSS gate
+    31	
+    32	`memory-rss-harness` launches the real `dsh-gpui` shell and `dsh` Host in an
+    33	isolated desktop profile, waits for Host readiness, samples the complete
+    34	process tree with `ps`, enforces the 150 MiB base/light-use whole-app RSS
+    35	budget and a bounded quiescent-growth budget, then verifies process-tree
+    36	cleanup. Release binaries are required by default because the product budget
+    37	is a release-build contract.
+    38	
+    39	Build the product binaries, then run:
+    40	
+    41	```sh
+    42	cargo build --manifest-path rust/Cargo.toml --release -p dsh-gpui -p dsh
+    43	cargo run --manifest-path rust/migration/validation/memory-rss-harness/Cargo.toml -- --json
+    44	```
+    45	
+    46	Useful development overrides:
+    47	
+    48	```sh
+    49	# Diagnose with a debug build without treating the result as release evidence.
+    50	CARGO_TARGET_DIR=/path/to/target cargo run --manifest-path rust/migration/validation/memory-rss-harness/Cargo.toml -- --allow-debug --measure-only
+    51	
+    52	# Explicit binaries and evidence directory.
+    53	cargo run --manifest-path rust/migration/validation/memory-rss-harness/Cargo.toml -- \
+    54	  --shell /path/to/dsh-gpui --host /path/to/dsh --instance /tmp/dsh-memory-evidence
+    55	```
+
+## rust/migration/validation/memory-rss-harness/src/lib.rs lines 1-25
+     1	//! Whole-app RSS measurement gate for the native GPUI desktop product.
+     2	//!
+     3	//! The harness launches the real `dsh-gpui` shell with its real `dsh` Host in
+     4	//! an isolated profile, samples the externally visible process-tree RSS with
+     5	//! `ps`, waits for backend readiness, measures quiescent growth, and checks
+     6	//! that the owned tree exits. It intentionally uses process boundaries rather
+     7	//! than in-process heap estimates: the 150 MiB product budget is whole-app RSS.
+     8	
+     9	use std::collections::{BTreeSet, HashMap};
+    10	use std::fs;
+    11	use std::io;
+    12	use std::path::{Path, PathBuf};
+    13	use std::process::{Child, Command, Stdio};
+    14	use std::thread::sleep;
+    15	use std::time::{Duration, Instant};
+    16	
+    17	pub const DEFAULT_TOTAL_RSS_BUDGET_MIB: f64 = 150.0;
+    18	pub const DEFAULT_QUIESCENT_GROWTH_BUDGET_MIB: f64 = 16.0;
+    19	
+    20	#[derive(Clone, Debug)]
+    21	pub struct GateConfig {
+    22	    pub shell_binary: PathBuf,
+    23	    pub host_binary: PathBuf,
+    24	    pub instance_dir: PathBuf,
+    25	    pub startup_timeout: Duration,
+
+## rust/apps/cli/src/profile_resolution.rs lines 1-90
+     1	use std::{
+     2	    collections::{BTreeMap, BTreeSet, HashMap},
+     3	    path::{Path, PathBuf},
+     4	    process::Command,
+     5	    sync::Arc,
+     6	    time::Duration,
+     7	};
+     8	
+     9	use dsh_boot_app_boot::units::u093a::{
+    10	    self as app_boot, Composition, LegacyModule, LegacyResolver, Registry,
+    11	};
+    12	use dsh_cordis::js_bridge::{NodeJsBridge, NodeJsBridgeConfig};
+    13	use dsh_prelude::{
+    14	    anyhow::{Context as _, Result, anyhow, ensure},
+    15	    serde_json,
+    16	};
+    17	
+    18	pub struct ProfileResolution {
+    19	    pub profile: app_boot::profile::Profile,
+    20	    pub resolution: app_boot::RuntimeResolution,
+    21	    pub bridge: Arc<NodeJsBridge>,
+    22	}
+    23	
+    24	pub fn prepare_profile_resolution(
+    25	    composition: &Composition,
+    26	    install_directory: &Path,
+    27	    home: &Path,
+    28	    registry: &mut Registry,
+    29	) -> Result<ProfileResolution> {
+    30	    let mut legacy_entry_names = BTreeSet::new();
+    31	    collect_admitted_legacy_names(&composition.tree.entries, &mut legacy_entry_names);
+    32	    let legacy_entries = legacy_entry_names.into_iter().collect::<Vec<_>>();
+    33	    tracing::info!(
+    34	        legacy_entries = legacy_entries.len(),
+    35	        "profile boot: materializing legacy payload"
+    36	    );
+    37	    let materialized = materialize_legacy_payload(install_directory, home, &legacy_entries)?;
+    38	    tracing::info!(
+    39	        packages = materialized.as_ref().map_or(0, |payload| payload.packages.len()),
+    40	        "profile boot: legacy payload settled"
+    41	    );
+    42	
+    43	    let install_anchor = install_anchor(install_directory);
+    44	    let resolution_profile = app_boot::profile::load_profile_directory(
+    45	        "dsh",
+    46	        &composition.directory,
+    47	        &install_anchor,
+    48	        true,
+    49	    )
+    50	    .map_err(|message| anyhow!(message))?;
+    51	    let mut resolution = app_boot::profile::create_runtime_resolution(
+    52	        &install_anchor,
+    53	        Some(&resolution_profile),
+    54	        home,
+    55	    )
+    56	    .map_err(|message| anyhow!(message))?;
+    57	    if let Some(materialized) = &materialized {
+    58	        overlay_materialized_payload(&mut resolution, &install_anchor, &materialized.packages);
+    59	    }
+    60	    let packages = resolution
+    61	        .entries
+    62	        .iter()
+    63	        .map(|entry| (entry.name.clone(), entry.package_dir.clone()))
+    64	        .collect();
+    65	    let resolution_loader = write_resolution_loader(home, &resolution)?;
+    66	    let mut bridge_config = bridge_config_with_loader(Some(&resolution_loader));
+    67	    bridge_config.config_eval_anchor = materialized.as_ref().map(|payload| payload.root.join("package.json"));
+    68	    let bridge = Arc::new(NodeJsBridge::new(bridge_config));
+    69	    registry.set_legacy_resolver(Arc::new(RuntimeLegacyResolver {
+    70	        install_directory: install_directory.to_path_buf(),
+    71	        profile_directory: composition.directory.clone(),
+    72	        packages,
+    73	    }));
+    74	    Ok(ProfileResolution {
+    75	        profile: resolution_profile,
+    76	        resolution,
+    77	        bridge,
+    78	    })
+    79	}
+    80	
+    81	pub fn install_anchor(install_directory: &Path) -> PathBuf {
+    82	    let packaged = install_directory.join("node_modules/@deepseek-ai/dsh/package.json");
+    83	    if packaged.is_file() {
+    84	        return packaged;
+    85	    }
+    86	    let source = install_directory.join("apps/cli/package.json");
+    87	    if source.is_file() {
+    88	        return source;
+    89	    }
+    90	    install_directory.join("package.json")
+
+## rust/apps/cli/src/profile_resolution.rs lines 265-325
+   265	
+   266	/// Materialize the admitted legacy workspace payload selected by the composed
+   267	/// inventory. Packaged installations already carry compiled packages; source
+   268	/// checkouts do not, so the compatibility boundary builds the same ESM package
+   269	/// shape once per immutable source fingerprint below the Harness home.
+   270	struct MaterializedPayload {
+   271	    root: PathBuf,
+   272	    packages: Vec<(String, PathBuf, Option<String>)>,
+   273	}
+   274	
+   275	fn materialize_legacy_payload(
+   276	    install_directory: &Path,
+   277	    home: &Path,
+   278	    entries: &[String],
+   279	) -> Result<Option<MaterializedPayload>> {
+   280	    if entries.is_empty()
+   281	        || !install_directory.join("packages").is_dir()
+   282	        || !install_directory.join("vendor").is_dir()
+   283	    {
+   284	        return Ok(None);
+   285	    }
+   286	    let output_parent = home.join("legacy-plugin-payload");
+   287	    std::fs::create_dir_all(&output_parent)
+   288	        .with_context(|| format!("create {}", output_parent.display()))?;
+   289	    let _lock = legacy_payload_lock(&output_parent)?;
+   290	    let script_path = output_parent.join("legacy-payload-materializer.mjs");
+   291	    std::fs::write(&script_path, LEGACY_PAYLOAD_MATERIALIZER)
+   292	        .with_context(|| format!("write {}", script_path.display()))?;
+   293	    let installation_package =
+   294	        std::fs::read_to_string(install_directory.join("apps/cli/package.json"))
+   295	            .ok()
+   296	            .and_then(|source| serde_json::from_str::<serde_json::Value>(&source).ok())
+   297	            .and_then(|manifest| manifest.get("name")?.as_str().map(str::to_owned))
+   298	            .unwrap_or_else(|| "@deepseek-ai/dsh".to_owned());
+   299	    let config = serde_json::json!({
+   300	        "sourceRoot": install_directory,
+   301	        "outputParent": output_parent,
+   302	        "entries": entries,
+   303	        "installationPackage": installation_package,
+   304	    });
+   305	    let config_path = output_parent.join("legacy-payload-materializer.config.json");
+   306	    std::fs::write(&config_path, serde_json::to_vec(&config)?)
+   307	        .with_context(|| format!("write {}", config_path.display()))?;
+   308	    let node = std::env::var_os("DSH_NODE_EXECUTABLE")
+   309	        .filter(|value| !value.is_empty())
+   310	        .map(PathBuf::from)
+   311	        .unwrap_or_else(|| PathBuf::from("node"));
+   312	    let output = Command::new(&node)
+   313	        .arg(&script_path)
+   314	        .arg(&config_path)
+   315	        .output()
+   316	        .with_context(|| format!("spawn {}", node.display()))?;
+   317	    if !output.status.success() {
+   318	        return Err(anyhow!(
+   319	            "legacy payload materialization failed: {}",
+   320	            String::from_utf8_lossy(&output.stderr)
+   321	        ));
+   322	    }
+   323	    let stdout = String::from_utf8(output.stdout).context("materializer stdout is not utf-8")?;
+   324	    let line = stdout
+   325	        .lines()
+
+## rust/apps/cli/src/legacy-payload-materializer.mjs lines 130-155
+   130	  const candidates = [base];
+   131	  if (base.endsWith('.js')) candidates.push(`${base.slice(0, -3)}.ts`);
+   132	  if (base.endsWith('.mjs')) candidates.push(`${base.slice(0, -4)}.ts`);
+   133	  return resolveExisting(candidates);
+   134	}
+   135	
+   136	function ensureTypescript() {
+   137	  const toolsDir = path.join(outputParent, '.build-tools');
+   138	  const moduleDir = path.join(toolsDir, 'node_modules/typescript');
+   139	  if (!fs.existsSync(path.join(moduleDir, 'package.json'))) {
+   140	    fs.mkdirSync(toolsDir, { recursive: true });
+   141	    fs.writeFileSync(path.join(toolsDir, 'package.json'), JSON.stringify({ private: true, type: 'module' }));
+   142	    const rootManifest = readJson(path.join(sourceRoot, 'package.json'));
+   143	    const typescriptSpec = lockedVersion('.', 'typescript') || rootManifest.devDependencies?.typescript || rootManifest.dependencies?.typescript || '6.0.3';
+   144	    const npm = process.env.DSH_NPM_EXECUTABLE || 'npm';
+   145	    run(npm, ['install', '--omit=dev', '--ignore-scripts', '--no-audit', '--no-fund', `typescript@${typescriptSpec}`], { cwd: toolsDir });
+   146	  }
+   147	  return createRequire(import.meta.url)(moduleDir);
+   148	}
+   149	
+   150	fs.mkdirSync(outputParent, { recursive: true });
+   151	const ts = ensureTypescript();
+   152	
+   153	function moduleSpecifiers(text, file) {
+   154	  const source = ts.createSourceFile(
+   155	    file,
+
+## rust/apps/cli/src/legacy-payload-materializer.mjs lines 375-395
+   375	    fs.cpSync(sourceSrc, path.join(destination, 'src'), {
+   376	      recursive: true,
+   377	      dereference: false,
+   378	      filter: (source) => !source.includes(`${path.sep}node_modules${path.sep}`),
+   379	    });
+   380	  }
+   381	}
+   382	
+   383	try {
+   384	  fs.writeFileSync(path.join(tmpDir, 'package.json'), JSON.stringify({ private: true, type: 'module' }));
+   385	  const npm = process.env.DSH_NPM_EXECUTABLE || 'npm';
+   386	  const installs = [...externalInstalls.entries()].map(([dep, version]) => `${dep}@${version}`);
+   387	  if (installs.length) {
+   388	    run(npm, ['install', '--omit=dev', '--ignore-scripts', '--no-audit', '--no-fund', ...installs], { cwd: tmpDir });
+   389	  }
+   390	
+   391	  const installedPackages = [];
+   392	  const installedRoot = path.join(tmpDir, 'node_modules');
+   393	  const addInstalledPackage = (dir) => {
+   394	    const file = path.join(dir, 'package.json');
+   395	    if (!fs.existsSync(file)) return;
+
+## rust/crates/cordis/src/js_bridge/node_worker.rs lines 86-123
+    86	/// worker's native memory growth.
+    87	const MAX_PENDING_WEB_TOPOLOGY_EVENTS: usize = 512;
+    88	
+    89	struct WorkerProcess {
+    90	    child: Child,
+    91	    stdin: Arc<Mutex<ChildStdin>>,
+    92	    pending: PendingMap,
+    93	    reader: JoinHandle<()>,
+    94	}
+    95	
+    96	impl WorkerProcess {
+    97	    async fn kill(&mut self) {
+    98	        self.reader.abort();
+    99	        let _ = self.child.kill().await;
+   100	        self.pending.lock().await.clear();
+   101	    }
+   102	}
+   103	
+   104	/// Replaceable [`JsBridge`] backend backed by an isolated Node.js ESM worker.
+   105	pub struct NodeJsBridge {
+   106	    config: NodeJsBridgeConfig,
+   107	    worker: Mutex<Option<WorkerProcess>>,
+   108	    next_id: AtomicU64,
+   109	    invocation_hosts: Arc<Mutex<HashMap<String, Arc<dyn JsToolInvocationHost>>>>,
+   110	    approval_handler: Arc<std::sync::Mutex<Option<Arc<dyn JsApprovalHandler>>>>,
+   111	    llm_topology_handler: Arc<std::sync::Mutex<Option<Arc<dyn JsLlmTopologyHandler>>>>,
+   112	    web_route_mirror: Arc<std::sync::Mutex<Option<(Arc<dyn JsWebRouteMirror>, Arc<dyn JsBridge>)>>>,
+   113	    pending_web_routes: PendingWebRoutes,
+   114	    pending_web_disposals: PendingWebDisposals,
+   115	    host_service_handler: Arc<std::sync::Mutex<Option<Arc<dyn JsHostServiceHandler>>>>,
+   116	    upgrade_sockets: Arc<std::sync::Mutex<HashMap<String, Arc<dyn JsWebUpgradeSocketSink>>>>,
+   117	}
+   118	
+   119	impl Default for NodeJsBridge {
+   120	    fn default() -> Self {
+   121	        Self::new(NodeJsBridgeConfig::default())
+   122	    }
+   123	}
+
+## rust/crates/cordis/src/js_bridge/node_worker.rs lines 928-970
+   928	        invocation: crate::js_bridge::JsPreStepInvocation,
+   929	        host: Arc<dyn JsToolInvocationHost>,
+   930	    ) -> Result<crate::js_bridge::JsPreStepOutcome, JsBridgeError> {
+   931	        let owner = self.host_service_handler.lock()
+   932	            .expect("host service handler poisoned").clone();
+   933	        let native_runtime_contexts = match owner {
+   934	            Some(owner) => owner.call("permissions/runtimeContexts", json!({
+   935	                "agentId": invocation.agent_id,
+   936	                "scopeKey": invocation.scope_key,
+   937	            })).await.map_err(|message| JsBridgeError::RuntimeTransport { message })?,
+   938	            None => None,
+   939	        };
+   940	        let invocation_id = format!("pre-step-{}", self.next_id.fetch_add(1, Ordering::Relaxed));
+   941	        self.invocation_hosts
+   942	            .lock()
+   943	            .await
+   944	            .insert(invocation_id.clone(), host);
+   945	        let response = self
+   946	            .call_worker_with_timeout(
+   947	                "invokePreStep",
+   948	                json!({
+   949	                    "invocationId": invocation_id,
+   950	                    "agentId": invocation.agent_id,
+   951	                    "sessionCwd": invocation.session_cwd,
+   952	                    "parentSessionId": invocation.parent_session_id,
+   953	                    "delegationDepth": invocation.delegation_depth,
+   954	                    "nextStepInbox": invocation.next_step_inbox,
+   955	                    "turn": invocation.turn,
+   956	                    "step": invocation.step,
+   957	                    "modelSelection": invocation.model_selection,
+   958	                    "messages": invocation.messages,
+   959	                    "fallbackMessages": invocation.fallback_messages,
+   960	                    "nativeRuntimeContexts": native_runtime_contexts,
+   961	                    "sessionEvents": invocation.session_events,
+   962	                    "inheritedEventCount": invocation.inherited_event_count,
+   963	                    "routingKey": invocation.routing_key,
+   964	                }),
+   965	                Duration::from_secs(120),
+   966	            )
+   967	            .await;
+   968	        self.invocation_hosts.lock().await.remove(&invocation_id);
+   969	        let response = response?;
+   970	        if !response.ok {

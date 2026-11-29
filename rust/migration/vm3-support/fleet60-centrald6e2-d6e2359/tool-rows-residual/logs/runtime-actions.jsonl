@@ -1,0 +1,115 @@
+{"action": "binary_verified", "binary": "/Users/devin/dsh-fleet60-runtime/dsh-gpui", "binary_built_at": "2026-11-29T15:20:18.665153+00:00", "candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200", "candidate_commit_matches": true, "manifest_mtime": "2026-11-29T15:20:18.576134+00:00", "mtime": "2026-11-29T15:20:18.576134+00:00", "sha256": "15935f9946dc94184203e6efcdab01abc7d6260f40663d89277515c441e4f892", "sha256_matches": true, "size": 60899936, "size_matches": true, "utc": "2026-11-29T15:26:24.062115Z", "verified_at": "2026-11-29T15:26:24.061963Z"}
+{"action": "runtime_lock_wait", "existing": "lane=runtime-smoke-version-preview\npid=27539\nacquired_at=2026-11-29T15:25:39Z\n", "utc": "2026-11-29T15:26:24.062320Z"}
+{"action": "runtime_lock_wait", "existing": "lane=right-sidebar-panels-residual\npid=26304\nacquired_at=2026-11-29T15:26:26Z\n", "utc": "2026-11-29T15:26:44.126642Z"}
+{"action": "runtime_lock_wait", "existing": "lane=right-sidebar-panels-residual\npid=26304\nacquired_at=2026-11-29T15:26:26Z\n", "utc": "2026-11-29T15:27:04.194706Z"}
+{"action": "runtime_lock_wait", "existing": "lane=right-sidebar-panels-residual\npid=26304\nacquired_at=2026-11-29T15:26:26Z\n", "utc": "2026-11-29T15:27:24.278895Z"}
+{"action": "runtime_lock_wait", "existing": "lane=right-sidebar-panels-residual\npid=26304\nacquired_at=2026-11-29T15:26:26Z\n", "utc": "2026-11-29T15:27:44.356633Z"}
+{"action": "runtime_lock_wait", "existing": "lane=right-sidebar-panels-residual\npid=26304\nacquired_at=2026-11-29T15:26:26Z\n", "utc": "2026-11-29T15:28:04.447280Z"}
+{"action": "runtime_lock_wait", "existing": "lane=right-sidebar-panels-residual\npid=26304\nacquired_at=2026-11-29T15:26:26Z\n", "utc": "2026-11-29T15:28:24.534816Z"}
+{"action": "runtime_lock_wait", "existing": "lane=plugin-install-activate-residual pid=29002 token=1795966109600946000 acquired=2026-11-29T15:28:29.601096Z\n", "utc": "2026-11-29T15:28:44.612252Z"}
+{"action": "runtime_lock_wait", "existing": "lane=commands-compact-export-feedback-residual\npid=23530\nacquired=2026-11-29T15:28:53Z\n", "utc": "2026-11-29T15:29:04.725627Z"}
+{"action": "runtime_lock_wait", "existing": "lane=commands-goal-plan-permission-residual\npid=19809\nacquired=2026-11-29T15:29:22Z\n", "utc": "2026-11-29T15:29:24.853984Z"}
+{"action": "runtime_lock_wait", "existing": "lane=file-rwe-tools-residual\npid=24098\nacquired_at=2026-11-29T15:29:39.440295Z\n", "utc": "2026-11-29T15:29:45.042489Z"}
+{"action": "runtime_lock_wait", "existing": "lane=stats-pills-elapsed-residual\npid=27316\nacquired=2026-11-29T15:29:58.243239Z\n", "utc": "2026-11-29T15:30:05.045483Z"}
+{"action": "runtime_lock_wait", "existing": "lane=stats-pills-elapsed-residual\npid=27316\nacquired=2026-11-29T15:29:58.243239Z\n", "utc": "2026-11-29T15:30:25.141235Z"}
+{"action": "runtime_lock_wait", "existing": "lane=bash-jobs-lifecycle-residual fleet60\npid=40497\nacquired_at=2026-11-29T15:30:40.814294Z\n", "utc": "2026-11-29T15:30:45.335568Z"}
+{"action": "runtime_lock_wait", "existing": "lane=bash-jobs-lifecycle-residual fleet60\npid=40497\nacquired_at=2026-11-29T15:30:40.814294Z\n", "utc": "2026-11-29T15:31:05.356116Z"}
+{"action": "runtime_lock_wait", "existing": "lane=bash-jobs-lifecycle-residual fleet60\npid=40497\nacquired_at=2026-11-29T15:30:40.814294Z\n", "utc": "2026-11-29T15:31:25.384842Z"}
+{"action": "runtime_lock_wait", "existing": "lane=bash-jobs-lifecycle-residual fleet60\npid=40497\nacquired_at=2026-11-29T15:30:40.814294Z\n", "utc": "2026-11-29T15:31:45.470245Z"}
+{"action": "runtime_lock_wait", "existing": "lane=bash-jobs-lifecycle-residual fleet60\npid=40497\nacquired_at=2026-11-29T15:30:40.814294Z\n", "utc": "2026-11-29T15:32:05.630938Z"}
+{"action": "runtime_lock_wait", "existing": "lane=bash-jobs-lifecycle-residual fleet60\npid=40497\nacquired_at=2026-11-29T15:30:40.814294Z\n", "utc": "2026-11-29T15:32:25.652209Z"}
+{"action": "runtime_lock_wait", "existing": "lane=bash-jobs-lifecycle-residual fleet60\npid=40497\nacquired_at=2026-11-29T15:30:40.814294Z\n", "utc": "2026-11-29T15:32:45.695145Z"}
+{"action": "runtime_lock_wait", "existing": "lane=bash-jobs-lifecycle-residual fleet60\npid=40497\nacquired_at=2026-11-29T15:30:40.814294Z\n", "utc": "2026-11-29T15:33:05.746364Z"}
+{"action": "runtime_lock_wait", "existing": "lane=bash-jobs-lifecycle-residual fleet60\npid=40497\nacquired_at=2026-11-29T15:30:40.814294Z\n", "utc": "2026-11-29T15:33:25.780832Z"}
+{"action": "runtime_lock_wait", "existing": "lane=bash-jobs-lifecycle-residual fleet60\npid=40497\nacquired_at=2026-11-29T15:30:40.814294Z\n", "utc": "2026-11-29T15:33:45.911975Z"}
+{"action": "runtime_lock_wait", "existing": "lane=bash-jobs-lifecycle-residual fleet60\npid=40497\nacquired_at=2026-11-29T15:30:40.814294Z\n", "utc": "2026-11-29T15:34:06.042108Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=58754\nacquired=2026-11-29T15:34:06Z\n", "utc": "2026-11-29T15:34:26.209184Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=58754\nacquired=2026-11-29T15:34:06Z\n", "utc": "2026-11-29T15:34:46.405076Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=58754\nacquired=2026-11-29T15:34:06Z\n", "utc": "2026-11-29T15:35:06.539953Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=58754\nacquired=2026-11-29T15:34:06Z\n", "utc": "2026-11-29T15:35:26.588690Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=58754\nacquired=2026-11-29T15:34:06Z\n", "utc": "2026-11-29T15:35:46.664515Z"}
+{"action": "runtime_lock_wait", "existing": "lane=settings-chat-effects-popovers pid=84591 token=1795966486618317000\nacquired=2026-11-29T15:35:48.672038Z\n", "utc": "2026-11-29T15:36:06.667955Z"}
+{"action": "runtime_lock_wait", "existing": "lane=stats-pills-elapsed-residual-usage\npid=53240\nacquired=2026-11-29T15:36:12.479736Z\n", "utc": "2026-11-29T15:36:26.848471Z"}
+{"action": "runtime_lock_wait", "existing": "lane=stats-pills-elapsed-residual-usage\npid=53240\nacquired=2026-11-29T15:36:12.479736Z\n", "utc": "2026-11-29T15:36:46.969144Z"}
+{"action": "runtime_lock_wait", "existing": "lane=choose-workspace-picker fleet60 pid=41209 token=1795966586915928000\nacquired=2026-11-29T15:36:48.003073Z\n", "utc": "2026-11-29T15:37:06.983363Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-payload-node-attribution\npid=48474\nacquired=2026-11-29T15:37:17Z\n", "utc": "2026-11-29T15:37:27.124036Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-payload-node-attribution\npid=48474\nacquired=2026-11-29T15:37:17Z\n", "utc": "2026-11-29T15:37:47.203015Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-payload-node-attribution\npid=48474\nacquired=2026-11-29T15:37:17Z\n", "utc": "2026-11-29T15:38:07.217882Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-payload-node-attribution\npid=48474\nacquired=2026-11-29T15:37:17Z\n", "utc": "2026-11-29T15:38:27.224790Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-payload-node-attribution\npid=48474\nacquired=2026-11-29T15:37:17Z\n", "utc": "2026-11-29T15:38:47.315352Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-payload-node-attribution\npid=48474\nacquired=2026-11-29T15:37:17Z\n", "utc": "2026-11-29T15:39:07.409217Z"}
+{"action": "runtime_lock_wait", "existing": "lane=sync-session-multiclient-residual\npid=55204\nacquired_at=2026-11-29T15:39:21Z\nattempts=240492\n", "utc": "2026-11-29T15:39:27.424857Z"}
+{"action": "runtime_lock_wait", "existing": "lane=sync-session-multiclient-residual\npid=55204\nacquired_at=2026-11-29T15:39:21Z\nattempts=240492\n", "utc": "2026-11-29T15:39:47.474959Z"}
+{"action": "runtime_lock_wait", "existing": "lane=sync-session-multiclient-residual\npid=55204\nacquired_at=2026-11-29T15:39:21Z\nattempts=240492\n", "utc": "2026-11-29T15:40:07.561591Z"}
+{"action": "runtime_lock_wait", "existing": "lane=sync-session-multiclient-residual\npid=55204\nacquired_at=2026-11-29T15:39:21Z\nattempts=240492\n", "utc": "2026-11-29T15:40:27.625329Z"}
+{"action": "runtime_lock_wait", "existing": "lane=sync-session-multiclient-residual\npid=55204\nacquired_at=2026-11-29T15:39:21Z\nattempts=240492\n", "utc": "2026-11-29T15:40:47.674789Z"}
+{"action": "runtime_lock_wait", "existing": "lane=sync-session-multiclient-residual\npid=55204\nacquired_at=2026-11-29T15:39:21Z\nattempts=240492\n", "utc": "2026-11-29T15:41:07.747378Z"}
+{"action": "runtime_lock_timeout", "utc": "2026-11-29T15:41:24.250072Z", "waited_seconds": 900.1873190402985}
+{"action": "binary_verified", "binary": "/Users/devin/dsh-fleet60-runtime/dsh-gpui", "binary_built_at": "2026-11-29T15:20:18.665153+00:00", "candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200", "candidate_commit_matches": true, "manifest_mtime": "2026-11-29T15:20:18.576134+00:00", "mtime": "2026-11-29T15:20:18.576134+00:00", "sha256": "15935f9946dc94184203e6efcdab01abc7d6260f40663d89277515c441e4f892", "sha256_matches": true, "size": 60899936, "size_matches": true, "utc": "2026-11-29T15:42:14.040165Z", "verified_at": "2026-11-29T15:42:14.040032Z"}
+{"action": "runtime_lock_wait", "existing": "lane=workspace-ownership-race\npid=56374\nacquired=2026-11-29T15:41:40Z\n", "utc": "2026-11-29T15:42:14.040402Z"}
+{"action": "runtime_lock_wait", "existing": "lane=workspace-ownership-race\npid=56374\nacquired=2026-11-29T15:41:40Z\n", "utc": "2026-11-29T15:42:34.152670Z"}
+{"action": "runtime_lock_wait", "existing": "lane=workspace-ownership-race\npid=56374\nacquired=2026-11-29T15:41:40Z\n", "utc": "2026-11-29T15:42:54.192395Z"}
+{"action": "runtime_lock_wait", "existing": "lane=workspace-ownership-race\npid=56374\nacquired=2026-11-29T15:41:40Z\n", "utc": "2026-11-29T15:43:14.226340Z"}
+{"action": "runtime_lock_wait", "existing": "lane=terminal-basic-lifecycle-residual\npid=58617\nacquired=2026-11-29T15:43:30Z\n", "utc": "2026-11-29T15:43:34.392477Z"}
+{"action": "runtime_lock_wait", "existing": "lane=file-glob-grep-tools-residual acquired=2026-11-29T15:43:53.391202Z\n", "utc": "2026-11-29T15:43:54.564163Z"}
+{"action": "runtime_lock_acquired", "owner": "lane=tool-rows-residual\npid=57783\nacquired_at=2026-11-29T15:44:10.520791Z\n", "utc": "2026-11-29T15:44:10.521133Z"}
+{"action": "launch", "binary": "/Users/devin/dsh-fleet60-runtime/dsh-gpui", "binary_built_at": "2026-11-29T15:20:18.665153+00:00", "launched_at": "2026-11-29T15:44:10.521769Z", "pid": 58983, "utc": "2026-11-29T15:44:10.523554Z"}
+{"action": "backend_ready", "exit": null, "observed_at": "2026-11-29T15:44:22.225976Z", "ready": true, "utc": "2026-11-29T15:44:23.438188Z"}
+{"action": "gui", "args": ["activate", "58983"], "exit": 0, "stderr": "", "utc": "2026-11-29T15:44:23.553812Z"}
+{"action": "screenshot", "bytes": 184148, "captured_at": "2026-11-29T15:44:23.894664Z", "file": "screenshots/00-launch.png", "sha256": "f03ac0119568c77537741f6d1d44fe311554f7015149f424397735416f351c8b", "utc": "2026-11-29T15:44:23.894754Z", "window_id": "2935"}
+{"action": "gui", "args": ["metrics", "58983"], "exit": 0, "stderr": "", "utc": "2026-11-29T15:44:24.044912Z"}
+{"action": "click", "activation_pair": true, "label": "seeded-session-row", "rx": 0.105, "ry": 0.458, "utc": "2026-11-29T15:44:24.045084Z", "x": 294, "y": 566}
+{"action": "gui", "args": ["activate", "58983"], "exit": 0, "stderr": "", "utc": "2026-11-29T15:44:24.148810Z"}
+{"action": "gui", "args": ["click", "294", "566"], "exit": 0, "stderr": "", "utc": "2026-11-29T15:44:24.278033Z"}
+{"action": "gui", "args": ["click", "294", "566"], "exit": 0, "stderr": "", "utc": "2026-11-29T15:44:24.667178Z"}
+{"action": "screenshot", "bytes": 184726, "captured_at": "2026-11-29T15:44:30.949883Z", "file": "screenshots/01-seeded-session-open.png", "sha256": "89e0a16bb99a71721125c592973e195764f39baeaede7f3f447bd949b0079aee", "utc": "2026-11-29T15:44:30.949987Z", "window_id": "2935"}
+{"action": "gui", "args": ["metrics", "58983"], "exit": 0, "stderr": "", "utc": "2026-11-29T15:44:31.097754Z"}
+{"action": "click", "activation_pair": false, "label": "whole-turn-process-row", "rx": 0.36, "ry": 0.755, "utc": "2026-11-29T15:44:31.097923Z", "x": 621, "y": 809}
+{"action": "gui", "args": ["activate", "58983"], "exit": 0, "stderr": "", "utc": "2026-11-29T15:44:31.199439Z"}
+{"action": "gui", "args": ["click", "621", "809"], "exit": 0, "stderr": "", "utc": "2026-11-29T15:44:31.323667Z"}
+{"action": "screenshot", "bytes": 184726, "captured_at": "2026-11-29T15:44:32.813079Z", "file": "screenshots/02-after-turn-process-click.png", "sha256": "89e0a16bb99a71721125c592973e195764f39baeaede7f3f447bd949b0079aee", "utc": "2026-11-29T15:44:32.813178Z", "window_id": "2935"}
+{"action": "gui", "args": ["metrics", "58983"], "exit": 0, "stderr": "", "utc": "2026-11-29T15:44:32.961403Z"}
+{"action": "click", "activation_pair": false, "label": "revealed-tool-row-probe", "rx": 0.4, "ry": 0.57, "utc": "2026-11-29T15:44:32.961589Z", "x": 672, "y": 657}
+{"action": "gui", "args": ["activate", "58983"], "exit": 0, "stderr": "", "utc": "2026-11-29T15:44:33.060573Z"}
+{"action": "gui", "args": ["click", "672", "657"], "exit": 0, "stderr": "", "utc": "2026-11-29T15:44:33.187971Z"}
+{"action": "screenshot", "bytes": 184726, "captured_at": "2026-11-29T15:44:34.456855Z", "file": "screenshots/03-after-tool-row-probe.png", "sha256": "89e0a16bb99a71721125c592973e195764f39baeaede7f3f447bd949b0079aee", "utc": "2026-11-29T15:44:34.456936Z", "window_id": "2935"}
+{"action": "gui", "args": ["metrics", "58983"], "exit": 0, "stderr": "", "utc": "2026-11-29T15:44:34.603899Z"}
+{"action": "click", "activation_pair": false, "label": "second-revealed-tool-row-probe", "rx": 0.4, "ry": 0.66, "utc": "2026-11-29T15:44:34.604174Z", "x": 672, "y": 731}
+{"action": "gui", "args": ["activate", "58983"], "exit": 0, "stderr": "", "utc": "2026-11-29T15:44:34.702532Z"}
+{"action": "gui", "args": ["click", "672", "731"], "exit": 0, "stderr": "", "utc": "2026-11-29T15:44:34.823892Z"}
+{"action": "screenshot", "bytes": 184726, "captured_at": "2026-11-29T15:44:36.913299Z", "file": "screenshots/04-after-second-tool-row-probe.png", "sha256": "89e0a16bb99a71721125c592973e195764f39baeaede7f3f447bd949b0079aee", "utc": "2026-11-29T15:44:36.913866Z", "window_id": "2935"}
+{"action": "process_tree_finished", "exit": -15, "finished_at": "2026-11-29T15:44:37.120235Z", "pid": 58983, "utc": "2026-11-29T15:44:37.120457Z"}
+{"action": "runtime_lock_released", "utc": "2026-11-29T15:44:37.121262Z"}
+{"action": "temp_state_removed", "path": "/tmp/dsh60-tool-rows-runtime", "utc": "2026-11-29T15:44:40.452346Z"}
+{"action": "binary_verified", "binary": "/Users/devin/dsh-fleet60-runtime/dsh-gpui", "binary_built_at": "2026-11-29T15:20:18.665153+00:00", "candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200", "candidate_commit_matches": true, "manifest_mtime": "2026-11-29T15:20:18.576134+00:00", "mtime": "2026-11-29T15:20:18.576134+00:00", "sha256": "15935f9946dc94184203e6efcdab01abc7d6260f40663d89277515c441e4f892", "sha256_matches": true, "size": 60899936, "size_matches": true, "utc": "2026-11-29T15:48:05.462308Z", "verified_at": "2026-11-29T15:48:05.462194Z"}
+{"action": "runtime_lock_wait", "existing": "lane=sync-session-multiclient-residual\npid=60038\nacquired_at=2026-11-29T15:47:58Z\nattempts=1\n", "utc": "2026-11-29T15:48:05.462538Z"}
+{"action": "runtime_lock_wait", "existing": "lane=sync-session-multiclient-residual\npid=60038\nacquired_at=2026-11-29T15:47:58Z\nattempts=1\n", "utc": "2026-11-29T15:48:25.645840Z"}
+{"action": "runtime_lock_acquired", "owner": "lane=tool-rows-residual\npid=60068\nacquired_at=2026-11-29T15:48:27.493504Z\n", "utc": "2026-11-29T15:48:27.495686Z"}
+{"action": "launch", "binary": "/Users/devin/dsh-fleet60-runtime/dsh-gpui", "binary_built_at": "2026-11-29T15:20:18.665153+00:00", "launched_at": "2026-11-29T15:48:27.496703Z", "pid": 60255, "utc": "2026-11-29T15:48:27.500494Z"}
+{"action": "backend_ready", "exit": null, "observed_at": "2026-11-29T15:48:42.594301Z", "ready": true, "utc": "2026-11-29T15:48:43.801782Z"}
+{"action": "gui", "args": ["activate", "60255"], "exit": 0, "stderr": "", "utc": "2026-11-29T15:48:43.907090Z"}
+{"action": "screenshot", "bytes": 184148, "captured_at": "2026-11-29T15:48:44.226820Z", "file": "screenshots/00-launch.png", "sha256": "f03ac0119568c77537741f6d1d44fe311554f7015149f424397735416f351c8b", "utc": "2026-11-29T15:48:44.226921Z", "window_id": "2958"}
+{"action": "gui", "args": ["metrics", "60255"], "exit": 0, "stderr": "", "utc": "2026-11-29T15:48:44.383701Z"}
+{"action": "click", "activation_pair": true, "label": "seeded-session-row", "rx": 0.105, "ry": 0.458, "utc": "2026-11-29T15:48:44.383897Z", "x": 294, "y": 566}
+{"action": "gui", "args": ["activate", "60255"], "exit": 0, "stderr": "", "utc": "2026-11-29T15:48:44.486104Z"}
+{"action": "gui", "args": ["click", "294", "566"], "exit": 0, "stderr": "", "utc": "2026-11-29T15:48:44.623993Z"}
+{"action": "gui", "args": ["click", "294", "566"], "exit": 0, "stderr": "", "utc": "2026-11-29T15:48:45.014857Z"}
+{"action": "screenshot", "bytes": 278850, "captured_at": "2026-11-29T15:48:51.296865Z", "file": "screenshots/01-seeded-session-open.png", "sha256": "913e9c03a7beaf47360eba1cf98857fc338f283238b7e9294f699323490d4ebe", "utc": "2026-11-29T15:48:51.296987Z", "window_id": "2958"}
+{"action": "gui", "args": ["metrics", "60255"], "exit": 0, "stderr": "", "utc": "2026-11-29T15:48:51.443727Z"}
+{"action": "click", "activation_pair": false, "label": "whole-turn-process-row", "rx": 0.36, "ry": 0.755, "utc": "2026-11-29T15:48:51.443868Z", "x": 621, "y": 809}
+{"action": "gui", "args": ["activate", "60255"], "exit": 0, "stderr": "", "utc": "2026-11-29T15:48:51.547531Z"}
+{"action": "gui", "args": ["click", "621", "809"], "exit": 0, "stderr": "", "utc": "2026-11-29T15:48:51.674610Z"}
+{"action": "screenshot", "bytes": 278850, "captured_at": "2026-11-29T15:48:53.153629Z", "file": "screenshots/02-after-turn-process-click.png", "sha256": "913e9c03a7beaf47360eba1cf98857fc338f283238b7e9294f699323490d4ebe", "utc": "2026-11-29T15:48:53.153706Z", "window_id": "2958"}
+{"action": "gui", "args": ["metrics", "60255"], "exit": 0, "stderr": "", "utc": "2026-11-29T15:48:53.296525Z"}
+{"action": "click", "activation_pair": false, "label": "revealed-tool-row-probe", "rx": 0.4, "ry": 0.57, "utc": "2026-11-29T15:48:53.296694Z", "x": 672, "y": 657}
+{"action": "gui", "args": ["activate", "60255"], "exit": 0, "stderr": "", "utc": "2026-11-29T15:48:53.388583Z"}
+{"action": "gui", "args": ["click", "672", "657"], "exit": 0, "stderr": "", "utc": "2026-11-29T15:48:53.515160Z"}
+{"action": "screenshot", "bytes": 256018, "captured_at": "2026-11-29T15:48:54.788341Z", "file": "screenshots/03-after-tool-row-probe.png", "sha256": "776340d3e30a1684d2e3229d20a3bdda1576b4aa0a4b227c99ec6e2e47de264f", "utc": "2026-11-29T15:48:54.788438Z", "window_id": "2958"}
+{"action": "gui", "args": ["metrics", "60255"], "exit": 0, "stderr": "", "utc": "2026-11-29T15:48:54.937122Z"}
+{"action": "click", "activation_pair": false, "label": "second-revealed-tool-row-probe", "rx": 0.4, "ry": 0.66, "utc": "2026-11-29T15:48:54.937288Z", "x": 672, "y": 731}
+{"action": "gui", "args": ["activate", "60255"], "exit": 0, "stderr": "", "utc": "2026-11-29T15:48:55.039489Z"}
+{"action": "gui", "args": ["click", "672", "731"], "exit": 0, "stderr": "", "utc": "2026-11-29T15:48:55.171258Z"}
+{"action": "screenshot", "bytes": 256328, "captured_at": "2026-11-29T15:48:56.435718Z", "file": "screenshots/04-after-second-tool-row-probe.png", "sha256": "abcc653771e23dc3803b32d952d1ecc02f7b9878342299ff763d5ce0620fec39", "utc": "2026-11-29T15:48:56.435811Z", "window_id": "2958"}
+{"action": "process_tree_finished", "exit": -15, "finished_at": "2026-11-29T15:48:56.642362Z", "pid": 60255, "utc": "2026-11-29T15:48:56.642546Z"}
+{"action": "runtime_lock_released", "utc": "2026-11-29T15:48:56.643435Z"}
+{"action": "temp_state_removed", "path": "/tmp/dsh60-tool-rows-runtime", "utc": "2026-11-29T15:48:59.100313Z"}

@@ -1,0 +1,31 @@
+{
+  "candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "generated_at": "2026-11-29T15:51:00Z",
+  "runtime_corroborated": [
+    {
+      "screenshot": "03a-search-open-rightdock.png",
+      "observation": "UI locale is Chinese (search placeholder 搜索文件) while the dock tab title remains literal English 'Files'.",
+      "corroborates": ["D5"]
+    },
+    {
+      "screenshot": "02a-files-tree-rightdock.png",
+      "observation": "Root tree order is parentdir, e.txt, file2.txt, file10.txt, İx.txt, z.txt, é.txt, 中.txt; accented é sorts after z rather than with e as oracle Intl.Collator requires.",
+      "corroborates": ["D11"]
+    },
+    {
+      "screenshot": "04a-parentdir-directory-match-count-rightdock.png",
+      "observation": "Query parentdir renders the directory row but the localized status reads 0 个结果 (0 results), directly showing file-only result counting.",
+      "corroborates": ["D8"]
+    },
+    {
+      "screenshot": "05a-unicode-accent-direct-input-rightdock.png",
+      "observation": "Empty search renders 没有匹配项 (No matches) without the oracle's filter-explanation info control.",
+      "corroborates": ["D2"]
+    }
+  ],
+  "harness_caveats": [
+    "The macOS option-e automation generated two ASCII e key events rather than a composed é, so the Unicode-input screenshot is inconclusive for D1; the exact-source byte-length gate remains decisive.",
+    "Escape did not clear the in-progress query in this coordinate-driven run, so later hidden/needle/case-expansion queries accumulated into no-match strings. Those later screenshots are not counted as nested-geometry or D14 proof and did not create new lane defects.",
+    "The process remained running after the final accumulated ASCII i query (process_poll_after_case_expansion_query=null), but this is inconclusive for D14 because the query never reset to bare i. The exact-source byte-range probe remains decisive."
+  ]
+}

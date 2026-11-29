@@ -1,0 +1,12 @@
+e5a7c90157cd60b2e0a54031463240aa0c8d959b Project live permission rules into worker runtime context
+2157b812200e124a3c676756dd23bcd071597b1d Scope native Browser storage to its workspace
+baf4c68d191ffbb43b68cc6fc836d4d938a14118 Check credential-gated provider models in Desktop catalog
+d665758ea325f7206bf21a2f94ab5e8c2523302a Exercise Desktop terminals with real session owners
+b87ee10234a0688884e349fdf85897f5e225edc9 Test concurrent writes on a configurable settings namespace
+b0dac0b79a1b5939a93e46f38fe194cd0a49c912 Assert the oracle's header-only oversized body response
+9c9957240da06a59ad71ad7d581448b8b3df1631 Frame time context as a system reminder
+7affb5f7523693f8fa9af712fcd621cda1026c84 Match the DeepSeek Account signed-in indicator
+bb963a812db5fe8836564073f39c36db45c9e4f6 Match responsive Appearance cards to the oracle
+9f0026b706126d61e95d602b138217021582fe65 Match Web workspace review controls and preview sizing
+4a85728123e49f439b5386c5eb0d3f66db138c93 Keep the login shell first in Terminal
+d6e23593aa48c69ef4e823a842eaddb61d2ad200 docs: readme progress — fusion wave-2 (ask-question, permissions, think rows)

@@ -1,0 +1,15 @@
+{
+  "status": "completed",
+  "times": {
+    "lock_acquired_at": "2026-11-29T15:30:40.814294Z",
+    "lock_owner_pid": 40497,
+    "headless_launch_at": "2026-11-29T15:30:40.814911Z",
+    "headless_exit_at": "2026-11-29T15:31:16.869517Z",
+    "headless_exit_code": 0,
+    "headless_session_files_found": 1,
+    "desktop_probe_launch_at": "2026-11-29T15:31:19.577499Z",
+    "desktop_probe_exit_at": "2026-11-29T15:34:06.543508Z",
+    "desktop_probe_exit_code": 0,
+    "lock_released_at": "2026-11-29T15:34:06.568798Z"
+  }
+}

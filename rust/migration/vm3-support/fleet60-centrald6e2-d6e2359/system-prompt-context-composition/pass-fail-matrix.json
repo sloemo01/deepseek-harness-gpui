@@ -1,0 +1,48 @@
+[
+  {
+    "surface": "oracle-headless-live",
+    "status": "blocked",
+    "reason": "runtime lock remained continuously owned by other fleet60 lanes; no oracle process was launched by this lane",
+    "oracle_reference_fallback": "keyless recorded snapshot fresh-round-trip"
+  },
+  {
+    "surface": "clone-headless",
+    "status": "blocked",
+    "reason": "runtime lock remained continuously owned; no clone process was launched by this lane"
+  },
+  {
+    "surface": "clone-native-desktop-host",
+    "status": "fail",
+    "evidence": "crosslane-candidate-runtime-extract.json extracted from exact-candidate file-rwe runtime artifacts",
+    "system_nonempty": false,
+    "system_chars": 0,
+    "expected_context_order": [
+      "user",
+      "runtime-context",
+      "skill-catalog",
+      "time-context"
+    ],
+    "observed_user_row_kinds": [
+      "user",
+      "user"
+    ],
+    "missing_rows": [
+      "runtime-context",
+      "skill-catalog",
+      "time-context"
+    ],
+    "request_header_tool_count": 41,
+    "request_header_estimated_tool_tokens": 9318
+  },
+  {
+    "surface": "clone-browser-web",
+    "status": "blocked",
+    "reason": "not independently launched because runtime lock remained continuously owned; backend static composition is shared with native host but runtime parity is not claimed"
+  },
+  {
+    "surface": "embedded-standard-preset-oracle-equivalence",
+    "status": "fail",
+    "evidence": "standard-preset-oracle.diff",
+    "difference": "candidate applyPatch true vs oracle applyPatch false"
+  }
+]

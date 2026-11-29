@@ -1,0 +1,249 @@
+{
+  "lane": "streaming-autoscroll-residual",
+  "status": "fail",
+  "central_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/streaming-autoscroll-residual",
+  "binary_built_at": "",
+  "generated_at": "2026-11-29T15:35:14.205969Z",
+  "defect_count": 7,
+  "defects": [
+    {
+      "id": "SA-2",
+      "title": "assistant streaming state is still discarded before Markdown rendering",
+      "severity": "major",
+      "candidate_status": "residual",
+      "fleet45_classification": "residual",
+      "candidate_refs": [
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:100-104",
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:591-604",
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:2025-2034",
+        "rust/crates/client/ui-chat/src/units/u115a/assistant.rs:272-309",
+        "rust/crates/client/ui-chat/src/units/u115a/markdown_view.rs:392-410"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-chat/src/client/chat/AssistantMarkdown.tsx:86-90,149",
+        "packages/client/ui-primitives/src/markdown/MarkdownText.tsx:63-78,190-218"
+      ],
+      "reproduction": "Stream assistant Markdown. Rows carry streaming=true (transcript.rs:591-604), but the production row arm discards it with Row::Assistant { text, .. } and calls markdown_document(text, None, cx) (transcript.rs:2025-2034). The canonical renderer accepts streaming yet emits Text items without streaming and calls markdown_document (assistant.rs:272-309). markdown_document has no streaming parameter/cache and reparses the complete source every frame (markdown_view.rs:392-410). Oracle AssistantMarkdown passes streaming into MarkdownText (AssistantMarkdown.tsx:86-90), whose StreamingRenderer incrementally freezes blocks (MarkdownText.tsx:63-78,201-213).",
+      "evidence": [
+        "candidate-excerpts.txt",
+        "oracle-excerpts.txt",
+        "mechanical-comparison.json"
+      ]
+    },
+    {
+      "id": "SA-3",
+      "title": "row-count reset destroys a released reader anchor and re-pins bottom",
+      "severity": "major",
+      "candidate_status": "residual",
+      "fleet45_classification": "residual",
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:20196-20204",
+        "rust/apps/dsh-gpui/src/main.rs:4654-4655",
+        "rust/apps/dsh-gpui/src/main.rs:6289-6290",
+        "gpui-0.2.2/src/elements/list.rs:241-255",
+        "gpui-0.2.2/src/elements/list.rs:539-550",
+        "rust/crates/client/ui-chat/src/units/u115b/scroll.rs:87-90",
+        "rust/crates/client/ui-core/src/scroll/mod.rs:208-220"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-chat/src/client/chat/use-chat-scroll.ts:100-108"
+      ],
+      "reproduction": "Scroll up during streaming, then wait for a row-count-changing transition such as first reasoning row, reasoning-to-text/tool row, or running-status insertion/removal. HarnessShell calls transcript_list.reset(row_count) whenever the count changes (main.rs:20202-20204). gpui reset clears logical_scroll_top to None (list.rs:244-250), and None is the bottom-pin sentinel for a Bottom list (list.rs:539-550). Oracle logic follows the tail only when already following and otherwise preserves/reconciles the reader position (use-chat-scroll.ts:100-108). The candidate even carries the oracle-composition module u115b/scroll.rs, but HarnessShell owns a raw gpui ListState instead of integrating it.",
+      "evidence": [
+        "candidate-excerpts.txt",
+        "gpui-list-excerpts.txt",
+        "oracle-excerpts.txt",
+        "mechanical-comparison.json"
+      ]
+    },
+    {
+      "id": "SA-5",
+      "title": "pin release still lacks the oracle 25 px bottom tolerance",
+      "severity": "major",
+      "candidate_status": "residual",
+      "fleet45_classification": "residual",
+      "candidate_refs": [
+        "gpui-0.2.2/src/elements/list.rs:495-534",
+        "gpui-0.2.2/src/elements/list.rs:875-899",
+        "rust/apps/dsh-gpui/src/main.rs:20227-20236",
+        "rust/crates/client/ui-chat/src/units/u115b/scroll.rs:19-20",
+        "rust/crates/client/ui-core/src/scroll/mod.rs:66-69,85-96"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-chat/src/client/chat/use-chat-reading.ts:7,277",
+        "packages/client/ui-chat/src/client/chat/use-scroll-follow.ts:62-67,90-95"
+      ],
+      "reproduction": "From exact bottom, reader-scroll upward by 1-25 px. Oracle treats positions within FOLLOW_THRESHOLD+1 (25 px) as nearBottom and can retain followingTail. gpui keeps the None bottom sentinel only when new_scroll_top == scroll_max exactly; any nonzero deviation writes Some(ListOffset), permanently releasing bottom ownership (list.rs:509-521). HarnessShell installs only the raw ListState scroll handler and performs no tolerance correction.",
+      "evidence": [
+        "gpui-list-excerpts.txt",
+        "oracle-excerpts.txt",
+        "candidate-excerpts.txt"
+      ]
+    },
+    {
+      "id": "SA-6",
+      "title": "Back-to-bottom visibility still underreports released tail ownership",
+      "severity": "major",
+      "candidate_status": "residual",
+      "fleet45_classification": "residual",
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:20227-20236",
+        "rust/apps/dsh-gpui/src/main.rs:20500-20531"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-chat/src/client/chat/ChatView.tsx:306-317"
+      ],
+      "reproduction": "Release tail ownership while the final row remains partly visible (for example a small upward scroll beyond the oracle tolerance). The native shell derives transcript_scrolled_up as event.is_scrolled && visible_range.end < event.count, so if any part of the final row remains visible visible_range.end remains count and no affordance appears. Oracle renders the control for every !scroll.followingTail state.",
+      "evidence": [
+        "candidate-excerpts.txt",
+        "oracle-excerpts.txt"
+      ]
+    },
+    {
+      "id": "SA-7",
+      "title": "Back-to-bottom click still does not restore bottom-owned following",
+      "severity": "major",
+      "candidate_status": "residual",
+      "fleet45_classification": "residual",
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:20516-20524",
+        "gpui-0.2.2/src/elements/list.rs:359-389",
+        "gpui-0.2.2/src/elements/list.rs:539-550",
+        "rust/crates/client/ui-core/src/scroll/mod.rs:126-156"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-chat/src/client/chat/use-chat-scroll.ts:193-197",
+        "packages/client/ui-chat/src/client/chat/use-chat-reading.ts:83-88"
+      ],
+      "reproduction": "Click the circular affordance during streaming, then let the last row grow. The click calls scroll_to_reveal_item(row_count - 1) and hides the button. gpui scroll_to_reveal_item always writes Some(scroll_top) (list.rs:388), never the None bottom sentinel, even when it lands exactly at scroll_max. Oracle returnToBottom cancels navigation and calls reading.followTail(), restoring follow ownership.",
+      "evidence": [
+        "candidate-excerpts.txt",
+        "gpui-list-excerpts.txt",
+        "oracle-excerpts.txt"
+      ]
+    },
+    {
+      "id": "SA-8",
+      "title": "multiple reasoning blocks in one assistant step share one disclosure identity",
+      "severity": "minor",
+      "candidate_status": "residual-unclassified",
+      "fleet45_classification": "newly-identified-not-in-fleet45-set",
+      "candidate_refs": [
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:287-299",
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:589-604",
+        "rust/apps/dsh-gpui/src/main.rs:20271-20317",
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1707-1728",
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:2279-2303"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-chat/src/client/chat/AssistantMarkdown.tsx:97-108"
+      ],
+      "reproduction": "Use an assistant step containing two nonblank reasoning blocks; the candidate itself tests this shape in only_the_trailing_reasoning_block_shimmers_while_streaming. Both flattened Row::Reasoning values carry the same assistant anchor seq. HarnessShell keys interaction state as reasoning:{seq}, and transcript.rs keys the rendered row flat-{seq}. Clicking one disclosure toggles the other. Oracle renders ReasoningRow with key={i}, making disclosure identity block-indexed and independent.",
+      "evidence": [
+        "candidate-excerpts.txt",
+        "oracle-excerpts.txt"
+      ]
+    },
+    {
+      "id": "SA-9",
+      "title": "running Think shimmer is only a partial oracle projection and ignores reduced motion",
+      "severity": "minor",
+      "candidate_status": "changed-new-partial-implementation",
+      "fleet45_classification": "new-in-post-fleet57-think-implementation",
+      "candidate_refs": [
+        "rust/crates/client/ui-chat/src/units/u116b/reasoning.rs:202-251",
+        "rust/crates/client/ui-chat/src/units/u116b/reasoning.rs:249-307"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-primitives/src/DisclosureRow.tsx:114-117",
+        "packages/client/ui-chat/src/client/chat/ReasoningRow.tsx:64-77",
+        "packages/client/ui-primitives/src/TextShimmer.tsx:37-58",
+        "packages/client/ui-primitives/src/TextShimmer.module.css:61-88"
+      ],
+      "reproduction": "Stream a reasoning tail and inspect the collapsed Think row. Oracle DisclosureRow wraps both the Think title and collapsed separator/summary in TextShimmer active=running, so the title and separator participate in the shimmer; its CSS disables the animation under prefers-reduced-motion. Candidate adds animation only inside the summary flex child after the static Think title and static separator have already been emitted, and Animation::new(...).repeat() has no reduced-motion gate in this renderer.",
+      "evidence": [
+        "candidate-excerpts.txt",
+        "oracle-excerpts.txt"
+      ]
+    }
+  ],
+  "static_passes": [
+    {
+      "id": "SA-1",
+      "status": "fixed",
+      "summary": "Running state is represented and threaded at exact candidate: Row::Reasoning has running (transcript.rs:105-110), projections compute streaming && trailing-block (transcript.rs:287-299,589-604), the adapter passes running into reasoning_row_model (transcript.rs:1707-1728), and the render arm no longer discards it (transcript.rs:2035-2040). This matches oracle AssistantMarkdown.tsx:106-107 at state-propagation level; visual nonparity remains SA-9."
+    },
+    {
+      "id": "SA-4",
+      "status": "fixed-presence-only",
+      "summary": "The circular chevron-down Back-to-bottom control exists at main.rs:20500-20531, but SA-6/SA-7 prevent oracle-equivalent state semantics."
+    },
+    {
+      "id": "THINK-STICKY",
+      "status": "static-pass",
+      "summary": "Expanded Think header has a native sticky/pinned projection: reasoning.rs:343-350 inserts a header spacer plus separate header, and reasoning.rs:366-416 clamps the header between the scroll clip top and row bottom. No runtime painting claim is made."
+    },
+    {
+      "id": "STREAM-DELIVERY",
+      "status": "changed-partial-pass",
+      "summary": "Transient live chunks mutate the assembler incrementally and notify the shell without republishing the central window (main.rs:1662-1682,1949-1971; exact test at main.rs:22064-22105). This improves delivery freshness but does not fix SA-2 rendering or SA-3/SA-5/SA-6/SA-7 scrolling semantics."
+    }
+  ],
+  "classification_summary": {
+    "SA-1": "fixed",
+    "SA-2": "residual",
+    "SA-3": "residual",
+    "SA-4": "fixed-in-presence-only",
+    "SA-5": "residual",
+    "SA-6": "residual",
+    "SA-7": "residual",
+    "SA-8": "residual-unclassified-newly-identified",
+    "SA-9": "changed-new-partial-implementation"
+  },
+  "runtime": {
+    "binary_hashes_match_manifest": true,
+    "binary_sizes_match_manifest": true,
+    "manifest_built_at": "2026-11-29T15:20:18.665153+00:00",
+    "binary_verified_at": "2026-11-29T15:29:05.102649+00:00",
+    "launch_time": null,
+    "screenshot_time": null,
+    "screenshots": [],
+    "lock_present": true,
+    "lock_checks": [
+      {
+        "at": "2026-11-29T15:24Z",
+        "owner": "lane=double-escape-cancel-residual pid=23434 acquired_at=2026-11-29T15:24:52.207899Z",
+        "approximate": true,
+        "note": "exact check time was not captured; owner acquisition timestamp is exact"
+      },
+      {
+        "at": "2026-11-29T15:29Z",
+        "owner": "lane=commands-goal-plan-permission-residual pid=19809 acquired=2026-11-29T15:29:22Z",
+        "approximate": true,
+        "note": "exact check time was not captured; owner acquisition timestamp is exact"
+      },
+      {
+        "at": "2026-11-29T15:33:08Z",
+        "owner": "lane=bash-jobs-lifecycle-residual fleet60 pid=40497 acquired_at=2026-11-29T15:30:40.814294Z",
+        "approximate": false
+      }
+    ],
+    "status": "not-launched-static-decisive",
+    "justification": "No dsh/dsh-gpui process was launched because /tmp/dsh60-runtime-lock was owned by other lanes whenever checked. The failures are exact-source/certified-dependency/oracle mismatches; runtime interaction cannot make missing streaming threading, exact-equality pin release, visibility predicate, or click semantics oracle-compatible. No old binary was used. Manifest candidate and artifact hashes/sizes match exactly; executable mtimes differ from manifest copy timestamps because the exact-candidate cargo invocation was a 2.39s no-op that did not rewrite unchanged artifacts, as recorded in binary-verification.json."
+  },
+  "summary": "Fail at exact candidate d6e23593. Mechanical exact-source comparison shows the lane-surface ui-chat transcript/assistant/markdown/reasoning files, ui-prelude list wrapper, and Cargo.lock are byte-identical to fleet58, while the lane-relevant main.rs scroll/reasoning snippets are exact. SA-1 state propagation remains fixed and transient delivery remains improved, but five autoscroll/affordance fleet45-overlap defects remain residual, streaming Markdown still discards streaming state, and two reasoning presentation/disclosure nonparities remain. Runtime was not launched because the serialized lock was continuously owned and the static oracle evidence is decisive.",
+  "supporting_machine_evidence": {
+    "evidence": "evidence.md",
+    "matrix": "pass-fail-matrix.json",
+    "binary": "binary-verification.json",
+    "mechanical_comparison": "mechanical-comparison.json",
+    "candidate_excerpts": "candidate-excerpts.txt",
+    "oracle_excerpts": "oracle-excerpts.txt",
+    "gpui_dependency_excerpts": "gpui-list-excerpts.txt",
+    "commands": "commands.txt",
+    "scroll_integration_grep": "scroll-integration-grep.json"
+  }
+}

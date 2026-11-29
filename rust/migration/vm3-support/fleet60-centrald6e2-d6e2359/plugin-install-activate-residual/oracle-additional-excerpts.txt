@@ -1,0 +1,96 @@
+packages/experimental/plugin-market-bundle/cordis.patch.yml:1-12
+1: # Custom plugin indexes: the Host service that reads the index sources the
+2: # user configures and the Web Discover tab of the Plugins page. The
+3: # `plugin_market` tool row in the Creator preset registers its tool only
+4: # while this service is mounted.
+5: - insert:
+6:     - id: plugin-market
+7:       name: '@deepseek-ai/dsh-plugin-market'
+8:       disabled: !!js "!ctx.get('profileContext')"
+9:     - id: ui-plugin-market
+10:       name: '@deepseek-ai/dsh-client-ui-plugin-market'
+
+packages/experimental/plugin-market-bundle/README.md:20-40
+20: - [Dev Note](#dev-note)
+21: 
+22: -----
+23: 
+24: <a id="use-this-package"></a>
+25: ## Use this package
+26: 
+27: Open **Plugins** in the Web sidebar and switch on **Custom plugin indexes** under **Experimental plugins**. The page then shows the **Installed** and **Discover** tabs. Use [Discover](../../client/ui-plugin-market/README.md#use-this-package) to add direct JSON addresses or Git repositories, including private repositories the Host can access, and install their bundles. Switching the bundle off removes the Discover tab and the `plugin_market` tool. The saved index sources stay in the profile.
+28: 
+29: -----
+30: 
+31: <a id="understand-the-implementation"></a>
+32: ## Understand the implementation
+33: 
+34: <details>
+35: <summary>Maintainer details — click to expand</summary>
+36: 
+37: The static `cordis.patch.yml` inserts the `plugin-market` service row, disabled without a profile like `plugin-manager`, and the `ui-plugin-market` browser row. The Creator preset keeps its `tool-plugin-market` row; that plugin registers `plugin_market` only while `pluginMarket` is mounted, so the row neither waits nor shows the tool without this bundle. The Plugins page shows its tabs only when a `plugins.tab` entry exists, so it needs no knowledge of this bundle.
+38: 
+39: </details>
+40: 
+
+packages/client/ui-plugin-market/src/client/index.ts:45-70
+45:       ctx.remote.$on('plugin-manager/changed', () => { controller.bundlesChanged() }),
+46:       ctx.on('connection/reset', () => {
+47:         controller.sourcesChanged()
+48:         controller.detailsReset()
+49:       }),
+50:     ]
+51:     return () => { for (const dispose of disposers) dispose() }
+52:   }, 'ui-plugin-market: host invalidations')
+53:   const face = controller.face(text => ctx.locale.resolveText(text))
+54:   const t = ctx.locale.bind(NS)
+55:   ctx.slots.inject('plugins.tab', () => ctx.slots.register({
+56:     name: 'plugins.tab', id: 'discover', label: () => t('title'), locale: NS, inject: () => face,
+57:   }, DiscoverSection))
+58: }
+
+packages/client/ui-plugin-manager/src/client/config-ledger.ts:52-95
+52: const SLOTS = ['plugins.item', 'plugins.bundle.config', 'plugins.row.config', 'settings.section'] as const
+53: 
+54: /**
+55:  * Project the configuration ledgers as one observable the page binds.
+56:  * @param ctx - the page plugin's context, whose slot registry and locale the projection follows.
+57:  * @returns the ledger source; its snapshot changes only when a ledger or the locale does.
+58:  */
+59: export function configLedgerSource(ctx: ClientContext): HostObservable<ConfigLedger> {
+60:   let versions: readonly number[] = []
+61:   let revision = -1
+62:   let ledger: ConfigLedger = { items: [], bundles: new Set(), rows: new Set(), sections: [] }
+63:   const keysOf = (name: 'plugins.bundle.config' | 'plugins.row.config'): ReadonlySet<string> =>
+64:     new Set(ctx.slots.entries(name).flatMap(entry => entry.options.key === undefined ? [] : [entry.options.key]))
+65:   return {
+66:     getSnapshot: () => {
+67:       const next = SLOTS.map(name => ctx.slots.getVersion(name))
+68:       const current = ctx.locale.getSnapshot().revision
+69:       if (current !== revision || next.some((version, index) => version !== versions[index])) {
+70:         versions = next
+71:         revision = current
+72:         ledger = {
+73:           items: ctx.slots.entries('plugins.item').map(entry => ({
+74:             /* v8 ignore next -- list-slot registration requires id */
+75:             id: entry.options.id ?? '',
+76:             label: resolveSlotLabel(entry.options.label) ?? '',
+77:           })),
+78:           bundles: keysOf('plugins.bundle.config'),
+79:           rows: keysOf('plugins.row.config'),
+80:           sections: ctx.slots.entries('settings.section').map((entry) => {
+81:             /* v8 ignore next -- list-slot registration requires id */
+82:             const id = entry.options.id ?? ''
+83:             return {
+84:               id,
+85:               label: resolveSlotLabel(entry.options.label) ?? id,
+86:               ...entry.module === undefined ? {} : { module: entry.module },
+87:             }
+88:           }),
+89:         }
+90:       }
+91:       return ledger
+92:     },
+93:     subscribe: (listener) => {
+94:       const offs = [...SLOTS.map(name => ctx.slots.subscribe(name, listener)), ctx.locale.subscribe(listener)]
+95:       return () => { for (const off of offs) off() }

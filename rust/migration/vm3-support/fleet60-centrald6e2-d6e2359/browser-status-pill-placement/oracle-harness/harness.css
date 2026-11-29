@@ -1,0 +1,5 @@
+main { padding: 18px; background: rgb(245, 245, 245); min-height: 100vh; box-sizing: border-box; }
+h1 { font-size: 14px; margin: 0 0 14px; font-weight: 500; }
+.surfaces { display: flex; gap: 24px; align-items: flex-start; }
+.surface-label { font-size: 12px; margin: 0 0 6px; color: rgb(84,85,87); }
+.sidebar-fill { height: 420px; flex: none; }

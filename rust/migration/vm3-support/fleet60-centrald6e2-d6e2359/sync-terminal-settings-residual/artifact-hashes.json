@@ -1,0 +1,412 @@
+{
+  "generated_at": "2026-11-29T15:36:02.824331+00:00",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/sync-terminal-settings-residual",
+  "file_count": 81,
+  "files": [
+    {
+      "path": "binary-verification.json",
+      "bytes": 1139,
+      "sha256": "2800046b7ab56573a5ad1c26e22e4dfa67dc09ea434dabb860be08f6807abb7c"
+    },
+    {
+      "path": "blob-comparison-fleet58-to-candidate.txt",
+      "bytes": 2309,
+      "sha256": "eff2ce308ccf1613e0bad2cdf285f51cdca59e344cd434ed70c4e97d8f34dc33"
+    },
+    {
+      "path": "build-manifest-copy.json",
+      "bytes": 963,
+      "sha256": "dfe91eb2e0c95d85c486f755323ed9a7861dae197aebd85637d3eec1e6912416"
+    },
+    {
+      "path": "build-models-store-usage.txt",
+      "bytes": 617,
+      "sha256": "daa9c3a420dc6df6e6455899aa20b94e0d7500677db26640f9e54b4ad5045284"
+    },
+    {
+      "path": "candidate-commit.txt",
+      "bytes": 41,
+      "sha256": "15ff3fb7fa74ef49b6157ed6cd9251a7ce296f65c0a0ea3cea376d01a87af51c"
+    },
+    {
+      "path": "commands-executed.txt",
+      "bytes": 2176,
+      "sha256": "d5bad1c483e27ff7666e09825c02bc74eaf3dbc4ff5ea373280e1200e216230d"
+    },
+    {
+      "path": "commands.txt",
+      "bytes": 2176,
+      "sha256": "d5bad1c483e27ff7666e09825c02bc74eaf3dbc4ff5ea373280e1200e216230d"
+    },
+    {
+      "path": "defects.json",
+      "bytes": 28345,
+      "sha256": "e74626da2de64a742ad05ce11210c67f74488466783c1ff190ccf82840dc864d"
+    },
+    {
+      "path": "diff-fleet58-to-candidate-adjacent-features.txt",
+      "bytes": 46728,
+      "sha256": "173627300fcf0cf4ab2940e61cf5d1741006c2359ce99dac2c6a466a22e5308e"
+    },
+    {
+      "path": "diff-fleet58-to-candidate-event-window.txt",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "diff-fleet58-to-candidate-main.txt",
+      "bytes": 22456,
+      "sha256": "b95a8706bb286c812aef66dd6ae2bc8a36dfb2316ab977f43f5107ae17030ed0"
+    },
+    {
+      "path": "diff-names-fleet58-to-candidate-full.txt",
+      "bytes": 1191,
+      "sha256": "527b66c5fc4c36d23ebf72ded1ab660ccf3ed0ad7b0a4920c5acbda702385109"
+    },
+    {
+      "path": "diffstat-fleet58-to-candidate-full.txt",
+      "bytes": 1622,
+      "sha256": "a3c8799bd170177d8bc7e4f7e6f2c969f4934cba5b3f76929e104904f9f76b76"
+    },
+    {
+      "path": "evidence.md",
+      "bytes": 37223,
+      "sha256": "a3ce11b2e30ddc66ab6edd33294299bc461f373d6a7770c6966fcab05eb3dba3"
+    },
+    {
+      "path": "exact-candidate-tree-grep.json",
+      "bytes": 144674,
+      "sha256": "8e42a46489d3de029d900a72e0be166fd3eb79f6e3cae9e639a14b2c52643af6"
+    },
+    {
+      "path": "exact-candidate-tree-grep.txt",
+      "bytes": 139867,
+      "sha256": "1b0e5ccdd79d20f157b1b99401df511f79b8cb3434a0ee3a41c6fe41db8eae9d"
+    },
+    {
+      "path": "excerpts/oracle-gateway-waterfall-delivery-settlement.txt",
+      "bytes": 3476,
+      "sha256": "9f122a2e63cd69bc25322c73d3a74058a9d7b846f1faa04b9c68c1baea001277"
+    },
+    {
+      "path": "excerpts/oracle-journal-stream-restart-dispose-repair.txt",
+      "bytes": 11112,
+      "sha256": "45decd30f19300bb7f4b28b7055a85703c18b28783135a2f537adad19cfed5c2"
+    },
+    {
+      "path": "excerpts/oracle-llm-reasoning-null-validation.txt",
+      "bytes": 1847,
+      "sha256": "75c63f1f53d2cada00fb928d35eab1a00ebb7f0d3c7b84272a674cc0194fb4d6"
+    },
+    {
+      "path": "excerpts/oracle-model-catalog-generation.txt",
+      "bytes": 3016,
+      "sha256": "001ab549aeb964a6b10ebb3d432dbfdd955deb9a7aa24937fed596dd43bad8f0"
+    },
+    {
+      "path": "excerpts/oracle-model-directory-select-reset.txt",
+      "bytes": 3488,
+      "sha256": "a1a44cd7ffe1651c4f62daf872167e3df6332a75cd101e4d781e14204eb66c04"
+    },
+    {
+      "path": "excerpts/oracle-model-select-effort-omit.txt",
+      "bytes": 851,
+      "sha256": "9ae28b1f64b564eba50b3d09b8eb8c7c6c8065a1e129e2ad8ed2217c467a20fb"
+    },
+    {
+      "path": "excerpts/oracle-model-service-invalidation-reset.txt",
+      "bytes": 2088,
+      "sha256": "6e3c50a7b9adeb6ca74f52955150fbe11a8521b6a1dd1b21e14ac5cb89b3f401"
+    },
+    {
+      "path": "excerpts/oracle-remote-events-waterfall-result.txt",
+      "bytes": 8098,
+      "sha256": "78d1698651714338c14d3b70e5724fc86ec2cd82cc1f2cccd616f61b111d86cb"
+    },
+    {
+      "path": "excerpts/oracle-remote-stream-reconnect.txt",
+      "bytes": 7980,
+      "sha256": "87336f6f4bc144fd38e67176af8653b0cf9ff8a2234336f0bfd66527ba380775"
+    },
+    {
+      "path": "excerpts/oracle-session-transport-revision-buffer.txt",
+      "bytes": 4605,
+      "sha256": "2e1dc3746dce9a75ba62397ef644af86a913f357ebadd58d135921c355acd416"
+    },
+    {
+      "path": "excerpts/oracle-settings-models-invalidation.txt",
+      "bytes": 1640,
+      "sha256": "5405d7004ea818be894e2e1a6b819386801ed6852e285cf6170496d642014246"
+    },
+    {
+      "path": "excerpts/oracle-terminal-attachment-finally.txt",
+      "bytes": 2042,
+      "sha256": "48b355fdb45483c0853b607ccd75af67728adacc548e24ef55bb5047b33c7564"
+    },
+    {
+      "path": "excerpts/oracle-terminal-close-dispose.txt",
+      "bytes": 1975,
+      "sha256": "9c007d50c6b2f1da2fe647032a65743990e41545daa7496f6e8d8efcb129af8b"
+    },
+    {
+      "path": "excerpts/oracle-user-questions-wait-claim.txt",
+      "bytes": 3613,
+      "sha256": "79f27554d64fdffe7e9a8557322b62b8bbf0f7b3771f68811a01f8e172aae664"
+    },
+    {
+      "path": "excerpts/oracle-user-questions-wait-contract.txt",
+      "bytes": 1173,
+      "sha256": "77063be449e6587e83eb0b1652edb9edc37d2a21d33289bcba99eb6a32b62f2a"
+    },
+    {
+      "path": "excerpts/rust-assistant-stream-fold.txt",
+      "bytes": 6115,
+      "sha256": "ceb5b815d0b0e99ea89183a66a6b7d1d192c27ccae6fe646d2915820745a11af"
+    },
+    {
+      "path": "excerpts/rust-assistant-wire-revisions.txt",
+      "bytes": 3973,
+      "sha256": "915f3046ef91efb080495aa42e32dd016f298c7ae7a3f284f9acf21f311d0e42"
+    },
+    {
+      "path": "excerpts/rust-event-window-incremental-update.txt",
+      "bytes": 8590,
+      "sha256": "d089b2cdc1716c3a903bdec132208519b3ce2a5aacf78fbfcea1999aeebcf96e"
+    },
+    {
+      "path": "excerpts/rust-main-host-event-listener.txt",
+      "bytes": 17245,
+      "sha256": "de51dc6a258635d744f591fdf7b3d25f906c38ef516d6649664a867200e7e202"
+    },
+    {
+      "path": "excerpts/rust-main-incremental-transcript-update.txt",
+      "bytes": 14084,
+      "sha256": "6bc8ac91e4ed4c5d7d39c01213d0a6cc0f692fadea11cb1198c05b856a9d6217"
+    },
+    {
+      "path": "excerpts/rust-main-models-loading.txt",
+      "bytes": 1510,
+      "sha256": "56e5b8f8028a8b7be3dc37fd1ecf7f0ff7837f58f0f60f44f2d0f2c6565fa5d9"
+    },
+    {
+      "path": "excerpts/rust-models-host-invalidation-bridge.txt",
+      "bytes": 6192,
+      "sha256": "bbf1b4407d659eb64f8142bb7eef1b6133fdc489cfda8c7fb124f01542c18231"
+    },
+    {
+      "path": "excerpts/rust-models-settings-loading.txt",
+      "bytes": 5393,
+      "sha256": "844d2e0dfc76be9bbb8d27f1adcb9572899b976c47376acc6998e447c5b0ea85"
+    },
+    {
+      "path": "excerpts/rust-question-waterfall-contract.txt",
+      "bytes": 5560,
+      "sha256": "551fd4a1bf6a0ad5f5b8a34dfee7f3ed96b4e32057c56faf3deb198c26c4c8c5"
+    },
+    {
+      "path": "excerpts/rust-questions-waterfall.txt",
+      "bytes": 4651,
+      "sha256": "792824157501c1bb304be98c09d804540ebbcb4b044bcef87dd1fc9a1a1ea08c"
+    },
+    {
+      "path": "excerpts/rust-remote-connection-addition.txt",
+      "bytes": 4939,
+      "sha256": "e5b2f709305428480d211640a0d2f10eb2f7293bf0f1f9e457b02790ddef0513"
+    },
+    {
+      "path": "excerpts/rust-remote-event-downlink-parser.txt",
+      "bytes": 4395,
+      "sha256": "4c467b2fd572551dc527b70eb63739544f5838705b339a143f430038b7e719b3"
+    },
+    {
+      "path": "excerpts/rust-remote-session-event-stream.txt",
+      "bytes": 10795,
+      "sha256": "0250342ae283ec313c17eb2bd014e672a95e306134c0d9b11b4b0338e14f07fe"
+    },
+    {
+      "path": "excerpts/rust-select-model-wire-contract.txt",
+      "bytes": 4924,
+      "sha256": "a42b970f42ee022009a9eeca841b5ced7f3b445dc40fb93efa6b9d260ef907b2"
+    },
+    {
+      "path": "excerpts/rust-session-control-rebaseline.txt",
+      "bytes": 6119,
+      "sha256": "f848d00e2dc99e9109b416a236a7a422acb050932e788eaf3d6446dcbf8ce343"
+    },
+    {
+      "path": "excerpts/rust-session-manager-connected.txt",
+      "bytes": 1576,
+      "sha256": "7e70a52b67ffbad0398495e9ed8226406ef2ed5623d7e47fb406dc9af6d4ddeb"
+    },
+    {
+      "path": "excerpts/rust-terminal-attachment-detach-drop.txt",
+      "bytes": 5269,
+      "sha256": "e77687370cb4aaec32b6dfb7f8759b9cfd5e3fb8ca80b755d9efd4c1dafc1769"
+    },
+    {
+      "path": "excerpts/rust-terminal-create-close-dispose.txt",
+      "bytes": 3202,
+      "sha256": "6596fbff4dc9b89d95a9aeacef5e6ba65973cb4914b7e15003857c9ba5576a52"
+    },
+    {
+      "path": "excerpts/rust-web-client-approval-question-comparison.txt",
+      "bytes": 9396,
+      "sha256": "ac7a535cc4fdba874c121aab3fc26222b44c9b3cdbe6c8841e7ff50639db4451"
+    },
+    {
+      "path": "find-window.swift",
+      "bytes": 734,
+      "sha256": "bacf32470e4ba270bb519e26be1f3d951c0b5212ae0bb337e10ae97436db1285"
+    },
+    {
+      "path": "fleet58-baseline-commit.txt",
+      "bytes": 41,
+      "sha256": "95cc97260ff0cdeef1c6863822f4ca51a6d951fbb59f549a704656795b5ea169"
+    },
+    {
+      "path": "freshness.json",
+      "bytes": 2283,
+      "sha256": "937411a0ac5b2d76492aeb5004e37edc0657c01728dacdc5afe2c6c25053a8fe"
+    },
+    {
+      "path": "generate_static.py",
+      "bytes": 17639,
+      "sha256": "6d88c8844ef1b3a29caf1717f88817961e7ae67c443af06efaf1b12e53050062"
+    },
+    {
+      "path": "grep-evidence.json",
+      "bytes": 15725,
+      "sha256": "23ef603d916a2711595471ccf5e06d35959e1ac607e8996b2f1882569d67bdd8"
+    },
+    {
+      "path": "host_mitm.py",
+      "bytes": 12494,
+      "sha256": "19550b9b4d2f12c4df77c4b71f3d291a2debe0365332bace350d949da682098d"
+    },
+    {
+      "path": "lane-structured-output.json",
+      "bytes": 1016,
+      "sha256": "8ba0edad9fff2aeebce088e7beced60abd63c31664db41a51f559711f90fc0a7"
+    },
+    {
+      "path": "logs/runtime-actions.jsonl",
+      "bytes": 38890,
+      "sha256": "072f4d71574c7744a97e6d379e514c4539eddb414dadbe8d3713fc4b7f440af6"
+    },
+    {
+      "path": "negative-positive-grep-evidence.txt",
+      "bytes": 7974,
+      "sha256": "2d043327e189bc54c4091ee8eae3ad6f5f60dedade18b2d297759073cace6790"
+    },
+    {
+      "path": "oracle-revision.txt",
+      "bytes": 75,
+      "sha256": "c130f8896b0c0a3ce23588353d87c8d958e6e58356451731b68c17058a1f705f"
+    },
+    {
+      "path": "pass-fail-matrix.json",
+      "bytes": 10662,
+      "sha256": "6e24a62de6032bb20b1be58be11804b63addc2771bb038dc5b693fceafa6eeb5"
+    },
+    {
+      "path": "post-fleet58-added-line-repair-scan.txt",
+      "bytes": 163,
+      "sha256": "dda217f7db667108dd4900da1275ead5a86b06ef9c71a6ca4365432d279c5ea8"
+    },
+    {
+      "path": "post-fleet58-commit-log.txt",
+      "bytes": 1131,
+      "sha256": "1068e0e434d5adae35f246f9cae67e58d7f6130efa409f9fc14e0759075f5100"
+    },
+    {
+      "path": "post-fleet58-diff-line-overlap.json",
+      "bytes": 670,
+      "sha256": "c9ceb0948cdf3acc54df75be1067faf49d153b7273ee5e985d7148c01aaf8f57"
+    },
+    {
+      "path": "post-fleet58-feature-overlap.json",
+      "bytes": 6934,
+      "sha256": "3602aaf9f5bdcfddb608cf4ef223c75a934ec6ff11df53118444cafff44885c1"
+    },
+    {
+      "path": "probe_events.js",
+      "bytes": 3474,
+      "sha256": "2da3241b21c86c79d4d2a09e394a1cef7b1dcc76e8ed8590387bea54b2cf4777"
+    },
+    {
+      "path": "relevant-region-diff-overlap.json",
+      "bytes": 13389,
+      "sha256": "68329792788db4b82449dcaad536564386faac044ee1df7592f06d4b5be1231e"
+    },
+    {
+      "path": "result.json",
+      "bytes": 34919,
+      "sha256": "3abb9fbb55594b0233a3bca155cf675129e4aa1f4eb0ea1cb7ea5fd560afdf7f"
+    },
+    {
+      "path": "run-validation.stderr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "run-validation.stdout.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "run_runtime_validation.py",
+      "bytes": 14058,
+      "sha256": "822a107ec176259ca0ae97bb9184e44779474bfe96e0f67eb54406bd6de926d5"
+    },
+    {
+      "path": "runtime-analysis.json",
+      "bytes": 583,
+      "sha256": "4ec38b978b229f07fdc95768a87f4f63e173fac488af7f788c0cac0625090f15"
+    },
+    {
+      "path": "runtime-summary.json",
+      "bytes": 208,
+      "sha256": "e7f69dbe43cddc99b2c5e1e6429a093f71645341756751b19679bb41c88d35b4"
+    },
+    {
+      "path": "source-object-hashes.json",
+      "bytes": 6422,
+      "sha256": "cbc0c5cec2d8c052641f1b129572922b91b6601a890437b4e540b3996ef7911b"
+    },
+    {
+      "path": "static-analysis.json",
+      "bytes": 14563,
+      "sha256": "87e22bc2028b9a9c883ff402ab2a51967f5e043332a34d0a83fb88aa5de5475e"
+    },
+    {
+      "path": "static-generation.stderr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "static-generation.stdout.json",
+      "bytes": 6692,
+      "sha256": "1048423e5e7964ec7fb0aecc6de02c0b72a9d2b1602179d6ea06d61d1c884ce5"
+    },
+    {
+      "path": "write-results.stderr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "write-results.stdout.json",
+      "bytes": 206,
+      "sha256": "4aa494d2695d97f2ad5fc5fcb351a342c95ed84f423f50a61196a23da95eac77"
+    },
+    {
+      "path": "write_evidence60.py",
+      "bytes": 7135,
+      "sha256": "17caf79d9b136caa7411cac11508ddef9da2df0154053f65db3ab5b81c458161"
+    },
+    {
+      "path": "write_results60.py",
+      "bytes": 13532,
+      "sha256": "743dce08c9ee54ea2810a608673174db017bd6dbae9a0be1f759acbbb3e00797"
+    }
+  ]
+}

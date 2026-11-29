@@ -1,0 +1,23 @@
+{
+  "endpoint": "session/selectModel",
+  "rpcId": "rwe60-select-model",
+  "started_at": "2026-11-29T15:29:51.356760Z",
+  "finished_at": "2026-11-29T15:29:51.357213Z",
+  "http_status": 200,
+  "body_text": "{\"type\":\"server-response\",\"rpcId\":\"rwe60-select-model\",\"result\":{\"ok\":false,\"error\":{\"code\":\"session/model-unavailable\",\"message\":\"Select an available model before sending a message.\",\"details\":{\"provider\":\"nvidia-nim\",\"model\":\"nvidia/nemotron-3.5-bolt-e4b\"}}}}",
+  "body_json": {
+    "type": "server-response",
+    "rpcId": "rwe60-select-model",
+    "result": {
+      "ok": false,
+      "error": {
+        "code": "session/model-unavailable",
+        "message": "Select an available model before sending a message.",
+        "details": {
+          "provider": "nvidia-nim",
+          "model": "nvidia/nemotron-3.5-bolt-e4b"
+        }
+      }
+    }
+  }
+}

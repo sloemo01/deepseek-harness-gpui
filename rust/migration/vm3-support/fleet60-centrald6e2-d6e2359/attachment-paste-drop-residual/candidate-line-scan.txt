@@ -1,0 +1,74 @@
+# exact candidate line scan
+candidate=d6e23593aa48c69ef4e823a842eaddb61d2ad200
+generated=2026-11-29T15:37:03Z
+
+## AP-1 composer paste
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/ui-prelude/src/composer_view.rs:204:                    if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) {
+
+## AP-2 document paste routing production wiring
+no production matches in rust/apps/dsh-gpui/src
+register_file_intake all-crate production/test hits:
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-conversation/src/units/u119a/slots.rs:928:    pub register_file_intake: ComposerFileIntake,
+
+## AP-3 ExternalPaths drop handlers
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/apps/dsh-gpui/src/main.rs:19983:                                .drag_over::<gpui::ExternalPaths>(|style, _, _, _| {
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/apps/dsh-gpui/src/main.rs:19986:                                .on_drop::<gpui::ExternalPaths>(move |paths, _, cx| {
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/apps/dsh-gpui/src/main.rs:20542:                                .drag_over::<gpui::ExternalPaths>(|style, _, _, _| {
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/apps/dsh-gpui/src/main.rs:20545:                                .on_drop::<gpui::ExternalPaths>(move |paths, _, cx| {
+u146a drag/drop production callers:
+no production callers of AttachmentView drag_enter/drop_items
+
+## AP-4 directory/path classification
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/apps/dsh-gpui/src/main.rs:13172:                    directory: path.is_dir(),
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/apps/dsh-gpui/src/main.rs:13212:            if path.is_dir() {
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-conversation/src/units/u121a/apply.rs:565:pub fn classify_file_intake(
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-conversation/src/units/u121a/apply.rs:700:        let plan = classify_file_intake(&files, &dirs, Some(&Paths)).unwrap();
+
+## AP-5 refusal interaction
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-attachment/src/units/u146a/view.rs:1235:fn interactive(button: Stateful<Div>, label: SharedString, cx: &App) -> Stateful<Div> {
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-attachment/src/units/u146a/view.rs:1242:        .tooltip(move |_, cx| cx.new(|_| Tooltip(label.clone())).into())
+
+## AP-6 canonical object publication
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/attachment/attachment-local/src/units/u009b/canonical_store.rs:111:async fn publish_object(root: &Path, sha256: &str, data: &[u8]) -> Result<(), CanonicalError> {
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/attachment/attachment-local/src/units/u009b/canonical_store.rs:113:    if tokio::fs::metadata(&path).await.is_ok() {
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/attachment/attachment-local/src/units/u009b/canonical_store.rs:134:    match tokio::fs::rename(&temporary, &path).await {
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/attachment/attachment-local/src/units/u009b/canonical_store.rs:138:            if tokio::fs::metadata(&path).await.is_ok() {
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/attachment/attachment-local/src/units/u009b/canonical_store.rs:184:async fn sync_ancestors_below_root(root: &Path, start: &Path) -> Result<(), CanonicalError> {
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/attachment/attachment-local/src/units/u009b/canonical_store.rs:345:    sync_ancestors_below_root(root, parent).await
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/attachment/attachment-local/src/units/u009b/canonical_store.rs:372:    sync_ancestors_below_root(root, parent).await
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/attachment/attachment-local/src/units/u009b/canonical_store.rs:649:        publish_object(&self.root, &sha256, &data).await?;
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/attachment/attachment-local/src/units/u009b/canonical_store.rs:674:            publish_object(&self.root, &sha256, &data).await?;
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/attachment/attachment-local/src/units/u009b/canonical_store.rs:753:        publish_staged_object(&self.root, &object, staged).await?;
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/attachment/attachment-local/src/units/u009b/canonical_store.rs:755:        publish_immutable_alias(&self.root, &object, &alias, &sha256).await?;
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/attachment/attachment-local/src/units/u009b/canonical_store.rs:776:        publish_staged_object(&self.root, &object, staged).await?;
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/attachment/attachment-local/src/units/u009b/canonical_store.rs:778:        publish_immutable_alias(&self.root, &object, &alias, &sha256).await?;
+
+## AP-7 wheel
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-attachment/src/units/u146a/mod.rs:488:    if delta_y == 0. {
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-attachment/src/units/u146a/mod.rs:496:    Some(if delta_x != 0. {
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-attachment/src/units/u146a/view.rs:1299:                    let step = if delta_y == 0. && delta_x != 0. {
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-attachment/src/units/u146a/view.rs:1308:                        cx.stop_propagation();
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-attachment/src/units/u146a/view.rs:1406:                        cx.stop_propagation();
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-attachment/src/units/u146a/view.rs:1420:                        .on_click(|_, _, cx| cx.stop_propagation())
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-attachment/src/units/u146a/view.rs:1458:                        cx.stop_propagation();
+
+## AP-8 can_accept_drop wiring
+0 occurrences in rust/apps/dsh-gpui/src/main.rs
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:124:    pub can_accept_drop: bool,
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:242:        can_accept_drop: !facts.upload_denied
+
+## AP-9 failure typing/copy
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/apps/dsh-gpui/src/main.rs:1372:    failure: Option<String>,
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/apps/dsh-gpui/src/main.rs:1481:        Ok(Err(error)) => Err(error.message),
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/apps/dsh-gpui/src/main.rs:5035:                        uploads_held_text: cx.t(ns::CONVERSATION, "file.stillUploading"),
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/apps/dsh-gpui/src/main.rs:13080:                    projection.refusal = None;
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/apps/dsh-gpui/src/main.rs:13477:            let text = cx.t(ns::CONVERSATION, "file.stillUploading").to_string();
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/apps/dsh-gpui/src/main.rs:19171:            uploads_held_text: cx.t(ns::CONVERSATION, "file.stillUploading"),
+
+## AP-10 echo attachment id
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/apps/dsh-gpui/src/main.rs:13506:                        id: attachment.receipt_id.clone().unwrap_or_default(),
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/file-upload/src/units/u167a/types.rs:168:pub struct FileUploadValue {
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/file-upload/src/units/u167a/types.rs-169-    pub receipt_id: FileUploadReceiptId,
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/file-upload/src/units/u167a/types.rs-170-    pub file: FileAttachmentRef,
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/file-upload/src/units/u167a/types.rs-171-}
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/file-upload/src/units/u167a/types.rs-172-

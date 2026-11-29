@@ -1,0 +1,126 @@
+{
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/right-sidebar-start-cards-residual",
+  "files": {
+    "candidate-browser-locale.txt": {
+      "bytes": 558,
+      "sha256": "b1602a0ae1b9958a6fcfe18e1fcc7441bab75535a809c6b0021e58dcc77f42ff"
+    },
+    "candidate-files-shortcut-defaults.txt": {
+      "bytes": 1280,
+      "sha256": "f6da146536473720d371a6cf53c1c4835f9ab625d6349096c32fc41a765c7fd9"
+    },
+    "candidate-grep-proof.txt": {
+      "bytes": 319,
+      "sha256": "9928a36e9d5df8606f6fe4dfe105fb2604dad4f59a2b95e01f58fbb8f4437c5f"
+    },
+    "candidate-guide-copy-excerpts.txt": {
+      "bytes": 1476,
+      "sha256": "6d9d2289ac9103b4b7f649306fd02f22a56d8e818fbf696824f898334d21245b"
+    },
+    "candidate-numbered-excerpts.txt": {
+      "bytes": 28630,
+      "sha256": "b9a7c616d0a201f170f4acd92f20503d44d1447ab8341c3b2229bd5b90daa0ee"
+    },
+    "commands.txt": {
+      "bytes": 3236,
+      "sha256": "c4dbfb47fe34b311f806bab884c4d9e0cdf1979313b282813e48edf118a7b9ea"
+    },
+    "crosslane-runtime-actions-excerpt.jsonl": {
+      "bytes": 1225,
+      "sha256": "ce49d9c6a505231e6ca74b93127f86a4c0e0c50fc41c51285a8e7e92af12d9f2"
+    },
+    "crosslane-runtime-provenance.json": {
+      "bytes": 2580,
+      "sha256": "9926ad5529c08e62aa8afee275feb4307c553f7da79b168af94cdc2ae014837e"
+    },
+    "evidence.md": {
+      "bytes": 15162,
+      "sha256": "f46937e8aafb74e465764e88e3e5973dc2637d6de9eaac2747b9fbf1039f0ed1"
+    },
+    "fleet58-region-comparison.json": {
+      "bytes": 2675,
+      "sha256": "2343f8b1ffca0f01f2328d5c00a4ee7f0b7d83fef3e1f6a296307f3d20e344f7"
+    },
+    "fleet58-to-candidate-scoped-commits.txt": {
+      "bytes": 114,
+      "sha256": "fdaa9ca35bb51ff0fef8fb2f03f3820ce3cb08b01ebf014346070e23145d7ce8"
+    },
+    "fleet58-to-candidate-scoped-diffstat.txt": {
+      "bytes": 256,
+      "sha256": "79877ed1ac0ce26dc5a7bf8f45caff039ae708682495bc20992d40e897642e77"
+    },
+    "guide-fleet57-diff.txt": {
+      "bytes": 2961,
+      "sha256": "21b59bc94fd32919e2ff7bfd587ebbc8df744c1b99cb474bb091551bc6dc286b"
+    },
+    "logs/binary-verification.json": {
+      "bytes": 1148,
+      "sha256": "fdc984b1de603d6124004b6ffd62fae19fc3e0b801639462cab085514d1b4963"
+    },
+    "logs/runtime-actions.jsonl": {
+      "bytes": 2243,
+      "sha256": "1d1d779934613cc98d78b18939d985347d544baf8a2a91ba855a72bd305ee8eb"
+    },
+    "macgui.py": {
+      "bytes": 3368,
+      "sha256": "fbf061932dbfc7e1cfab250d4a8e6663d190240416fcaadf6d0c36b96ad9520d"
+    },
+    "open-browser-fleet58-to-candidate-region.diff": {
+      "bytes": 414,
+      "sha256": "94f84ac7a41009ce8d9aacf29e82b6f7f779663b74b69fbb8fb45348ca4d970a"
+    },
+    "oracle-numbered-excerpts.txt": {
+      "bytes": 15001,
+      "sha256": "1ee247ea0e5aaf43eccc96d42a92f8e0e1154a0872074e0107b197eaaf134812"
+    },
+    "oracle-terminal-guide-excerpts.txt": {
+      "bytes": 5392,
+      "sha256": "116d2af31b9afa5506bdc28e631fc073584b32470759c0ee68b17c7b5db6a729"
+    },
+    "pass-fail-matrix.json": {
+      "bytes": 4512,
+      "sha256": "af345ca34abcd963f7a1786b93eb998252001aeff6234634ab05bb48c3f33bc0"
+    },
+    "result.json": {
+      "bytes": 7714,
+      "sha256": "9df014e22fc62b06d4f1b23a979e01a27508ff27f82ffd23e99ec3257e70f7e2"
+    },
+    "runtime-observations.json": {
+      "bytes": 1062,
+      "sha256": "6de9765e2e4f0251e7e3a1f64ea8d9acddc3a367c91dc3d349c40393ad376947"
+    },
+    "runtime-run.log": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "runtime_validate.py": {
+      "bytes": 15468,
+      "sha256": "9ac01ae8f49a5c5e7538fb433752be1d35e41093141d0b2391435267592433de"
+    },
+    "screenshots/crosslane-right-sidebar-panels-01a-start-guide-right576.png": {
+      "bytes": 40985,
+      "sha256": "109882329b7a0cb3e6c158ff269afc9cdb1ceee0566ff44f994492c1ce1a5cc7"
+    },
+    "screenshots/crosslane-right-sidebar-panels-01b-guide-cards-zoom.png": {
+      "bytes": 25674,
+      "sha256": "42452b6ce08524423106655ee83038bfffcc7c2b64c5bfa54d8dc0d9c5dc2239"
+    },
+    "seed-settings.json": {
+      "bytes": 1693,
+      "sha256": "721d3bc7d4efddd6b2520b3d441780c954ff756e6d5b962d5a4ec77de5ec59e5"
+    },
+    "static-analysis.json": {
+      "bytes": 11141,
+      "sha256": "ac522e2eb6005edd9dbadc9d928702771e9545716b9138d65b009c922a5a523c"
+    },
+    "static-run.log": {
+      "bytes": 478,
+      "sha256": "0d287e7642ff80e58aed6fe96338e62f10dc30e5f8c265b65f91db7796ea56bf"
+    },
+    "static_validate.py": {
+      "bytes": 18771,
+      "sha256": "20bcf022e99e595691ae3b7b9e46d146bc042d66f926d2e4887fce8eb6f4809d"
+    }
+  },
+  "generated_at": "2026-11-29T15:33:27Z"
+}

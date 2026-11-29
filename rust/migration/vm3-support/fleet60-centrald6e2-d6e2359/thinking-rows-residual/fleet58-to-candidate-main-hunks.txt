@@ -1,0 +1,22 @@
+@@ -254 +254 @@ use dsh_client_ui_sidebar_browser::units::u169b::{
+@@ -2391,0 +2392,20 @@ fn workspace_location_for_session(
+@@ -4615,2 +4635,2 @@ struct HarnessShell {
+@@ -6250 +6270 @@ impl HarnessShell {
+@@ -13840 +13860,4 @@ impl HarnessShell {
+@@ -13842 +13864,0 @@ impl HarnessShell {
+@@ -14008,2 +14030,16 @@ impl HarnessShell {
+@@ -14012 +14048,2 @@ impl HarnessShell {
+@@ -14017 +14054 @@ impl HarnessShell {
+@@ -14020 +14056,0 @@ impl HarnessShell {
+@@ -14027,0 +14064 @@ impl HarnessShell {
+@@ -14030 +14067,3 @@ impl HarnessShell {
+@@ -14032,0 +14072,3 @@ impl HarnessShell {
+@@ -14034 +14076 @@ impl HarnessShell {
+@@ -14043 +14085 @@ impl HarnessShell {
+@@ -14076,4 +14118,3 @@ impl HarnessShell {
+@@ -15629,6 +15670,7 @@ impl HarnessShell {
+@@ -15638 +15680 @@ impl HarnessShell {
+@@ -16301 +16343,9 @@ impl HarnessShell {
+@@ -16303,3 +16353,2 @@ impl HarnessShell {
+@@ -22106,0 +22156,26 @@ mod tests {
+@@ -22354,0 +22430,68 @@ mod tests {

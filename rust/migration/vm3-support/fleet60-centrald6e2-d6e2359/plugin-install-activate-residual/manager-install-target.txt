@@ -1,0 +1,126 @@
+1095:         if let Some(id) = &request_id {
+1096:             self.emit_event(
+1097:                 PLUGIN_MANAGER_INSTALL_STATE_EVENT,
+1098:                 serde_json::json!({"requestId": id, "phase": "installing"}),
+1099:             );
+1100:             if let Ok(mut installs) = self.installs.lock() {
+1101:                 installs.insert(
+1102:                     id.clone(),
+1103:                     InstallControl {
+1104:                         cancellation: cancellation.clone(),
+1105:                         applying: false,
+1106:                         result: result_slot.clone(),
+1107:                     },
+1108:                 );
+1109:             }
+1110:         }
+1111:         let cleanup = request_id.clone();
+1112:         let this = self;
+1113:         let outcome = async move {
+1114:             if let Some(approved) = options.approved_builds.clone() {
+1115:                 if let Err(error) = approve_builds(&this.config.profile_dir, &approved) {
+1116:                     return Ok(this.failed_result(
+1117:                         ChangeStage::Install,
+1118:                         spec,
+1119:                         ManagementError::operation(error),
+1120:                     ));
+1121:                 }
+1122:             }
+1123:             let mut package_options = this.operation_options();
+1124:             package_options.cancellation = Some(cancellation.clone());
+1125:             package_options.expected = options.expected.clone();
+1126:             let configured = PluginRegistries {
+1127:                 registry: this.config.registry.clone(),
+1128:                 fallback_registries: this.config.fallback_registries.clone(),
+1129:                 resolved: None,
+1130:             };
+1131:             let plan = registry_plan(options.registry.as_ref(), &configured)
+1132:                 .unwrap_or_else(|_| vec![this.config.registry.clone()]);
+1133:             let parsed_for_failure = parse_install_spec(spec).ok();
+1134:             let mut registries_asked = Vec::new();
+1135:             let mut used_registry = None;
+1136:             let mut failed_at = None;
+1137:             let mut run = None;
+1138:             for registry in plan {
+1139:                 if cancellation.is_cancelled() {
+1140:                     break;
+1141:                 }
+1142:                 let mut args = vec!["add".into(), anchor_path_spec(spec, &this.config.cwd)];
+1143:                 if options.save_exact == Some(true) {
+1144:                     args.push("--save-exact".into());
+1145:                 }
+1146:                 args.extend(registry_arguments(&registry));
+1147:                 registries_asked.push(registry.clone());
+1148:                 let attempt =
+1149:                     run_plugin_command(&this.operation_context(), &args, &package_options).await;
+1150:                 let attribution = attempt.as_ref().ok().and_then(|package| {
+1151:                     package.kind.and_then(|kind| {
+1152:                         parsed_for_failure
+1153:                             .as_ref()
+1154:                             .map(|parsed| attribute_failure(kind, &package.output, parsed))
+1155:                     })
+1156:                 });
+1157:                 let registry_failed = attribution == Some(RegistryFailureAttribution::Registry);
+1158:                 let finished = attempt.as_ref().ok().is_some_and(|package| {
+1159:                     package.exit_code == 0 && package.timed_out != Some(true)
+1160:                         || package.incompatible.is_some()
+1161:                         || package.unmet.is_some()
+1162:                 }) || cancellation.is_cancelled();
+1163:                 used_registry = Some(registry);
+1164:                 if !finished {
+1165:                     failed_at = match attribution {
+1166:                         Some(RegistryFailureAttribution::Registry) => {
+1167:                             Some(FailureLocation::Registry)
+1168:                         }
+1169:                         Some(RegistryFailureAttribution::SpecHost) => {
+1170:                             Some(FailureLocation::SpecHost)
+1171:                         }
+1172:                         _ => None,
+1173:                     };
+1174:                 }
+1175:                 run = Some(attempt);
+1176:                 if finished || !registry_failed {
+1177:                     break;
+1178:                 }
+1179:             }
+1180:             let run = run.unwrap_or_else(|| Err("no registry was asked".into()));
+1181:             match run {
+1182:                 Ok(package) if package.exit_code == 0 && package.timed_out != Some(true) => {
+1183:                     let manifest = read_profile_manifest("dsh", &this.config.profile_dir)?;
+1184:                     let dependencies = direct_dependencies(&manifest);
+1185:                     let parsed_name =
+1186:                         parse_install_spec(spec)
+1187:                             .ok()
+1188:                             .and_then(|parsed| match parsed {
+1189:                                 ParsedInstallSpec::Registry { name, .. } => Some(name),
+1190:                                 ParsedInstallSpec::Path { path, .. } => {
+1191:                                     fs::read_to_string(PathBuf::from(path).join("package.json"))
+1192:                                         .ok()
+1193:                                         .and_then(|text| serde_json::from_str::<Value>(&text).ok())
+1194:                                         .and_then(|value| {
+1195:                                             value
+1196:                                                 .get("name")
+1197:                                                 .and_then(Value::as_str)
+1198:                                                 .map(str::to_owned)
+1199:                                         })
+1200:                                 }
+1201:                                 _ => None,
+1202:                             });
+1203:                     let name = options
+1204:                         .expected
+1205:                         .as_ref()
+1206:                         .map(|expected| expected.name.clone())
+1207:                         .or(parsed_name)
+1208:                         .or_else(|| dependencies.keys().last().cloned());
+1209:                     let Some(name) = name else {
+1210:                         return Ok(this.failed_result(
+1211:                             ChangeStage::Install,
+1212:                             spec,
+1213:                             ManagementError::new(ManagementErrorCode::AmbiguousInstall),
+1214:                         ));
+1215:                     };
+1216:                     if options.enabled != Some(false) {
+1217:                         let selected = this.set_bundle_enabled(&name, true).await?;
+1218:                         if selected.application == ChangeApplication::Failed {
+1219:                             return Ok(selected);
+1220:                         }

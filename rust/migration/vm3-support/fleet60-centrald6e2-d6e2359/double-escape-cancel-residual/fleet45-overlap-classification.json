@@ -1,0 +1,29 @@
+{
+  "candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "fleet45_overlap": {
+    "R1": {
+      "classification": "stale-subsumed-by-regression",
+      "note": "over-cancellation/reset reproduction cannot occur because no cancellation path exists; missing semantics are subsumed by D1/D2"
+    },
+    "R2": {
+      "classification": "stale-subsumed-by-regression",
+      "note": "over-cancellation/reset reproduction cannot occur because no cancellation path exists; missing semantics are subsumed by D1/D2"
+    },
+    "R3": {
+      "classification": "stale-subsumed-by-regression",
+      "note": "eligibility reproduction cannot occur because no cancellation path exists; missing semantics are subsumed by D1/D2"
+    },
+    "R4": {
+      "classification": "residual-native-GPUI; partially-changed-standalone-web-catalog",
+      "note": "native fixed response.stop registration/reference remains absent; the adjacent standalone-Web catalog row exists but is not native registration"
+    },
+    "R5": {
+      "classification": "residual",
+      "note": "cancel failure still does not reach composer promptError toast slot"
+    },
+    "R6": {
+      "classification": "stale-subsumed-by-regression",
+      "note": "target/generation mismatch reproduction cannot occur because no cancellation path exists; missing semantics are subsumed by D1/D2"
+    }
+  }
+}

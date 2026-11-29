@@ -1,0 +1,10 @@
+--- working-directory remains a legacy admission lines 714-721 ---
+   714	    LegacyAdmission {
+   715	        name: "@deepseek-ai/dsh-working-directory",
+   716	        reason: "first-party product compatibility admission pending native factory implementation",
+   717	    },
+   718	    LegacyAdmission {
+   719	        name: "@deepseek-ai/dsh-workspace",
+   720	        reason: "first-party product compatibility admission pending native factory implementation",
+   721	    },
+

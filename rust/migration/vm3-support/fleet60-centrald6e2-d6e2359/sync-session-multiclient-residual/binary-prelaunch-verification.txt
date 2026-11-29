@@ -1,0 +1,7 @@
+Prelaunch verification sequence for the final runtime copy:
+- Before preserving attempt3 at 2026-11-29T15:50:08Z and before final lock acquisition at 2026-11-29T15:50:18Z, /Users/devin/dsh-fleet60-runtime/dsh was checked with shasum/stat against build-manifest.json.
+- Observed sha256: 39d7ac0d09629d5f2720aa41f64630f1223db53579f93c904d6fe260a940b35a
+- Observed size: 62089168
+- Observed exact mtime: 2026-11-29T15:20:18.515532Z
+- Manifest sha256/size/mtime matched those values.
+The consolidated machine-readable comparison, including both the target artifact and runtime copy, is binary-verification.json.

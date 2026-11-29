@@ -1,0 +1,22 @@
+{
+  "redacted_at": "2026-11-29T15:44:12.386697Z",
+  "runtime-terminal-e2e.jsonl": {
+    "redactions": {
+      "styled_screen": 1
+    },
+    "new_size_bytes": 8276
+  },
+  "runtime-attach-abort.jsonl": {
+    "redactions": {
+      "styled_screen": 2
+    },
+    "new_size_bytes": 2649
+  },
+  "runtime-lifecycle-probes.jsonl": {
+    "redactions": {
+      "direct_child_process_command": 1
+    },
+    "new_size_bytes": 17198
+  },
+  "note": "Large terminal cell matrices and embedded child-process commands were replaced by sha256/size/prefix metadata before result generation; no pass/fail field was altered."
+}

@@ -1,0 +1,15 @@
+20606:                 let log = serde_json::to_string_pretty(&snapshot).unwrap_or_default();
+20607:                 let download_close = close.clone();
+20608:                 rows = rows.child(native_header_menu_row(
+20609:                     "session-download-log",
+20610:                     "download-outline",
+20611:                     "Download session log",
+20612:                     move |_, _, cx| {
+20613:                         let path = std::env::var("HOME")
+20614:                             .map(|home| format!("{home}/Downloads/dsh-session-log.json"))
+20615:                             .unwrap_or_else(|_| "dsh-session-log.json".to_owned());
+20616:                         let _ = std::fs::write(path, log.clone());
+20617:                         download_close(cx);
+20618:                     },
+20619:                     cx,
+20620:                 ));

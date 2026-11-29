@@ -1,0 +1,1 @@
+{"artifact_bytes": 3113271, "defects": 10, "invalid_json": [{"error": "Expecting value: line 1 column 1 (char 0)", "file": "finalize_results.stdout.json"}], "matrix": {"counted_defects": 10, "fail": 10, "pass": 23, "warning": 4}, "status": "fail"}

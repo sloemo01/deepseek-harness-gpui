@@ -1,0 +1,36 @@
+{"action": "runtime_lock_observed", "owner": "lane=memory-base-light; pid=58754; acquired=2026-11-29T15:34:06Z", "utc": "2026-11-29T15:34:46.669858Z"}
+{"action": "runtime_lock_observed", "owner": "lane=memory-base-light; pid=58754; acquired=2026-11-29T15:34:06Z", "utc": "2026-11-29T15:34:51.670067Z"}
+{"action": "runtime_lock_observed", "owner": "lane=memory-base-light; pid=58754; acquired=2026-11-29T15:34:06Z", "utc": "2026-11-29T15:34:56.670178Z"}
+{"action": "runtime_lock_observed", "owner": "lane=memory-base-light; pid=58754; acquired=2026-11-29T15:34:06Z", "utc": "2026-11-29T15:35:01.670247Z"}
+{"action": "runtime_lock_observed", "owner": "lane=memory-base-light; pid=58754; acquired=2026-11-29T15:34:06Z", "utc": "2026-11-29T15:35:06.670420Z"}
+{"action": "runtime_lock_observed", "owner": "lane=memory-base-light; pid=58754; acquired=2026-11-29T15:34:06Z", "utc": "2026-11-29T15:35:11.670485Z"}
+{"action": "runtime_lock_observed", "owner": "lane=memory-base-light; pid=58754; acquired=2026-11-29T15:34:06Z", "utc": "2026-11-29T15:35:16.670515Z"}
+{"action": "runtime_lock_observed", "owner": "lane=memory-base-light; pid=58754; acquired=2026-11-29T15:34:06Z", "utc": "2026-11-29T15:35:21.670573Z"}
+{"action": "runtime_lock_observed", "owner": "lane=memory-base-light; pid=58754; acquired=2026-11-29T15:34:06Z", "utc": "2026-11-29T15:35:26.670712Z"}
+{"action": "runtime_lock_observed", "owner": "lane=memory-base-light; pid=58754; acquired=2026-11-29T15:34:06Z", "utc": "2026-11-29T15:35:31.670761Z"}
+{"action": "runtime_lock_observed", "owner": "lane=memory-base-light; pid=58754; acquired=2026-11-29T15:34:06Z", "utc": "2026-11-29T15:35:36.670882Z"}
+{"action": "runtime_lock_observed", "owner": "lane=memory-base-light; pid=58754; acquired=2026-11-29T15:34:06Z", "utc": "2026-11-29T15:35:41.671031Z"}
+{"action": "runtime_lock_observed", "owner": "lane=memory-base-light; pid=58754; acquired=2026-11-29T15:34:06Z", "utc": "2026-11-29T15:35:46.671089Z"}
+{"action": "runtime_lock_acquired", "utc": "2026-11-29T15:35:48.672389Z"}
+{"action": "seed_start", "utc": "2026-11-29T15:35:48.672474Z"}
+{"action": "seed_done", "utc": "2026-11-29T15:35:54.756216Z"}
+{"action": "launch", "binary": "/Users/devin/dsh-fleet60-runtime/dsh-gpui", "binary_built_at": "2026-11-29T15:20:18.665153+00:00", "launch_timestamp": "2026-11-29T15:35:54.756555Z", "pid": 22739, "utc": "2026-11-29T15:35:54.758392Z"}
+{"action": "screenshot", "bytes": 1503726, "file": "01-full-initial-hero.png", "region": null, "sha256": "b4b68c6e6ba358ef4b31bdfa9b1ab9714c3a66ea5df62282fd948068b967e767", "taken_at": "2026-11-29T15:36:06.385885Z", "utc": "2026-11-29T15:36:06.386011Z"}
+{"action": "screenshot", "bytes": 35926, "file": "01z-hero-center.png", "region": [0.23, 0.22, 0.58, 0.55], "sha256": "3bfc057883d3e422309e60ed0147d82d9183833f673c068aeabc78cffcef9fce", "taken_at": "2026-11-29T15:36:06.620792Z", "utc": "2026-11-29T15:36:06.620878Z"}
+{"action": "screenshot", "bytes": 75622, "file": "01z-sidebar-resting.png", "region": [0, 0.08, 0.24, 0.68], "sha256": "e54423acc9d1c20f420a6f8ad3047cb234ecf3fb10bfaf13ac5dc07f015f23f9", "taken_at": "2026-11-29T15:36:06.839323Z", "utc": "2026-11-29T15:36:06.839439Z"}
+{"action": "key", "code": 43, "label": "open-settings-command-comma", "mods": ["command down"], "utc": "2026-11-29T15:36:06.839589Z"}
+{"action": "screenshot", "bytes": 1500120, "file": "10-settings-general-initial.png", "region": null, "sha256": "ba3a2f9660eb14043aa289b20dc602c4cc9ff2786dc3a64e20310205183bfe76", "taken_at": "2026-11-29T15:36:08.255196Z", "utc": "2026-11-29T15:36:08.255302Z"}
+{"action": "screenshot", "bytes": 79072, "file": "11-settings-content-initial.png", "region": [0.18, 0.1, 0.78, 0.84], "sha256": "ce219f03453c791c2a9160e349a1112c4512efc1e3bfd8c6a0ade2e5881a877d", "taken_at": "2026-11-29T15:36:08.485082Z", "utc": "2026-11-29T15:36:08.485172Z"}
+{"action": "click", "label": "language-selector-open", "panel_h": 684, "panel_w": 824, "panel_x": 388.0, "panel_y": 258.0, "utc": "2026-11-29T15:36:08.634168Z", "x": 1107, "y": 413}
+{"action": "screenshot", "bytes": 1499694, "file": "12-language-menu-open.png", "region": null, "sha256": "eee163aa255ada7ddd8a1af8249a3d2cfc1bd3ad429ac65864925fdc49448ec0", "taken_at": "2026-11-29T15:36:09.316055Z", "utc": "2026-11-29T15:36:09.316171Z"}
+{"action": "screenshot", "bytes": 11873, "file": "12z-language-menu-panel.png", "panel_region": [494, 90, 320, 260], "sha256": "118f40c51551dd04e16a15141a3f161ff5db9c83d9a60a1301d970fc521bd67e", "taken_at": "2026-11-29T15:36:09.408300Z", "utc": "2026-11-29T15:36:09.408398Z"}
+{"action": "click", "label": "panel-away-after-language-menu", "panel_h": 684, "panel_w": 824, "panel_x": 388.0, "panel_y": 258.0, "utc": "2026-11-29T15:36:09.408732Z", "x": 862, "y": 648}
+{"action": "screenshot", "bytes": 1499799, "file": "13-language-menu-after-inside-panel-click.png", "region": null, "sha256": "c7eb7df9a8639e28d32e6a25a03355688582f027565cc672bda2a5c27f45552b", "taken_at": "2026-11-29T15:36:10.047620Z", "utc": "2026-11-29T15:36:10.047724Z"}
+{"action": "click", "label": "appearance-dark-card", "panel_h": 684, "panel_w": 824, "panel_x": 388.0, "panel_y": 258.0, "utc": "2026-11-29T15:36:10.047956Z", "x": 906, "y": 533}
+{"action": "screenshot", "bytes": 1438746, "file": "14-after-appearance-dark-click.png", "region": null, "sha256": "912e651b94fd0a268dd77c4942946c0679311e1f34826a6ce591ddcba364be6f", "taken_at": "2026-11-29T15:36:11.143789Z", "utc": "2026-11-29T15:36:11.143882Z"}
+{"action": "screenshot", "bytes": 15705, "file": "14z-appearance-cards.png", "panel_region": [190, 100, 610, 210], "sha256": "c3f098ff077067e7b491c533f378badd40a6557fdbcaa50bf87ca9c2fcd101c7", "taken_at": "2026-11-29T15:36:11.230592Z", "utc": "2026-11-29T15:36:11.230691Z"}
+{"action": "click", "label": "font-settings-expander", "panel_h": 684, "panel_w": 824, "panel_x": 388.0, "panel_y": 258.0, "utc": "2026-11-29T15:36:11.230843Z", "x": 1167, "y": 640}
+{"action": "screenshot", "bytes": 1438746, "file": "15-font-disclosure-open.png", "region": null, "sha256": "912e651b94fd0a268dd77c4942946c0679311e1f34826a6ce591ddcba364be6f", "taken_at": "2026-11-29T15:36:12.021520Z", "utc": "2026-11-29T15:36:12.021647Z"}
+{"action": "screenshot", "bytes": 32437, "file": "15z-font-rows.png", "panel_region": [190, 250, 610, 350], "sha256": "2fb401990af50dd955e3ed4b2ad403b2ecbecd474cf8baaddf238dd3fbb797f3", "taken_at": "2026-11-29T15:36:12.103429Z", "utc": "2026-11-29T15:36:12.103537Z"}
+{"action": "key", "code": 12, "label": "quit", "mods": ["command down"], "utc": "2026-11-29T15:36:12.103884Z"}
+{"action": "runtime_lock_released", "utc": "2026-11-29T15:36:12.478953Z"}

@@ -1,0 +1,793 @@
+--- rust/apps/dsh-gpui/src/main.rs:2393-2410 Browser workspace storage key resolution (commit d6e23593aa48c69ef4e823a842eaddb61d2ad200)
+2393: fn browser_workspace_key(
+2394:     snapshot: &workspace_api::WorkspaceSnapshot,
+2395:     session_id: &str,
+2396: ) -> Option<String> {
+2397:     if snapshot.phase != workspace_api::WorkspaceListPhase::Ready {
+2398:         return None;
+2399:     }
+2400:     Some(
+2401:         snapshot
+2402:             .items
+2403:             .iter()
+2404:             .find(|workspace| workspace.session_ids.iter().any(|id| id == session_id))
+2405:             .map_or_else(
+2406:                 || format!("session:{session_id}"),
+2407:                 |workspace| format!("cwd:{}", workspace.path),
+2408:             ),
+2409:     )
+2410: }
+--- rust/apps/dsh-gpui/src/main.rs:14011-14122 Browser opening, session/workspace ownership, WebKit attach, host and visibility synchronization (commit d6e23593aa48c69ef4e823a842eaddb61d2ad200)
+14011:     fn open_browser_page(&mut self) -> String {
+14012:         let guide_key = self
+14013:             .active_right_tab()
+14014:             .filter(|tab| tab.guide)
+14015:             .map(|tab| occurrence_key(&tab));
+14016:         let id = uuid::Uuid::new_v4().to_string();
+14017:         let key = self.terminal_sidebar.open_content(
+14018:             "browser",
+14019:             Some(format!("sidebar://browser/{id}")),
+14020:             Some(id),
+14021:             None,
+14022:         );
+14023:         if let Some(guide_key) = guide_key {
+14024:             self.terminal_sidebar.close(&guide_key);
+14025:             self.terminal_sidebar.layout.primary.active = Some(key.clone());
+14026:         }
+14027:         key
+14028:     }
+14029: 
+14030:     #[cfg(target_os = "macos")]
+14031:     fn active_browser_workspace(&self, cx: &App) -> Option<String> {
+14032:         let snapshot = self.runtime.read(cx).workspaces.as_ref()?.snapshot();
+14033:         browser_workspace_key(&snapshot, &self.terminal_sidebar.session_id)
+14034:     }
+14035: 
+14036:     #[cfg(target_os = "macos")]
+14037:     fn ensure_browser_view(
+14038:         &mut self,
+14039:         key: &str,
+14040:         workspace: &str,
+14041:         cx: &mut Context<Self>,
+14042:     ) -> Entity<BrowserTabView> {
+14043:         let session = self.terminal_sidebar.session_id.clone();
+14044:         let view_key = (session.clone(), key.to_owned());
+14045:         if let Some(view) = self.browser_views.get(&view_key) {
+14046:             return view.clone();
+14047:         }
+14048:         let store = self.browser_stores.entry(session.clone()).or_default().clone();
+14049:         let initial = store.borrow().by_tab.get(key).cloned();
+14050:         let controller = BrowserController::new(
+14051:             key,
+14052:             "https://app.deepseek.local",
+14053:             initial,
+14054:             store,
+14055:         );
+14056:         let view = cx.new(|cx| BrowserTabView::new(controller, cx));
+14057:         if let Some(host) = self.browser_host.clone() {
+14058:             let shell = cx.weak_entity();
+14059:             let source_key = key.to_owned();
+14060:             cx.observe(&view, |_, _, cx| cx.notify()).detach();
+14061:             view.update(cx, |view, cx| {
+14062:                 view.attach_webkit(
+14063:                     host,
+14064:                     workspace,
+14065:                     move |url, cx| {
+14066:                         let _ = shell.update(cx, |this, cx| {
+14067:                             if this.terminal_sidebar.session_id != session
+14068:                                 || this.right_tab(&source_key).is_none()
+14069:                             {
+14070:                                 return;
+14071:                             }
+14072:                             let Some(workspace) = this.active_browser_workspace(cx) else {
+14073:                                 return;
+14074:                             };
+14075:                             let key = this.open_browser_page();
+14076:                             this.ensure_browser_view(&key, &workspace, cx)
+14077:                                 .update(cx, |view, cx| view.load_webkit_url(&url, cx));
+14078:                             cx.notify();
+14079:                         });
+14080:                     },
+14081:                     cx,
+14082:                 );
+14083:             });
+14084:         }
+14085:         self.browser_views.insert(view_key, view.clone());
+14086:         view
+14087:     }
+14088: 
+14089:     #[cfg(target_os = "macos")]
+14090:     fn sync_browser_host(&mut self) {
+14091:         let host = self.host_bridge.backend.as_ref().and_then(|backend| {
+14092:             let (_, host) = backend.host()?;
+14093:             let ready = host.process()?.ready_receiver();
+14094:             let ready = ready.borrow();
+14095:             reqwest::Url::parse(&ready.as_ref()?.as_ref().ok()?.url).ok()
+14096:         });
+14097:         if host != self.browser_host {
+14098:             self.browser_views.clear();
+14099:             self.browser_host = host;
+14100:         }
+14101:     }
+14102: 
+14103:     #[cfg(target_os = "macos")]
+14104:     fn sync_browser_visibility(&mut self, dock_visible: bool, cx: &mut Context<Self>) {
+14105:         let visible = if dock_visible && !self.settings_state.open && self.right_tab_menu.is_none()
+14106:         {
+14107:             let layout = &self.terminal_sidebar.layout;
+14108:             std::iter::once(&layout.primary)
+14109:                 .chain(layout.secondary.iter())
+14110:                 .chain(layout.floating.values())
+14111:                 .filter_map(|pane| self.right_tab_in_pane(pane))
+14112:                 .filter(|tab| tab.id == "browser")
+14113:                 .map(|tab| occurrence_key(&tab))
+14114:                 .collect::<BTreeSet<_>>()
+14115:         } else {
+14116:             BTreeSet::new()
+14117:         };
+14118:         for ((session, key), view) in &self.browser_views {
+14119:             let show = session == &self.terminal_sidebar.session_id && visible.contains(key);
+14120:             view.update(cx, |view, cx| view.set_webkit_visible(show, cx));
+14121:         }
+14122:     }
+--- rust/apps/dsh-gpui/src/main.rs:16341-16366 Browser body readiness/unavailable branch (commit d6e23593aa48c69ef4e823a842eaddb61d2ad200)
+16341:         } else if active_tab_kind.as_deref() == Some("browser") {
+16342:             #[cfg(target_os = "macos")]
+16343:             let browser = active_tab_key.as_deref().and_then(|key| {
+16344:                 let view_key = (self.terminal_sidebar.session_id.clone(), key.to_owned());
+16345:                 if let Some(browser) = self.browser_views.get(&view_key) {
+16346:                     return Some(browser.clone());
+16347:                 }
+16348:                 self.browser_host.as_ref()?;
+16349:                 let workspace = self.active_browser_workspace(cx)?;
+16350:                 Some(self.ensure_browser_view(key, &workspace, cx))
+16351:             });
+16352:             #[cfg(not(target_os = "macos"))]
+16353:             let browser: Option<Entity<BrowserTabView>> = None;
+16354:             if let Some(browser) = browser {
+16355:                 body = body.child(browser);
+16356:             } else {
+16357:                 body = body.child(
+16358:                     div()
+16359:                         .p(px(12.0))
+16360:                         .text_color(p.alias_label_tertiary)
+16361:                         .child(sidebar_copy(cx, "tab.unavailable", &[])),
+16362:                 );
+16363:             }
+16364:         } else {
+16365:             let description = terminal_copy(cx, "description", &[]);
+16366:             let terminal_entry_title = terminal_copy(cx, "new", &[]);
+--- rust/apps/dsh-gpui/src/main.rs:16367-16830 Start guide geometry, shell chooser, Files/Terminal/Browser cards, More menu (commit d6e23593aa48c69ef4e823a842eaddb61d2ad200)
+16367:             let mut guide = div()
+16368:                 .flex()
+16369:                 .flex_col()
+16370:                 .flex_1()
+16371:                 .items_center()
+16372:                 .justify_center()
+16373:                 .gap(px(14.0))
+16374:                 .px(px(24.0))
+16375:                 .py(px(14.0))
+16376:                 .id("terminal-guide-scroll")
+16377:                 .overflow_y_scroll()
+16378:                 .child(
+16379:                     div()
+16380:                         .flex_none()
+16381:                         .w(px(56.0))
+16382:                         .h(px(56.0))
+16383:                         .mb(px(16.0))
+16384:                         .text_color(p.specific_guide_hero)
+16385:                         .child(icon("compass-outline").size(56.0).color(p.specific_guide_hero)),
+16386:                 );
+16387: 
+16388:             let trigger = div()
+16389:                 .id("terminal-shell-menu-trigger")
+16390:                 .flex_none()
+16391:                 .w(px(20.0))
+16392:                 .h(px(20.0))
+16393:                 .items_center()
+16394:                 .justify_center()
+16395:                 .rounded(px(4.0))
+16396:                 .cursor_pointer()
+16397:                 .hover(|style| style.bg(p.alias_interactive_bg_hover))
+16398:                 .on_click(cx.listener(|this, _, _, cx| {
+16399:                     cx.stop_propagation();
+16400:                     if this.terminal_shell_menu_open {
+16401:                         this.close_terminal_shell_menu();
+16402:                     } else {
+16403:                         this.terminal_shell_menu_open = true;
+16404:                         this.request_terminal_shells(cx);
+16405:                     }
+16406:                     cx.notify();
+16407:                 }))
+16408:                 .child(
+16409:                     icon("chevron-down-outline")
+16410:                         .size(14.0)
+16411:                         .color(p.alias_label_tertiary),
+16412:                 );
+16413:             let mut shell_anchor = div().relative().flex_none().child(trigger);
+16414:             if self.terminal_shell_menu_open {
+16415:                 let mut menu = div()
+16416:                     .flex()
+16417:                     .flex_col()
+16418:                     .min_w(px(144.0))
+16419:                     .max_w(px(360.0))
+16420:                     .p(px(4.0))
+16421:                     .rounded(px(radius::LG))
+16422:                     .bg(p.specific_menu)
+16423:                     .shadow_lg();
+16424:                 if let Some(error) = self.terminal_error.clone() {
+16425:                     menu = menu
+16426:                         .child(
+16427:                             div()
+16428:                                 .flex()
+16429:                                 .items_center()
+16430:                                 .h(px(34.0))
+16431:                                 .px(px(8.0))
+16432:                                 .rounded(px(radius::MD))
+16433:                                 .text_size(px(13.0))
+16434:                                 .line_height(px(20.0))
+16435:                                 .text_color(p.alias_label_primary)
+16436:                                 .opacity(0.4)
+16437:                                 .child(div().flex_1().min_w_0().child(truncated(terminal_copy(
+16438:                                     cx,
+16439:                                     "failed",
+16440:                                     &[("message", &error)],
+16441:                                 )))),
+16442:                         )
+16443:                         .child(
+16444:                             div()
+16445:                                 .id("terminal-shell-retry")
+16446:                                 .flex()
+16447:                                 .items_center()
+16448:                                 .h(px(34.0))
+16449:                                 .px(px(8.0))
+16450:                                 .rounded(px(radius::MD))
+16451:                                 .cursor_pointer()
+16452:                                 .text_size(px(13.0))
+16453:                                 .line_height(px(20.0))
+16454:                                 .hover(|style| style.bg(p.alias_interactive_bg_hover))
+16455:                                 .on_click(cx.listener(|this, _, _, cx| {
+16456:                                     cx.stop_propagation();
+16457:                                     this.request_terminal_shells(cx);
+16458:                                     cx.notify();
+16459:                                 }))
+16460:                                 .child(terminal_copy(cx, "retry", &[])),
+16461:                         );
+16462:                 } else if self.terminal_shells_requested {
+16463:                     menu = menu.child(
+16464:                         div()
+16465:                             .flex()
+16466:                             .items_center()
+16467:                             .h(px(34.0))
+16468:                             .px(px(8.0))
+16469:                             .rounded(px(radius::MD))
+16470:                             .text_size(px(13.0))
+16471:                             .line_height(px(20.0))
+16472:                             .text_color(p.alias_label_tertiary)
+16473:                             .opacity(0.4)
+16474:                             .child(terminal_copy(cx, "shellLoading", &[])),
+16475:                     );
+16476:                 } else if self.terminal_shells.is_empty() {
+16477:                     menu = menu.child(
+16478:                         div()
+16479:                             .flex()
+16480:                             .items_center()
+16481:                             .h(px(34.0))
+16482:                             .px(px(8.0))
+16483:                             .rounded(px(radius::MD))
+16484:                             .text_size(px(13.0))
+16485:                             .line_height(px(20.0))
+16486:                             .text_color(p.alias_label_tertiary)
+16487:                             .opacity(0.4)
+16488:                             .child(terminal_copy(cx, "shellEmpty", &[])),
+16489:                     );
+16490:                 } else {
+16491:                     for shell in self.terminal_shells.clone() {
+16492:                         let path = shell.path.clone();
+16493:                         let selected =
+16494:                             self.terminal_selected_shell.as_deref() == Some(shell.path.as_str());
+16495:                         menu = menu.child(
+16496:                             div()
+16497:                                 .id(SharedString::from(format!("terminal-shell-{}", shell.name)))
+16498:                                 .flex()
+16499:                                 .items_center()
+16500:                                 .gap(px(6.0))
+16501:                                 .h(px(34.0))
+16502:                                 .px(px(8.0))
+16503:                                 .rounded(px(radius::MD))
+16504:                                 .cursor_pointer()
+16505:                                 .text_size(px(13.0))
+16506:                                 .line_height(px(20.0))
+16507:                                 .text_color(p.alias_label_primary)
+16508:                                 .hover(|style| style.bg(p.alias_interactive_bg_hover))
+16509:                                 .on_click(cx.listener(move |this, _, window, cx| {
+16510:                                     cx.stop_propagation();
+16511:                                     this.terminal_selected_shell = Some(path.clone());
+16512:                                     this.close_terminal_shell_menu();
+16513:                                     this.open_terminal(Some(path.clone()), window, cx);
+16514:                                 }))
+16515:                                 .child(div().flex_1().min_w_0().child(truncated(shell.name)))
+16516:                                 .child(div().flex_none().size(px(14.0)).when(selected, |this| {
+16517:                                     this.child(icon("check-outline").size(14.0))
+16518:                                 })),
+16519:                         );
+16520:                     }
+16521:                 }
+16522:                 shell_anchor = shell_anchor.child(gpui::deferred(
+16523:                     div()
+16524:                         .id("terminal-shell-menu")
+16525:                         .absolute()
+16526:                         .top(relative(1.0))
+16527:                         .right_0()
+16528:                         .mt(px(4.0))
+16529:                         .child(menu)
+16530:                         .on_mouse_down_out(cx.listener(|this, _, _, cx| {
+16531:                             this.close_terminal_shell_menu();
+16532:                             cx.notify();
+16533:                         })),
+16534:                 ));
+16535:             }
+16536:             let title_row = div()
+16537:                 .flex()
+16538:                 .items_center()
+16539:                 .min_w_0()
+16540:                 .gap(px(4.0))
+16541:                 .child(
+16542:                     div()
+16543:                         .flex_1()
+16544:                         .min_w_0()
+16545:                         .overflow_hidden()
+16546:                         .text_size(px(14.0))
+16547:                         .line_height(px(19.6))
+16548:                         .text_color(p.alias_label_primary)
+16549:                         .truncate()
+16550:                         .child(terminal_entry_title.clone()),
+16551:                 )
+16552:                 .child(shell_anchor);
+16553: 
+16554:             let card_text = div()
+16555:                 .flex()
+16556:                 .flex_col()
+16557:                 .flex_1()
+16558:                 .min_w_0()
+16559:                 .gap(px(3.0))
+16560:                 .child(title_row)
+16561:                 .child(
+16562:                     div()
+16563:                         .text_size(px(11.0))
+16564:                         .line_height(px(15.4))
+16565:                         .text_color(p.alias_label_tertiary)
+16566:                         .truncate()
+16567:                         .child(description),
+16568:                 );
+16569:             let shortcut_modifier = if platform == Platform::MacOs {
+16570:                 "⌃"
+16571:             } else {
+16572:                 "Ctrl"
+16573:             };
+16574:             let files_shortcut_keys: Vec<&str> = if platform == Platform::MacOs {
+16575:                 vec!["⌥", "⌘", "P"]
+16576:             } else {
+16577:                 vec!["Ctrl", "Alt", "P"]
+16578:             };
+16579:             if !self
+16580:                 .right_unpinned_guide_entries
+16581:                 .contains("files:workspace")
+16582:             {
+16583:                 guide = guide.child(
+16584:                     div()
+16585:                         .id("guide-entry-files-workspace")
+16586:                         .flex()
+16587:                         .items_center()
+16588:                         .gap(px(14.0))
+16589:                         .w(px(380.0))
+16590:                         .max_w_full()
+16591:                         .min_h(px(56.0))
+16592:                         .px(px(20.0))
+16593:                         .py(px(14.0))
+16594:                         .overflow_hidden()
+16595:                         .rounded(px(radius::XL))
+16596:                         .border(px(0.5))
+16597:                         .border_color(p.alias_border_l3)
+16598:                         .bg(p.alias_bg_layer_1)
+16599:                         .cursor_pointer()
+16600:                         .hover(|style| style.bg(p.alias_interactive_bg_hover))
+16601:                         .on_click(cx.listener(|this, _, _, cx| {
+16602:                             this.open_files_page();
+16603:                             this.sync_workspace_watch(cx);
+16604:                             cx.notify();
+16605:                         }))
+16606:                         .child(
+16607:                             div()
+16608:                                 .flex_none()
+16609:                                 .w(px(26.0))
+16610:                                 .h(px(26.0))
+16611:                                 .items_center()
+16612:                                 .justify_center()
+16613:                                 .child(guide_artwork("guide-files", 26.0)),
+16614:                         )
+16615:                         .child(
+16616:                             div()
+16617:                                 .flex()
+16618:                                 .flex_col()
+16619:                                 .flex_1()
+16620:                                 .min_w_0()
+16621:                                 .gap(px(3.0))
+16622:                                 .child(
+16623:                                     div()
+16624:                                         .text_size(px(14.0))
+16625:                                         .line_height(px(19.6))
+16626:                                         .text_color(p.alias_label_primary)
+16627:                                         .truncate()
+16628:                                         .child(files_copy(cx, "guide.title", &[])),
+16629:                                 )
+16630:                                 .child(
+16631:                                     div()
+16632:                                         .text_size(px(11.0))
+16633:                                         .line_height(px(15.4))
+16634:                                         .text_color(p.alias_label_tertiary)
+16635:                                         .truncate()
+16636:                                         .child(files_copy(cx, "guide.description", &[])),
+16637:                                 ),
+16638:                         )
+16639:                         .child(render_shortcut_keys(&files_shortcut_keys, false, cx)),
+16640:                 );
+16641:             }
+16642:             guide = guide.child(
+16643:                 div()
+16644:                     .id("terminal-guide-entry")
+16645:                     .flex()
+16646:                     .items_center()
+16647:                     .gap(px(14.0))
+16648:                     .w(px(380.0))
+16649:                     .max_w_full()
+16650:                     .min_h(px(56.0))
+16651:                     .px(px(20.0))
+16652:                     .py(px(14.0))
+16653:                     .overflow_hidden()
+16654:                     .rounded(px(radius::XL))
+16655:                     .border(px(0.5))
+16656:                     .border_color(p.alias_border_l3)
+16657:                     .bg(p.alias_bg_layer_1)
+16658:                     .cursor_pointer()
+16659:                     .hover(|style| style.bg(p.alias_interactive_bg_hover))
+16660:                     .on_click(cx.listener(|this, _, window, cx| {
+16661:                         this.open_terminal(None, window, cx);
+16662:                     }))
+16663:                     .child(
+16664:                         div()
+16665:                             .flex_none()
+16666:                             .w(px(26.0))
+16667:                             .h(px(26.0))
+16668:                             .items_center()
+16669:                             .justify_center()
+16670:                             .child(guide_artwork("guide-terminal", 26.0)),
+16671:                     )
+16672:                     .child(card_text)
+16673:                     .child(render_shortcut_keys(&[shortcut_modifier, "`"], false, cx)),
+16674:             );
+16675:             #[cfg(target_os = "macos")]
+16676:             {
+16677:                 let locale = cx.global::<Catalog>().locale();
+16678:                 guide = guide.child(
+16679:                     div()
+16680:                         .id("guide-entry-browser")
+16681:                         .flex()
+16682:                         .items_center()
+16683:                         .gap(px(14.0))
+16684:                         .w(px(380.0))
+16685:                         .max_w_full()
+16686:                         .min_h(px(56.0))
+16687:                         .px(px(20.0))
+16688:                         .py(px(14.0))
+16689:                         .overflow_hidden()
+16690:                         .rounded(px(radius::XL))
+16691:                         .border(px(0.5))
+16692:                         .border_color(p.alias_border_l3)
+16693:                         .bg(p.alias_bg_layer_1)
+16694:                         .cursor_pointer()
+16695:                         .hover(|style| style.bg(p.alias_interactive_bg_hover))
+16696:                         .on_click(cx.listener(|this, _, _, cx| {
+16697:                             this.open_browser_page();
+16698:                             cx.notify();
+16699:                         }))
+16700:                         .child(guide_artwork("guide-browser", 26.0))
+16701:                         .child(
+16702:                             div()
+16703:                                 .flex()
+16704:                                 .flex_col()
+16705:                                 .min_w_0()
+16706:                                 .gap(px(3.0))
+16707:                                 .child(
+16708:                                     div()
+16709:                                         .text_size(px(14.0))
+16710:                                         .line_height(px(19.6))
+16711:                                         .truncate()
+16712:                                         .child(browser_locales::copy(locale, "guide.title", &[])),
+16713:                                 )
+16714:                                 .child(
+16715:                                     div()
+16716:                                         .text_size(px(11.0))
+16717:                                         .line_height(px(15.4))
+16718:                                         .text_color(p.alias_label_tertiary)
+16719:                                         .truncate()
+16720:                                         .child(browser_locales::copy(
+16721:                                             locale,
+16722:                                             "guide.description",
+16723:                                             &[],
+16724:                                         )),
+16725:                                 ),
+16726:                         ),
+16727:                 );
+16728:             }
+16729:             let mut more_card = div()
+16730:                 .id("guide-entry-more-tools")
+16731:                 .relative()
+16732:                 .flex()
+16733:                 .items_center()
+16734:                 .gap(px(14.0))
+16735:                 .w(px(380.0))
+16736:                 .max_w_full()
+16737:                 .min_h(px(56.0))
+16738:                 .px(px(20.0))
+16739:                 .py(px(14.0))
+16740:                 .overflow_hidden()
+16741:                 .rounded(px(radius::XL))
+16742:                 .border(px(0.5))
+16743:                 .border_color(p.alias_border_l3)
+16744:                 .bg(if self.right_more_menu_open {
+16745:                     p.alias_interactive_bg_hover
+16746:                 } else {
+16747:                     p.alias_bg_layer_1
+16748:                 })
+16749:                 .cursor_pointer()
+16750:                 .hover(|style| style.bg(p.alias_interactive_bg_hover))
+16751:                 .on_click(cx.listener(|this, _, _, cx| {
+16752:                     cx.stop_propagation();
+16753:                     this.right_more_menu_open = !this.right_more_menu_open;
+16754:                     cx.notify();
+16755:                 }))
+16756:                 .child(
+16757:                     div()
+16758:                         .flex_none()
+16759:                         .w(px(26.0))
+16760:                         .h(px(26.0))
+16761:                         .items_center()
+16762:                         .justify_center()
+16763:                         .child(guide_artwork("guide-more", 22.0)),
+16764:                 )
+16765:                 .child(
+16766:                     div()
+16767:                         .flex()
+16768:                         .flex_col()
+16769:                         .flex_1()
+16770:                         .min_w_0()
+16771:                         .gap(px(3.0))
+16772:                         .child(
+16773:                             div()
+16774:                                 .text_size(px(14.0))
+16775:                                 .line_height(px(19.6))
+16776:                                 .text_color(p.alias_label_primary)
+16777:                                 .truncate()
+16778:                                 .child(sidebar_copy(cx, "tab.guide.more", &[])),
+16779:                         ),
+16780:                 );
+16781:             if self.right_more_menu_open {
+16782:                 let menu_entries: [SidebarMenuEntry<'_>; 0] = [];
+16783:                 let shell = cx.entity();
+16784:                 let menu_action: entry_customization::MenuAction =
+16785:                     Rc::new(move |_, action, window, cx| {
+16786:                         let _ = shell.update(cx, |this, cx| {
+16787:                             this.right_more_menu_open = false;
+16788:                             match action {
+16789:                                 entry_customization::Action::Open(id) => {
+16790:                                     if id.starts_with("terminal:") {
+16791:                                         this.open_terminal(None, window, cx);
+16792:                                     } else if id.starts_with("browser:") {
+16793:                                         this.open_browser_page();
+16794:                                     }
+16795:                                 }
+16796:                                 entry_customization::Action::Pin(id) => {
+16797:                                     this.right_unpinned_guide_entries.remove(id);
+16798:                                 }
+16799:                                 entry_customization::Action::Browse => {
+16800:                                     this.sidebar_state
+16801:                                         .select_panel(sidebar_shell::FIXED_PANEL_ID);
+16802:                                 }
+16803:                                 entry_customization::Action::Create => {
+16804:                                     this.start_rightbar_creator_draft(cx);
+16805:                                 }
+16806:                             }
+16807:                             cx.notify();
+16808:                         });
+16809:                     });
+16810:                 let secondary_ink = p.alias_label_secondary;
+16811:                 let entry_icon = move |request: EntryIconRequest<'_>| {
+16812:                     icon("plugin-pinwheel-outline")
+16813:                         .size(request.size as f32)
+16814:                         .color(secondary_ink)
+16815:                         .into_any_element()
+16816:                 };
+16817:                 let content = entry_customization::menu_content(
+16818:                     EntryRegion::Rightbar,
+16819:                     &menu_entries,
+16820:                     true,
+16821:                     cx.global::<Catalog>().locale(),
+16822:                     &entry_icon,
+16823:                     menu_action,
+16824:                     cx,
+16825:                 );
+16826:                 more_card = more_card.child(gpui::deferred(
+16827:                     div()
+16828:                         .id("right-guide-more-menu")
+16829:                         .absolute()
+16830:                         .top(relative(1.0))
+--- rust/apps/dsh-gpui/src/main.rs:21470-21540 integrated key bindings (commit d6e23593aa48c69ef4e823a842eaddb61d2ad200)
+21470:         ]);
+21471:     }
+21472:     bindings.extend([
+21473:         KeyBinding::new("tab", FocusNext, None),
+21474:         KeyBinding::new("shift-tab", FocusPrevious, None),
+21475:     ]);
+21476:     if command_keys {
+21477:         bindings.extend([
+21478:             KeyBinding::new("secondary-j", ToggleTerminal, None),
+21479:             KeyBinding::new("secondary-t", NewTerminal, None),
+21480:             KeyBinding::new("secondary-shift-f", ToggleFiles, None),
+21481:         ]);
+21482:     }
+21483:     bindings.push(KeyBinding::new("cmd-q", Quit, None));
+21484:     bindings
+21485: }
+21486: 
+21487: fn main() {
+21488:     let mut launch = match launch::Launch::claim() {
+21489:         launch::Startup::Owner(launch) => launch,
+21490:         launch::Startup::Forwarded => return,
+21491:     };
+21492:     let activations = launch.activations();
+21493:     let backend_states = launch.backend_states();
+21494:     let launch = std::rc::Rc::new(launch);
+21495:     let host_bridge = HostBridge {
+21496:         backend: launch.backend(),
+21497:         backend_error: launch.backend_error(),
+21498:         runtime: launch.runtime_handle(),
+21499:         http: reqwest::Client::new(),
+21500:     };
+21501:     // Client services (session controller, composer, streams) spawn tokio
+21502:     // tasks from synchronous gpui main-thread calls. Entering the launch
+21503:     // runtime gives those spawns a reactor; the tasks still run on the
+21504:     // runtime's worker threads, never on the main thread itself.
+21505:     let _runtime_context = host_bridge.runtime.enter();
+21506:     let runtime_slot: Rc<RefCell<Option<Entity<ChatRuntime>>>> = Rc::new(RefCell::new(None));
+21507:     let application = Application::new().with_assets(DshAssets::new());
+21508:     {
+21509:         let launch = launch.clone();
+21510:         application.on_open_urls(move |urls| launch.open_urls(urls));
+21511:     }
+21512:     {
+21513:         let launch = launch.clone();
+21514:         let runtime_slot = runtime_slot.clone();
+21515:         let host_bridge = host_bridge.clone();
+21516:         application.on_reopen(move |cx| {
+21517:             if cx.windows().is_empty()
+21518:                 && let Some(runtime) = runtime_slot.borrow().clone()
+21519:             {
+21520:                 focus_primary_window(&launch, runtime, host_bridge.clone(), cx);
+21521:             }
+21522:         });
+21523:     }
+21524:     application.run(move |cx: &mut App| {
+21525:         let runtime = cx.new(|_| ChatRuntime::default());
+21526:         *runtime_slot.borrow_mut() = Some(runtime.clone());
+21527:         let system = appearance_from_window(cx.window_appearance());
+21528:         dsh_ui_prelude::init(cx, system, Locale::detect());
+21529:         cx.bind_keys([
+21530:             KeyBinding::new("secondary-b", ToggleSidebar, None),
+21531:             KeyBinding::new("secondary-n", NewSession, None),
+21532:             KeyBinding::new("tab", FocusNext, None),
+21533:             KeyBinding::new("shift-tab", FocusPrevious, None),
+21534:             KeyBinding::new("escape", CloseDrawer, None),
+21535:             KeyBinding::new("secondary-j", ToggleTerminal, None),
+21536:             KeyBinding::new("ctrl-`", NewTerminal, None),
+21537:             KeyBinding::new("secondary-shift-f", ToggleFiles, None),
+21538:             KeyBinding::new("cmd-q", Quit, None),
+21539:         ]);
+21540:         cx.bind_keys(shell_key_bindings(true));
+--- rust/apps/dsh-gpui/src/main.rs:20866-20895 right-sidebar width solve and browser visibility (commit d6e23593aa48c69ef4e823a842eaddb61d2ad200)
+20866:         let terminal_expanded = session_present && self.terminal_sidebar.is_expanded();
+20867:         let terminal_fullscreen =
+20868:             terminal_expanded && (self.terminal_sidebar.layout.fullscreen || viewport < 768.0);
+20869:         let terminal_requested = if terminal_expanded {
+20870:             if self.terminal_sidebar.layout.width_customized {
+20871:                 self.terminal_sidebar.layout.width
+20872:             } else {
+20873:                 layout::RIGHTBAR_MIN.max((viewport * layout::RIGHTBAR_DEFAULT_RATIO).round())
+20874:             }
+20875:         } else {
+20876:             0.0
+20877:         };
+20878:         // Workspace files are hosted in the unified right dock, so they do not
+20879:         // allocate a separate right-panel track here.
+20880:         let rightbar = right_sidebar_requested + terminal_requested;
+20881:         let columns = layout::compute_columns(viewport, requested, rightbar, collapsed, false);
+20882:         let [right_sidebar_width, terminal_width, _] = scaled_right_panel_widths(
+20883:             [right_sidebar_requested, terminal_requested, 0.0],
+20884:             columns.rightbar,
+20885:         );
+20886:         let terminal_draw_width = if terminal_fullscreen {
+20887:             viewport + 1.0
+20888:         } else {
+20889:             terminal_width
+20890:         };
+20891:         #[cfg(target_os = "macos")]
+20892:         self.sync_browser_visibility(terminal_draw_width > 0.0, cx);
+20893:         self.right_sidebar.update(cx, |view, _| {
+20894:             view.set_rendered_width((right_sidebar_requested > 0.0).then_some(right_sidebar_width));
+20895:         });
+--- rust/apps/dsh-gpui/src/main.rs:22432-22496 Browser workspace storage/session ownership unit tests (commit d6e23593aa48c69ef4e823a842eaddb61d2ad200)
+22432:     fn browser_storage_uses_registered_cwd_and_isolates_ungrouped_sessions() {
+22433:         let mut snapshot = workspace_snapshot(vec![
+22434:             workspace("first", "/project", &["a", "b"]),
+22435:             workspace("renamed-record", "/project", &["c"]),
+22436:             workspace("other", "/other", &["d"]),
+22437:         ]);
+22438:         for session in ["a", "b", "c"] {
+22439:             assert_eq!(
+22440:                 browser_workspace_key(&snapshot, session).as_deref(),
+22441:                 Some("cwd:/project")
+22442:             );
+22443:         }
+22444:         assert_eq!(
+22445:             browser_workspace_key(&snapshot, "d").as_deref(),
+22446:             Some("cwd:/other")
+22447:         );
+22448:         assert_eq!(
+22449:             browser_workspace_key(&snapshot, "e").as_deref(),
+22450:             Some("session:e")
+22451:         );
+22452:         snapshot.phase = workspace_api::WorkspaceListPhase::Pending;
+22453:         assert_eq!(browser_workspace_key(&snapshot, "a"), None);
+22454:     }
+22455: 
+22456:     #[cfg(target_os = "macos")]
+22457:     #[gpui::test]
+22458:     async fn browser_occurrences_are_owned_by_their_sessions(cx: &mut gpui::TestAppContext) {
+22459:         let tokio_runtime = tokio::runtime::Runtime::new().expect("tokio runtime");
+22460:         cx.update(|cx| dsh_ui_prelude::init(cx, Appearance::Light, Locale::En));
+22461:         let runtime = cx.update(|cx| cx.new(|_| ChatRuntime::default()));
+22462:         let host_bridge = HostBridge {
+22463:             backend: None,
+22464:             backend_error: None,
+22465:             runtime: tokio_runtime.handle().clone(),
+22466:             http: reqwest::Client::new(),
+22467:         };
+22468:         let (view, cx) = cx.add_window_view(|window, cx| {
+22469:             HarnessShell::new(window, cx, runtime, host_bridge)
+22470:         });
+22471:         view.update(cx, |shell, cx| {
+22472:             shell.session_id = SessionId("first".into());
+22473:             shell.sync_terminal_session();
+22474:             let first_key = shell.open_browser_page();
+22475:             let first_view = shell.ensure_browser_view(&first_key, "cwd:/first", cx);
+22476: 
+22477:             shell.session_id = SessionId("second".into());
+22478:             shell.sync_terminal_session();
+22479:             let second_key = shell.open_browser_page();
+22480:             let second_view = shell.ensure_browser_view(&second_key, "cwd:/second", cx);
+22481:             assert_eq!(first_key, second_key);
+22482:             assert_ne!(first_view.entity_id(), second_view.entity_id());
+22483:             assert!(!Rc::ptr_eq(
+22484:                 &shell.browser_stores["first"],
+22485:                 &shell.browser_stores["second"],
+22486:             ));
+22487:             shell.close_terminal_tab(&second_key);
+22488: 
+22489:             shell.session_id = SessionId("first".into());
+22490:             shell.sync_terminal_session();
+22491:             assert_eq!(
+22492:                 shell.ensure_browser_view(&first_key, "cwd:/first", cx).entity_id(),
+22493:                 first_view.entity_id()
+22494:             );
+22495:         });
+22496:     }

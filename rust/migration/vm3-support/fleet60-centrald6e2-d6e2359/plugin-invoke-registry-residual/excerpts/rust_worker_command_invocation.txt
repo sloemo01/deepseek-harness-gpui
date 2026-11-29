@@ -1,0 +1,30 @@
+--- exact candidate rust/crates/cordis/src/js_bridge/node_worker.rs lines 6623-6651
+ 6623	async function handleInvokeCommand(params) {
+ 6624	  const { callbackId, invocationId, facts } = params;
+ 6625	  const record = commandCallbacks.get(callbackId);
+ 6626	  if (!record || record.activation?.active === false) {
+ 6627	    throw new Error(`unknown command callback ${callbackId}: the registering plugin has been disposed or never mirrored`);
+ 6628	  }
+ 6629	  const { definition } = record;
+ 6630	  if (typeof definition.handler !== 'function') {
+ 6631	    throw new Error(`command callback ${callbackId} has no handler`);
+ 6632	  }
+ 6633	  const controller = new AbortController();
+ 6634	  if (invocationId) activeInvocations.set(invocationId, controller);
+ 6635	  try {
+ 6636	    const commandFacts = facts ?? {};
+ 6637	    const invocation = {
+ 6638	      commandId: commandFacts.commandId,
+ 6639	      agent: commandFacts.agent,
+ 6640	      rawInput: commandFacts.rawInput ?? '',
+ 6641	      attachments: Object.freeze(Array.isArray(commandFacts.attachments) ? commandFacts.attachments : []),
+ 6642	      signal: controller.signal,
+ 6643	    };
+ 6644	    const result = await activationContext.run(record.activation, () => definition.handler(invocation));
+ 6645	    return sanitizeJson(result);
+ 6646	  } finally {
+ 6647	    if (invocationId) activeInvocations.delete(invocationId);
+ 6648	  }
+ 6649	}
+ 6650	
+ 6651	// ---------------------------------------------------------------------------

@@ -1,0 +1,83 @@
+    84	/**
+    85	 * How long a scan may stay visually silent before the floating "Loading…"
+    86	 * pill appears. The stale view keeps rendering while a scan is in flight, so
+    87	 * a listing that settles inside this window swaps the panes with no
+    88	 * intermediate frame at all; only a genuinely slow host (a network mount, a
+    89	 * cold disk) surfaces the indicator.
+    90	 */
+    91	const SLOW_SCAN_DELAY_MS = 300
+    92	
+    93	/**
+    94	 * How long a navigation landing waits for its parent leg before committing
+    95	 * the target alone. Inside the window both legs land as ONE two-pane frame —
+    96	 * no single-pane flash between them; past it the target commits single-pane
+    97	 * at once (an Enter-submitted navigation is never held hostage by a stalled
+    98	 * parent) and the late parent leg upgrades the landing in place.
+    99	 */
+   100	const PARENT_LEG_WAIT_MS = 200
+   273	export function DirectoryBrowser({ open, listDirectory, createDirectory, onOpen, onClose, busy, t }: DirectoryBrowserProps) {
+   274	  // Miller state: the listed level, the selected row in it, and the selected
+   275	  // folder's own listing (the right column; null while nothing is selected).
+   276	  const [parent, setParent] = useState<DirectoryListing | null>(null)
+   277	  const [selected, setSelected] = useState<DirectoryEntry | null>(null)
+   278	  const [child, setChild] = useState<DirectoryListing | null>(null)
+   279	  const [loading, setLoading] = useState(false)
+   280	  // Derived from `loading` and `scanWindow` by the slow-scan effect below:
+   281	  // true only once the current listing call has been in flight for
+   282	  // SLOW_SCAN_DELAY_MS, so fast listings never render the indicator at all.
+   283	  const [slowScan, setSlowScan] = useState(false)
+   284	  // Every listing call owns a fresh silence window. `loading` may stay true
+   285	  // across a superseding row pick or across a navigation's target and parent
+   286	  // legs, so its boolean edge cannot identify the start of each scan.
+   287	  const [scanWindow, setScanWindow] = useState(0)
+   288	  const [error, setError] = useState<string | null>(null)
+   651	  // The slow-scan gate for the loading indicator: each listing call restarts
+   652	  // the timer even when a superseding scan or a navigation's parent leg keeps
+   653	  // `loading` continuously true. A settle inside its own window means the swap
+   654	  // happened with nothing shown.
+   655	  useEffect(() => {
+   656	    if (!loading) {
+   657	      setSlowScan(false)
+   658	      return
+   659	    }
+   660	    const timer = window.setTimeout(() => { setSlowScan(true) }, SLOW_SCAN_DELAY_MS)
+   661	    return () => { window.clearTimeout(timer) }
+   662	  }, [loading, scanWindow])
+   926	        <div className={css.content}>
+   927	          <div className={css.millerRow} ref={millerRowRef}>
+   928	            {parent !== null && (
+   929	              <LevelColumn
+   930	                entries={parent.entries}
+   931	                selectedPath={selected?.path ?? null}
+   932	                busy={parentInert}
+   933	                onPick={select}
+   934	                showHidden={showHidden}
+   935	                filterPrefix={child === null ? typedPrefix : null}
+   936	                pathEditing={draftPending}
+   937	              />
+   938	            )}
+   939	            {twoPane && <span className={css.divider} />}
+   940	            {twoPane && child !== null && (
+   941	              <LevelColumn
+   942	                entries={child.entries}
+   943	                selectedPath={null}
+   944	                busy={parentInert}
+   945	                onPick={advance}
+   946	                showHidden={showHidden}
+   947	                filterPrefix={typedPrefix}
+   948	                pathEditing={draftPending}
+   949	              />
+   950	            )}
+   951	          </div>
+   952	          {loading && slowScan
+   953	          && <div className={clsx(css.status, css.loadingFloat)} role="status">{t('browser.loading')}</div>}
+   954	          {/* The backend bounds a level at its complete-result limit; say so
+   955	          * whenever a visible pane was cut instead of letting the tail of a
+   956	          * huge directory go silently missing. The note describes the panes
+   957	          * on screen, so an in-flight scan leaves it alone — hiding it while
+   958	          * the stale view still shows the cut level would shift the columns
+   959	          * on every navigation away from it. */}
+   960	          {(parent?.truncated === true || child?.truncated === true)
+   961	          && <div className={css.status} role="status">{t('browser.truncated')}</div>}
+   962	          {error !== null && <div className={css.error} role="alert">{error}</div>}
+   963	        </div>

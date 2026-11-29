@@ -1,0 +1,5 @@
+# Runtime model setup
+
+The first exact-runtime pass used the unmodified desktop profile. It reached `request/header` but both turns ended before any tool call with `INVALID_RETRY_POLICY: retryPolicy: unknown key "initialDelayMs"`; `session/selectModel` for `nvidia-nim` was also unavailable in that composition. Those artifacts are preserved as `runtime-deepseek-failure-*` and are evidence of a broader model-admission blocker, not of read/write/edit behavior.
+
+The second pass uses the same exact candidate binary and source worktree, but the isolated temporary profile's `cordis.patch.yml` overrides only `agent-default-model` to `provider: nvidia-nim`, `model: nvidia/nemotron-3.5-bolt-e4b`. This is a documented runtime configuration seam also used by adjacent fleet60 lanes; it bypasses the unrelated DeepSeek/profile retry-policy admission failure without changing filesystem tool implementations, schemas, sandbox policy, or candidate source. `NVIDIA_NIM_API_KEY` was bound only in the probe process environment and is not written to artifacts.

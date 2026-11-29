@@ -1,0 +1,39 @@
+{
+  "endpoint": "commands/execute",
+  "request_body": {
+    "type": "client-request",
+    "rpcId": "cef60-export-bare",
+    "method": "commands/execute",
+    "payload": {
+      "args": {
+        "agentId": "session-35846fa3-2fec-475e-a6db-197c095abacf",
+        "line": "/export",
+        "submittedAttachments": []
+      }
+    }
+  },
+  "started_at": "2026-11-29T15:29:13.870563Z",
+  "finished_at": "2026-11-29T15:29:13.871200Z",
+  "http_status": 200,
+  "http_reason": "OK",
+  "headers": {
+    "content-type": "application/json",
+    "content-length": "183",
+    "date": "Sun, 29 Nov 2026 15:29:13 GMT"
+  },
+  "body_text": "{\"type\":\"server-response\",\"rpcId\":\"cef60-export-bare\",\"result\":{\"ok\":true,\"value\":{\"commandId\":\"cmd-f0de49d8-2\",\"result\":{\"kind\":\"success\",\"text\":\"Session log download requested.\"}}}}",
+  "body_json": {
+    "type": "server-response",
+    "rpcId": "cef60-export-bare",
+    "result": {
+      "ok": true,
+      "value": {
+        "commandId": "cmd-f0de49d8-2",
+        "result": {
+          "kind": "success",
+          "text": "Session log download requested."
+        }
+      }
+    }
+  }
+}

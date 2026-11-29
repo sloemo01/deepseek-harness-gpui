@@ -1,0 +1,13 @@
+--- 725e33f open_browser extraction
++++ d6e2359 open_browser extraction
+@@ -17,3 +17,10 @@
+         key
+     }
+ 
++    #[cfg(target_os = "macos")]
++    fn active_browser_workspace(&self, cx: &App) -> Option<String> {
++        let snapshot = self.runtime.read(cx).workspaces.as_ref()?.snapshot();
++        browser_workspace_key(&snapshot, &self.terminal_sidebar.session_id)
++    }
++
++    #[cfg(target_os = "macos")]

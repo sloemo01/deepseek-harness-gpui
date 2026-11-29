@@ -1,0 +1,116 @@
+{
+  "binaries": {
+    "dsh": {
+      "manifest_mtime": "2026-11-29T15:20:18.515532+00:00",
+      "mtime_epoch": 1795965618.5155318,
+      "path": "/Users/devin/dsh-fleet60-runtime/dsh",
+      "sha256": "39d7ac0d09629d5f2720aa41f64630f1223db53579f93c904d6fe260a940b35a",
+      "sha256_matches": true,
+      "size": 62089168
+    },
+    "dsh-gpui": {
+      "manifest_mtime": "2026-11-29T15:20:18.576134+00:00",
+      "mtime_epoch": 1795965618.5761342,
+      "path": "/Users/devin/dsh-fleet60-runtime/dsh-gpui",
+      "sha256": "15935f9946dc94184203e6efcdab01abc7d6260f40663d89277515c441e4f892",
+      "sha256_matches": true,
+      "size": 60899936
+    }
+  },
+  "binary_built_at": "2026-11-29T15:20:18.665153+00:00",
+  "candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "exact_payload_node_modules_symlinked": "/Users/devin/.dsh/legacy-plugin-payload/b3f9634658fb0689ed8f9c43/node_modules",
+  "fatal": "gui ('metrics', <Popen: returncode: None args: ['/Users/devin/dsh-fleet60-runtime/dsh-gpui']>): Traceback (most recent call last):\n  File \"/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/workspace-search-locale-residual/macgui.py\", line 51, in <module>\n    if __name__=='__main__': main()\n                             ^^^^^^\n  File \"/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/workspace-search-locale-residual/macgui.py\", line 47, in main\n    elif cmd=='metrics': print(','.join(map(str,window_metrics(int(sys.argv[2])))))\n                                                               ^^^^^^^^^^^^^^^^\nValueError: invalid literal for int() with base 10: \"<Popen: returncode: None args: ['/Users/devin/dsh-fleet60-runtime/dsh-gpui']>\"",
+  "finished_utc": "2026-11-29T15:44:54.238012Z",
+  "launch_timestamp": "2026-11-29T15:44:42.171606Z",
+  "manifest_candidate_matches": true,
+  "payload_cache_symlinked": true,
+  "screenshots": [
+    {
+      "bytes": 1507198,
+      "file": "01-initial-session.png",
+      "region": null,
+      "sha256": "9711bb80b83c219a924dbf9cc33a8b901e436c28b03852e0fd577905e306bfdb",
+      "taken_at": "2026-11-29T15:44:53.371986Z"
+    }
+  ],
+  "seed_events": [
+    {
+      "runId": "f8fe34e1-6063-4691-8de4-d27f183ea581",
+      "type": "starting"
+    },
+    {
+      "type": "ready",
+      "url": "http://127.0.0.1:53900"
+    }
+  ],
+  "seed_rpc": {
+    "session/create-1": {
+      "result": {
+        "ok": true,
+        "value": {
+          "agentPreset": "standard",
+          "sessionId": "wsl-validation-session"
+        }
+      },
+      "rpcId": "seed-session-1",
+      "type": "server-response"
+    },
+    "session/prompt": {
+      "result": {
+        "ok": true,
+        "value": {
+          "accepted": true
+        }
+      },
+      "rpcId": "seed-prompt",
+      "type": "server-response"
+    },
+    "session/rename": {
+      "result": {
+        "ok": true,
+        "value": {
+          "seq": 3,
+          "title": "wsl search probe row"
+        }
+      },
+      "rpcId": "seed-rename",
+      "type": "server-response"
+    },
+    "workspace/create": {
+      "result": {
+        "ok": true,
+        "value": {
+          "created": true,
+          "workspace": {
+            "createdAt": "2026-11-29T15:44:39.901Z",
+            "path": "/private/tmp/dsh60-workspace-search-locale-residual-runtime/workspace-target",
+            "sessionIds": [],
+            "title": "workspace-target",
+            "updatedAt": "2026-11-29T15:44:39.901Z",
+            "workspaceId": "11456901-f2ba-41d0-9e09-252efc6b34d4"
+          }
+        }
+      },
+      "rpcId": "seed-workspace",
+      "type": "server-response"
+    }
+  },
+  "seed_status": "ok",
+  "seed_url": "http://127.0.0.1:53900",
+  "sessionIds": [
+    "wsl-validation-session"
+  ],
+  "started_utc": "2026-11-29T15:40:48.155886Z",
+  "steps": {
+    "process_poll_after_10s": null
+  },
+  "temp_removed": true,
+  "window_metrics": [
+    160,
+    190,
+    1280,
+    820
+  ],
+  "workspaceId": "11456901-f2ba-41d0-9e09-252efc6b34d4"
+}

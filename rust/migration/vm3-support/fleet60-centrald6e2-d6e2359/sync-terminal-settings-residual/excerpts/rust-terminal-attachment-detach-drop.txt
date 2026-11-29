@@ -1,0 +1,119 @@
+# exact candidate d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/api/terminal-controller/src/units/u004b/terminal.rs
+
+# lines 221-271
+   221	    /// Attach with exclusive input control; older attachments keep receiving output.
+   222	    ///
+   223	    /// Rust integration supplies the decoded uplink as an ordered channel. Returning the receiver or aborting the
+   224	    /// token interrupts pending reads exactly like returning the TypeScript async iterator.
+   225	    pub async fn attach(
+   226	        self: &Arc<Self>,
+   227	        input: mpsc::Receiver<TerminalInput>,
+   228	        limits: TerminalInputLimits,
+   229	        cancellation: CancelToken,
+   230	        input_window: Option<RemoteUplinkWindow>,
+   231	    ) -> Result<TerminalAttachment, Cancelled> {
+   232	        cancellation.throw_if_aborted()?;
+   233	        let follower = TerminalFollower::new(self.max_buffered_bytes);
+   234	        let id = self.next_follower.fetch_add(1, Ordering::Relaxed);
+   235	        let baseline = {
+   236	            let _operation = self.operations.lock().await;
+   237	            cancellation.throw_if_aborted()?;
+   238	            {
+   239	                let mut state = self.state.lock().expect("browser terminal state poisoned");
+   240	                state.controller = Some(id);
+   241	            }
+   242	            // Oracle ordering matters for replay: existing followers learn about the control
+   243	            // transfer before the opening screen is captured, while the new follower is added
+   244	            // only after that capture. Consequently every byte is either inside its baseline or
+   245	            // in exactly one later output frame—never both, never neither.
+   246	            self.broadcast_state();
+   247	            let mut state = self.state.lock().expect("browser terminal state poisoned");
+   248	            let writable = writable_locked(&state, id);
+   249	            let snapshot = TerminalFrame::Snapshot {
+   250	                sequence: self.sequence.load(Ordering::SeqCst),
+   251	                screen: state.screen.serialize(),
+   252	                info: state.info.clone(),
+   253	                writable,
+   254	                encoded_screen: None,
+   255	                styled_screen: Some(state.screen.styled_screen()),
+   256	                input_window,
+   257	            };
+   258	            state.followers.insert(id, follower.clone());
+   259	            snapshot
+   260	        };
+   261	        let input_task =
+   262	            self.spawn_input(input, id, follower.clone(), limits, cancellation.clone());
+   263	        Ok(TerminalAttachment {
+   264	            terminal: Arc::clone(self),
+   265	            id,
+   266	            follower,
+   267	            baseline: Mutex::new(Some(baseline)),
+   268	            cancellation,
+   269	            input_task: Mutex::new(Some(input_task)),
+   270	            detached: Mutex::new(false),
+   271	        })
+
+# lines 787-849
+   787	    /// Detach output and input without terminating the process, joining the in-flight input operation first.
+   788	    pub async fn detach(&self) {
+   789	        {
+   790	            let mut detached = self
+   791	                .detached
+   792	                .lock()
+   793	                .expect("terminal attachment state poisoned");
+   794	            if *detached {
+   795	                return;
+   796	            }
+   797	            *detached = true;
+   798	        }
+   799	        self.cancellation.abort("Terminal attachment detached");
+   800	        self.follower.close();
+   801	        {
+   802	            let mut state = self
+   803	                .terminal
+   804	                .state
+   805	                .lock()
+   806	                .expect("browser terminal state poisoned");
+   807	            state.followers.remove(&self.id);
+   808	            if state.controller == Some(self.id) {
+   809	                state.controller = None;
+   810	                drop(state);
+   811	                self.terminal.broadcast_state();
+   812	            }
+   813	        }
+   814	        let task = {
+   815	            let mut input_task = self
+   816	                .input_task
+   817	                .lock()
+   818	                .expect("terminal attachment input task poisoned");
+   819	            input_task.take()
+   820	        };
+   821	        if let Some(task) = task {
+   822	            let _ = task.await;
+   823	        }
+   824	    }
+   825	
+   826	    pub fn writable(&self) -> bool {
+   827	        self.terminal.writable(self.id)
+   828	    }
+   829	
+   830	    pub fn follower(&self) -> TerminalFollower {
+   831	        self.follower.clone()
+   832	    }
+   833	}
+   834	
+   835	impl Drop for TerminalAttachment {
+   836	    fn drop(&mut self) {
+   837	        self.cancellation.abort("Terminal attachment dropped");
+   838	        self.follower.close();
+   839	        let mut state = self
+   840	            .terminal
+   841	            .state
+   842	            .lock()
+   843	            .expect("browser terminal state poisoned");
+   844	        state.followers.remove(&self.id);
+   845	        if state.controller == Some(self.id) {
+   846	            state.controller = None;
+   847	        }
+   848	    }
+   849	}

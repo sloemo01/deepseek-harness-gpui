@@ -1,0 +1,64 @@
+{
+  "lane": "system-prompt-context-composition",
+  "status": "fail",
+  "candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "oracle_repo_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "generated_at": "2026-11-29T15:46:31.513638Z",
+  "binary_built_at": "2026-11-29T15:20:18.665153+00:00",
+  "defect_count": 2,
+  "defects": [
+    {
+      "id": "DEF-SPC-01",
+      "classification": "residual",
+      "severity": "critical",
+      "title": "Production turn composition admits an empty system prompt and omits all dynamic context rows",
+      "fixed_at_candidate": false,
+      "evidence": [
+        "crosslane-candidate-runtime-extract.json",
+        "candidate-static-root-cause-anchors.json",
+        "oracle-reference-summary.json"
+      ],
+      "exact_missing_rows": [
+        "runtime-context",
+        "skill-catalog",
+        "time-context"
+      ],
+      "observed_system_message": {
+        "content_count": 0,
+        "sections": [],
+        "chars": 0
+      },
+      "oracle_expected_order": [
+        "user",
+        "runtime-context",
+        "skill-catalog",
+        "time-context"
+      ]
+    },
+    {
+      "id": "DEF-SPC-02",
+      "classification": "residual-oracle-drift",
+      "severity": "medium",
+      "title": "Embedded web standard preset is not byte-equivalent to the TS oracle: applyPatch remains enabled",
+      "fixed_at_candidate": false,
+      "evidence": [
+        "standard-preset-oracle.diff",
+        "embedded-oracle-file-comparison.json"
+      ],
+      "oracle": "packages/bundle/web-app/presets/standard.patch.yml has applyPatch: false",
+      "candidate": "rust/crates/bundle/web-app/oracle/presets/standard.patch.yml has applyPatch: true"
+    }
+  ],
+  "runtime_evidence_status": "native fail proven from exact-candidate fleet60 runtime artifact; lane-owned live oracle/headless/browser captures blocked by continuous runtime-lock ownership",
+  "fleet45_overlap": "none found: no fleet45 lane/artifact matching prompt/context/system composition was present, so no fleet45 fixed/stale/residual mapping applied",
+  "fixed_or_changed_since_fleet58": "candidate added scope_key and nativeRuntimeContexts plumbing, but exact-candidate native runtime still emits empty system/message and no context rows; therefore the fleet58 composition failure is residual, not fixed",
+  "token_evidence": {
+    "oracle_snapshot_estimate_tokens": 10398,
+    "oracle_snapshot_note": "keyless fresh-round-trip reference, not the blocked live same-prompt capture",
+    "candidate_native_system_context_estimate_tokens": 0,
+    "candidate_native_first_long_user_rows_estimate_tokens_excluding_tools": 412,
+    "candidate_native_request_header_estimated_tool_tokens": 9318,
+    "user_reported_scale_not_reproduced": "live same-prompt wire capture required to independently reproduce oracle ≈19.8K vs clone ≈200–210 was blocked by lock serialization"
+  },
+  "pass_fail_matrix_file": "pass-fail-matrix.json"
+}

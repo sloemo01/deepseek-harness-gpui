@@ -1,0 +1,438 @@
+{
+  "binaries": {
+    "dsh": {
+      "manifest_mtime": "2026-11-29T15:20:18.515532+00:00",
+      "mtime_epoch": 1795965618.5155318,
+      "path": "/Users/devin/dsh-fleet60-runtime/dsh",
+      "sha256": "39d7ac0d09629d5f2720aa41f64630f1223db53579f93c904d6fe260a940b35a",
+      "sha256_matches": true,
+      "size": 62089168
+    },
+    "dsh-gpui": {
+      "manifest_mtime": "2026-11-29T15:20:18.576134+00:00",
+      "mtime_epoch": 1795965618.5761342,
+      "path": "/Users/devin/dsh-fleet60-runtime/dsh-gpui",
+      "sha256": "15935f9946dc94184203e6efcdab01abc7d6260f40663d89277515c441e4f892",
+      "sha256_matches": true,
+      "size": 60899936
+    }
+  },
+  "binary_built_at": "2026-11-29T15:20:18.665153+00:00",
+  "candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "exact_payload_node_modules_symlinked": "/Users/devin/.dsh/legacy-plugin-payload/0fbfbaab0731e7a9442e6a3a/node_modules",
+  "finished_utc": "2026-11-29T15:41:32.070400Z",
+  "launch_timestamp": "2026-11-29T15:41:14.863285Z",
+  "manifest_candidate_matches": true,
+  "payload_cache_symlinked": true,
+  "screenshots": [
+    {
+      "bytes": 1504249,
+      "file": "01-full-initial-hero.png",
+      "region": null,
+      "sha256": "15a856bd4270a1b8707daf0d29385eee7f839d413efd4d15b2562082da073149",
+      "taken_at": "2026-11-29T15:41:26.127465Z"
+    },
+    {
+      "bytes": 35926,
+      "file": "01z-hero-center.png",
+      "region": [
+        0.23,
+        0.22,
+        0.58,
+        0.55
+      ],
+      "sha256": "3bfc057883d3e422309e60ed0147d82d9183833f673c068aeabc78cffcef9fce",
+      "taken_at": "2026-11-29T15:41:26.332204Z"
+    },
+    {
+      "bytes": 75622,
+      "file": "01z-sidebar-resting.png",
+      "region": [
+        0,
+        0.08,
+        0.24,
+        0.68
+      ],
+      "sha256": "e54423acc9d1c20f420a6f8ad3047cb234ecf3fb10bfaf13ac5dc07f015f23f9",
+      "taken_at": "2026-11-29T15:41:26.542504Z"
+    },
+    {
+      "bytes": 1500578,
+      "file": "10-settings-general-initial.png",
+      "region": null,
+      "sha256": "ef3a518880b2a56de5904c8a8568e5e4446d1800f04791864ea0b5ef07e31017",
+      "taken_at": "2026-11-29T15:41:27.974053Z"
+    },
+    {
+      "bytes": 79541,
+      "file": "11-settings-content-initial.png",
+      "region": [
+        0.18,
+        0.1,
+        0.78,
+        0.84
+      ],
+      "sha256": "86f6b10abc70ca981d7c0491805d61af84b211da810052ec34d78e4b3400e579",
+      "taken_at": "2026-11-29T15:41:28.197531Z"
+    },
+    {
+      "bytes": 1513892,
+      "file": "12-language-menu-open.png",
+      "region": null,
+      "sha256": "2dac692d93bbfcbd3abf011937e337dae5d79f7b41bc0a7dd5448d9e76f7a1f5",
+      "taken_at": "2026-11-29T15:41:28.960889Z"
+    },
+    {
+      "bytes": 16777,
+      "file": "12z-language-menu-panel.png",
+      "panel_region": [
+        494,
+        90,
+        320,
+        260
+      ],
+      "sha256": "560cfb92a341f6f7a5759ffa2b34477974c2a63dbab1c87469f7618d3d401bd3",
+      "taken_at": "2026-11-29T15:41:29.031074Z"
+    },
+    {
+      "bytes": 1513979,
+      "file": "13-language-menu-after-inside-panel-click.png",
+      "region": null,
+      "sha256": "0dadd7100f2a9f1106a406a16225613b16f98b4b8aa467b54025a2525da0ec4a",
+      "taken_at": "2026-11-29T15:41:29.686665Z"
+    },
+    {
+      "bytes": 1448649,
+      "file": "14-after-appearance-dark-click.png",
+      "region": null,
+      "sha256": "ea0558c8e0d8aca173d8d0a9239dd929fdbaf6e8547a83fe1664892c9a4886bb",
+      "taken_at": "2026-11-29T15:41:30.778575Z"
+    },
+    {
+      "bytes": 18751,
+      "file": "14z-appearance-cards.png",
+      "panel_region": [
+        190,
+        100,
+        610,
+        210
+      ],
+      "sha256": "98c8a0b2cf6da77769af9a30fdb89a273ef700d021b17352a0903a1a117a1162",
+      "taken_at": "2026-11-29T15:41:30.847293Z"
+    },
+    {
+      "bytes": 1452064,
+      "file": "15-font-disclosure-open.png",
+      "region": null,
+      "sha256": "cdb1c9ea469666fd73f3569f17848ce2441ff3ea7fed427d17d03b9d4f41589e",
+      "taken_at": "2026-11-29T15:41:31.636521Z"
+    },
+    {
+      "bytes": 38383,
+      "file": "15z-font-rows.png",
+      "panel_region": [
+        190,
+        250,
+        610,
+        350
+      ],
+      "sha256": "a220e33c668a159d58ded94f4debbbedd8504e44518719e3f12262873915da38",
+      "taken_at": "2026-11-29T15:41:31.707922Z"
+    }
+  ],
+  "seed_events": [
+    {
+      "runId": "f8cb7603-7d3d-4b39-8978-f7e36b2ab500",
+      "type": "starting"
+    },
+    {
+      "type": "ready",
+      "url": "http://127.0.0.1:53570"
+    }
+  ],
+  "seed_rpc": {
+    "session/create-1": {
+      "result": {
+        "ok": true,
+        "value": {
+          "agentPreset": "standard",
+          "sessionId": "session-9d201453-8a6f-4612-91f8-a95a73376d46"
+        }
+      },
+      "rpcId": "seed-session-1",
+      "type": "server-response"
+    },
+    "session/create-2": {
+      "result": {
+        "ok": true,
+        "value": {
+          "agentPreset": "standard",
+          "sessionId": "hslg-blank-session"
+        }
+      },
+      "rpcId": "seed-session-2",
+      "type": "server-response"
+    },
+    "session/prompt-1": {
+      "result": {
+        "ok": true,
+        "value": {
+          "accepted": true
+        }
+      },
+      "rpcId": "seed-prompt-1",
+      "type": "server-response"
+    },
+    "session/rename-1": {
+      "result": {
+        "ok": true,
+        "value": {
+          "seq": 3,
+          "title": "Geometry validation row"
+        }
+      },
+      "rpcId": "seed-rename-1",
+      "type": "server-response"
+    },
+    "workspace/create": {
+      "result": {
+        "ok": true,
+        "value": {
+          "created": true,
+          "workspace": {
+            "createdAt": "2026-11-29T15:41:10.606Z",
+            "path": "/private/tmp/dsh60-settings-chat-effects-runtime/workspace-target",
+            "sessionIds": [],
+            "title": "workspace-target",
+            "updatedAt": "2026-11-29T15:41:10.606Z",
+            "workspaceId": "c495013a-bb55-498b-b1e3-725bebbf98bf"
+          }
+        }
+      },
+      "rpcId": "seed-workspace",
+      "type": "server-response"
+    },
+    "workspace/pinSession-1": {
+      "result": {
+        "ok": true,
+        "value": {
+          "pinnedSessionIds": [
+            "session-9d201453-8a6f-4612-91f8-a95a73376d46"
+          ]
+        }
+      },
+      "rpcId": "seed-pin-1",
+      "type": "server-response"
+    }
+  },
+  "seed_status": "ok",
+  "seed_url": "http://127.0.0.1:53570",
+  "sessionIds": [
+    "session-9d201453-8a6f-4612-91f8-a95a73376d46",
+    "hslg-blank-session"
+  ],
+  "settings_after_appearance_home": {
+    "action-cards": {
+      "revision": 0,
+      "value": {
+        "enabled": true
+      }
+    },
+    "llm": {
+      "revision": 0,
+      "value": {
+        "providers": {}
+      }
+    },
+    "locale": {
+      "revision": 0,
+      "value": {
+        "preference": null
+      }
+    },
+    "permission": {
+      "revision": 0,
+      "value": {
+        "defaultPreset": null
+      }
+    },
+    "session-log-deepseek": {
+      "revision": 0,
+      "value": {
+        "enabled": false
+      }
+    },
+    "ui-chat": {
+      "revision": 0,
+      "value": {
+        "collapseTiming": "completion",
+        "foldedReplies": "all",
+        "linkOpening": "sidebar",
+        "performanceUsage": "detailed",
+        "transcriptView": null
+      }
+    },
+    "ui-conversation": {
+      "revision": 0,
+      "value": {
+        "busyEnter": "queue"
+      }
+    },
+    "ui-settings": {
+      "revision": 0,
+      "value": {
+        "enabled": true
+      }
+    },
+    "ui-settings-account": {
+      "revision": 0,
+      "value": {
+        "completion": null,
+        "developerTools": false,
+        "process": null,
+        "purpose": null,
+        "step": "welcome",
+        "usage": {
+          "performanceUsage": "compact",
+          "transcriptView": "compact"
+        },
+        "version": 1
+      }
+    },
+    "ui-settings-general": {
+      "revision": 1,
+      "value": {
+        "welcomeNoticeVersion": "2026-09-28.1"
+      }
+    },
+    "ui-settings-models": {
+      "revision": 0,
+      "value": {
+        "credentialOnboarding": false
+      }
+    },
+    "ui-theme": {
+      "revision": 0,
+      "value": {
+        "codeFontFamily": "",
+        "codeFontSize": 11,
+        "fontSize": 14,
+        "preference": "system",
+        "terminalFontFamily": "",
+        "terminalFontSize": 13,
+        "textFontFamily": ""
+      }
+    }
+  },
+  "settings_after_appearance_project": {
+    "action-cards": {
+      "revision": 0,
+      "value": {
+        "enabled": true
+      }
+    },
+    "llm": {
+      "revision": 0,
+      "value": {
+        "providers": {}
+      }
+    },
+    "locale": {
+      "revision": 1,
+      "value": {
+        "preference": "de"
+      }
+    },
+    "permission": {
+      "revision": 0,
+      "value": {
+        "defaultPreset": null
+      }
+    },
+    "session-log-deepseek": {
+      "revision": 0,
+      "value": {
+        "enabled": false
+      }
+    },
+    "shortcuts": {
+      "revision": 0,
+      "value": null
+    },
+    "ui-chat": {
+      "revision": 0,
+      "value": {
+        "collapseTiming": "completion",
+        "foldedReplies": "all",
+        "linkOpening": "sidebar",
+        "performanceUsage": "detailed",
+        "transcriptView": null
+      }
+    },
+    "ui-conversation": {
+      "revision": 0,
+      "value": {
+        "busyEnter": "queue"
+      }
+    },
+    "ui-settings": {
+      "revision": 0,
+      "value": {
+        "enabled": true
+      }
+    },
+    "ui-settings-account": {
+      "revision": 0,
+      "value": {
+        "completion": null,
+        "developerTools": false,
+        "process": null,
+        "purpose": null,
+        "step": "welcome",
+        "usage": {
+          "performanceUsage": "compact",
+          "transcriptView": "compact"
+        },
+        "version": 1
+      }
+    },
+    "ui-settings-general": {
+      "revision": 1,
+      "value": {
+        "welcomeNoticeVersion": "2026-09-28.1"
+      }
+    },
+    "ui-settings-models": {
+      "revision": 0,
+      "value": {
+        "credentialOnboarding": false
+      }
+    },
+    "ui-theme": {
+      "revision": 1,
+      "value": {
+        "codeFontFamily": "",
+        "codeFontSize": 11,
+        "fontSize": 14,
+        "preference": "dark",
+        "terminalFontFamily": "",
+        "terminalFontSize": 13,
+        "textFontFamily": ""
+      }
+    }
+  },
+  "started_utc": "2026-11-29T15:40:20.328911Z",
+  "steps": {
+    "completed_interactions": true,
+    "exit_after_quit": 0,
+    "process_poll_after_10s": null
+  },
+  "temp_removed": true,
+  "window_metrics": [
+    160,
+    190,
+    1280,
+    820
+  ],
+  "workspaceId": "c495013a-bb55-498b-b1e3-725bebbf98bf"
+}

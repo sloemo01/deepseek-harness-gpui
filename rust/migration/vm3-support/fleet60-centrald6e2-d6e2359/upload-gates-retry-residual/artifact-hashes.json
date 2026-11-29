@@ -1,0 +1,320 @@
+{
+  "excludes": [
+    "artifact-hashes.json"
+  ],
+  "files": {
+    "binary-verification.json": {
+      "bytes": 2145,
+      "sha256": "4547b7dcddfe7290486bfe082cb1e6c59948b48d651cfef3790bbc5bb8b2ce71"
+    },
+    "build-manifest-copy.json": {
+      "bytes": 963,
+      "sha256": "dfe91eb2e0c95d85c486f755323ed9a7861dae197aebd85637d3eec1e6912416"
+    },
+    "collect_static.py": {
+      "bytes": 23439,
+      "sha256": "4a623f47e6beedbcd7ac983426fbf5edb4ace83a7e9368feca31b595638c0f52"
+    },
+    "commands.log": {
+      "bytes": 3817,
+      "sha256": "f8cd7143e529d57a97ad89eca307c3778e7c79a0e9713a5d813b82ceb5802fdd"
+    },
+    "defects.json": {
+      "bytes": 42976,
+      "sha256": "c3ce4cc3e0c70a84bd2edfe88b6b63fdace705792c3f6b0bf5195b735739c300"
+    },
+    "desktop-remote-fleet58-to-candidate.diff": {
+      "bytes": 5378,
+      "sha256": "6b102673667824fd6aed1bffd5c1851c62100bbde4e8b183811a3c3bf7e9d9f5"
+    },
+    "diffstat-fleet58-to-candidate.txt": {
+      "bytes": 1622,
+      "sha256": "a3c8799bd170177d8bc7e4f7e6f2c969f4934cba5b3f76929e104904f9f76b76"
+    },
+    "evidence.md": {
+      "bytes": 11748,
+      "sha256": "c101b99f6188b364c5fa99f9f3c74473002f33c9bdeb7c1886bccc8ca45c8b8b"
+    },
+    "excerpts/oracle-apply-file-action-296-315.ts": {
+      "bytes": 852,
+      "sha256": "f8537630d5cd985435fdb1e1ad1873d1bbe0d3ce9f66304f2371eb25db3e713f"
+    },
+    "excerpts/oracle-apply-move-draft-365-392.ts": {
+      "bytes": 1509,
+      "sha256": "0b7310157f6632d4acf1319dba3c5aeb202e6989d7bd56d945048626c6262809"
+    },
+    "excerpts/oracle-apply-subagent-image-upload-520-532.ts": {
+      "bytes": 791,
+      "sha256": "8132ec5f36d2fb6a5d4f365839c5a61679706df692b145604ee20aa255646887"
+    },
+    "excerpts/oracle-file-upload-byte-limit-309-340.ts": {
+      "bytes": 1107,
+      "sha256": "dd773fa10e19b7b838d027beb61bed3d744a8e1d60303babd07be712ff561707"
+    },
+    "excerpts/oracle-file-upload-host-staging-subagent-254-291.ts": {
+      "bytes": 1556,
+      "sha256": "245161899e61504da312d1b2ee718f10ed202e533393a0deecbda2246d97efb6"
+    },
+    "excerpts/oracle-file-upload-http-gates-23-72.ts": {
+      "bytes": 1951,
+      "sha256": "2b99ec885a40cde095326bea86e781d5f1b1e8f5597f83fea744c36af96e03ba"
+    },
+    "excerpts/oracle-file-upload-prompt-binding-rollback-198-224.ts": {
+      "bytes": 1226,
+      "sha256": "155770be19125d036b17e0fe6da53de88976861e989abe9c41faa4f73804ffc9"
+    },
+    "excerpts/oracle-input-facade-picker-730-765.ts": {
+      "bytes": 1161,
+      "sha256": "0d5ac4da86c5f225377e7a57241d767adc8ba6d4ad6fbebc0d8b8efa5566917b"
+    },
+    "excerpts/oracle-inputbar-access-55-70.tsx": {
+      "bytes": 1081,
+      "sha256": "2b8652ccc7996f0945db1505f06e142ad9294e1790227f3a2afb039768cec759"
+    },
+    "excerpts/oracle-inputbar-intake-gates-240-305.tsx": {
+      "bytes": 3714,
+      "sha256": "7bad93c80bcd92f86082110c466aa18e4c376f6fc45a89b1d7068fba68fd084b"
+    },
+    "excerpts/oracle-inputbar-picker-button-515-532.tsx": {
+      "bytes": 821,
+      "sha256": "7010bd457f33a9f1bf90280f5932cc8e0e44c9a36797cadb4762e00af82f4bd0"
+    },
+    "excerpts/oracle-remote-access-owner-allow-195-205.ts": {
+      "bytes": 762,
+      "sha256": "cce109f1fe8f45695035c70c4922db1394be6d10b8cab13e563d234bf4ee092b"
+    },
+    "excerpts/oracle-service-dispose-185-205.ts": {
+      "bytes": 1172,
+      "sha256": "9a86eb8e59cb279c20f3743797781a1a04e8e745560daa7e0e44bf9c2316d6a9"
+    },
+    "excerpts/oracle-service-release-drop-rebind-512-545.ts": {
+      "bytes": 1455,
+      "sha256": "406197d48e32c7b7fc5917ae4fb1bc3b7c429d97307996c51d9a125bb75f29a6"
+    },
+    "excerpts/oracle-service-upload-acceptance-245-320.ts": {
+      "bytes": 4252,
+      "sha256": "6270e7543df79d33ebb0408877f3a2d76add7f22e194eff625e207d59053a2ca"
+    },
+    "excerpts/oracle-service-upload-progress-queue-382-460.ts": {
+      "bytes": 3993,
+      "sha256": "8558a1e64433b6ac06a06561361ec20b2dec122c83bb2e94de00ed859c3cb844"
+    },
+    "excerpts/rust-apply-cross-session-move-rebind-464-510.txt": {
+      "bytes": 1936,
+      "sha256": "5d1443851c29ba8de7f7b50424da885cf5bd75f5a8a9203db0e0b2e94f1b37c2"
+    },
+    "excerpts/rust-attachment-retry-control-342-370.txt": {
+      "bytes": 1571,
+      "sha256": "4afb5c432bf4191c29cf5aabd0c623335e849681f2dabbdfc3ad84ed2a04bea8"
+    },
+    "excerpts/rust-attachment-retry-events-632-702.txt": {
+      "bytes": 3292,
+      "sha256": "7c76f74831841f27aede23808d996fb6fca60174c96e301189f4fcc7ae744a8e"
+    },
+    "excerpts/rust-dsh-desktop-remote-owner-principal-110-124.txt": {
+      "bytes": 557,
+      "sha256": "a83306702091767cddbd7a53978b1e6446b553800d322b4e06900d048d77bcaf"
+    },
+    "excerpts/rust-gpui-launch-local-desktop-host-180-210.txt": {
+      "bytes": 1123,
+      "sha256": "c8684ab686ad072d41455654fdb14f5d18affb7cc6d4c8f891ecbf121b5aa68b"
+    },
+    "excerpts/rust-hub-picker-and-send-session-controller-468-520.txt": {
+      "bytes": 2098,
+      "sha256": "236cd63eb6497d0e68f19e24d5e660d42d174769feca400198f6d61420c25348"
+    },
+    "excerpts/rust-inputbar-derived-drop-gate-152-248.txt": {
+      "bytes": 3884,
+      "sha256": "b7a7de093f9ac664d13e36676a02b56231f9577bf4eab4202385638a13a68fa6"
+    },
+    "excerpts/rust-inputbar-intake-limits-320-385.txt": {
+      "bytes": 2317,
+      "sha256": "1e966ee713eea4b1895df11948d777616c6126adcb064183cc9198babdf05a35"
+    },
+    "excerpts/rust-main-access-facts-19158-19174.txt": {
+      "bytes": 1061,
+      "sha256": "eb6c5ae37ec484bbd1210554cc9462c5ffe117aa44e47936b7115491630fcb62"
+    },
+    "excerpts/rust-main-command-catalog-execution-12203-12231.txt": {
+      "bytes": 1146,
+      "sha256": "3df54f9d364c09c222a2d8d169feb7cfa2d7d4ae5b31839f7cd6951ed328c1c9"
+    },
+    "excerpts/rust-main-command-pick-candidate-12301-12322.txt": {
+      "bytes": 1006,
+      "sha256": "572362f03c0eecb5172c02eb0fbb25f1bc5acb58716ed5420211797e101bd902"
+    },
+    "excerpts/rust-main-hero-external-drop-19983-19993.txt": {
+      "bytes": 765,
+      "sha256": "1ae3bcb28b1089b81ce6c98dd2409ac7566ba37fc773ba991b18bb85e0485693"
+    },
+    "excerpts/rust-main-native-upload-intake-13126-13250.txt": {
+      "bytes": 5327,
+      "sha256": "a10204647b7de3fa1dd7f33d163d4dffed66419c5ca27a9f1adebb70b2a5c2fd"
+    },
+    "excerpts/rust-main-native-upload-start-remove-retry-clear-13252-13380.txt": {
+      "bytes": 5458,
+      "sha256": "91af54dbeb9e4bf4b18d2aae8a32c8433bbaa43c912387d14182b522ea90c971"
+    },
+    "excerpts/rust-main-progress-settled-id-only-7212-7262.txt": {
+      "bytes": 2704,
+      "sha256": "f4f0b50808288ea3c3804bd6c30e9c7411e5abb370a1a0bdc9796f25a6e2062d"
+    },
+    "excerpts/rust-main-reconcile-session-clears-attachments-13044-13059.txt": {
+      "bytes": 663,
+      "sha256": "dcfe22cf18431e8f5952b6735f579ff9a1a7f19a39a822d4af956809aad653fe"
+    },
+    "excerpts/rust-main-session-external-drop-20542-20552.txt": {
+      "bytes": 766,
+      "sha256": "ee97fb272ce6ed5de0304926312d1a91c9a63d4b80dce2d7e0b5171ea8c6877c"
+    },
+    "excerpts/rust-main-submission-registration-serialization-1680-1781.txt": {
+      "bytes": 3751,
+      "sha256": "3849bc611b64423ec951e9cad137857b71e2d96c677d0cc9b60810f1d7d148ea"
+    },
+    "excerpts/rust-main-submit-acceptance-13459-13622.txt": {
+      "bytes": 7928,
+      "sha256": "c3e39c583972a215b785d87d7a0cb52e6831cd3b712678abcabe2b9cbc84d673"
+    },
+    "excerpts/rust-main-upload-cancellation-none-1424-1484.txt": {
+      "bytes": 2583,
+      "sha256": "4eb9604a401836d13f9fabff5954efe4f45f871cb51314f3a3b318b74f3d778d"
+    },
+    "excerpts/rust-remote-access-owner-bypass-264-314.txt": {
+      "bytes": 2282,
+      "sha256": "1788c71ab73b29ddb8cc7b5aa7d44e7027f20bab90f528c59c92a56ea7622ffa"
+    },
+    "excerpts/rust-service-create-dispose-queue-680-798.txt": {
+      "bytes": 4113,
+      "sha256": "e95370b08f6043b2982befe1ec6a2b77126ec3e56ec0dbcbb9b5269c97b5b6d3"
+    },
+    "excerpts/rust-service-send-nonready-image-483-520.txt": {
+      "bytes": 1611,
+      "sha256": "31eebf8336d3021bce71aa186de1f18845f98a9126b9ff384a159438dfe6d969"
+    },
+    "excerpts/rust-service-upload-progress-settlement-800-905.txt": {
+      "bytes": 4372,
+      "sha256": "534486c6fd582b3182b3b15017fd3b410e4beea506faadb46c239cc21bae6f93"
+    },
+    "excerpts/rust-session-begin-submission-410-455.txt": {
+      "bytes": 1870,
+      "sha256": "56bc87734f0bf93f03f0ad3c40dc37028a658ab2b8d1433c0046e64d01f57bb2"
+    },
+    "excerpts/rust-session-on-retire-callback-1660-1685.txt": {
+      "bytes": 1033,
+      "sha256": "71bf6a9e9d152301afcaba9a35dabe004f66ccd0c65a59c3ba5cb7056bb59f6f"
+    },
+    "excerpts/rust-session-submission-handle-abandon-140-180.txt": {
+      "bytes": 1203,
+      "sha256": "87fbfa8deed40b2c4f9a7970309e2eb399a10743edea149fe20016885297dbde"
+    },
+    "excerpts/rust-upload-client-cancellation-signature-135-225.txt": {
+      "bytes": 3770,
+      "sha256": "26d545f3f1c7a989d2d43ea2012c7c4d082dc35b71dec04c1a97622bb75aa01e"
+    },
+    "excerpts/rust-upload-host-byte-limit-350-362.txt": {
+      "bytes": 566,
+      "sha256": "f6d5abe7bd24b1d27c48a177b9e3b0d3501297d78814d679304a20266936eaf6"
+    },
+    "excerpts/rust-upload-host-rollback-160-225.txt": {
+      "bytes": 2075,
+      "sha256": "cb2a27ce1355905aa0d0476cf7fbad492ac658c271d20294754af20282757b4a"
+    },
+    "excerpts/rust-upload-host-session-binding-31-75.txt": {
+      "bytes": 1620,
+      "sha256": "3eea88e057f75c12affa247d49c7ae5ad01eeb4f6ddb688091ec5c4a1d5b887e"
+    },
+    "excerpts/rust-upload-host-subagent-refusal-570-585.txt": {
+      "bytes": 599,
+      "sha256": "389e8f86311c5c5e2329e5af312c1ce7545ab0320be122a16588540f92e2690d"
+    },
+    "excerpts/rust-upload-http-gates-75-110.txt": {
+      "bytes": 1306,
+      "sha256": "0becc37607e51b0908ba780314822a5ad7996c3f53de20b855b9691d115966b5"
+    },
+    "excerpts/rust-upload-http-no-store-160-170.txt": {
+      "bytes": 341,
+      "sha256": "1b74e56bf77e2e9fb345d8848e6c2055fd2faddce6834c4c4bad6cd9975f2e75"
+    },
+    "finalize_static_report.py": {
+      "bytes": 9725,
+      "sha256": "defd731537619ea44f39d378441c53546508ac1a7fcbdfbd39bd30ea07ae5a30"
+    },
+    "full-fleet58-to-candidate.patch": {
+      "bytes": 97670,
+      "sha256": "541c9fb38ac0fdf4f1e44db84c500cb1b9bc9b3a042a459796bdbe52aaa189ce"
+    },
+    "generate_report.py": {
+      "bytes": 8373,
+      "sha256": "50b302d439c9456a020d993b619c6dd04297d80e8e4153e97cfdc71ecb2d53d2"
+    },
+    "lock-probe-fifth.json": {
+      "bytes": 135,
+      "sha256": "1cc28c94c814785fdcc120ec0c7807d09823393028dbb40d502d13c7a6799d86"
+    },
+    "lock-probe-fourth.json": {
+      "bytes": 164,
+      "sha256": "c8dc2fb8294b4cbecab9922a8295d263bb5df41d742571288b3a00ff917b4071"
+    },
+    "lock-probe-second.json": {
+      "bytes": 150,
+      "sha256": "0ab40168604cb358ec4a7845b211c8026fc97b9e9f0c62157c59f8d87c820966"
+    },
+    "lock-probe-third.json": {
+      "bytes": 150,
+      "sha256": "a334b3df303a40aa14d4800eaa13f2b0286a08f1b90a6a531b33edf3c2907eab"
+    },
+    "lock-probe.json": {
+      "bytes": 151,
+      "sha256": "ce821d20030f456adaf0bc355ece8bfb0c872f92a876126a031d36b9116890f8"
+    },
+    "logs/commit-range.log": {
+      "bytes": 759,
+      "sha256": "ce2f3601578d3395f251a104a463e97b563ae7f6dd88ccbf1fc0bc2114407b77"
+    },
+    "logs/file-picker-search.txt": {
+      "bytes": 2449,
+      "sha256": "a22a7d846fa8b9531a706b6e8611395a14ef654d97c999b2cba7573b87d417d1"
+    },
+    "logs/full-diff-upload-token-scan.txt": {
+      "bytes": 7154,
+      "sha256": "70f4873ea01d481e098014fa0cdde076fc56f36eb0cf24f982120ec9d427d3ce"
+    },
+    "main-diff-fleet58-to-candidate.patch": {
+      "bytes": 13498,
+      "sha256": "78ecb9d75432b2eb67a0abbd55a38550a0c144dada69af6f7b6dee1748c5f836"
+    },
+    "oracle-mechanical-checks.json": {
+      "bytes": 3633,
+      "sha256": "383faee3de37afef6e15b64668301a207720f39c992a9fba392068901e0d2c4f"
+    },
+    "pass-fail-matrix.json": {
+      "bytes": 9793,
+      "sha256": "bc8b85e0d15bd58ae026ff18c64423f0b7e5cb9a19ac2714fc3bce24ff868c46"
+    },
+    "permission-runtime-context-fleet58-to-candidate.diff": {
+      "bytes": 10317,
+      "sha256": "328bc78364cf68660346ab4062e083b96b962e0d7526544637761b1525bfe29d"
+    },
+    "result.json": {
+      "bytes": 989,
+      "sha256": "151df81293762a6d7c97fe42c09cc3cde40d67a32078e22e89eb212c7127a24e"
+    },
+    "runtime-summary.json": {
+      "bytes": 1389,
+      "sha256": "4d3aed938dda3674bcfc7a47ed1bb6d67ef64462a6971e2f614e4f8ad6b46d8e"
+    },
+    "static-mechanical-checks.json": {
+      "bytes": 17120,
+      "sha256": "c5abd11c64154724b5fc78160f06e8d23f70b03433e9e24dd17ca477da7bb997"
+    },
+    "u002-composer-fleet58-to-candidate.diff": {
+      "bytes": 770,
+      "sha256": "049ae83b0859dda2dbde84a00cfbb1e7b300f48675d41c0ee110973b1eb0567b"
+    },
+    "web-permission-backend-fleet58-to-candidate.diff": {
+      "bytes": 3607,
+      "sha256": "44917c55b3a3fc43d8a45e66d35a3afc5916d4e014d8ee79516a16f603cef77c"
+    }
+  },
+  "generated_at": "2026-11-29T15:36:48.107763Z"
+}

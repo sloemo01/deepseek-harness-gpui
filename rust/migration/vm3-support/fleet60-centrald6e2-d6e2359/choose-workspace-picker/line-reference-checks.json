@@ -1,0 +1,280 @@
+{
+  "all_match": true,
+  "candidate": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "checks": [
+    {
+      "actual": "fn close_workspace_picker(&mut self, cx: &mut Context<Self>) {",
+      "file": "rust/apps/dsh-gpui/src/main.rs",
+      "line": 10982,
+      "matches": true,
+      "needle": "fn close_workspace_picker"
+    },
+    {
+      "actual": "fn toggle_workspace_picker(&mut self, window: &mut Window, cx: &mut Context<Self>) {",
+      "file": "rust/apps/dsh-gpui/src/main.rs",
+      "line": 11021,
+      "matches": true,
+      "needle": "fn toggle_workspace_picker"
+    },
+    {
+      "actual": "fn add_workspace(&mut self, cx: &mut Context<Self>) {",
+      "file": "rust/apps/dsh-gpui/src/main.rs",
+      "line": 11051,
+      "matches": true,
+      "needle": "fn add_workspace"
+    },
+    {
+      "actual": "inert: !session_present,",
+      "file": "rust/apps/dsh-gpui/src/main.rs",
+      "line": 19148,
+      "matches": true,
+      "needle": "inert: !session_present"
+    },
+    {
+      "actual": "owner_placeholder: Some(cx.t(ns::CONVERSATION, placeholder_key)),",
+      "file": "rust/apps/dsh-gpui/src/main.rs",
+      "line": 19174,
+      "matches": true,
+      "needle": "owner_placeholder"
+    },
+    {
+      "actual": "let (workspace_choices, selected_workspace_id) = self.workspace_choice_projection(cx);",
+      "file": "rust/apps/dsh-gpui/src/main.rs",
+      "line": 19893,
+      "matches": true,
+      "needle": "workspace_choice_projection"
+    },
+    {
+      "actual": ".when_some(self.workspace_picker.clone(), |row, picker| {",
+      "file": "rust/apps/dsh-gpui/src/main.rs",
+      "line": 19972,
+      "matches": true,
+      "needle": ".when_some(self.workspace_picker.clone()"
+    },
+    {
+      "actual": ".child(self.agent_preset_seat.clone())",
+      "file": "rust/apps/dsh-gpui/src/main.rs",
+      "line": 19978,
+      "matches": true,
+      "needle": ".child(self.agent_preset_seat.clone())"
+    },
+    {
+      "actual": ".child(self.composer(true, column, &snapshot, window, cx))",
+      "file": "rust/apps/dsh-gpui/src/main.rs",
+      "line": 19992,
+      "matches": true,
+      "needle": ".child(self.composer(true"
+    },
+    {
+      "actual": ".capture_any_mouse_down(cx.listener(|_, _, _, cx| {",
+      "file": "rust/apps/dsh-gpui/src/main.rs",
+      "line": 20952,
+      "matches": true,
+      "needle": ".capture_any_mouse_down"
+    },
+    {
+      "actual": "let mut input = ComposerInput::new(Draft::new(\"\"), \"\", cx);",
+      "file": "rust/crates/client/ui-workspace/src/units/u163a/view.rs",
+      "line": 566,
+      "matches": true,
+      "needle": "ComposerInput::new"
+    },
+    {
+      "actual": "pub fn set_add_busy(&mut self, busy: bool, cx: &mut Context<Self>) {",
+      "file": "rust/crates/client/ui-workspace/src/units/u163a/view.rs",
+      "line": 607,
+      "matches": true,
+      "needle": "pub fn set_add_busy"
+    },
+    {
+      "actual": "pub fn replace_choices(&mut self, choices: Vec<WorkspaceChoice>, cx: &mut Context<Self>) {",
+      "file": "rust/crates/client/ui-workspace/src/units/u163a/view.rs",
+      "line": 612,
+      "matches": true,
+      "needle": "pub fn replace_choices"
+    },
+    {
+      "actual": "let index = TextSearchIndex::new(indexed, |(_, choice)| SearchKeys {",
+      "file": "rust/crates/client/ui-workspace/src/units/u163a/view.rs",
+      "line": 696,
+      "matches": true,
+      "needle": "TextSearchIndex::new"
+    },
+    {
+      "actual": "substring: vec![choice.path.clone(), choice.id.clone()],",
+      "file": "rust/crates/client/ui-workspace/src/units/u163a/view.rs",
+      "line": 698,
+      "matches": true,
+      "needle": "choice.path.clone(), choice.id.clone()"
+    },
+    {
+      "actual": "let show_search = !self.add_only && self.choices.len() > 1;",
+      "file": "rust/crates/client/ui-workspace/src/units/u163a/view.rs",
+      "line": 717,
+      "matches": true,
+      "needle": "let show_search"
+    },
+    {
+      "actual": ".when(menu_open, |style| {",
+      "file": "rust/crates/client/ui-conversation/src/units/u117c/hero.rs",
+      "line": 53,
+      "matches": true,
+      "needle": ".when(menu_open"
+    },
+    {
+      "actual": "fn on_key(",
+      "file": "rust/crates/ui-prelude/src/navigation.rs",
+      "line": 250,
+      "matches": true,
+      "needle": "fn on_key"
+    },
+    {
+      "actual": "\"up\" if mode == NavigationMode::WorkspacePicker => {",
+      "file": "rust/crates/ui-prelude/src/navigation.rs",
+      "line": 382,
+      "matches": true,
+      "needle": "\"up\" if mode == NavigationMode::WorkspacePicker"
+    },
+    {
+      "actual": "\"down\" if mode == NavigationMode::WorkspacePicker => Some(Focus((index + 1) % rows.len())),",
+      "file": "rust/crates/ui-prelude/src/navigation.rs",
+      "line": 385,
+      "matches": true,
+      "needle": "\"down\" if mode == NavigationMode::WorkspacePicker"
+    },
+    {
+      "actual": "NavigationRow::WorkspaceChoice {",
+      "file": "rust/crates/ui-prelude/src/navigation.rs",
+      "line": 499,
+      "matches": true,
+      "needle": "NavigationRow::WorkspaceChoice"
+    },
+    {
+      "actual": ".child(leading_slot().children(selected.then(|| icon(\"check-outline\").size(14.0)))),",
+      "file": "rust/crates/ui-prelude/src/navigation.rs",
+      "line": 520,
+      "matches": true,
+      "needle": "selected.then(|| icon(\"check-outline\")"
+    },
+    {
+      "actual": "if key == \"enter\" {",
+      "file": "rust/crates/ui-prelude/src/composer_view.rs",
+      "line": 89,
+      "matches": true,
+      "needle": "\"enter\""
+    },
+    {
+      "actual": "div()",
+      "file": "rust/crates/ui-prelude/src/panel.rs",
+      "line": 62,
+      "matches": true,
+      "needle": "div()"
+    },
+    {
+      "actual": ".w_full()",
+      "file": "rust/crates/ui-prelude/src/panel.rs",
+      "line": 65,
+      "matches": true,
+      "needle": ".w_full()"
+    },
+    {
+      "actual": "if decision.workspace_trigger {",
+      "file": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs",
+      "line": 866,
+      "matches": true,
+      "needle": "if decision.workspace_trigger"
+    },
+    {
+      "actual": "cx.emit(InputBarEvent::RequestWorkspace);",
+      "file": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs",
+      "line": 874,
+      "matches": true,
+      "needle": "InputBarEvent::RequestWorkspace"
+    },
+    {
+      "actual": "pub fn derive_workspace_picker(facts: &WorkspacePickerFacts) -> WorkspacePickerDecision {",
+      "file": "rust/crates/client/ui-core/src/states.rs",
+      "line": 90,
+      "matches": true,
+      "needle": "PickerDecision"
+    },
+    {
+      "actual": "} else if let Some(score) = subsequence_score(stripped, name_folded) {",
+      "file": "rust/crates/client/ui-core/src/workspace/text_search.rs",
+      "line": 209,
+      "matches": true,
+      "needle": "subsequence_score"
+    },
+    {
+      "actual": "pub fn resolve_workspace_chip_title(input: &WorkspaceChipResolutionInput) -> Option<String> {",
+      "file": "rust/crates/client/ui-conversation/src/units/u117c/session.rs",
+      "line": 490,
+      "matches": true,
+      "needle": "pub fn resolve_workspace_chip_title"
+    },
+    {
+      "actual": "pending_workspace_id: Option<String>,",
+      "file": "rust/apps/dsh-gpui/src/main.rs",
+      "line": 4592,
+      "matches": true,
+      "needle": "pending_workspace_id: Option"
+    },
+    {
+      "actual": "InputBarEvent::RequestWorkspace => this.toggle_workspace_picker(window, cx),",
+      "file": "rust/apps/dsh-gpui/src/main.rs",
+      "line": 5143,
+      "matches": true,
+      "needle": "InputBarEvent::RequestWorkspace"
+    },
+    {
+      "actual": "HeroGesture::ToggleWorkspaceMenu => this.toggle_workspace_picker(window, cx),",
+      "file": "rust/apps/dsh-gpui/src/main.rs",
+      "line": 5358,
+      "matches": true,
+      "needle": "HeroGesture::ToggleWorkspaceMenu"
+    },
+    {
+      "actual": "pending_workspace_id: None,",
+      "file": "rust/apps/dsh-gpui/src/main.rs",
+      "line": 6227,
+      "matches": true,
+      "needle": "pending_workspace_id: None"
+    },
+    {
+      "actual": "fn close_drawer_surface(&mut self, window: &mut Window, cx: &mut Context<Self>) {",
+      "file": "rust/apps/dsh-gpui/src/main.rs",
+      "line": 10739,
+      "matches": true,
+      "needle": "fn close_drawer_surface"
+    },
+    {
+      "actual": "let selected = self.pending_workspace_id.clone().or_else(|| {",
+      "file": "rust/apps/dsh-gpui/src/main.rs",
+      "line": 10994,
+      "matches": true,
+      "needle": "let selected = self.pending_workspace_id"
+    },
+    {
+      "actual": "this.pending_workspace_id = Some(workspace_id.clone());",
+      "file": "rust/apps/dsh-gpui/src/main.rs",
+      "line": 11033,
+      "matches": true,
+      "needle": "this.pending_workspace_id = Some"
+    },
+    {
+      "actual": "fn show_workspace_message(&mut self, message: String, cx: &mut Context<Self>) {",
+      "file": "rust/apps/dsh-gpui/src/main.rs",
+      "line": 11245,
+      "matches": true,
+      "needle": "fn show_workspace_message"
+    },
+    {
+      "actual": "fn new_session(&mut self, _: &NewSession, window: &mut Window, cx: &mut Context<Self>) {",
+      "file": "rust/apps/dsh-gpui/src/main.rs",
+      "line": 12040,
+      "matches": true,
+      "needle": "fn new_session"
+    }
+  ],
+  "note": "Needles verify that matrix line references land on the cited implementation construct at exact candidate; broad behavior ranges are in static-matrix.json."
+}

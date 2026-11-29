@@ -1,0 +1,73 @@
+{
+  "candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "generated_at": "2026-11-29T15:38:30Z",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "rows": [
+    {
+      "candidate": "present directly on macOS guide; browser.new command absent",
+      "feature": "Browser guide entry",
+      "oracle": "present through browser.new",
+      "status": "partial"
+    },
+    {
+      "candidate": "WKWebView loads real example.com content",
+      "feature": "Browser native carrier",
+      "oracle": "live viewport/loading/restore",
+      "status": "pass"
+    },
+    {
+      "candidate": "Cmd-T creates zsh terminal",
+      "feature": "Browser desktop shortcut",
+      "oracle": "primary+T",
+      "status": "fail"
+    },
+    {
+      "candidate": "UUID/popup/session-owned structure supports multiples but no direct repeatable user command",
+      "feature": "multiple Browser pages",
+      "oracle": "multiple=true repeatable command",
+      "status": "partial/fail"
+    },
+    {
+      "candidate": "canonical cwd/session keys and shared nonpersistent stores exist, but pending workspace synchronously becomes tab.unavailable",
+      "feature": "Browser workspace storage",
+      "oracle": "wait for authoritative Workspace; canonical cwd shared, ungrouped sessions isolated, process-local storage",
+      "status": "partial/fail"
+    },
+    {
+      "candidate": "zero entries; only browse/create",
+      "feature": "More tools entries/pins",
+      "oracle": "registered entries plus pin rows",
+      "status": "fail"
+    },
+    {
+      "candidate": "implementation exists but unintegrated",
+      "feature": "terminal missing state",
+      "oracle": "centered artwork/copy/New terminal",
+      "status": "fail"
+    },
+    {
+      "candidate": "quick first terminal showed Connecting; primary and Cmd-T surfaces remained blank and baseline/history missing",
+      "feature": "terminal startup status",
+      "oracle": "loading/creating/connecting status then baseline screen",
+      "status": "fail"
+    },
+    {
+      "candidate": "zsh first/checked on macOS host",
+      "feature": "shell ordering",
+      "oracle": "environment default/login shell first",
+      "status": "pass"
+    },
+    {
+      "candidate": "exact 576px at 1280 and matching constants/algorithm",
+      "feature": "right sidebar geometry",
+      "oracle": "default 45%, min clamped solver",
+      "status": "pass"
+    },
+    {
+      "candidate": "plain justify_center",
+      "feature": "guide safe center",
+      "oracle": "justify-content: safe center",
+      "status": "fail"
+    }
+  ]
+}

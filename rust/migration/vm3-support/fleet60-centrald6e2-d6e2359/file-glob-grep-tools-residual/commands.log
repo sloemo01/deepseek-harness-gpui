@@ -1,0 +1,32 @@
+# Exact validation command record (secrets redacted; candidate source reads use git object d6e23593aa48c69ef4e823a842eaddb61d2ad200)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/file-glob-grep-tools-residual
+cat /Users/devin/dsh-fleet60-runtime/build-manifest.json
+find /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/file-glob-grep-tools-residual -maxdepth 2 -type f -print
+cat /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/file-glob-grep-tools-residual/result.json
+git -C /Users/devin/repos/deepseek-harness-gpui rev-parse HEAD
+git -C /Users/devin/repos/deepseek-harness-gpui show -s --format='%H %cI %s' d6e23593aa48c69ef4e823a842eaddb61d2ad200
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+git -C /Users/devin/repos/deepseek-harness show -s --format='%H %cI %s' HEAD
+git -C /Users/devin/dsh-central-baea rev-parse HEAD
+shasum -a 256 /tmp/dshcentralrel-target/release/dsh /tmp/dshcentralrel-target/release/dsh-gpui
+stat -f '%N %z %m %Sm' /tmp/dshcentralrel-target/release/dsh /tmp/dshcentralrel-target/release/dsh-gpui
+git -C /Users/devin/repos/deepseek-harness-gpui diff --name-status 725e33f29b3c3e336fa9aade145c7de68d95701b..d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- rust/crates/cordis/src/js_bridge rust/crates/core/tools rust/crates/fs/tool-fs-search rust/crates/client/ui-tool rust/crates/session/working-directory rust/crates/boot/app-boot rust/apps/dsh/src/desktop_remote.rs rust/crates/experimental > relevant-diff-name-status.txt
+git -C /Users/devin/repos/deepseek-harness-gpui diff --unified=40 725e33f29b3c3e336fa9aade145c7de68d95701b..d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- rust/apps/dsh/src/desktop_remote.rs rust/crates/boot/app-boot/src/units/u093a/agent_plane_bridge.rs rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs rust/crates/cordis/src/js_bridge/mod.rs rust/crates/cordis/src/js_bridge/node_worker.rs > post-fleet58-relevant-diff.txt
+git -C /Users/devin/repos/deepseek-harness-gpui diff --unified=30 725e33f29b3c3e336fa9aade145c7de68d95701b..d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- rust/crates/api/session-controller/src/units/u002/composer.rs > composer-post-fleet58-diff.txt
+git -C /Users/devin/repos/deepseek-harness-gpui diff --unified=8 725e33f29b3c3e336fa9aade145c7de68d95701b..d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- rust/crates/cordis/src/js_bridge/node_worker.rs | grep -n -E '^@@|presentationMeta|hasPresentationMeta|subprocess|workingDirectory|serviceNames.has|unsupported native' > node-worker-diff-relevant-hits.txt
+# Exact object greps, not mutable-checkout greps:
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -F <targeted-pattern> d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- <exact candidate paths> > key-static-grep.txt / static-grep-proofs.txt
+python3 extract_static.py > extract-static.stdout.log 2> extract-static.stderr.log
+cd /Users/devin/repos/deepseek-harness && ./node_modules/.bin/tsx /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/file-glob-grep-tools-residual/probe-oracle.ts > oracle-probe-output.json 2> oracle-probe-stderr.txt
+python3 probe-rust-static-model.py > rust-static-model-output.json 2> rust-static-probe-stderr.txt
+python3 assemble_mechanical.py
+python3 <write binary-verification.json comparing sha256,size,mtime with /Users/devin/dsh-fleet60-runtime/build-manifest.json>
+python3 <emit exact reference/excerpt artifacts from git show d6e23593aa48c69ef4e823a842eaddb61d2ad200:path>
+git -C /Users/devin/repos/deepseek-harness-gpui status --short
+git -C /Users/devin/repos/deepseek-harness status --short
+# Runtime probe launched with NVIDIA_NIM_API_KEY present in the process environment by secret reference; no secret value written:
+python3 runtime_probe.py > runtime-probe.stdout.log 2> runtime-probe.stderr.log
+python3 write_reports.py
+python3 <extract runtime-tool-events.json from session-events-all-pages.json>
+ps -p 33633,33636,58898 -o pid,command  # confirmed lane probe/host process tree exited after lock release
+ls -d /tmp/dsh60-globgrep-* 2>/dev/null  # confirmed lane temporary roots removed

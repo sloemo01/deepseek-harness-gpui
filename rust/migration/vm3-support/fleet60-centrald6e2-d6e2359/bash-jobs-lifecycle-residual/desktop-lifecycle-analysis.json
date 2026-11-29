@@ -1,0 +1,77 @@
+{
+  "runtime_status": "completed",
+  "started_at": "2026-11-29T15:31:19.625150Z",
+  "ready_at": "2026-11-29T15:31:31.949203Z",
+  "finished_at": "2026-11-29T15:34:06.409130Z",
+  "session_create_http_status": 200,
+  "session_id": "session-b1a81752-6cb0-447e-adda-6668ce2e9f27",
+  "tool_call_count": 1,
+  "tool_result_count": 1,
+  "event_count": 20,
+  "request_header": {
+    "seq": 10,
+    "type": "request/header",
+    "tool_count": 41,
+    "required_tools_present": {
+      "bash": true,
+      "job_output": true,
+      "job_list": true,
+      "job_kill": true
+    },
+    "bash_timeout_description": "Timeout in milliseconds. The executor applies its configured default and cap; on expiry the command moves to the background as a job instead of being killed.",
+    "bash_run_in_background_description": "Run in the background and return a job id immediately (collect with job_output, stop with job_kill). No timeout applies."
+  },
+  "tool_pairs": [
+    {
+      "seq": 16,
+      "name": "bash",
+      "arguments": {
+        "description": "Start completion job",
+        "command": "printf completion-marker",
+        "run_in_background": true
+      },
+      "isError": true,
+      "text": "Error: session \"session-b1a81752-6cb0-447e-adda-6668ce2e9f27\" has no live agent (background job owner must be live)",
+      "error": {
+        "name": "JobError",
+        "code": "JOB_OWNER_NOT_LIVE"
+      }
+    }
+  ],
+  "background_start_results": [
+    {
+      "seq": 16,
+      "name": "bash",
+      "arguments": {
+        "description": "Start completion job",
+        "command": "printf completion-marker",
+        "run_in_background": true
+      },
+      "isError": true,
+      "text": "Error: session \"session-b1a81752-6cb0-447e-adda-6668ce2e9f27\" has no live agent (background job owner must be live)",
+      "error": {
+        "name": "JobError",
+        "code": "JOB_OWNER_NOT_LIVE"
+      }
+    }
+  ],
+  "background_start_owner_not_live_count": 1,
+  "job_list_texts": [],
+  "unknown_job_error_texts": [],
+  "parallel_job_control_call_pairs": [],
+  "completion_notice_events": [],
+  "completion_notice_texts": [],
+  "job_registered_events": [],
+  "job_settled_events": [],
+  "process_tree_probe_before_shutdown": {
+    "at": "2026-11-29T15:34:02.449637Z",
+    "ps_sleep_987654": ""
+  },
+  "interpretation": {
+    "desktop_tools_admitted": "pass",
+    "background_job_admission": "fail: both run_in_background bash calls returned JOB_OWNER_NOT_LIVE, so no job ids, output, wait, kill, completion notices, or process tree could be dynamically exercised",
+    "schema_copy": "pass-or-changed: inspect exact descriptions",
+    "job_output_concurrency": "no adjacent job-control batch observed",
+    "process_tree_probe": "negative control: ps contained no sleep 987654 because the job never started"
+  }
+}

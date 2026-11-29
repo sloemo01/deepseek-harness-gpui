@@ -1,0 +1,54 @@
+--- installBridgeProjections
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/cordis/src/js_bridge/node_worker.rs:5266:function installBridgeProjections(scope, scopeServices) {
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/cordis/src/js_bridge/node_worker.rs:5427:  installBridgeProjections(scope);
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/cordis/src/js_bridge/node_worker.rs:5723:  installBridgeProjections(scope);
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/cordis/src/js_bridge/node_worker.rs:6692:// this default in installBridgeProjections.
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/cordis/src/js_bridge/node_worker.rs:7990:  installBridgeProjections({ serviceNames: ['deepseekAuth'], services: {} });
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/cordis/src/js_bridge/node_worker.rs:8022:  installBridgeProjections({
+--- serviceRegistry.subprocess
+--- provide('subprocess'
+--- subprocess
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/boot/app-boot/Cargo.toml:40:dsh-subprocess-subprocess = { path = "../../subprocess/subprocess" }
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/boot/app-boot/Cargo.toml:41:dsh-subprocess-subprocess-local = { path = "../../subprocess/subprocess-local" }
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/boot/app-boot/src/units/u093a/mod.rs:364:            json!({"id":"subprocess", "name":"@deepseek-ai/dsh-subprocess-local"}),
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:3://! The plugins in this module mirror the base-bundle rows `subprocess`,
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:71:use dsh_subprocess_subprocess::{CancellationToken, OutputStream};
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:72:use dsh_subprocess_subprocess_local::LocalExecutionProvider;
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:119:    let mut env = dsh_subprocess_subprocess::units::u111c::scrubbed_parent_env()
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:205:        "subprocess-local"
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:209:        ctx.provide("subprocess", Arc::new(LocalExecutionProvider))?;
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:590:        let subprocess = ctx
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:591:            .get::<LocalExecutionProvider>("subprocess")
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:592:            .ok_or_else(|| anyhow!("bash-sandbox: missing required service subprocess"))?;
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:608:            subprocess,
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:639:        let subprocess = ctx
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:640:            .get::<LocalExecutionProvider>("subprocess")
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:641:            .ok_or_else(|| anyhow!("pwsh-sandbox: missing required service subprocess"))?;
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:657:            subprocess,
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:666:        "@deepseek-ai/dsh-subprocess-local",
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:684:            "subprocess".into(),
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:692:            "subprocess".into(),
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/cordis/src/js_bridge/node_worker.rs:1://! Isolated Node.js subprocess backend for [`JsBridge`].
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/cordis/src/js_bridge/node_worker.rs:619:        "node-subprocess-v1"
+--- unsupported native service projection
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/core/tools/src/units/u022a/js_mirror.rs:119:            return Err(format!("unsupported native service projection {service}"));
+--- working-directory/access
+--- tools/post-execute
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/core/tools/src/units/u022b/contracts.rs:663:/// Post-dispatch decision produced by the `tools/post-execute` waterfall.
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/core/tools/src/units/u022b/pipeline.rs:689:                        "tools/post-execute accept decision cannot replace both value and content",
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/core/tools/src/units/u022b/pipeline.rs:697:                            "tools/post-execute cannot replace the value of a failed result",
+--- spillStore
+--- presentationMeta
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/cordis/src/js_bridge/node_worker.rs:1289:            "kind": "presentationMeta",
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/cordis/src/js_bridge/node_worker.rs:3208:          hasPresentationMeta: typeof definition.output?.presentationMeta === 'function',
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/cordis/src/js_bridge/node_worker.rs:6540:  if (kind === 'presentationMeta') {
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/cordis/src/js_bridge/node_worker.rs:6541:    return sanitizeJson(definition.output?.presentationMeta?.(args, value)) ?? null;
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/core/tools/src/units/u022a/js_mirror.rs:543:      presentationMeta(args, value) {
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/core/tools/src/units/u022b/pipeline.rs:914:                    .map_err(|error| projection_error(&tool.name, "presentationMeta", error))?,
+--- isConcurrencySafe
+--- presentCall
+--- presentResult
+--- execute_glob
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/fs/tool-fs-search/src/units/u110a/mod.rs:660:pub fn execute_glob(
+--- execute_grep
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/fs/tool-fs-search/src/units/u110a/mod.rs:692:pub fn execute_grep(

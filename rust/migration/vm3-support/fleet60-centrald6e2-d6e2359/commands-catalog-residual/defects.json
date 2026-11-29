@@ -1,0 +1,32 @@
+[
+  {
+    "id": "commands-list-preset-scoped-catalog-missing",
+    "status": "residual",
+    "severity": "high",
+    "surface": "Remote unary commands/list consumed by browser and native GPUI slash catalog",
+    "expected": "HTTP 200 result.ok=true and exactly six name-sorted rows compact/export/feedback/goal/permission/plan with oracle metadata",
+    "actual": "HTTP 200 result.ok=True but names=['export', 'feedback', 'permission']; missing=['compact', 'goal', 'plan']; unexpected=[]",
+    "oracle_refs": [
+      "packages/interaction/commands/src/index.ts:315-319",
+      "packages/compaction/command-compact/src/index.ts:102-107",
+      "packages/goal/command-goal/src/index.ts:193-199",
+      "packages/plan/plan-mode/src/index.ts:250-255"
+    ],
+    "candidate_refs": [
+      "rust/apps/web/src/backend.rs:5812-5825",
+      "rust/apps/web/src/backend.rs:2945-2950",
+      "rust/crates/bundle/web-app/oracle/presets/standard.patch.yml:46-47,56-57,80-81",
+      "rust/crates/cordis/src/js_bridge/node_worker.rs:3307,5734",
+      "rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:147-151"
+    ],
+    "classification": "residual exact-catalog failure from fleet55/fleet56/fleet57/fleet58; fleet54 empty-array disconnected-registry manifestation remains fixed; no fleet45 overlap because fleet45 passed exact catalog/no-404; not new at d6e23593",
+    "reproduction": [
+      "Acquire /tmp/dsh60-runtime-lock without stealing ownership.",
+      "Verify /Users/devin/dsh-fleet60-runtime/build-manifest.json candidate and binary sha256/size.",
+      "Run python3 run_when_locked.py; it launches /Users/devin/dsh-fleet60-runtime/dsh desktop-host /Users/devin/dsh-central-baea <temp-project> through validate_runtime.py with fd-3 control socket.",
+      "POST /api/session/create with {\"request\":{\"cwd\":\"<temp workspace>\"}}.",
+      "POST /api/commands/list with {\"agentId\":\"<sessionId>\"} using the oracle client-request envelope.",
+      "Compare decoded result.value exactly with oracle-catalog.expected.json."
+    ]
+  }
+]

@@ -1,0 +1,72 @@
+# Commands and checks used for this lane
+# All git source reads used exact object d6e23593aa48c69ef4e823a842eaddb61d2ad200; the mutable parent checkout was not switched or edited.
+
+mkdir -p "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/streaming-autoscroll-residual" && ls -la "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/streaming-autoscroll-residual"
+
+# Runtime manifest and binary verification
+shasum -a 256 "/tmp/dshcentralrel-target/release/dsh" "/tmp/dshcentralrel-target/release/dsh-gpui" 2>&1
+stat -f '%N %m %Sm %z' "/tmp/dshcentralrel-target/release/dsh" "/tmp/dshcentralrel-target/release/dsh-gpui" 2>&1
+python3 - <<'PY'
+import datetime,os
+for p in ['/tmp/dshcentralrel-target/release/dsh','/tmp/dshcentralrel-target/release/dsh-gpui','/Users/devin/dsh-fleet60-runtime/build-manifest.json']:
+ st=os.stat(p)
+ print(p, st.st_mtime, datetime.datetime.fromtimestamp(st.st_mtime,datetime.timezone.utc).isoformat(), datetime.datetime.fromtimestamp(st.st_mtime).isoformat())
+PY
+tail -80 "/Users/devin/dsh-centrald6e2-release.log" 2>&1 | sed -n '1,100p'
+
+# Exact candidate identity
+git -C "/Users/devin/repos/deepseek-harness-gpui" cat-file -t d6e23593aa48c69ef4e823a842eaddb61d2ad200
+git -C "/Users/devin/repos/deepseek-harness-gpui" show -s --format='%H %cI %s' d6e23593aa48c69ef4e823a842eaddb61d2ad200
+git -C "/Users/devin/repos/deepseek-harness" rev-parse HEAD
+git -C "/Users/devin/repos/deepseek-harness" show -s --format='%H %cI %s' HEAD
+
+# Exact source discovery/inspection (representative commands whose outputs are preserved in excerpts)
+git -C "/Users/devin/repos/deepseek-harness-gpui" ls-tree -r --name-only d6e23593aa48c69ef4e823a842eaddb61d2ad200 rust/crates | grep -E '(chat|trajectory|scroll|assistant)' | head -200
+git -C "/Users/devin/repos/deepseek-harness-gpui" grep -n -i -E 'autoscroll|auto.scroll|back.to.bottom|bottom|pin|streaming|reasoning|assistant' d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- rust/apps/dsh-gpui/src | head -240
+git -C "/Users/devin/repos/deepseek-harness-gpui" show d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-chat/src/units/u115a/transcript.rs | nl -ba | sed -n '80,130p;270,315p;570,620p;1685,1745p;1995,2065p'
+git -C "/Users/devin/repos/deepseek-harness-gpui" show d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-chat/src/units/u115a/assistant.rs | nl -ba | sed -n '250,325p'
+git -C "/Users/devin/repos/deepseek-harness-gpui" show d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-chat/src/units/u115a/markdown_view.rs | nl -ba | sed -n '360,435p'
+git -C "/Users/devin/repos/deepseek-harness-gpui" show d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-chat/src/units/u116b/reasoning.rs | nl -ba | sed -n '180,430p'
+git -C "/Users/devin/repos/deepseek-harness-gpui" show d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/apps/dsh-gpui/src/main.rs | nl -ba | sed -n '20120,20220p;20220,20330p;20430,20550p'
+git -C "/Users/devin/repos/deepseek-harness-gpui" show d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-chat/src/units/u115b/scroll.rs | nl -ba | sed -n '1,130p'
+git -C "/Users/devin/repos/deepseek-harness-gpui" show d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-core/src/scroll/mod.rs | nl -ba | sed -n '1,280p'
+nl -ba "/Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/gpui-0.2.2/src/elements/list.rs" | sed -n '235,265p;350,400p;495,535p'
+nl -ba "/Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/gpui-0.2.2/src/elements/list.rs" | sed -n '535,560p;700,725p;875,900p'
+
+# Oracle excerpts
+nl -ba "/Users/devin/repos/deepseek-harness/packages/client/ui-chat/src/client/chat/use-chat-scroll.ts" | sed -n '80,125p;180,205p'
+nl -ba "/Users/devin/repos/deepseek-harness/packages/client/ui-chat/src/client/chat/use-chat-reading.ts" | sed -n '1,105p;260,290p'
+nl -ba "/Users/devin/repos/deepseek-harness/packages/client/ui-chat/src/client/chat/use-scroll-follow.ts" | sed -n '55,130p'
+nl -ba "/Users/devin/repos/deepseek-harness/packages/client/ui-chat/src/client/chat/ChatView.tsx" | sed -n '295,325p'
+nl -ba "/Users/devin/repos/deepseek-harness/packages/client/ui-chat/src/client/chat/AssistantMarkdown.tsx" | sed -n '75,155p'
+nl -ba "/Users/devin/repos/deepseek-harness/packages/client/ui-primitives/src/markdown/MarkdownText.tsx" | sed -n '55,105p;190,220p'
+nl -ba "/Users/devin/repos/deepseek-harness/packages/client/ui-primitives/src/DisclosureRow.tsx" | sed -n '100,125p'
+nl -ba "/Users/devin/repos/deepseek-harness/packages/client/ui-primitives/src/TextShimmer.tsx" | sed -n '30,65p'
+nl -ba "/Users/devin/repos/deepseek-harness/packages/client/ui-primitives/src/TextShimmer.module.css" | sed -n '55,95p'
+nl -ba "/Users/devin/repos/deepseek-harness/packages/client/ui-chat/src/client/chat/ReasoningRow.tsx" | sed -n '55,85p'
+
+# Fleet58-to-candidate mechanical comparison
+git -C "/Users/devin/repos/deepseek-harness-gpui" diff --name-status 725e33f29b3c3e336fa9aade145c7de68d95701b d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-chat rust/crates/client/ui-trajectory rust/crates/ui-prelude/src/components.rs
+git -C "/Users/devin/repos/deepseek-harness-gpui" diff --unified=8 725e33f29b3c3e336fa9aade145c7de68d95701b d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- rust/apps/dsh-gpui/src/main.rs
+for f in rust/crates/client/ui-chat/src/units/u115a/transcript.rs rust/crates/client/ui-chat/src/units/u115a/assistant.rs rust/crates/client/ui-chat/src/units/u115a/markdown_view.rs rust/crates/client/ui-chat/src/units/u116b/reasoning.rs rust/crates/ui-prelude/src/components.rs rust/Cargo.lock; do
+  a=$(git -C "/Users/devin/repos/deepseek-harness-gpui" show 725e33f29b3c3e336fa9aade145c7de68d95701b:$f 2>/dev/null | shasum -a 256 | awk '{print $1}')
+  b=$(git -C "/Users/devin/repos/deepseek-harness-gpui" show d6e23593aa48c69ef4e823a842eaddb61d2ad200:$f 2>/dev/null | shasum -a 256 | awk '{print $1}')
+  [ "$a" = "$b" ] && eq=identical || eq=changed
+  printf '%s %s\n  fleet58=%s\n  candidate=%s\n' "$eq" "$f" "$a" "$b"
+done
+
+# Artifact extraction/comparison/report assembly used python3 heredocs. The generated machine-readable outputs are:
+# candidate-excerpts.txt, oracle-excerpts.txt, gpui-list-excerpts.txt, mechanical-comparison.json,
+# binary-verification.json, pass-fail-matrix.json, result.json.
+
+# Runtime serialization checks; no lock was stolen and no app process was launched.
+if mkdir /tmp/dsh60-runtime-lock 2>/dev/null; then printf 'lane=streaming-autoscroll-residual pid=%s acquired_at=%s\n' "$$" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > /tmp/dsh60-runtime-lock/owner; echo acquired; else echo held; cat /tmp/dsh60-runtime-lock/owner 2>/dev/null; fi
+if [ -d /tmp/dsh60-runtime-lock ]; then echo held; cat /tmp/dsh60-runtime-lock/owner 2>/dev/null; else echo free; fi
+if [ -d /tmp/dsh60-runtime-lock ]; then echo held; cat /tmp/dsh60-runtime-lock/owner 2>/dev/null; else echo free; fi; date -u +%Y-%m-%dT%H:%M:%SZ
+
+# Exact integration search serialized to scroll-integration-grep.json
+git -C "/Users/devin/repos/deepseek-harness-gpui" grep -n ChatScrollDecision d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- rust/apps/dsh-gpui/src rust/crates/client/ui-chat/src rust/crates/client/ui-core/src
+git -C "/Users/devin/repos/deepseek-harness-gpui" grep -n SCROLL_FOLLOW_THRESHOLD d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- rust/apps/dsh-gpui/src rust/crates/client/ui-chat/src rust/crates/client/ui-core/src
+git -C "/Users/devin/repos/deepseek-harness-gpui" grep -n ScrollFollow::new d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- rust/apps/dsh-gpui/src rust/crates/client/ui-chat/src rust/crates/client/ui-core/src
+git -C "/Users/devin/repos/deepseek-harness-gpui" grep -n ChatReading::new d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- rust/apps/dsh-gpui/src rust/crates/client/ui-chat/src rust/crates/client/ui-core/src
+git -C "/Users/devin/repos/deepseek-harness-gpui" grep -n decide_content_scroll d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- rust/apps/dsh-gpui/src rust/crates/client/ui-chat/src rust/crates/client/ui-core/src

@@ -1,0 +1,294 @@
+{
+  "baseline": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "candidate": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "changed_files": [
+    "README.md",
+    "packages/context/time-context/README.i18n.yaml",
+    "packages/context/time-context/README.md",
+    "packages/context/time-context/README.zh.md",
+    "packages/context/time-context/src/index.ts",
+    "packages/context/time-context/tests/time-context.spec.ts",
+    "rust/apps/dsh-gpui/src/main.rs",
+    "rust/apps/dsh/src/desktop_remote.rs",
+    "rust/apps/dsh/src/runtime_boot.rs",
+    "rust/apps/web/src/backend.rs",
+    "rust/apps/web/src/bin/dsh-web.rs",
+    "rust/apps/web/src/terminal.rs",
+    "rust/apps/web/src/webhost/unary_api.rs",
+    "rust/crates/api/session-controller/src/units/u002/composer.rs",
+    "rust/crates/api/terminal-controller/src/units/u004b/shells.rs",
+    "rust/crates/boot/app-boot/src/units/u093a/agent_plane_bridge.rs",
+    "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs",
+    "rust/crates/client/ui-settings-models/src/units/u155c/section.rs",
+    "rust/crates/client/ui-sidebar-browser/src/units/u169b/view.rs",
+    "rust/crates/client/ui-sidebar-browser/src/units/u169b/webkit.rs",
+    "rust/crates/client/ui-theme/src/units/u138b/rows.rs",
+    "rust/crates/client/web/src/browser_app.rs",
+    "rust/crates/client/web/src/browser_shell.css",
+    "rust/crates/cordis/src/js_bridge/mod.rs",
+    "rust/crates/cordis/src/js_bridge/node_worker.rs"
+  ],
+  "repair_terms": [
+    "session/follow",
+    "buffer_older",
+    "resetGeneration",
+    "resetConnected",
+    "attachWait",
+    "userQuestions/attachWait",
+    "terminal/attach",
+    "terminal/watch",
+    "approval/request",
+    "settings/document-updated",
+    "connection/reset",
+    "remote.mux",
+    "update_since",
+    "TransientTail"
+  ],
+  "rows": [
+    {
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "repair_term_hits": [
+        {
+          "term": "buffer_older",
+          "lines": [
+            22874,
+            22925
+          ],
+          "count": 2
+        },
+        {
+          "term": "settings/document-updated",
+          "lines": [
+            3484,
+            3485,
+            7154,
+            7205,
+            7324
+          ],
+          "count": 5
+        },
+        {
+          "term": "connection/reset",
+          "lines": [
+            3453,
+            7184
+          ],
+          "count": 2
+        },
+        {
+          "term": "update_since",
+          "lines": [
+            1949,
+            22099
+          ],
+          "count": 2
+        },
+        {
+          "term": "TransientTail",
+          "lines": [
+            1672,
+            1959
+          ],
+          "count": 2
+        }
+      ]
+    },
+    {
+      "path": "rust/apps/dsh/src/desktop_remote.rs",
+      "repair_term_hits": [
+        {
+          "term": "terminal/attach",
+          "lines": [
+            2425,
+            2433,
+            2439,
+            2440,
+            2441,
+            2443,
+            2444,
+            2486
+          ],
+          "count": 8
+        },
+        {
+          "term": "settings/document-updated",
+          "lines": [
+            1572,
+            1624
+          ],
+          "count": 2
+        },
+        {
+          "term": "remote.mux",
+          "lines": [
+            4,
+            821,
+            2115,
+            2241,
+            2414
+          ],
+          "count": 5
+        }
+      ]
+    },
+    {
+      "path": "rust/apps/dsh/src/runtime_boot.rs",
+      "repair_term_hits": []
+    },
+    {
+      "path": "rust/apps/web/src/backend.rs",
+      "repair_term_hits": [
+        {
+          "term": "session/follow",
+          "lines": [
+            5963
+          ],
+          "count": 1
+        },
+        {
+          "term": "terminal/attach",
+          "lines": [
+            6318,
+            6319,
+            7991,
+            8004
+          ],
+          "count": 4
+        },
+        {
+          "term": "terminal/watch",
+          "lines": [
+            6280
+          ],
+          "count": 1
+        },
+        {
+          "term": "settings/document-updated",
+          "lines": [
+            1015,
+            1156,
+            6958,
+            7157,
+            7184
+          ],
+          "count": 5
+        }
+      ]
+    },
+    {
+      "path": "rust/apps/web/src/bin/dsh-web.rs",
+      "repair_term_hits": []
+    },
+    {
+      "path": "rust/apps/web/src/terminal.rs",
+      "repair_term_hits": []
+    },
+    {
+      "path": "rust/apps/web/src/webhost/unary_api.rs",
+      "repair_term_hits": []
+    },
+    {
+      "path": "rust/crates/api/session-controller/src/units/u002/composer.rs",
+      "repair_term_hits": []
+    },
+    {
+      "path": "rust/crates/api/terminal-controller/src/units/u004b/shells.rs",
+      "repair_term_hits": []
+    },
+    {
+      "path": "rust/crates/boot/app-boot/src/units/u093a/agent_plane_bridge.rs",
+      "repair_term_hits": []
+    },
+    {
+      "path": "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs",
+      "repair_term_hits": []
+    },
+    {
+      "path": "rust/crates/client/ui-settings-models/src/units/u155c/section.rs",
+      "repair_term_hits": []
+    },
+    {
+      "path": "rust/crates/client/ui-sidebar-browser/src/units/u169b/view.rs",
+      "repair_term_hits": []
+    },
+    {
+      "path": "rust/crates/client/ui-sidebar-browser/src/units/u169b/webkit.rs",
+      "repair_term_hits": []
+    },
+    {
+      "path": "rust/crates/client/ui-theme/src/units/u138b/rows.rs",
+      "repair_term_hits": []
+    },
+    {
+      "path": "rust/crates/client/web/src/browser_app.rs",
+      "repair_term_hits": [
+        {
+          "term": "session/follow",
+          "lines": [
+            4028,
+            4044,
+            4054,
+            4073
+          ],
+          "count": 4
+        },
+        {
+          "term": "attachWait",
+          "lines": [
+            3396
+          ],
+          "count": 1
+        },
+        {
+          "term": "userQuestions/attachWait",
+          "lines": [
+            3396
+          ],
+          "count": 1
+        },
+        {
+          "term": "terminal/attach",
+          "lines": [
+            13769
+          ],
+          "count": 1
+        },
+        {
+          "term": "approval/request",
+          "lines": [
+            3451
+          ],
+          "count": 1
+        },
+        {
+          "term": "settings/document-updated",
+          "lines": [
+            3845
+          ],
+          "count": 1
+        }
+      ]
+    },
+    {
+      "path": "rust/crates/client/web/src/browser_shell.css",
+      "repair_term_hits": []
+    },
+    {
+      "path": "rust/crates/cordis/src/js_bridge/mod.rs",
+      "repair_term_hits": []
+    },
+    {
+      "path": "rust/crates/cordis/src/js_bridge/node_worker.rs",
+      "repair_term_hits": [
+        {
+          "term": "approval/request",
+          "lines": [
+            1483,
+            4954
+          ],
+          "count": 2
+        }
+      ]
+    }
+  ]
+}

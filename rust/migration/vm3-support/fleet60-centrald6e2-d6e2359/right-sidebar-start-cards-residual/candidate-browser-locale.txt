@@ -1,0 +1,13 @@
+42:     ("load.failed.detail", "页面加载失败 ({code}): {description}"),
+43:     ("address.unknown", "页面已跳转；当前载体无法读取新的 URL。"),
+44: ];
+45: 
+46: pub const EN: &[(&str, &str)] = &[
+47:     ("type.label", "Browser"),
+48:     ("guide.title", "Browser"),
+49:     ("guide.description", "Browse web pages"),
+50:     ("shortcut.noSession", "Open a session first"),
+51:     ("address.placeholder", "Enter an HTTP(S) address"),
+52:     ("address.changed", "URL changed"),
+53:     ("back", "Back"),
+54:     ("forward", "Forward"),

@@ -1,0 +1,41 @@
+   135	    name: 'contextMenu.button', scope: 'root',
+   136	    inject: () => ({
+   137	      hooks: { opener, registeredKinds: registry.registeredKinds },
+   138	      toggle: (button: string, target: ContextMenuTarget, point: MenuPoint) => {
+   139	        if (disposed) return
+   140	        if (opener.getSnapshot() === button) { close(); return }
+   141	        contextMenus.open(target, point, { button })
+   142	      },
+   143	    }),
+   144	  }, ContextMenuButton)
+   145	  const bindings = createContextMenuBindings((target, point) => { contextMenus.open(target, point) }, () => !disposed)
+   146	  ctx.slots.provideRoot({ props: { useContextMenu: () => bindings } })
+   147	  ctx.effect(() => {
+   148	    const outside = (event: PointerEvent): void => {
+   149	      if (event.button === 2 || (event.target instanceof Node && isContextMenuTrigger(event.target))
+   150	        || (event.target instanceof Element && event.target.closest('[role="menu"]'))) return
+   151	      close()
+   152	    }
+   153	    const context = (event: MouseEvent): void => { if (!event.defaultPrevented) close() }
+   154	    const escape = (event: KeyboardEvent): void => {
+   155	      if (active !== undefined && instance.getSnapshot().target === null && event.key === 'Escape') {
+   156	        event.preventDefault(); event.stopImmediatePropagation(); close()
+   157	      }
+   158	    }
+   159	    document.addEventListener('pointerdown', outside)
+   160	    document.addEventListener('contextmenu', context)
+   161	    window.addEventListener('keydown', escape, true)
+   162	    return () => {
+   163	      disposed = true; cancelOpening(); clearTimeout(closeTimer); registry.dispose(); instance.actions.close()
+   164	      document.removeEventListener('pointerdown', outside)
+   165	      document.removeEventListener('contextmenu', context)
+   166	      window.removeEventListener('keydown', escape, true)
+   167	    }
+   168	  }, 'context menu: lifetime')
+   169	  ctx.slots.inject('shell.overlay', () => ctx.slots.register({
+   170	    name: 'shell.overlay', id: 'context-menu', store, locale: 'contextMenu',
+   171	    children: {
+   172	      'contextMenu.content': { kind: 'keyed', scope: 'root' },
+   173	      'contextMenu.icon': { kind: 'keyed', scope: 'root', inline: true },
+   174	    },
+   175	    inject: () => ({ hooks: { catalog: ctx.shortcuts.catalog }, close, returnFocus: () => returnFocus, select: (id: string) => {

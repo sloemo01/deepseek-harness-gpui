@@ -1,0 +1,19 @@
+{
+  "generated_at": "2026-11-29T15:25:55Z",
+  "new_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "new_sha256": "be5e9eae00fda384734abdd029d4c6b038513b6cba17c7c153beaf14a51b5931",
+  "old_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "old_sha256": "be5e9eae00fda384734abdd029d4c6b038513b6cba17c7c153beaf14a51b5931",
+  "path": "rust/crates/core/agent/src/live.rs",
+  "relevant_lines": {
+    "created_publication": [
+      1239,
+      1254
+    ],
+    "registry_insertion_before_return": [
+      1273,
+      1282
+    ]
+  },
+  "unchanged_from_fleet58_baseline": true
+}

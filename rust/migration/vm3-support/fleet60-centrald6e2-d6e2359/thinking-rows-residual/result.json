@@ -1,0 +1,188 @@
+{
+  "lane": "thinking-rows-residual",
+  "status": "fail",
+  "central_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/thinking-rows-residual",
+  "binary_built_at": "2026-11-29T15:20:18.665153+00:00",
+  "binary": {
+    "path": "/Users/devin/dsh-fleet60-runtime/dsh-gpui",
+    "sha256": "15935f9946dc94184203e6efcdab01abc7d6260f40663d89277515c441e4f892",
+    "verified": true,
+    "built_at": "2026-11-29T15:20:18.665153+00:00",
+    "mtime": "2026-11-29T15:20:18.576134+00:00",
+    "launched_at": "",
+    "screenshot_at": ""
+  },
+  "defect_count": 7,
+  "residual_count": 7,
+  "fixed_count": 1,
+  "new_count": 0,
+  "pass_count": 9,
+  "generated_at": "2026-11-29T15:36:26.930828+00:00",
+  "runtime": {
+    "launched": false,
+    "lock_acquired": false,
+    "status": "not-performed-lock-busy-static-decisive",
+    "conclusion": "/tmp/dsh60-runtime-lock was owned by other fleet60 lanes at every probe; never stolen. All failing verdicts are structural source absences or byte-identical defective implementations, so runtime was not required for the verdict.",
+    "probes_artifact": "runtime-lock-probes.json"
+  },
+  "fleet58_delta": {
+    "lane_ui_files_byte_identical": true,
+    "main_rs_changed": true,
+    "main_rs_lane_relevant_logic_changed": false,
+    "main_rs_change_scope": "Browser storage/workspace ownership and tests; see fleet58-to-candidate-main.diff and fleet58-to-candidate-main-hunks.txt"
+  },
+  "fleet45_overlap": "not applicable: no thinking-rows lane/defect inventory in fleet45 artifact set",
+  "defects": [
+    {
+      "id": "D2",
+      "surface": "Think row shimmer, streaming clipping, sticky/body chrome",
+      "status": "fail",
+      "fleet_overlap": "residual; byte-identical to fleet58 implementation (partially fixed relative to pre-fleet58)",
+      "severity": "major",
+      "oracle": "DisclosureRow.tsx:114-117 shimmers the complete header content; ReasoningRow.tsx:70-75 includes separator/summary; ReasoningRow.module.css:59-66 masks text and clips overflow, :68-71 hides closed preview through CSS, :73-76 gives body 4px vertical padding; TextShimmer.module.css:34-88 requires masked opposite transforms, steps(48), 0.3s delay and reduced-motion removal.",
+      "candidate": "u116b/reasoning.rs:215-230 leaves Think title/separator static; :249-287 animates only summary with five alpha bands and no delay/reduced-motion gate; :288-306 paints an opaque base-color overlay rather than masking text; :343-347 indents body but has no 4px vertical padding; pinned header implementation is present at :343-430.",
+      "reproduction": "Stream a long reasoning block, then expand it. Oracle shimmers title/separator/summary with a masked sweep and fades the text itself; native shimmers only summary with band overlays, paints background-colored fade, and expanded body is vertically flush.",
+      "conclusion": "Sticky/pinned header is fixed, but shimmer scope/mechanics, streaming fade, and body padding still diverge."
+    },
+    {
+      "id": "D3",
+      "surface": "nested Think disclosure reset across parent Turn folding",
+      "status": "fail",
+      "fleet_overlap": "residual; unchanged since fleet58",
+      "severity": "major",
+      "oracle": "ChatNodeSeat.tsx:122-131 creates a disclosureReset generation and increments it when a hidden/collapsing process member folds, so nested disclosures reset.",
+      "candidate": "main.rs:4660 and :6295 own process_open_rows as a manual VecDeque; main.rs:20271-20299 toggles reasoning/tool/group/turn keys with 128-entry eviction. grep evidence shows bind_disclosure/reset_to only inside u126a/state.rs implementation/tests, not production shell wiring.",
+      "reproduction": "Expand a Think row, fold its enclosing completed Turn, then reopen the Turn. Oracle collapses the nested Think disclosure through reset generation; native key remains in process_open_rows and reopens expanded.",
+      "conclusion": "No production reset generation or hidden/collapsing transition exists."
+    },
+    {
+      "id": "D5",
+      "surface": "running status shimmer, tabular numerals, divider visibility",
+      "status": "fail",
+      "fleet_overlap": "residual; u126a/running.rs byte-identical to fleet58",
+      "severity": "major",
+      "oracle": "RunningStatus.tsx:41-44 always emits divider and wraps label in active TextShimmer; ChatView.module.css:237-264 conditionally reveals divider only after output and transitions opacity, :276-279 uses tabular numerals.",
+      "candidate": "u126a/running.rs:57-85 always paints a static 0.5px alias_border_l1 divider at top -4, then renders whale plus plain label. There is no shimmer wrapper, no tabular numeric feature, no output-aware opacity state, no 160ms transition, and no oracle border color mix.",
+      "reproduction": "Run a turn after normal output versus after input-only/hidden states. Native divider is always visible/static and elapsed label does not shimmer or use tabular numerals; oracle divider visibility/transition and text chrome differ.",
+      "conclusion": "Structurally absent in native renderer."
+    },
+    {
+      "id": "D6",
+      "surface": "elapsed freeze while disconnected/paused",
+      "status": "fail",
+      "fleet_overlap": "residual; unchanged since fleet58",
+      "severity": "major",
+      "oracle": "ChatFlow.tsx:34 computes disconnected/connecting and :96-97 passes paused into RunningStatus; RunningStatus.tsx:27-32 does not start/continue the clock while paused, freezing shown elapsed time.",
+      "candidate": "main.rs:20047-20052 constructs Row::RunningStatus with fresh chrono::Utc::now().timestamp_millis() and only holding; render_running_status at u126a/running.rs:42-48 has no paused input; main.rs:19592-19620 ticking observes only session.snapshot().running. The disconnected state at main.rs:14547-14555 is used for a rail/update badge, not this row.",
+      "reproduction": "Disconnect or reconnect the client transport mid-turn. Oracle elapsed display freezes while paused; native recomputes wall-clock elapsed when rendering/ticking and cannot represent paused.",
+      "conclusion": "Paused/disconnected data never reaches running status."
+    },
+    {
+      "id": "D7",
+      "surface": "animated running whale",
+      "status": "fail",
+      "fleet_overlap": "residual; unchanged since fleet58",
+      "severity": "major",
+      "oracle": "RunningWhaleTail.tsx:10-17 renders animated mask plus static SVG fallback; ChatView.module.css:302-316 chooses the animated mask only when mask support, no-preference motion, and non-forced-colors permit it.",
+      "candidate": "u126a/running.rs:27-38 directly calls img(RUNNING_WHALE_ASSET) without explicit element id/playback integration or reduced-motion/static-vector selection. The asset is an APNG (running-whale-png-chunks.json: 60 fcTL chunks) and bytes match oracle, but locked gpui 0.2.2 requests animation frames only for multi-frame images with global id (img.rs:366-368) and decodes non-GIF/non-WebP formats through catch-all single-frame load_from_memory_with_format (img.rs:679-689).",
+      "reproduction": "Observe running status for several seconds with motion allowed. Oracle whale animates through APNG frames; native implementation has no animation state and GPUI decodes the APNG as one frame.",
+      "conclusion": "Asset identity passes, but native playback/reduced-motion behavior fails."
+    },
+    {
+      "id": "D8",
+      "surface": "presentation policy consumption",
+      "status": "fail",
+      "fleet_overlap": "residual; unchanged in row/folding logic since fleet58",
+      "severity": "major",
+      "oracle": "presentation-policy.ts:8-23 defines mode/collapse timing/folded replies/foldCompletedTurns/stepGrouping/live detail/settled preview; :95-109 derives live policy from all three settings; ChatNodeSeat.tsx:72-117 consumes foldCompletedTurns and foldedReplies in process visibility/membership.",
+      "candidate": "main.rs:1270-1329 completed_process_rows accepts only rows, turns, session, manual open keys, locale; main.rs:20027-20033 calls it with no policy input and :1323 hard-codes hiding Reasoning/Tool/Process. Settings sync only updates transcript_settings row at main.rs:7607-7628 and :7730-7742. u115a/transcript.rs:1718 hard-codes settled_reasoning_preview=true.",
+      "reproduction": "Change Work details mode, collapse timing, or folded replies. Oracle changes folding/reply retention/preview behavior; native transcript folding and settled Think previews do not consume those settings.",
+      "conclusion": "Policy seam is not connected to production transcript projection."
+    },
+    {
+      "id": "D9",
+      "surface": "Turn footer micro-transitions and shimmer primitive",
+      "status": "fail",
+      "fleet_overlap": "residual; controls.rs byte-identical to fleet58",
+      "severity": "minor",
+      "oracle": "TurnProcessNodeView.module.css:17 and :30-40 specify 100ms color/chevron transitions with reduced-motion removal at :57-61; TextShimmer.module.css:34-88 is the masked sweep primitive.",
+      "candidate": "u115a/transcript.rs:2187-2202 instantaneously rotates chevron by state and :2225-2234 instantaneously hover-colors row. u131b/controls.rs:524-557 implements shimmer as opacity over duplicate text and its own comment says GPUI lacks CSS masks; text-shimmer-grep.txt shows no production callers.",
+      "reproduction": "Toggle or hover a completed Turn footer. Oracle animates chrome over 100ms (unless reduced motion); native changes state instantaneously. Shared shimmer primitive remains an unused approximation.",
+      "conclusion": "Micro-transition and primitive parity still fail."
+    }
+  ],
+  "fixed_since_prior": [
+    {
+      "id": "D1",
+      "surface": "streaming Think row running-state propagation",
+      "status": "pass",
+      "fleet_overlap": "fixed; fix persists at candidate",
+      "severity": "major",
+      "oracle": "AssistantNodeView.tsx:54 passes data.status running; AssistantMarkdown.tsx:106 applies it only to trailing block; ReasoningRow.tsx:64-67,90,101 consume it.",
+      "candidate": "u115a/transcript.rs:105-110 carries running; :589-604 sets row.status == running && trailing; browser.rs:1170-1175 maps status; u120d/assistant.rs:441-447 derives running; main.rs:20013-20020 uses production browser rows; transcript.rs:1707-1727 passes flag into reasoning_row_model; tests :2280-2302 cover trailing-only behavior.",
+      "conclusion": "Exact trailing-block state propagation is present in the production browser transcript path."
+    }
+  ],
+  "passes": [
+    {
+      "id": "P1",
+      "surface": "pure reasoning text/summary preparation and paragraph transitions",
+      "status": "pass",
+      "evidence": "reasoning.rs:22-102 and :124-140 mechanically mirror ReasoningRow.tsx:12-33 and :60-67: physical first lines, blank separators with horizontal whitespace, CRLF first-LF indexing, non-empty trimmed candidates, ** removal, signature hiding, running-vs-settled rule. Tests at reasoning.rs:446-490 cover streaming paragraph advance and state transition."
+    },
+    {
+      "id": "P2",
+      "surface": "elapsed duration fragments and closed-turn label decision",
+      "status": "pass",
+      "evidence": "main.rs:1235-1256 preserves stopped/failed/worked/took and minimum one-second duration behavior."
+    },
+    {
+      "id": "P3",
+      "surface": "running whale source asset bytes / REST_PATH equality",
+      "status": "pass",
+      "evidence": "running-whale-png-chunks.json: oracle and native asset sha256 both 0fd990d118113d19af7af4480f2b55d610b103451a08be6f7bf5a146823f8bd3; u126a/running.rs:11 matches RunningWhaleTail.tsx:4 REST path."
+    },
+    {
+      "id": "P4",
+      "surface": "closed Turn footer numeric fragment shaping",
+      "status": "pass",
+      "evidence": "u115a/transcript.rs:983-1030 shapes one inline run and applies code font + tnum to numeric fragments while prose keeps text font, matching TurnProcessNodeView.module.css:52-55."
+    },
+    {
+      "id": "P5",
+      "surface": "fresh binary manifest and sha256 hashes verified",
+      "status": "pass",
+      "evidence": "binary-manifest-verification.json: dsh and dsh-gpui sha256/size/mtime match fleet60 manifest for exact candidate; built_at 2026-11-29T15:20:18.665153+00:00."
+    },
+    {
+      "id": "P6",
+      "surface": "terminal stopped/failed Turn always-open invariant",
+      "status": "pass",
+      "evidence": "main.rs:1291-1295 includes Error, Aborted, Interrupted in always_open."
+    },
+    {
+      "id": "P7",
+      "surface": "expanded Think sticky/pinned header",
+      "status": "pass",
+      "evidence": "u116b/reasoning.rs:343-430 implements a header-height spacer, independent header layout, clip-top clamping, and paint-after-body ordering matching oracle sticky behavior in ReasoningRow.module.css:17-22; unit test at reasoning.rs:438-444 covers clamping."
+    },
+    {
+      "id": "P8",
+      "surface": "post-fleet58 lane-file regression scan",
+      "status": "pass",
+      "evidence": "fleet58-candidate-blob-comparison.json: all lane-owning ui-chat/ui-primitives files plus browser.rs/assistant.rs are byte-identical; main.rs diff hunks are Browser storage/workspace ownership/tests only, not row logic."
+    }
+  ],
+  "constraints_observed": [
+    "no product source edits",
+    "no commits/pushes/PRs",
+    "no branch switches",
+    "no cargo builds or broad test suites",
+    "no dependency installs or extra worktrees",
+    "runtime lock never stolen",
+    "artifact discipline observed"
+  ],
+  "summary": "FAIL: 7 thinking/running-row defect surfaces remain residual at exact candidate d6e23593. D1 trailing streaming Think running-state propagation remains fixed, paragraph/state preparation passes, binary freshness passes, and expanded Think pinning passes. D2 shimmer/fade/body-padding, D3 disclosure reset, D5 running-row chrome, D6 paused elapsed, D7 whale animation, D8 presentation-policy consumption, and D9 micro-transition/shimmer primitive remain structurally non-oracle. Relevant lane files are byte-identical to fleet58 except unrelated Browser/workspace changes in main.rs; no new lane regression found. Runtime lock was continuously busy and never stolen; static oracle evidence is decisive."
+}

@@ -1,0 +1,46 @@
+# Exact validation commands (chronological; run from the lane artifact directory unless noted)
+# All times UTC. No product source was edited.
+
+# 2026-11-29T15:21-15:22 artifact setup and oracle/candidate static validation
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/commands-catalog-residual
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t d6e23593aa48c69ef4e823a842eaddb61d2ad200
+git -C /Users/devin/repos/deepseek-harness-gpui status --short --branch
+git -C /Users/devin/repos/deepseek-harness log -1 --format='%H %ci %s'
+cat /Users/devin/dsh-fleet60-runtime/build-manifest.json
+python3 static_validate.py > static_validate.stdout.json 2> static_validate.stderr.log
+
+# 2026-11-29T15:23 payload key probe and binary verification
+git -C /Users/devin/repos/deepseek-harness-gpui show d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/apps/cli/src/legacy-payload-materializer.mjs > legacy-payload-materializer.exact-candidate.mjs
+# The exact materializer was copied to /tmp/dsh60-commands-keyprobe/keyprobe.mjs and patched only to print generationKey then exit before materialization.
+node /tmp/dsh60-commands-keyprobe/keyprobe.mjs /tmp/dsh60-commands-keyprobe/config.json > payload-keyprobe.stdout.json 2> payload-keyprobe.stderr.log
+shasum -a 256 /Users/devin/dsh-fleet60-runtime/dsh /Users/devin/dsh-fleet60-runtime/dsh-gpui
+stat -f '%N size=%z mtime=%Sm' /Users/devin/dsh-fleet60-runtime/dsh /Users/devin/dsh-fleet60-runtime/dsh-gpui
+python3 - <<'PY'
+# wrote binary-verification.json from build-manifest-copy.json, sha256(size) verification, and exact clean /Users/devin/dsh-central-baea HEAD
+PY
+
+# 2026-11-29T15:24 fleet58-to-fleet60 exact mechanical comparison
+python3 compare_fleet58_to_fleet60.py > compare.stdout.json 2> compare.stderr.log
+python3 compare_command_snippets.py > compare-snippets.stdout.json 2> compare-snippets.stderr.log
+
+# 2026-11-29T15:29 serialized fresh runtime measurement
+python3 run_when_locked.py
+# run_when_locked.py acquired mkdir lock /tmp/dsh60-runtime-lock, wrote owner/pid, then executed:
+python3 validate_runtime.py
+# validate_runtime.py posix-spawned:
+/Users/devin/dsh-fleet60-runtime/dsh desktop-host /Users/devin/dsh-central-baea /tmp/dsh60-commands-catalog-ddcjlwzj/project
+# with fd 3 as the production desktop control channel, DSH_HOME=/tmp/dsh60-commands-catalog-ddcjlwzj/home, cwd=/tmp/dsh60-commands-catalog-ddcjlwzj/workspace.
+# Then it POSTed:
+POST /api/session/create  {"type":"client-request","rpcId":"commands-catalog-create-1","method":"session/create","payload":{"args":{"request":{"cwd":"/tmp/dsh60-commands-catalog-ddcjlwzj/workspace"}}}}
+POST /api/commands/list  {"type":"client-request","rpcId":"commands-catalog-list-1","method":"commands/list","payload":{"args":{"agentId":"session-49a11e09-f8dc-4dc4-a10a-1913a38d7be0"}}}
+POST /api/commands/list  probe commands-catalog-list-probe-500ms (same agentId)
+POST /api/commands/list  probe commands-catalog-list-probe-2s (same agentId)
+# It sent {"type":"shutdown"} on fd 3, observed rc 0, removed the lane temporary tree, and released the lock.
+
+# 2026-11-29T15:32-15:36 comparison/finalization artifacts
+python3 finalize.py > finalize.stdout.json 2> finalize.stderr.log
+# Small JSON generators wrote payload-generation-hash-check.json, browser-native-host-behavior-comparison.json,
+# preset-scope-catalog-analysis.json, result.json, pass-fail-matrix.json, defects.json, runtime-log-excerpts.txt.
+
+# Cleanup before finalization
+rm -rf /tmp/dsh60-commands-catalog-payload-seed /tmp/dsh60-commands-keyprobe /tmp/dsh60-commands-payload-watch.py /tmp/dsh60-commands-payload-watch.out /tmp/dsh60-commands-payload-watch.err /tmp/dsh60-commands-payload-watch.pid

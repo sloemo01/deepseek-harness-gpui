@@ -1,0 +1,55 @@
+{
+  "generated_at": "2026-11-29T15:38:15.931900+00:00",
+  "artifacts": [
+    {
+      "file": "binary-verification.json",
+      "sha256": "6bef2005b2701c982a5e73fc79bd96474c3e41f983f32aa7ed72635548976f53",
+      "size": 1898
+    },
+    {
+      "file": "candidate-excerpts.txt",
+      "sha256": "53c60ca447f6aa9b4c4fc829b1fae083ef3b36eac8f93d402fee9583f5300d35",
+      "size": 56004
+    },
+    {
+      "file": "commands.txt",
+      "sha256": "7f6726ee16907b42d58c06f647f32f63f115a6b0039e17c20def935476d7b079",
+      "size": 8142
+    },
+    {
+      "file": "evidence.md",
+      "sha256": "f1ef9620b69c986f01adae12cb4902aae39478f0f79deeca4fed4597395b7455",
+      "size": 10839
+    },
+    {
+      "file": "gpui-list-excerpts.txt",
+      "sha256": "2f589ebe6ea0724504a3ee590e15b2763ecb28e6969faf32d215f59e34012714",
+      "size": 6861
+    },
+    {
+      "file": "mechanical-comparison.json",
+      "sha256": "541d8f2bc8c87942a2749aaa1c372506a8aafff665a3ca8db5bd7cd3a6790b76",
+      "size": 2991
+    },
+    {
+      "file": "oracle-excerpts.txt",
+      "sha256": "5908289152800d046c32e23c92c04f867ba3a347e7d2a617496d69054b717343",
+      "size": 19663
+    },
+    {
+      "file": "pass-fail-matrix.json",
+      "sha256": "cfd3bc565afd89004b4a6646b718989036dec5c6f93c7bcb351594e2076d41fc",
+      "size": 1996
+    },
+    {
+      "file": "result.json",
+      "sha256": "45d25ab79dafa50fcfe96ed35f390346f140ec05e6bdc11c67909d4ce714b3c0",
+      "size": 14955
+    },
+    {
+      "file": "scroll-integration-grep.json",
+      "sha256": "32f71460844a6a7c437b5d6b8c03113c419bfab384a96cd2641de35cb96c208d",
+      "size": 4533
+    }
+  ]
+}

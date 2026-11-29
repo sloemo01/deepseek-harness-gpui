@@ -1,0 +1,44 @@
+{
+  "endpoint": "session/prompt",
+  "request_body": {
+    "type": "client-request",
+    "rpcId": "globgrep-prompt-1",
+    "method": "session/prompt",
+    "payload": {
+      "args": {
+        "request": {
+          "requestId": "fleet60-globgrep-prompt-1",
+          "sessionId": "session-6f6bc398-dea2-432d-8678-147700ca3b54",
+          "mode": "queue",
+          "content": [
+            {
+              "type": "text",
+              "text": "Use the glob tool exactly once now with arguments {\"pattern\":\"*.txt\"}; omit the optional path argument entirely. Do not use any other tool. After the tool result, reply with only DONE."
+            }
+          ],
+          "clientTimeZone": "UTC"
+        }
+      }
+    }
+  },
+  "started_at": "2026-11-29T15:44:04.826268Z",
+  "finished_at": "2026-11-29T15:44:04.827001Z",
+  "http_status": 200,
+  "http_reason": "OK",
+  "headers": {
+    "content-type": "application/json",
+    "content-length": "101",
+    "date": "Sun, 29 Nov 2026 15:44:04 GMT"
+  },
+  "body_text": "{\"type\":\"server-response\",\"rpcId\":\"globgrep-prompt-1\",\"result\":{\"ok\":true,\"value\":{\"accepted\":true}}}",
+  "body_json": {
+    "type": "server-response",
+    "rpcId": "globgrep-prompt-1",
+    "result": {
+      "ok": true,
+      "value": {
+        "accepted": true
+      }
+    }
+  }
+}

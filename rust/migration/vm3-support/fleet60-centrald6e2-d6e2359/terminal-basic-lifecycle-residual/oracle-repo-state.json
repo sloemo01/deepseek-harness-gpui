@@ -1,0 +1,8 @@
+{
+  "captured_at": "2026-11-29T15:36:58.736844Z",
+  "repo": "/Users/devin/repos/deepseek-harness",
+  "head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "status_porcelain": "",
+  "clean": true,
+  "note": "Oracle files were read from this exact checkout; oracle-mechanical.json records per-file sha256 and token checks."
+}

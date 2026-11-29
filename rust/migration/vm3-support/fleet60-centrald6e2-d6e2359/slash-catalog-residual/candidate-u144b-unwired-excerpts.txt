@@ -1,0 +1,32 @@
+=== u144b HostDescriptor carries definition id rust/crates/client/ui-commands/src/units/u144b/surface.rs:32-62
+    32	pub struct HostDescriptor {
+    33	    /// Stable plugin-owned identity; absent for definitions without identity-based client behavior.
+    34	    pub definition_id: Option<String>,
+    35	    /// Registered catalog name without the leading slash.
+    36	    pub name: String,
+    37	    /// Catalog description, kept for rows without a localized built-in face.
+    38	    pub description: Option<String>,
+    39	    /// Leading-input declaration; absent means a bare command.
+    40	    pub input: Option<HostInput>,
+    41	}
+    42	
+    43	impl Descriptor for HostDescriptor {
+    44	    fn name(&self) -> &str {
+    45	        &self.name
+    46	    }
+    47	
+    48	    fn definition_id(&self) -> Option<&str> {
+    49	        self.definition_id.as_deref()
+    50	    }
+    51	}
+    52	
+    53	/// The localized client face of one built-in Host command row.
+    54	#[derive(Clone, Debug, Eq, PartialEq)]
+    55	pub struct BuiltinFace {
+    56	    /// Localized menu row title.
+    57	    pub label: String,
+    58	    /// Localized menu row description.
+    59	    pub description: String,
+    60	    /// Oracle menu glyph identity.
+    61	    pub icon: SlashCommandIcon,
+    62	}

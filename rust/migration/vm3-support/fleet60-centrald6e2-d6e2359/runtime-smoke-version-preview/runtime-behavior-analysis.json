@@ -1,0 +1,721 @@
+{
+  "binaries": {
+    "dsh": {
+      "expected_mtime": "2026-11-29T15:20:18.515532+00:00",
+      "expected_sha256": "39d7ac0d09629d5f2720aa41f64630f1223db53579f93c904d6fe260a940b35a",
+      "expected_size": 62089168,
+      "mtime_epoch": 1795965618.5155318,
+      "mtime_local": "2026-11-29T07:20:18.515532",
+      "path": "/Users/devin/dsh-fleet60-runtime/dsh",
+      "sha256": "39d7ac0d09629d5f2720aa41f64630f1223db53579f93c904d6fe260a940b35a",
+      "sha256_match": true,
+      "size": 62089168,
+      "size_match": true
+    },
+    "dsh-gpui": {
+      "expected_mtime": "2026-11-29T15:20:18.576134+00:00",
+      "expected_sha256": "15935f9946dc94184203e6efcdab01abc7d6260f40663d89277515c441e4f892",
+      "expected_size": 60899936,
+      "mtime_epoch": 1795965618.5761342,
+      "mtime_local": "2026-11-29T07:20:18.576134",
+      "path": "/Users/devin/dsh-fleet60-runtime/dsh-gpui",
+      "sha256": "15935f9946dc94184203e6efcdab01abc7d6260f40663d89277515c441e4f892",
+      "sha256_match": true,
+      "size": 60899936,
+      "size_match": true
+    }
+  },
+  "cli_results": {
+    "--version": {
+      "exact_expected": true,
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "0.2.3-alpha.2\n"
+    },
+    "profile-shorthand-version": {
+      "exact_expected": true,
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "0.2.3-alpha.2\n"
+    },
+    "project-env-isolation": {
+      "exact_expected": true,
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "0.2.3-alpha.2\n"
+    },
+    "runtime-env-override": {
+      "exact_expected": false,
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "9.9.9-oracle-mismatch-probe\n"
+    },
+    "short-V": {
+      "exact_expected": true,
+      "exit_code": 0,
+      "stderr": "",
+      "stdout": "0.2.3-alpha.2\n"
+    }
+  },
+  "derived": {
+    "after_scroll_primary_button_detected": true,
+    "enter_changed_underlay_sidebar": true,
+    "implicit_backdrop_blocked": true,
+    "implicit_escape_blocked": true,
+    "initial_content_incomplete_inferred": true,
+    "initial_primary_button_detected": false,
+    "modal_gone_after_continue_click": true,
+    "modal_present_initial": true,
+    "modal_still_present_after_enter": true
+  },
+  "finished_at": "2026-11-29T15:26:26.434262Z",
+  "gui": {
+    "backend_ready": false,
+    "backend_wait_ended_at": "2026-11-29T15:26:00.375354Z",
+    "final_exit": -15,
+    "launched_at": "2026-11-29T15:25:39.724171Z",
+    "panic_in_stderr": false,
+    "pid": 29205,
+    "preview_modal_detected_from": "screenshots/04w-07s-waiting-preview-modal.png",
+    "primary_button_detection_after_scroll": {
+      "candidate_count": 1,
+      "center_x": 849,
+      "center_y": 469,
+      "detected": true,
+      "max_fill_pixels": 120,
+      "rows": 36,
+      "x0": 802,
+      "x1": 897,
+      "y0": 452,
+      "y1": 487
+    },
+    "process_alive_after_interactions": true,
+    "window_metrics": {
+      "h": 820,
+      "w": 1280,
+      "x": 160,
+      "y": 190
+    }
+  },
+  "identical_capture_groups": [
+    [
+      "screenshots/00a-paint-early-aa.png",
+      "screenshots/00b-paint-early-ab.png",
+      "screenshots/00c-paint-early-ac.png",
+      "screenshots/01-paint-early-b.png",
+      "screenshots/02-paint-early-c.png",
+      "screenshots/03-paint-early-d.png"
+    ],
+    [
+      "screenshots/04w-07s-waiting-preview-modal.png",
+      "screenshots/05-after-escape.png",
+      "screenshots/06-after-backdrop-click.png",
+      "screenshots/07-after-tab.png"
+    ]
+  ],
+  "images": {
+    "04-settled-preview-modal.png": {
+      "bytes": 106380,
+      "exists": true,
+      "fleet58_baseline_sha256": null,
+      "fleet58_same_sha256": false,
+      "mask_fraction": 0.5832831554878048,
+      "primary_button_detection": {
+        "detected": false
+      },
+      "sha256": "d227f6ed608e2316deadf5ee47ea28b4ab98b95967be12574e5e04c532f8d604",
+      "sidebar_probe": {
+        "height": 820,
+        "points": {
+          "150,300": [
+            127,
+            129,
+            135,
+            255
+          ],
+          "150,500": [
+            128,
+            129,
+            135,
+            255
+          ],
+          "20,500": [
+            128,
+            129,
+            135,
+            255
+          ],
+          "210,500": [
+            128,
+            129,
+            135,
+            255
+          ],
+          "400,700": [
+            194,
+            194,
+            194,
+            255
+          ],
+          "80,300": [
+            127,
+            129,
+            135,
+            255
+          ],
+          "80,500": [
+            128,
+            129,
+            135,
+            255
+          ]
+        },
+        "width": 1280
+      }
+    },
+    "05-after-escape.png": {
+      "bytes": 106380,
+      "exists": true,
+      "fleet58_baseline_sha256": null,
+      "fleet58_same_sha256": false,
+      "mask_fraction": 0.5832831554878048,
+      "primary_button_detection": {
+        "detected": false
+      },
+      "sha256": "d227f6ed608e2316deadf5ee47ea28b4ab98b95967be12574e5e04c532f8d604",
+      "sidebar_probe": {
+        "height": 820,
+        "points": {
+          "150,300": [
+            127,
+            129,
+            135,
+            255
+          ],
+          "150,500": [
+            128,
+            129,
+            135,
+            255
+          ],
+          "20,500": [
+            128,
+            129,
+            135,
+            255
+          ],
+          "210,500": [
+            128,
+            129,
+            135,
+            255
+          ],
+          "400,700": [
+            194,
+            194,
+            194,
+            255
+          ],
+          "80,300": [
+            127,
+            129,
+            135,
+            255
+          ],
+          "80,500": [
+            128,
+            129,
+            135,
+            255
+          ]
+        },
+        "width": 1280
+      }
+    },
+    "06-after-backdrop-click.png": {
+      "bytes": 106380,
+      "exists": true,
+      "fleet58_baseline_sha256": null,
+      "fleet58_same_sha256": false,
+      "mask_fraction": 0.5832831554878048,
+      "primary_button_detection": {
+        "detected": false
+      },
+      "sha256": "d227f6ed608e2316deadf5ee47ea28b4ab98b95967be12574e5e04c532f8d604",
+      "sidebar_probe": {
+        "height": 820,
+        "points": {
+          "150,300": [
+            127,
+            129,
+            135,
+            255
+          ],
+          "150,500": [
+            128,
+            129,
+            135,
+            255
+          ],
+          "20,500": [
+            128,
+            129,
+            135,
+            255
+          ],
+          "210,500": [
+            128,
+            129,
+            135,
+            255
+          ],
+          "400,700": [
+            194,
+            194,
+            194,
+            255
+          ],
+          "80,300": [
+            127,
+            129,
+            135,
+            255
+          ],
+          "80,500": [
+            128,
+            129,
+            135,
+            255
+          ]
+        },
+        "width": 1280
+      }
+    },
+    "07-after-tab.png": {
+      "bytes": 106380,
+      "exists": true,
+      "fleet58_baseline_sha256": null,
+      "fleet58_same_sha256": false,
+      "mask_fraction": 0.5832831554878048,
+      "primary_button_detection": {
+        "detected": false
+      },
+      "sha256": "d227f6ed608e2316deadf5ee47ea28b4ab98b95967be12574e5e04c532f8d604",
+      "sidebar_probe": {
+        "height": 820,
+        "points": {
+          "150,300": [
+            127,
+            129,
+            135,
+            255
+          ],
+          "150,500": [
+            128,
+            129,
+            135,
+            255
+          ],
+          "20,500": [
+            128,
+            129,
+            135,
+            255
+          ],
+          "210,500": [
+            128,
+            129,
+            135,
+            255
+          ],
+          "400,700": [
+            194,
+            194,
+            194,
+            255
+          ],
+          "80,300": [
+            127,
+            129,
+            135,
+            255
+          ],
+          "80,500": [
+            128,
+            129,
+            135,
+            255
+          ]
+        },
+        "width": 1280
+      }
+    },
+    "08-after-enter.png": {
+      "bytes": 94985,
+      "exists": true,
+      "fleet58_baseline_sha256": null,
+      "fleet58_same_sha256": false,
+      "mask_fraction": 0.7504392149390244,
+      "primary_button_detection": {
+        "detected": false
+      },
+      "sha256": "867b8b3795cffb87a5158ec5e6d3ca3a741a790d1ff5891c849acf1a4fa18e76",
+      "sidebar_probe": {
+        "height": 820,
+        "points": {
+          "150,300": [
+            194,
+            194,
+            194,
+            255
+          ],
+          "150,500": [
+            194,
+            194,
+            194,
+            255
+          ],
+          "20,500": [
+            128,
+            129,
+            135,
+            255
+          ],
+          "210,500": [
+            194,
+            194,
+            194,
+            255
+          ],
+          "400,700": [
+            194,
+            194,
+            194,
+            255
+          ],
+          "80,300": [
+            194,
+            194,
+            194,
+            255
+          ],
+          "80,500": [
+            194,
+            194,
+            194,
+            255
+          ]
+        },
+        "width": 1280
+      }
+    },
+    "09-after-modal-scroll.png": {
+      "bytes": 88749,
+      "exists": true,
+      "fleet58_baseline_sha256": null,
+      "fleet58_same_sha256": false,
+      "mask_fraction": 0.7504392149390244,
+      "primary_button_detection": {
+        "candidate_count": 1,
+        "center_x": 849,
+        "center_y": 469,
+        "detected": true,
+        "max_fill_pixels": 120,
+        "rows": 36,
+        "x0": 802,
+        "x1": 897,
+        "y0": 452,
+        "y1": 487
+      },
+      "sha256": "54cd0847793e144e2dbde2e150030c0f1f3762902c2f2b4326def326d39ce3c8",
+      "sidebar_probe": {
+        "height": 820,
+        "points": {
+          "150,300": [
+            194,
+            194,
+            194,
+            255
+          ],
+          "150,500": [
+            194,
+            194,
+            194,
+            255
+          ],
+          "20,500": [
+            128,
+            129,
+            135,
+            255
+          ],
+          "210,500": [
+            194,
+            194,
+            194,
+            255
+          ],
+          "400,700": [
+            194,
+            194,
+            194,
+            255
+          ],
+          "80,300": [
+            194,
+            194,
+            194,
+            255
+          ],
+          "80,500": [
+            194,
+            194,
+            194,
+            255
+          ]
+        },
+        "width": 1280
+      }
+    },
+    "10-after-continue-click.png": {
+      "bytes": 61324,
+      "exists": true,
+      "fleet58_baseline_sha256": null,
+      "fleet58_same_sha256": false,
+      "mask_fraction": 0.0,
+      "primary_button_detection": {
+        "detected": false
+      },
+      "sha256": "5e09aa6f54fa185f9b21363fff47d05f3399310440daeb57a71bc77a273646e6",
+      "sidebar_probe": {
+        "height": 820,
+        "points": {
+          "150,300": [
+            255,
+            255,
+            255,
+            255
+          ],
+          "150,500": [
+            255,
+            255,
+            255,
+            255
+          ],
+          "20,500": [
+            198,
+            200,
+            207,
+            255
+          ],
+          "210,500": [
+            255,
+            255,
+            255,
+            255
+          ],
+          "400,700": [
+            255,
+            255,
+            255,
+            255
+          ],
+          "80,300": [
+            255,
+            255,
+            255,
+            255
+          ],
+          "80,500": [
+            255,
+            255,
+            255,
+            255
+          ]
+        },
+        "width": 1280
+      }
+    },
+    "11-after-composer-probe.png": {
+      "bytes": 59088,
+      "exists": true,
+      "fleet58_baseline_sha256": null,
+      "fleet58_same_sha256": false,
+      "mask_fraction": 0.0,
+      "primary_button_detection": {
+        "detected": false
+      },
+      "sha256": "7c5439962e5a8031dfb47d29faaa37a3244a5eca8cff879495f0427f3c10fe23",
+      "sidebar_probe": {
+        "height": 820,
+        "points": {
+          "150,300": [
+            255,
+            255,
+            255,
+            255
+          ],
+          "150,500": [
+            255,
+            255,
+            255,
+            255
+          ],
+          "20,500": [
+            198,
+            200,
+            207,
+            255
+          ],
+          "210,500": [
+            255,
+            255,
+            255,
+            255
+          ],
+          "400,700": [
+            255,
+            255,
+            255,
+            255
+          ],
+          "80,300": [
+            255,
+            255,
+            255,
+            255
+          ],
+          "80,500": [
+            255,
+            255,
+            255,
+            255
+          ]
+        },
+        "width": 1280
+      }
+    }
+  },
+  "manifest": {
+    "built_at": "2026-11-29T15:20:18.665153+00:00",
+    "candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+    "candidate_match": true,
+    "central_commit": null
+  },
+  "runtime_state_removed": true,
+  "screenshot_count": 16,
+  "screenshots": [
+    {
+      "bytes": 2047222,
+      "file": "screenshots/00-paint-early-a.png",
+      "mode": "full-screen-fallback",
+      "sha256": "ee36377da30516c892a021adb1e576da762829368fdddf0aa18661b11035e324",
+      "utc": "2026-11-29T15:25:40.088825Z"
+    },
+    {
+      "bytes": 71560,
+      "file": "screenshots/00a-paint-early-aa.png",
+      "mode": "window-2843",
+      "sha256": "4aa168a1318ec71e48a492db191f11182219ba355c9ea5aabd2329fd1f95073d",
+      "utc": "2026-11-29T15:25:40.384227Z"
+    },
+    {
+      "bytes": 71560,
+      "file": "screenshots/00b-paint-early-ab.png",
+      "mode": "window-2843",
+      "sha256": "4aa168a1318ec71e48a492db191f11182219ba355c9ea5aabd2329fd1f95073d",
+      "utc": "2026-11-29T15:25:40.624765Z"
+    },
+    {
+      "bytes": 71560,
+      "file": "screenshots/00c-paint-early-ac.png",
+      "mode": "window-2843",
+      "sha256": "4aa168a1318ec71e48a492db191f11182219ba355c9ea5aabd2329fd1f95073d",
+      "utc": "2026-11-29T15:25:40.889964Z"
+    },
+    {
+      "bytes": 71560,
+      "file": "screenshots/01-paint-early-b.png",
+      "mode": "window-2843",
+      "sha256": "4aa168a1318ec71e48a492db191f11182219ba355c9ea5aabd2329fd1f95073d",
+      "utc": "2026-11-29T15:25:41.153291Z"
+    },
+    {
+      "bytes": 71560,
+      "file": "screenshots/02-paint-early-c.png",
+      "mode": "window-2843",
+      "sha256": "4aa168a1318ec71e48a492db191f11182219ba355c9ea5aabd2329fd1f95073d",
+      "utc": "2026-11-29T15:25:41.442015Z"
+    },
+    {
+      "bytes": 71560,
+      "file": "screenshots/03-paint-early-d.png",
+      "mode": "window-2843",
+      "sha256": "4aa168a1318ec71e48a492db191f11182219ba355c9ea5aabd2329fd1f95073d",
+      "utc": "2026-11-29T15:25:41.911701Z"
+    },
+    {
+      "bytes": 71576,
+      "file": "screenshots/04w-03s-waiting-preview-modal.png",
+      "mode": "window-2843",
+      "sha256": "63a30bebc8c93a1ce2e3e93d2a22ce15fc13162764954192654626de0ab0cbea",
+      "utc": "2026-11-29T15:26:03.505463Z"
+    },
+    {
+      "bytes": 106380,
+      "file": "screenshots/04w-07s-waiting-preview-modal.png",
+      "mode": "window-2843",
+      "sha256": "d227f6ed608e2316deadf5ee47ea28b4ab98b95967be12574e5e04c532f8d604",
+      "utc": "2026-11-29T15:26:08.119301Z"
+    },
+    {
+      "bytes": 106380,
+      "file": "screenshots/05-after-escape.png",
+      "mode": "window-2843",
+      "sha256": "d227f6ed608e2316deadf5ee47ea28b4ab98b95967be12574e5e04c532f8d604",
+      "utc": "2026-11-29T15:26:09.842145Z"
+    },
+    {
+      "bytes": 106380,
+      "file": "screenshots/06-after-backdrop-click.png",
+      "mode": "window-2843",
+      "sha256": "d227f6ed608e2316deadf5ee47ea28b4ab98b95967be12574e5e04c532f8d604",
+      "utc": "2026-11-29T15:26:11.262746Z"
+    },
+    {
+      "bytes": 106380,
+      "file": "screenshots/07-after-tab.png",
+      "mode": "window-2843",
+      "sha256": "d227f6ed608e2316deadf5ee47ea28b4ab98b95967be12574e5e04c532f8d604",
+      "utc": "2026-11-29T15:26:12.070325Z"
+    },
+    {
+      "bytes": 94985,
+      "file": "screenshots/08-after-enter.png",
+      "mode": "window-2843",
+      "sha256": "867b8b3795cffb87a5158ec5e6d3ca3a741a790d1ff5891c849acf1a4fa18e76",
+      "utc": "2026-11-29T15:26:14.058512Z"
+    },
+    {
+      "bytes": 88749,
+      "file": "screenshots/09-after-modal-scroll.png",
+      "mode": "window-2843",
+      "sha256": "54cd0847793e144e2dbde2e150030c0f1f3762902c2f2b4326def326d39ce3c8",
+      "utc": "2026-11-29T15:26:16.104486Z"
+    },
+    {
+      "bytes": 61324,
+      "file": "screenshots/10-after-continue-click.png",
+      "mode": "window-2843",
+      "sha256": "5e09aa6f54fa185f9b21363fff47d05f3399310440daeb57a71bc77a273646e6",
+      "utc": "2026-11-29T15:26:18.869100Z"
+    },
+    {
+      "bytes": 59088,
+      "file": "screenshots/11-after-composer-probe.png",
+      "mode": "window-2843",
+      "sha256": "7c5439962e5a8031dfb47d29faaa37a3244a5eca8cff879495f0427f3c10fe23",
+      "utc": "2026-11-29T15:26:20.432310Z"
+    }
+  ]
+}

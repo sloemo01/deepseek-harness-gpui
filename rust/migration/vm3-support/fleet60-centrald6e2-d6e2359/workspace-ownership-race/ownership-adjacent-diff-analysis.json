@@ -1,0 +1,16 @@
+{
+  "backend_analysis": "see backend-ownership-region-overlap.json; all hunks are test-only settings-copy edits below production ownership regions",
+  "composer_changed_line_count": 1,
+  "composer_changed_lines": [
+    "+            scope_key: self.agent.scope_key().id().to_string(),"
+  ],
+  "composer_interpretation": "single added scope_key field in JsPreStepInvocation; no create/rename/resume/writer/ownership logic changed",
+  "composer_lines_matching_ownership_terms": [],
+  "new_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "old_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "ownership_adjacent_changed_paths": [
+    "rust/apps/web/src/backend.rs",
+    "rust/crates/api/session-controller/src/units/u002/composer.rs"
+  ],
+  "session_and_core_agent_paths_changed": []
+}

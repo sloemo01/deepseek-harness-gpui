@@ -1,0 +1,71 @@
+--- rust/crates/client/ui-core/src/layout/mod.rs:1-70 layout constants and compute_columns (commit d6e23593aa48c69ef4e823a842eaddb61d2ad200)
+1: //! Port of `ui-layout/src/client/columns.ts`: the three-column width solver.
+2: 
+3: pub mod metrics;
+4: pub mod shell;
+5: pub mod workspace;
+6: 
+7: pub use shell::{
+8:     LAYOUT_CLASS_MAX_PX, LayoutFrame, PanelId, RightbarPresentation, ShellLayout, ShellPlatform,
+9:     layout_pixel_class, layout_width_class, layout_x_class,
+10: };
+11: 
+12: pub const CENTER_MIN: f32 = 400.0;
+13: pub const SIDEBAR_MIN: f32 = 264.0;
+14: pub const SIDEBAR_MAX: f32 = 420.0;
+15: pub const SIDEBAR_DEFAULT: f32 = 280.0;
+16: pub const SIDEBAR_COLLAPSED: f32 = 56.0;
+17: pub const SIDEBAR_DRAWER_BREAKPOINT: f32 = 768.0;
+18: pub const SIDEBAR_AUTO_COLLAPSE: f32 = 1024.0;
+19: pub const RIGHTBAR_MIN: f32 = 300.0;
+20: pub const RIGHTBAR_MAX_RATIO: f32 = 0.7;
+21: pub const RIGHTBAR_DEFAULT_RATIO: f32 = 0.45;
+22: 
+23: /// Resolved column widths in px.
+24: #[derive(Clone, Copy, Debug, PartialEq)]
+25: pub struct Columns {
+26:     pub sidebar: f32,
+27:     pub center: f32,
+28:     pub rightbar: f32,
+29: }
+30: 
+31: /// Clamp and round a panel width.
+32: pub fn clamp_width(px: f32, min: f32, max: f32) -> f32 {
+33:     max.min(min.max(px.round()))
+34: }
+35: 
+36: /// `computeColumns`: a `0` sidebar means collapsed (rail width), a `0` rightbar means closed.
+37: pub fn compute_columns(
+38:     viewport: f32,
+39:     sidebar: f32,
+40:     rightbar: f32,
+41:     collapsed_width: f32,
+42:     centered_sidebar: bool,
+43: ) -> Columns {
+44:     let s = if sidebar == 0.0 {
+45:         collapsed_width
+46:     } else if centered_sidebar {
+47:         viewport / 2.0
+48:     } else {
+49:         clamp_width(sidebar, SIDEBAR_MIN, SIDEBAR_MAX)
+50:     };
+51:     let available = viewport - s - CENTER_MIN;
+52:     let r = if rightbar == 0.0 || available < RIGHTBAR_MIN {
+53:         0.0
+54:     } else {
+55:         available.min(clamp_width(
+56:             rightbar,
+57:             RIGHTBAR_MIN,
+58:             viewport * RIGHTBAR_MAX_RATIO,
+59:         ))
+60:     };
+61:     Columns {
+62:         sidebar: s,
+63:         center: (viewport - s - r).max(0.0),
+64:         rightbar: r,
+65:     }
+66: }
+67: 
+68: /// How the sidebar is presented at a viewport width.
+69: #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+70: pub enum SidebarPresentation {

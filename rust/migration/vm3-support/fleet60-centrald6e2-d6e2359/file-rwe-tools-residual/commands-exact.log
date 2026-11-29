@@ -1,0 +1,18 @@
+# Exact validation commands (secret values were bound only in process environments and are redacted here)
+
+# Static exact-candidate/oracle comparison
+cd /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/file-rwe-tools-residual && python3 static_validate.py > static_validate.stdout.json 2> static_validate.stderr.log; echo $? > static_validate.exitcode
+
+# First runtime pass, exact manifest binary and unmodified isolated desktop profile
+cd /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/file-rwe-tools-residual && NVIDIA_NIM_API_KEY=<secret-not-written> NVIDIA_API_KEY=<secret-not-written> DEEPSEEK_API_KEY=<secret-not-written> python3 runtime_probe.py > runtime-probe.stdout.log 2> runtime-probe.stderr.log; echo $? > runtime-probe.exitcode
+
+# Second runtime attempt after artifact-local probe patch; stopped before lock acquisition because other fleet60 lanes continuously owned /tmp/dsh60-runtime-lock
+cd /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/file-rwe-tools-residual && NVIDIA_NIM_API_KEY=<secret-not-written> NVIDIA_API_KEY=<secret-not-written> DEEPSEEK_API_KEY=<secret-not-written> python3 runtime_probe.py > runtime-probe.stdout.log 2> runtime-probe.stderr.log
+
+# Postprocess and report generation
+cd /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/file-rwe-tools-residual && python3 postprocess_runtime.py > postprocess.stdout.json 2> postprocess.stderr.log; echo $? > postprocess.exitcode
+cd /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/file-rwe-tools-residual && python3 finalize.py > finalize.stdout.json 2> finalize.stderr.log; echo $? > finalize.exitcode
+
+# Supporting exact-source inspections used git show only, never the mutable candidate branch, for example:
+git -C /Users/devin/repos/deepseek-harness-gpui show d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/cordis/src/js_bridge/node_worker.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/core/tools/src/units/u022a/js_mirror.rs

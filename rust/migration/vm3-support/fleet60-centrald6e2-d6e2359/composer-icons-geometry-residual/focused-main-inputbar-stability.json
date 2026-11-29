@@ -1,0 +1,64 @@
+{
+  "all_identical": true,
+  "new_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "old_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "path": "rust/apps/dsh-gpui/src/main.rs",
+  "regions": {
+    "composer_render_slot_closure": {
+      "anchor": "render_slot: Some(Box::new",
+      "candidate_lines": [
+        19258,
+        19299
+      ],
+      "candidate_sha256": "b7723a83fa3d8ce2439617f5f440cbd0ad566a9743737035d0501e13406a471c",
+      "fleet58_lines": [
+        19209,
+        19250
+      ],
+      "fleet58_sha256": "b7723a83fa3d8ce2439617f5f440cbd0ad566a9743737035d0501e13406a471c",
+      "identical_text": true
+    },
+    "hero_workspace_then_agent_rows": {
+      "anchor": ".when_some(self.workspace_picker.clone()",
+      "candidate_lines": [
+        19972,
+        19989
+      ],
+      "candidate_sha256": "971337c8572a09a849f3985d6978af6d35e1b1d7ab39ecc0748634d1511b56e6",
+      "fleet58_lines": [
+        19923,
+        19940
+      ],
+      "fleet58_sha256": "971337c8572a09a849f3985d6978af6d35e1b1d7ab39ecc0748634d1511b56e6",
+      "identical_text": true
+    },
+    "permission_initial_compact": {
+      "anchor": "PermissionSurface::Session {",
+      "candidate_lines": [
+        5987,
+        5999
+      ],
+      "candidate_sha256": "055d7bc54b63dbdc42f6a036c6ee47aa6edc4e2e0746a1dfb2e74b94d894fa63",
+      "fleet58_lines": [
+        5967,
+        5979
+      ],
+      "fleet58_sha256": "055d7bc54b63dbdc42f6a036c6ee47aa6edc4e2e0746a1dfb2e74b94d894fa63",
+      "identical_text": true
+    },
+    "permission_projection_compact": {
+      "anchor": "fn project_permission_session_picker",
+      "candidate_lines": [
+        6798,
+        6818
+      ],
+      "candidate_sha256": "925c0b860de2644250d3ec4a12cb4d814a31d3acbda820caea53fa6cdb67667f",
+      "fleet58_lines": [
+        6778,
+        6798
+      ],
+      "fleet58_sha256": "925c0b860de2644250d3ec4a12cb4d814a31d3acbda820caea53fa6cdb67667f",
+      "identical_text": true
+    }
+  }
+}

@@ -1,0 +1,371 @@
+## rust/apps/dsh-gpui/src/main.rs around 'InputBarEvent::Submit { draft, mode, .. }' (line 5071)
+5061:         let composer_focus = composer.read(cx).editor().read(cx).focus_handle(cx);
+5062:         window.focus(&composer_focus);
+5063:         let composer_events = cx.subscribe_in(
+5064:             &composer,
+5065:             window,
+5066:             |this, _input, event, window, cx| match event {
+5067:                 InputBarEvent::DraftChanged(_) => {
+5068:                     this.command_menu_highlight = 0;
+5069:                     cx.notify();
+5070:                 }
+5071:                 InputBarEvent::Submit { draft, mode, .. } => {
+5072:                     let trimmed = draft.trim();
+5073:                     let command = trimmed
+5074:                         .strip_prefix('/')
+5075:                         .and_then(|line| line.split_whitespace().next())
+5076:                         .and_then(|name| {
+5077:                             let session_id = this.runtime.read(cx).active_session_id.clone()?;
+5078:                             this.command_catalog
+5079:                                 .get(session_id.as_str())
+5080:                                 .and_then(|commands| {
+5081:                                     commands.iter().find(|command| {
+
+## rust/apps/dsh-gpui/src/main.rs around 'fn ensure_command_catalog' (line 12113)
+12105:                         cx.notify();
+12106:                     });
+12107:                 }
+12108:             }
+12109:         })
+12110:         .detach();
+12111:     }
+12112: 
+12113:     fn ensure_command_catalog(&mut self, cx: &mut Context<Self>) {
+12114:         let (client, session_id) = {
+12115:             let runtime = self.runtime.read(cx);
+12116:             match (&runtime.session_client, &runtime.active_session_id) {
+12117:                 (Some(client), Some(session_id)) => (client.clone(), session_id.clone()),
+12118:                 _ => return,
+12119:             }
+12120:         };
+12121:         let key = session_id.as_str().to_owned();
+
+## rust/apps/dsh-gpui/src/main.rs around 'fn execute_command_line' (line 12208)
+12198:         let caret = start + replacement.len();
+12199:         self.composer.update(cx, |bar, cx| {
+12200:             bar.editor().update(cx, |input, cx| {
+12201:                 let mut next = Draft::new(&draft);
+12202:                 next.select_to(caret, false);
+12203:                 input.set_draft(next, cx);
+12204:             });
+12205:         });
+12206:     }
+12207: 
+12208:     fn execute_command_line(&mut self, line: String, clear_draft: bool, cx: &mut Context<Self>) {
+12209:         let Some(session) = self.runtime.read(cx).session.clone() else {
+12210:             return;
+12211:         };
+12212:         if clear_draft {
+12213:             self.composer.update(cx, |bar, cx| {
+12214:                 bar.editor().update(cx, |input, cx| {
+12215:                     input.set_draft(Draft::new(""), cx);
+12216:                 });
+12217:             });
+12218:         }
+
+## rust/apps/dsh-gpui/src/main.rs around 'fn handle_command_menu_key' (line 12231)
+12223:                     runtime.error = Some(error.to_string());
+12224:                     cx.notify();
+12225:                 });
+12226:             }
+12227:         })
+12228:         .detach();
+12229:     }
+12230: 
+12231:     fn handle_command_menu_key(&mut self, key: &str, cx: &mut Context<Self>) {
+12232:         let reference_menu = self.reference_menu.borrow().clone();
+12233:         if let Some(menu) = reference_menu {
+12234:             match key {
+12235:                 "escape" => {
+12236:                     self.reference_menu_dismissed =
+12237:                         Some((menu.hit.span.start, menu.hit.query.clone()));
+12238:                     self.reference_menu.replace(None);
+12239:                     self.reference_menu_highlight = 0;
+
+## rust/apps/dsh-gpui/src/main.rs around 'let slash_trigger_open = !command_menu_dismissed' (line 18967)
+18959:         }) && self.reference_menu.borrow().is_some();
+18960:         let command_menu_dismissed = trigger_hit.as_ref().is_some_and(|hit| {
+18961:             self.command_menu_dismissed
+18962:                 .as_ref()
+18963:                 .is_some_and(|(start, query)| {
+18964:                     *start == hit.span.start && hit.query.starts_with(query)
+18965:                 })
+18966:         });
+18967:         let slash_trigger_open = !command_menu_dismissed
+18968:             && trigger_hit.as_ref().is_some_and(|hit| {
+18969:                 hit.trigger == dsh_client_ui_input_trigger::units::u141b::TriggerChar::Slash
+18970:             })
+18971:             && self
+18972:                 .runtime
+18973:                 .read(cx)
+18974:                 .active_session_id
+18975:                 .as_ref()
+
+## rust/apps/dsh-gpui/src/main.rs around 'let facts = InputBarFacts {' (line 19132)
+19124:                             hint: Some(input.hint.clone()),
+19125:                             attachments: input.attachments.then_some(true),
+19126:                         })
+19127:                     })
+19128:                 })
+19129:         } else {
+19130:             None
+19131:         };
+19132:         let facts = InputBarFacts {
+19133:             live_input: session_present,
+19134:             live_keyboard: session_present,
+19135:             live_actions: session_present,
+19136:             draft: draft.clone(),
+19137:             draft_rev: 0,
+19138:             attachment_count: composer_attachment_count,
+19139:             queue_len,
+19140:             phase: if self.composer_submitting {
+
+## rust/apps/dsh-gpui/src/main.rs around '*self.command_menu_candidates.borrow_mut() = rows' (line 12897)
+12889:                     "model" => 12,
+12890:                     "export" => 13,
+12891:                     _ => 20,
+12892:                 }
+12893:             } else {
+12894:                 0
+12895:             }
+12896:         });
+12897:         *self.command_menu_candidates.borrow_mut() = rows
+12898:             .iter()
+12899:             .map(|(command, _, _, _)| (command.clone(), hit.clone()))
+12900:             .collect();
+12901:         if self.command_menu_highlight >= rows.len() {
+12902:             // Rendering is immutable here; the next key/render normalizes this
+12903:             // value. Keeping the stored index monotonic mirrors the oracle's
+12904:             // clamped active row without mutating during layout.
+12905:         }
+
+## rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs around 'pub fn detect_trigger' (line 472)
+464:                 return false;
+465:             }
+466:         }
+467:     }
+468:     true
+469: }
+470: 
+471: /// Detect a trigger token at the caret under the guard tier.
+472: pub fn detect_trigger(draft: &str, caret: usize, guard: TriggerGuard) -> Option<TriggerHit> {
+473:     if guard.tier == GuardTier::Frozen {
+474:         return None;
+475:     }
+476:     let caret = floor_char_boundary(draft, caret);
+477:     if let Some((start, query, quoted)) = active_at_token(draft, caret) {
+478:         return Some(TriggerHit {
+479:             trigger: TriggerChar::At,
+480:             query,
+
+## rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs around 'cx.emit(InputBarEvent::CommandMenuKey(key.to_owned()));' (line 763)
+753:             .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
+754:                 if !this.props.facts.command_menu_open {
+755:                     return;
+756:                 }
+757:                 let key = event.keystroke.key.as_str();
+758:                 if matches!(
+759:                     key,
+760:                     "up" | "down" | "home" | "end" | "enter" | "tab" | "escape"
+761:                 ) {
+762:                     cx.stop_propagation();
+763:                     cx.emit(InputBarEvent::CommandMenuKey(key.to_owned()));
+764:                 }
+765:             }));
+766: 
+767:         if let Some((kind, text, seq)) = &facts.notice
+768:             && *kind == NoticeKind::Info
+769:         {
+770:             root = root.child(
+771:                 div()
+772:                     .id(SharedString::from(format!("input-notice-{seq}")))
+773:                     .w_full()
+
+## rust/crates/client/ui-core/src/composer/draft_state.rs around 'pub fn resolve(self) -> EnterAction' (line 333)
+325: pub enum EnterAction {
+326:     Pass,
+327:     Newline,
+328:     Consume,
+329:     Submit { modified: bool },
+330: }
+331: 
+332: impl EnterGesture {
+333:     pub fn resolve(self) -> EnterAction {
+334:         if self.alt
+335:             || (self.control && self.command)
+336:             || (self.shift && (self.control || self.command))
+337:         {
+338:             EnterAction::Pass
+339:         } else if self.shift {
+340:             EnterAction::Newline
+341:         } else if self.composing {
+
+## rust/crates/ui-prelude/src/composer_view.rs around 'pub enum ComposerInputEvent' (line 16)
+8:     MouseDownEvent, MouseMoveEvent, Pixels, Point, Render, SharedString, Style, TextAlign, TextRun,
+9:     UTF16Selection, UnderlineStyle, Window, WrappedLine, div, fill, point, px, relative, size,
+10: };
+11: 
+12: use super::{Draft, EnterAction, EnterGesture, Motion};
+13: use crate::theme::Theme;
+14: 
+15: #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+16: pub enum ComposerInputEvent {
+17:     DraftChanged,
+18:     Submit { modified: bool },
+19: }
+20: 
+21: type DraftGate = Box<dyn FnMut(&Draft) -> bool>;
+22: 
+23: /// Focusable plain-text input. The owner decides if submission is available,
+24: /// handles submit events, and decides when to clear or replace the draft.
+
+## rust/crates/ui-prelude/src/composer_view.rs around 'window.prevent_default();' (line 215)
+207:                     false
+208:                 }
+209:                 _ => return,
+210:             };
+211:             if !vertical {
+212:                 self.edited(changed, cx);
+213:             }
+214:         }
+215:         window.prevent_default();
+216:         cx.stop_propagation();
+217:     }
+218: 
+219:     fn mouse_down(&mut self, event: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+220:         self.focus.focus(window);
+221:         self.mouse_selecting = true;
+222:         if let Some(layout) = &self.layout {
+223:             self.draft
+
+## rust/crates/api/session-controller/src/units/u003/session.rs around 'pub async fn command(&self, line: impl Into<String>) -> RemoteResult<bool>' (line 652)
+644:             .await?;
+645:         self.projections
+646:             .apply("title", Value::String(value.title.clone()), value.seq);
+647:         Ok(value)
+648:     }
+649: 
+650:     /// Execute one slash-command line against this session's agent without
+651:     /// attachments, exactly as the oracle's Session convenience method.
+652:     pub async fn command(&self, line: impl Into<String>) -> RemoteResult<bool> {
+653:         self.command_with_attachments(line, Vec::new()).await
+654:     }
+655: 
+656:     /// Execute one slash-command line with browser-submitted attachments in
+657:     /// submission order. The attachments cross the generated `commands.execute`
+658:     /// Remote boundary as its third positional `submittedAttachments` argument;
+659:     /// admission, receipt resolution, and validation remain backend behavior.
+660:     pub async fn command_with_attachments(
+
+## rust/apps/dsh-gpui/src/remote.rs around '.filter(|value| !value.is_null())' (line 381)
+373:             .await
+374:             .map_err(transport_error)?;
+375:         let envelope: Value = response.json().await.map_err(transport_error)?;
+376:         let result = envelope.get("result").cloned().unwrap_or(Value::Null);
+377:         match result.get("ok").and_then(Value::as_bool) {
+378:             Some(true) => Ok(result
+379:                 .get("value")
+380:                 .cloned()
+381:                 .filter(|value| !value.is_null())),
+382:             Some(false) => {
+383:                 let server_failure: RemoteFailure =
+384:                     serde_json::from_value(result.get("error").cloned().unwrap_or(Value::Null))
+385:                         .map_err(|error| failure("gateway/internal", error.to_string()))?;
+386:                 Err(server_failure)
+387:             }
+388:             _ => Err(failure(
+389:                 "gateway/internal",
+
+## rust/crates/api/session-controller/src/units/u003/remote.rs around 'RemoteResult<Option<Value>>' (line 181)
+173:     /// `Ok(Some(_))` is a matched command admission; `Ok(None)` is no match.
+174:     /// `submitted_attachments` is the generated Remote method's third positional
+175:     /// argument, already carrying the oracle's wire JSON element shape.
+176:     async fn execute(
+177:         &self,
+178:         session_id: SessionId,
+179:         line: String,
+180:         submitted_attachments: Vec<Value>,
+181:     ) -> RemoteResult<Option<Value>>;
+182: 
+183:     /// Forward one typed oracle `submittedAttachments` array without dropping
+184:     /// or interpreting it. Implementors ordinarily override only [`execute`];
+185:     /// serialization of this closed string-only shape cannot fail in practice,
+186:     /// but a serializer failure is reported loudly rather than silently
+187:     /// converting the invocation into an attachmentless command.
+188:     async fn execute_with_attachments(
+189:         &self,
+
+## rust/apps/web/src/backend.rs around 'fn execute_slash_command' (line 2952)
+2942:         )))
+2943:     }
+2944: 
+2945:     fn command_preset_scope(&self, agent: &dsh_core_agent::Agent) -> Option<ScopeKey> {
+2946:         self.agent_presets
+2947:             .as_ref()?
+2948:             .generation_key_for_scope(agent.scope_key().id())
+2949:             .map(ScopeKey::preset)
+2950:     }
+2951: 
+2952:     async fn execute_slash_command(
+2953:         &self,
+2954:         agent_id: &str,
+2955:         line: &str,
+2956:         attachments: &[CommandSubmitAttachment],
+2957:         invocation: &GatewayInvocation,
+2958:     ) -> Result<Value, RemoteFailure> {
+2959:         self.agent_host.resolve_agent(agent_id).await.map_err(|error| {
+2960:             failure_with_details(&error.code, error.message, error.details)
+2961:         })?;
+2962:         let agent = self
+
+## rust/apps/web/src/backend.rs around '"execute",' (line 5831)
+5821:                     .live_registry()
+5822:                     .get(&CoreSessionId::from(agent_id.as_str()))
+5823:                     .and_then(|agent| backend.command_preset_scope(&agent));
+5824:                 encode(backend.command_runtime().list_with_preset(Some(&scope), preset.as_ref()))
+5825:             })
+5826:         })
+5827:     });
+5828:     register_unary_cancellable(
+5829:         &mut dispatcher,
+5830:         "commands",
+5831:         "execute",
+5832:         vec!["agentId", "line", "submittedAttachments"],
+5833:         {
+5834:             let backend = backend.clone();
+5835:             Arc::new(move |args, invocation| {
+5836:                 let backend = backend.clone();
+5837:                 Box::pin(async move {
+5838:                     if invocation.peer.principal.kind
+5839:                         != dsh_api_gateway::units::u001::types::PrincipalKind::Owner
+5840:                     {
+5841:                         return Err(failure("remote-access/denied", "Command execution requires owner access"));
+
+## rust/apps/dsh/src/desktop_remote.rs around 'command_runtime: profile.as_ref().map(|profile| profile.commands.clone())' (line 851)
+843:         .transpose()?;
+844:     let backend = dsh_app_web::backend::BrowserBackend::open_with_options(
+845:         state_root,
+846:         dsh_app_web::backend::BrowserBackendOptions {
+847:             compose_plugin_manager: false,
+848:             profile_tooling,
+849:             profile_llm: llm_runtime,
+850:             profile_default_model: default_model,
+851:             command_runtime: profile.as_ref().map(|profile| profile.commands.clone()),
+852:             profile_settings: profile
+853:                 .as_ref()
+854:                 .and_then(|profile| profile.provider_settings.clone())
+855:                 .map(|forms| {
+856:                     (
+857:                         crate::settings_profile::PROVIDER_NAMESPACES,
+858:                         Arc::new(forms)
+859:                             as Arc<
+
+## rust/migration/validation/gpui-desktop-backend-contract.md around '`commands/execute` `{agentId,line,submittedAttachments}` is consumed by the shell but is **not composed**' (line 35)
+32: ### Commands and interaction
+33: 
+34: - `commands/list` `{agentId}` is composed and has runtime evidence in `desktop_remote_commands_list_serves_the_session_command_catalog`.
+35: - `commands/execute` `{agentId,line,submittedAttachments}` is consumed by the shell but is **not composed**; residual gap GPUI-BC-004. The command runtime exists, but no production `CommandAgent` adapter is composed, so registering it would have been a stub.
+36: - `permissionPresets/catalog` `{}` is composed when a permission-preset profile contribution exists.
+37: - `permissionPresets/set` `{request:{sessionId,preset}}` is consumed but **not composed**; residual gap GPUI-BC-005. Oracle behavior resolves the live `ctx.sessions` object and appends durable knob events; Rust currently has only `CatalogLiveSessions` that resolves no live session, so exposing it without the live-session adapter would violate the oracle.
+38: - `productAnalytics/report` `{event}` is composed.
+

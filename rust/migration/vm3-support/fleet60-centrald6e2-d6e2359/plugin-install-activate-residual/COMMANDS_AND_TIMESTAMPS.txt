@@ -1,0 +1,30 @@
+# Commands and timestamps — fleet60 plugin-install-activate-residual
+All timestamps UTC. No product source was edited, committed, pushed, or branch-switched. Artifact scripts/logs were written only inside this lane directory. Static source evidence used exact git objects, not the mutable parent checkout.
+
+## Setup and binary freshness
+- 2026-11-29T15:21:19Z: artifact directory initialized: `/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/plugin-install-activate-residual` (`start.timestamp`).
+- 2026-11-29T15:25:29Z shell freshness check: `shasum -a 256 /Users/devin/dsh-fleet60-runtime/dsh /Users/devin/dsh-fleet60-runtime/dsh-gpui` plus `stat -f '%Sm %z %N' -t '%Y-%m-%dT%H:%M:%S%z' ...`.
+  - dsh sha256 `39d7ac0d09629d5f2720aa41f64630f1223db53579f93c904d6fe260a940b35a`, size 62089168, mtime 2026-11-29T15:20:18Z.
+  - dsh-gpui sha256 `15935f9946dc94184203e6efcdab01abc7d6260f40663d89277515c441e4f892`, size 60899936, mtime 2026-11-29T15:20:18Z.
+- 2026-11-29T15:25:46.032767Z: inside `python3 static_validate60.py`, recomputed sha256/size/mtime for both binaries and matched `/Users/devin/dsh-fleet60-runtime/build-manifest.json`: candidate `d6e23593aa48c69ef4e823a842eaddb61d2ad200`, built_at `2026-11-29T15:20:18.665153+00:00`, build_exit 0 (`binary-verification.json`).
+- Runtime source freshness command: `git -C /Users/devin/dsh-central-baea rev-parse HEAD` => `d6e23593aa48c69ef4e823a842eaddb61d2ad200`; `git -C /Users/devin/dsh-central-baea status --porcelain=v1` => empty. Oracle command: `git -C /Users/devin/repos/deepseek-harness rev-parse HEAD` => `4b399c39a6d1479cd84ca591b4d7c88e24d38a96`.
+
+## Exact static validation
+- 2026-11-29T15:25:46Z: `python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/plugin-install-activate-residual/static_validate60.py` (stdout/stderr preserved in `static-driver.stdout.log` and `static-driver.stderr.log`). Internally used exact-object reads equivalent to `git -C /Users/devin/repos/deepseek-harness-gpui show d6e23593aa48c69ef4e823a842eaddb61d2ad200:<path>` and oracle reads equivalent to `git -C /Users/devin/repos/deepseek-harness show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:<path>`. Exact grep command lines are in `static-evidence.json` under `greps.*.command`.
+- 2026-11-29T15:26:04.327035Z artifact write: `git -C /Users/devin/repos/deepseek-harness-gpui diff --name-status 725e33f29b3c3e336fa9aade145c7de68d95701b d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- rust/apps/dsh-gpui/src/plugin_manager.rs rust/apps/dsh-gpui/Cargo.toml rust/crates/boot/plugin-manager rust/crates/boot/app-boot/src/units/u093a rust/apps/dsh/src/runtime_boot.rs rust/crates/client/ui-plugin-manager rust/crates/util/official-bundles` => `defect-surface-diff-name-status.txt`.
+- Same command group wrote `git diff --name-status ... -- rust` => `fleet58-to-candidate-rust-diff-name-status.txt` and `git diff ... -- rust/crates/boot/app-boot/src/units/u093a/agent_plane_bridge.rs rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs rust/apps/dsh/src/runtime_boot.rs` => `relevant-candidate-diff.txt`.
+- 2026-11-29T15:27:22.497686Z: `python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/plugin-install-activate-residual/build_matrix60.py` => `defects.json`, `pass-fail-matrix.json`, `static-matrix-summary.json`.
+- 2026-11-29T15:29:01.126544Z: `python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/plugin-install-activate-residual/generate_oracle_evidence60.py` => exact oracle excerpts, candidate catalog/operations/cargo excerpts, `oracle-mechanical-facts.json`, `mechanical-oracle-comparison.json`, and `hmr-registration-grep.txt`.
+- 2026-11-29T15:29:11.427052Z artifact write: `git -C /Users/devin/repos/deepseek-harness-gpui diff 725e33f29b3c3e336fa9aade145c7de68d95701b d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- rust/crates/boot/app-boot/src/units/u093a/agent_plane_bridge.rs rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs` => `appboot-drift-diff.txt`; lane grep of that file for `hmr|Hmr|plugin` returned no hits.
+
+## Serialized runtime validation
+- 2026-11-29T15:25:37Z: waiter started: `python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/plugin-install-activate-residual/acquire_and_run.py` (atomic mkdir `/tmp/dsh60-runtime-lock`; never removes a foreign lock). It waited through other lane owners recorded in `runtime-lock-wait.log`.
+- 2026-11-29T15:28:29.601272Z: lock acquired by lane pid 29002; owner/pid/token files written inside the lock directory.
+- 2026-11-29T15:28:29Z: `run_runtime_validation.py` executed `runtime_validate60.py`. Binary exactness inside probe: sha256 `39d7ac0d09629d5f2720aa41f64630f1223db53579f93c904d6fe260a940b35a`, size 62089168, source HEAD `d6e23593aa48c69ef4e823a842eaddb61d2ad200`, clean=true (`runtime-binary-verification.json`).
+- host A launch: 2026-11-29T15:28:30.025690Z; argv recorded in `runtime-evidence.jsonl` as `/Users/devin/dsh-fleet60-runtime/dsh desktop-host /Users/devin/dsh-central-baea <private-temp-project>`; ready 2026-11-29T15:28:47.745709Z; clean process exit 0 at 2026-11-29T15:28:48.152484Z.
+- host B launch: 2026-11-29T15:28:48.152700Z; ready 2026-11-29T15:28:49.841163Z; clean process exit 0 at 2026-11-29T15:28:49.972304Z.
+- probe finished: 2026-11-29T15:28:49.972361Z; validation_exit=2 means the probe completed and oracle-expectation verdicts failed, not a harness error. Lock released at 2026-11-29T15:28:53.336188Z after process-tree shutdown.
+- screenshot time: none/empty; validation was a desktop-host JSON-RPC persistence probe, not GUI screenshot automation.
+
+## Finalization
+- 2026-11-29T15:30:27.689752Z: `python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/plugin-install-activate-residual/finalize60.py` => `result.json`, `structured-output.json`, `evidence.md`.

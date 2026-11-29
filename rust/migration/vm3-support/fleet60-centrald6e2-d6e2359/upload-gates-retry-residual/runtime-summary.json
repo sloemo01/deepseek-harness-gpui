@@ -1,0 +1,35 @@
+{
+  "binary_built_at": "2026-11-29T15:20:18.665153+00:00",
+  "candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "launch_time": null,
+  "lock_probes": [
+    {
+      "acquired": false,
+      "owner_file": "lane=bash-foreground-env-cwd\npid=23261\nacquired_at=2026-11-29T15:24:08.118430Z\n",
+      "probe_at": "2026-11-29T15:24:12Z"
+    },
+    {
+      "acquired": false,
+      "owner_file": "lane=runtime-smoke-version-preview\npid=27539\nacquired_at=2026-11-29T15:25:39Z\n",
+      "probe_at": "2026-11-29T15:26:02Z"
+    },
+    {
+      "acquired": false,
+      "owner_file": "lane=right-sidebar-panels-residual\npid=26304\nacquired_at=2026-11-29T15:26:26Z\n",
+      "probe_at": "2026-11-29T15:28:12Z"
+    },
+    {
+      "acquired": false,
+      "owner_file": "lane=bash-jobs-lifecycle-residual fleet60\npid=40497\nacquired_at=2026-11-29T15:30:40.814294Z\n",
+      "probe_at": "2026-11-29T15:31:39Z"
+    },
+    {
+      "acquired": false,
+      "owner_file": "lane=memory-base-light\npid=58754\nacquired=2026-11-29T15:34:06Z\n",
+      "probe_at": "2026-11-29T15:35:34Z"
+    }
+  ],
+  "note": "No dsh/dsh-gpui/app process launched by this lane because /tmp/dsh60-runtime-lock was externally owned at each probe; runtime lock was never stolen or removed. Static exact-candidate evidence remains decisive.",
+  "runtime_outcome": "blocked-lock-contention",
+  "screenshot_time": null
+}

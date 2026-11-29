@@ -1,0 +1,71 @@
+[
+  {
+    "id": "DEF-RWE-03P",
+    "status": "residual",
+    "severity": "correctness",
+    "summary": "Exact candidate activation capture omits both presenter callbacks entirely; JsToolCapture and Js mirror ToolDefinition hard-code present_call/present_result to None.",
+    "evidence": [
+      "candidate-rwe-excerpts.txt",
+      "oracle-rwe-excerpts.txt",
+      "source-excerpt/candidate-node-worker-tool-capture.txt",
+      "source-excerpt/candidate-js-mirror-meta.txt"
+    ],
+    "reproduction": "Compare `git show d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/cordis/src/js_bridge/node_worker.rs` capture block with oracle schema.ts defineTool capture.",
+    "oracle_reference": "defineTool captures presentCall and presentResult; read/write/edit return Read/diff cards."
+  },
+  {
+    "id": "DEF-RWE-NEW-02",
+    "status": "residual",
+    "severity": "performance/correctness",
+    "summary": "Exact candidate activation capture and JsToolCapture omit isConcurrencySafe; mirrored read/write/edit ToolDefinitions all have is_concurrency_safe None, losing read parallelism.",
+    "evidence": [
+      "candidate-rwe-excerpts.txt",
+      "oracle-rwe-excerpts.txt",
+      "source-excerpt/candidate-js-mirror-meta.txt"
+    ],
+    "reproduction": "Inspect activation.toolCaptures in node_worker.rs and ToolDefinition construction in js_mirror.rs; compare oracle read.ts and schema.ts.",
+    "oracle_reference": "read isConcurrencySafe returns true and defineTool preserves the callback."
+  },
+  {
+    "id": "DEF-RWE-NEW-03",
+    "status": "residual",
+    "severity": "correctness",
+    "summary": "Exact candidate host uses strict serde_json::from_str and silently drops undecodable frames, while JavaScript JSON.stringify can emit lone surrogates after substring surgery. Static defect remains. Dynamic astral observation: {\"pair_count\": 0, \"isError\": null, \"contains_replacement_char\": false, \"text_length\": 0, \"text_tail\": \"\"}",
+    "evidence": [
+      "node-json-surrogate-proof.json",
+      "serde-json-surrogate-excerpt.txt",
+      "candidate-rwe-excerpts.txt",
+      "runtime-postprocess.json"
+    ],
+    "reproduction": "Create a high surrogate at UTF-16 unit 2000, read offset 2000 limit 20, and inspect whether the bridge stalls/drops the frame or emits replacement characters.",
+    "oracle_reference": "A tool result containing valid astral text must round-trip intact; no substring operation may split a UTF-16 surrogate pair before JSON transport."
+  },
+  {
+    "id": "DEF-RWE-NEW-05",
+    "status": "residual",
+    "severity": "correctness",
+    "summary": "Exact candidate JS error wire contains only kind/message/stack/specifier and Rust wraps invocation errors as RuntimeTransport. Dynamic invalid escalation observations: []",
+    "evidence": [
+      "candidate-rwe-excerpts.txt",
+      "oracle-rwe-excerpts.txt",
+      "runtime-rwe-durable-events.json",
+      "runtime-postprocess.json"
+    ],
+    "reproduction": "Call write/edit with justification but no sandbox_permissions; compare tool/result text and absence/presence of structured HarnessError code/name with oracle pipeline.ts.",
+    "oracle_reference": "Expected HarnessError failures preserve name/code in tool error info; sandbox denial and invalid escalation are model-visible structured tool errors, not transport failures."
+  },
+  {
+    "id": "DEF-RWE-04",
+    "status": "residual",
+    "severity": "correctness",
+    "summary": "Runtime first durable system/message is empty (sections=[], length=0) in the exact candidate runtime.",
+    "evidence": [
+      "runtime-rwe-durable-events.json",
+      "runtime-deepseek-failure-durable-events.json",
+      "runtime-postprocess.json",
+      "source-excerpt/candidate-composer-system-prompt.txt"
+    ],
+    "reproduction": "Inspect the first system/message durable event. The exact runtime has zero content sections even before model admission.",
+    "oracle_reference": "The worker prompt includes read/write/edit guidance such as the read-before-overwrite and read-before-edit instructions."
+  }
+]

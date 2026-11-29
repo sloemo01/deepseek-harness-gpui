@@ -1,0 +1,6 @@
+{
+  "disposition": "not-run",
+  "screenshot_time": null,
+  "reason": "not-run: integrated GPUI sidebar presentation failures are exact static integration absences (missingTerminal recovery, replacement action, keyboard encoding, selection/copy); lifecycle/input/output runtime validation uses verified dsh Host wire protocol. No screenshot time is claimed.",
+  "recorded_at": "2026-11-29T15:37:08.703162Z"
+}

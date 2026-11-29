@@ -1,0 +1,128 @@
+# relevant blob continuity (fleet44/fleet45/priorfleet58/candidate)
+rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs
+  fleet44=ed855b27ccea6f554e092411e8f6b2451654bcd4
+  fleet45=8954b724e4107eb0606ca182ac90b53d05fdd3c1
+  priorfleet58=92171bf61b917ebd007d7259f3cea9c9af332c10
+  candidate=9d02479c79e60ebc2e1cb8db5bd6a624f1470271
+  priorfleet58_candidate_same=False
+rust/crates/shell/bash-sandbox/src/units/u112b/mod.rs
+  fleet44=3013c19091f31813a1620cd5adbafcd7ce2a05bf
+  fleet45=3013c19091f31813a1620cd5adbafcd7ce2a05bf
+  priorfleet58=3013c19091f31813a1620cd5adbafcd7ce2a05bf
+  candidate=3013c19091f31813a1620cd5adbafcd7ce2a05bf
+  priorfleet58_candidate_same=True
+rust/crates/subprocess/subprocess/src/execution.rs
+  fleet44=0de1b81fc0d149f95475b6ee697b7fdb60690d6e
+  fleet45=0de1b81fc0d149f95475b6ee697b7fdb60690d6e
+  priorfleet58=0de1b81fc0d149f95475b6ee697b7fdb60690d6e
+  candidate=0de1b81fc0d149f95475b6ee697b7fdb60690d6e
+  priorfleet58_candidate_same=True
+rust/crates/shell/bash-local/src/units/u110b/process.rs
+  fleet44=efed69f0401413d35a07bc3a8023b1f0d74317ee
+  fleet45=efed69f0401413d35a07bc3a8023b1f0d74317ee
+  priorfleet58=efed69f0401413d35a07bc3a8023b1f0d74317ee
+  candidate=efed69f0401413d35a07bc3a8023b1f0d74317ee
+  priorfleet58_candidate_same=True
+rust/crates/shell/shell-env/src/units/u114a/mod.rs
+  fleet44=ff064260f661047cf9bdf09afa6aa74b3c1cfef4
+  fleet45=ff064260f661047cf9bdf09afa6aa74b3c1cfef4
+  priorfleet58=ff064260f661047cf9bdf09afa6aa74b3c1cfef4
+  candidate=ff064260f661047cf9bdf09afa6aa74b3c1cfef4
+  priorfleet58_candidate_same=True
+rust/crates/core/agent/src/live.rs
+  fleet44=1804e91a852aff9c2775c8a3cd5eda9f066f35aa
+  fleet45=1804e91a852aff9c2775c8a3cd5eda9f066f35aa
+  priorfleet58=3d338ee325b6b4df7a5f37add094eddc6d02a002
+  candidate=3d338ee325b6b4df7a5f37add094eddc6d02a002
+  priorfleet58_candidate_same=True
+rust/crates/boot/app-boot/src/units/u093a/inventory.rs
+  fleet44=84ce09db5fc945a2b1f76dc2b488202d5a201e1b
+  fleet45=84ce09db5fc945a2b1f76dc2b488202d5a201e1b
+  priorfleet58=3609c66c0e2363490e758e8fa64d07b22d054415
+  candidate=3609c66c0e2363490e758e8fa64d07b22d054415
+  priorfleet58_candidate_same=True
+rust/crates/boot/app-boot/src/units/u093b/profile_context.rs
+  fleet44=13a26c9efb7f2149cb9f99d12f7e7be5cd1b0996
+  fleet45=13a26c9efb7f2149cb9f99d12f7e7be5cd1b0996
+  priorfleet58=13a26c9efb7f2149cb9f99d12f7e7be5cd1b0996
+  candidate=13a26c9efb7f2149cb9f99d12f7e7be5cd1b0996
+  priorfleet58_candidate_same=True
+rust/apps/dsh/src/runtime_boot.rs
+  fleet44=f5565170b968880cb514b41ec9de05bff953453f
+  fleet45=f5565170b968880cb514b41ec9de05bff953453f
+  priorfleet58=7dc09724c88995417df21fb9125ae19539fc0019
+  candidate=fdbb176ba088fc80ea52fb5042048e5dc993454c
+  priorfleet58_candidate_same=False
+rust/crates/boot/app-boot/src/units/u093a/mod.rs
+  fleet44=6a057b3e3d32430abd0d073bb4793e2c6de24322
+  fleet45=8511a887ae3a543e73fe9f20914453758a83ec64
+  priorfleet58=4158cb44ee3b03b36828fffd5f45b16e245622c5
+  candidate=4158cb44ee3b03b36828fffd5f45b16e245622c5
+  priorfleet58_candidate_same=True
+rust/crates/boot/app-boot/src/units/u093a/agent_plane_bridge.rs
+  fleet44=absent
+  fleet45=absent
+  priorfleet58=105e96a7ba4b6e87af8b44d0c74f709c91329f28
+  candidate=29ed6b39ebc7c58522d4b9ec6a3ec77cbdcc7ac7
+  priorfleet58_candidate_same=False
+rust/crates/bundle/base/oracle/cordis.patch.yml
+  fleet44=c1aa70ec84899dcf06ca799295351363a2e2deb3
+  fleet45=c1aa70ec84899dcf06ca799295351363a2e2deb3
+  priorfleet58=c1aa70ec84899dcf06ca799295351363a2e2deb3
+  candidate=c1aa70ec84899dcf06ca799295351363a2e2deb3
+  priorfleet58_candidate_same=True
+rust/crates/api/terminal-controller/src/units/u004b/shells.rs
+  fleet44=047d1d5b64c019aac885790a93f0051e9d68da61
+  fleet45=047d1d5b64c019aac885790a93f0051e9d68da61
+  priorfleet58=9832acbc5e88036073e297b3946823d70f2cc23b
+  candidate=a49e9cec98ebf7bf82fa5342deefce6f6fead1ee
+  priorfleet58_candidate_same=False
+
+# priorfleet58..candidate sandbox_factories.rs diff (complete output, context 20)
+diff --git a/rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs b/rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs
+index 92171bf61..9d02479c7 100644
+--- a/rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs
++++ b/rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs
+@@ -154,41 +154,41 @@ fn bash_execution_policy(policy: &ComposedSandboxPolicy) -> BashExecutionPolicy
+     }
+ }
+ 
+ fn pwsh_execution_policy(policy: &ComposedSandboxPolicy) -> PwshExecutionPolicy {
+     PwshExecutionPolicy {
+         mode: policy.mode,
+         workspace_root: policy.workspace_root.clone(),
+         additional_writable_roots: policy.additional_writable_roots.clone(),
+         session_id: policy.session_id.clone(),
+     }
+ }
+ 
+ fn legacy_policy(policy: &ComposedSandboxPolicy) -> Policy {
+     Policy {
+         mode: policy.mode,
+         workspace_root: policy.workspace_root.clone(),
+         additional_writable_roots: policy.additional_writable_roots.clone(),
+     }
+ }
+ 
+-fn render_policy_context(policy: &ComposedSandboxPolicy) -> String {
++pub(super) fn render_policy_context(policy: &ComposedSandboxPolicy) -> String {
+     match policy.mode {
+         SandboxMode::ReadOnly => "Current DSH file policy: read-only. Any available operation enforced by the DSH file sandbox cannot modify files in the standing mode. Do not refuse a required modification from this policy alone: try an available tool normally and follow any denial and escalation guidance it returns.".into(),
+         SandboxMode::WorkspaceWrite => {
+             let extra = if policy.additional_writable_roots.is_empty() {
+                 String::new()
+             } else {
+                 let rendered = policy
+                     .additional_writable_roots
+                     .iter()
+                     .map(|root| root.to_string_lossy())
+                     .collect::<Vec<_>>();
+                 format!(
+                     " Additional writable directories: {}. On Windows, these additional grants apply to file tools only, not sandboxed processes.",
+                     serde_json::to_string(&rendered).unwrap_or_else(|_| "[]".into())
+                 )
+             };
+             format!(
+                 "Current DSH file policy: workspace-write. Any available operation enforced by the DSH file sandbox may modify files under the session workspace: {}.{extra} Some platform temporary areas may also be writable.",
+                 serde_json::to_string(&policy.workspace_root.to_string_lossy()).unwrap_or_else(|_| "\"\"".into())
+             )

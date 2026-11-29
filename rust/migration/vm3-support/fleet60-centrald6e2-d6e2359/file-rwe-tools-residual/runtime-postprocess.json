@@ -1,0 +1,262 @@
+{
+  "generated_at": "2026-11-29T15:36:46.354829Z",
+  "candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "runtime_status": "pass-runtime-contact",
+  "facts": {
+    "rwe_call_counts": {
+      "read": 0,
+      "write": 0,
+      "edit": 0
+    },
+    "rwe_result_count": 0,
+    "successful_rwe_pairs": 0,
+    "failed_rwe_pairs": 0,
+    "filesystem_effect_matches": false,
+    "probe_file_content": null,
+    "first_system": {
+      "content_count": 0,
+      "sections": [],
+      "text_length": 0,
+      "has_read_guidance": false,
+      "has_write_guidance": false,
+      "has_edit_guidance": false,
+      "text_prefix": ""
+    },
+    "wire_schema_properties": {
+      "read": [
+        "file_path",
+        "limit",
+        "offset"
+      ],
+      "write": [
+        "content",
+        "file_path",
+        "justification",
+        "sandbox_permissions"
+      ],
+      "edit": [
+        "file_path",
+        "justification",
+        "new_string",
+        "old_string",
+        "replace_all",
+        "sandbox_permissions"
+      ],
+      "bash": [
+        "command",
+        "description",
+        "justification",
+        "run_in_background",
+        "sandbox_permissions",
+        "timeoutMs",
+        "workdir"
+      ]
+    },
+    "valid_success_meta_count": 0,
+    "missing_or_invalid_success_meta": [],
+    "all_success_meta_valid": false,
+    "astral_read_result": {
+      "pair_count": 0,
+      "isError": null,
+      "contains_replacement_char": false,
+      "text_length": 0,
+      "text_tail": ""
+    },
+    "capped_read_result": {
+      "pair_count": 0,
+      "isError": null,
+      "has_output_capped_footer": false,
+      "has_showing_lines": false,
+      "text_tail": ""
+    },
+    "big_read_result": {
+      "pair_count": 0,
+      "isError": null,
+      "has_fs_too_large": false,
+      "text_prefix": ""
+    },
+    "invalid_escalation_errors": [],
+    "outside_write_result": {
+      "pair_count": 0,
+      "target": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/file-rwe-tools-residual/outside-workspace-probe.txt",
+      "isError": null,
+      "text_prefix": "",
+      "has_sandbox_denial": false,
+      "outside_file_exists": false,
+      "outside_file_content": null
+    },
+    "terminal_main_observed": true,
+    "terminal_outside_observed": true,
+    "ordered_tool_names": [
+      "apply_patch",
+      "ask_user_question",
+      "bash",
+      "cordis_inspect",
+      "create_goal",
+      "edit",
+      "exit_plan_mode",
+      "get_goal",
+      "glob",
+      "grep",
+      "job_kill",
+      "job_list",
+      "job_output",
+      "list_agents",
+      "list_subagent_models",
+      "office_convert",
+      "office_recalculate",
+      "office_render",
+      "plugin_manager",
+      "present",
+      "read",
+      "read_image",
+      "schedule_create",
+      "schedule_edit",
+      "schedule_list",
+      "schedule_view",
+      "send_message",
+      "skill",
+      "subagent",
+      "subagent_fork",
+      "team_task_create",
+      "team_task_get",
+      "team_task_list",
+      "team_task_update",
+      "todo_write",
+      "update_goal",
+      "wait_agent",
+      "web_fetch",
+      "web_search",
+      "workflow",
+      "write"
+    ]
+  },
+  "pairs": [],
+  "rwe_call_counts": {
+    "read": 0,
+    "write": 0,
+    "edit": 0
+  },
+  "rwe_result_count": 0,
+  "successful_rwe_pairs": 0,
+  "failed_rwe_pairs": 0,
+  "filesystem_effect_matches": false,
+  "probe_file_content": null,
+  "first_system": {
+    "content_count": 0,
+    "sections": [],
+    "text_length": 0,
+    "has_read_guidance": false,
+    "has_write_guidance": false,
+    "has_edit_guidance": false,
+    "text_prefix": ""
+  },
+  "wire_schema_properties": {
+    "read": [
+      "file_path",
+      "limit",
+      "offset"
+    ],
+    "write": [
+      "content",
+      "file_path",
+      "justification",
+      "sandbox_permissions"
+    ],
+    "edit": [
+      "file_path",
+      "justification",
+      "new_string",
+      "old_string",
+      "replace_all",
+      "sandbox_permissions"
+    ],
+    "bash": [
+      "command",
+      "description",
+      "justification",
+      "run_in_background",
+      "sandbox_permissions",
+      "timeoutMs",
+      "workdir"
+    ]
+  },
+  "valid_success_meta_count": 0,
+  "missing_or_invalid_success_meta": [],
+  "all_success_meta_valid": false,
+  "astral_read_result": {
+    "pair_count": 0,
+    "isError": null,
+    "contains_replacement_char": false,
+    "text_length": 0,
+    "text_tail": ""
+  },
+  "capped_read_result": {
+    "pair_count": 0,
+    "isError": null,
+    "has_output_capped_footer": false,
+    "has_showing_lines": false,
+    "text_tail": ""
+  },
+  "big_read_result": {
+    "pair_count": 0,
+    "isError": null,
+    "has_fs_too_large": false,
+    "text_prefix": ""
+  },
+  "invalid_escalation_errors": [],
+  "outside_write_result": {
+    "pair_count": 0,
+    "target": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/file-rwe-tools-residual/outside-workspace-probe.txt",
+    "isError": null,
+    "text_prefix": "",
+    "has_sandbox_denial": false,
+    "outside_file_exists": false,
+    "outside_file_content": null
+  },
+  "terminal_main_observed": true,
+  "terminal_outside_observed": true,
+  "ordered_tool_names": [
+    "apply_patch",
+    "ask_user_question",
+    "bash",
+    "cordis_inspect",
+    "create_goal",
+    "edit",
+    "exit_plan_mode",
+    "get_goal",
+    "glob",
+    "grep",
+    "job_kill",
+    "job_list",
+    "job_output",
+    "list_agents",
+    "list_subagent_models",
+    "office_convert",
+    "office_recalculate",
+    "office_render",
+    "plugin_manager",
+    "present",
+    "read",
+    "read_image",
+    "schedule_create",
+    "schedule_edit",
+    "schedule_list",
+    "schedule_view",
+    "send_message",
+    "skill",
+    "subagent",
+    "subagent_fork",
+    "team_task_create",
+    "team_task_get",
+    "team_task_list",
+    "team_task_update",
+    "todo_write",
+    "update_goal",
+    "wait_agent",
+    "web_fetch",
+    "web_search",
+    "workflow",
+    "write"
+  ]
+}

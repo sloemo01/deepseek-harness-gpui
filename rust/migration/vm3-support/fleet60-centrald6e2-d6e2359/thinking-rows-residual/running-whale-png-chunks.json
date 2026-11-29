@@ -1,0 +1,30 @@
+{
+  "path": "rust/crates/ui-prelude/assets/ui-chat/running-whale@2x.png",
+  "bytes": 21631,
+  "sha256": "0fd990d118113d19af7af4480f2b55d610b103451a08be6f7bf5a146823f8bd3",
+  "png_signature": "89504e470d0a1a0a",
+  "chunk_counts": {
+    "IDAT": 1,
+    "IEND": 1,
+    "IHDR": 1,
+    "acTL": 1,
+    "fcTL": 60,
+    "fdAT": 59,
+    "pHYs": 1
+  },
+  "first_chunks": [
+    "IHDR",
+    "pHYs",
+    "acTL",
+    "fcTL",
+    "IDAT",
+    "fcTL",
+    "fdAT",
+    "fcTL"
+  ],
+  "last_chunk": "IEND",
+  "animated_png": true,
+  "oracle_asset_sha256": "0fd990d118113d19af7af4480f2b55d610b103451a08be6f7bf5a146823f8bd3",
+  "oracle_asset_path": "/Users/devin/repos/deepseek-harness/packages/client/ui-chat/src/client/assets/running-whale@2x.png",
+  "asset_bytes_identical_to_oracle": true
+}

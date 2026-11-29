@@ -1,0 +1,723 @@
+command: git -C /Users/devin/repos/deepseek-harness-gpui diff --unified=5 725e33f29b3c3e336fa9aade145c7de68d95701b d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- rust/apps/dsh-gpui/src/main.rs rust/apps/dsh/src/desktop_remote.rs rust/apps/dsh/src/runtime_boot.rs rust/apps/web/src/backend.rs rust/apps/web/src/bin/dsh-web.rs rust/apps/web/src/webhost/unary_api.rs rust/crates/cordis/src/js_bridge/mod.rs rust/crates/cordis/src/js_bridge/node_worker.rs
+exit=0
+
+diff --git a/rust/apps/dsh-gpui/src/main.rs b/rust/apps/dsh-gpui/src/main.rs
+index fd8296071..28e4899c3 100644
+--- a/rust/apps/dsh-gpui/src/main.rs
++++ b/rust/apps/dsh-gpui/src/main.rs
+@@ -249,11 +249,11 @@ use dsh_client_ui_sidebar::units::u168a::{
+     self as sidebar_shell, SidebarAction, SidebarPanelMetadata, SidebarState,
+ };
+ use dsh_client_ui_sidebar::units::u168b::official_entry;
+ use dsh_client_ui_sidebar_browser::units::u169b::locales as browser_locales;
+ use dsh_client_ui_sidebar_browser::units::u169b::{
+-    BrowserController, BrowserState, BrowserTabView, SharedBrowserStore,
++    BrowserController, BrowserTabView, SharedBrowserStore,
+ };
+ use dsh_client_ui_sidebar_documentpreview::units::u164a::{
+     document::basename_of,
+     face::document_content,
+     model::ExcelLimits,
+@@ -2387,10 +2387,30 @@ fn workspace_location_for_session(
+         .iter()
+         .find(|workspace| workspace.path == cwd)
+         .map(|workspace| (workspace.workspace_id.clone(), workspace.path.clone()))
+ }
+ 
++#[cfg(target_os = "macos")]
++fn browser_workspace_key(
++    snapshot: &workspace_api::WorkspaceSnapshot,
++    session_id: &str,
++) -> Option<String> {
++    if snapshot.phase != workspace_api::WorkspaceListPhase::Ready {
++        return None;
++    }
++    Some(
++        snapshot
++            .items
++            .iter()
++            .find(|workspace| workspace.session_ids.iter().any(|id| id == session_id))
++            .map_or_else(
++                || format!("session:{session_id}"),
++                |workspace| format!("cwd:{}", workspace.path),
++            ),
++    )
++}
++
+ #[derive(Clone, Debug, PartialEq, Eq)]
+ enum FileWorkspaceTarget {
+     Manual,
+     Rooted { key: String, path: String },
+     Unresolved,
+@@ -4610,12 +4630,12 @@ struct HarnessShell {
+     terminal_shell_menu_open: bool,
+     terminal_selected_shell: Option<String>,
+     terminal_error: Option<String>,
+     terminal_scrolls: HashMap<(String, String), ScrollHandle>,
+     terminal_pump_started: bool,
+-    browser_store: SharedBrowserStore,
+-    browser_views: HashMap<String, Entity<BrowserTabView>>,
++    browser_stores: HashMap<String, SharedBrowserStore>,
++    browser_views: HashMap<(String, String), Entity<BrowserTabView>>,
+     #[cfg(target_os = "macos")]
+     browser_host: Option<reqwest::Url>,
+     right_tab_menu: Option<String>,
+     right_more_menu_open: bool,
+     right_unpinned_guide_entries: BTreeSet<String>,
+@@ -6245,11 +6265,11 @@ impl HarnessShell {
+             terminal_shell_menu_open: false,
+             terminal_selected_shell: None,
+             terminal_error: None,
+             terminal_scrolls: HashMap::new(),
+             terminal_pump_started: false,
+-            browser_store: Rc::new(RefCell::new(BrowserState::default())),
++            browser_stores: HashMap::new(),
+             browser_views: HashMap::new(),
+             #[cfg(target_os = "macos")]
+             browser_host: None,
+             right_tab_menu: None,
+             right_more_menu_open: false,
+@@ -13835,13 +13855,15 @@ impl HarnessShell {
+             && let (Some(service), Some(content_id)) = (self.terminals.clone(), content_id)
+         {
+             service.close(&session, key, &content_id, None);
+         }
+         if kind.as_deref() == Some("browser") {
+-            self.browser_store.borrow_mut().forget(key);
++            if let Some(store) = self.browser_stores.get(&session) {
++                store.borrow_mut().forget(key);
++            }
++            self.browser_views.remove(&(session.clone(), key.to_owned()));
+         }
+-        self.browser_views.remove(key);
+         if self.right_tab_menu.as_deref() == Some(key) {
+             self.right_tab_menu = None;
+         }
+         if self
+             .terminal_rename
+@@ -14003,46 +14025,66 @@ impl HarnessShell {
+             self.terminal_sidebar.layout.primary.active = Some(key.clone());
+         }
+         key
+     }
+ 
+-    fn ensure_browser_view(&mut self, key: &str, cx: &mut Context<Self>) -> Entity<BrowserTabView> {
+-        if let Some(view) = self.browser_views.get(key) {
++    #[cfg(target_os = "macos")]
++    fn active_browser_workspace(&self, cx: &App) -> Option<String> {
++        let snapshot = self.runtime.read(cx).workspaces.as_ref()?.snapshot();
++        browser_workspace_key(&snapshot, &self.terminal_sidebar.session_id)
++    }
++
++    #[cfg(target_os = "macos")]
++    fn ensure_browser_view(
++        &mut self,
++        key: &str,
++        workspace: &str,
++        cx: &mut Context<Self>,
++    ) -> Entity<BrowserTabView> {
++        let session = self.terminal_sidebar.session_id.clone();
++        let view_key = (session.clone(), key.to_owned());
++        if let Some(view) = self.browser_views.get(&view_key) {
+             return view.clone();
+         }
+-        let initial = self.browser_store.borrow().by_tab.get(key).cloned();
++        let store = self.browser_stores.entry(session.clone()).or_default().clone();
++        let initial = store.borrow().by_tab.get(key).cloned();
+         let controller = BrowserController::new(
+             key,
+             "https://app.deepseek.local",
+             initial,
+-            self.browser_store.clone(),
++            store,
+         );
+         let view = cx.new(|cx| BrowserTabView::new(controller, cx));
+-        #[cfg(target_os = "macos")]
+         if let Some(host) = self.browser_host.clone() {
+             let shell = cx.weak_entity();
+             let source_key = key.to_owned();
+             cx.observe(&view, |_, _, cx| cx.notify()).detach();
+             view.update(cx, |view, cx| {
+                 view.attach_webkit(
+                     host,
++                    workspace,
+                     move |url, cx| {
+                         let _ = shell.update(cx, |this, cx| {
+-                            if this.right_tab(&source_key).is_none() {
++                            if this.terminal_sidebar.session_id != session
++                                || this.right_tab(&source_key).is_none()
++                            {
+                                 return;
+                             }
++                            let Some(workspace) = this.active_browser_workspace(cx) else {
++                                return;
++                            };
+                             let key = this.open_browser_page();
+-                            this.ensure_browser_view(&key, cx)
++                            this.ensure_browser_view(&key, &workspace, cx)
+                                 .update(cx, |view, cx| view.load_webkit_url(&url, cx));
+                             cx.notify();
+                         });
+                     },
+                     cx,
+                 );
+             });
+         }
+-        self.browser_views.insert(key.to_owned(), view.clone());
++        self.browser_views.insert(view_key, view.clone());
+         view
+     }
+ 
+     #[cfg(target_os = "macos")]
+     fn sync_browser_host(&mut self) {
+@@ -14071,14 +14113,13 @@ impl HarnessShell {
+                 .map(|tab| occurrence_key(&tab))
+                 .collect::<BTreeSet<_>>()
+         } else {
+             BTreeSet::new()
+         };
+-        for (key, view) in &self.browser_views {
+-            view.update(cx, |view, cx| {
+-                view.set_webkit_visible(visible.contains(key), cx)
+-            });
++        for ((session, key), view) in &self.browser_views {
++            let show = session == &self.terminal_sidebar.session_id && visible.contains(key);
++            view.update(cx, |view, cx| view.set_webkit_visible(show, cx));
+         }
+     }
+ 
+     /// Begin the oracle's inline terminal-title editor. Dockkit owns the drag
+     /// gesture, so the double-click itself neither starts a drag nor selects the tab twice.
+@@ -15624,20 +15665,21 @@ impl HarnessShell {
+                 .get(&view_key)
+                 .and_then(|view| view.state.get_snapshot().info);
+             let terminal_title = if tab.guide {
+                 sidebar_copy(cx, "tab.guide.title", &[]).to_string()
+             } else if tab.id == "browser" {
+-                self.browser_store
+-                    .borrow()
+-                    .by_tab
+-                    .get(&key)
+-                    .and_then(|state| {
+-                        dsh_client_ui_sidebar_browser::units::u169b::current_browser_target(Some(state))
++                self.browser_stores
++                    .get(&self.terminal_sidebar.session_id)
++                    .and_then(|store| {
++                        dsh_client_ui_sidebar_browser::units::u169b::current_browser_target(
++                            store.borrow().by_tab.get(&key),
++                        )
++                        .map(|target| target.title.clone())
+                     })
+                     .map_or_else(
+                         || browser_locales::copy(cx.global::<Catalog>().locale(), "type.label", &[]),
+-                        |target| target.title.clone(),
++                        |title| title,
+                     )
+             } else {
+                 host_info
+                     .as_ref()
+                     .map(|info| info.title.clone())
+@@ -16296,15 +16338,22 @@ impl HarnessShell {
+                         .child(sidebar_copy(cx, "tab.unavailable", &[])),
+                 );
+             }
+         } else if active_tab_kind.as_deref() == Some("browser") {
+             #[cfg(target_os = "macos")]
+-            let ready = self.browser_host.is_some();
++            let browser = active_tab_key.as_deref().and_then(|key| {
++                let view_key = (self.terminal_sidebar.session_id.clone(), key.to_owned());
++                if let Some(browser) = self.browser_views.get(&view_key) {
++                    return Some(browser.clone());
++                }
++                self.browser_host.as_ref()?;
++                let workspace = self.active_browser_workspace(cx)?;
++                Some(self.ensure_browser_view(key, &workspace, cx))
++            });
+             #[cfg(not(target_os = "macos"))]
+-            let ready = false;
+-            if let Some(key) = active_tab_key.clone().filter(|_| ready) {
+-                let browser = self.ensure_browser_view(&key, cx);
++            let browser: Option<Entity<BrowserTabView>> = None;
++            if let Some(browser) = browser {
+                 body = body.child(browser);
+             } else {
+                 body = body.child(
+                     div()
+                         .p(px(12.0))
+@@ -22102,10 +22151,36 @@ mod tests {
+             assert!(this.transcript_list.item_count() > 0);
+             assert!(this.transcript_list.viewport_bounds().size.height > px(100.0));
+         });
+     }
+ 
++    #[gpui::test]
++    async fn appearance_cards_share_a_row_or_stack_together(cx: &mut gpui::TestAppContext) {
++        cx.update(|cx| dsh_ui_prelude::init(cx, Appearance::Light, Locale::En));
++        let (_, cx) = cx.add_window_view(|_, cx| {
++            ThemeAppearanceRow::new(ThemeRuntime::new(None, false, None), "en", cx)
++        });
++        let bounds = |cx: &mut gpui::VisualTestContext| {
++            ["appearance-light", "appearance-dark", "appearance-system"]
++                .map(|name| cx.debug_bounds(name).expect("appearance card"))
++        };
++
++        cx.simulate_resize(gpui::size(px(480.0), px(400.0)));
++        cx.run_until_parked();
++        let [light, dark, system] = bounds(cx);
++        assert_eq!(light.origin.y, dark.origin.y, "{light:?} {dark:?} {system:?}");
++        assert_eq!(dark.origin.y, system.origin.y);
++        assert!(light.origin.x < dark.origin.x && dark.origin.x < system.origin.x);
++
++        cx.simulate_resize(gpui::size(px(330.0), px(400.0)));
++        cx.run_until_parked();
++        let [light, dark, system] = bounds(cx);
++        assert_eq!(light.origin.x, dark.origin.x);
++        assert_eq!(dark.origin.x, system.origin.x);
++        assert!(light.origin.y < dark.origin.y && dark.origin.y < system.origin.y);
++    }
++
+     #[gpui::test]
+     async fn shell_hero_composer_layout_uses_conversation_width(cx: &mut gpui::TestAppContext) {
+         let tokio_runtime = tokio::runtime::Runtime::new().expect("tokio runtime");
+         cx.update(|cx| dsh_ui_prelude::init(cx, Appearance::Light, Locale::En));
+         let runtime = cx.update(|cx| cx.new(|_| ChatRuntime::default()));
+@@ -22350,10 +22425,78 @@ mod tests {
+             phase: workspace_api::WorkspaceListPhase::Ready,
+             error: None,
+         }
+     }
+ 
++    #[cfg(target_os = "macos")]
++    #[test]
++    fn browser_storage_uses_registered_cwd_and_isolates_ungrouped_sessions() {
++        let mut snapshot = workspace_snapshot(vec![
++            workspace("first", "/project", &["a", "b"]),
++            workspace("renamed-record", "/project", &["c"]),
++            workspace("other", "/other", &["d"]),
++        ]);
++        for session in ["a", "b", "c"] {
++            assert_eq!(
++                browser_workspace_key(&snapshot, session).as_deref(),
++                Some("cwd:/project")
++            );
++        }
++        assert_eq!(
++            browser_workspace_key(&snapshot, "d").as_deref(),
++            Some("cwd:/other")
++        );
++        assert_eq!(
++            browser_workspace_key(&snapshot, "e").as_deref(),
++            Some("session:e")
++        );
++        snapshot.phase = workspace_api::WorkspaceListPhase::Pending;
++        assert_eq!(browser_workspace_key(&snapshot, "a"), None);
++    }
++
++    #[cfg(target_os = "macos")]
++    #[gpui::test]
++    async fn browser_occurrences_are_owned_by_their_sessions(cx: &mut gpui::TestAppContext) {
++        let tokio_runtime = tokio::runtime::Runtime::new().expect("tokio runtime");
++        cx.update(|cx| dsh_ui_prelude::init(cx, Appearance::Light, Locale::En));
++        let runtime = cx.update(|cx| cx.new(|_| ChatRuntime::default()));
++        let host_bridge = HostBridge {
++            backend: None,
++            backend_error: None,
++            runtime: tokio_runtime.handle().clone(),
++            http: reqwest::Client::new(),
++        };
++        let (view, cx) = cx.add_window_view(|window, cx| {
++            HarnessShell::new(window, cx, runtime, host_bridge)
++        });
++        view.update(cx, |shell, cx| {
++            shell.session_id = SessionId("first".into());
++            shell.sync_terminal_session();
++            let first_key = shell.open_browser_page();
++            let first_view = shell.ensure_browser_view(&first_key, "cwd:/first", cx);
++
++            shell.session_id = SessionId("second".into());
++            shell.sync_terminal_session();
++            let second_key = shell.open_browser_page();
++            let second_view = shell.ensure_browser_view(&second_key, "cwd:/second", cx);
++            assert_eq!(first_key, second_key);
++            assert_ne!(first_view.entity_id(), second_view.entity_id());
++            assert!(!Rc::ptr_eq(
++                &shell.browser_stores["first"],
++                &shell.browser_stores["second"],
++            ));
++            shell.close_terminal_tab(&second_key);
++
++            shell.session_id = SessionId("first".into());
++            shell.sync_terminal_session();
++            assert_eq!(
++                shell.ensure_browser_view(&first_key, "cwd:/first", cx).entity_id(),
++                first_view.entity_id()
++            );
++        });
++    }
++
+     #[test]
+     fn file_workspace_target_prefers_session_cwd_over_registered_membership() {
+         let session_id = api::SessionId::new("session-a");
+         let sessions = session_list(vec![session_summary("session-a", Some("/elsewhere"))]);
+         let snapshot = workspace_snapshot(vec![workspace(
+diff --git a/rust/apps/dsh/src/desktop_remote.rs b/rust/apps/dsh/src/desktop_remote.rs
+index 8f580412e..eec85edca 100644
+--- a/rust/apps/dsh/src/desktop_remote.rs
++++ b/rust/apps/dsh/src/desktop_remote.rs
+@@ -1460,10 +1460,19 @@ mod tests {
+             replaced["result"]["value"]["value"]["performanceUsage"],
+             "compact"
+         );
+     }
+ 
++    async fn create_terminal_test_session(state: Arc<HostState>, cwd: &Path) -> String {
++        let created = unary(state, "session/create", json!({"request":{"cwd":cwd}})).await;
++        assert_eq!(created["result"]["ok"], true, "session/create failed: {created}");
++        created["result"]["value"]["sessionId"]
++            .as_str()
++            .expect("created session ID")
++            .to_owned()
++    }
++
+     #[tokio::test]
+     async fn desktop_remote_serves_settings_and_session_unary_endpoints() {
+         let root = tempfile::tempdir().unwrap();
+         let mut router = RpcRouter::new(Arc::new(Admit));
+         let gateway =
+@@ -1641,11 +1650,11 @@ mod tests {
+             .and_then(|shells| shells.first())
+             .and_then(|shell| shell["path"].as_str())
+             .expect("terminal/shells returns a shell path")
+             .to_owned();
+ 
+-        let session_id = "desktop-terminal-unary-test";
++        let session_id = create_terminal_test_session(state.clone(), root.path()).await;
+         let terminal_id = "desktop-terminal-unary-test";
+         let created = unary(
+             state.clone(),
+             "terminal/create",
+             json!({
+@@ -1854,24 +1863,24 @@ mod tests {
+         let updated = unary(state, "session/projections", request).await;
+         assert_eq!(updated["result"]["value"]["values"]["permissions"]["currentValue"], "workspace-write", "{updated}");
+     }
+ 
+     #[tokio::test]
+-    async fn desktop_remote_catalog_endpoints_expose_production_provider_models() {
++    async fn desktop_remote_catalog_endpoints_distinguish_configured_and_routable_models() {
+         use dsh_boot_app_boot::units::u093a::register_core_factories;
+         use dsh_cordis::js_bridge::{DisabledJsBridge, EvalScope};
+         use dsh_vendor_loader::units::u101b::activate;
+ 
+         let mut registry = dsh_vendor_loader::units::u101b::Registry::default();
+         register_core_factories(&mut registry);
+         let boot = activate(
+             vec![
+                 json!({"id":"llm","name":"@deepseek-ai/dsh-llm"}),
+                 json!({"id":"deepseek-auth","name":"@deepseek-ai/dsh-deepseek-auth"}),
+-                json!({"id":"llm-deepseek","name":"@deepseek-ai/dsh-llm-deepseek-api-key"}),
++                json!({"id":"llm-deepseek","name":"@deepseek-ai/dsh-llm-deepseek-api-key","config":{"apiKeyEnv": "DSH_CATALOG_TEST_MISSING_DEEPSEEK_KEY"}}),
+                 json!({"id":"llm-deepseek-account","name":"@deepseek-ai/dsh-llm-deepseek-account"}),
+-                json!({"id":"llm-pi-ai","name":"@deepseek-ai/dsh-llm-pi-ai","config":{"providers":{"nvidia":{"displayName":"NVIDIA NIM","apiKeyEnv":"NVIDIA_NIM_API_KEY","api":"openai-completions","baseURL":"https://integrate.api.nvidia.com/v1","models":[{"id":"nvidia/nemotron-3.5-bolt-e4b","name":"Nemotron 3.5 Bolt E4B","input":["text"]}]}}}}),
++                json!({"id":"llm-pi-ai","name":"@deepseek-ai/dsh-llm-pi-ai","config":{"providers":{"nvidia":{"displayName":"NVIDIA NIM","apiKeyEnv":"DSH_CATALOG_TEST_MISSING_NVIDIA_KEY","api":"openai-completions","baseURL":"https://integrate.api.nvidia.com/v1","models":[{"id":"nvidia/nemotron-3.5-bolt-e4b","name":"Nemotron 3.5 Bolt E4B","input":["text"]}]}}}}),
+                 json!({"id":"agent-default-model","name":"@deepseek-ai/dsh-agent-default-model","config":{"provider":"nvidia","model":"nvidia/nemotron-3.5-bolt-e4b"}}),
+             ],
+             &registry,
+             Arc::new(DisabledJsBridge::default()),
+             EvalScope::default(),
+@@ -2002,24 +2011,42 @@ mod tests {
+                 .as_str()
+                 .is_some_and(|message| message.contains("no model discovery is registered")),
+             "DeepSeek settings namespaces must not become pi-ai-style discovery offers: {deepseek_discovery}"
+         );
+ 
++        for (provider, model) in [
++            ("deepseek-official", "deepseek-flash"),
++            ("nvidia", "nvidia/nemotron-3.5-bolt-e4b"),
++        ] {
++            let configured = unary(
++                state.clone(),
++                "llm/listConfiguredModels",
++                json!({"provider": provider}),
++            )
++            .await;
++            assert_eq!(configured["result"]["ok"], true, "{configured}");
++            assert!(
++                configured["result"]["value"]
++                    .as_array()
++                    .is_some_and(|models| models.iter().any(|entry| entry["id"] == model)),
++                "configured model absent for {provider}: {configured}"
++            );
++        }
++
+         let catalog = unary(state, "session/modelCatalog", json!({})).await;
+         assert_eq!(
+             catalog["result"]["ok"], true,
+             "modelCatalog failed: {catalog}"
+         );
+-        let catalog_text = catalog["result"]["value"].to_string();
+-        assert!(
+-            catalog_text.contains("nvidia/nemotron-3.5-bolt-e4b"),
+-            "configured NIM model absent: {catalog}"
+-        );
+-        assert!(
+-            catalog_text.contains("deepseek-flash"),
+-            "production DeepSeek model absent: {catalog}"
++        let catalog = &catalog["result"]["value"];
++        assert_eq!(
++            catalog["default"],
++            json!({"provider":"nvidia","model":"nvidia/nemotron-3.5-bolt-e4b"})
+         );
++        assert_eq!(catalog["routableProviders"], json!([]));
++        assert_eq!(catalog["groups"], json!([]));
++        assert_eq!(catalog["failures"], json!([]));
+         boot.runtime.shutdown().await;
+     }
+ 
+     #[tokio::test]
+     async fn desktop_mux_delivers_forwarded_user_questions() {
+@@ -2336,11 +2363,11 @@ mod tests {
+                 let _ = stopped.await;
+             },
+         ));
+         let address = state.lifecycle().ready().await.expect("host listens");
+ 
+-        let session_id = "desktop-terminal-mux-test";
++        let session_id = create_terminal_test_session(state.clone(), root.path()).await;
+         let terminal_id = "desktop-terminal-mux-test";
+         let shells = unary(
+             state.clone(),
+             "terminal/shells",
+             json!({ "agentId": session_id }),
+diff --git a/rust/apps/dsh/src/runtime_boot.rs b/rust/apps/dsh/src/runtime_boot.rs
+index 7dc09724c..fdbb176ba 100644
+--- a/rust/apps/dsh/src/runtime_boot.rs
++++ b/rust/apps/dsh/src/runtime_boot.rs
+@@ -608,10 +608,11 @@ pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
+             (*agents).clone(),
+             subagents,
+             Some(credentials),
+             booted.runtime.get("deepseekAuth"),
+             booted.runtime.get("sandboxPolicy"),
++            booted.runtime.get("approval"),
+         );
+     }
+     warnings.extend(
+         booted
+             .warnings
+diff --git a/rust/apps/web/src/backend.rs b/rust/apps/web/src/backend.rs
+index 21e9b0558..7993ad4d2 100644
+--- a/rust/apps/web/src/backend.rs
++++ b/rust/apps/web/src/backend.rs
+@@ -6877,12 +6877,12 @@ mod tests {
+     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+     async fn concurrent_settings_writes_serialize_and_reject_the_stale_revision() {
+         let root = test_root();
+         std::fs::create_dir_all(&root).expect("create settings root");
+         let settings = SettingsBackend::open(&root).await.expect("open settings");
+-        let first = settings.update("first".into(), json!({"count": 7}), Some(0));
+-        let second = settings.update("first".into(), json!({"count": 8}), Some(0));
++        let first = settings.update("ui-theme".into(), json!({"preference": "light"}), Some(0));
++        let second = settings.update("ui-theme".into(), json!({"preference": "dark"}), Some(0));
+         let (first, second) = tokio::join!(first, second);
+         let outcomes = vec![first, second];
+         assert_eq!(
+             outcomes.iter().filter(|outcome| outcome.is_ok()).count(),
+             1,
+@@ -6893,15 +6893,15 @@ mod tests {
+             .find_map(Result::err)
+             .expect("the loser observes a revision conflict");
+         assert_eq!(conflict.code, "settings/conflict");
+         assert_eq!(
+             conflict.message,
+-            "settings namespace \"first\" changed since it was read (expected revision 0, now 1)"
++            "settings namespace \"ui-theme\" changed since it was read (expected revision 0, now 1)"
+         );
+         assert_eq!(
+             conflict.details.get("ns").and_then(Value::as_str),
+-            Some("first")
++            Some("ui-theme")
+         );
+         assert_eq!(
+             conflict.details.get("expected").and_then(Value::as_u64),
+             Some(0)
+         );
+@@ -6911,40 +6911,41 @@ mod tests {
+         );
+ 
+         // Omitting expectedRevision is the oracle's unordered last-write-wins
+         // path: the write still serializes, but no revision rejection occurs.
+         settings
+-            .update("first".into(), json!({"count": 9}), None)
++            .update("ui-theme".into(), json!({"preference": "system"}), None)
+             .await
+             .expect("unrevisioned write wins after serialization");
+         let rows = settings.state.lock().expect("settings state poisoned");
+-        let row = rows.get("first").expect("first namespace");
++        let row = rows.get("ui-theme").expect("theme namespace");
+         assert_eq!(row["revision"], json!(2));
+-        assert_eq!(row["value"]["count"], json!(9));
++        assert_eq!(row["value"]["preference"], json!("system"));
++        drop(rows);
+ 
+         // The product route exposes the same failure through SettingsController:
+         // code, message, and details are the oracle wire shape.
+         let controller = SettingsController::new(Arc::new(StaticServiceLocator {
+             settings: Some(Arc::new(settings.clone())),
+             credentials: None,
+         }));
+-        let patch = json!({"count": 10})
++        let patch = json!({"preference": "light"})
+             .as_object()
+             .expect("patch object")
+             .clone();
+         let wire = controller
+-            .update("first".into(), patch, Some(1))
++            .update("ui-theme".into(), patch, Some(1))
+             .await
+             .expect_err("controller maps the stale revision");
+         assert_eq!(wire.code, "settings/conflict");
+         assert_eq!(
+             wire.message,
+-            "settings namespace \"first\" changed since it was read (expected revision 1, now 2)"
++            "settings namespace \"ui-theme\" changed since it was read (expected revision 1, now 2)"
+         );
+         assert_eq!(
+             wire.details,
+-            serde_json::json!({"ns":"first","expected":1,"actual":2})
++            serde_json::json!({"ns":"ui-theme","expected":1,"actual":2})
+         );
+         let _ = std::fs::remove_dir_all(root);
+     }
+ 
+     async fn await_settings_event(
+diff --git a/rust/apps/web/src/bin/dsh-web.rs b/rust/apps/web/src/bin/dsh-web.rs
+index 0e110d65b..7b8d43f32 100644
+--- a/rust/apps/web/src/bin/dsh-web.rs
++++ b/rust/apps/web/src/bin/dsh-web.rs
+@@ -452,10 +452,11 @@ async fn open_profile(
+                     (*agents).clone(),
+                     subagents,
+                     None,
+                     runtime.get("deepseekAuth"),
+                     runtime.get("sandboxPolicy"),
++                    runtime.get("approval"),
+                 );
+             }
+             tracing::info!(services = ?profile.booted.runtime.service_names(), "web root services after profile boot");
+             Ok((profile, permissions))
+         }
+diff --git a/rust/apps/web/src/webhost/unary_api.rs b/rust/apps/web/src/webhost/unary_api.rs
+index 152e6cd0d..73708b53a 100644
+--- a/rust/apps/web/src/webhost/unary_api.rs
++++ b/rust/apps/web/src/webhost/unary_api.rs
+@@ -529,8 +529,8 @@ mod host_tests {
+             .unwrap();
+         let response = router.call(request).await.unwrap();
+         assert_eq!(response.status(), StatusCode::PAYLOAD_TOO_LARGE);
+         assert_eq!(response.headers()[header::CONNECTION], "close");
+         let body = to_bytes(response.into_body(), 1024).await.unwrap();
+-        assert_eq!(&body[..], b"payload too large");
++        assert!(body.is_empty());
+     }
+ }
+diff --git a/rust/crates/cordis/src/js_bridge/mod.rs b/rust/crates/cordis/src/js_bridge/mod.rs
+index f45745c99..64ff079e7 100644
+--- a/rust/crates/cordis/src/js_bridge/mod.rs
++++ b/rust/crates/cordis/src/js_bridge/mod.rs
+@@ -1329,10 +1329,11 @@ impl JsCompatFacade {
+ /// and retained only as the mirror of the durable Session log.
+ #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+ #[serde(rename_all = "camelCase")]
+ pub struct JsPreStepInvocation {
+     pub agent_id: String,
++    pub scope_key: String,
+     pub session_cwd: Option<String>,
+     pub parent_session_id: Option<String>,
+     pub delegation_depth: Option<u64>,
+     pub next_step_inbox: Vec<Value>,
+     pub turn: u64,
+diff --git a/rust/crates/cordis/src/js_bridge/node_worker.rs b/rust/crates/cordis/src/js_bridge/node_worker.rs
+index d6f423a26..f85a536c4 100644
+--- a/rust/crates/cordis/src/js_bridge/node_worker.rs
++++ b/rust/crates/cordis/src/js_bridge/node_worker.rs
+@@ -926,10 +926,19 @@ impl JsBridge for NodeJsBridge {
+     async fn invoke_agent_pre_step(
+         &self,
+         invocation: crate::js_bridge::JsPreStepInvocation,
+         host: Arc<dyn JsToolInvocationHost>,
+     ) -> Result<crate::js_bridge::JsPreStepOutcome, JsBridgeError> {
++        let owner = self.host_service_handler.lock()
++            .expect("host service handler poisoned").clone();
++        let native_runtime_contexts = match owner {
++            Some(owner) => owner.call("permissions/runtimeContexts", json!({
++                "agentId": invocation.agent_id,
++                "scopeKey": invocation.scope_key,
++            })).await.map_err(|message| JsBridgeError::RuntimeTransport { message })?,
++            None => None,
++        };
+         let invocation_id = format!("pre-step-{}", self.next_id.fetch_add(1, Ordering::Relaxed));
+         self.invocation_hosts
+             .lock()
+             .await
+             .insert(invocation_id.clone(), host);
+@@ -946,10 +955,11 @@ impl JsBridge for NodeJsBridge {
+                     "turn": invocation.turn,
+                     "step": invocation.step,
+                     "modelSelection": invocation.model_selection,
+                     "messages": invocation.messages,
+                     "fallbackMessages": invocation.fallback_messages,
++                    "nativeRuntimeContexts": native_runtime_contexts,
+                     "sessionEvents": invocation.session_events,
+                     "inheritedEventCount": invocation.inherited_event_count,
+                     "routingKey": invocation.routing_key,
+                 }),
+                 Duration::from_secs(120),
+@@ -3901,11 +3911,13 @@ function makeSystemPromptProjection() {
+         if (spec.suppress === true || suppressed.has(spec.name)) return;
+         if (kind === 'context') runtimeContexts.push(spec);
+         else completeSections.push(spec);
+       };
+       for (const spec of visibleNamed(sections, input.scope).values()) addSpec('section', spec);
+-      for (const spec of visibleNamed(contexts, input.scope).values()) addSpec('context', spec);
++      const effectiveContexts = visibleNamed(contexts, input.scope);
++      for (const spec of input.nativeRuntimeContexts ?? []) effectiveContexts.set(spec.name, spec);
++      for (const spec of effectiveContexts.values()) addSpec('context', spec);
+       const byOrder = (a, b) => a.order - b.order || String(a.name).localeCompare(String(b.name));
+       completeSections.sort(byOrder);
+       runtimeContexts.sort(byOrder);
+       const blocks = [];
+       const assembledSections = [];
+@@ -7355,10 +7367,11 @@ async function handleInvokePreStep(params) {
+         agent,
+         session,
+         scope: agent,
+         signal: controller.signal,
+         modelSelection: params.modelSelection,
++        nativeRuntimeContexts: params.nativeRuntimeContexts,
+         values: { model: params.modelSelection?.model, provider: params.modelSelection?.provider },
+       }));
+       await appends;
+       promptSections = assembly.sections;
+       if (!fallbackMessages.some((message) => message?.source?.kind === 'runtime-context')) {
+@@ -8146,10 +8159,20 @@ try {
+   for (const dispose of first.disposers.reverse()) dispose();
+   if ((await prompt.assemble({ scope: 11 })).text !== 'root\n\nroot'
+       || (await prompt.assemble({ scope: 12 })).text !== 'second\n\nsecond') {
+     throw new Error('disposed prompt registrations leaked across preset scopes');
+   }
++  const policyContexts = [
++    { name: 'approval:policy', order: 115, text: 'ask', interpolate: false },
++    { name: 'sandbox:policy', order: 110, text: 'read-only', interpolate: false },
++  ];
++  const assembly = await prompt.assemble({ scope: 12, nativeRuntimeContexts: policyContexts });
++  if (runtimeContextSectionsFromAssembly(assembly).map(({ name }) => name).join(',')
++      !== 'subagent:identity,sandbox:policy,approval:policy'
++      || (await prompt.assemble({ scope: 12 })).contexts.length !== 1) {
++    throw new Error('native policy contexts were not ordered or leaked into a later assembly');
++  }
+   serviceRegistry.cordisInspect = {
+     list: () => [{ id: 'tools', platform: 'host' }],
+     async query(platform, provider, method, input, agent, signal) {
+       if (method === 'unknown') throw Object.assign(new Error('unknown method'), { code: 'INSPECT_METHOD_NOT_FOUND' });
+       return { platform, provider, method, input, agent, aborted: signal.aborted };

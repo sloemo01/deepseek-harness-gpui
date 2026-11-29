@@ -1,0 +1,96 @@
+{
+  "generated_at": "2026-11-29T15:32:59.394467Z",
+  "candidate": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "oracle": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "matrix": [
+    {
+      "area": "exact commit/runtime-binary freshness",
+      "expected": "runtime may use only manifest binaries whose candidate_commit is exact d6e23593 and hashes match",
+      "actual": "manifest exact; dsh sha256 39d7ac0d09629d5f2720aa41f64630f1223db53579f93c904d6fe260a940b35a and dsh-gpui sha256 15935f9946dc94184203e6efcdab01abc7d6260f40663d89277515c441e4f892 match; built_at 2026-11-29T15:20:18.665153+00:00",
+      "status": "pass",
+      "evidence": "logs/binary-verification.log; runtime-results.json"
+    },
+    {
+      "area": "post-fleet58 revalidation",
+      "expected": "fleet58 baseline mechanically checked rather than copied",
+      "actual": "desktop_remote.rs/backend.rs/node_worker.rs changed, but all nine decisive lane blocks are byte-identical; native production wiring remains absent",
+      "status": "pass-static",
+      "evidence": "lane-relevant-diff-names.txt; src/mechanical-equality.json; src/native-registration-grep.txt"
+    },
+    {
+      "area": "oracle TypeScript parity",
+      "expected": "lane-relevant TypeScript oracle files in candidate tree match oracle checkout byte-for-byte",
+      "actual": "six decisive packages byte-identical to oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+      "status": "pass-static",
+      "evidence": "src/typescript-oracle-equality.json"
+    },
+    {
+      "area": "/goal execution/state effects",
+      "expected": "exact live Agent identity; goal/change session append and live event emission",
+      "actual": "fresh-session /goal objective returned generic invalid-state and no goal/change, consistent with exact live-Agent identity failure through shallow JSON invocation object",
+      "status": "fail",
+      "defect": "GPPR-F60-001",
+      "classification": "residual",
+      "evidence": "src/candidate-decisive-excerpts.txt; src/oracle-decisive-excerpts.txt; runtime-results.json; cross-lane-runtime-evidence.json"
+    },
+    {
+      "area": "/plan execution/state effects",
+      "expected": "exact live Agent; plan/mode append, inject, and steer where applicable",
+      "actual": "/plan failed because ctx.agents.turnBoundaryOf is absent and no plan/mode event exists",
+      "status": "fail",
+      "defect": "GPPR-F60-001",
+      "classification": "residual",
+      "evidence": "src/candidate-decisive-excerpts.txt; src/oracle-decisive-excerpts.txt; runtime-results.json"
+    },
+    {
+      "area": "ordinary /permission read-only/workspace-write",
+      "expected": "live permission/preset, sandbox/mode, approval/policy session effects",
+      "actual": "runtime-pass: both switches succeeded; permission/preset and sandbox/mode appended for each transition; approval remained ask as expected; final projection currentValue=workspace-write",
+      "status": "pass-runtime",
+      "evidence": "runtime-results.json domain_events seq 8/9 and 12/13"
+    },
+    {
+      "area": "permissionPresets/set remote endpoint",
+      "expected": "oracle Remote endpoint writes live session state or returns gateway/bad-request for missing session",
+      "actual": "runtime-confirmed HTTP 404 body `not found`",
+      "status": "fail",
+      "defect": "GPPR-F60-002",
+      "classification": "residual",
+      "evidence": "src/candidate-decisive-excerpts.txt; src/native-registration-grep.txt; runtime-results.json"
+    },
+    {
+      "area": "U+FEFF /permission whitespace",
+      "expected": "JavaScript trim semantics: U+FEFF-only input is empty and reports current preset",
+      "actual": "runtime-confirmed unknown-preset error for U+FEFF-only input",
+      "status": "fail",
+      "defect": "GPPR-F60-003",
+      "classification": "residual",
+      "evidence": "logs/js-whitespace-check.log; runtime-results.json"
+    },
+    {
+      "area": "thrown command error surfacing",
+      "expected": "rethrow through command runtime; gateway/internal for ordinary errors or preserve RemoteError code",
+      "actual": "runtime-confirmed commands/execute-failed for /plan bridge failure; cross-lane /feedback confirms same mapper",
+      "status": "fail",
+      "defect": "GPPR-F60-004",
+      "classification": "residual",
+      "evidence": "runtime-results.json; cross-lane-runtime-evidence.json"
+    },
+    {
+      "area": "commands/list missing/stale agent",
+      "expected": "exact receiving Agent lookup failure rather than silent success",
+      "actual": "runtime-confirmed missing agent id returns ok=true catalog",
+      "status": "fail",
+      "defect": "GPPR-F60-005",
+      "classification": "residual",
+      "evidence": "runtime-results.json; src/candidate-decisive-excerpts.txt"
+    },
+    {
+      "area": "serialized runtime probe",
+      "expected": "launch only while owning /tmp/dsh60-runtime-lock; never steal foreign ownership",
+      "actual": "completed exact-binary desktop-host probe under owned lock: acquired/launched 15:29:22, ready 15:29:34, clean shutdown rc=0, released 15:29:39",
+      "status": "pass",
+      "evidence": "runtime-results.json; logs/runtime-lock.log; logs/runtime-evidence.jsonl"
+    }
+  ]
+}

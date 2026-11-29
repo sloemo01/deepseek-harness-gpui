@@ -1,0 +1,3 @@
+[2m2026-11-29T15:41:40.166424Z[0m [32m INFO[0m [2mdsh::runtime_boot[0m[2m:[0m profile boot: composing entries [3mprofile[0m[2m=[0mdesktop
+[2m2026-11-29T15:41:40.171732Z[0m [32m INFO[0m [2mdsh::runtime_boot[0m[2m:[0m profile boot: composition settled [3mprofile[0m[2m=[0mdesktop [3mentries[0m[2m=[0m215
+[2m2026-11-29T15:41:40.171958Z[0m [32m INFO[0m [2mdsh_app_cli::profile_resolution[0m[2m:[0m profile boot: materializing legacy payload [3mlegacy_entries[0m[2m=[0m171

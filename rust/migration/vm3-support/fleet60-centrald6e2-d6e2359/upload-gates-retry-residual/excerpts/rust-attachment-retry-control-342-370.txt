@@ -1,0 +1,29 @@
+342:    fn item(&self, item: &Attachment, cx: &Context<Self>) -> Stateful<Div> {
+343:        let p = cx.theme().palette;
+344:        let composer = self.presentation == Presentation::Composer;
+345:        let thumbnail_variant = matches!(self.presentation, Presentation::ThumbnailGallery { .. });
+346:        let tile = item.image
+347:            && (composer || matches!(self.presentation, Presentation::Gallery { tiles: true, .. }));
+348:        let single = item.image && !composer && !tile && !thumbnail_variant;
+349:        let id: SharedString = item.id.clone().into();
+350:        let name = if item.name.is_empty() {
+351:            message(
+352:                self.locale,
+353:                if item.image {
+354:                    "image.pending"
+355:                } else {
+356:                    "file.label"
+357:                },
+358:            )
+359:        } else {
+360:            &item.name
+361:        };
+362:        let failed = matches!(item.upload, Upload::Failed { .. });
+363:        let retry =
+364:            matches!(item.upload, Upload::Failed { retryable: true }) && item.refusal.is_none();
+365:        let refused = item.refusal.is_some() || (failed && !retry);
+366:        let open = !failed && item.original.is_some();
+367:        // History failures replace the image frame with the oracle's compact
+368:        // retry control; they do not keep the image sizing or paint a thumbnail.
+369:        let gallery_error = item.image && failed && !composer;
+370:        let group: SharedString = format!("attachment:{}", item.id).into();

@@ -1,0 +1,9 @@
+{
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/runtime-smoke-version-preview",
+  "binary_built_at": "2026-11-29T15:20:18.665153+00:00",
+  "central_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "defect_count": 4,
+  "lane": "runtime-smoke-version-preview",
+  "status": "fail",
+  "summary": "FAIL: exact candidate centrald6e2 runtime validation completed with 4 defect(s). Ordinary dsh version probes exact=True; boot/backend ready final=True; modal present=True; implicit dismissal blocked=True."
+}

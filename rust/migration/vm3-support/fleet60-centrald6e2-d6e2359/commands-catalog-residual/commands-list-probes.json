@@ -1,0 +1,31 @@
+{
+  "note": "canonical verdict uses commands-list-comparison.json immediate first response; these probes only characterize races",
+  "probes": [
+    {
+      "probe_rpc": "commands-catalog-list-probe-500ms",
+      "http_status": 200,
+      "result_ok": true,
+      "exact_oracle_catalog_equal": false,
+      "actual_names": [
+        "export",
+        "feedback",
+        "permission"
+      ],
+      "request_started_at": "2026-11-29T15:29:20.285792Z",
+      "response_finished_at": "2026-11-29T15:29:20.286329Z"
+    },
+    {
+      "probe_rpc": "commands-catalog-list-probe-2s",
+      "http_status": 200,
+      "result_ok": true,
+      "exact_oracle_catalog_equal": false,
+      "actual_names": [
+        "export",
+        "feedback",
+        "permission"
+      ],
+      "request_started_at": "2026-11-29T15:29:22.288325Z",
+      "response_finished_at": "2026-11-29T15:29:22.288828Z"
+    }
+  ]
+}

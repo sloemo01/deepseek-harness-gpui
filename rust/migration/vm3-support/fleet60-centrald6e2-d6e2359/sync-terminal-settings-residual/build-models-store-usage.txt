@@ -1,0 +1,4 @@
+Exact `git grep -n -F build_models_store d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- rust` output; migration-overlap comment text excluded from semantic interpretation.
+rust/apps/dsh-gpui/src/models_host.rs:498:pub fn build_models_store(
+rust/migration/vm5-remediation-overlaps/D05-models-settings-mount-and-catalog/rust/apps/dsh-gpui/src/main.rs.lane:665:            models_host::build_models_store(host_bridge.clone());
+rust/migration/vm5-remediation-overlaps/D06-models-settings-mutation-editors/rust/apps/dsh-gpui/src/main.rs.integration-base:665:            models_host::build_models_store(host_bridge.clone());

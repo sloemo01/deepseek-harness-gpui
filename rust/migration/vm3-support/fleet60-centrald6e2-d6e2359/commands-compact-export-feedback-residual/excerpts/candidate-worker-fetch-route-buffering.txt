@@ -1,0 +1,28 @@
+4718:           }
+4719:           const chunks = [];
+4720:           for await (const chunk of req) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+4721:           const body = chunks.length === 0 ? undefined : Buffer.concat(chunks);
+4722:           const target = (() => {
+4723:             try { return new URL(req.url, 'http://127.0.0.1').href; } catch { return 'http://127.0.0.1/'; }
+4724:           })();
+4725:           const init = { method: req.method, headers };
+4726:           if (req.method !== 'GET' && req.method !== 'HEAD' && body !== undefined) init.body = body;
+4727:           const request = annotateWebPeer(new Request(target, init), req?.[BRIDGE_WEB_PEER]);
+4728:           const response = await route.fetch(request);
+4729:           const outHeaders = {};
+4730:           response.headers.forEach((value, name) => { outHeaders[name] = value; });
+4731:           res.writeHead(response.status, outHeaders);
+4732:           const bytes = Buffer.from(await response.arrayBuffer());
+4733:           res.end(bytes);
+4734:         };
+4735:         const dispose = captureWebRoute('exact', route.path, { handler }, false, 'required');
+4736:         return async () => {
+4737:           dispose();
+4738:         };
+4739:       },
+4740:     },
+4741:   };
+4742: }
+4743: 
+4744: function makeWebServerProjection(scope) {
+4745:   const startup = scope?.services?.webStartup ?? {};

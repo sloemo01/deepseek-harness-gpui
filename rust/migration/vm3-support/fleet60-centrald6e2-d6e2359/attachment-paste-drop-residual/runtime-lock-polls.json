@@ -1,0 +1,34 @@
+{
+  "policy": "atomic mkdir probe only; never stole or removed another lane lock; no dsh/dsh-gpui/app process launched",
+  "probes": [
+    {
+      "at": null,
+      "timestamp_captured": false,
+      "path": "/tmp/dsh60-runtime-lock",
+      "acquired": false,
+      "owner": "lane=workspace-relaunch-autoselect-rpc pid=15694 acquired=2026-11-29T15:22:36.397058Z",
+      "note": "terminal probe before 15:24:12Z; exact probe timestamp not printed"
+    },
+    {
+      "at": "2026-11-29T15:24:12Z",
+      "timestamp_captured": true,
+      "path": "/tmp/dsh60-runtime-lock",
+      "acquired": false,
+      "owner": "lane=bash-foreground-env-cwd pid=23261 acquired_at=2026-11-29T15:24:08.118430Z"
+    },
+    {
+      "at": "2026-11-29T15:27:12.310256Z",
+      "timestamp_captured": true,
+      "path": "/tmp/dsh60-runtime-lock",
+      "acquired": false,
+      "owner": "lane=right-sidebar-panels-residual pid=26304 acquired_at=2026-11-29T15:26:26Z"
+    },
+    {
+      "at": "2026-11-29T15:29:49Z",
+      "timestamp_captured": true,
+      "path": "/tmp/dsh60-runtime-lock",
+      "acquired": false,
+      "owner": "lane=file-rwe-tools-residual pid=24098 acquired_at=2026-11-29T15:29:39.440295Z"
+    }
+  ]
+}

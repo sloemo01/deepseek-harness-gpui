@@ -1,0 +1,30 @@
+--- exact candidate rust/apps/dsh/src/runtime_boot.rs lines 455-468
+  455	    registry.register_default(
+  456	        "@deepseek-ai/dsh-plugin-manager",
+  457	        Arc::new(PluginManagerNativeFactory::default()),
+  458	    );
+  459	    registry.register_default(
+  460	        "@deepseek-ai/dsh-plugin-manager/tools",
+  461	        Arc::new(PluginManagerToolNativeFactory::default()),
+  462	    );
+  463	    let inventory = app_boot::inventory_composition(&composition, &registry);
+  464	    let ProfileResolution {
+  465	        profile: resolution_profile,
+  466	        resolution,
+  467	        bridge: node_bridge,
+  468	    } = prepare_profile_resolution(
+--- exact candidate rust/apps/web/src/bin/dsh-web.rs lines 370-383
+  370	    registry.register_default(
+  371	        "@deepseek-ai/dsh-plugin-manager",
+  372	        Arc::new(PluginManagerNativeFactory::default()),
+  373	    );
+  374	    registry.register_default(
+  375	        "@deepseek-ai/dsh-plugin-manager/tools",
+  376	        Arc::new(PluginManagerToolNativeFactory::default()),
+  377	    );
+  378	    let ProfileResolution { profile: resolution_profile, resolution, bridge } =
+  379	        prepare_profile_resolution(&profile, &installation, &home, &mut registry)
+  380	            .map_err(|error| error.to_string())?;
+  381	    let permissions = if let Some(row) = profile.tree.entries.iter().rev().find(|row| {
+  382	        row.get("name").and_then(serde_json::Value::as_str)
+  383	            == Some("@deepseek-ai/dsh-permission-presets")

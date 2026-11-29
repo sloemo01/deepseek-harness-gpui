@@ -1,0 +1,39 @@
+{
+  "endpoint": "commands/execute",
+  "request_body": {
+    "type": "client-request",
+    "rpcId": "cef60-export-args",
+    "method": "commands/execute",
+    "payload": {
+      "args": {
+        "agentId": "session-35846fa3-2fec-475e-a6db-197c095abacf",
+        "line": "/export anywhere",
+        "submittedAttachments": []
+      }
+    }
+  },
+  "started_at": "2026-11-29T15:29:13.871571Z",
+  "finished_at": "2026-11-29T15:29:13.872292Z",
+  "http_status": 200,
+  "http_reason": "OK",
+  "headers": {
+    "content-type": "application/json",
+    "content-length": "197",
+    "date": "Sun, 29 Nov 2026 15:29:13 GMT"
+  },
+  "body_text": "{\"type\":\"server-response\",\"rpcId\":\"cef60-export-args\",\"result\":{\"ok\":true,\"value\":{\"commandId\":\"cmd-f0de49d8-3\",\"result\":{\"kind\":\"error\",\"text\":\"The Web /export command does not accept a path.\"}}}}",
+  "body_json": {
+    "type": "server-response",
+    "rpcId": "cef60-export-args",
+    "result": {
+      "ok": true,
+      "value": {
+        "commandId": "cmd-f0de49d8-3",
+        "result": {
+          "kind": "error",
+          "text": "The Web /export command does not accept a path."
+        }
+      }
+    }
+  }
+}

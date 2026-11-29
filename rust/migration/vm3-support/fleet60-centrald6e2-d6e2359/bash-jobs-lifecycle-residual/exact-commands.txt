@@ -1,0 +1,54 @@
+# Exact commands / invocation shapes used by lane bash-jobs-lifecycle-residual
+# Secret values were supplied through environment bindings and are intentionally not written here.
+# Product source was never edited or checked out; static reads used git show on exact commits.
+
+ART=/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/bash-jobs-lifecycle-residual
+
+mkdir -p "$ART"
+cat /Users/devin/dsh-fleet60-runtime/build-manifest.json
+shasum -a 256 /tmp/dshcentralrel-target/release/dsh /tmp/dshcentralrel-target/release/dsh-gpui
+stat -f '%N %m %Sm' /tmp/dshcentralrel-target/release/dsh /tmp/dshcentralrel-target/release/dsh-gpui
+
+python3 "$ART/static_validate.py" > "$ART/static-validate-run.json" 2> "$ART/static-validate-run.stderr"
+# static_validate.py internally invokes exact immutable reads of the form:
+git -C /Users/devin/repos/deepseek-harness-gpui show d6e23593aa48c69ef4e823a842eaddb61d2ad200:<candidate path>
+git -C /Users/devin/repos/deepseek-harness-gpui show 725e33f29b3c3e336fa9aade145c7de68d95701b:<baseline path>
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+
+# Single serialized runtime runner invocation. It waited for mkdir lock /tmp/dsh60-runtime-lock,
+# wrote lane=bash-jobs-lifecycle-residual plus pid/timestamps in owner, and only then launched dsh.
+NVIDIA_NIM_API_KEY=<secret-ref> DEEPSEEK_API_KEY=<secret-ref> python3 "$ART/runtime_probe_runner.py"
+
+# Exact headless argv constructed and executed inside runtime_probe_runner.py:
+/tmp/dshcentralrel-target/release/dsh \
+  --profile headless \
+  --patch /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/bash-jobs-lifecycle-residual/nvidia-model-kimi.patch.yml \
+  --json \
+  --approval-policy never \
+  'Use the bash tool exactly once to run exactly this command: printf runtime-bash-ok. Do not answer from memory. Then report the tool result exactly.'
+# cwd=/Users/devin; DSH_HOME was an isolated /tmp/dsh60-jobs-headless-home-* directory.
+
+# Exact desktop-host argv constructed and executed inside desktop_lifecycle_probe.py while the same lock was held:
+/tmp/dshcentralrel-target/release/dsh desktop-host /Users/devin/dsh-central-baea <isolated-profile-dir>
+# cwd=<isolated /tmp workspace>; DSH_HOME=<isolated /tmp home>; fd 3 was the desktop control socket.
+# The isolated profile contained package.json plus cordis.patch.yml selecting:
+#   provider: nvidia-nim
+#   model: moonshotai/kimi-k3.1-pro
+# Browser-model environment defaults used by the probe:
+#   DSH_BROWSER_MODEL=nvidia/nemotron-3.5-bolt-e4b
+#   DSH_BROWSER_MODEL_PROVIDER=nvidia-nim
+
+# Exact controlled desktop prompt sent through session/prompt:
+# Use tools in exactly this order and do not use any other tools. Do not merely describe the calls.
+# 1. bash command exactly printf completion-marker, description Start completion job, run_in_background true.
+# 2. bash command exactly sh -c 'sleep 987654 & wait', description Start process tree job, run_in_background true.
+# 3. job_list.
+# 4. job_output for the process tree job only, wait false.
+# 5. job_kill for the process tree job with reason lifecycle probe.
+# 6. job_output for the process tree job, wait true timeout_ms 5000.
+# 7. job_output for the completion job, wait true timeout_ms 5000.
+# 8. job_list.
+# Then finish with a concise report including exact visible outputs and job ids.
+
+# Session decompression command used for the headless zstd session:
+zstd -dc <session .zst path> > "$ART/session-ae177f11-5d00-4c8a-b6b6-bb40271c48d9-decompressed.jsonl"

@@ -1,0 +1,7 @@
+{
+  "status": "stopped-before-lock-acquisition",
+  "reason": "the shared /tmp/dsh60-runtime-lock remained continuously owned by other fleet60 lanes; this lane did not steal the lock and stopped its queued probe rather than leave runtime state running",
+  "lock_wait_events_artifact": "runtime-evidence.jsonl",
+  "dynamic_evidence_used": "first exact-runtime pass plus exact static candidate inspection",
+  "stopped_at": "2026-11-29T15:37:00Z"
+}

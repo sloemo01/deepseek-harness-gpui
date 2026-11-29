@@ -1,0 +1,19 @@
+Exact principal commands executed (full exact-commit argv log for static extraction: logs/commands-executed.jsonl):
+
+1. python3 static_validate60.py
+   - executed twice after a metadata-only wording correction; both runs read candidate content only through `git show d6e23593aa48c69ef4e823a842eaddb61d2ad200:<path>`
+   - internally used `git diff 725e33f29b3c3e336fa9aade145c7de68d95701b d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- <lane files>`
+   - internally used exact-commit `git grep` for u125a and sanitize_external_text
+2. shasum -a 256 /Users/devin/dsh-fleet60-runtime/dsh-gpui /Users/devin/dsh-fleet60-runtime/dsh
+3. stat -f '%Sm %N' /Users/devin/dsh-fleet60-runtime/dsh-gpui /Users/devin/dsh-fleet60-runtime/dsh
+4. python3 mechanical_compare60.py
+   - mechanically matches exact oracle and exact candidate behavioral patterns into oracle-candidate-mechanical-comparison.json
+5. python3 runtime_validate60.py
+   - executed twice (started 2026-11-29T15:25:30Z and 2026-11-29T15:26:58Z)
+   - verifies manifest commit/hash before any launch
+   - attempts /tmp/dsh60-runtime-lock only with mkdir, never by removal/stealing
+   - would launch /Users/devin/dsh-fleet60-runtime/dsh-gpui only if the lock were acquired; both attempts timed out before acquisition
+6. python3 finalize_results60.py
+   - assembles result.json/evidence.md/pass-fail-matrix.json and hashes small artifacts
+
+No cargo build, broad test suite, dependency installation, product-source edit, commit, push, branch switch, or PR operation was performed.

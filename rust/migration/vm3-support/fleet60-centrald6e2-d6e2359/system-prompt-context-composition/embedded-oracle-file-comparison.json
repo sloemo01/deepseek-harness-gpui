@@ -1,0 +1,38 @@
+[
+  {
+    "rust_path": "rust/crates/bundle/web-app/oracle/cordis.patch.yml",
+    "oracle_path": "packages/bundle/web-app/cordis.patch.yml",
+    "rust_sha256": "7835b643a3baf505fa3ed05b8f1baf3a5bc8d30829b439c58dd1c3a8f0097eb5",
+    "oracle_sha256": "7835b643a3baf505fa3ed05b8f1baf3a5bc8d30829b439c58dd1c3a8f0097eb5",
+    "byte_identical": true,
+    "rust_bytes": 25741,
+    "oracle_bytes": 25741
+  },
+  {
+    "rust_path": "rust/crates/bundle/web-app/oracle/presets/standard.patch.yml",
+    "oracle_path": "packages/bundle/web-app/presets/standard.patch.yml",
+    "rust_sha256": "318fea8d8dd607efdd1d742d5b398885257b8579c3f35864b8a9c4b76719743f",
+    "oracle_sha256": "57c14c305f18f2882cf2ca3f5de70a167c9733fcd88c9137b5b8011a27bc13a0",
+    "byte_identical": false,
+    "rust_bytes": 7294,
+    "oracle_bytes": 7363
+  },
+  {
+    "rust_path": "rust/crates/bundle/web-app/oracle/presets/minimal.patch.yml",
+    "oracle_path": "packages/bundle/web-app/presets/minimal.patch.yml",
+    "rust_sha256": "a2a9ba1c9c392a45466708f18bc0aefbf300577f9b544dc06049f73a8a5b3267",
+    "oracle_sha256": "a2a9ba1c9c392a45466708f18bc0aefbf300577f9b544dc06049f73a8a5b3267",
+    "byte_identical": true,
+    "rust_bytes": 3724,
+    "oracle_bytes": 3724
+  },
+  {
+    "rust_path": "rust/crates/bundle/headless/oracle/cordis.patch.yml",
+    "oracle_path": "packages/bundle/headless/cordis.patch.yml",
+    "rust_sha256": "dfc81e1e44e1080263ac24c86ff2dec5831676e9c5b76096e6bc7ecf6aa817a3",
+    "oracle_sha256": "dfc81e1e44e1080263ac24c86ff2dec5831676e9c5b76096e6bc7ecf6aa817a3",
+    "byte_identical": true,
+    "rust_bytes": 1571,
+    "oracle_bytes": 1571
+  }
+]

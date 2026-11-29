@@ -1,0 +1,73 @@
+{
+  "generated_at": "2026-11-29T15:35:14.205969Z",
+  "candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "rows": [
+    {
+      "id": "SA-1 running reasoning state",
+      "result": "pass",
+      "classification": "fixed",
+      "blocking_defect": false
+    },
+    {
+      "id": "SA-2 streaming Markdown state",
+      "result": "fail",
+      "classification": "residual",
+      "blocking_defect": true
+    },
+    {
+      "id": "SA-3 row-count autoscroll anchor",
+      "result": "fail",
+      "classification": "residual",
+      "blocking_defect": true
+    },
+    {
+      "id": "SA-4 Back-to-bottom presence",
+      "result": "pass-presence-only",
+      "classification": "fixed-presence-only",
+      "blocking_defect": false
+    },
+    {
+      "id": "SA-5 pin-release 25px tolerance",
+      "result": "fail",
+      "classification": "residual",
+      "blocking_defect": true
+    },
+    {
+      "id": "SA-6 Back-to-bottom visibility",
+      "result": "fail",
+      "classification": "residual",
+      "blocking_defect": true
+    },
+    {
+      "id": "SA-7 Back-to-bottom click restores follow",
+      "result": "fail",
+      "classification": "residual",
+      "blocking_defect": true
+    },
+    {
+      "id": "SA-8 reasoning disclosure identity",
+      "result": "fail",
+      "classification": "residual-unclassified-newly-identified",
+      "blocking_defect": true
+    },
+    {
+      "id": "SA-9 Think shimmer oracle/reduced-motion parity",
+      "result": "fail",
+      "classification": "changed-new-partial-implementation",
+      "blocking_defect": true
+    },
+    {
+      "id": "THINK-STICKY expanded header",
+      "result": "static-pass",
+      "classification": "not-a-fleet45-defect",
+      "blocking_defect": false
+    },
+    {
+      "id": "STREAM-DELIVERY transient chunks",
+      "result": "changed-partial-pass",
+      "classification": "improved-not-complete",
+      "blocking_defect": false
+    }
+  ]
+}

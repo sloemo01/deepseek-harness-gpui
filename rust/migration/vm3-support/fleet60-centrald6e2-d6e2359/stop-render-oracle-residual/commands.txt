@@ -1,0 +1,15 @@
+# Commands/logical probes used by this lane (all read-only; artifact scope writes only)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/stop-render-oracle-residual
+cat /Users/devin/dsh-fleet60-runtime/build-manifest.json
+shasum -a 256 /tmp/dshcentralrel-target/release/dsh /tmp/dshcentralrel-target/release/dsh-gpui
+stat -f '%N %m %Sm' -t '%Y-%m-%dT%H:%M:%SZ' /tmp/dshcentralrel-target/release/dsh /tmp/dshcentralrel-target/release/dsh-gpui
+mkdir /tmp/dsh60-runtime-lock   # failed: occupied by sibling lanes; never stolen; two observations recorded
+ git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+ git -C /Users/devin/repos/deepseek-harness status --short -- packages/client/ui-conversation/src/client/skeleton/InputBar.tsx packages/client/ui-conversation/src/client/apply.ts packages/client/ui-primitives/src/Tooltip.tsx packages/client/ui-conversation/tests/input-bar.client.spec.tsx
+ git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t d6e23593aa48c69ef4e823a842eaddb61d2ad200
+ git -C /Users/devin/repos/deepseek-harness-gpui show -s --format='%H%n%P%n%ci%n%s' d6e23593aa48c69ef4e823a842eaddb61d2ad200
+ git -C /Users/devin/repos/deepseek-harness-gpui merge-base --is-ancestor 725e33f29b3c3e336fa9aade145c7de68d95701b d6e23593aa48c69ef4e823a842eaddb61d2ad200
+ git -C /Users/devin/repos/deepseek-harness-gpui show d6e23593aa48c69ef4e823a842eaddb61d2ad200:<lane-relevant-file>   # exact-source extraction for every cited Rust file
+ git -C /Users/devin/repos/deepseek-harness-gpui grep -n <pattern> d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- rust/apps rust/crates   # negative/positive integration scans, migration IR excluded in JSON
+ git -C /Users/devin/repos/deepseek-harness-gpui diff --unified=8 725e33f29b3c3e336fa9aade145c7de68d95701b d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- rust/apps/dsh-gpui/src/main.rs
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/stop-render-oracle-residual/collect.py

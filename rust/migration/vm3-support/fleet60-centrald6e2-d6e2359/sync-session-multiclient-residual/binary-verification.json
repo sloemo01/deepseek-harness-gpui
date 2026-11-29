@@ -1,0 +1,66 @@
+{
+  "verified_at": "2026-11-29T15:50:40Z",
+  "manifest_candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "manifest_built_at": "2026-11-29T15:20:18.665153+00:00",
+  "files": {
+    "dsh_target": {
+      "path": "/tmp/dshcentralrel-target/release/dsh",
+      "role": "cargo target artifact",
+      "sha256": "39d7ac0d09629d5f2720aa41f64630f1223db53579f93c904d6fe260a940b35a",
+      "expected_sha256": "39d7ac0d09629d5f2720aa41f64630f1223db53579f93c904d6fe260a940b35a",
+      "sha256_matches": true,
+      "size": 62089168,
+      "expected_size": 62089168,
+      "size_matches": true,
+      "mtime_utc": "2026-11-29T15:09:53Z",
+      "manifest_mtime": "2026-11-29T15:20:18.515532+00:00",
+      "mtime_matches_manifest": false,
+      "mtime_utc_exact": "2026-11-29T15:09:53.222431Z"
+    },
+    "dsh_runtime_copy": {
+      "path": "/Users/devin/dsh-fleet60-runtime/dsh",
+      "role": "fleet60 runtime copy used for final launch",
+      "sha256": "39d7ac0d09629d5f2720aa41f64630f1223db53579f93c904d6fe260a940b35a",
+      "expected_sha256": "39d7ac0d09629d5f2720aa41f64630f1223db53579f93c904d6fe260a940b35a",
+      "sha256_matches": true,
+      "size": 62089168,
+      "expected_size": 62089168,
+      "size_matches": true,
+      "mtime_utc": "2026-11-29T15:20:18Z",
+      "manifest_mtime": "2026-11-29T15:20:18.515532+00:00",
+      "mtime_matches_manifest": true,
+      "mtime_utc_exact": "2026-11-29T15:20:18.515532Z"
+    },
+    "dsh-gpui_target": {
+      "path": "/tmp/dshcentralrel-target/release/dsh-gpui",
+      "role": "cargo target artifact",
+      "sha256": "15935f9946dc94184203e6efcdab01abc7d6260f40663d89277515c441e4f892",
+      "expected_sha256": "15935f9946dc94184203e6efcdab01abc7d6260f40663d89277515c441e4f892",
+      "sha256_matches": true,
+      "size": 60899936,
+      "expected_size": 60899936,
+      "size_matches": true,
+      "mtime_utc": "2026-11-29T15:10:09Z",
+      "manifest_mtime": "2026-11-29T15:20:18.576134+00:00",
+      "mtime_matches_manifest": false,
+      "mtime_utc_exact": "2026-11-29T15:10:09.536865Z"
+    },
+    "dsh-gpui_runtime_copy": {
+      "path": "/Users/devin/dsh-fleet60-runtime/dsh-gpui",
+      "role": "fleet60 runtime copy",
+      "sha256": "15935f9946dc94184203e6efcdab01abc7d6260f40663d89277515c441e4f892",
+      "expected_sha256": "15935f9946dc94184203e6efcdab01abc7d6260f40663d89277515c441e4f892",
+      "sha256_matches": true,
+      "size": 60899936,
+      "expected_size": 60899936,
+      "size_matches": true,
+      "mtime_utc": "2026-11-29T15:20:18Z",
+      "manifest_mtime": "2026-11-29T15:20:18.576134+00:00",
+      "mtime_matches_manifest": true,
+      "mtime_utc_exact": "2026-11-29T15:20:18.576134Z"
+    }
+  },
+  "final_launch_binary": "/Users/devin/dsh-fleet60-runtime/dsh",
+  "acceptable": true,
+  "note": "The cargo target artifact and fleet60 runtime copy have identical sha256/size. The runtime copy mtime exactly matches manifest mtime; final measurement uses the runtime copy. Earlier attempt3 used the hash-identical target artifact and is preserved as corroborating evidence."
+}

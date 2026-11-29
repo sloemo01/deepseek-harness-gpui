@@ -1,0 +1,11 @@
+{
+  "lock_path": "/tmp/dsh60-runtime-lock",
+  "acquired_before_launch": true,
+  "owner_file_written_by_runtime_driver_pid": true,
+  "launch_at": "2026-11-29T15:22:11.635131Z",
+  "host_shutdown_returncode": 0,
+  "released_at": "2026-11-29T15:22:36Z",
+  "release_method": "rm -rf /tmp/dsh60-runtime-lock after runtime-summary showed host shutdown_returncode 0 and driver finally killed process tree",
+  "unserialized_processes_launched": 0,
+  "note": "The lock directory may exist afterward because another fleet60 lane is entitled to acquire it; this lane did not steal or remove any later owner."
+}

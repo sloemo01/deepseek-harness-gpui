@@ -1,0 +1,6 @@
+{
+  "written": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/commands-compact-export-feedback-residual/static-analysis.json",
+  "oracle_all_identical": true,
+  "all_defect_owning_regions_byte_identical_since_fleet58": true,
+  "generated_at": "2026-11-29T15:36:03.849846Z"
+}

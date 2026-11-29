@@ -1,0 +1,780 @@
+diff --git a/rust/apps/dsh-gpui/src/main.rs b/rust/apps/dsh-gpui/src/main.rs
+index fd8296071..28e4899c3 100644
+--- a/rust/apps/dsh-gpui/src/main.rs
++++ b/rust/apps/dsh-gpui/src/main.rs
+@@ -229,51 +229,51 @@ use dsh_client_ui_settings_general::units::u158b::{
+     SettingsSectionRegistration, SettingsSectionRegistry,
+ };
+ use dsh_client_ui_settings_general::units::u158b::{
+     composition as settings_composition,
+     views::{SettingsPanelFocus, render_settings_panel},
+ };
+ use dsh_client_ui_settings_models::units::u155b::{
+     CredentialOnboardingHost, DeepSeekOnboardingDialog, ModelsCopy, ModelsReply,
+     OfficialCredentialTarget, OnboardingComplete,
+ };
+ use dsh_client_ui_settings_models::units::u155c::{
+     self as models_join, ModelsSettingsStore, ModelsStatus, WELCOME_NOTICE_ACK_FIELD,
+     WELCOME_NOTICE_SETTINGS_NAMESPACE, WELCOME_NOTICE_VERSION, WelcomeNotice, WelcomeNoticeStore,
+     WelcomeOverlay, WelcomeScopeSnapshot, WelcomeSettingsScope,
+ };
+ use dsh_client_ui_settings_session_log::units::u152c::locales::copy as session_log_copy;
+ use dsh_client_ui_shortcuts::units::u142c::{
+     self as shortcut_ui, ReferenceView, Write as ShortcutWrite, gpui_key_identity,
+ };
+ use dsh_client_ui_sidebar::units::u168a::{
+     self as sidebar_shell, SidebarAction, SidebarPanelMetadata, SidebarState,
+ };
+ use dsh_client_ui_sidebar::units::u168b::official_entry;
+ use dsh_client_ui_sidebar_browser::units::u169b::locales as browser_locales;
+ use dsh_client_ui_sidebar_browser::units::u169b::{
+-    BrowserController, BrowserState, BrowserTabView, SharedBrowserStore,
++    BrowserController, BrowserTabView, SharedBrowserStore,
+ };
+ use dsh_client_ui_sidebar_documentpreview::units::u164a::{
+     document::basename_of,
+     face::document_content,
+     model::ExcelLimits,
+     registry::{
+         DocumentLoadMode, DocumentPreviewDefinition, builtin_document_previews,
+         matching_document_previews,
+     },
+     store::{DocumentFileBytes, RemoteFailure, TextPage, TextTabState},
+     view::{
+         DocumentData, DocumentPreview, DocumentPreviewEvent, DocumentPreviewSnapshot,
+         derive_document_data,
+     },
+     zoom::ZoomPreference,
+ };
+ use dsh_client_ui_sidebar_files::units::u162a::{
+     EntryKind as FileEntryKind, FilesController, FilesNavigatorEvent, FilesNavigatorView,
+     WorkspaceEntry, files_copy,
+ };
+ use dsh_client_ui_sidebar_files::units::u162c::default_search_preferences;
+ use dsh_client_ui_sidebar_right::units::u161a::{
+     SidebarPaneKind, SidebarPaneState, SidebarRightController, SidebarRightLayout,
+     SidebarRightView, SidebarSurface, SidebarTabState, clamp_floating_position, clamp_split_ratio,
+     close_tab, float_tab, occurrence_key, open_tab, sidebar_copy,
+@@ -2367,50 +2367,70 @@ async fn connect_workspace_session(
+         path: workspace.path,
+     })
+ }
+ 
+ fn workspace_location_for_session(
+     workspace_snapshot: &workspace_api::WorkspaceSnapshot,
+     sessions: &api::SessionListState,
+     session_id: &api::SessionId,
+ ) -> Option<(String, String)> {
+     if let Some(workspace) = workspace_snapshot.items.iter().find(|workspace| {
+         workspace
+             .session_ids
+             .iter()
+             .any(|id| id == session_id.as_str())
+     }) {
+         return Some((workspace.workspace_id.clone(), workspace.path.clone()));
+     }
+     let cwd = select_session_directory(sessions, session_id)?;
+     workspace_snapshot
+         .items
+         .iter()
+         .find(|workspace| workspace.path == cwd)
+         .map(|workspace| (workspace.workspace_id.clone(), workspace.path.clone()))
+ }
+ 
++#[cfg(target_os = "macos")]
++fn browser_workspace_key(
++    snapshot: &workspace_api::WorkspaceSnapshot,
++    session_id: &str,
++) -> Option<String> {
++    if snapshot.phase != workspace_api::WorkspaceListPhase::Ready {
++        return None;
++    }
++    Some(
++        snapshot
++            .items
++            .iter()
++            .find(|workspace| workspace.session_ids.iter().any(|id| id == session_id))
++            .map_or_else(
++                || format!("session:{session_id}"),
++                |workspace| format!("cwd:{}", workspace.path),
++            ),
++    )
++}
++
+ #[derive(Clone, Debug, PartialEq, Eq)]
+ enum FileWorkspaceTarget {
+     Manual,
+     Rooted { key: String, path: String },
+     Unresolved,
+ }
+ 
+ /// Resolve the file root owned by the active Session. The projected Session
+ /// working directory (then catalog cwd) is the access boundary, exactly as the
+ /// Host workspace-files scope resolves it. A matching Workspace path supplies
+ /// the stable workspace key; registered membership and creation hints bridge
+ /// catalog rows whose cwd projection has not arrived yet. A missing catalog
+ /// row is unresolved rather than a wrong root; only sessionless or explicitly
+ /// cwd-less state uses the launch root.
+ fn file_workspace_target_for_session(
+     workspace_snapshot: Option<&workspace_api::WorkspaceSnapshot>,
+     sessions: &api::SessionListState,
+     active_session_id: Option<&api::SessionId>,
+ ) -> FileWorkspaceTarget {
+     let Some(session_id) = active_session_id else {
+         return FileWorkspaceTarget::Manual;
+     };
+     if let Some(cwd) = select_session_directory(sessions, session_id) {
+         if let Some(workspace) = workspace_snapshot.and_then(|snapshot| {
+             snapshot
+@@ -4590,52 +4610,52 @@ struct HarnessShell {
+     directory_picker: LocalDirectoryPicker,
+     workspace_action_busy: bool,
+     toggle_focus: FocusHandle,
+     new_session_focus: FocusHandle,
+     terminal_focus: FocusHandle,
+     terminal_rename_focus: FocusHandle,
+     terminal_rename: Option<(String, String, String)>,
+     terminal_sidebar: SidebarRightController,
+     terminals: Option<Arc<ClientTerminals>>,
+     terminal_views: HashMap<(String, String), Arc<TerminalView>>,
+     terminal_presentations: HashMap<(String, String), TerminalPresentation>,
+     terminal_layouts: HashMap<String, SidebarRightLayout>,
+     terminal_watches: HashMap<String, TerminalRosterWatch>,
+     terminal_roster_sender: mpsc::Sender<(String, Vec<WebTerminalInfo>)>,
+     terminal_roster_receiver: mpsc::Receiver<(String, Vec<WebTerminalInfo>)>,
+     terminal_agent_controlled: HashMap<String, BTreeSet<String>>,
+     terminal_shells: Vec<HostTerminalShell>,
+     terminal_shells_requested: bool,
+     terminal_shells_generation: u64,
+     terminal_shell_cancellation: Option<TerminalCancelToken>,
+     terminal_shell_menu_open: bool,
+     terminal_selected_shell: Option<String>,
+     terminal_error: Option<String>,
+     terminal_scrolls: HashMap<(String, String), ScrollHandle>,
+     terminal_pump_started: bool,
+-    browser_store: SharedBrowserStore,
+-    browser_views: HashMap<String, Entity<BrowserTabView>>,
++    browser_stores: HashMap<String, SharedBrowserStore>,
++    browser_views: HashMap<(String, String), Entity<BrowserTabView>>,
+     #[cfg(target_os = "macos")]
+     browser_host: Option<reqwest::Url>,
+     right_tab_menu: Option<String>,
+     right_more_menu_open: bool,
+     right_unpinned_guide_entries: BTreeSet<String>,
+     runtime: Entity<ChatRuntime>,
+     session_view: NativeSessionView,
+     header_menu: Option<NativeHeaderMenu>,
+     project_menu: Option<(String, gpui::Point<gpui::Pixels>)>,
+     session_panel_state: SessionPanelState,
+     trajectory_table: Entity<TrajectoryTable>,
+     pending_trajectory_inspect_call_id: Option<String>,
+     session_open_target: Entity<OpenTargetButton>,
+     usage_open_turns: BTreeSet<u32>,
+     copied_turn: Option<(u32, u64)>,
+     copied_question_replies: HashMap<String, Task<()>>,
+     backend_revision: u64,
+     transcript_list: ListState,
+     transcript_scrolled_up: bool,
+     transcript_limits: ResidencyLimits,
+     compaction_interactions: RefCell<BTreeMap<u64, CompactionInteractionState>>,
+     compaction_cancellations: RefCell<BTreeMap<(u64, u64), CompactionCancellation>>,
+     system_prompt_open_rows: RefCell<BTreeSet<String>>,
+     process_open_rows: RefCell<VecDeque<String>>,
+     skill_rows: BTreeMap<String, Entity<SkillRow>>,
+@@ -6225,51 +6245,51 @@ impl HarnessShell {
+             directory_picker: LocalDirectoryPicker::new(None),
+             workspace_action_busy: false,
+             toggle_focus: cx.focus_handle().tab_index(1).tab_stop(true),
+             new_session_focus: cx.focus_handle().tab_index(2).tab_stop(true),
+             terminal_focus: cx.focus_handle().tab_index(4).tab_stop(true),
+             terminal_rename_focus: cx.focus_handle(),
+             terminal_rename: None,
+             terminal_sidebar,
+             terminals: None,
+             terminal_views: HashMap::new(),
+             terminal_presentations: HashMap::new(),
+             terminal_layouts: HashMap::new(),
+             terminal_watches: HashMap::new(),
+             terminal_roster_sender,
+             terminal_roster_receiver,
+             terminal_agent_controlled: HashMap::new(),
+             terminal_shells: Vec::new(),
+             terminal_shells_requested: false,
+             terminal_shells_generation: 0,
+             terminal_shell_cancellation: None,
+             terminal_shell_menu_open: false,
+             terminal_selected_shell: None,
+             terminal_error: None,
+             terminal_scrolls: HashMap::new(),
+             terminal_pump_started: false,
+-            browser_store: Rc::new(RefCell::new(BrowserState::default())),
++            browser_stores: HashMap::new(),
+             browser_views: HashMap::new(),
+             #[cfg(target_os = "macos")]
+             browser_host: None,
+             right_tab_menu: None,
+             right_more_menu_open: false,
+             right_unpinned_guide_entries: BTreeSet::new(),
+             runtime,
+             session_view: NativeSessionView::Chat,
+             header_menu: None,
+             project_menu: None,
+             session_panel_state: SessionPanelState::default(),
+             trajectory_table,
+             pending_trajectory_inspect_call_id: None,
+             session_open_target,
+             usage_open_turns: BTreeSet::new(),
+             copied_turn: None,
+             copied_question_replies: HashMap::new(),
+             backend_revision: initial_backend_revision,
+             transcript_list: ListState::new(0, ListAlignment::Bottom, px(600.0)),
+             transcript_scrolled_up: false,
+             transcript_limits: ResidencyLimits::default(),
+             compaction_interactions: RefCell::new(BTreeMap::new()),
+             compaction_cancellations: RefCell::new(BTreeMap::new()),
+             system_prompt_open_rows: RefCell::new(BTreeSet::new()),
+             process_open_rows: RefCell::new(VecDeque::new()),
+@@ -13815,53 +13835,55 @@ impl HarnessShell {
+             for pane in self.terminal_sidebar.layout.floating.values_mut() {
+                 if pane.tabs.iter().any(|tab| occurrence_key(tab) == key) {
+                     pane.active = Some(key.into());
+                     break;
+                 }
+             }
+         }
+         if self
+             .right_tab(key)
+             .is_some_and(|tab| tab.id == "terminal" || tab.page == "terminal")
+         {
+             let _ = self.ensure_terminal_view(key);
+         }
+     }
+ 
+     fn close_terminal_tab(&mut self, key: &str) {
+         let session = self.terminal_sidebar.session_id.clone();
+         let kind = self.right_tab(key).map(|tab| tab.id);
+         let content_id = self.terminal_content_for_key(key);
+         if kind.as_deref() == Some("terminal")
+             && let (Some(service), Some(content_id)) = (self.terminals.clone(), content_id)
+         {
+             service.close(&session, key, &content_id, None);
+         }
+         if kind.as_deref() == Some("browser") {
+-            self.browser_store.borrow_mut().forget(key);
++            if let Some(store) = self.browser_stores.get(&session) {
++                store.borrow_mut().forget(key);
++            }
++            self.browser_views.remove(&(session.clone(), key.to_owned()));
+         }
+-        self.browser_views.remove(key);
+         if self.right_tab_menu.as_deref() == Some(key) {
+             self.right_tab_menu = None;
+         }
+         if self
+             .terminal_rename
+             .as_ref()
+             .is_some_and(|(rename_key, _, _)| rename_key == key)
+         {
+             self.terminal_rename = None;
+         }
+         if let Some(presentation) = self
+             .terminal_presentations
+             .get_mut(&(session.clone(), key.to_owned()))
+         {
+             presentation.unmount();
+         }
+         self.terminal_presentations
+             .remove(&(session.clone(), key.to_owned()));
+         self.terminal_views
+             .remove(&(session.clone(), key.to_owned()));
+         self.terminal_scrolls.remove(&(session, key.to_owned()));
+         self.terminal_sidebar.close(key);
+         self.sync_terminal_retention();
+     }
+ 
+@@ -13983,122 +14005,141 @@ impl HarnessShell {
+ 
+     fn open_files_page(&mut self) -> String {
+         self.files_open = true;
+         self.open_dock_page("files", "Files".into())
+     }
+ 
+     fn open_browser_page(&mut self) -> String {
+         let guide_key = self
+             .active_right_tab()
+             .filter(|tab| tab.guide)
+             .map(|tab| occurrence_key(&tab));
+         let id = uuid::Uuid::new_v4().to_string();
+         let key = self.terminal_sidebar.open_content(
+             "browser",
+             Some(format!("sidebar://browser/{id}")),
+             Some(id),
+             None,
+         );
+         if let Some(guide_key) = guide_key {
+             self.terminal_sidebar.close(&guide_key);
+             self.terminal_sidebar.layout.primary.active = Some(key.clone());
+         }
+         key
+     }
+ 
+-    fn ensure_browser_view(&mut self, key: &str, cx: &mut Context<Self>) -> Entity<BrowserTabView> {
+-        if let Some(view) = self.browser_views.get(key) {
++    #[cfg(target_os = "macos")]
++    fn active_browser_workspace(&self, cx: &App) -> Option<String> {
++        let snapshot = self.runtime.read(cx).workspaces.as_ref()?.snapshot();
++        browser_workspace_key(&snapshot, &self.terminal_sidebar.session_id)
++    }
++
++    #[cfg(target_os = "macos")]
++    fn ensure_browser_view(
++        &mut self,
++        key: &str,
++        workspace: &str,
++        cx: &mut Context<Self>,
++    ) -> Entity<BrowserTabView> {
++        let session = self.terminal_sidebar.session_id.clone();
++        let view_key = (session.clone(), key.to_owned());
++        if let Some(view) = self.browser_views.get(&view_key) {
+             return view.clone();
+         }
+-        let initial = self.browser_store.borrow().by_tab.get(key).cloned();
++        let store = self.browser_stores.entry(session.clone()).or_default().clone();
++        let initial = store.borrow().by_tab.get(key).cloned();
+         let controller = BrowserController::new(
+             key,
+             "https://app.deepseek.local",
+             initial,
+-            self.browser_store.clone(),
++            store,
+         );
+         let view = cx.new(|cx| BrowserTabView::new(controller, cx));
+-        #[cfg(target_os = "macos")]
+         if let Some(host) = self.browser_host.clone() {
+             let shell = cx.weak_entity();
+             let source_key = key.to_owned();
+             cx.observe(&view, |_, _, cx| cx.notify()).detach();
+             view.update(cx, |view, cx| {
+                 view.attach_webkit(
+                     host,
++                    workspace,
+                     move |url, cx| {
+                         let _ = shell.update(cx, |this, cx| {
+-                            if this.right_tab(&source_key).is_none() {
++                            if this.terminal_sidebar.session_id != session
++                                || this.right_tab(&source_key).is_none()
++                            {
+                                 return;
+                             }
++                            let Some(workspace) = this.active_browser_workspace(cx) else {
++                                return;
++                            };
+                             let key = this.open_browser_page();
+-                            this.ensure_browser_view(&key, cx)
++                            this.ensure_browser_view(&key, &workspace, cx)
+                                 .update(cx, |view, cx| view.load_webkit_url(&url, cx));
+                             cx.notify();
+                         });
+                     },
+                     cx,
+                 );
+             });
+         }
+-        self.browser_views.insert(key.to_owned(), view.clone());
++        self.browser_views.insert(view_key, view.clone());
+         view
+     }
+ 
+     #[cfg(target_os = "macos")]
+     fn sync_browser_host(&mut self) {
+         let host = self.host_bridge.backend.as_ref().and_then(|backend| {
+             let (_, host) = backend.host()?;
+             let ready = host.process()?.ready_receiver();
+             let ready = ready.borrow();
+             reqwest::Url::parse(&ready.as_ref()?.as_ref().ok()?.url).ok()
+         });
+         if host != self.browser_host {
+             self.browser_views.clear();
+             self.browser_host = host;
+         }
+     }
+ 
+     #[cfg(target_os = "macos")]
+     fn sync_browser_visibility(&mut self, dock_visible: bool, cx: &mut Context<Self>) {
+         let visible = if dock_visible && !self.settings_state.open && self.right_tab_menu.is_none()
+         {
+             let layout = &self.terminal_sidebar.layout;
+             std::iter::once(&layout.primary)
+                 .chain(layout.secondary.iter())
+                 .chain(layout.floating.values())
+                 .filter_map(|pane| self.right_tab_in_pane(pane))
+                 .filter(|tab| tab.id == "browser")
+                 .map(|tab| occurrence_key(&tab))
+                 .collect::<BTreeSet<_>>()
+         } else {
+             BTreeSet::new()
+         };
+-        for (key, view) in &self.browser_views {
+-            view.update(cx, |view, cx| {
+-                view.set_webkit_visible(visible.contains(key), cx)
+-            });
++        for ((session, key), view) in &self.browser_views {
++            let show = session == &self.terminal_sidebar.session_id && visible.contains(key);
++            view.update(cx, |view, cx| view.set_webkit_visible(show, cx));
+         }
+     }
+ 
+     /// Begin the oracle's inline terminal-title editor. Dockkit owns the drag
+     /// gesture, so the double-click itself neither starts a drag nor selects the tab twice.
+     fn begin_terminal_rename(&mut self, key: &str, window: &mut Window, cx: &mut Context<Self>) {
+         let Some((key, view)) = self.terminal_for_key(key) else {
+             return;
+         };
+         let state = view.state.get_snapshot();
+         let title = state
+             .title
+             .clone()
+             .or_else(|| state.info.as_ref().map(|info| info.title.clone()))
+             .or_else(|| self.right_tab(&key).and_then(|tab| tab.title))
+             .unwrap_or_else(|| terminal_copy(cx, "title", &[]).to_string());
+         self.terminal_rename = Some((key, title.clone(), title));
+         self.right_tab_menu = None;
+         window.focus(&self.terminal_rename_focus);
+         cx.notify();
+     }
+ 
+     fn cancel_terminal_rename(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+         if self.terminal_rename.take().is_some() {
+             window.focus(&self.terminal_focus);
+@@ -15604,60 +15645,61 @@ impl HarnessShell {
+         let mut chips = div()
+             .id(SharedString::from(format!("right-strip-tabs-{pane_id}")))
+             .flex()
+             .items_center()
+             .min_w_0()
+             .overflow_x_scroll()
+             .track_scroll(&strip_scroll);
+         let docked_tab_count = self.terminal_sidebar.layout.primary.tabs.len()
+             + self
+                 .terminal_sidebar
+                 .layout
+                 .secondary
+                 .as_ref()
+                 .map_or(0, |pane| pane.tabs.len());
+         for tab in pane.tabs.clone() {
+             let key = occurrence_key(&tab);
+             let active_key = pane.active.as_deref() == Some(key.as_str());
+             let view_key = (self.terminal_sidebar.session_id.clone(), key.clone());
+             let host_info = self
+                 .terminal_views
+                 .get(&view_key)
+                 .and_then(|view| view.state.get_snapshot().info);
+             let terminal_title = if tab.guide {
+                 sidebar_copy(cx, "tab.guide.title", &[]).to_string()
+             } else if tab.id == "browser" {
+-                self.browser_store
+-                    .borrow()
+-                    .by_tab
+-                    .get(&key)
+-                    .and_then(|state| {
+-                        dsh_client_ui_sidebar_browser::units::u169b::current_browser_target(Some(state))
++                self.browser_stores
++                    .get(&self.terminal_sidebar.session_id)
++                    .and_then(|store| {
++                        dsh_client_ui_sidebar_browser::units::u169b::current_browser_target(
++                            store.borrow().by_tab.get(&key),
++                        )
++                        .map(|target| target.title.clone())
+                     })
+                     .map_or_else(
+                         || browser_locales::copy(cx.global::<Catalog>().locale(), "type.label", &[]),
+-                        |target| target.title.clone(),
++                        |title| title,
+                     )
+             } else {
+                 host_info
+                     .as_ref()
+                     .map(|info| info.title.clone())
+                     .or(tab.title.clone())
+                     .unwrap_or_else(|| title.to_string())
+             };
+             let agent_controlled = host_info.as_ref().is_some_and(|info| {
+                 info.origin == HostTerminalParty::Agent && info.control == HostTerminalParty::Agent
+             });
+             let sandbox_badge = !agent_controlled
+                 && host_info.as_ref().is_some_and(|info| {
+                     matches!(
+                         info.sandbox_mode,
+                         Some(HostSandboxMode::ReadOnly | HostSandboxMode::WorkspaceWrite)
+                     )
+                 });
+             let renameable_terminal = tab.id == "terminal" || tab.page == "terminal";
+             let editing_title = self
+                 .terminal_rename
+                 .as_ref()
+                 .filter(|(rename_key, _, _)| rename_key == &key)
+                 .map(|(_, _, draft)| draft.clone());
+             let select_key = key.clone();
+@@ -16276,55 +16318,62 @@ impl HarnessShell {
+                         Some(path)
+                     }
+                 });
+             let workspace_path = addressed_path.and_then(|path| {
+                 self.workspace.as_ref().and_then(|workspace| {
+                     workspace.workspace_relative(&path).or_else(|| {
+                         let root = workspace.root().to_string_lossy().replace('\\', "/");
+                         path.strip_prefix(&format!("{root}/"))
+                             .map(|relative| relative.trim_matches('/').to_owned())
+                     })
+                 })
+             });
+             if let Some(path) = workspace_path {
+                 self.activate_document_path(path, cx);
+                 body = body.child(self.document_preview.clone());
+             } else {
+                 body = body.child(
+                     div()
+                         .p(px(12.0))
+                         .text_color(p.alias_label_tertiary)
+                         .child(sidebar_copy(cx, "tab.unavailable", &[])),
+                 );
+             }
+         } else if active_tab_kind.as_deref() == Some("browser") {
+             #[cfg(target_os = "macos")]
+-            let ready = self.browser_host.is_some();
++            let browser = active_tab_key.as_deref().and_then(|key| {
++                let view_key = (self.terminal_sidebar.session_id.clone(), key.to_owned());
++                if let Some(browser) = self.browser_views.get(&view_key) {
++                    return Some(browser.clone());
++                }
++                self.browser_host.as_ref()?;
++                let workspace = self.active_browser_workspace(cx)?;
++                Some(self.ensure_browser_view(key, &workspace, cx))
++            });
+             #[cfg(not(target_os = "macos"))]
+-            let ready = false;
+-            if let Some(key) = active_tab_key.clone().filter(|_| ready) {
+-                let browser = self.ensure_browser_view(&key, cx);
++            let browser: Option<Entity<BrowserTabView>> = None;
++            if let Some(browser) = browser {
+                 body = body.child(browser);
+             } else {
+                 body = body.child(
+                     div()
+                         .p(px(12.0))
+                         .text_color(p.alias_label_tertiary)
+                         .child(sidebar_copy(cx, "tab.unavailable", &[])),
+                 );
+             }
+         } else {
+             let description = terminal_copy(cx, "description", &[]);
+             let terminal_entry_title = terminal_copy(cx, "new", &[]);
+             let mut guide = div()
+                 .flex()
+                 .flex_col()
+                 .flex_1()
+                 .items_center()
+                 .justify_center()
+                 .gap(px(14.0))
+                 .px(px(24.0))
+                 .py(px(14.0))
+                 .id("terminal-guide-scroll")
+                 .overflow_y_scroll()
+                 .child(
+                     div()
+@@ -22082,50 +22131,76 @@ mod tests {
+                         source_event_seqs: None,
+                         surface_op: Some(json!("append")),
+                     })],
+                     ComposerProjectionValues::default(),
+                 );
+                 runtime
+             })
+         });
+         let host_bridge = HostBridge {
+             backend: None,
+             backend_error: None,
+             runtime: tokio_runtime.handle().clone(),
+             http: reqwest::Client::new(),
+         };
+         let (view, cx) = cx.add_window_view(|window, cx| {
+             HarnessShell::new(window, cx, runtime.clone(), host_bridge.clone())
+         });
+         cx.simulate_resize(gpui::size(px(900.0), px(600.0)));
+         cx.run_until_parked();
+         view.update(cx, |this, _| {
+             assert!(this.transcript_list.item_count() > 0);
+             assert!(this.transcript_list.viewport_bounds().size.height > px(100.0));
+         });
+     }
+ 
++    #[gpui::test]
++    async fn appearance_cards_share_a_row_or_stack_together(cx: &mut gpui::TestAppContext) {
++        cx.update(|cx| dsh_ui_prelude::init(cx, Appearance::Light, Locale::En));
++        let (_, cx) = cx.add_window_view(|_, cx| {
++            ThemeAppearanceRow::new(ThemeRuntime::new(None, false, None), "en", cx)
++        });
++        let bounds = |cx: &mut gpui::VisualTestContext| {
++            ["appearance-light", "appearance-dark", "appearance-system"]
++                .map(|name| cx.debug_bounds(name).expect("appearance card"))
++        };
++
++        cx.simulate_resize(gpui::size(px(480.0), px(400.0)));
++        cx.run_until_parked();
++        let [light, dark, system] = bounds(cx);
++        assert_eq!(light.origin.y, dark.origin.y, "{light:?} {dark:?} {system:?}");
++        assert_eq!(dark.origin.y, system.origin.y);
++        assert!(light.origin.x < dark.origin.x && dark.origin.x < system.origin.x);
++
++        cx.simulate_resize(gpui::size(px(330.0), px(400.0)));
++        cx.run_until_parked();
++        let [light, dark, system] = bounds(cx);
++        assert_eq!(light.origin.x, dark.origin.x);
++        assert_eq!(dark.origin.x, system.origin.x);
++        assert!(light.origin.y < dark.origin.y && dark.origin.y < system.origin.y);
++    }
++
+     #[gpui::test]
+     async fn shell_hero_composer_layout_uses_conversation_width(cx: &mut gpui::TestAppContext) {
+         let tokio_runtime = tokio::runtime::Runtime::new().expect("tokio runtime");
+         cx.update(|cx| dsh_ui_prelude::init(cx, Appearance::Light, Locale::En));
+         let runtime = cx.update(|cx| cx.new(|_| ChatRuntime::default()));
+         let host_bridge = HostBridge {
+             backend: None,
+             backend_error: None,
+             runtime: tokio_runtime.handle().clone(),
+             http: reqwest::Client::new(),
+         };
+         let (view, cx) = cx.add_window_view(|window, cx| {
+             HarnessShell::new(window, cx, runtime.clone(), host_bridge.clone())
+         });
+         view.update(cx, |this, cx| {
+             // The right dock intentionally only opens against a live session,
+             // so the harness binds one before applying right-panel pressure.
+             this.runtime.update(cx, |runtime, _| {
+                 runtime.active_session_id = Some(api::SessionId::new("test-session"));
+                 runtime.active_session_blank = Some(true);
+             });
+             this.composer.update(cx, |bar, cx| {
+                 bar.editor().update(cx, |input, cx| {
+                     input.set_draft(
+                         Draft::new("abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz"),
+@@ -22330,50 +22405,118 @@ mod tests {
+ 
+     fn workspace(id: &str, path: &str, session_ids: &[&str]) -> workspace_api::WorkspaceView {
+         workspace_api::WorkspaceView {
+             workspace_id: id.to_owned(),
+             path: path.to_owned(),
+             title: id.to_owned(),
+             session_ids: session_ids.iter().map(|id| (*id).to_owned()).collect(),
+             created_at: "2026-01-01T00:00:00Z".to_owned(),
+             updated_at: "2026-01-01T00:00:00Z".to_owned(),
+         }
+     }
+ 
+     fn workspace_snapshot(
+         items: Vec<workspace_api::WorkspaceView>,
+     ) -> workspace_api::WorkspaceSnapshot {
+         workspace_api::WorkspaceSnapshot {
+             items,
+             archived_session_ids: Vec::new(),
+             pinned_session_ids: Vec::new(),
+             state: workspace_api::WorkspaceLoadState::Idle,
+             phase: workspace_api::WorkspaceListPhase::Ready,
+             error: None,
+         }
+     }
+ 
++    #[cfg(target_os = "macos")]
++    #[test]
++    fn browser_storage_uses_registered_cwd_and_isolates_ungrouped_sessions() {
++        let mut snapshot = workspace_snapshot(vec![
++            workspace("first", "/project", &["a", "b"]),
++            workspace("renamed-record", "/project", &["c"]),
++            workspace("other", "/other", &["d"]),
++        ]);
++        for session in ["a", "b", "c"] {
++            assert_eq!(
++                browser_workspace_key(&snapshot, session).as_deref(),
++                Some("cwd:/project")
++            );
++        }
++        assert_eq!(
++            browser_workspace_key(&snapshot, "d").as_deref(),
++            Some("cwd:/other")
++        );
++        assert_eq!(
++            browser_workspace_key(&snapshot, "e").as_deref(),
++            Some("session:e")
++        );
++        snapshot.phase = workspace_api::WorkspaceListPhase::Pending;
++        assert_eq!(browser_workspace_key(&snapshot, "a"), None);
++    }
++
++    #[cfg(target_os = "macos")]
++    #[gpui::test]
++    async fn browser_occurrences_are_owned_by_their_sessions(cx: &mut gpui::TestAppContext) {
++        let tokio_runtime = tokio::runtime::Runtime::new().expect("tokio runtime");
++        cx.update(|cx| dsh_ui_prelude::init(cx, Appearance::Light, Locale::En));
++        let runtime = cx.update(|cx| cx.new(|_| ChatRuntime::default()));
++        let host_bridge = HostBridge {
++            backend: None,
++            backend_error: None,
++            runtime: tokio_runtime.handle().clone(),
++            http: reqwest::Client::new(),
++        };
++        let (view, cx) = cx.add_window_view(|window, cx| {
++            HarnessShell::new(window, cx, runtime, host_bridge)
++        });
++        view.update(cx, |shell, cx| {
++            shell.session_id = SessionId("first".into());
++            shell.sync_terminal_session();
++            let first_key = shell.open_browser_page();
++            let first_view = shell.ensure_browser_view(&first_key, "cwd:/first", cx);
++
++            shell.session_id = SessionId("second".into());
++            shell.sync_terminal_session();
++            let second_key = shell.open_browser_page();
++            let second_view = shell.ensure_browser_view(&second_key, "cwd:/second", cx);
++            assert_eq!(first_key, second_key);
++            assert_ne!(first_view.entity_id(), second_view.entity_id());
++            assert!(!Rc::ptr_eq(
++                &shell.browser_stores["first"],
++                &shell.browser_stores["second"],
++            ));
++            shell.close_terminal_tab(&second_key);
++
++            shell.session_id = SessionId("first".into());
++            shell.sync_terminal_session();
++            assert_eq!(
++                shell.ensure_browser_view(&first_key, "cwd:/first", cx).entity_id(),
++                first_view.entity_id()
++            );
++        });
++    }
++
+     #[test]
+     fn file_workspace_target_prefers_session_cwd_over_registered_membership() {
+         let session_id = api::SessionId::new("session-a");
+         let sessions = session_list(vec![session_summary("session-a", Some("/elsewhere"))]);
+         let snapshot = workspace_snapshot(vec![workspace(
+             "workspace-a",
+             "/workspace-a",
+             &["session-a"],
+         )]);
+ 
+         assert_eq!(
+             file_workspace_target_for_session(Some(&snapshot), &sessions, Some(&session_id)),
+             FileWorkspaceTarget::Rooted {
+                 key: "cwd:/elsewhere".to_owned(),
+                 path: "/elsewhere".to_owned(),
+             }
+         );
+     }
+ 
+     #[test]
+     fn file_workspace_target_uses_registered_membership_without_session_cwd() {
+         let session_id = api::SessionId::new("session-a");
+         let sessions = session_list(vec![session_summary("session-a", None)]);
+         let snapshot = workspace_snapshot(vec![workspace(
+             "workspace-a",

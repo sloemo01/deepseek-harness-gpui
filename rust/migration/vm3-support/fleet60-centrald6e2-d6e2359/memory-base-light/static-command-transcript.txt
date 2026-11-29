@@ -1,0 +1,60 @@
+## binary verification
+verification time UTC: 2026-11-29T15:24:53Z
+manifest candidate_commit: d6e23593aa48c69ef4e823a842eaddb61d2ad200
+expected candidate_commit: d6e23593aa48c69ef4e823a842eaddb61d2ad200
+
+39d7ac0d09629d5f2720aa41f64630f1223db53579f93c904d6fe260a940b35a  /Users/devin/dsh-fleet60-runtime/dsh
+15935f9946dc94184203e6efcdab01abc7d6260f40663d89277515c441e4f892  /Users/devin/dsh-fleet60-runtime/dsh-gpui
+
+/Users/devin/dsh-fleet60-runtime/dsh mtime=2026-11-29T07:20:18-0800 size=62089168
+/Users/devin/dsh-fleet60-runtime/dsh-gpui mtime=2026-11-29T07:20:18-0800 size=60899936
+/Users/devin/dsh-fleet60-runtime/build-manifest.json mtime=2026-11-29T07:20:18-0800 size=963
+
+dsh sha_matches= True size_matches= True sha256= 39d7ac0d09629d5f2720aa41f64630f1223db53579f93c904d6fe260a940b35a size= 62089168 manifest_mtime= 2026-11-29T15:20:18.515532+00:00
+dsh-gpui sha_matches= True size_matches= True sha256= 15935f9946dc94184203e6efcdab01abc7d6260f40663d89277515c441e4f892 size= 60899936 manifest_mtime= 2026-11-29T15:20:18.576134+00:00
+manifest built_at= 2026-11-29T15:20:18.665153+00:00
+
+## candidate/source refs
+candidate exact commit: d6e23593aa48c69ef4e823a842eaddb61d2ad200
+dsh-central-baea HEAD: d6e23593aa48c69ef4e823a842eaddb61d2ad200
+dsh-central-baea status --short:
+
+memory target refs:
+rust/migration/validation/README.md lines 30-37 (150 MiB release contract)
+rust/migration/validation/memory-rss-harness/src/lib.rs lines 1-7 and 17-18 (150 MiB total RSS, 16 MiB growth)
+rust/apps/cli/src/profile_resolution.rs lines 24-41 (admitted legacy entries/materialize at boot)
+rust/apps/cli/src/profile_resolution.rs lines 65-73 (NodeJsBridge + RuntimeLegacyResolver)
+rust/apps/cli/src/profile_resolution.rs lines 308-316 (default node executable/spawn)
+rust/apps/cli/src/legacy-payload-materializer.mjs lines 136-147 (npm install typescript)
+rust/apps/cli/src/legacy-payload-materializer.mjs lines 383-389 (npm install externals)
+rust/crates/cordis/src/js_bridge/node_worker.rs lines 86-123 (single lazily replaced worker process structure)
+rust/crates/cordis/src/js_bridge/node_worker.rs lines 928-970 (post-fleet58 native runtime-context transport addition)
+
+## oracle search row count
+       0 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/memory-base-light/oracle-search.txt
+
+## candidate-vs-fleet58 static diff
+memory-relevant blob diff: 725e33f29b3c3e336fa9aade145c7de68d95701b -> d6e23593aa48c69ef4e823a842eaddb61d2ad200
+M	rust/crates/cordis/src/js_bridge/mod.rs
+M	rust/crates/cordis/src/js_bridge/node_worker.rs
+(blank rows mean no changes; listed rows changed)
+
+blob hashes at exact candidate:
+rust/apps/cli/src/profile_resolution.rs 61f8b864969381e47c06bd78be6a495dc0ad942c
+rust/apps/cli/src/legacy-payload-materializer.mjs f5721f23a18f07deecc7f910b9819703fcb93413
+rust/migration/validation/memory-rss-harness/src/lib.rs c9581b527466c7cb596bafee4e25ac74dfdd5b40
+rust/migration/validation/README.md 99a8741a20256aa492dd94fb091312201403348f
+rust/crates/cordis/src/js_bridge/node_worker.rs f85a536c48775e8abdd5fecbea960b65511cd3b8
+rust/crates/cordis/src/js_bridge/mod.rs 64ff079e7d8026c7fa716b90d205529fc945deec
+
+summary diffstat for these paths:
+ rust/crates/cordis/src/js_bridge/mod.rs         |  1 +
+ rust/crates/cordis/src/js_bridge/node_worker.rs | 25 ++++++++++++++++++++++++-
+ 2 files changed, 25 insertions(+), 1 deletion(-)
+
+## exact candidate log
+d6e23593aa48c69ef4e823a842eaddb61d2ad200 2026-11-29T07:16:08-08:00 docs: readme progress — fusion wave-2 (ask-question, permissions, think rows)
+
+## central worktree
+HEAD=d6e23593aa48c69ef4e823a842eaddb61d2ad200
+status-lines=0

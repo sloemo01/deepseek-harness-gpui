@@ -1,0 +1,7 @@
+0d268ed071bdedc1762d309f06f59754b9e960ec7b7a4805ab6926c4bb25be72  /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/workspace-rows-icons-visual/rust-u165c-view.rs
+298e55d4f8038ee2400f44e6a3fb9326a5e9d8087e527ee78ca9f041b8d9d3ad  /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/workspace-rows-icons-visual/rust-u163b-styles.rs
+ccf31e4be17ed35a4104b6968865ba08796777dc9ed2e3c19db814b888c2f4f2  /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/workspace-rows-icons-visual/rust-generated-icons.rs
+e6930718c256d1bd10e88800c81e992dd2d314991153e2fe45c2e1712260791d  /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/workspace-rows-icons-visual/rust-ui-prelude-components.rs
+1d32a8fad6ef4f3dd6c8510c700b42665a1fa94439227018abefa4e5fe27e228  /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/workspace-rows-icons-visual/rust-u163a-tree.rs
+1d38c7a429faf06acf85c240cee730bffdccfee7b26d737e2d41a1f4fbb4b4da  /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/workspace-rows-icons-visual/rust-ui-core-workspace-tree.rs
+1a6f8d2da6feb15b48bfa2cbff1294f3785f7d6aca5f0062f174ff3827fd0b69  /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/workspace-rows-icons-visual/rust-main-workspace-excerpt.rs

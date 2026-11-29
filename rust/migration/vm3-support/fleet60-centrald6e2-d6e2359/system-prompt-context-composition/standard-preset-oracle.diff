@@ -1,0 +1,12 @@
+--- /tmp/clone-standard.patch.yml	2026-11-29 07:35:18
++++ /Users/devin/repos/deepseek-harness/packages/bundle/web-app/presets/standard.patch.yml	2026-11-27 16:56:02
+@@ -27,7 +27,8 @@
+           - id: tool-fs
+             name: '@deepseek-ai/dsh-tool-fs'
+             config:
+-              applyPatch: true
++              # Set false to drop the apply_patch tool beside edit.
++              applyPatch: false
+           - id: tool-fs-search
+             name: '@deepseek-ai/dsh-tool-fs-search'
+             config:

@@ -1,0 +1,262 @@
+{
+  "generated_at": "2026-11-29T15:44:30.240301Z",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/memory-payload-node-attribution",
+  "file_count": 51,
+  "files": [
+    {
+      "file": "admission-diff.json",
+      "bytes": 2757,
+      "sha256": "f5437376a686e5725a56644783950d1197fdcc9bd9a9da195498fe26f513dea3"
+    },
+    {
+      "file": "analysis.json",
+      "bytes": 2157,
+      "sha256": "de34430ba057ca441d5c50916d7f11fde664822b86e7914de1e1e578c212ce85"
+    },
+    {
+      "file": "analyze-stderr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "file": "analyze-stdout.json",
+      "bytes": 2158,
+      "sha256": "5a45ecca95efc2e366eef87043e0b7ac7f3cff109a586cdc3973a28fcf9ec9ca"
+    },
+    {
+      "file": "analyze_memory.py",
+      "bytes": 2599,
+      "sha256": "604d5d8915a85e1dde2769a27190cfcb1ef79522cff0942da6869c242765f14b"
+    },
+    {
+      "file": "artifact-discipline-check.txt",
+      "bytes": 183,
+      "sha256": "66057e4e58ffff79baee42f9ce3ecdaa0336f9691dc4aae7689fd4d7421efb2b"
+    },
+    {
+      "file": "binary-prelaunch-verification.txt",
+      "bytes": 1607,
+      "sha256": "fa0f3992fa73d98f5bae530e3bc96d9862201536dcc3f6c6f6d7f8ca629ec699"
+    },
+    {
+      "file": "binary-verification.json",
+      "bytes": 1566,
+      "sha256": "989e880dbc289337c642c3c44363bd3fa034557a826f7b9e977c0f35a6cb530c"
+    },
+    {
+      "file": "build-manifest.copy.json",
+      "bytes": 963,
+      "sha256": "dfe91eb2e0c95d85c486f755323ed9a7861dae197aebd85637d3eec1e6912416"
+    },
+    {
+      "file": "defects.json",
+      "bytes": 1990,
+      "sha256": "9994936d70dabb99275a6a1d5bf616c9bf0df138644a0493985b1c9601f0bb4f"
+    },
+    {
+      "file": "evidence.md",
+      "bytes": 7439,
+      "sha256": "5376d454228df54627335e5e9dbbed4109a03a303921789dfc866429c0696d84"
+    },
+    {
+      "file": "exact-commands.txt",
+      "bytes": 1586,
+      "sha256": "898dfb0551577d67963bb2ebc8ff36f43a0d0ea5301e3201634ccb1d578bc064"
+    },
+    {
+      "file": "finalize-stderr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "file": "finalize-stdout.json",
+      "bytes": 242,
+      "sha256": "ae003815b23312d0d64c8fa1b161d9a64c254a9c6937d6dbef267583b379393c"
+    },
+    {
+      "file": "finalize.py",
+      "bytes": 21569,
+      "sha256": "e028e34287f79b84296cdb08bcbb4622f3b4931e5c7785ae6dfba827792199d1"
+    },
+    {
+      "file": "fleet45-report-envelope-excerpt.txt",
+      "bytes": 1836,
+      "sha256": "0273f986405fb894705aed220c18a5e20ed6302b2a28ff69bb00f4d076c80838"
+    },
+    {
+      "file": "fleet58-baseline-excerpt.json",
+      "bytes": 3487,
+      "sha256": "f3a5e4575ae8076ee83f8e758b19225161abb6ed5f22e2e9f412610f6a49683c"
+    },
+    {
+      "file": "generate-static-stderr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "file": "generate-static-stdout.json",
+      "bytes": 426,
+      "sha256": "019ecfbf8d5365731768694b0a10f354ad283e9483a4f0b172c5de10e00ddcc3"
+    },
+    {
+      "file": "generate_static.py",
+      "bytes": 7388,
+      "sha256": "0b335aeecea794782d2390632711203290b58a585f0495c4997855f81db9342d"
+    },
+    {
+      "file": "gpui-stdout.log",
+      "bytes": 134,
+      "sha256": "e372701a6cc2550c96306d90ffe2f2c97836ff4def6daa0f3389f0312fbaa442"
+    },
+    {
+      "file": "host-node-environment.json",
+      "bytes": 625,
+      "sha256": "4742dcc449e558d96a0539f50b55edecb3703d4f513859dd30985f46d5b97671"
+    },
+    {
+      "file": "lane-diff-fleet58-to-candidate.txt",
+      "bytes": 4896,
+      "sha256": "53def86962a85fd8ff9936bebb69946633f6929c589352c361aa478c9140608a"
+    },
+    {
+      "file": "launch-meta.json",
+      "bytes": 1001,
+      "sha256": "9eec0388fbf2baf765d4c2236341e4e4141eb078d035d0129333095428d46e57"
+    },
+    {
+      "file": "lock-wait.log",
+      "bytes": 536,
+      "sha256": "bbe127a8ff2cbc33af8cbf41e81ae46ac29ba3bb6df2e3bad77b2fcd90b70ca1"
+    },
+    {
+      "file": "measure_memory.py",
+      "bytes": 8669,
+      "sha256": "8791a1e41b3fbf0a2de897b935f24daf959d7819565c208db6de44ff4d3995af"
+    },
+    {
+      "file": "measurement-exit-code.txt",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "file": "measurement-stderr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "file": "measurement-stdout.json",
+      "bytes": 17699,
+      "sha256": "42209996dc201d01c4c1658d1127a5809b4a0aad1846344b5e537a3916eba1f0"
+    },
+    {
+      "file": "memory-base-light-corroboration.json",
+      "bytes": 2219,
+      "sha256": "997e416a420c6dcaf5ac8f7ad4b2dc7b243f656a916ec9eb0367b6efcac20356"
+    },
+    {
+      "file": "oracle-excerpts.txt",
+      "bytes": 5841,
+      "sha256": "5e111973c2e9d097411f68150a7f80d7e10139f9d665dafbcbc123c068378635"
+    },
+    {
+      "file": "pass-fail-matrix.json",
+      "bytes": 618,
+      "sha256": "4e4cbe300457dbeb53b641bb83a34cb35e2e3975937db02bb869d3ef09b2a92b"
+    },
+    {
+      "file": "payload-summary.json",
+      "bytes": 26251,
+      "sha256": "5b69b1b510557df735649a788c2d6735c441218dc58e2c0584c3afc341d2c10c"
+    },
+    {
+      "file": "post-cleanup-verification.txt",
+      "bytes": 247,
+      "sha256": "4f7d0d7ee78fe34d2c950de59654649e6642590124f9375da13263a5c936742d"
+    },
+    {
+      "file": "process-summary.json",
+      "bytes": 4303,
+      "sha256": "4f536fb3fda2aaaee0b92b9617040276a8cfce3e29f5c1730bb55a7ef4560853"
+    },
+    {
+      "file": "processes-seen.json",
+      "bytes": 8609,
+      "sha256": "7e265411bb01b295f00c3390a28bf012ca5c798e80a0fd05653b9053441288ff"
+    },
+    {
+      "file": "result.json",
+      "bytes": 6860,
+      "sha256": "e4da2d65de1944a29b16ddaa0276a5a48c9187d78979919abb3d88cfd1342baf"
+    },
+    {
+      "file": "rss-samples.jsonl",
+      "bytes": 28502,
+      "sha256": "7ff009f69a0525633208eb1b0269786b4bc02be05219c25b3acd4f867278d17e"
+    },
+    {
+      "file": "run_measurement_locked.py",
+      "bytes": 2736,
+      "sha256": "6f44ac7d2e9df1ab1e5f6b204c83f59e5aa41c9d9ee83e7bb2acb7d8f6887cba"
+    },
+    {
+      "file": "run_measurement_locked.sh",
+      "bytes": 1482,
+      "sha256": "cb5702dbd78e1090d5ee58823f31bf34e1e1ae19499011f5e753da47a70b9cfe"
+    },
+    {
+      "file": "runner-exit-code.txt",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "file": "runner-stderr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "file": "runner-stdout.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "file": "screenshot-boot.png",
+      "bytes": 1501866,
+      "sha256": "abf9d079a051ca964a5a341ad62301af3e28b31630f4bffd318708ef7e66a00d"
+    },
+    {
+      "file": "source-checkout-verification.txt",
+      "bytes": 177,
+      "sha256": "da91d8965496bb30615252feb57597b2fd04936864ac0475446b04fe4c33f3cb"
+    },
+    {
+      "file": "static-grep-verification.txt",
+      "bytes": 510,
+      "sha256": "44ad78401977d7c3415e9b28a5141b47b444d5de66a65ee9e6575cb9e6763528"
+    },
+    {
+      "file": "static-oracle-comparison.md",
+      "bytes": 7779,
+      "sha256": "3e6104c4cd796bc6a62ad643af17619ccf52fd0135149373869cf898f1006735"
+    },
+    {
+      "file": "static-source-excerpts.txt",
+      "bytes": 40642,
+      "sha256": "64881f4e0caf4ff982c7e960b30127c0f35199d57390f4bd3a28355a62b13d1b"
+    },
+    {
+      "file": "static-source-identity.json",
+      "bytes": 5645,
+      "sha256": "86e53924659879bcc1a28d8fe7f2af1323cae02e686ac27c6af6f32745bf28f6"
+    },
+    {
+      "file": "timestamps.log",
+      "bytes": 81,
+      "sha256": "cc0afeb66343fd53101dbeb86cfb52db93d33aff26c2b9abb220e9cd61175ba9"
+    },
+    {
+      "file": "validation-consistency-checks.json",
+      "bytes": 364,
+      "sha256": "a704e9e1d686655c2f9bdc3f14d7ab870b6c3acd0c165a465ada095f215888c3"
+    }
+  ]
+}

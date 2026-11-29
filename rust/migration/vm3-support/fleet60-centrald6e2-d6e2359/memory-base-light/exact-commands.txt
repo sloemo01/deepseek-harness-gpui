@@ -1,0 +1,33 @@
+# Exact command record (validation-only; no product source edits)
+
+# Artifact setup and runtime verification
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/memory-base-light
+cat /Users/devin/dsh-fleet60-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet60-runtime/dsh /Users/devin/dsh-fleet60-runtime/dsh-gpui
+stat -f '%N mtime=%Sm size=%z' -t '%Y-%m-%dT%H:%M:%S%z' /Users/devin/dsh-fleet60-runtime/dsh /Users/devin/dsh-fleet60-runtime/dsh-gpui /Users/devin/dsh-fleet60-runtime/build-manifest.json
+git -C /Users/devin/dsh-central-baea rev-parse HEAD
+git -C /Users/devin/dsh-central-baea status --short
+
+# Static exact-candidate inspection (read-only)
+git -C /Users/devin/repos/deepseek-harness-gpui show d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/migration/validation/README.md
+git -C /Users/devin/repos/deepseek-harness-gpui show d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/migration/validation/memory-rss-harness/src/lib.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/apps/cli/src/profile_resolution.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/apps/cli/src/legacy-payload-materializer.mjs
+git -C /Users/devin/repos/deepseek-harness-gpui diff --name-status 725e33f29b3c3e336fa9aade145c7de68d95701b d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- rust/apps/cli/src/profile_resolution.rs rust/apps/cli/src/legacy-payload-materializer.mjs rust/migration/validation/memory-rss-harness/src/lib.rs rust/migration/validation/README.md rust/crates/cordis/src/js_bridge/node_worker.rs rust/crates/cordis/src/js_bridge/mod.rs
+
+# Oracle search/comparison (read-only)
+grep -RInE '150.?MiB|memory-rss|rss budget|whole-app RSS|process-tree RSS' /Users/devin/repos/deepseek-harness/apps /Users/devin/repos/deepseek-harness/docs /Users/devin/repos/deepseek-harness/packages
+nl -ba /Users/devin/repos/deepseek-harness/apps/desktop/README.md | sed -n '40,50p'
+nl -ba /Users/devin/repos/deepseek-harness/apps/desktop/README.md | sed -n '122,130p'
+
+# Temporary UI event driver compilation (artifact is source; binary stays in /tmp)
+swiftc /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/memory-base-light/ui-driver.swift -o /tmp/dsh60-memlight-ui-driver
+
+# Serialized runtime measurement launcher
+nohup python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/memory-base-light/lock-runner.py > /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/memory-base-light/runner.nohup.log 2>&1 &
+
+# Commands lock-runner.py executes after acquiring /tmp/dsh60-runtime-lock
+cd /Users/devin/dsh-central-baea && bash /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/memory-base-light/run-validation.sh
+# run-validation.sh in turn executes:
+env HOME=/tmp/dsh60-memlight-profile/home python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/memory-base-light/memory_gate.py --shell /Users/devin/dsh-fleet60-runtime/dsh-gpui --host /Users/devin/dsh-fleet60-runtime/dsh --instance /tmp/dsh60-memlight-profile/instance --startup-secs 30 --warmup-secs 3 --measure-secs 30 --light-use-secs 30 --out /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/memory-base-light/measure-raw.json
+# memory_gate.py sets DSH_DESKTOP_INSTANCE_DIR=/tmp/dsh60-memlight-profile/instance, DSH_DESKTOP_HOST=/Users/devin/dsh-fleet60-runtime/dsh, DSH_DESKTOP_RUNTIME_DIR=/Users/devin/dsh-central-baea, DSH_REPORT_JS_RESIDENCY=1, DSH_TRACE_JS_ACTIVATIONS=1, then launches /Users/devin/dsh-fleet60-runtime/dsh-gpui.

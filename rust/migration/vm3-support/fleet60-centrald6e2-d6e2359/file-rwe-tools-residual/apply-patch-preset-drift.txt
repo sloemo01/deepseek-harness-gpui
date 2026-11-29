@@ -1,0 +1,12 @@
+# Adjacent apply_patch exposure drift (not counted in direct read/write/edit defect count)
+
+candidate embedded Rust oracle preset rust/crates/bundle/web-app/oracle/presets/standard.patch.yml:
+30:               applyPatch: true
+
+candidate TypeScript source preset packages/bundle/web-app/presets/standard.patch.yml:
+31:               applyPatch: false
+
+oracle HEAD packages/bundle/web-app/presets/standard.patch.yml:
+31:               applyPatch: false
+
+The shipped/embedded Rust preset remains true while both TypeScript copies are false; static-analysis.json compares the embedded copy against the oracle.

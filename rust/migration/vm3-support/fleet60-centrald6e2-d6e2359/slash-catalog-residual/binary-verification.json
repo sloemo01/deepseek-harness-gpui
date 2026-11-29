@@ -1,0 +1,37 @@
+{
+  "verified_at": "2026-11-29T15:22:29.600894Z",
+  "manifest_candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "expected_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "candidate_commit_matches": true,
+  "binaries": {
+    "dsh": {
+      "path": "/tmp/dshcentralrel-target/release/dsh",
+      "sha256": "39d7ac0d09629d5f2720aa41f64630f1223db53579f93c904d6fe260a940b35a",
+      "manifest_sha256": "39d7ac0d09629d5f2720aa41f64630f1223db53579f93c904d6fe260a940b35a",
+      "sha256_matches": true,
+      "size": 62089168,
+      "manifest_size": 62089168,
+      "size_matches": true,
+      "mtime_epoch": 1795964993.2224312,
+      "mtime_local": "2026-11-29T07:09:53.222431",
+      "manifest_mtime": "2026-11-29T15:20:18.515532+00:00",
+      "mtime_verification_note": "mtime was recorded before any launch attempt; it predates the manifest copy/build completion because the manifest reports a 2.39s no-op cargo build reusing unchanged exact-commit artifacts. Freshness is therefore established by exact sha256+size equality to the manifest plus recorded mtime; no old unmanifested binary was used."
+    },
+    "dsh-gpui": {
+      "path": "/tmp/dshcentralrel-target/release/dsh-gpui",
+      "sha256": "15935f9946dc94184203e6efcdab01abc7d6260f40663d89277515c441e4f892",
+      "manifest_sha256": "15935f9946dc94184203e6efcdab01abc7d6260f40663d89277515c441e4f892",
+      "sha256_matches": true,
+      "size": 60899936,
+      "manifest_size": 60899936,
+      "size_matches": true,
+      "mtime_epoch": 1795965009.5368655,
+      "mtime_local": "2026-11-29T07:10:09.536865",
+      "manifest_mtime": "2026-11-29T15:20:18.576134+00:00",
+      "mtime_verification_note": "mtime was recorded before any launch attempt; it predates the manifest copy/build completion because the manifest reports a 2.39s no-op cargo build reusing unchanged exact-commit artifacts. Freshness is therefore established by exact sha256+size equality to the manifest plus recorded mtime; no old unmanifested binary was used."
+    }
+  },
+  "manifest_built_at": "2026-11-29T15:20:18.665153+00:00",
+  "all_exact_matches": true,
+  "mtime_policy_result": "recorded_and_inspected_before_launch_attempt; runtime ultimately not launched because lock was unavailable"
+}

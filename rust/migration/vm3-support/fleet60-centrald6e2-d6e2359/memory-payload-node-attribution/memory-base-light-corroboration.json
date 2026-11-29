@@ -1,0 +1,57 @@
+{
+  "note": "Independent fleet60 memory-base-light lane corroboration, copied as small JSON only; it does not replace this lane's serialized measurement.",
+  "source_artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/memory-base-light",
+  "copied_at": "2026-11-29T15:37:45.934646Z",
+  "central_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "binary_built_at": "2026-11-29T15:20:18.665153+00:00",
+  "launch_time_utc": "2026-11-29T15:34:06Z",
+  "startup_peak_total_mib": 958.7,
+  "startup_peak_processes": [
+    {
+      "pid": 64892,
+      "ppid": 64878,
+      "rss_mib": 82.6,
+      "comm": "dsh-gpui",
+      "command": "/Users/devin/dsh-fleet60-runtime/dsh-gpui"
+    },
+    {
+      "pid": 64983,
+      "ppid": 64892,
+      "rss_mib": 15.0,
+      "comm": "dsh",
+      "command": "/Users/devin/dsh-fleet60-runtime/dsh desktop-host /Users/devin/dsh-central-baea /tmp/dsh60-memlight-profile/home/.dsh/profiles/desktop"
+    },
+    {
+      "pid": 64994,
+      "ppid": 64983,
+      "rss_mib": 204.1,
+      "comm": "node",
+      "command": "node /tmp/dsh60-memlight-profile/home/.dsh/legacy-plugin-payload/legacy-payload-materializer.mjs /tmp/dsh60-memlight-profile/home/.dsh/legacy-plugin-payload/legacy-payload-materializer.config.json"
+    },
+    {
+      "pid": 65747,
+      "ppid": 64994,
+      "rss_mib": 657.0,
+      "comm": "npm",
+      "command": "npm install zod@4.6.6 @js-temporal/polyfill@0.5.1 rrule@2.8.1 mime-types@3.0.2 @vscode/ripgrep@1.18.0 node-addon-require-builtin@0.1.10 yaml@2.9.0 semver@7.8.5 resolve.exports@2.0.3 @eslint-community/regexpp@4.12.2 ajv@8"
+    }
+  ],
+  "quiescent_last_total_mib": 366.3,
+  "steady_breakdown_mib": {
+    "dsh-gpui": 94.3,
+    "dsh-host": 70.8,
+    "node-worker": 201.2
+  },
+  "quiescent_growth_mib": 0.0,
+  "cleanup_remaining_count": 0,
+  "report_shape": {
+    "key": "fca1598b06715c9272f37d16",
+    "packages": 614,
+    "scannedFiles": 1306,
+    "compiledFiles": 2612,
+    "externals": 59,
+    "missing": 0
+  },
+  "remote_connection_materialized": true,
+  "profile_size_txt": "isolated_profile_kib=1025604\ndsh_home_kib=737652\nlegacy_payload_kib=737448\nnpm_cache_kib=287948\nlegacy_payload_files=32759\n"
+}

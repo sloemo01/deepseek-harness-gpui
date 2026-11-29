@@ -1,0 +1,17 @@
+   100	/** Buttons reachable by keyboard within a menu row group. */
+   101	function menuButtons(container: HTMLElement | null): HTMLButtonElement[] {
+   102	  return Array.from(container?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)') ?? [])
+   103	}
+   104	
+   105	/**
+   106	 * Render an anchored dropdown menu. While the list is open its keys mirror the
+   107	 * composer's: Tab settles the focused row — from the trigger, Tab enters the
+   108	 * list instead — and Escape or Shift+Tab close it and return focus to the
+   109	 * anchor's first button, and selecting a row does the same — the rows unmount
+   110	 * with the list. Only a keyboard on the trigger or inside the list is
+   111	 * intercepted; Tab presses elsewhere on the page stay the browser's. Escape
+   112	 * first returns from a visible child, while ArrowRight enters and ArrowLeft returns.
+   113	 * When neither side fits, click or ArrowRight opens a single-panel child page;
+   114	 * focus alone retains the parent page.
+   115	 * @param props.contextual - cursor positioning, context dismissal, and per-divider icon alignment.
+   116	 * @param props.exiting - retain an inert popup during dismissal or replacement fade.

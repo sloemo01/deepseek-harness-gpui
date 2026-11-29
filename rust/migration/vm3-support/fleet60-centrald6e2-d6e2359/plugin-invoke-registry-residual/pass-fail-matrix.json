@@ -1,0 +1,119 @@
+[
+  {
+    "surface": "booted-profile JS ctx.tools.register mirroring into production model registry",
+    "result": "pass-static",
+    "fleet58": "pass retained",
+    "evidence": "factories.rs mounts JS_TOOL_MIRROR; desktop extracts booted ToolRegistry and backend profile tooling consumes it"
+  },
+  {
+    "surface": "mirrored tool live Agent projection",
+    "result": "pass-static",
+    "fleet58": "pass retained",
+    "evidence": "node_worker.rs resolves agents/resolveToolAgent and uses mirrorAgent for scoped live tool invocations"
+  },
+  {
+    "surface": "mirrored tool presentationMeta projection",
+    "result": "pass-static",
+    "fleet58": "fixed/narrowed in fleet58 and retained",
+    "evidence": "worker captures hasPresentationMeta, bridge exposes project_tool_meta, and native mirror installs presentation_meta"
+  },
+  {
+    "surface": "mirrored tool typed sandbox rejection projection",
+    "result": "pass-static",
+    "fleet58": "pass retained",
+    "evidence": "worker returns sandboxRejection for SandboxEscalationError; native mirror maps it to SANDBOX_ESCALATION_REJECTED HarnessError"
+  },
+  {
+    "surface": "mirrored tool deferContext/concludeTurn effects",
+    "result": "fail",
+    "fleet58": "residual",
+    "defect": "F60-PIR-D5",
+    "evidence": "worker returns deferredContexts/concludesTurn; native mirror returns only outcome.value"
+  },
+  {
+    "surface": "mirrored tool registration options/function facets",
+    "result": "fail",
+    "fleet58": "residual",
+    "defect": "F60-PIR-D6",
+    "evidence": "capture omits options.when; native mirror hard-codes project/finalize/concurrency/present facets None even though presentationMeta is mirrored"
+  },
+  {
+    "surface": "commands/list production catalog endpoint reflects booted registry",
+    "result": "pass-registration-static",
+    "fleet58": "pass retained",
+    "evidence": "desktop extracts booted commands service; backend uses options/profile command_runtime rather than constructing a detached registry"
+  },
+  {
+    "surface": "commands/execute production endpoint availability",
+    "result": "pass-runtime",
+    "fleet58": "pass retained",
+    "evidence": "fresh exact-binary runtime probe returned HTTP 200/result.ok true for commands/execute; route is not missing"
+  },
+  {
+    "surface": "mirrored command live Agent authority",
+    "result": "fail-runtime-and-static",
+    "fleet58": "residual",
+    "defect": "F60-PIR-D2",
+    "evidence": "mirror synthesizes plain id/session object; worker passes it directly; fresh /goal probe returns oracle GoalError surface instead of bare-/goal success"
+  },
+  {
+    "surface": "plugin_manager model tool registration",
+    "result": "pass-registration-static",
+    "fleet58": "pass retained",
+    "evidence": "desktop runtime_boot.rs:460 and web dsh-web.rs:375 register PluginManagerToolNativeFactory"
+  },
+  {
+    "surface": "plugin_manager authorization/approval behavior",
+    "result": "fail",
+    "fleet58": "residual",
+    "defect": "F60-PIR-D1",
+    "evidence": "PluginManagerAuthorization exact grep confined to tools.rs; missing service returns APPROVAL_UNAVAILABLE before even list actions"
+  },
+  {
+    "surface": "pluginManager/* UI remote namespace",
+    "result": "pass-static",
+    "fleet58": "pass retained",
+    "evidence": "15 Rust METHODS exactly match oracle @Remote order"
+  },
+  {
+    "surface": "Standard profile command/plugin composition source",
+    "result": "fail",
+    "fleet58": "residual",
+    "defect": "F60-PIR-D4",
+    "evidence": "candidate embedded standard.patch.yml sets applyPatch true unlike oracle false"
+  },
+  {
+    "surface": "chat command lifecycle state mapping",
+    "result": "partial-pass-static",
+    "fleet58": "partial pass retained",
+    "evidence": "u115a maps running/ok/error and extracts multiline body"
+  },
+  {
+    "surface": "chat command multiline body disclosure/visual parity",
+    "result": "fail",
+    "fleet58": "residual",
+    "defect": "F60-PIR-D3",
+    "evidence": "u126a oracle-shaped renderer is unreferenced; live u115a always prints body without disclosure/icon/shimmer semantics"
+  },
+  {
+    "surface": "command attachment admission before handler invocation",
+    "result": "fail-runtime-and-static",
+    "fleet58": "residual",
+    "defect": "F60-PIR-D7",
+    "evidence": "production composition never calls set_attachment_store/register_file_receipt_resolver; fresh attachment probe returns no-store error"
+  },
+  {
+    "surface": "post-activation JS tool/command registrations mirror live",
+    "result": "fail",
+    "fleet58": "residual",
+    "defect": "F60-PIR-D8",
+    "evidence": "captures serialize once at activation completion; no tools/register or commands/register hostServiceCall exists"
+  },
+  {
+    "surface": "first post-create command catalog completeness",
+    "result": "fail-runtime-and-static",
+    "fleet58": "residual",
+    "defect": "F60-PIR-D9",
+    "evidence": "fresh first commands/list omits compact/goal/plan; after execute resolves live agent it exactly matches oracle catalog"
+  }
+]

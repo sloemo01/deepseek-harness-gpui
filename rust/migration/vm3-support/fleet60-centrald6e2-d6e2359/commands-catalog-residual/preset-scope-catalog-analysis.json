@@ -1,0 +1,88 @@
+{
+  "candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "purpose": "Explain why the three missing runtime rows are exactly the preset-scoped commands and cite the exact candidate crossing that should surface them.",
+  "preset_membership": {
+    "compact": {
+      "preset_lines": [
+        81
+      ],
+      "host_disabled_lines": [
+        616
+      ]
+    },
+    "goal": {
+      "preset_lines": [
+        47
+      ],
+      "host_disabled_lines": [
+        597
+      ]
+    },
+    "plan": {
+      "preset_lines": [
+        57
+      ],
+      "host_disabled_lines": [
+        603
+      ]
+    }
+  },
+  "crossing": {
+    "preset_scope_key_created": {
+      "file": "rust/crates/boot/app-boot/src/units/u093a/presets.rs",
+      "needle": "Value::from(routing_key),",
+      "lines": [
+        275
+      ],
+      "excerpt": "271:         let routing_provider = PresetRoutingScopeProvider(scope);\n272:         let rows = prepare_preset_entries(&definition.id, &definition.plugins)?;\n273:         let mut scope = self.base_scope.clone().with_service(\n274:             PRESET_REGISTRATION_SCOPE_SERVICE,\n275:             Value::from(routing_key),\n276:         );\n277:         if let Some(service) = ctx.get::<NativeSubagentService>(\"subagents.runtime\") {\n278:             scope = scope.with_service(\"subagentSnapshot\", service.mirror_snapshot());\n279:         }"
+    },
+    "preset_scoped_activation": {
+      "file": "rust/crates/boot/app-boot/src/units/u093a/presets.rs",
+      "needle": "activate_scoped_with(",
+      "lines": [
+        280
+      ],
+      "excerpt": "276:         );\n277:         if let Some(service) = ctx.get::<NativeSubagentService>(\"subagents.runtime\") {\n278:             scope = scope.with_service(\"subagentSnapshot\", service.mirror_snapshot());\n279:         }\n280:         let booted = dsh_vendor_loader::units::u101b::activate_scoped_with(\n281:             rows,\n282:             &self.registry,\n283:             self.bridge.clone(),\n284:             scope,"
+    },
+    "worker_activation_command_scope": {
+      "file": "rust/crates/cordis/src/js_bridge/node_worker.rs",
+      "needle": "commandScope: scope?.services?.agentPresetRoutingScope,",
+      "lines": [
+        5734
+      ],
+      "excerpt": "5730:     !scoped || (Object.hasOwn(isolationRealms, key) && isolationLabel(ctx, key) === isolationRealms[key])\n5731:     || (presetScopeOf(ctx) !== undefined && !hasIsolationBoundary(ctx, key) && !serviceNames.has(key));\n5732:   const activation = {\n5733:     disposers: [],\n5734:     commandScope: scope?.services?.agentPresetRoutingScope,\n5735:     logs: [],\n5736:     active: true,\n5737:     toolCaptures: [],\n5738:     commandCaptures: [],"
+    },
+    "worker_command_capture_routing_key": {
+      "file": "rust/crates/cordis/src/js_bridge/node_worker.rs",
+      "needle": "const routingKey = activation?.commandScope;",
+      "lines": [
+        3307
+      ],
+      "excerpt": "3303:       if (typeof definition.handler !== 'function') {\n3304:         throw new TypeError(`command \"${definition.name}\" handler must be a function`);\n3305:       }\n3306:       const activation = activationContext.getStore();\n3307:       const routingKey = activation?.commandScope;\n3308:       const registrations = routingKey === undefined ? global : scoped.get(routingKey) ?? new Map();\n3309:       if (registrations.has(definition.name)) {\n3310:         if (routingKey !== undefined) throw new Error(`command \"${definition.name}\" is already registered in this scope`);\n3311:         throw new Error(`command \"${definition.name}\" is already registered (for a per-agent variant, mount a command-injected plugin under that agent's \\`agent.ctx\\`)`);"
+    },
+    "mirror_registers_scoped_capture": {
+      "file": "rust/crates/interaction/commands/src/units/u007c/js_mirror.rs",
+      "needle": ".register(definition, capture.routing_key.map(ScopeKey::preset))",
+      "lines": [
+        149
+      ],
+      "excerpt": "145:             }),\n146:         };\n147:         let registration = self\n148:             .runtime\n149:             .register(definition, capture.routing_key.map(ScopeKey::preset))\n150:             .map_err(|error| error.to_string())?;\n151:         Ok(Box::new(move || drop(registration)))\n152:     }\n153: }"
+    },
+    "backend_command_preset_scope": {
+      "file": "rust/apps/web/src/backend.rs",
+      "needle": "fn command_preset_scope",
+      "lines": [
+        2945
+      ],
+      "excerpt": "2941:             self.projections.clone(),\n2942:         )))\n2943:     }\n2944: \n2945:     fn command_preset_scope(&self, agent: &dsh_core_agent::Agent) -> Option<ScopeKey> {\n2946:         self.agent_presets\n2947:             .as_ref()?\n2948:             .generation_key_for_scope(agent.scope_key().id())\n2949:             .map(ScopeKey::preset)"
+    },
+    "backend_endpoint": {
+      "file": "rust/apps/web/src/backend.rs",
+      "needle": "register_unary(&mut dispatcher, \"commands\", \"list\", vec![\"agentId\"]",
+      "lines": [
+        5812
+      ],
+      "excerpt": "5808:     });\n5809:     // Oracle anchor: `packages/interaction/commands/src/index.ts` `list` —\n5810:     // name-sorted effective descriptors of the receiving agent's scope after\n5811:     // scoped shadowing, read live from the one backend-owned registry.\n5812:     register_unary(&mut dispatcher, \"commands\", \"list\", vec![\"agentId\"], {\n5813:         let backend = backend.clone();\n5814:         Arc::new(move |args, _invocation| {\n5815:             let backend = backend.clone();\n5816:             Box::pin(async move {"
+    }
+  }
+}

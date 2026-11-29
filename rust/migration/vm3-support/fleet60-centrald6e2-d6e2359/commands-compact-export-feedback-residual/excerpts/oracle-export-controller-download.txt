@@ -1,0 +1,15 @@
+35: export function sessionLogZipFilename(sessionId: SessionId): string {
+36:   return `dsh-session-${String(sessionId).replace(/[^A-Za-z0-9_-]/g, '_')}.zip`
+37: }
+38: 
+39: /**
+40:  * Hand a Host download route to the browser download manager, which resolves it
+41:  * against the document's own base.
+42:  * @param url - document-relative Host download route.
+43:  * @param filename - browser download filename.
+44:  */
+45: export function downloadUrl(url: string, filename: string): void {
+46:   const anchor = document.createElement('a')
+47:   anchor.href = url
+48:   anchor.download = filename
+49:   anchor.click()

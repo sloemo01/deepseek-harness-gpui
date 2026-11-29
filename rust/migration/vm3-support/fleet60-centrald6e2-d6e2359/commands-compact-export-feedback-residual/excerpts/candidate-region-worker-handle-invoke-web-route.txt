@@ -1,0 +1,70 @@
+7141: async function handleInvokeWebRoute(params) {
+7142:   const { callbackId, request: facts } = params;
+7143:   const route = webRouteCallbacks.get(callbackId);
+7144:   if (!route) {
+7145:     throw new Error(`unknown web route callback ${callbackId}: the registering plugin has been disposed or never mirrored`);
+7146:   }
+7147:   const method = typeof facts?.method === 'string' && facts.method.length > 0 ? facts.method : 'GET';
+7148:   const url = typeof facts?.url === 'string' ? facts.url : '/';
+7149:   const headerList = Array.isArray(facts?.headers) ? facts.headers : [];
+7150:   const bodyBytes = typeof facts?.bodyBase64 === 'string' ? Buffer.from(facts.bodyBase64, 'base64') : undefined;
+7151:   const peer = makeBridgePeer(facts?.peer);
+7152:   if (typeof route.resource === 'function') {
+7153:     const headers = new Headers();
+7154:     for (const [name, value] of headerList) {
+7155:       try {
+7156:         headers.append(name, value);
+7157:       } catch {
+7158:         // Headers rejects malformed names the socket layer already admitted.
+7159:       }
+7160:     }
+7161:     const init = { method, headers };
+7162:     if (method !== 'GET' && method !== 'HEAD' && bodyBytes !== undefined) {
+7163:       init.body = bodyBytes;
+7164:     }
+7165:     const request = annotateWebPeer(new Request(url, init), peer);
+7166:     const response = await route.resource(request, peer);
+7167:     return await serializeWebRouteResponse(response);
+7168:   }
+7169:   if (typeof route.handler === 'function') {
+7170:     const target = (() => {
+7171:       try {
+7172:         const parsed = new URL(url);
+7173:         return `${parsed.pathname}${parsed.search}`;
+7174:       } catch {
+7175:         return url;
+7176:       }
+7177:     })();
+7178:     const { req, res, state, settled } = makeSyntheticNodeExchange(method, target, headerList, bodyBytes, facts);
+7179:     annotateWebPeer(req, peer);
+7180:     let thrown;
+7181:     try {
+7182:       await route.handler(req, res, peer);
+7183:     } catch (error) {
+7184:       thrown = error;
+7185:     }
+7186:     if (thrown !== undefined) {
+7187:       writeErr(`web route handler failed: ${thrown?.message ?? thrown}`);
+7188:       if (!state.ended) {
+7189:         // Oracle: a handler failure before headers are written is a 400
+7190:         // last-resort response; the listener-level guard owns that mapping.
+7191:         return {
+7192:           status: 400,
+7193:           statusText: undefined,
+7194:           headers: [],
+7195:           bodyBase64: undefined,
+7196:         };
+7197:       }
+7198:     }
+7199:     await settled;
+7200:     const body = Buffer.concat(state.chunks);
+7201:     return {
+7202:       status: state.status,
+7203:       statusText: undefined,
+7204:       headers: state.headers,
+7205:       bodyBase64: body.length > 0 ? body.toString('base64') : undefined,
+7206:     };
+7207:   }
+7208:   throw new Error(`web route callback ${callbackId} has neither a resource nor a handler`);
+7209: }
+7210: 

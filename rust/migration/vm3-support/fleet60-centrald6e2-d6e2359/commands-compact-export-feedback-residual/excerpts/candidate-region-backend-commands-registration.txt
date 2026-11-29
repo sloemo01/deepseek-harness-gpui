@@ -1,0 +1,43 @@
+5809:     // Oracle anchor: `packages/interaction/commands/src/index.ts` `list` —
+5810:     // name-sorted effective descriptors of the receiving agent's scope after
+5811:     // scoped shadowing, read live from the one backend-owned registry.
+5812:     register_unary(&mut dispatcher, "commands", "list", vec!["agentId"], {
+5813:         let backend = backend.clone();
+5814:         Arc::new(move |args, _invocation| {
+5815:             let backend = backend.clone();
+5816:             Box::pin(async move {
+5817:                 let agent_id: String = decode(&args, 0, "commands/list agentId")?;
+5818:                 let scope = ScopeKey::new(agent_id.as_str());
+5819:                 let preset = backend
+5820:                     .agent_host
+5821:                     .live_registry()
+5822:                     .get(&CoreSessionId::from(agent_id.as_str()))
+5823:                     .and_then(|agent| backend.command_preset_scope(&agent));
+5824:                 encode(backend.command_runtime().list_with_preset(Some(&scope), preset.as_ref()))
+5825:             })
+5826:         })
+5827:     });
+5828:     register_unary_cancellable(
+5829:         &mut dispatcher,
+5830:         "commands",
+5831:         "execute",
+5832:         vec!["agentId", "line", "submittedAttachments"],
+5833:         {
+5834:             let backend = backend.clone();
+5835:             Arc::new(move |args, invocation| {
+5836:                 let backend = backend.clone();
+5837:                 Box::pin(async move {
+5838:                     if invocation.peer.principal.kind
+5839:                         != dsh_api_gateway::units::u001::types::PrincipalKind::Owner
+5840:                     {
+5841:                         return Err(failure("remote-access/denied", "Command execution requires owner access"));
+5842:                     }
+5843:                     let id: String = decode(&args, 0, "commands/execute agentId")?;
+5844:                     let line: String = decode(&args, 1, "commands/execute line")?;
+5845:                     let attachments: Vec<CommandSubmitAttachment> =
+5846:                         decode(&args, 2, "commands/execute submittedAttachments")?;
+5847:                     backend.execute_slash_command(&id, &line, &attachments, &invocation).await
+5848:                 })
+5849:             })
+5850:         },
+5851:     );

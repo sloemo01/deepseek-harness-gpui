@@ -1,0 +1,101 @@
+[
+  {
+    "check": "binary manifest exact candidate, sha256, size, and mtime",
+    "status": "pass",
+    "evidence": "binary-verification.json"
+  },
+  {
+    "check": "runtime lock serialized under /tmp/dsh60-runtime-lock with owner/pid and release",
+    "status": "pass",
+    "evidence": "lock.log"
+  },
+  {
+    "check": "desktop host launches and becomes ready",
+    "status": "pass",
+    "evidence": "runtime-summary.json"
+  },
+  {
+    "check": "session/create succeeds with private desktop cookie",
+    "status": "pass",
+    "evidence": "session-create-response.json"
+  },
+  {
+    "check": "/export bare acknowledgement exact oracle copy",
+    "status": "pass",
+    "evidence": "cef60-export-bare-response.json"
+  },
+  {
+    "check": "/export with arguments exact oracle error copy",
+    "status": "pass",
+    "evidence": "cef60-export-args-response.json"
+  },
+  {
+    "check": "/feedback empty exact oracle usage error",
+    "status": "pass",
+    "evidence": "cef60-feedback-empty-response.json"
+  },
+  {
+    "check": "host unmatched admission returns null/no command execution",
+    "status": "pass",
+    "evidence": "cef60-unmatched-response.json"
+  },
+  {
+    "check": "/compact fresh idle session oracle result",
+    "status": "fail",
+    "evidence": "cef60-compact-bare-response.json",
+    "defect": "CEF60-01"
+  },
+  {
+    "check": "/feedback nonempty durable feedback/record and acknowledgement",
+    "status": "fail",
+    "evidence": "cef60-feedback-text-response.json",
+    "defect": "CEF60-02"
+  },
+  {
+    "check": "GPUI/browser unmatched notice oracle-exact",
+    "status": "fail",
+    "evidence": "static-analysis.json",
+    "defect": "CEF60-03"
+  },
+  {
+    "check": "successful /export triggers browser/GPUI download hook",
+    "status": "fail",
+    "evidence": "static-grep-evidence.txt",
+    "defect": "CEF60-04"
+  },
+  {
+    "check": "GPUI menu download uses session ZIP route and unique zip filename",
+    "status": "fail",
+    "evidence": "excerpts/candidate-region-gpui-session-menu-download.txt",
+    "defect": "CEF60-05"
+  },
+  {
+    "check": "desktop private cookie HEAD/GET export route returns valid ZIP",
+    "status": "fail",
+    "evidence": "export-route-observation.json",
+    "defect": "CEF60-06"
+  },
+  {
+    "check": "ordinary authenticated browser cookie HEAD/GET export route returns valid ZIP",
+    "status": "fail",
+    "evidence": "authenticated-export-archive-observation.json",
+    "defect": "CEF60-07"
+  },
+  {
+    "check": "archive implementation streaming/compression/attachments oracle-equivalent",
+    "status": "fail",
+    "evidence": "static-analysis.json",
+    "defect": "CEF60-08"
+  },
+  {
+    "check": "candidate TypeScript oracle files byte-identical to oracle checkout",
+    "status": "pass",
+    "evidence": "candidate-typescript-oracle-file-comparison.json"
+  },
+  {
+    "check": "defect-owning regions byte-identical since fleet58 baseline",
+    "status": "pass",
+    "evidence": "static-analysis.json",
+    "note": "This is a regression-delta evidence check, not product correctness."
+  }
+]

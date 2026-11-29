@@ -1,0 +1,63 @@
+{
+  "backend_ready_at": "2026-11-29T15:26:49Z",
+  "binary": "/Users/devin/dsh-fleet60-runtime/dsh-gpui",
+  "binary_built_at": "2026-11-29T15:20:18.665153+00:00",
+  "binary_hashes_exact": true,
+  "binary_verified_at": "2026-11-29T15:26:26Z",
+  "central_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "label": "cross-lane runtime corroboration only; not this lane's own process launch",
+  "launched_at": "2026-11-29T15:26:26Z",
+  "lock": {
+    "acquired_at": "2026-11-29T15:26:26Z",
+    "owner_pid": 32156,
+    "path": "/tmp/dsh60-runtime-lock-inner-full-rsp"
+  },
+  "lock_released_at": "2026-11-29T15:27:38Z",
+  "outer_serialization": {
+    "full_inner_exit": 0,
+    "note": "The screenshot-capturing inner runtime ran inside this outer /tmp/dsh60-runtime-lock critical section; the inner summary lock path is the lane-local nested mutex.",
+    "outer_lock_acquired_at": "2026-11-29T15:26:26Z",
+    "outer_lock_path": "/tmp/dsh60-runtime-lock",
+    "outer_lock_released_at": "2026-11-29T15:28:29Z",
+    "outer_lock_wait_began_at": "2026-11-29T15:24:30Z",
+    "outer_pid": 26304,
+    "quick_inner_exit": 0,
+    "source_outer_log": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/right-sidebar-panels-residual/logs/outer-lock.jsonl"
+  },
+  "process_exit": 0,
+  "runtime_state_removed": true,
+  "screenshots": [
+    {
+      "bytes": 40985,
+      "captured_at": "2026-11-29T15:27:09Z",
+      "copied_as": "screenshots/crosslane-right-sidebar-panels-01a-start-guide-right576.png",
+      "copied_bytes": 40985,
+      "copied_sha256": "109882329b7a0cb3e6c158ff269afc9cdb1ceee0566ff44f994492c1ce1a5cc7",
+      "crop": [
+        864,
+        190,
+        1440,
+        1010
+      ],
+      "file": "screenshots/01a-start-guide-right576.png",
+      "sha256": "109882329b7a0cb3e6c158ff269afc9cdb1ceee0566ff44f994492c1ce1a5cc7"
+    },
+    {
+      "bytes": 25674,
+      "captured_at": "2026-11-29T15:27:09Z",
+      "copied_as": "screenshots/crosslane-right-sidebar-panels-01b-guide-cards-zoom.png",
+      "copied_bytes": 25674,
+      "copied_sha256": "42452b6ce08524423106655ee83038bfffcc7c2b64c5bfa54d8dc0d9c5dc2239",
+      "crop": [
+        940,
+        436,
+        1420,
+        895
+      ],
+      "file": "screenshots/01b-guide-cards-zoom.png",
+      "sha256": "42452b6ce08524423106655ee83038bfffcc7c2b64c5bfa54d8dc0d9c5dc2239"
+    }
+  ],
+  "source_artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/right-sidebar-panels-residual",
+  "source_lane": "right-sidebar-panels-residual"
+}

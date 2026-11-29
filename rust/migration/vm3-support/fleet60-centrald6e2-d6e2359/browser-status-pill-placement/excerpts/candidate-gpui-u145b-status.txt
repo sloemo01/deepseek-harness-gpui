@@ -1,0 +1,102 @@
+   162	    fn request(&mut self, request: Option<Request>, cx: &mut Context<Self>) {
+   163	        let Some(request) = request else {
+   164	            return;
+   165	        };
+   166	        self.parent_timer = None;
+   167	        self.slow = false;
+   168	        let timer = cx
+   169	            .background_executor()
+   170	            .timer(Duration::from_millis(SLOW_SCAN_MS));
+   171	        self.scan_timer = Some(cx.spawn(async move |this, cx| {
+   172	            timer.await;
+   173	            let _ = this.update(cx, |this, cx| {
+   174	                this.slow = this.browser.loading();
+   175	                if this.slow {
+   176	                    cx.notify();
+   177	                }
+   178	            });
+   179	        }));
+   180	        cx.emit(request);
+   660	            .flex()
+   661	            .flex_col()
+   662	            .w(px(680.))
+   663	            .max_w_full()
+   664	            .h(px(500.))
+   665	            .max_h((window.viewport_size().height - px(32.)).max(px(0.)))
+   666	            .rounded(px(16.))
+   667	            .bg(p.alias_bg_base)
+   668	            .text_color(p.alias_label_primary)
+   669	            .shadow(theme.elevation_panel(p.alias_border_l1))
+   670	            .on_key_down(cx.listener(|this, key: &KeyDownEvent, window, cx| {
+   671	                if key.keystroke.key == "escape" && !key.is_held {
+   672	                    if this
+   673	                        .editor
+   674	                        .as_ref()
+   675	                        .is_some_and(|editor| editor.input.read(cx).draft().is_composing())
+   676	                        || this
+   677	                            .create
+   678	                            .as_ref()
+   679	                            .is_some_and(|create| create.input.read(cx).draft().is_composing())
+   680	                    {
+   681	                        return;
+   682	                    }
+   683	                    cx.stop_propagation();
+   684	                    this.cancel(window, cx);
+   685	                }
+   686	            }))
+   687	            .child(
+   688	                div()
+   689	                    .flex()
+   690	                    .flex_col()
+   691	                    .flex_none()
+   692	                    .gap(px(8.))
+   693	                    .pt(px(16.))
+   694	                    .pl(px(24.))
+   695	                    .pr(px(14.))
+   696	                    .pb(px(8.))
+   697	                    .border_b(px(0.5))
+   698	                    .border_color(p.alias_border_l3)
+   699	                    .child(
+   700	                        div()
+   701	                            .min_h(px(28.))
+   702	                            .text_size(px(16.))
+   703	                            .line_height(px(24.))
+   704	                            .font_weight(FontWeight::MEDIUM)
+   705	                            .child(label("title")),
+   706	                    )
+   707	                    .child(path),
+   708	            )
+   709	            .child(columns)
+   710	            .when(self.slow && self.browser.loading(), |panel| {
+   711	                panel.child(
+   712	                    div()
+   713	                        .px(px(24.))
+   714	                        .text_size(px(12.))
+   715	                        .text_color(p.alias_label_tertiary)
+   716	                        .child(label("loading")),
+   717	                )
+   718	            })
+   719	            .when(
+   720	                active.is_some_and(|listing| listing.truncated)
+   721	                    || self
+   722	                        .browser
+   723	                        .left
+   724	                        .as_deref()
+   725	                        .is_some_and(|listing| listing.truncated),
+   726	                |panel| {
+   727	                    panel.child(
+   728	                        div()
+   729	                            .px(px(24.))
+   730	                            .text_size(px(12.))
+   731	                            .text_color(p.alias_label_tertiary)
+   732	                            .child(label("truncated")),
+   733	                    )
+   734	                },
+   735	            )
+   736	            .children(self.browser.error.as_ref().map(|error| {
+   737	                truncated(error.clone())
+   738	                    .px(px(24.))
+   739	                    .text_size(px(12.))
+   740	                    .text_color(p.alias_state_error_primary)
+   741	            }))
+   742	            .child(

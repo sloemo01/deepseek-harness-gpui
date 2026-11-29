@@ -1,0 +1,355 @@
+{
+  "runtime_status": "completed",
+  "binary": {
+    "path": "/Users/devin/dsh-fleet60-runtime/dsh",
+    "manifest_candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+    "candidate_matches": true,
+    "built_at": "2026-11-29T15:20:18.665153+00:00",
+    "sha256": "39d7ac0d09629d5f2720aa41f64630f1223db53579f93c904d6fe260a940b35a",
+    "manifest_sha256": "39d7ac0d09629d5f2720aa41f64630f1223db53579f93c904d6fe260a940b35a",
+    "sha256_matches": true,
+    "size": 62089168,
+    "mtime_epoch": 1795965618.5155318,
+    "verified_at": "2026-11-29T15:29:22.465460Z"
+  },
+  "launch_at": "2026-11-29T15:29:22.483307Z",
+  "ready_at": "2026-11-29T15:29:34.632672Z",
+  "analysis": {
+    "session_id_present": true,
+    "command_names": [
+      "export",
+      "feedback",
+      "permission"
+    ],
+    "stale_commands_list_result": {
+      "ok": true,
+      "value": [
+        {
+          "definitionId": "@deepseek-ai/dsh-session-log-export",
+          "name": "export",
+          "description": "Download this Session log as a ZIP archive"
+        },
+        {
+          "definitionId": "@deepseek-ai/dsh-command-feedback",
+          "name": "feedback",
+          "description": "Record feedback about this session",
+          "input": {
+            "hint": "<text>"
+          }
+        },
+        {
+          "definitionId": "@deepseek-ai/dsh-permission-presets",
+          "name": "permission",
+          "description": "Switch the permission preset (sandbox mode + approval policy)",
+          "input": {
+            "hint": "<preset>"
+          }
+        }
+      ]
+    },
+    "permission_set_http_status": 404,
+    "permission_set_body": "not found",
+    "permission_set_result": null,
+    "initial_permission_projection": {
+      "currentValue": "workspace-write"
+    },
+    "after_permission_projection": {
+      "currentValue": "workspace-write"
+    },
+    "command_results": {
+      "permission-empty": {
+        "http_status": 200,
+        "result": {
+          "ok": true,
+          "value": {
+            "commandId": "cmd-15d20308-1",
+            "result": {
+              "kind": "success",
+              "text": "current preset workspace-write (available: read-only, workspace-write, danger-full-access)"
+            }
+          }
+        },
+        "body_text": "{\"type\":\"server-response\",\"rpcId\":\"gpp60-permission-empty\",\"result\":{\"ok\":true,\"value\":{\"commandId\":\"cmd-15d20308-1\",\"result\":{\"kind\":\"success\",\"text\":\"current preset workspace-write (available: read-only, workspace-write, danger-full-access)\"}}}}"
+      },
+      "permission-feff": {
+        "http_status": 200,
+        "result": {
+          "ok": true,
+          "value": {
+            "commandId": "cmd-15d20308-2",
+            "result": {
+              "kind": "error",
+              "text": "unknown preset \"﻿\" (available: read-only, workspace-write, danger-full-access)"
+            }
+          }
+        },
+        "body_text": "{\"type\":\"server-response\",\"rpcId\":\"gpp60-permission-feff\",\"result\":{\"ok\":true,\"value\":{\"commandId\":\"cmd-15d20308-2\",\"result\":{\"kind\":\"error\",\"text\":\"unknown preset \\\"﻿\\\" (available: read-only, workspace-write, danger-full-access)\"}}}}"
+      },
+      "permission-switch-readonly": {
+        "http_status": 200,
+        "result": {
+          "ok": true,
+          "value": {
+            "commandId": "cmd-15d20308-3",
+            "result": {
+              "kind": "success",
+              "text": "preset read-only"
+            }
+          }
+        },
+        "body_text": "{\"type\":\"server-response\",\"rpcId\":\"gpp60-permission-switch-readonly\",\"result\":{\"ok\":true,\"value\":{\"commandId\":\"cmd-15d20308-3\",\"result\":{\"kind\":\"success\",\"text\":\"preset read-only\"}}}}"
+      },
+      "permission-switch-workspace": {
+        "http_status": 200,
+        "result": {
+          "ok": true,
+          "value": {
+            "commandId": "cmd-15d20308-4",
+            "result": {
+              "kind": "success",
+              "text": "preset workspace-write"
+            }
+          }
+        },
+        "body_text": "{\"type\":\"server-response\",\"rpcId\":\"gpp60-permission-switch-workspace\",\"result\":{\"ok\":true,\"value\":{\"commandId\":\"cmd-15d20308-4\",\"result\":{\"kind\":\"success\",\"text\":\"preset workspace-write\"}}}}"
+      },
+      "goal-create": {
+        "http_status": 200,
+        "result": {
+          "ok": true,
+          "value": {
+            "commandId": "cmd-15d20308-5",
+            "result": {
+              "kind": "error",
+              "text": "The goal command is not valid for the current state. Run /goal to view available commands."
+            }
+          }
+        },
+        "body_text": "{\"type\":\"server-response\",\"rpcId\":\"gpp60-goal-create\",\"result\":{\"ok\":true,\"value\":{\"commandId\":\"cmd-15d20308-5\",\"result\":{\"kind\":\"error\",\"text\":\"The goal command is not valid for the current state. Run /goal to view available commands.\"}}}}"
+      },
+      "plan-on": {
+        "http_status": 200,
+        "result": {
+          "ok": false,
+          "error": {
+            "code": "commands/execute-failed",
+            "message": "JS bridge transport error: command invocation failed: this.ctx.agents.turnBoundaryOf is not a function",
+            "details": {}
+          }
+        },
+        "body_text": "{\"type\":\"server-response\",\"rpcId\":\"gpp60-plan-on\",\"result\":{\"ok\":false,\"error\":{\"code\":\"commands/execute-failed\",\"message\":\"JS bridge transport error: command invocation failed: this.ctx.agents.turnBoundaryOf is not a function\",\"details\":{}}}}"
+      },
+      "plan-off": {
+        "http_status": 200,
+        "result": {
+          "ok": true,
+          "value": {
+            "commandId": "cmd-15d20308-7",
+            "result": {
+              "kind": "success",
+              "text": "Plan mode is already inactive."
+            }
+          }
+        },
+        "body_text": "{\"type\":\"server-response\",\"rpcId\":\"gpp60-plan-off\",\"result\":{\"ok\":true,\"value\":{\"commandId\":\"cmd-15d20308-7\",\"result\":{\"kind\":\"success\",\"text\":\"Plan mode is already inactive.\"}}}}"
+      }
+    },
+    "commands_list_after_result": {
+      "ok": true,
+      "value": [
+        {
+          "definitionId": "@deepseek-ai/dsh-command-compact",
+          "name": "compact",
+          "description": "Compact older conversation history"
+        },
+        {
+          "definitionId": "@deepseek-ai/dsh-session-log-export",
+          "name": "export",
+          "description": "Download this Session log as a ZIP archive"
+        },
+        {
+          "definitionId": "@deepseek-ai/dsh-command-feedback",
+          "name": "feedback",
+          "description": "Record feedback about this session",
+          "input": {
+            "hint": "<text>"
+          }
+        },
+        {
+          "definitionId": "@deepseek-ai/dsh-command-goal",
+          "name": "goal",
+          "description": "Set or view the goal for a long-running task",
+          "input": {
+            "hint": "[<objective>|clear|edit <objective>|pause|resume]",
+            "attachments": true
+          }
+        },
+        {
+          "definitionId": "@deepseek-ai/dsh-permission-presets",
+          "name": "permission",
+          "description": "Switch the permission preset (sandbox mode + approval policy)",
+          "input": {
+            "hint": "<preset>"
+          }
+        },
+        {
+          "definitionId": "@deepseek-ai/dsh-plan-mode",
+          "name": "plan",
+          "description": "Enter or leave plan mode",
+          "input": {
+            "hint": "[off|message]",
+            "attachments": true
+          }
+        }
+      ]
+    },
+    "event_kinds": [
+      "permission/preset",
+      "sandbox/mode",
+      "approval/policy",
+      "command/run",
+      "command/done",
+      "command/run",
+      "command/done",
+      "command/run",
+      "permission/preset",
+      "sandbox/mode",
+      "command/done",
+      "command/run",
+      "permission/preset",
+      "sandbox/mode",
+      "command/done",
+      "command/run",
+      "command/done",
+      "command/run",
+      "command/done",
+      "command/run",
+      "command/done"
+    ],
+    "domain_events": [
+      {
+        "type": "permission/preset",
+        "seq": 0,
+        "data": {
+          "preset": "workspace-write"
+        }
+      },
+      {
+        "type": "sandbox/mode",
+        "seq": 1,
+        "data": {
+          "mode": "workspace-write"
+        }
+      },
+      {
+        "type": "approval/policy",
+        "seq": 2,
+        "data": {
+          "policy": "ask"
+        }
+      },
+      {
+        "type": "permission/preset",
+        "seq": 8,
+        "data": {
+          "preset": "read-only"
+        }
+      },
+      {
+        "type": "sandbox/mode",
+        "seq": 9,
+        "data": {
+          "mode": "read-only"
+        }
+      },
+      {
+        "type": "permission/preset",
+        "seq": 12,
+        "data": {
+          "preset": "workspace-write"
+        }
+      },
+      {
+        "type": "sandbox/mode",
+        "seq": 13,
+        "data": {
+          "mode": "workspace-write"
+        }
+      }
+    ],
+    "command_done_events": [
+      {
+        "type": "command/done",
+        "seq": 4,
+        "time": 1795966174641,
+        "data": {
+          "commandId": "cmd-15d20308-1",
+          "kind": "success",
+          "text": "current preset workspace-write (available: read-only, workspace-write, danger-full-access)"
+        }
+      },
+      {
+        "type": "command/done",
+        "seq": 6,
+        "time": 1795966174641,
+        "data": {
+          "commandId": "cmd-15d20308-2",
+          "kind": "error",
+          "text": "unknown preset \"﻿\" (available: read-only, workspace-write, danger-full-access)"
+        }
+      },
+      {
+        "type": "command/done",
+        "seq": 10,
+        "time": 1795966174642,
+        "data": {
+          "commandId": "cmd-15d20308-3",
+          "kind": "success",
+          "text": "preset read-only"
+        }
+      },
+      {
+        "type": "command/done",
+        "seq": 14,
+        "time": 1795966174642,
+        "data": {
+          "commandId": "cmd-15d20308-4",
+          "kind": "success",
+          "text": "preset workspace-write"
+        }
+      },
+      {
+        "type": "command/done",
+        "seq": 16,
+        "time": 1795966174643,
+        "data": {
+          "commandId": "cmd-15d20308-5",
+          "kind": "error",
+          "text": "The goal command is not valid for the current state. Run /goal to view available commands."
+        }
+      },
+      {
+        "type": "command/done",
+        "seq": 18,
+        "time": 1795966174644,
+        "data": {
+          "commandId": "cmd-15d20308-6",
+          "kind": "error",
+          "text": "JS bridge transport error: command invocation failed: this.ctx.agents.turnBoundaryOf is not a function"
+        }
+      },
+      {
+        "type": "command/done",
+        "seq": 20,
+        "time": 1795966174645,
+        "data": {
+          "commandId": "cmd-15d20308-7",
+          "kind": "success",
+          "text": "Plan mode is already inactive."
+        }
+      }
+    ]
+  },
+  "finished_at": "2026-11-29T15:29:34.647312Z",
+  "shutdown_returncode": 0
+}

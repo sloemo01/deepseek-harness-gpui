@@ -1,0 +1,18 @@
+{
+  "verified_at": "2026-11-29T15:36:11.775996Z",
+  "candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "manifest_path": "/Users/devin/dsh-fleet60-runtime/build-manifest.json",
+  "binary_path": "/Users/devin/dsh-fleet60-runtime/dsh",
+  "manifest_candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "manifest_validation_head": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "manifest_built_at": "2026-11-29T15:20:18.665153+00:00",
+  "binary_built_at": "2026-11-29T15:20:18.665153+00:00",
+  "manifest_dsh_sha256": "39d7ac0d09629d5f2720aa41f64630f1223db53579f93c904d6fe260a940b35a",
+  "actual_sha256": "39d7ac0d09629d5f2720aa41f64630f1223db53579f93c904d6fe260a940b35a",
+  "actual_size": 62089168,
+  "actual_mtime_epoch": 1795965618.5155318,
+  "actual_mtime_iso": "2026-11-29T15:20:18.515532Z",
+  "verified_exact_manifest_match": true,
+  "dsh_gpui_sha256": "15935f9946dc94184203e6efcdab01abc7d6260f40663d89277515c441e4f892",
+  "dsh_gpui_mtime": "2026-11-29T15:20:18.576134+00:00"
+}

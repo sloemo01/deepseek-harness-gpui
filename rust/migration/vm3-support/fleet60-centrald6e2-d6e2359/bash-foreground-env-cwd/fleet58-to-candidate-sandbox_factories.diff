@@ -1,0 +1,67 @@
+diff --git a/rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs b/rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs
+index 92171bf61..9d02479c7 100644
+--- a/rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs
++++ b/rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs
+@@ -144,61 +144,61 @@ fn mode_from_value(value: Option<&Value>) -> Result<SandboxMode> {
+         Some(other) => Err(anyhow!("sandbox-policy: unknown mode {other:?}")),
+     }
+ }
+ 
+ fn bash_execution_policy(policy: &ComposedSandboxPolicy) -> BashExecutionPolicy {
+     BashExecutionPolicy {
+         mode: policy.mode,
+         workspace_root: policy.workspace_root.clone(),
+         additional_writable_roots: policy.additional_writable_roots.clone(),
+         session_id: policy.session_id.clone(),
+     }
+ }
+ 
+ fn pwsh_execution_policy(policy: &ComposedSandboxPolicy) -> PwshExecutionPolicy {
+     PwshExecutionPolicy {
+         mode: policy.mode,
+         workspace_root: policy.workspace_root.clone(),
+         additional_writable_roots: policy.additional_writable_roots.clone(),
+         session_id: policy.session_id.clone(),
+     }
+ }
+ 
+ fn legacy_policy(policy: &ComposedSandboxPolicy) -> Policy {
+     Policy {
+         mode: policy.mode,
+         workspace_root: policy.workspace_root.clone(),
+         additional_writable_roots: policy.additional_writable_roots.clone(),
+     }
+ }
+ 
+-fn render_policy_context(policy: &ComposedSandboxPolicy) -> String {
++pub(super) fn render_policy_context(policy: &ComposedSandboxPolicy) -> String {
+     match policy.mode {
+         SandboxMode::ReadOnly => "Current DSH file policy: read-only. Any available operation enforced by the DSH file sandbox cannot modify files in the standing mode. Do not refuse a required modification from this policy alone: try an available tool normally and follow any denial and escalation guidance it returns.".into(),
+         SandboxMode::WorkspaceWrite => {
+             let extra = if policy.additional_writable_roots.is_empty() {
+                 String::new()
+             } else {
+                 let rendered = policy
+                     .additional_writable_roots
+                     .iter()
+                     .map(|root| root.to_string_lossy())
+                     .collect::<Vec<_>>();
+                 format!(
+                     " Additional writable directories: {}. On Windows, these additional grants apply to file tools only, not sandboxed processes.",
+                     serde_json::to_string(&rendered).unwrap_or_else(|_| "[]".into())
+                 )
+             };
+             format!(
+                 "Current DSH file policy: workspace-write. Any available operation enforced by the DSH file sandbox may modify files under the session workspace: {}.{extra} Some platform temporary areas may also be writable.",
+                 serde_json::to_string(&policy.workspace_root.to_string_lossy()).unwrap_or_else(|_| "\"\"".into())
+             )
+         }
+         SandboxMode::DangerFullAccess => "Current DSH file policy: danger-full-access. The DSH file sandbox does not restrict file modifications by available operations.".into(),
+     }
+ }
+ 
+ struct SubprocessLocalPlugin;
+ 
+ #[async_trait]
+ impl Plugin for SubprocessLocalPlugin {
+     fn name(&self) -> &'static str {

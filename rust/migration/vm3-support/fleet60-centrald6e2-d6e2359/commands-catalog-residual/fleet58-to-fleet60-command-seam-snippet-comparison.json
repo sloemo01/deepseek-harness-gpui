@@ -1,0 +1,246 @@
+{
+  "old_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "rows": [
+    {
+      "fleet58": 203,
+      "candidate": 203,
+      "snippet_sha256": {
+        "fleet58": "3b00223e5a74cf71796467d8f78edf0cc2ca689d9d10625b049a45e2a938ca18",
+        "candidate": "3b00223e5a74cf71796467d8f78edf0cc2ca689d9d10625b049a45e2a938ca18"
+      },
+      "snippet_byte_identical": true,
+      "fleet58_snippet": "        let agents = runtime\n            .booted\n            .runtime\n            .get::<dsh_core_agent::LiveAgentRegistry>(\"agents\")\n            .ok_or_else(|| anyhow::anyhow!(\"booted desktop profile does not provide agents\"))?;\n        let commands = runtime.booted.runtime\n            .get::<dsh_interaction_commands::units::u007c::CommandRuntime>(\"commands\")\n            .ok_or_else(|| anyhow::anyhow!(\"booted desktop profile does not provide commands\"))?;\n        let approval = runtime.booted.runtime.get(\"approval\");\n        let event_broker = runtime\n            .booted\n            .runtime\n            .get::<dsh_api_gateway::TypertGateway>(\"typertGateway\")\n            .map(|gateway| gateway.remote_event_broker());\n        install_desktop_remote(",
+      "candidate_snippet": "        let agents = runtime\n            .booted\n            .runtime\n            .get::<dsh_core_agent::LiveAgentRegistry>(\"agents\")\n            .ok_or_else(|| anyhow::anyhow!(\"booted desktop profile does not provide agents\"))?;\n        let commands = runtime.booted.runtime\n            .get::<dsh_interaction_commands::units::u007c::CommandRuntime>(\"commands\")\n            .ok_or_else(|| anyhow::anyhow!(\"booted desktop profile does not provide commands\"))?;\n        let approval = runtime.booted.runtime.get(\"approval\");\n        let event_broker = runtime\n            .booted\n            .runtime\n            .get::<dsh_api_gateway::TypertGateway>(\"typertGateway\")\n            .map(|gateway| gateway.remote_event_broker());\n        install_desktop_remote(",
+      "id": "desktop extracts profile commands service",
+      "path": "rust/apps/dsh/src/desktop.rs",
+      "needle": ".get::<dsh_interaction_commands::units::u007c::CommandRuntime>(\"commands\")",
+      "fleet58_lines": [
+        203
+      ],
+      "candidate_lines": [
+        203
+      ]
+    },
+    {
+      "fleet58": 851,
+      "candidate": 851,
+      "snippet_sha256": {
+        "fleet58": "60dfadcd60150be0064859edfd623b6d32419cd483a167f76a3adc17a34d0757",
+        "candidate": "60dfadcd60150be0064859edfd623b6d32419cd483a167f76a3adc17a34d0757"
+      },
+      "snippet_byte_identical": true,
+      "fleet58_snippet": "        .transpose()?;\n    let backend = dsh_app_web::backend::BrowserBackend::open_with_options(\n        state_root,\n        dsh_app_web::backend::BrowserBackendOptions {\n            compose_plugin_manager: false,\n            profile_tooling,\n            profile_llm: llm_runtime,\n            profile_default_model: default_model,\n            command_runtime: profile.as_ref().map(|profile| profile.commands.clone()),\n            profile_settings: profile\n                .as_ref()\n                .and_then(|profile| profile.provider_settings.clone())\n                .map(|forms| {",
+      "candidate_snippet": "        .transpose()?;\n    let backend = dsh_app_web::backend::BrowserBackend::open_with_options(\n        state_root,\n        dsh_app_web::backend::BrowserBackendOptions {\n            compose_plugin_manager: false,\n            profile_tooling,\n            profile_llm: llm_runtime,\n            profile_default_model: default_model,\n            command_runtime: profile.as_ref().map(|profile| profile.commands.clone()),\n            profile_settings: profile\n                .as_ref()\n                .and_then(|profile| profile.provider_settings.clone())\n                .map(|forms| {",
+      "id": "desktop remote stores and injects commands runtime",
+      "path": "rust/apps/dsh/src/desktop_remote.rs",
+      "needle": "command_runtime: profile.as_ref().map(|profile| profile.commands.clone()),",
+      "fleet58_lines": [
+        851
+      ],
+      "candidate_lines": [
+        851
+      ]
+    },
+    {
+      "fleet58": 930,
+      "candidate": 930,
+      "snippet_sha256": {
+        "fleet58": "d541d56f2bf624d58059af0d6ddfa165b4e1ad1cfafae46451dca5b64a11a21b",
+        "candidate": "d541d56f2bf624d58059af0d6ddfa165b4e1ad1cfafae46451dca5b64a11a21b"
+      },
+      "snippet_byte_identical": true,
+      "fleet58_snippet": "    // durable fix for the missing-route defect class (`commands/list`,\n    // `terminal/create` 404s): an implemented endpoint can never again be\n    // left unregistered. The inventory is bounded by the dispatcher's\n    // registered method set, and each registration is an Arc-owned endpoint\n    // dropped with the router.\n    for endpoint in dispatcher_unary_endpoints\n        .into_iter()\n        .chain(std::iter::once(REMOTE_EVENT_RESULT_ENDPOINT.to_owned()))\n    {\n        let target: Arc<dyn RemoteEndpoint> = Arc::new(GatewayEndpoint {\n            endpoint: endpoint.clone(),\n            gateway: gateway.clone(),\n        });\n        register(router, &endpoint, target)?;\n    }\n\n    Ok(gateway)\n}",
+      "candidate_snippet": "    // durable fix for the missing-route defect class (`commands/list`,\n    // `terminal/create` 404s): an implemented endpoint can never again be\n    // left unregistered. The inventory is bounded by the dispatcher's\n    // registered method set, and each registration is an Arc-owned endpoint\n    // dropped with the router.\n    for endpoint in dispatcher_unary_endpoints\n        .into_iter()\n        .chain(std::iter::once(REMOTE_EVENT_RESULT_ENDPOINT.to_owned()))\n    {\n        let target: Arc<dyn RemoteEndpoint> = Arc::new(GatewayEndpoint {\n            endpoint: endpoint.clone(),\n            gateway: gateway.clone(),\n        });\n        register(router, &endpoint, target)?;\n    }\n\n    Ok(gateway)\n}",
+      "id": "desktop remote derives router routes from dispatcher inventory",
+      "path": "rust/apps/dsh/src/desktop_remote.rs",
+      "needle": "for endpoint in dispatcher_unary_endpoints",
+      "fleet58_lines": [
+        930
+      ],
+      "candidate_lines": [
+        930
+      ]
+    },
+    {
+      "fleet58": 2787,
+      "candidate": 2787,
+      "snippet_sha256": {
+        "fleet58": "3754e974972925f80d211febb8dda1fcd3a966f5d42100ab8e76f14aeeb6672f",
+        "candidate": "3754e974972925f80d211febb8dda1fcd3a966f5d42100ab8e76f14aeeb6672f"
+      },
+      "snippet_byte_identical": true,
+      "fleet58_snippet": "            command_serving: SyncMutex::new(None),\n            skills: crate::skills::BrowserSkills::new()?,\n            command_runtime: options\n                .command_runtime\n                .or(profile_commands)\n                .unwrap_or_default(),\n            plugin_manager: SyncMutex::new(plugin_manager),\n            agent_host,",
+      "candidate_snippet": "            command_serving: SyncMutex::new(None),\n            skills: crate::skills::BrowserSkills::new()?,\n            command_runtime: options\n                .command_runtime\n                .or(profile_commands)\n                .unwrap_or_default(),\n            plugin_manager: SyncMutex::new(plugin_manager),\n            agent_host,",
+      "id": "backend selects injected/profile command runtime",
+      "path": "rust/apps/web/src/backend.rs",
+      "needle": "command_runtime: options",
+      "fleet58_lines": [
+        2787
+      ],
+      "candidate_lines": [
+        2787
+      ]
+    },
+    {
+      "fleet58": 5812,
+      "candidate": 5812,
+      "snippet_sha256": {
+        "fleet58": "a5dc93ef576b5e93f2df4225545c9dbd2ed070935b80a4d30cb6d0148d684caa",
+        "candidate": "a5dc93ef576b5e93f2df4225545c9dbd2ed070935b80a4d30cb6d0148d684caa"
+      },
+      "snippet_byte_identical": true,
+      "fleet58_snippet": "    });\n    // Oracle anchor: `packages/interaction/commands/src/index.ts` `list` \u2014\n    // name-sorted effective descriptors of the receiving agent's scope after\n    // scoped shadowing, read live from the one backend-owned registry.\n    register_unary(&mut dispatcher, \"commands\", \"list\", vec![\"agentId\"], {\n        let backend = backend.clone();\n        Arc::new(move |args, _invocation| {\n            let backend = backend.clone();\n            Box::pin(async move {\n                let agent_id: String = decode(&args, 0, \"commands/list agentId\")?;\n                let scope = ScopeKey::new(agent_id.as_str());\n                let preset = backend\n                    .agent_host\n                    .live_registry()\n                    .get(&CoreSessionId::from(agent_id.as_str()))\n                    .and_then(|agent| backend.command_preset_scope(&agent));\n                encode(backend.command_runtime().list_with_preset(Some(&scope), preset.as_ref()))\n            })\n        })\n    });\n    register_unary_cancellable(\n        &mut dispatcher,",
+      "candidate_snippet": "    });\n    // Oracle anchor: `packages/interaction/commands/src/index.ts` `list` \u2014\n    // name-sorted effective descriptors of the receiving agent's scope after\n    // scoped shadowing, read live from the one backend-owned registry.\n    register_unary(&mut dispatcher, \"commands\", \"list\", vec![\"agentId\"], {\n        let backend = backend.clone();\n        Arc::new(move |args, _invocation| {\n            let backend = backend.clone();\n            Box::pin(async move {\n                let agent_id: String = decode(&args, 0, \"commands/list agentId\")?;\n                let scope = ScopeKey::new(agent_id.as_str());\n                let preset = backend\n                    .agent_host\n                    .live_registry()\n                    .get(&CoreSessionId::from(agent_id.as_str()))\n                    .and_then(|agent| backend.command_preset_scope(&agent));\n                encode(backend.command_runtime().list_with_preset(Some(&scope), preset.as_ref()))\n            })\n        })\n    });\n    register_unary_cancellable(\n        &mut dispatcher,",
+      "id": "backend commands/list endpoint live scoped registry read",
+      "path": "rust/apps/web/src/backend.rs",
+      "needle": "register_unary(&mut dispatcher, \"commands\", \"list\", vec![\"agentId\"]",
+      "fleet58_lines": [
+        5812
+      ],
+      "candidate_lines": [
+        5812
+      ]
+    },
+    {
+      "fleet58": 2945,
+      "candidate": 2945,
+      "snippet_sha256": {
+        "fleet58": "4e3adee155a65bfb865621e639b92038893a7f112412fab7e4a1234ffe8484a7",
+        "candidate": "4e3adee155a65bfb865621e639b92038893a7f112412fab7e4a1234ffe8484a7"
+      },
+      "snippet_byte_identical": true,
+      "fleet58_snippet": "\n    fn command_preset_scope(&self, agent: &dsh_core_agent::Agent) -> Option<ScopeKey> {\n        self.agent_presets\n            .as_ref()?\n            .generation_key_for_scope(agent.scope_key().id())\n            .map(ScopeKey::preset)\n    }\n",
+      "candidate_snippet": "\n    fn command_preset_scope(&self, agent: &dsh_core_agent::Agent) -> Option<ScopeKey> {\n        self.agent_presets\n            .as_ref()?\n            .generation_key_for_scope(agent.scope_key().id())\n            .map(ScopeKey::preset)\n    }\n",
+      "id": "backend preset scope generation mapping",
+      "path": "rust/apps/web/src/backend.rs",
+      "needle": "fn command_preset_scope",
+      "fleet58_lines": [
+        2945
+      ],
+      "candidate_lines": [
+        2945
+      ]
+    },
+    {
+      "fleet58": 1219,
+      "candidate": 1219,
+      "snippet_sha256": {
+        "fleet58": "77545f2a8ee4d48c9afab00fa1fa0932debceb321bf319870823e311601199aa",
+        "candidate": "77545f2a8ee4d48c9afab00fa1fa0932debceb321bf319870823e311601199aa"
+      },
+      "snippet_byte_identical": true,
+      "fleet58_snippet": "        \"commands\"\n    }\n\n    async fn apply(&self, ctx: &Context) -> Result<()> {\n        ctx.provide(\"commands\", self.runtime.clone())?;\n        let mirror: Arc<dyn dsh_cordis::js_bridge::JsCommandMirror> =\n            CommandRuntimeMirror::new(self.runtime.clone());\n        ctx.provide(\n            dsh_cordis::js_bridge::JS_COMMAND_MIRROR_SERVICE_KEY,\n            Arc::new(dsh_cordis::js_bridge::JsCommandMirrorService(mirror)),",
+      "candidate_snippet": "        \"commands\"\n    }\n\n    async fn apply(&self, ctx: &Context) -> Result<()> {\n        ctx.provide(\"commands\", self.runtime.clone())?;\n        let mirror: Arc<dyn dsh_cordis::js_bridge::JsCommandMirror> =\n            CommandRuntimeMirror::new(self.runtime.clone());\n        ctx.provide(\n            dsh_cordis::js_bridge::JS_COMMAND_MIRROR_SERVICE_KEY,\n            Arc::new(dsh_cordis::js_bridge::JsCommandMirrorService(mirror)),",
+      "id": "profile commands service and mirror share one runtime",
+      "path": "rust/crates/boot/app-boot/src/units/u093a/factories.rs",
+      "needle": "ctx.provide(\"commands\", self.runtime.clone())?;",
+      "fleet58_lines": [
+        1219
+      ],
+      "candidate_lines": [
+        1219
+      ]
+    },
+    {
+      "fleet58": 149,
+      "candidate": 149,
+      "snippet_sha256": {
+        "fleet58": "1231bedb0a63288a88072ddf2741336c15d59d4a47fb04444dc26ff670dd2d85",
+        "candidate": "1231bedb0a63288a88072ddf2741336c15d59d4a47fb04444dc26ff670dd2d85"
+      },
+      "snippet_byte_identical": true,
+      "fleet58_snippet": "            record_input: capture.record_input,\n            handler: Arc::new(MirroredCommandHandler {\n                callback_id: capture.callback_id.clone(),\n                bridge,\n            }),\n        };\n        let registration = self\n            .runtime\n            .register(definition, capture.routing_key.map(ScopeKey::preset))\n            .map_err(|error| error.to_string())?;\n        Ok(Box::new(move || drop(registration)))\n    }\n}",
+      "candidate_snippet": "            record_input: capture.record_input,\n            handler: Arc::new(MirroredCommandHandler {\n                callback_id: capture.callback_id.clone(),\n                bridge,\n            }),\n        };\n        let registration = self\n            .runtime\n            .register(definition, capture.routing_key.map(ScopeKey::preset))\n            .map_err(|error| error.to_string())?;\n        Ok(Box::new(move || drop(registration)))\n    }\n}",
+      "id": "legacy JS command captures mirror into runtime scope",
+      "path": "rust/crates/interaction/commands/src/units/u007c/js_mirror.rs",
+      "needle": ".register(definition, capture.routing_key.map(ScopeKey::preset))",
+      "fleet58_lines": [
+        149
+      ],
+      "candidate_lines": [
+        149
+      ]
+    },
+    {
+      "fleet58": 687,
+      "candidate": 687,
+      "snippet_sha256": {
+        "fleet58": "8b0bdc80f57b21effc80552a766103e5610f28aad3e840f0c773a02004e81ef2",
+        "candidate": "8b0bdc80f57b21effc80552a766103e5610f28aad3e840f0c773a02004e81ef2"
+      },
+      "snippet_byte_identical": true,
+      "fleet58_snippet": "\n    pub fn list_with_preset(\n        &self,\n        scope: Option<&ScopeKey>,\n        preset: Option<&ScopeKey>,\n    ) -> Vec<CommandDescriptor> {\n        let view = self.view(scope, preset);\n        let mut descriptors: Vec<CommandDescriptor> = view\n            .values()\n            .map(|command| command.descriptor.clone())\n            .collect();\n        // Names are unique in the effective view, so equality is impossible.\n        descriptors.sort_by(|left, right| left.name.cmp(&right.name));\n        descriptors\n    }\n",
+      "candidate_snippet": "\n    pub fn list_with_preset(\n        &self,\n        scope: Option<&ScopeKey>,\n        preset: Option<&ScopeKey>,\n    ) -> Vec<CommandDescriptor> {\n        let view = self.view(scope, preset);\n        let mut descriptors: Vec<CommandDescriptor> = view\n            .values()\n            .map(|command| command.descriptor.clone())\n            .collect();\n        // Names are unique in the effective view, so equality is impossible.\n        descriptors.sort_by(|left, right| left.name.cmp(&right.name));\n        descriptors\n    }\n",
+      "id": "command runtime sorted scoped effective list",
+      "path": "rust/crates/interaction/commands/src/units/u007c/runtime.rs",
+      "needle": "descriptors.sort_by(|left, right| left.name.cmp(&right.name));",
+      "fleet58_lines": [
+        687
+      ],
+      "candidate_lines": [
+        687
+      ]
+    },
+    {
+      "fleet58": 3297,
+      "candidate": 3307,
+      "snippet_sha256": {
+        "fleet58": "762e8664294ab634913abbd4bbdbf0b59c8549829282b60c6605a4cd9183b75e",
+        "candidate": "762e8664294ab634913abbd4bbdbf0b59c8549829282b60c6605a4cd9183b75e"
+      },
+      "snippet_byte_identical": true,
+      "fleet58_snippet": "      }\n      if (typeof definition.handler !== 'function') {\n        throw new TypeError(`command \"${definition.name}\" handler must be a function`);\n      }\n      const activation = activationContext.getStore();\n      const routingKey = activation?.commandScope;\n      const registrations = routingKey === undefined ? global : scoped.get(routingKey) ?? new Map();\n      if (registrations.has(definition.name)) {\n        if (routingKey !== undefined) throw new Error(`command \"${definition.name}\" is already registered in this scope`);\n        throw new Error(`command \"${definition.name}\" is already registered (for a per-agent variant, mount a command-injected plugin under that agent's \\`agent.ctx\\`)`);\n      }\n      const callbackId = `command-cb-${nextCallbackId++}`;\n      commandCallbacks.set(callbackId, { definition, activation });\n      registrations.set(definition.name, { definition, callbackId });\n      if (routingKey !== undefined) scoped.set(routingKey, registrations);\n      const dispose = () => {\n        if (registrations.get(definition.name)?.callbackId !== callbackId) return;\n        commandCallbacks.delete(callbackId);\n        registrations.delete(definition.name);\n        if (routingKey !== undefined && registrations.size === 0) scoped.delete(routingKey);\n      };\n      if (activation) {\n        activation.commandCaptures.push({\n          callbackId,",
+      "candidate_snippet": "      }\n      if (typeof definition.handler !== 'function') {\n        throw new TypeError(`command \"${definition.name}\" handler must be a function`);\n      }\n      const activation = activationContext.getStore();\n      const routingKey = activation?.commandScope;\n      const registrations = routingKey === undefined ? global : scoped.get(routingKey) ?? new Map();\n      if (registrations.has(definition.name)) {\n        if (routingKey !== undefined) throw new Error(`command \"${definition.name}\" is already registered in this scope`);\n        throw new Error(`command \"${definition.name}\" is already registered (for a per-agent variant, mount a command-injected plugin under that agent's \\`agent.ctx\\`)`);\n      }\n      const callbackId = `command-cb-${nextCallbackId++}`;\n      commandCallbacks.set(callbackId, { definition, activation });\n      registrations.set(definition.name, { definition, callbackId });\n      if (routingKey !== undefined) scoped.set(routingKey, registrations);\n      const dispose = () => {\n        if (registrations.get(definition.name)?.callbackId !== callbackId) return;\n        commandCallbacks.delete(callbackId);\n        registrations.delete(definition.name);\n        if (routingKey !== undefined && registrations.size === 0) scoped.delete(routingKey);\n      };\n      if (activation) {\n        activation.commandCaptures.push({\n          callbackId,",
+      "id": "worker captures command registration routing key",
+      "path": "rust/crates/cordis/src/js_bridge/node_worker.rs",
+      "needle": "const routingKey = activation?.commandScope;",
+      "fleet58_lines": [
+        3297
+      ],
+      "candidate_lines": [
+        3307
+      ]
+    },
+    {
+      "fleet58": 5722,
+      "candidate": 5734,
+      "snippet_sha256": {
+        "fleet58": "f9f5c169f1891b7b2645b63ca5ccdd7d357f4e4d1b301ed834289d6949c2e12a",
+        "candidate": "f9f5c169f1891b7b2645b63ca5ccdd7d357f4e4d1b301ed834289d6949c2e12a"
+      },
+      "snippet_byte_identical": true,
+      "fleet58_snippet": "    !scoped || (Object.hasOwn(isolationRealms, key) && isolationLabel(ctx, key) === isolationRealms[key])\n    || (presetScopeOf(ctx) !== undefined && !hasIsolationBoundary(ctx, key) && !serviceNames.has(key));\n  const activation = {\n    disposers: [],\n    commandScope: scope?.services?.agentPresetRoutingScope,\n    logs: [],\n    active: true,\n    toolCaptures: [],\n    commandCaptures: [],\n    promptSectionCaptures: [],\n    webRouteCaptures: [],\n    committed: false,\n    webIndexTapCaptures: [],",
+      "candidate_snippet": "    !scoped || (Object.hasOwn(isolationRealms, key) && isolationLabel(ctx, key) === isolationRealms[key])\n    || (presetScopeOf(ctx) !== undefined && !hasIsolationBoundary(ctx, key) && !serviceNames.has(key));\n  const activation = {\n    disposers: [],\n    commandScope: scope?.services?.agentPresetRoutingScope,\n    logs: [],\n    active: true,\n    toolCaptures: [],\n    commandCaptures: [],\n    promptSectionCaptures: [],\n    webRouteCaptures: [],\n    committed: false,\n    webIndexTapCaptures: [],",
+      "id": "worker activation reads preset routing scope service",
+      "path": "rust/crates/cordis/src/js_bridge/node_worker.rs",
+      "needle": "commandScope: scope?.services?.agentPresetRoutingScope",
+      "fleet58_lines": [
+        5722
+      ],
+      "candidate_lines": [
+        5734
+      ]
+    },
+    {
+      "fleet58": 275,
+      "candidate": 275,
+      "snippet_sha256": {
+        "fleet58": "9a3c14c13907a32ef1c7fa6c610f4bafebda1aa166b87631839a55979b597c98",
+        "candidate": "9a3c14c13907a32ef1c7fa6c610f4bafebda1aa166b87631839a55979b597c98"
+      },
+      "snippet_byte_identical": true,
+      "fleet58_snippet": "    ) -> Result<Arc<dyn presets::MountedPreset>> {\n        let snapshot = ServiceSnapshotProvider(ctx.erased_service_snapshot());\n        let scope = ScopeKey::new();\n        let routing_key = scope.id();\n        let routing_provider = PresetRoutingScopeProvider(scope);\n        let rows = prepare_preset_entries(&definition.id, &definition.plugins)?;\n        let mut scope = self.base_scope.clone().with_service(\n            PRESET_REGISTRATION_SCOPE_SERVICE,\n            Value::from(routing_key),\n        );\n        if let Some(service) = ctx.get::<NativeSubagentService>(\"subagents.runtime\") {\n            scope = scope.with_service(\"subagentSnapshot\", service.mirror_snapshot());\n        }\n        let booted = dsh_vendor_loader::units::u101b::activate_scoped_with(\n            rows,\n            &self.registry,\n            self.bridge.clone(),",
+      "candidate_snippet": "    ) -> Result<Arc<dyn presets::MountedPreset>> {\n        let snapshot = ServiceSnapshotProvider(ctx.erased_service_snapshot());\n        let scope = ScopeKey::new();\n        let routing_key = scope.id();\n        let routing_provider = PresetRoutingScopeProvider(scope);\n        let rows = prepare_preset_entries(&definition.id, &definition.plugins)?;\n        let mut scope = self.base_scope.clone().with_service(\n            PRESET_REGISTRATION_SCOPE_SERVICE,\n            Value::from(routing_key),\n        );\n        if let Some(service) = ctx.get::<NativeSubagentService>(\"subagents.runtime\") {\n            scope = scope.with_service(\"subagentSnapshot\", service.mirror_snapshot());\n        }\n        let booted = dsh_vendor_loader::units::u101b::activate_scoped_with(\n            rows,\n            &self.registry,\n            self.bridge.clone(),",
+      "id": "presets create routing key and scoped activation service",
+      "path": "rust/crates/boot/app-boot/src/units/u093a/presets.rs",
+      "needle": "Value::from(routing_key),",
+      "fleet58_lines": [
+        275
+      ],
+      "candidate_lines": [
+        275
+      ]
+    }
+  ]
+}

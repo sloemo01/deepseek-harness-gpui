@@ -1,0 +1,79 @@
+# oracle /Users/devin/repos/deepseek-harness/packages/api/gateway/src/index.ts
+# oracle worktree HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96 dirty=False
+
+# lines 630-704
+   630	          () => () => {
+   631	            this.cancelRemoteEvent(
+   632	              pending,
+   633	              new Error('typert gateway: Remote event Agent Context was released'),
+   634	            )
+   635	          },
+   636	          `api-gateway: Remote event ${JSON.stringify(source.event)}`,
+   637	        )
+   638	        releaseContext = () => { void dispose() }
+   639	      } catch {
+   640	        source.resolve({ kind: 'next' })
+   641	        return
+   642	      }
+   643	      const signals = new Set(projected.signal === undefined ? [] : [projected.signal])
+   644	      const abort = (): void => {
+   645	        const reason: unknown = [...signals].find(signal => signal.aborted)?.reason
+   646	        this.cancelRemoteEvent(pending, reason instanceof Error
+   647	          ? reason
+   648	          : new Error('typert gateway: Remote event was cancelled', { cause: reason }))
+   649	      }
+   650	      const pending: PendingRemoteEvent = {
+   651	        id,
+   652	        source,
+   653	        frame: {
+   654	          type: 'waterfall',
+   655	          event: source.event,
+   656	          eventId: id,
+   657	          agentId: source.context.agentId,
+   658	          request: projected.request,
+   659	        },
+   660	        deliveries: new Set(),
+   661	        releaseContext,
+   662	        releaseSignal: () => {
+   663	          for (const signal of signals) signal.removeEventListener('abort', abort)
+   664	        },
+   665	      }
+   666	      this.pendingRemoteEvents.set(id, pending)
+   667	      for (const signal of signals) signal.addEventListener('abort', abort, { once: true })
+   668	      if ([...signals].some(signal => signal.aborted)) abort()
+   669	      else {
+   670	        for (const client of this.remoteEventClients.values()) {
+   671	          if (client.answers) this.deliverRemoteEvent(pending, client)
+   672	        }
+   673	      }
+   674	    } catch (error) {
+   675	      source.reject(error)
+   676	    }
+   677	  }
+   678	
+   679	  private deliverRemoteEvent(pending: PendingRemoteEvent, client: RemoteEventClient): void {
+   680	    pending.deliveries.add(client)
+   681	    client.deliveries.set(pending.id, pending)
+   682	    client.queue.push(pending.frame)
+   683	  }
+   684	
+   685	  private receiveRemoteEventResult(
+   686	    client: RemoteEventClient,
+   687	    result: ReturnType<typeof parseRemoteEventResult>,
+   688	  ): void {
+   689	    const pending = this.pendingRemoteEvents.get(result.eventId)
+   690	    // Settlement and Client replacement may race the result request. Results
+   691	    // from a completed event or a superseded delivery are idempotent no-ops.
+   692	    if (pending === undefined || !pending.deliveries.has(client)) return
+   693	    this.removeRemoteEventDelivery(pending, client)
+   694	    if (result.outcome.kind === 'result') {
+   695	      this.settleRemoteEvent(pending, {
+   696	        kind: 'result',
+   697	        value: result.outcome.value,
+   698	      })
+   699	    } else if (result.outcome.kind === 'rejected') {
+   700	      this.cancelRemoteEvent(pending, restoreRemoteEventRejection(result.outcome.error))
+   701	    } else if (pending.deliveries.size === 0) {
+   702	      this.settleRemoteEvent(pending, { kind: 'next' })
+   703	    }
+   704	  }

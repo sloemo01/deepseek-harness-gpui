@@ -1,0 +1,17 @@
+memory-relevant blob diff: 725e33f29b3c3e336fa9aade145c7de68d95701b -> d6e23593aa48c69ef4e823a842eaddb61d2ad200
+M	rust/crates/cordis/src/js_bridge/mod.rs
+M	rust/crates/cordis/src/js_bridge/node_worker.rs
+(blank rows mean no changes; listed rows changed)
+
+blob hashes at exact candidate:
+rust/apps/cli/src/profile_resolution.rs 61f8b864969381e47c06bd78be6a495dc0ad942c
+rust/apps/cli/src/legacy-payload-materializer.mjs f5721f23a18f07deecc7f910b9819703fcb93413
+rust/migration/validation/memory-rss-harness/src/lib.rs c9581b527466c7cb596bafee4e25ac74dfdd5b40
+rust/migration/validation/README.md 99a8741a20256aa492dd94fb091312201403348f
+rust/crates/cordis/src/js_bridge/node_worker.rs f85a536c48775e8abdd5fecbea960b65511cd3b8
+rust/crates/cordis/src/js_bridge/mod.rs 64ff079e7d8026c7fa716b90d205529fc945deec
+
+summary diffstat for these paths:
+ rust/crates/cordis/src/js_bridge/mod.rs         |  1 +
+ rust/crates/cordis/src/js_bridge/node_worker.rs | 25 ++++++++++++++++++++++++-
+ 2 files changed, 25 insertions(+), 1 deletion(-)

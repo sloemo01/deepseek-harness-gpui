@@ -1,0 +1,334 @@
+--- packages/client/ui-sidebar-browser/src/client/definition.tsx:15-26 (oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96)
+15: export function browserDefinition(t: TranslateNS<'sidebarBrowser'>): SidebarRightTabDefinition {
+16:   return {
+17:     id: BROWSER_ID,
+18:     kind: BROWSER_KIND,
+19:     multiple: true,
+20:     priority: 'builtin',
+21:     title: () => t('type.label'),
+22:     guide: [{
+23:       id: 'new', commandId: 'browser.new' as ShortcutCommandId, order: 30, title: () => t('guide.title'),
+24:       description: () => t('guide.description'), icon: GuideArtworkBrowser,
+25:     }],
+26:   }
+--- packages/client/ui-sidebar-browser/src/client/index.ts:44-66 (oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96)
+44:   const namespace = 'sidebarBrowser'
+45:   const t = ctx.locale.bind(namespace)
+46:   ctx.inject(['shortcuts'], (ctx) => {
+47:     ctx.effect(() => ctx.shortcuts.register({
+48:       id: 'browser.new' as ShortcutCommandId, label: () => t('guide.title'), aliases: ['browser', 'new browser tab'],
+49:       defaults: {
+50:         'desktop:macos': { code: 'KeyT', modifiers: ['primary'] },
+51:         'desktop:windows': { code: 'KeyT', modifiers: ['primary'] },
+52:         'desktop:linux': { code: 'KeyT', modifiers: ['primary'] },
+53:         'web:macos': { code: 'KeyT', modifiers: ['primary', 'alt'] },
+54:         'web:windows': { code: 'KeyT', modifiers: ['primary', 'alt'] },
+55:       },
+56:       // Each tab plugin owns its command's availability, localized refusal, and tab kind.
+57:       /* jscpd:ignore-start */
+58:       regions: ['page', 'editable', 'terminal'], modals: [],
+59:       resolve: ({ target: element }) => {
+60:         const target = ctx.sidebarRight.commandTarget(element)
+61:         if (target === undefined) return { status: 'blocked', reason: t('shortcut.noSession') }
+62:         return { status: 'handled', run: () => { ctx.sidebarRight.openTabFromTarget('browser', target) } }
+63:       },
+64:       /* jscpd:ignore-end */
+65:     }), 'ui-sidebar-browser: shortcut')
+66:   })
+--- packages/client/ui-sidebar-browser/src/client/electron/workspace.ts:1-34 (oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96)
+1: /** Resolve CWD-keyed Electron storage after the authoritative Workspace list has arrived. */
+2: import type { WorkspaceSource } from '@deepseek-ai/dsh-api-workspace-controller/client'
+3: 
+4: /**
+5:  * Use the Workspace's canonical CWD, not its record id; ungrouped Sessions remain isolated.
+6:  * @param source - authoritative Workspace membership.
+7:  * @param sessionId - owning DSH Session.
+8:  * @param signal - guest initialization lifetime.
+9:  * @returns the storage account for this occurrence.
+10:  */
+11: export async function browserWorkspace(source: WorkspaceSource, sessionId: string, signal: AbortSignal): Promise<string> {
+12:   signal.throwIfAborted()
+13:   if (source.getSnapshot().phase !== 'ready') {
+14:     await new Promise<void>((resolve, reject) => {
+15:       const abort = (): void => {
+16:         stop()
+17:         const reason: unknown = signal.reason
+18:         // oxlint-disable-next-line typescript/prefer-promise-reject-errors -- Preserve the caller-owned AbortSignal reason.
+19:         reject(reason)
+20:       }
+21:       const stop = source.subscribe(() => {
+22:         if (source.getSnapshot().phase !== 'ready') return
+23:         stop()
+24:         signal.removeEventListener('abort', abort)
+25:         resolve()
+26:       })
+27:       signal.addEventListener('abort', abort, { once: true })
+28:     })
+29:   }
+30:   signal.throwIfAborted()
+31:   const workspace = source.getSnapshot().items.find(item => item.sessionIds.some(id => id === sessionId))
+32:   return workspace === undefined ? `session:${sessionId}` : `cwd:${workspace.path}`
+33: }
+--- packages/client/ui-sidebar-browser/src/client/electron/ElectronWebViewImpl.ts:139-155 (oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96)
+139:       this.initializing = undefined
+140:       if (this.attachment !== attachment && this.pending !== undefined) this.initialize()
+141:     })
+142:   }
+143: 
+144:   private async createGuest(attachmentSignal: AbortSignal): Promise<void> {
+145:     this.workspaceKey ??= await this.workspace(attachmentSignal)
+146:     if (attachmentSignal.aborted) return
+147:     const reservation = await this.bridge.acquire(this.workspaceKey)
+148:     // oxlint-disable-next-line typescript/no-unnecessary-condition -- The signal can abort while acquire is pending.
+149:     if (attachmentSignal.aborted) { await this.release(reservation.lease); return }
+150:     this.lease = reservation.lease
+151:     this.guestLifetime = new AbortController()
+152:     const signal = AbortSignal.any([attachmentSignal, this.guestLifetime.signal])
+153:     const element = this.presentation.createElement(reservation)
+154:     this.element = element
+155:     const unsubscribeOpen = this.bridge.onOpenRequested(reservation.lease, (url) => {
+--- packages/client/ui-sidebar-browser/src/client/view/BrowserBody.tsx:116-130 (oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96)
+116:       <div className={css.content} aria-busy={frame.loading}>
+117:         <div id={viewportId} className={css.viewport} aria-label={t('type.label')} />
+118:         {restoreTarget !== undefined && <section className={css.restore} aria-label={t('restore.previous')}>
+119:           <p className={css.restoreLabel}>{t('restore.previous')}</p>
+120:           <p className={css.restoreTitle}>{restoreTarget.title}</p>
+121:           <p className={css.restoreUrl}>{restoreTarget.url}</p>
+122:           <Button variant="primary" size="sm" disabled={mountEpoch === 0} onClick={() => { restore(tab.id) }}>
+123:             {t('restore.action')}
+124:           </Button>
+125:         </section>}
+126:         {restoreTarget === undefined && (target === undefined || frame.loading) && error === undefined && <div className={css.placeholder}>
+127:           <div className={css.start}>{t(target === undefined ? 'start' : 'loading')}</div>
+128:         </div>}
+129:       </div>
+130:       {unknown && <p className={css.limit}>{t('address.unknown')}</p>}
+--- packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.tsx:132-171 (oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96)
+132: }: GuideBodyProps): ReactNode {
+133:   const shortcuts = useShortcuts(entries => entries)
+134:   const { tab } = useTabInfo()
+135:   const entries = useGuideEntries(entries => entries)
+136:   const unpinned = useEntryPins(ids => ids)
+137:   const hasEntryActions = useEntryActions(registered => registered)
+138:   // A new page replaces the guide; a page already in its pane is revealed, and the guide then closes itself.
+139:   const open = (kind: string): void => {
+140:     tab.actions.openTab(kind, { replaceTab: true })
+141:     tab.actions.close()
+142:   }
+143:   const visibleEntries = entries.filter(entry => entry.kind === FIXED_GUIDE_KIND || !unpinned.includes(guideEntryId(entry)))
+144:   const options = {
+145:     hookContext: useTabInfo,
+146:     fallback: (
+147:       <ShippedGuide>{visibleEntries.map((entry) => {
+148:         const described = visibleEntries.length <= MAX_DESCRIBED_ENTRIES
+149:         const description = described ? entry.description?.() : undefined
+150:         return <div key={JSON.stringify([entry.providerId, entry.id])} className={css.entryCell}>
+151:           {renderSlot('sidebar.right.tab.guide.entry', {
+152:             entryId: entry.id, kind: entry.kind, title: entry.title(),
+153:             ...description === undefined ? {} : { description },
+154:           }, {
+155:             entryKey: entry.providerId, hookContext: useTabInfo,
+156:             fallback: <EntryBox entry={entry} described={described} shortcut={shortcuts.find(shortcut => shortcut.id === entry.commandId)}
+157:               onPick={(selected) => { open(selected.kind) }} />,
+158:           })}
+159:         </div>
+160:       })}
+161:       {hasEntryActions && (
+162:         <GuideMoreMenu
+163:           label={t('tab.guide.more')}
+164:           entries={entries.filter(entry => entry.kind !== FIXED_GUIDE_KIND)
+165:             .map(entry => ({ id: guideEntryId(entry), label: entry.title(), pinned: !unpinned.includes(guideEntryId(entry)) }))}
+166:           onOpen={(id) => {
+167:             const entry = entries.find(candidate => guideEntryId(candidate) === id)
+168:             if (entry !== undefined) open(entry.kind)
+169:           }}
+170:           onPinnedChange={setPinned}
+171:           renderSlot={renderSlot}
+--- packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.module.css:4-28 (oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96)
+4: /* The capsules form one centred column at the column's own 14px gap, lifted
+5:    above the body's middle by the spacer below. The guide fills the tab body,
+6:    which clips, and scrolls itself; `safe` centring starts a guide taller than
+7:    the pane at its top so every capsule stays reachable. The block padding
+8:    keeps a scrolled-to-end capsule's focus ring off the pane's edge. */
+9: .guide {
+10:   --dsl-guide-entry-radius: var(--dsw-radius-xl);
+11:   display: flex;
+12:   flex: 1 1 auto;
+13:   flex-direction: column;
+14:   gap: 14px;
+15:   align-items: center;
+16:   justify-content: safe center;
+17:   box-sizing: border-box;
+18:   padding: 14px 24px;
+19:   overflow-y: auto;
+20: }
+21: 
+22: /* The lift, as a share of the pane's height (a column flex basis resolves
+23:    against it): the centred column rises 5% of the pane, and a short pane
+24:    gives it up before the column overflows. */
+25: .guide::after {
+26:   content: '';
+27:   flex: 0 1 10%;
+28: }
+--- packages/client/ui-sidebar-files/src/client/index.ts:130-142 (oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96)
+130:   ctx.inject(['shortcuts'], (ctx) => {
+131:     ctx.effect(() => ctx.shortcuts.register({
+132:       id: 'workspace.files' as ShortcutCommandId, label: () => t('guide.title'), aliases: ['workspace files', 'files'],
+133:       defaults: {
+134:         'desktop:macos': { code: 'KeyP', modifiers: ['primary'] },
+135:         'desktop:windows': { code: 'KeyP', modifiers: ['primary'] },
+136:         'desktop:linux': { code: 'KeyP', modifiers: ['primary'] },
+137:         'web:macos': { code: 'KeyP', modifiers: ['primary', 'alt'] },
+138:         'web:windows': { code: 'KeyP', modifiers: ['primary', 'alt'] },
+139:       },
+140:       // Each tab plugin owns its command's availability, localized refusal, and tab kind.
+141:       /* jscpd:ignore-start */
+142:       regions: ['page', 'editable', 'terminal'], modals: [],
+--- packages/client/ui-sidebar-terminal/src/client/terminal.tsx:31-55 (oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96)
+31:   const newTerminal = <Button variant="primary" size={state.issue === 'missingTerminal' ? 'md' : 'sm'}
+32:     icon={<span className={css.actionIcon} aria-hidden="true"><IconPlusOutlineRegular /></span>}
+33:     onClick={() => { tab.actions.openTab('terminal', { replaceTab: true }) }}>
+34:     {t('new')}
+35:   </Button>
+36:   if (state.issue === 'missingTerminal') return <section className={css.root} data-sidebar-terminal>
+37:     <div className={css.empty}>
+38:       <svg width="36" height="36" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+39:         <rect x="3" y="5" width="22" height="19" rx="3" fill="#17191d" />
+40:         <path d="m8 10 4 4-4 4M15 18h5" stroke="#fff" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+41:       </svg>
+42:       <p className={css.emptyMessage} role="alert">{t('missingTerminal')}</p>
+43:       {newTerminal}
+44:     </div>
+45:   </section>
+46:   const error = state.phase === 'disconnected' ? undefined : state.issue === undefined ? state.error ?? state.info?.error : t(state.issue)
+47:   let status: string | undefined
+48:   if (state.phase === 'idle' || state.phase === 'loading') status = t('loading')
+49:   else if (state.phase === 'creating' || state.phase === 'connecting' || state.phase === 'disconnected') status = t(state.phase)
+50:   else if (state.info?.state === 'exited') status = t('exited', { code: String(state.info.exitCode ?? '—') })
+51:   else if (state.info?.state === 'failed') status = t('unavailable')
+52:   else if (state.phase === 'closed') status = t('closed')
+53:   const ended = state.info?.state === 'exited' || state.phase === 'closed'
+54:   const retry = !ended && (state.phase === 'failed' || state.phase === 'disconnected')
+55:   const readOnly = state.phase === 'connected' && state.info?.state === 'running' && !state.writable
+--- packages/client/ui-layout/src/client/columns.ts:11-63 (oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96)
+11: export const CENTER_MIN = 400
+12: /** Sidebar drag clamp floor. */
+13: export const SIDEBAR_MIN = 264
+14: /** Sidebar drag clamp ceiling. */
+15: export const SIDEBAR_MAX = 420
+16: /** Sidebar width before any user drag. */
+17: export const SIDEBAR_DEFAULT = 280
+18: /** Closed-sidebar rail: a 24px icon column between 16px horizontal paddings. */
+19: export const SIDEBAR_COLLAPSED = 56
+20: /** Frame width below which the sidebar overlays the main content without a rail. */
+21: export const SIDEBAR_DRAWER_BREAKPOINT = 768
+22: /** Viewport width below which the sidebar auto-collapses to the rail (deepsuite
+23:  * LG breakpoint); a manual toggle below it re-expands over the squeezed center
+24:  * (stores.ts narrowExpanded). */
+25: export const SIDEBAR_AUTO_COLLAPSE = 1024
+26: /** Right column drag clamp floor. */
+27: export const RIGHTBAR_MIN = 300
+28: /** Maximum normal right panel width as a fraction of the frame. */
+29: export const RIGHTBAR_MAX_RATIO = 0.7
+30: /** First-open right panel preference as a fraction of the frame. */
+31: export const RIGHTBAR_DEFAULT_RATIO = 0.45
+32: 
+33: /**
+34:  * Clamp a panel width into its contract range.
+35:  * @param px - requested width.
+36:  * @param min - range lower bound.
+37:  * @param max - range upper bound.
+38:  * @returns the clamped width.
+39:  */
+40: export function clampWidth(px: number, min: number, max: number): number {
+41:   return Math.min(max, Math.max(min, Math.round(px)))
+42: }
+43: 
+44: /**
+45:  * Solve the three column widths for one viewport frame.
+46:  * @param viewport - available frame width in px.
+47:  * @param sidebar - sidebar width preference in px (0 = closed).
+48:  * @param rightbar - requested right panel width in px (0 = no track).
+49:  * @param collapsedWidth - track width of the closed sidebar; the default keeps
+50:  *   the icon rail, 0 hides the column entirely (macOS desktop).
+51:  * @param centeredSidebar - place an expanded sidebar's edge at the frame midpoint.
+52:  * @returns actual widths after shrinking or removing the right track; only
+53:  *   without that track may the center fall below its minimum, down to zero.
+54:  */
+55: export function computeColumns(
+56:   viewport: number, sidebar: number, rightbar: number, collapsedWidth = SIDEBAR_COLLAPSED, centeredSidebar = false,
+57: ): Columns {
+58:   const s = sidebar === 0 ? collapsedWidth : centeredSidebar ? viewport / 2 : clampWidth(sidebar, SIDEBAR_MIN, SIDEBAR_MAX)
+59:   const available = viewport - s - CENTER_MIN
+60:   const r = rightbar === 0 || available < RIGHTBAR_MIN
+61:     ? 0
+62:     : Math.min(available, clampWidth(rightbar, RIGHTBAR_MIN, viewport * RIGHTBAR_MAX_RATIO))
+63:   return { sidebar: s, center: Math.max(0, viewport - s - r), rightbar: r }
+--- packages/api/terminal-controller/src/client/model.ts:124-152 (oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96)
+124:   refresh(): Promise<void> {
+125:     if (this.creation !== undefined) return this.creation
+126:     if (this.loading !== undefined) return this.loading
+127:     if (this.closing !== undefined || this.lifetime.signal.aborted) return Promise.resolve()
+128:     const retry = this.state.getSnapshot().phase !== 'idle'
+129:     this.patch({ phase: 'loading', error: undefined, issue: undefined })
+130:     this.loading = (async () => {
+131:       const [environment, available] = await Promise.all([
+132:         this.remote.environment(this.sessionId, this.lifetime.signal),
+133:         this.createWhenMissing ? undefined : this.inventory.read(retry),
+134:       ])
+135:       if (this.stopped()) return
+136:       this.patch({ environment: valueOf(environment) })
+137:       const info = available?.get(this.id)
+138:       if (info !== undefined) this.adopt(info)
+139:       else if (this.createWhenMissing) {
+140:         let path = this.shellPath
+141:         if (path === undefined) {
+142:           const shells = valueOf(await this.remote.shells(this.sessionId, this.lifetime.signal))
+143:           const previous = preferredShell()
+144:           path = shells.find(shell => shell.path === previous)?.path ?? shells[0]?.path
+145:         }
+146:         if (this.stopped()) return
+147:         if (path !== undefined) rememberShell(path)
+148:         await this.create(valueOf(environment), path)
+149:       }
+150:       else throw new TerminalViewError('missingTerminal')
+151:     })().catch((error: unknown) => { this.fail(error) }).finally(() => { this.loading = undefined })
+152:     return this.loading
+--- packages/api/terminal-controller/src/terminal.ts:85-121 (oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96)
+85:   /**
+86:    * Attach with exclusive input control; older attachments keep receiving output.
+87:    * @param input - Gateway-decoded commands; returning its iterator must interrupt pending reads.
+88:    * @param limits - input byte and PTY dimension limits validated at the Remote boundary.
+89:    * @param signal - attachment cancellation; never terminates the process.
+90:    * @param inputWindow - carrier frame capacity; absent for a carrier without an encoded-frame inbox limit.
+91:    * @returns a screen baseline, output, per-attachment state and ordered command acknowledgements.
+92:    */
+93:   async *attach(input: AsyncIterable<TerminalInput>, limits: Pick<TerminalEnvironment, 'maxInputBytes' | 'maxCols' | 'maxRows'>, signal: AbortSignal, inputWindow?: RemoteUplinkWindow): AsyncIterable<TerminalFrame> {
+94:     signal.throwIfAborted()
+95:     const follower = new TerminalFollower(this.maxBufferedBytes)
+96:     const baseline = await this.enqueue(() => {
+97:       signal.throwIfAborted()
+98:       this.controller = follower
+99:       this.broadcastState()
+100:       const snapshot: TerminalFrame = { type: 'snapshot', sequence: this.sequence, screen: this.serializer.serialize(), info: this.info, writable: this.writable(follower), ...inputWindow === undefined ? {} : { inputWindow } }
+101:       this.followers.add(follower)
+102:       return snapshot
+103:     })
+104:     const uplink = input[Symbol.asyncIterator]()
+105:     const commands = this.consumeInput(uplink, follower, limits, signal).catch((error: unknown) => {
+106:       follower.fail(error instanceof Error ? error : new Error(String(error)))
+107:     })
+108:     try {
+109:       yield baseline
+110:       yield* follower.read(signal)
+111:     } finally {
+112:       this.followers.delete(follower)
+113:       follower.close()
+114:       if (this.controller === follower) {
+115:         this.controller = undefined
+116:         this.broadcastState()
+117:       }
+118:       // Gateway's uplink return wakes pending reads before attachment cleanup joins the input pump.
+119:       await uplink.return?.()
+120:       await commands
+121:     }

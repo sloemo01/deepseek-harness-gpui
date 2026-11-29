@@ -1,0 +1,37 @@
+{
+  "endpoint": "commands/execute",
+  "request_body": {
+    "type": "client-request",
+    "rpcId": "cef60-feedback-text",
+    "method": "commands/execute",
+    "payload": {
+      "args": {
+        "agentId": "session-35846fa3-2fec-475e-a6db-197c095abacf",
+        "line": "/feedback fleet60 validation feedback",
+        "submittedAttachments": []
+      }
+    }
+  },
+  "started_at": "2026-11-29T15:29:13.873675Z",
+  "finished_at": "2026-11-29T15:29:13.874570Z",
+  "http_status": 200,
+  "http_reason": "OK",
+  "headers": {
+    "content-type": "application/json",
+    "content-length": "233",
+    "date": "Sun, 29 Nov 2026 15:29:13 GMT"
+  },
+  "body_text": "{\"type\":\"server-response\",\"rpcId\":\"cef60-feedback-text\",\"result\":{\"ok\":false,\"error\":{\"code\":\"commands/execute-failed\",\"message\":\"JS bridge transport error: command invocation failed: session.append is not a function\",\"details\":{}}}}",
+  "body_json": {
+    "type": "server-response",
+    "rpcId": "cef60-feedback-text",
+    "result": {
+      "ok": false,
+      "error": {
+        "code": "commands/execute-failed",
+        "message": "JS bridge transport error: command invocation failed: session.append is not a function",
+        "details": {}
+      }
+    }
+  }
+}

@@ -1,0 +1,85 @@
+{
+  "generated_at": "2026-11-29T15:49:46.823577Z",
+  "candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "fleet58_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "candidate_subject": "d6e23593aa48c69ef4e823a842eaddb61d2ad200 2026-11-29T07:16:08-08:00 docs: readme progress \u2014 fusion wave-2 (ask-question, permissions, think rows)",
+  "oracle_subject": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96 2026-11-22T16:50:28+08:00 Merge pull request #8961 from deepseek-harness/worktree-release-dsh-0.2.3-alpha.2",
+  "files": {
+    "rust/crates/cordis/src/js_bridge/node_worker.rs": {
+      "candidate_blob": "f85a536c48775e8abdd5fecbea960b65511cd3b8",
+      "fleet58_blob": "d6f423a26ec3f2b830c9689f8c3c74e9527abc7f",
+      "unchanged_since_fleet58": false
+    },
+    "rust/crates/core/tools/src/units/u022a/js_mirror.rs": {
+      "candidate_blob": "e3fb66e9f9bb3ddfd53c7f6687f618f143c09b46",
+      "fleet58_blob": "e3fb66e9f9bb3ddfd53c7f6687f618f143c09b46",
+      "unchanged_since_fleet58": true
+    },
+    "rust/crates/core/tools/src/units/u022a/mod.rs": {
+      "candidate_blob": "ab214de67d33182c0df14af613c467b47118ba4b",
+      "fleet58_blob": "ab214de67d33182c0df14af613c467b47118ba4b",
+      "unchanged_since_fleet58": true
+    },
+    "rust/crates/core/tools/src/units/u022b/pipeline.rs": {
+      "candidate_blob": "68bd60e5fa7cf8b1e4b2df02fb8e4a513a06cd97",
+      "fleet58_blob": "68bd60e5fa7cf8b1e4b2df02fb8e4a513a06cd97",
+      "unchanged_since_fleet58": true
+    },
+    "rust/crates/core/tools/src/units/u022b/batch.rs": {
+      "candidate_blob": "907b35e7a690cbec14e47fdd4a145f3adb65beaf",
+      "fleet58_blob": "907b35e7a690cbec14e47fdd4a145f3adb65beaf",
+      "unchanged_since_fleet58": true
+    },
+    "rust/crates/api/session-controller/src/units/u002/composer.rs": {
+      "candidate_blob": "d60eef7fa96f5df75d33229ed0c19d44fdf7d467",
+      "fleet58_blob": "e3e4feea7afe67ea6860990b89e09f46ccc95635",
+      "unchanged_since_fleet58": false
+    },
+    "rust/apps/dsh/src/desktop_remote.rs": {
+      "candidate_blob": "eec85edca8d9ef74b45ebe5e050d392c9e702c3d",
+      "fleet58_blob": "8f580412e00fe4395433bff08607661027e18364",
+      "unchanged_since_fleet58": false
+    },
+    "rust/crates/boot/app-boot/src/units/u093a/inventory.rs": {
+      "candidate_blob": "3609c66c0e2363490e758e8fa64d07b22d054415",
+      "fleet58_blob": "3609c66c0e2363490e758e8fa64d07b22d054415",
+      "unchanged_since_fleet58": true
+    },
+    "rust/crates/boot/app-boot/src/units/u093a/mod.rs": {
+      "candidate_blob": "4158cb44ee3b03b36828fffd5f45b16e245622c5",
+      "fleet58_blob": "4158cb44ee3b03b36828fffd5f45b16e245622c5",
+      "unchanged_since_fleet58": true
+    },
+    "rust/crates/boot/app-boot/src/units/u093a/agent_plane_bridge.rs": {
+      "candidate_blob": "29ed6b39ebc7c58522d4b9ec6a3ec77cbdcc7ac7",
+      "fleet58_blob": "105e96a7ba4b6e87af8b44d0c74f709c91329f28",
+      "unchanged_since_fleet58": false
+    },
+    "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs": {
+      "candidate_blob": "9d02479c79e60ebc2e1cb8db5bd6a624f1470271",
+      "fleet58_blob": "92171bf61b917ebd007d7259f3cea9c9af332c10",
+      "unchanged_since_fleet58": false
+    },
+    "rust/crates/fs/tool-fs-search/src/units/u110a/mod.rs": {
+      "candidate_blob": "071b0beaf00a7d29a86fc021cf8fe7856546860f",
+      "fleet58_blob": "071b0beaf00a7d29a86fc021cf8fe7856546860f",
+      "unchanged_since_fleet58": true
+    },
+    "rust/crates/client/ui-tool/src/units/u127a/render.rs": {
+      "candidate_blob": "8404ff2b6bb341f859d0077da33a8e22e4cbf93e",
+      "fleet58_blob": "8404ff2b6bb341f859d0077da33a8e22e4cbf93e",
+      "unchanged_since_fleet58": true
+    },
+    "rust/crates/client/ui-tool/src/units/u127a/cards.rs": {
+      "candidate_blob": "f76c2a1e617f1fbacaa08d06a2d1231bfa0c32f6",
+      "fleet58_blob": "f76c2a1e617f1fbacaa08d06a2d1231bfa0c32f6",
+      "unchanged_since_fleet58": true
+    },
+    "rust/crates/session/working-directory/src/units/u030c/service.rs": {
+      "candidate_blob": "7f28005ca24b1ee04ea4405f5af4606e76723aad",
+      "fleet58_blob": "7f28005ca24b1ee04ea4405f5af4606e76723aad",
+      "unchanged_since_fleet58": true
+    }
+  }
+}

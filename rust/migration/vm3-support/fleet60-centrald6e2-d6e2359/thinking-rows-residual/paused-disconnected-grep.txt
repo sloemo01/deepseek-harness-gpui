@@ -1,0 +1,10 @@
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/apps/dsh-gpui/src/main.rs:3527:        "Remote event stream carrier disconnected",
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/apps/dsh-gpui/src/main.rs:6426:    /// transport failure and a permanent red disconnected indicator here.
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/apps/dsh-gpui/src/main.rs:6590:                // own the global disconnected indicator.
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/apps/dsh-gpui/src/main.rs:14547:        let disconnected = self.runtime.read(cx).session_client.is_none()
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/apps/dsh-gpui/src/main.rs:14554:            disconnected,
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/apps/dsh-gpui/src/main.rs:15020:                disconnected: settings_shell::copy(locale, "connection.error"),
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/apps/dsh-gpui/src/main.rs:15021:                connecting: settings_shell::copy(locale, "connection.connecting"),
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/apps/dsh-gpui/src/main.rs:21582:                let mut connecting = false;
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/apps/dsh-gpui/src/main.rs:21597:                            if state == launch::BackendState::Ready && !connecting {
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/apps/dsh-gpui/src/main.rs:21598:                                connecting = true;

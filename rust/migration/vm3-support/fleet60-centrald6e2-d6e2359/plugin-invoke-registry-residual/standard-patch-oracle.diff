@@ -1,0 +1,12 @@
+--- oracle packages/bundle/web-app/presets/standard.patch.yml
++++ candidate rust/crates/bundle/web-app/oracle/presets/standard.patch.yml
+@@ -27,8 +27,7 @@
+           - id: tool-fs
+             name: '@deepseek-ai/dsh-tool-fs'
+             config:
+-              # Set false to drop the apply_patch tool beside edit.
+-              applyPatch: false
++              applyPatch: true
+           - id: tool-fs-search
+             name: '@deepseek-ai/dsh-tool-fs-search'
+             config:

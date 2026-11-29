@@ -1,0 +1,32 @@
+     1	- banner:
+     2	  - navigation "Session hierarchy": Use one run_code program to
+     3	  - text: PTC mode
+     4	  - button "Session panel"
+     5	  - button "More actions"
+     6	  - button "Open right sidebar"
+     7	  - tablist:
+     8	    - tab "Chat" [selected]
+     9	    - tab "Trajectory"
+    10	  - button "More conversation views"
+    11	- text: "Use one run_code program to do the following in order. Call present for missing.txt and catch its error without creating that file. Use bash to run exactly `printf \"DELIVERED_REPORT\\n\" > report.txt; printf \"DELIVERED_NOTE\\n\" > 说明.txt`. Call present for report.txt and 说明.txt. After present succeeds, deliberately throw the string \"AFTER_PRESENT\" (not an Error object) from that same run_code program. Do not retry the program or create any other files. Finish by mentioning `report.txt` and `说明.txt` in inline code, and put PRESENT_DONE in a separate paragraph. {{clock}}"
+    12	- button "Copy"
+    13	- status: Completed
+    14	- button "Completed in {{duration}}" [expanded]
+    15	- button "Called tools, ran code, ran commands" [expanded]
+    16	- button "Context injection runtime-context"
+    17	- button "Context injection skill-catalog"
+    18	- button "Context injection time-context"
+    19	- button "Think The user wants one run_code program that:"
+    20	- text: Failed
+    21	- 'button "Code Error: code run failed (exception): AFTER_PRESENT"'
+    22	- button "Present files Delivery failed missing.txt"
+    23	- button "Bash Write DELIVERED_REPORT and DELIVERED_NOTE to files"
+    24	- button "Present files Delivered report.txt, 说明.txt"
+    25	- button "Think The program ran as intended:"
+    26	- paragraph:
+    27	  - text: "The single program ran exactly as ordered:"
+    28	  - code: present
+    29	  - text: for
+    30	  - code: missing.txt
+    31	  - text: failed and was caught (no file created), bash ran the exact command successfully, then
+    32	  - code: present

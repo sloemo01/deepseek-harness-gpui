@@ -1,0 +1,84 @@
+{
+  "candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "fleet45_baseline_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "mapping": {
+    "BASH-SCHEMA-BACKGROUND": {
+      "classification": "residual",
+      "current_defect": "BASH-SCHEMA-RESIDUAL-MISMATCH",
+      "evidence": "re-inspected exact candidate excerpts in candidate-excerpts.txt and static-analysis.json"
+    },
+    "BASH-BG-ACK-TEXT": {
+      "classification": "residual",
+      "current_defect": "BASH-BG-ACK-TEXT",
+      "evidence": "re-inspected exact candidate excerpts in candidate-excerpts.txt and static-analysis.json"
+    },
+    "BASH-CWD-PROJECTION": {
+      "classification": "residual",
+      "current_defect": "BASH-CWD-PROJECTION",
+      "evidence": "re-inspected exact candidate excerpts in candidate-excerpts.txt and static-analysis.json"
+    },
+    "BASH-ENV-BUILTINS": {
+      "classification": "residual",
+      "current_defect": "BASH-ENV-BUILTINS",
+      "evidence": "re-inspected exact candidate excerpts in candidate-excerpts.txt and static-analysis.json"
+    },
+    "BASH-SPILL-LOSS": {
+      "classification": "residual",
+      "current_defect": "BASH-SPILL-LOSS",
+      "evidence": "re-inspected exact candidate excerpts in candidate-excerpts.txt and static-analysis.json"
+    },
+    "JOBS-OUTPUT-CONCURRENCY": {
+      "classification": "residual",
+      "current_defect": "JOBS-OUTPUT-CONCURRENCY",
+      "evidence": "re-inspected exact candidate excerpts in candidate-excerpts.txt and static-analysis.json"
+    },
+    "JOBS-WAITER-LEAK": {
+      "classification": "residual",
+      "current_defect": "JOBS-WAITER-LEAK",
+      "evidence": "re-inspected exact candidate excerpts in candidate-excerpts.txt and static-analysis.json"
+    },
+    "JOBS-ERROR-IDENTITY": {
+      "classification": "residual",
+      "current_defect": "JOBS-ERROR-IDENTITY",
+      "evidence": "re-inspected exact candidate excerpts in candidate-excerpts.txt and static-analysis.json"
+    },
+    "PROC-KILL-ESCALATION": {
+      "classification": "residual",
+      "current_defect": "PROC-KILL-ESCALATION",
+      "evidence": "re-inspected exact candidate excerpts in candidate-excerpts.txt and static-analysis.json"
+    },
+    "JOBS-PRODUCTION-NOTICE-WIRING": {
+      "classification": "fixed-with-residual-successor",
+      "current_defect": "JOBS-COMPLETION-BUSY-CLASSIFICATION",
+      "evidence": "re-inspected exact candidate excerpts in candidate-excerpts.txt and static-analysis.json"
+    },
+    "BASH-TIMEOUT-PROMOTION-MISSING": {
+      "classification": "fixed",
+      "current_defect": null,
+      "evidence": "re-inspected exact candidate excerpts in candidate-excerpts.txt and static-analysis.json"
+    },
+    "JOBS-KILL-LOCKOUT": {
+      "classification": "fixed",
+      "current_defect": null,
+      "evidence": "re-inspected exact candidate excerpts in candidate-excerpts.txt and static-analysis.json"
+    },
+    "PROC-PROCESS-GROUP-ESCAPE": {
+      "classification": "fixed-with-residual-successor",
+      "current_defect": "PROC-KILL-ESCALATION",
+      "evidence": "re-inspected exact candidate excerpts in candidate-excerpts.txt and static-analysis.json"
+    },
+    "JOBS-BASH-OUTCOME-DETAIL": {
+      "classification": "fixed",
+      "current_defect": null,
+      "evidence": "re-inspected exact candidate excerpts in candidate-excerpts.txt and static-analysis.json"
+    }
+  },
+  "counts": {
+    "residual": 9,
+    "fixed-with-residual-successor": 2,
+    "fixed": 3,
+    "new": 0,
+    "stale": 0
+  },
+  "notes": "fleet45 mapping mechanically retained after exact-candidate re-inspection at d6e23593; relevant implementation files are byte-unchanged from fleet58 except a visibility-only sandbox helper change and non-lifecycle composition/test diffs. BASH-SCHEMA-BACKGROUND remains narrowed residual successor. No fleet45 item became stale. Headless/owner-capture are fleet57/58-era validations, not fleet45 mapped rows."
+}

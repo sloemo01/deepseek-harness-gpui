@@ -1,0 +1,258 @@
+{
+  "binaries": {
+    "dsh": {
+      "manifest_mtime": "2026-11-29T15:20:18.515532+00:00",
+      "mtime_epoch": 1795965618.5155318,
+      "path": "/Users/devin/dsh-fleet60-runtime/dsh",
+      "sha256": "39d7ac0d09629d5f2720aa41f64630f1223db53579f93c904d6fe260a940b35a",
+      "sha256_matches": true,
+      "size": 62089168
+    },
+    "dsh-gpui": {
+      "manifest_mtime": "2026-11-29T15:20:18.576134+00:00",
+      "mtime_epoch": 1795965618.5761342,
+      "path": "/Users/devin/dsh-fleet60-runtime/dsh-gpui",
+      "sha256": "15935f9946dc94184203e6efcdab01abc7d6260f40663d89277515c441e4f892",
+      "sha256_matches": true,
+      "size": 60899936
+    }
+  },
+  "binary_built_at": "2026-11-29T15:20:18.665153+00:00",
+  "candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "exact_payload_node_modules_symlinked": "/Users/devin/.dsh/legacy-plugin-payload/b3f9634658fb0689ed8f9c43/node_modules",
+  "finished_utc": "2026-11-29T15:49:39.867869Z",
+  "launch_timestamp": "2026-11-29T15:49:10.112853Z",
+  "manifest_candidate_matches": true,
+  "payload_cache_symlinked": true,
+  "screenshots": [
+    {
+      "bytes": 1507553,
+      "file": "01-initial-session.png",
+      "region": null,
+      "sha256": "e2cd6fe1c1558330c1df426112b461bf526bcaa296f04e31e9363cc4dc78690b",
+      "taken_at": "2026-11-29T15:49:21.330437Z"
+    },
+    {
+      "bytes": 1505057,
+      "file": "01b-seeded-session-selected.png",
+      "region": null,
+      "sha256": "d43cdd9bef0084a68cd75535f400822298874d40dc316022b4cba938c9dd70a9",
+      "taken_at": "2026-11-29T15:49:23.189252Z"
+    },
+    {
+      "bytes": 1522609,
+      "file": "02-after-toggle-files.png",
+      "region": null,
+      "sha256": "62acc106192e714a760e37989e6ed598c8318fd1d4d0c8b999b454fe0872bcd8",
+      "taken_at": "2026-11-29T15:49:25.019723Z"
+    },
+    {
+      "bytes": 33086,
+      "file": "02a-files-tree-rightdock.png",
+      "region": [
+        0.56,
+        0,
+        0.44,
+        0.48
+      ],
+      "sha256": "68e0519ca3a35dadbabcca350a194ca2567ef14ba5284c63ca9d354c4bb45364",
+      "taken_at": "2026-11-29T15:49:25.257430Z"
+    },
+    {
+      "bytes": 1523620,
+      "file": "03-search-open-zh.png",
+      "region": null,
+      "sha256": "6ace1b1977d045212f440b521679cf39491625f01569fd49361be3211243a977",
+      "taken_at": "2026-11-29T15:49:26.401882Z"
+    },
+    {
+      "bytes": 31180,
+      "file": "03a-search-open-rightdock.png",
+      "region": [
+        0.56,
+        0,
+        0.44,
+        0.34
+      ],
+      "sha256": "0f104450f57e9c5e0b71ed7e31f4bc5c9a759292bbe9c043d2d4ad51333b524d",
+      "taken_at": "2026-11-29T15:49:26.618801Z"
+    },
+    {
+      "bytes": 1518040,
+      "file": "04-parentdir-directory-match-count.png",
+      "region": null,
+      "sha256": "ad522d5c751478ccab40284d2f98306f78fafa7560aa73c1426dac00d21fb3a8",
+      "taken_at": "2026-11-29T15:49:28.741018Z"
+    },
+    {
+      "bytes": 29944,
+      "file": "04a-parentdir-directory-match-count-rightdock.png",
+      "region": [
+        0.56,
+        0,
+        0.44,
+        0.42
+      ],
+      "sha256": "56545b76f757ce67b2f07ec8e1473edc4026a3d6960fec4d9df1254f380fd35c",
+      "taken_at": "2026-11-29T15:49:28.938264Z"
+    },
+    {
+      "bytes": 1518231,
+      "file": "05-unicode-accent-direct-input.png",
+      "region": null,
+      "sha256": "68333a0a5b39cd025b267b6fa908241fdc88c3770d649261872a9a4e315e6c55",
+      "taken_at": "2026-11-29T15:49:30.724609Z"
+    },
+    {
+      "bytes": 29232,
+      "file": "05a-unicode-accent-direct-input-rightdock.png",
+      "region": [
+        0.56,
+        0,
+        0.44,
+        0.34
+      ],
+      "sha256": "31bbd5560d65077adf9396f843944ced6a806a3c83949f8e06520ad3a7427436",
+      "taken_at": "2026-11-29T15:49:30.916194Z"
+    },
+    {
+      "bytes": 1519047,
+      "file": "06-hidden-empty-no-filter-hint.png",
+      "region": null,
+      "sha256": "1607bae96376bca7c6e1f324c304097312d7867c05db137858f01a087fe3ce39",
+      "taken_at": "2026-11-29T15:49:33.164252Z"
+    },
+    {
+      "bytes": 30841,
+      "file": "06a-hidden-empty-no-filter-hint-rightdock.png",
+      "region": [
+        0.56,
+        0,
+        0.44,
+        0.42
+      ],
+      "sha256": "3cbaf23d19f1b8269226b883cc21e1d91b2b4c610c6f2ad69aa6917a1f6fbbbd",
+      "taken_at": "2026-11-29T15:49:33.363720Z"
+    },
+    {
+      "bytes": 1519682,
+      "file": "07-nested-results-hover-geometry.png",
+      "region": null,
+      "sha256": "cd147bd28ab67c5856eea400d9d720757b26d78d85746e69106bceb4623610aa",
+      "taken_at": "2026-11-29T15:49:36.475513Z"
+    },
+    {
+      "bytes": 31838,
+      "file": "07a-nested-results-hover-geometry-rightdock.png",
+      "region": [
+        0.56,
+        0,
+        0.44,
+        0.48
+      ],
+      "sha256": "03cb99b6832480885ee58dd41d83ec8a42b9c4c308f96a15d526d44781bdaa51",
+      "taken_at": "2026-11-29T15:49:36.684748Z"
+    },
+    {
+      "bytes": 1519201,
+      "file": "08-case-expansion-query-still-running.png",
+      "region": null,
+      "sha256": "a3b5f269d3cf5a5c6adef76766ed270b367bb672aff2e50ad1557f1943f04e1d",
+      "taken_at": "2026-11-29T15:49:39.335594Z"
+    },
+    {
+      "bytes": 31863,
+      "file": "08a-case-expansion-query-rightdock.png",
+      "region": [
+        0.56,
+        0,
+        0.44,
+        0.48
+      ],
+      "sha256": "3cbb322c5ba23c07fdbca3861d100bce478f808c44c463b0ddac48b38d2ef051",
+      "taken_at": "2026-11-29T15:49:39.525876Z"
+    }
+  ],
+  "seed_events": [
+    {
+      "runId": "424f4653-198b-4dca-ae6f-9a8ff0d86daf",
+      "type": "starting"
+    },
+    {
+      "type": "ready",
+      "url": "http://127.0.0.1:54215"
+    }
+  ],
+  "seed_rpc": {
+    "session/create-1": {
+      "result": {
+        "ok": true,
+        "value": {
+          "agentPreset": "standard",
+          "sessionId": "wsl-validation-session"
+        }
+      },
+      "rpcId": "seed-session-1",
+      "type": "server-response"
+    },
+    "session/prompt": {
+      "result": {
+        "ok": true,
+        "value": {
+          "accepted": true
+        }
+      },
+      "rpcId": "seed-prompt",
+      "type": "server-response"
+    },
+    "session/rename": {
+      "result": {
+        "ok": true,
+        "value": {
+          "seq": 3,
+          "title": "wsl search probe row"
+        }
+      },
+      "rpcId": "seed-rename",
+      "type": "server-response"
+    },
+    "workspace/create": {
+      "result": {
+        "ok": true,
+        "value": {
+          "created": true,
+          "workspace": {
+            "createdAt": "2026-11-29T15:49:07.838Z",
+            "path": "/private/tmp/dsh60-workspace-search-locale-residual-runtime/workspace-target",
+            "sessionIds": [],
+            "title": "workspace-target",
+            "updatedAt": "2026-11-29T15:49:07.838Z",
+            "workspaceId": "9533211f-260f-43c0-a91b-775b67520633"
+          }
+        }
+      },
+      "rpcId": "seed-workspace",
+      "type": "server-response"
+    }
+  },
+  "seed_status": "ok",
+  "seed_url": "http://127.0.0.1:54215",
+  "sessionIds": [
+    "wsl-validation-session"
+  ],
+  "started_utc": "2026-11-29T15:49:06.963797Z",
+  "steps": {
+    "exit_after_quit": 0,
+    "process_poll_after_10s": null,
+    "process_poll_after_case_expansion_query": null,
+    "search_runtime_probe_completed": true
+  },
+  "temp_removed": true,
+  "window_metrics": [
+    160,
+    190,
+    1280,
+    820
+  ],
+  "workspaceId": "9533211f-260f-43c0-a91b-775b67520633"
+}

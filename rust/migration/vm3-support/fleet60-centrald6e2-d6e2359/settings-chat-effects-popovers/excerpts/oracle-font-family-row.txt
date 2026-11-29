@@ -1,0 +1,67 @@
+-- packages/client/ui-theme/src/client/FontFamilyRow.tsx:1-70 at 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+     1	/**
+     2	 * Font-family preference row rendered inside the font settings group, once
+     3	 * per font role: title + role description + a text field holding the
+     4	 * comma-separated family list. Blur or Enter normalizes and commits the list;
+     5	 * an empty field restores the built-in stack. The field shows the persisted
+     6	 * list and resets whenever that list changes.
+     7	 */
+     8	import clsx from 'clsx'
+     9	import { Input } from '@deepseek-ai/dsh-client-ui-primitives'
+    10	import type { PropsLocale, PropsRuntime, PropsStore } from '@deepseek-ai/dsh-client-ui-slots'
+    11	import { normalizeFontFamily, type FontRole } from '../theme-settings.ts'
+    12	import type {} from '@deepseek-ai/dsh-client-ui-settings/client'
+    13	import type { createFontRowStore } from './settings-store.ts'
+    14	import rowCss from './FontSizeRow.module.css'
+    15	import css from './FontFamilyRow.module.css'
+    16	
+    17	/** Injected business face: the row's font role and its write. */
+    18	export interface FontFamilyRowInjected {
+    19	  /** Font role this row edits. */
+    20	  role: FontRole
+    21	  /** Change this role's font list (normalized by the theme service). */
+    22	  setFontFamily: (value: string) => void
+    23	}
+    24	
+    25	/** Full component props: runtime share + store share + locale seat + injected face. */
+    26	export type FontFamilyRowComponentProps =
+    27	  PropsRuntime<'settings.general.item'> & PropsStore<ReturnType<typeof createFontRowStore>>
+    28	  & PropsLocale<'settings.theme'> & FontFamilyRowInjected
+    29	
+    30	/**
+    31	 * Render one font-family row.
+    32	 * @param props - composed slot props.
+    33	 * @returns the row element tree.
+    34	 */
+    35	export function FontFamilyRow({ t, role, setFontFamily, useStore }: FontFamilyRowComponentProps) {
+    36	  const value = useStore(s => s.fontFamilies[role])
+    37	  const title = t(`fontFamily.${role}.title`)
+    38	  const commit = (input: HTMLInputElement): void => {
+    39	    input.value = normalizeFontFamily(input.value)
+    40	    setFontFamily(input.value)
+    41	  }
+    42	  return (
+    43	    <div className={clsx(rowCss.row, rowCss.stacked)}>
+    44	      <div className={rowCss.rowText}>
+    45	        <div className={rowCss.title}>{title}</div>
+    46	        <div className={rowCss.desc}>{t(`fontFamily.${role}.description`)}</div>
+    47	      </div>
+    48	      <Input
+    49	        key={value}
+    50	        className={css.field as string}
+    51	        defaultValue={value}
+    52	        placeholder={t('fontFamily.placeholder')}
+    53	        aria-label={title}
+    54	        spellCheck={false}
+    55	        autoComplete="off"
+    56	        onBlur={(event) => { commit(event.currentTarget) }}
+    57	        maxLength={200}
+    58	        onKeyDown={(event) => {
+    59	          // oxlint-disable-next-line typescript/no-deprecated -- Some IMEs report composition only through keyCode 229.
+    60	          if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return
+    61	          if (event.key === 'Enter') event.currentTarget.blur()
+    62	        }}
+    63	      />
+    64	    </div>
+    65	  )
+    66	}

@@ -1,0 +1,128 @@
+[
+  {
+    "surface": "Binary freshness",
+    "expected": "manifest candidate d6e23593 and exact sha256/size for dsh/dsh-gpui; runtime source clean exact candidate",
+    "actual": "exact=True, built_at=2026-11-29T15:20:18.665153+00:00",
+    "status": "pass",
+    "evidence": [
+      "build-manifest-copy.json",
+      "binary-verification.json"
+    ]
+  },
+  {
+    "surface": "Oracle catalog metadata",
+    "expected": "exact six registrations in name-sorted compact/export/feedback/goal/permission/plan order",
+    "actual": "oracle literals all present; expected JSON written",
+    "status": "pass",
+    "evidence": [
+      "oracle-catalog.expected.json",
+      "oracle-source-excerpts.txt",
+      "static-analysis.json"
+    ]
+  },
+  {
+    "surface": "Embedded oracle payloads",
+    "expected": "candidate embedded TS sources byte-identical to oracle for six plugins, registry, and bundle patches",
+    "actual": "9/9 byte-identical",
+    "status": "pass",
+    "evidence": [
+      "candidate-oracle-file-comparison.json"
+    ]
+  },
+  {
+    "surface": "Candidate descriptor sort/wire shape",
+    "expected": "name sorting plus oracle-compatible camelCase optional omission",
+    "actual": "static checks true",
+    "status": "pass",
+    "evidence": [
+      "static-analysis.json",
+      "candidate-source-excerpts.txt"
+    ]
+  },
+  {
+    "surface": "commands/list no-404 control flow",
+    "expected": "dispatcher endpoint plus inventory-derived HTTP route; 404 only absent endpoint",
+    "actual": "static control flow true",
+    "status": "pass",
+    "evidence": [
+      "static-analysis.json",
+      "candidate-source-excerpts.txt"
+    ]
+  },
+  {
+    "surface": "fleet54 disconnected registry seam",
+    "expected": "booted profile commands service injected into BrowserBackend and read live",
+    "actual": "statically fixed/reachable",
+    "status": "pass",
+    "evidence": [
+      "static-analysis.json"
+    ]
+  },
+  {
+    "surface": "fleet58→fleet60 command-seam drift",
+    "expected": "focused command seams unchanged or account for post-fleet58 changes",
+    "actual": "12/12 focused snippets byte-identical; changed relevant files ['rust/apps/web/src/backend.rs', 'rust/apps/dsh/src/desktop_remote.rs', 'rust/apps/dsh-gpui/src/main.rs', 'rust/crates/boot/app-boot/src/units/u093a/agent_plane_bridge.rs', 'rust/crates/cordis/src/js_bridge/node_worker.rs']",
+    "status": "pass",
+    "evidence": [
+      "fleet58-to-fleet60-relevant-file-comparison.json",
+      "fleet58-to-fleet60-command-seam-snippet-comparison.json",
+      "fleet58-to-fleet60-relevant.diff"
+    ]
+  },
+  {
+    "surface": "Browser/native wire behavior",
+    "expected": "browser host uses oracle client-request/server-response shape; GPUI consumes same commands/list unary and oracle menu grouping",
+    "actual": "wire shape matches; runtime raw response evidence recorded",
+    "status": "pass",
+    "evidence": [
+      "browser-native-host-behavior-comparison.json",
+      "commands-list-response.json"
+    ]
+  },
+  {
+    "surface": "session/create prerequisite",
+    "expected": "HTTP success and result.ok=true with standard preset",
+    "actual": "HTTP 200, ok=True",
+    "status": "pass",
+    "evidence": [
+      "session-create-response.json"
+    ]
+  },
+  {
+    "surface": "commands/list runtime no-404",
+    "expected": "must not return 404",
+    "actual": "HTTP 200",
+    "status": "pass",
+    "evidence": [
+      "commands-list-response.json"
+    ]
+  },
+  {
+    "surface": "commands/list exact six-command catalog",
+    "expected": "result.value exactly equals oracle-catalog.expected.json",
+    "actual": "exact=False, actual names=['export', 'feedback', 'permission'], missing=['compact', 'goal', 'plan']",
+    "status": "fail",
+    "evidence": [
+      "commands-list-comparison.json",
+      "commands-list-row-comparison.json"
+    ]
+  },
+  {
+    "surface": "commands/list ordering",
+    "expected": "exact oracle ordering compact/export/feedback/goal/permission/plan",
+    "actual": "actual order=['export', 'feedback', 'permission']",
+    "status": "fail",
+    "evidence": [
+      "commands-list-comparison.json"
+    ]
+  },
+  {
+    "surface": "commands/list metadata",
+    "expected": "every row exact definitionId/description/input metadata",
+    "actual": "metadata_exact=False; present rows exact=True; missing=['compact', 'goal', 'plan']",
+    "status": "fail",
+    "evidence": [
+      "commands-list-row-comparison.json"
+    ]
+  }
+]

@@ -1,0 +1,69 @@
+-- packages/client/ui-theme/src/client/AppearanceRow.module.css:1-75 at 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+     1	/* Appearance row (figma 'Frame 2117131228': title + cube row, column gap 8,
+     2	 * pad 16/0, hairline separator; the section column strips it when last). */
+     3	
+     4	.group {
+     5	  display: flex;
+     6	  flex-direction: column;
+     7	  gap: 8px;
+     8	  padding: 16px 0;
+     9	  border-bottom: 0.5px solid var(--dsw-alias-border-l2);
+    10	}
+    11	
+    12	.title {
+    13	  font-size: 14px;
+    14	  font-weight: 400;
+    15	  line-height: 22px;
+    16	  color: var(--dsw-alias-label-primary);
+    17	}
+    18	
+    19	.cubeRow {
+    20	  display: flex;
+    21	  align-items: stretch;
+    22	  gap: 8px;
+    23	  flex-wrap: wrap;
+    24	}
+    25	
+    26	/* Appearance cube (figma '.Selector Cube' 276x82, pad 20/32, centered
+    27	 * icon-over-label column, gap 4); flexed down from the figma width so all
+    28	 * three sit on one row at the panel's default width, wrapping when narrower. */
+    29	.themeCube {
+    30	  box-sizing: border-box;
+    31	  flex: 1 1 180px;
+    32	  display: flex;
+    33	  flex-direction: column;
+    34	  align-items: center;
+    35	  justify-content: center;
+    36	  gap: 4px;
+    37	  padding: 20px 32px;
+    38	  border: 0.5px solid var(--dsw-alias-border-l4);
+    39	  border-radius: var(--dsw-radius-xl);
+    40	  background: transparent;
+    41	  font: inherit;
+    42	  font-size: 14px;
+    43	  line-height: 22px;
+    44	  color: var(--dsw-alias-label-primary);
+    45	  cursor: pointer;
+    46	}
+    47	
+    48	@media (hover: hover) {
+    49	  .themeCube:hover:not(.selected) {
+    50	    background: var(--dsw-alias-interactive-bg-hover);
+    51	  }
+    52	}
+    53	
+    54	/* Selected cube: platform fill + the selected border. */
+    55	.selected {
+    56	  background: var(--dsw-alias-bg-module-platform);
+    57	  border-color: var(--dsw-alias-border-selected);
+    58	}
+    59	
+    60	/* Narrow settings panel: all three cubes share one row instead of wrapping to
+    61	   two. The equal basis and the tighter horizontal padding keep a four-glyph
+    62	   label ("跟随系统") on one line at a 390px viewport. */
+    63	@media (max-width: 767px) {
+    64	  :global(html:not([data-windows-titlebar]):not([data-platform='darwin'])) .themeCube {
+    65	    flex: 1 1 0;
+    66	    padding: 12px 6px;
+    67	  }
+    68	}

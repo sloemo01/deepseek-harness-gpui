@@ -1,0 +1,9 @@
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/double-escape-cancel-residual
+cat /Users/devin/dsh-fleet60-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet60-runtime/dsh /Users/devin/dsh-fleet60-runtime/dsh-gpui
+stat -f '%N %Sm %z' /Users/devin/dsh-fleet60-runtime/dsh /Users/devin/dsh-fleet60-runtime/dsh-gpui
+cd /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/double-escape-cancel-residual && python3 static_validate.py > static-validate.stdout.json 2> static-validate.stderr.log
+cd /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/double-escape-cancel-residual && python3 generate_comparisons.py > generate-comparisons.stdout.json 2> generate-comparisons.stderr.log
+cd /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/double-escape-cancel-residual && python3 run-runtime.py > runtime-driver.stdout.log 2> runtime-driver.stderr.log   # NVIDIA_NIM_API_KEY bound only in process environment; no secret written
+cd /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/double-escape-cancel-residual && python3 analyze_runtime.py > analyze-runtime.stdout.json 2> analyze-runtime.stderr.log
+cd /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/double-escape-cancel-residual && python3 write_reports.py > write-reports.stdout.json 2> write-reports.stderr.log

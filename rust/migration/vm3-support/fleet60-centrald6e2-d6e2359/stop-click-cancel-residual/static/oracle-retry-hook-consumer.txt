@@ -1,0 +1,36 @@
+--- packages/llm/llm-retry/src/index.ts:190-224 at 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+   190	
+   191	  async function recover(
+   192	    { agent, turn, step, provider, failure, retryPolicy: policy, signal }: Parameters<Events['agent/request-error']>[0],
+   193	    next: () => Promise<RequestErrorAction>,
+   194	  ): Promise<RequestErrorAction> {
+   195	    if (policy === undefined) return next()
+   196	    const llmRetryProjectionHandle = await projectionReady
+   197	    if (signal.aborted || ctx.fiber.uid === null || lifetime.signal.aborted) return
+   198	    if (policy.mode === 'always') {
+   199	      const fusedSignal = AbortSignal.any([signal, lifetime.signal])
+   200	      // The loop and plugin lifetime stay open until delegated recovery settles.
+   201	      // An abort then wins before the decision or fallback can mutate later state.
+   202	      const downstream = await settleDownstream(next)
+   203	      if (fusedSignal.aborted) return
+   204	      if (downstream.type === 'error') {
+   205	        ctx.logger.warn(
+   206	          `llm-retry: provider "${provider}" always policy ignored a downstream recovery failure: %o`,
+   207	          downstream.error,
+   208	        )
+   209	      }
+   210	      if (downstream.type === 'decision' && downstream.decision?.kind === 'retry') {
+   211	        return downstream.decision
+   212	      }
+   213	    } else if (!policy.retryableCodes.includes(failure.code)) {
+   214	      return next()
+   215	    }
+   216	
+   217	    const policyKey = retryPolicyKey(policy)
+   218	    const retryState = llmRetryProjectionHandle.stateOf(agent.session)
+   219	    const previous = retryState[retryStateKey(provider, policyKey)]
+   220	    const previousRetry = previous?.retry ?? 0
+   221	    if (policy.mode === 'normal' && previousRetry >= policy.maxRetries) return next()
+   222	    const retry = previousRetry + 1
+   223	    const retryId = previous?.retryId ?? brandString<RetryId>(randomUUID())
+   224	    let delayMs: number

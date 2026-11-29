@@ -1,0 +1,46 @@
+diff --git a/rust/crates/api/session-controller/src/units/u002/composer.rs b/rust/crates/api/session-controller/src/units/u002/composer.rs
+index e3e4feea7..d60eef7fa 100644
+--- a/rust/crates/api/session-controller/src/units/u002/composer.rs
++++ b/rust/crates/api/session-controller/src/units/u002/composer.rs
+@@ -858,40 +858,41 @@ impl PreStepListener for JsPreStepBridgeListener {
+         };
+         let events = self.agent.events();
+         let mirrored = *self
+             .mirrored_len
+             .lock()
+             .expect("js pre-step cursor poisoned");
+         let start = mirrored.min(events.len());
+         let session_events = events[start..]
+             .iter()
+             .map(dsh_prelude::serde_json::to_value)
+             .collect::<Result<Vec<_>, _>>()
+             .map_err(|error| {
+                 failure(
+                     "JS_PRE_STEP_SERIALIZATION_FAILED",
+                     format!("failed to serialize session event mirror suffix: {error}"),
+                 )
+             })?;
+         let header = self.agent.header();
+         let invocation = JsPreStepInvocation {
+             agent_id: self.agent.id().as_str().to_owned(),
++            scope_key: self.agent.scope_key().id().to_string(),
+             session_cwd: header.cwd,
+             parent_session_id: header.parent_session.map(|id| id.to_string()),
+             delegation_depth: header.delegation_depth,
+             next_step_inbox: self
+                 .agent
+                 .inbox_state()
+                 .next_step
+                 .into_iter()
+                 .map(UserMessage::into_value)
+                 .collect(),
+             turn: input.position.turn,
+             step: input.position.step,
+             model_selection: dsh_prelude::serde_json::to_value(&input.model_selection).map_err(
+                 |error| {
+                     failure(
+                         "JS_PRE_STEP_SERIALIZATION_FAILED",
+                         format!("failed to serialize model selection: {error}"),
+                     )
+                 },
+             )?,

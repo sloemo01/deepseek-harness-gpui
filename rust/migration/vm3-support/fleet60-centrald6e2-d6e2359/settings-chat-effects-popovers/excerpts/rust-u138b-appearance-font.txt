@@ -1,0 +1,342 @@
+-- rust/crates/client/ui-theme/src/units/u138b/rows.rs:74-198 at d6e23593aa48c69ef4e823a842eaddb61d2ad200
+    74	impl Render for AppearanceRow {
+    75	    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl gpui::IntoElement {
+    76	        let palette = &cx.theme().palette;
+    77	        let snapshot = self.runtime.snapshot();
+    78	        let locale = self.locale.clone();
+    79	        let writable = self.writable;
+    80	        let weak = cx.weak_entity();
+    81	        div()
+    82	            .relative()
+    83	            .w_full()
+    84	            .min_w_0()
+    85	            .flex()
+    86	            .flex_col()
+    87	            .gap(px(8.0))
+    88	            .py(px(16.0))
+    89	            .border_b(px(0.5))
+    90	            .border_color(palette.alias_border_l2)
+    91	            .child(
+    92	                div()
+    93	                    .absolute()
+    94	                    .left_0()
+    95	                    .right_0()
+    96	                    .h(px(1.0))
+    97	                    .opacity(0.0)
+    98	                    .on_children_prepainted(move |bounds, window, cx| {
+    99	                        let Some(bounds) = bounds.first() else {
+   100	                            return;
+   101	                        };
+   102	                        let single_column = bounds.size.width <= px(359.0);
+   103	                        let weak = weak.clone();
+   104	                        window.defer(cx, move |_, cx| {
+   105	                            let _ = weak.update(cx, |row, cx| {
+   106	                                if row.single_column != single_column {
+   107	                                    row.single_column = single_column;
+   108	                                    cx.notify();
+   109	                                }
+   110	                            });
+   111	                        });
+   112	                    })
+   113	                    .child(div().size_full()),
+   114	            )
+   115	            .child(
+   116	                div()
+   117	                    .text_size(px(14.0))
+   118	                    .line_height(px(22.0))
+   119	                    .text_color(palette.alias_label_primary)
+   120	                    .child(locales::t(&locale, "appearance.title")),
+   121	            )
+   122	            .child(
+   123	                div()
+   124	                    .grid()
+   125	                    .grid_cols(if self.single_column { 1 } else { 3 })
+   126	                    .gap(px(8.0))
+   127	                    .children(
+   128	                        [
+   129	                            (ThemePreference::Light, "appearance.light", "light-outline"),
+   130	                            (ThemePreference::Dark, "appearance.dark", "dark-outline"),
+   131	                            (
+   132	                                ThemePreference::System,
+   133	                                "appearance.system",
+   134	                                "followsystem-outline",
+   135	                            ),
+   136	                        ]
+   137	                        .into_iter()
+   138	                        .map(|(preference, label_key, glyph)| {
+   139	                            let selected = snapshot.preference == preference;
+   140	                            div()
+   141	                                .debug_selector(|| {
+   142	                                    format!("appearance-{}", preference.as_str()).into()
+   143	                                })
+   144	                                .id(gpui::SharedString::from(format!(
+   145	                                    "appearance-{}",
+   146	                                    preference.as_str()
+   147	                                )))
+   148	                                .track_focus(&self.focus)
+   149	                                .focus_ring(cx)
+   150	                                .min_w_0()
+   151	                                .px(px(12.0))
+   152	                                .py(px(20.0))
+   153	                                .rounded(px(dsh_ui_prelude::metrics::radius::XL))
+   154	                                .border(px(0.5))
+   155	                                .border_color(if selected {
+   156	                                    palette.alias_border_selected
+   157	                                } else {
+   158	                                    palette.alias_border_l4
+   159	                                })
+   160	                                .when(selected, |style| {
+   161	                                    style.bg(palette.alias_bg_module_platform)
+   162	                                })
+   163	                                .when(!selected, |style| {
+   164	                                    style.hover(|hover| {
+   165	                                        hover.bg(palette.alias_interactive_bg_hover)
+   166	                                    })
+   167	                                })
+   168	                                .when(writable, |style| style.cursor_pointer())
+   169	                                .when(!writable, |style| style.opacity(0.55))
+   170	                                .flex()
+   171	                                .flex_col()
+   172	                                .items_center()
+   173	                                .justify_center()
+   174	                                .gap(px(4.0))
+   175	                                .text_size(px(14.0))
+   176	                                .line_height(px(22.0))
+   177	                                .text_color(palette.alias_label_primary)
+   178	                                .on_click(cx.listener(move |this, _, _, cx| {
+   179	                                    if !this.writable {
+   180	                                        return;
+   181	                                    }
+   182	                                    if let Err(error) = this.runtime.set_theme(preference.as_str()) {
+   183	                                        dsh_ui_prelude::tracing::error!(%error, "theme preference write failed");
+   184	                                    }
+   185	                                    cx.notify();
+   186	                                }))
+   187	                                .child(
+   188	                                    icon(glyph)
+   189	                                        .medium()
+   190	                                        .size(16.0)
+   191	                                        .color(palette.alias_label_primary),
+   192	                                )
+   193	                                .child(locales::t(&locale, label_key))
+   194	                        }),
+   195	                    ),
+   196	            )
+   197	    }
+   198	}
+
+-- rust/crates/client/ui-theme/src/units/u138b/rows.rs:214-318 at d6e23593aa48c69ef4e823a842eaddb61d2ad200
+   214	impl FontSettingsGroup {
+   215	    pub fn new(
+   216	        runtime: Arc<ThemeRuntime>,
+   217	        locale: impl Into<String>,
+   218	        window: &mut Window,
+   219	        cx: &mut Context<Self>,
+   220	    ) -> Self {
+   221	        let locale = locale.into();
+   222	        let snapshot = runtime.snapshot();
+   223	        let mut inputs = Vec::new();
+   224	        for role in FontRole::ALL {
+   225	            let value = snapshot.font_families.get(role).to_owned();
+   226	            let placeholder = locales::t(&locale, "fontFamily.placeholder");
+   227	            let input = cx.new(|cx| {
+   228	                let mut input = FamilyFieldInput::new(&value, window, cx);
+   229	                input.set_placeholder(placeholder, cx);
+   230	                input
+   231	            });
+   232	            inputs.push((role, input));
+   233	        }
+   234	
+   235	        let mut subscriptions = Vec::new();
+   236	        for (role, input) in &inputs {
+   237	            let role = *role;
+   238	            subscriptions.push(cx.subscribe(input, move |this, _, event, cx| {
+   239	                if matches!(event, FamilyFieldEvent::Enter | FamilyFieldEvent::Blur) {
+   240	                    this.commit_family(role, cx);
+   241	                }
+   242	            }));
+   243	        }
+   244	
+   245	        let runtime_observation = observe_theme_runtime(&runtime, cx);
+   246	        Self {
+   247	            runtime,
+   248	            _runtime_observation: runtime_observation,
+   249	            locale,
+   250	            open: false,
+   251	            writable: false,
+   252	            focus: cx.focus_handle().tab_stop(true),
+   253	            inputs,
+   254	            synced_families: snapshot.font_families.clone(),
+   255	            synced_revision: snapshot.revision,
+   256	            _subscriptions: subscriptions,
+   257	        }
+   258	    }
+   259	
+   260	    pub fn set_writable(&mut self, writable: bool, cx: &mut Context<Self>) {
+   261	        if self.writable != writable {
+   262	            self.writable = writable;
+   263	            cx.notify();
+   264	        }
+   265	    }
+   266	
+   267	    pub fn set_locale(&mut self, locale: impl Into<String>, cx: &mut Context<Self>) {
+   268	        let locale = locale.into();
+   269	        if self.locale != locale {
+   270	            let placeholder = locales::t(&locale, "fontFamily.placeholder");
+   271	            for (_, input) in &self.inputs {
+   272	                input.update(cx, |input, cx| {
+   273	                    input.set_placeholder(placeholder.clone(), cx);
+   274	                });
+   275	            }
+   276	            self.locale = locale;
+   277	            cx.notify();
+   278	        }
+   279	    }
+   280	
+   281	    pub fn sync(&mut self, cx: &mut Context<Self>) {
+   282	        cx.notify();
+   283	    }
+   284	
+   285	    pub fn contains_focus(&self, window: &Window, cx: &gpui::App) -> bool {
+   286	        self.inputs
+   287	            .iter()
+   288	            .any(|(_, input)| input.read(cx).focus_handle(cx).is_focused(window))
+   289	    }
+   290	
+   291	    fn input(&self, role: FontRole) -> &Entity<FamilyFieldInput> {
+   292	        &self
+   293	            .inputs
+   294	            .iter()
+   295	            .find(|(candidate, _)| *candidate == role)
+   296	            .expect("every font role has an input")
+   297	            .1
+   298	    }
+   299	
+   300	    fn commit_family(&mut self, role: FontRole, cx: &mut Context<Self>) {
+   301	        if !self.writable {
+   302	            self.sync_inputs(cx);
+   303	            return;
+   304	        }
+   305	        let input = self.input(role).clone();
+   306	        let mut value = input.read(cx).value().to_owned();
+   307	        if value.chars().count() > 200 {
+   308	            value = value.chars().take(200).collect();
+   309	        }
+   310	        let normalized = normalize_font_family(&value);
+   311	        if normalized != value {
+   312	            input.update(cx, |input, cx| {
+   313	                input.set_value(&normalized, cx);
+   314	            });
+   315	        }
+   316	        self.runtime.set_font_family(role, &normalized);
+   317	        cx.notify();
+   318	    }
+
+-- rust/crates/client/ui-theme/src/units/u138b/rows.rs:548-589 at d6e23593aa48c69ef4e823a842eaddb61d2ad200
+   548	    }
+   549	
+   550	    fn family_row(&self, role: FontRole, cx: &mut Context<Self>) -> impl gpui::IntoElement {
+   551	        let palette = &cx.theme().palette;
+   552	        let locale = self.locale.clone();
+   553	        let writable = self.writable;
+   554	        let input = self.input(role).clone();
+   555	        let control: gpui::AnyElement = if writable {
+   556	            input.into_any_element()
+   557	        } else {
+   558	            let value = self.runtime.snapshot().font_families.get(role).to_owned();
+   559	            // Read-only mirror of the Input primitive chrome (`h32`, `px8`,
+   560	            // l4 hairline, layer-1 fill) so disconnected rows keep the same
+   561	            // geometry the writable field paints.
+   562	            div()
+   563	                .flex()
+   564	                .items_center()
+   565	                .w_full()
+   566	                .h(px(32.0))
+   567	                .px(px(8.0))
+   568	                .border(px(0.5))
+   569	                .rounded(px(dsh_ui_prelude::metrics::radius::MD))
+   570	                .border_color(palette.alias_border_l4)
+   571	                .bg(palette.alias_bg_layer_1)
+   572	                .text_size(px(14.0))
+   573	                .line_height(px(22.0))
+   574	                .text_color(if value.is_empty() {
+   575	                    palette.alias_label_tertiary
+   576	                } else {
+   577	                    palette.alias_label_dimmed
+   578	                })
+   579	                .child(if value.is_empty() {
+   580	                    locales::t(&locale, "fontFamily.placeholder")
+   581	                } else {
+   582	                    value
+   583	                })
+   584	                .into_any_element()
+   585	        };
+   586	        div()
+   587	            .flex()
+   588	            .items_center()
+   589	            .gap(px(8.0))
+
+-- rust/crates/client/ui-theme/src/units/u138b/rows.rs:591-678 at d6e23593aa48c69ef4e823a842eaddb61d2ad200
+   591	            .border_b(px(0.5))
+   592	            .border_color(palette.alias_border_l2)
+   593	            .child(
+   594	                div()
+   595	                    .flex_1()
+   596	                    .min_w_0()
+   597	                    .pr(px(48.0))
+   598	                    .child(
+   599	                        div()
+   600	                            .text_size(px(14.0))
+   601	                            .line_height(px(22.0))
+   602	                            .text_color(palette.alias_label_primary)
+   603	                            .child(locales::t(
+   604	                                &locale,
+   605	                                &format!("fontFamily.{}.title", role.as_str()),
+   606	                            )),
+   607	                    )
+   608	                    .child(
+   609	                        div()
+   610	                            .mt(px(4.0))
+   611	                            .text_size(px(12.0))
+   612	                            .line_height(px(18.0))
+   613	                            .text_color(palette.alias_label_tertiary)
+   614	                            .child(locales::t(
+   615	                                &locale,
+   616	                                &format!("fontFamily.{}.description", role.as_str()),
+   617	                            )),
+   618	                    ),
+   619	            )
+   620	            .child(
+   621	                // Oracle `flex: 0 1 240px; min-width: 0` — the field shrinks
+   622	                // below its 240px basis before the row text does.
+   623	                div()
+   624	                    .flex_basis(px(240.0))
+   625	                    .min_w_0()
+   626	                    .flex()
+   627	                    .items_center()
+   628	                    .child(control),
+   629	            )
+   630	    }
+   631	}
+   632	
+   633	impl Render for FontSettingsGroup {
+   634	    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl gpui::IntoElement {
+   635	        self.sync_inputs(cx);
+   636	        let mut group = div()
+   637	            .flex()
+   638	            .flex_col()
+   639	            .child(self.size_row(FontRole::Text, cx, true));
+   640	        if self.open {
+   641	            group = group.child(
+   642	                div()
+   643	                    .id("font-settings-region")
+   644	                    .child(self.family_row(FontRole::Text, cx))
+   645	                    .child(self.family_row(FontRole::Code, cx))
+   646	                    .child(self.size_row(FontRole::Code, cx, false))
+   647	                    .child(self.family_row(FontRole::Terminal, cx))
+   648	                    .child(self.size_row(FontRole::Terminal, cx, false)),
+   649	            );
+   650	        }
+   651	        group
+   652	    }
+   653	}

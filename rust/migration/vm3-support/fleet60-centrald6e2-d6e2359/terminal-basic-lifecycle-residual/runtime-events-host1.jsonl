@@ -1,0 +1,9 @@
+{"t": "2026-11-29T15:43:32Z", "kind": "runtime-source", "data": {"root": "/Users/devin/dsh-central-baea", "head": "d6e23593aa48c69ef4e823a842eaddb61d2ad200", "clean": true}}
+{"t": "2026-11-29T15:43:32Z", "kind": "legacy-payload-seed", "data": {"method": "symlinked clonefile generation plus path-rewritten marker", "shared": "/Users/devin/.dsh/legacy-plugin-payload/fca1598b06715c9272f37d16", "lane": "/tmp/dsh60-terminal-basic-lifecycle-host/home/legacy-plugin-payload/fca1598b06715c9272f37d16"}}
+{"t": "2026-11-29T15:43:32Z", "kind": "launch", "data": {"pid": 58685, "ts": 1795967012.011667}}
+{"t": "2026-11-29T15:43:32Z", "kind": "control-frame", "data": {"type": "starting", "runId": "84562e98-f312-49f3-a8f4-e6b6477977cc"}}
+{"t": "2026-11-29T15:43:32Z", "kind": "auth-sent", "data": {}}
+{"t": "2026-11-29T15:43:34Z", "kind": "control-frame", "data": {"type": "ready", "url": "http://127.0.0.1:53735"}}
+{"t": "2026-11-29T15:43:34Z", "kind": "ready", "data": {"url": "http://127.0.0.1:53735"}}
+{"t": "2026-11-29T15:43:34Z", "kind": "supervisor-holding", "data": {}}
+{"t": "2026-11-29T15:43:48Z", "kind": "host-exited", "data": {"code": 0}}

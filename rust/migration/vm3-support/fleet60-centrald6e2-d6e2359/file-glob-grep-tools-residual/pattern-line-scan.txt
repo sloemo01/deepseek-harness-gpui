@@ -1,0 +1,183 @@
+===== rust/crates/cordis/src/js_bridge/node_worker.rs
+--- kind": "presentationMeta (1 hits)
+1289: "kind": "presentationMeta",
+--- hasPresentationMeta (1 hits)
+3208: hasPresentationMeta: typeof definition.output?.presentationMeta === 'function',
+--- function installBridgeProjections (1 hits)
+5266: function installBridgeProjections(scope, scopeServices) {
+--- if (serviceNames.has(name)) return {} (1 hits)
+5408: if (serviceNames.has(name)) return {};
+--- kind === 'presentationMeta' (1 hits)
+6540: if (kind === 'presentationMeta') {
+--- workingDirectory (14 hits)
+3975: __bridgeProjection: 'workingDirectory',
+3978: return session?.workingDirectory ?? session?.header?.cwd ?? defaultDirectory;
+3983: throw new TypeError('workingDirectory.ensure requires an agent');
+3985: return await hostInvoke('workingDirectory', 'ensure', { agent });
+3990: throw new TypeError('workingDirectory.set requires an agent');
+3992: return await hostInvoke('workingDirectory', 'set', { agent, path });
+5310: if (names.includes('workingDirectory') && serviceRegistry.workingDirectory === undefined) {
+5311: serviceRegistry.workingDirectory = makeWorkingDirectoryProjection(scope);
+5312: serviceOwners.set('workingDirectory', 'bridge-projection');
+5834: if (name === 'workingDirectory' && value !== undefined && invocation?.workingDirectory) {
+5835: return invocation.workingDirectory;
+6586: agent.session.workingDirectory = sessionFacts.workingDirectory;
+6597: const workingDirectory = invocationId && agent ? makeWorkingDirectoryProjection({ cwd: facts.cwd }) : undefined;
+6600: workingDirectory, sandboxPolicy: params.sandboxPolicy, deepseekAuth: params.deepseekAuth,
+--- hostInvoke('workingDirectory' (2 hits)
+3985: return await hostInvoke('workingDirectory', 'ensure', { agent });
+3992: return await hostInvoke('workingDirectory', 'set', { agent, path });
+--- signal (50 hits)
+2434: const { agent, signal, ...payload } = request;
+2436: signal?.throwIfAborted();
+3980: async ensure(agent, signal) {
+3981: if (signal?.aborted) throw signal.reason ?? new Error('This operation was aborted');
+3987: async set(agent, path, signal) {
+3988: if (signal?.aborted) throw signal.reason ?? new Error('This operation was aborted');
+4290: const resolveModelInfoFor = async (route, model, signal) => {
+4291: const resolved = await route.adapter.resolveModel(route.provider.id, model, signal);
+4330: const adapterFailureChunk = (error, signal) => {
+4334: reason: signal?.aborted || failure.code === 'ABORTED' ? { kind: 'aborted', failure } : { kind: 'error', failure },
+4347: const adapterCall = await adapter.prepareCall(options.provider, options.model, options.signal);
+4363: yield adapterFailureChunk(error, options.signal);
+4376: yield adapterFailureChunk(error, options.signal);
+4535: async discoverModels(settingsNs, request, signal) {
+4541: const discovered = await discover(request, signal);
+4597: async resolveModelInfo(provider, model, signal) {
+4598: return resolveModelInfoFor(registration(provider), model, signal);
+4600: async resolveCallConfig(config, signal) {
+4602: const info = await resolveModelInfoFor(route, config.model, signal);
+4605: async prepareCall(config, signal, configure) {
+===== rust/crates/core/tools/src/units/u022a/js_mirror.rs
+--- presentation_meta (4 hits)
+308: let presentation_meta = capture.has_presentation_meta.then(|| {
+328: presentation_meta,
+616: let meta = (definition.output.presentation_meta.as_ref().expect("metadata projection"))(
+1143: has_presentation_meta: false,
+--- is_concurrency_safe: None (1 hits)
+333: is_concurrency_safe: None,
+--- present_call: None (1 hits)
+334: present_call: None,
+--- present_result: None (1 hits)
+335: present_result: None,
+--- unsupported native service projection (1 hits)
+119: return Err(format!("unsupported native service projection {service}"));
+--- WorkingDirectoryService::new (1 hits)
+64: let working_directory = WorkingDirectoryService::new(
+--- ensure(self.agent.clone(), None) (1 hits)
+124: .ensure(self.agent.clone(), None)
+--- set(self.agent.clone(), path, None) (1 hits)
+133: .set(self.agent.clone(), path, None)
+===== rust/crates/core/tools/src/units/u022b/pipeline.rs
+--- post_execute_listeners (4 hits)
+162: post_execute_listeners: Mutex<Vec<Arc<PostExecuteListener>>>,
+175: post_execute_listeners: Mutex::new(Vec::new()),
+203: self.post_execute_listeners
+464: .post_execute_listeners
+--- run_post_execute (2 hits)
+462: async fn run_post_execute(&self, input: &PostExecuteInput) -> PostExecuteOutput {
+661: let decision = self.run_post_execute(&input).await?;
+--- presentation_meta (2 hits)
+911: let meta = match &tool.output.presentation_meta {
+1188: presentation_meta: None,
+--- result.meta = meta (1 hits)
+919: result.meta = meta;
+===== rust/crates/core/tools/src/units/u022b/batch.rs
+--- meta: result.meta.clone (0 hits)
+--- tool/result (1 hits)
+510: "tool/result",
+--- result.meta (1 hits)
+505: if let Some(meta) = &result.meta {
+===== rust/crates/api/session-controller/src/units/u002/composer.rs
+--- result.meta.clone (1 hits)
+2261: error.meta = result.meta.clone();
+--- meta.clone() (3 hits)
+235: tool_failure.meta.clone(),
+2218: output.insert("meta".into(), meta.clone());
+2261: error.meta = result.meta.clone();
+--- meta: (0 hits)
+===== rust/apps/dsh/src/desktop_remote.rs
+--- QUESTION_EVENT (3 hits)
+957: const QUESTION_EVENT: &str = "user-questions/request";
+959: .shared_waterfall::<WaterfallCall, Result<Option<Value>, HostWaterfallError>>(QUESTION_EVENT);
+964: if event != QUESTION_EVENT {
+--- install_mirrored_event_handler (1 hits)
+960: tools.install_mirrored_event_handler(Arc::new(move |agent, signal, event, request| {
+===== rust/crates/boot/app-boot/src/units/u093a/mod.rs
+--- register_builtin_factories (1 hits)
+99: pub fn register_builtin_factories(registry: &mut Registry) {
+--- tool-fs-search (0 hits)
+--- subprocess (1 hits)
+364: json!({"id":"subprocess", "name":"@deepseek-ai/dsh-subprocess-local"}),
+===== rust/crates/boot/app-boot/src/units/u093a/inventory.rs
+--- tool-fs-search (1 hits)
+619: name: "@deepseek-ai/dsh-tool-fs-search",
+--- legacy (14 hits)
+12: /// One exact module name admitted to the legacy JavaScript boundary.
+19: /// Exact legacy admissions covering rows present in shipped composition data.
+728: pub fn legacy_admission(name: &str) -> Option<&'static LegacyAdmission> {
+782: } else if let Some(admission) = legacy_admission(name) {
+868: fn native_rows_are_not_legacy_admissions() {
+879: assert!(legacy_admission(name).is_none(), "{name}");
+884: fn native_factories_are_never_legacy_admissions() {
+890: "{} is both native and legacy-admitted",
+898: assert!(legacy_admission(name).is_none(), "{name}");
+903: fn legacy_inventory_is_exact_and_explicit() {
+904: let admitted = legacy_admission("@deepseek-ai/dsh-acp").expect("admission");
+906: assert!(legacy_admission("@deepseek-ai/dsh-not-a-product-row").is_none());
+919: id: "legacy".into(),
+938: id: "legacy".into(),
+===== rust/crates/fs/tool-fs-search/src/units/u110a/mod.rs
+--- fn build_glob_command (1 hits)
+109: pub fn build_glob_command(input: &GlobInput) -> Vec<String> {
+--- sample_across_top_level (3 hits)
+204: pub fn sample_across_top_level(paths: &[String], max_items: usize, root: &str) -> GlobSample {
+299: &sample_across_top_level(paths, caps.glob_max_results, root),
+755: let sample = sample_across_top_level(&paths, 3, ".");
+--- fn parse_grep_match (1 hits)
+435: pub fn parse_grep_matches(stdout: &str) -> SearchResult<Vec<GrepMatch>> {
+--- Command::new (1 hits)
+609: let output = Command::new(program)
+--- execute_glob (1 hits)
+660: pub fn execute_glob(
+--- execute_grep (1 hits)
+692: pub fn execute_grep(
+===== rust/crates/client/ui-tool/src/units/u127a/render.rs
+--- SearchResultCard (0 hits)
+--- shape (0 hits)
+--- shown (2 hits)
+843: ("shown", files.len().to_string()),
+888: ("shown", paths.len().to_string()),
+===== rust/crates/client/ui-tool/src/units/u127a/cards.rs
+--- SearchResultMeta (0 hits)
+--- shape (2 hits)
+479: if meta.get("shape").and_then(Value::as_str) != Some("matches") {
+492: if meta.get("shape").and_then(Value::as_str) != Some("paths") {
+===== rust/crates/session/working-directory/src/units/u030c/service.rs
+--- access (23 hits)
+36: /// Terminal validation/commit step of a `working-directory/access` waterfall.
+39: /// One registered `working-directory/access` waterfall listener.
+44: /// `next` at once. A rejection fails the access and leaves the recorded
+52: /// The remaining `working-directory/access` waterfall chain handed to each
+70: .expect("working-directory/access terminal invoked once");
+182: access_listeners: RwLock<(u64, Arc<Vec<(u64, AccessListener)>>)>,
+213: access_listeners: RwLock::new((0, Arc::new(Vec::new()))),
+227: /// Register a `working-directory/access` waterfall listener; the returned
+229: pub fn on_access(self: &Arc<Self>, listener: AccessListener) -> impl FnOnce() + Send + 'static {
+232: .access_listeners
+234: .expect("access listeners poisoned");
+245: .access_listeners
+247: .expect("access listeners poisoned");
+295: /// rejection of a `working-directory/access` listener.
+308: .access_waterfall(agent.clone(), None, control.clone(), move || {
+330: /// `working-directory/access` listener.
+345: .access_waterfall(
+365: /// Terminal validation of `ensure` inside the access waterfall.
+403: /// Terminal validation of `set` inside the access waterfall.
+486: /// Run the `working-directory/access` waterfall: listeners in registration
+--- pub async fn ensure (1 hits)
+296: pub async fn ensure(
+--- pub async fn set (1 hits)
+331: pub async fn set(
+--- on_access (1 hits)
+229: pub fn on_access(self: &Arc<Self>, listener: AccessListener) -> impl FnOnce() + Send + 'static {

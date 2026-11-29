@@ -1,0 +1,396 @@
+{
+  "lane": "commands-goal-plan-permission-residual",
+  "status": "fail",
+  "generated_at": "2026-11-29T15:32:59.394467Z",
+  "candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "central_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "baseline_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "typescript_oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/commands-goal-plan-permission-residual",
+  "defect_count": 5,
+  "defects": [
+    {
+      "id": "GPPR-F60-001",
+      "fleet58_id": "GPPR-F58-001",
+      "fleet57_id": "GPPR-F57-001",
+      "fleet45_overlap": "GPPR-001 legacy goal/plan shallow-agent/live-state failure lineage",
+      "classification": "residual",
+      "severity": "high",
+      "title": "Legacy /goal and /plan execute through incomplete host/invocation facades, preventing oracle live-Agent state effects",
+      "state_effect": "/goal cannot pass exact live-Agent identity or append goal/change; /plan cannot access ctx.agents.turnBoundaryOf and cannot append plan/mode, inject narration, or steer input",
+      "candidate_evidence": [
+        "rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:72-102",
+        "rust/crates/cordis/src/js_bridge/node_worker.rs:2898-2911",
+        "rust/crates/cordis/src/js_bridge/node_worker.rs:6623-6645",
+        "rust/apps/web/src/backend.rs:1876-1893",
+        "rust/crates/boot/app-boot/src/units/u093a/inventory.rs:347,411,479",
+        "rust/crates/bundle/web-app/oracle/presets/standard.patch.yml:46-57",
+        "src/mechanical-equality.json",
+        "src/native-registration-grep.txt"
+      ],
+      "oracle_reference": [
+        "packages/goal/goal/src/index.ts:471-475",
+        "packages/goal/goal/src/index.ts:608-625",
+        "packages/plan/plan-mode/src/index.ts:405-420",
+        "packages/plan/plan-mode/src/index.ts:453-471",
+        "packages/plan/plan-mode/src/index.ts:277-285",
+        "packages/interaction/commands/src/index.ts:421-428"
+      ],
+      "reproduction": [
+        "create a web session",
+        "execute /goal fleet60 runtime objective or /plan",
+        "inspect command results and session events/projections"
+      ],
+      "runtime_confirmation": {
+        "goal_create": {
+          "ok": true,
+          "value": {
+            "commandId": "cmd-15d20308-5",
+            "result": {
+              "kind": "error",
+              "text": "The goal command is not valid for the current state. Run /goal to view available commands."
+            }
+          }
+        },
+        "plan_on": {
+          "ok": false,
+          "error": {
+            "code": "commands/execute-failed",
+            "message": "JS bridge transport error: command invocation failed: this.ctx.agents.turnBoundaryOf is not a function",
+            "details": {}
+          }
+        },
+        "goal_change_events": [],
+        "plan_mode_events": [],
+        "cross_lane": "cross-lane-runtime-evidence.json feedback failure `session.append is not a function` independently confirms the shallow legacy command object; plugin-invoke exact /goal returned the same invalid-state surface"
+      },
+      "fleet45_overlap_status": "residual"
+    },
+    {
+      "id": "GPPR-F60-002",
+      "fleet58_id": "GPPR-F58-002",
+      "fleet57_id": "GPPR-F57-002",
+      "fleet45_overlap": "GPPR-001-permissionPresets-set-remains-unregistered-404",
+      "classification": "residual",
+      "severity": "high",
+      "title": "permissionPresets/set remains unregistered despite PermissionPresetService.set_preset existing",
+      "state_effect": "direct Remote cannot append permission/preset, sandbox/mode, or approval/policy; route absence/404 replaces oracle success or gateway/bad-request",
+      "candidate_evidence": [
+        "rust/crates/interaction/permission-presets/src/units/u006b/service.rs:697-718",
+        "rust/apps/dsh/src/desktop_remote.rs:908-918",
+        "rust/apps/web/src/backend.rs:5217-5231",
+        "rust/migration/validation/gpui-desktop-backend-contract.md:37,66",
+        "src/native-registration-grep.txt",
+        "src/mechanical-equality.json"
+      ],
+      "oracle_reference": [
+        "packages/interaction/permission-presets/src/index.ts:325-355",
+        "packages/interaction/permission-presets/src/index.ts:364-368"
+      ],
+      "reproduction": [
+        "create a session",
+        "POST canonical unary client-request to /api/permissionPresets/set with workspace-write",
+        "observe HTTP 404 rather than oracle currentValue result"
+      ],
+      "runtime_confirmation": {
+        "http_status": 404,
+        "body": "not found",
+        "result": null
+      },
+      "fleet45_overlap_status": "residual"
+    },
+    {
+      "id": "GPPR-F60-003",
+      "fleet58_id": "GPPR-F58-003",
+      "fleet57_id": "GPPR-F57-003",
+      "fleet45_overlap": "GPPR-003-javascript-whitespace-u-feff-semantics-still-diverge-in-goal-and-permission-parsing",
+      "classification": "residual",
+      "severity": "medium",
+      "title": "U+FEFF whitespace semantics diverge; the permission half is live production behavior",
+      "state_effect": "/permission <U+FEFF> is unknown input in candidate instead of empty-input current-preset success; native goal parser retains the same latent Rust-vs-JavaScript whitespace mismatch",
+      "candidate_evidence": [
+        "rust/crates/interaction/permission-presets/src/units/u006b/service.rs:633-655",
+        "rust/apps/web/src/permission_plane.rs:145-169",
+        "rust/crates/goal/command-goal/src/units/u035b/mod.rs:290-310",
+        "logs/js-whitespace-check.log"
+      ],
+      "oracle_reference": [
+        "packages/interaction/permission-presets/src/index.ts:271-280",
+        "packages/goal/command-goal/src/index.ts:37,44"
+      ],
+      "reproduction": [
+        "create a session",
+        "execute Unicode literal command /permission \\ufeff",
+        "oracle JavaScript trim treats the input as empty; candidate Rust trim leaves U+FEFF"
+      ],
+      "runtime_confirmation": {
+        "ok": true,
+        "value": {
+          "commandId": "cmd-15d20308-2",
+          "result": {
+            "kind": "error",
+            "text": "unknown preset \"﻿\" (available: read-only, workspace-write, danger-full-access)"
+          }
+        }
+      },
+      "fleet45_overlap_status": "residual"
+    },
+    {
+      "id": "GPPR-F60-004",
+      "fleet58_id": "GPPR-F58-004",
+      "fleet57_id": "GPPR-F57-004",
+      "fleet45_overlap": null,
+      "classification": "residual",
+      "severity": "medium",
+      "title": "Thrown command-handler failures are surfaced with non-oracle code commands/execute-failed",
+      "state_effect": "wire clients cannot distinguish oracle error taxonomy; unexpected handler throws acquire a candidate-only code",
+      "candidate_evidence": [
+        "rust/apps/web/src/backend.rs:2989-2994",
+        "src/mechanical-equality.json"
+      ],
+      "oracle_reference": [
+        "packages/interaction/commands/src/index.ts:421-428",
+        "packages/api/gateway/src/index.ts:1493-1505"
+      ],
+      "reproduction": [
+        "execute a command whose legacy/native handler throws unexpectedly",
+        "inspect unary error code"
+      ],
+      "runtime_confirmation": {
+        "plan_on": {
+          "ok": false,
+          "error": {
+            "code": "commands/execute-failed",
+            "message": "JS bridge transport error: command invocation failed: this.ctx.agents.turnBoundaryOf is not a function",
+            "details": {}
+          }
+        },
+        "cross_lane_feedback_wire_result": {
+          "ok": false,
+          "error": {
+            "code": "commands/execute-failed",
+            "message": "JS bridge transport error: command invocation failed: session.append is not a function",
+            "details": {}
+          }
+        }
+      },
+      "fleet45_overlap_status": "not-applicable-newer-than-fleet45; first recorded as GPPR-F56 lineage and residual through fleet58/fleet60"
+    },
+    {
+      "id": "GPPR-F60-005",
+      "fleet58_id": "GPPR-F58-005",
+      "fleet57_id": "GPPR-F57-005",
+      "fleet45_overlap": null,
+      "classification": "residual",
+      "severity": "medium",
+      "title": "commands/list bypasses exact live-Agent resolution for its wire agentId",
+      "state_effect": "missing/stale sessions receive a successful global catalog, masking dead live-agent state and weakening scoped fidelity",
+      "candidate_evidence": [
+        "rust/apps/web/src/backend.rs:5812-5825",
+        "rust/apps/web/src/backend.rs:2959-2966",
+        "src/mechanical-equality.json"
+      ],
+      "oracle_reference": [
+        "packages/interaction/commands/src/index.ts:309-320",
+        "packages/api/session-controller/src/agent.ts:128-139,152-153,165-189"
+      ],
+      "reproduction": [
+        "call /api/commands/list with a syntactically valid but missing session id",
+        "candidate returns successful catalog; oracle lookup of the receiving Agent fails before list"
+      ],
+      "runtime_confirmation": {
+        "stale_commands_list_result_ok": true,
+        "stale_commands_list_names": [
+          "export",
+          "feedback",
+          "permission"
+        ]
+      },
+      "fleet45_overlap_status": "not-applicable-newer-than-fleet45; first recorded as GPPR-F56 lineage and residual through fleet58/fleet60"
+    }
+  ],
+  "changed_since_fleet58": {
+    "lane_files_changed": [
+      "rust/apps/dsh/src/desktop_remote.rs",
+      "rust/apps/web/src/backend.rs",
+      "rust/crates/cordis/src/js_bridge/node_worker.rs"
+    ],
+    "decisive_blocks_byte_identical": true,
+    "agents_projection_block_byte_identical": true,
+    "turnBoundaryOf_present_in_agents_projection": false,
+    "positive_delta": "post-fleet58 permission/runtime-context nativeRuntimeContexts plumbing exists in node_worker.rs, and backend/desktop edits are test-only in lane-relevant files, but all nine decisive goal/plan/permission blocks remain byte-identical",
+    "evidence": "src/mechanical-equality.json; lane-relevant-diff-names.txt; src/*-post-fleet58.diff"
+  },
+  "runtime": {
+    "status": "completed",
+    "evidence": "runtime-results.json",
+    "launch_at": "2026-11-29T15:29:22.483307Z",
+    "ready_at": "2026-11-29T15:29:34.632672Z",
+    "finished_at": "2026-11-29T15:29:34.647312Z",
+    "shutdown_returncode": 0,
+    "validate_runtime_exitcode": 0,
+    "binary_built_at": "2026-11-29T15:20:18.665153+00:00",
+    "binary_sha256": "39d7ac0d09629d5f2720aa41f64630f1223db53579f93c904d6fe260a940b35a",
+    "binary_verified_at": "2026-11-29T15:29:22.465460Z",
+    "screenshot_at": null,
+    "screenshot_reason": "backend unary/state lane; no GUI pixel surface required",
+    "lock_note": "runner acquired /tmp/dsh60-runtime-lock at 2026-11-29T15:29:22Z, launched only while owner, completed and released it at 15:29:39Z with rc=0; no foreign lock stolen",
+    "temp_cleanup": "no /tmp/dsh60-gpp-runtime-* lane temp state remains; no lane validate/host process remains",
+    "observations": {
+      "initial_command_names": [
+        "export",
+        "feedback",
+        "permission"
+      ],
+      "commands_list_after_names": [
+        "compact",
+        "export",
+        "feedback",
+        "goal",
+        "permission",
+        "plan"
+      ],
+      "permissionPresets_set_http_status": 404,
+      "permission_feff_result": {
+        "ok": true,
+        "value": {
+          "commandId": "cmd-15d20308-2",
+          "result": {
+            "kind": "error",
+            "text": "unknown preset \"﻿\" (available: read-only, workspace-write, danger-full-access)"
+          }
+        }
+      },
+      "permission_readonly_result": {
+        "ok": true,
+        "value": {
+          "commandId": "cmd-15d20308-3",
+          "result": {
+            "kind": "success",
+            "text": "preset read-only"
+          }
+        }
+      },
+      "permission_workspace_result": {
+        "ok": true,
+        "value": {
+          "commandId": "cmd-15d20308-4",
+          "result": {
+            "kind": "success",
+            "text": "preset workspace-write"
+          }
+        }
+      },
+      "goal_create_result": {
+        "ok": true,
+        "value": {
+          "commandId": "cmd-15d20308-5",
+          "result": {
+            "kind": "error",
+            "text": "The goal command is not valid for the current state. Run /goal to view available commands."
+          }
+        }
+      },
+      "plan_on_result": {
+        "ok": false,
+        "error": {
+          "code": "commands/execute-failed",
+          "message": "JS bridge transport error: command invocation failed: this.ctx.agents.turnBoundaryOf is not a function",
+          "details": {}
+        }
+      },
+      "plan_off_result": {
+        "ok": true,
+        "value": {
+          "commandId": "cmd-15d20308-7",
+          "result": {
+            "kind": "success",
+            "text": "Plan mode is already inactive."
+          }
+        }
+      },
+      "stale_commands_list_ok": true,
+      "domain_events": [
+        {
+          "type": "permission/preset",
+          "seq": 0,
+          "data": {
+            "preset": "workspace-write"
+          }
+        },
+        {
+          "type": "sandbox/mode",
+          "seq": 1,
+          "data": {
+            "mode": "workspace-write"
+          }
+        },
+        {
+          "type": "approval/policy",
+          "seq": 2,
+          "data": {
+            "policy": "ask"
+          }
+        },
+        {
+          "type": "permission/preset",
+          "seq": 8,
+          "data": {
+            "preset": "read-only"
+          }
+        },
+        {
+          "type": "sandbox/mode",
+          "seq": 9,
+          "data": {
+            "mode": "read-only"
+          }
+        },
+        {
+          "type": "permission/preset",
+          "seq": 12,
+          "data": {
+            "preset": "workspace-write"
+          }
+        },
+        {
+          "type": "sandbox/mode",
+          "seq": 13,
+          "data": {
+            "mode": "workspace-write"
+          }
+        }
+      ],
+      "initial_projection": {
+        "currentValue": "workspace-write"
+      },
+      "after_projection": {
+        "currentValue": "workspace-write"
+      }
+    }
+  },
+  "typescript_oracle_mechanical_parity": {
+    "status": "pass",
+    "evidence": "src/typescript-oracle-equality.json",
+    "byte_identical_files": [
+      "packages/goal/goal/src/index.ts",
+      "packages/plan/plan-mode/src/index.ts",
+      "packages/interaction/commands/src/index.ts",
+      "packages/interaction/permission-presets/src/index.ts",
+      "packages/api/gateway/src/index.ts",
+      "packages/goal/command-goal/src/index.ts"
+    ]
+  },
+  "cross_lane_exact_candidate_runtime_corroboration": {
+    "evidence": "cross-lane-runtime-evidence.json",
+    "relevant_observations": [
+      "plugin-invoke exact /goal returned the same invalid-state surface",
+      "commands-compact exact /feedback failed `session.append is not a function` and surfaced commands/execute-failed, corroborating shallow-agent and error-mapping mechanisms"
+    ]
+  },
+  "pass_fail_matrix_file": "pass-fail-matrix.json",
+  "evidence_file": "evidence.md",
+  "commands_file": "commands.txt",
+  "binary_built_at": "2026-11-29T15:20:18.665153+00:00",
+  "conclusion": "FAIL: five lane defects residual at exact candidate and directly runtime-confirmed on fresh exact binary. /goal objective produced generic invalid-state with no goal/change; /plan failed missing ctx.agents.turnBoundaryOf as commands/execute-failed with no plan/mode; permissionPresets/set was HTTP 404; U+FEFF /permission was unknown-preset; stale commands/list returned ok=true. Ordinary /permission read-only/workspace-write transitions did append permission/preset and sandbox/mode and ended at workspace-write, so no additional ordinary-permission defect is counted."
+}

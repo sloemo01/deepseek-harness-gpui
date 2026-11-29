@@ -1,0 +1,32 @@
+# Principal exact commands executed for this lane. Product checkouts were read-only.
+
+mkdir -p "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/settings-chat-effects-popovers"
+cat "/Users/devin/dsh-fleet60-runtime/build-manifest.json"
+shasum -a 256 /tmp/dshcentralrel-target/release/dsh /tmp/dshcentralrel-target/release/dsh-gpui
+stat /tmp/dshcentralrel-target/release/dsh /tmp/dshcentralrel-target/release/dsh-gpui
+
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t d6e23593aa48c69ef4e823a842eaddb61d2ad200
+git -C /Users/devin/repos/deepseek-harness-gpui log --oneline -8 d6e23593aa48c69ef4e823a842eaddb61d2ad200
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+git -C /Users/devin/repos/deepseek-harness status --short
+
+python3 generate_static.py
+python3 supplement_static.py
+# Both scripts use exact immutable reads:
+#   git -C /Users/devin/repos/deepseek-harness-gpui show d6e23593aa48c69ef4e823a842eaddb61d2ad200:<path>
+#   git -C /Users/devin/repos/deepseek-harness show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:<path>
+#   git grep -n -E <pattern> d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- <scoped paths>
+
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 725e33f29b3c3e336fa9aade145c7de68d95701b d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- rust/apps/dsh-gpui rust/crates/client/ui-chat rust/crates/client/ui-primitives rust/crates/client/ui-permission-presets rust/crates/client/ui-conversation
+git -C /Users/devin/repos/deepseek-harness-gpui diff --unified=8 725e33f29b3c3e336fa9aade145c7de68d95701b d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- rust/crates/client/ui-theme/src/units/u138b/rows.rs
+git -C /Users/devin/repos/deepseek-harness-gpui log --oneline --reverse 725e33f29b3c3e336fa9aade145c7de68d95701b..d6e23593aa48c69ef4e823a842eaddb61d2ad200
+
+python3 runtime_validate.py
+# Runtime driver internally:
+#   verified manifest sha256/size before launch
+#   mkdir /tmp/dsh60-runtime-lock (never stole an existing lock)
+#   seeded an isolated temporary profile under /tmp/dsh60-settings-chat-effects-runtime
+#   launched /Users/devin/dsh-fleet60-runtime/dsh-gpui
+#   used macgui.py/CoreGraphics + osascript only for activation, Cmd+Comma, clicks, Cmd+Q, and screencapture
+#   killed remaining temp process tree, removed /tmp/dsh60-settings-chat-effects-runtime, removed the lock
+# Run1 launch 2026-11-29T15:35:54.756555Z; run2 launch 2026-11-29T15:41:14.863285Z.

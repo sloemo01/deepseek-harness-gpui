@@ -1,0 +1,3 @@
+2026-11-29T15:23:46Z waiter pid 23530 started
+2026-11-29T15:28:53Z lock acquired pid=23530
+2026-11-29T15:29:16Z lock released rc=2

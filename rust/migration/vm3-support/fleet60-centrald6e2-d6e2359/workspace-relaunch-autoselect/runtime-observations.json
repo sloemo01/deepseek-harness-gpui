@@ -1,0 +1,94 @@
+{
+  "binary_built_at": "2026-11-29T15:20:18.665153+00:00",
+  "binary_verified": true,
+  "candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "cleanup": {
+    "runtime_state_removed": true,
+    "tmp": "/tmp/dsh60-workspace-relaunch-rpc-runtime"
+  },
+  "generated_at": "2026-11-29T15:26:17.994047Z",
+  "lock": {
+    "acquired_at": "2026-11-29T15:22:36.397306Z",
+    "fair_wait": true,
+    "owner": "workspace-relaunch-autoselect-rpc",
+    "path": "/tmp/dsh60-runtime-lock",
+    "released_at": "2026-11-29T15:23:32.745704Z"
+  },
+  "processes": "both launched GUI process trees exited with status 0 before lock release; remaining dsh processes visible afterward belonged to another lane using the shared lock",
+  "round1": {
+    "backend_ready_at": "2026-11-29T15:22:59.956472Z",
+    "blank_created": "session-6fd0b74a-7167-44a5-a792-a3540df91d88",
+    "launched_at": "2026-11-29T15:22:58.021524Z",
+    "manual_hydration_screenshot": {
+      "bytes": 79331,
+      "captured_at": "2026-11-29T15:23:07.671010Z",
+      "file": "screenshots/12-round1-manual-nonblank-hydration.png",
+      "raw": "2803|20145|dsh-gpui|160|190|1280|820",
+      "sha256": "81e70eb31fbb668b39116b7ff451094d37808ae8409dbc38cf06853ca9883363",
+      "window_id": "2803"
+    },
+    "selection_before_quit": {
+      "exists": false,
+      "path": "/tmp/dsh60-workspace-relaunch-rpc-runtime/instance/client-local-storage.json"
+    }
+  },
+  "round2": {
+    "backend_ready_at": "2026-11-29T15:23:10.178099Z",
+    "blank_reused": "session-6fd0b74a-7167-44a5-a792-a3540df91d88",
+    "launched_at": "2026-11-29T15:23:08.128240Z",
+    "manual_hydration_screenshot": {
+      "bytes": 79331,
+      "captured_at": "2026-11-29T15:23:27.707441Z",
+      "file": "screenshots/16-round2-manual-nonblank-hydration.png",
+      "raw": "2811|21081|dsh-gpui|160|190|1280|820",
+      "sha256": "81e70eb31fbb668b39116b7ff451094d37808ae8409dbc38cf06853ca9883363",
+      "window_id": "2811"
+    },
+    "seeded_screenshots": [
+      {
+        "bytes": 81755,
+        "captured_at": "2026-11-29T15:23:10.773072Z",
+        "file": "screenshots/13-round2-seeded-at-ready.png",
+        "raw": "2811|21081|dsh-gpui|160|190|1280|820",
+        "sha256": "a5020bab2bf87437a81278166cf1650f99bc128c77b33d78d19e548553d05556",
+        "window_id": "2811"
+      },
+      {
+        "bytes": 81755,
+        "captured_at": "2026-11-29T15:23:12.319365Z",
+        "file": "screenshots/14-round2-seeded-early.png",
+        "raw": "2811|21081|dsh-gpui|160|190|1280|820",
+        "sha256": "a5020bab2bf87437a81278166cf1650f99bc128c77b33d78d19e548553d05556",
+        "window_id": "2811"
+      },
+      {
+        "bytes": 81755,
+        "captured_at": "2026-11-29T15:23:19.615040Z",
+        "file": "screenshots/15-round2-seeded-settled.png",
+        "raw": "2811|21081|dsh-gpui|160|190|1280|820",
+        "sha256": "a5020bab2bf87437a81278166cf1650f99bc128c77b33d78d19e548553d05556",
+        "window_id": "2811"
+      }
+    ],
+    "selection_before_click": {
+      "exists": true,
+      "parsed": {
+        "sessionId": "session-58f0215c-d38a-42dc-aec0-070e784c3771"
+      },
+      "path": "/tmp/dsh60-workspace-relaunch-rpc-runtime/instance/client-local-storage.json",
+      "raw": {
+        "dsh.sessions.current": "{\"sessionId\":\"session-58f0215c-d38a-42dc-aec0-070e784c3771\"}"
+      }
+    }
+  },
+  "runtime_status": "runtime-complete",
+  "target": {
+    "contains_probe": true,
+    "log_event_lines": 16,
+    "log_sha256": "f0a3d22d3f405c9a2771f0932b9d28022d6b1e4642027393927cbb5048a200f1",
+    "prompt": "fleet60 relaunch hydration probe alpha",
+    "session_id": "session-58f0215c-d38a-42dc-aec0-070e784c3771",
+    "title": "fleet60 relaunch probe row",
+    "workspace_id": "3ed0c102-74a6-469b-8e89-cb890c95602d"
+  }
+}

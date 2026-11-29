@@ -1,0 +1,7 @@
+{
+  "generated_at": "2026-11-29T15:51:13.424288Z",
+  "oracle_repo_status": "",
+  "runtime_temp_tree": "runtime temp absent/removed",
+  "rust_repo_status": "",
+  "temp_source_tree": "/tmp/dsh60-wsl-src removed after artifact generation"
+}

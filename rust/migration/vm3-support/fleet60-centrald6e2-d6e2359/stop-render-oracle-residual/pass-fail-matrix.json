@@ -1,0 +1,68 @@
+{
+  "generated_at": "2026-11-29T15:35:03.487612Z",
+  "rows": [
+    {
+      "check": "Exact square stop SVG rect x3/y3/w10/h10/rx3 in both stop seats",
+      "result": "FAIL",
+      "oracle": "InputBar.tsx:558-560,577-579",
+      "candidate": "input_bar.rs:1110,1117 uses stop-fill; generated/icons.rs:337-341 vs exact asset at 785-789",
+      "fleet_overlap": "residual"
+    },
+    {
+      "check": "primaryStops derivation",
+      "result": "PASS-WITH-INTEGRATION-CAVEAT",
+      "oracle": "InputBar.tsx:376",
+      "candidate": "input_bar.rs:175 exact pure expression; owner still hardcodes blocked:false at main.rs:19149",
+      "fleet_overlap": "still passing pure logic"
+    },
+    {
+      "check": "interruptible independent-stop derivation",
+      "result": "PASS",
+      "oracle": "InputBar.tsx:383",
+      "candidate": "input_bar.rs:192-193",
+      "fleet_overlap": "still passing"
+    },
+    {
+      "check": "Stop/Send hidden when session access excludes cancel/prompt",
+      "result": "FAIL",
+      "oracle": "InputBar.tsx:63-65,548,564; tests:1419-1445",
+      "candidate": "main.rs:19166-19167 hardcodes prompt/cancel denial false; input_bar.rs:237-241 consumes facts",
+      "fleet_overlap": "residual"
+    },
+    {
+      "check": "primaryDisabled stop availability",
+      "result": "PASS-WITH-CAVEAT",
+      "oracle": "InputBar.tsx:66,381-382; apply.ts:262-266",
+      "candidate": "input_bar.rs:187-191; pointer Stop reaches cancel at main.rs:5133,13604-13618; caveat owner access projection defective",
+      "fleet_overlap": "same caveat"
+    },
+    {
+      "check": "Stop tooltip renders stopKeys keycaps and joined accessible name",
+      "result": "FAIL",
+      "oracle": "InputBar.tsx:59,549,565; apply.ts:286-295; Tooltip.tsx:217-224",
+      "candidate": "input_bar.rs:520-535,654-704 bare one-string tooltip; no stop-key fact",
+      "fleet_overlap": "residual"
+    },
+    {
+      "check": "Native button aria/keyboard semantics: focusable, Enter/Space activation, aria-label/aria-busy",
+      "result": "FAIL",
+      "oracle": "InputBar.tsx:550-556,566-574",
+      "candidate": "input_bar.rs:654-704,1101-1157 Stateful<Div> pointer-only controls",
+      "fleet_overlap": "residual"
+    },
+    {
+      "check": "Escape/Esc Esc stop shortcut is registered and reaches cancellation",
+      "result": "FAIL",
+      "oracle": "apply.ts:286-295",
+      "candidate": "u121a/apply.rs:394-405 orphaned; u121c/mod.rs:1-5; shortcuts.rs:249-267 plus ui-shortcuts/fixed.rs:27-52 register menus only; main.rs:9623-9632 closes drawers",
+      "fleet_overlap": "residual central regression"
+    },
+    {
+      "check": "Mouse-down editor-focus preservation and click-to-Stop event",
+      "result": "FAIL",
+      "oracle": "InputBar.tsx:324-344,555,573",
+      "candidate": "input_bar.rs:929-937 focuses editor for card mouse-down without control exclusion; buttons attach click only at 1111/1156",
+      "fleet_overlap": "residual central regression"
+    }
+  ]
+}

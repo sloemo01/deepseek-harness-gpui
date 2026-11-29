@@ -1,0 +1,5 @@
+{
+  "reason": "shared runtime lock never acquired; no dsh/dsh-gpui process was launched, so no screenshot was captured",
+  "lock": "/tmp/dsh60-runtime-lock",
+  "recorded_at": "2026-11-29T15:33:57.558585Z"
+}

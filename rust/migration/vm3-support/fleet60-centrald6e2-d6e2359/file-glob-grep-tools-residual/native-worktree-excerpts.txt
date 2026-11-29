@@ -1,0 +1,157 @@
+==== rust/crates/experimental/worktree/src/units/u079b/mod.rs lines 982
+-- exclusive 1
+899: /// Allocate the checkout directory exclusively inside the pool, creating a
+-- archive 3
+146: pub retain_on_archive: bool,
+158: retain_on_archive: false,
+932: /// archive reclamation path only after cleanliness inspection has succeeded.
+-- cleanup 4
+1: //! Native Git worktree creation, entry validation, restoration and cleanup primitives.
+129: pub struct WorktreeCleanup {
+131: pub status: WorktreeCleanupStatus,
+136: pub enum WorktreeCleanupStatus {
+-- access 0
+-- working 1
+358: /// Git-backed service implementation. It deliberately takes explicit working
+--- around 1
+1: //! Native Git worktree creation, entry validation, restoration and cleanup primitives.
+2: //!
+3: //! Ported from `packages/experimental/worktree`. The session-projection and
+4: //! sandbox-provider integrations are host composition concerns; this unit owns the
+5: //! exact Git command behavior, path/name validation, output bounds, timeout error
+6: //! codes, filter suppression, remote-fetch rules, and retained-artifact semantics.
+7: 
+8: use std::{
+9:     collections::HashMap,
+10:     path::{Component, Path, PathBuf},
+11:     process::Stdio,
+12:     time::Duration,
+13: };
+14: 
+15: use dsh_prelude::{
+16:     serde::{Deserialize, Serialize},
+17:     thiserror, tokio,
+18:     uuid::Uuid,
+19: };
+--- around 121
+121: 
+122: #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+123: pub struct WorktreeCreation {
+124:     pub worktree: CreatedWorktree,
+125:     pub owned: bool,
+126: }
+127: 
+128: #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+129: pub struct WorktreeCleanup {
+130:     pub revision: u64,
+131:     pub status: WorktreeCleanupStatus,
+132: }
+133: 
+134: #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+135: #[serde(rename_all = "lowercase")]
+136: pub enum WorktreeCleanupStatus {
+137:     Scheduled,
+138:     Retained,
+139:     Removed,
+140:     Failed,
+141: }
+142: 
+143: /// Worktree location, generated names, executables and subprocess resource limits.
+144: #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+145: pub struct WorktreeConfig {
+146:     pub retain_on_archive: bool,
+147:     pub directory: String,
+148:     pub name_prefix: String,
+149:     pub git_command: String,
+150:     pub timeout_ms: u64,
+151:     pub grace_ms: u64,
+152:     pub max_output_bytes: usize,
+153: }
+154: 
+155: impl Default for WorktreeConfig {
+156:     fn default() -> Self {
+157:         Self {
+158:             retain_on_archive: false,
+159:             directory: ".agents/worktrees".into(),
+160:             name_prefix: "dsh-".into(),
+161:             git_command: "git".into(),
+162:             timeout_ms: 300_000,
+163:             grace_ms: 3_000,
+164:             max_output_bytes: 65_536,
+165:         }
+166:     }
+167: }
+168: 
+169: impl WorktreeConfig {
+170:     pub fn validate(&self) -> Result<(), String> {
+171:         if !relative_path(&self.directory) {
+172:             return Err(
+173:                 "worktree: directory must be a relative directory without dot segments".into(),
+174:             );
+175:         }
+176:         if !relative_path(&format!("{}name", self.name_prefix)) || self.name_prefix.starts_with('-')
+--- around 891
+891:     if checked.exit_code != 0 {
+892:         return Err(WorktreeError::invalid(format!(
+893:             "{field} must be a valid Git branch name"
+894:         )));
+895:     }
+896:     Ok(())
+897: }
+898: 
+899: /// Allocate the checkout directory exclusively inside the pool, creating a
+900: /// self-ignoring pool when it is new. This is the native equivalent of PREPARE_DIRECTORY.
+901: pub fn prepare_directory(pool: &Path, destination: &Path) -> WorktreeResult<()> {
+902:     if let Some(parent) = pool.parent() {
+903:         std::fs::create_dir_all(parent).map_err(io_error)?;
+904:     }
+905:     let created = match std::fs::create_dir(pool) {
+906:         Ok(()) => true,
+907:         Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists && pool.is_dir() => false,
+908:         Err(e) => return Err(io_error(e)),
+909:     };
+910:     if created {
+911:         std::fs::write(pool.join(".gitignore"), "*\n").map_err(io_error)?;
+912:     }
+913:     if let Some(parent) = destination.parent() {
+914:         std::fs::create_dir_all(parent).map_err(io_error)?;
+915:     }
+916:     std::fs::create_dir(destination).map_err(io_error)?;
+917:     Ok(())
+--- around 924
+924:     )
+925: }
+926: 
+927: fn canonicalize(path: &Path) -> WorktreeResult<PathBuf> {
+928:     std::fs::canonicalize(path).map_err(io_error)
+929: }
+930: 
+931: /// Remove a checkout registration and directory through Git. `force` matches the
+932: /// archive reclamation path only after cleanliness inspection has succeeded.
+933: pub async fn remove_checkout(
+934:     repository_root: &Path,
+935:     path: &Path,
+936:     force: bool,
+937: ) -> WorktreeResult<()> {
+938:     let service =
+939:         WorktreeService::new(WorktreeConfig::default()).map_err(|m| WorktreeError::invalid(m))?;
+940:     let target = path.to_string_lossy().into_owned();
+941:     let mut args = vec!["worktree", "remove"];
+942:     if force {
+943:         args.push("--force");
+944:     }
+945:     args.extend(["--", &target]);
+946:     service
+947:         .git(repository_root, &args, &[], HashMap::new())
+948:         .await?;
+949:     Ok(())
+950: }
+==== rust/crates/experimental/tool-worktree/src/units/u068c/mod.rs lines 1771
+-- exclusive 0
+-- archive 0
+-- cleanup 0
+-- access 0
+-- working 3
+36: pub const ENTER_WORKTREE_DESCRIPTION: &str = "Change this session's working directory to a Git worktree of the checkout it is in. An existing worktree named name is entered as it is. Otherwise a new branch and worktree are created from a local commit, branch, or tag, and uncommitted files stay in the source checkout. exit_worktree returns to the source checkout.";
+39: pub const EXIT_WORKTREE_DESCRIPTION: &str = "Change this session's working directory from the worktree it is in back to the checkout it entered that worktree from, and report the worktree left. The worktree and its branch remain.";
+96: /// No recorded worktree contains the Session working directory.

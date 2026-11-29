@@ -1,0 +1,5 @@
+5:@@ -923,16 +923,25 @@ impl JsBridge for NodeJsBridge {
+31:@@ -943,16 +952,17 @@ impl JsBridge for NodeJsBridge {
+49:@@ -3898,17 +3908,19 @@ function makeSystemPromptProjection() {
+70:@@ -7352,16 +7364,17 @@ async function handleInvokePreStep(params) {
+88:@@ -8143,16 +8156,26 @@ try {

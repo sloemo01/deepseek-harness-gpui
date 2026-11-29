@@ -1,0 +1,33 @@
+# exact candidate d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/apps/dsh-gpui/src/main.rs
+
+# lines 5657-5664
+  5657	        let models_store = ModelsSettingsStore::new(
+  5658	            NativeModelsHost::new(host_bridge.clone()),
+  5659	            NativeSettingsSchema::new(),
+  5660	        );
+  5661	        let settings_sections = SettingsSectionRegistry::new();
+  5662	        let settings_section_registrations = register_product_settings_sections(&settings_sections);
+  5663	
+  5664	        let models_section = cx.new(|cx| NativeModelsSection::new(host_bridge.clone(), window, cx));
+
+# lines 8922-8941
+  8922	    fn ensure_models_loaded(&mut self, cx: &mut Context<Self>) {
+  8923	        if self.models_store.snapshot().status != ModelsStatus::Idle {
+  8924	            return;
+  8925	        }
+  8926	        let load = self.models_store.load();
+  8927	        cx.spawn(async move |this, cx| {
+  8928	            load.refresh.await;
+  8929	            let _ = load.completion.await;
+  8930	            let _ = this.update(cx, |_, cx| cx.notify());
+  8931	        })
+  8932	        .detach();
+  8933	    }
+  8934	
+  8935	    fn request_section_data(&mut self, section: &str, cx: &mut Context<Self>) {
+  8936	        match section {
+  8937	            "account" => self.refresh_account_data(cx),
+  8938	            "models" => {
+  8939	                self.ensure_models_loaded(cx);
+  8940	                self.models_section.update(cx, |section, cx| section.ensure_loaded(cx));
+  8941	            }

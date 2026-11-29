@@ -1,0 +1,17 @@
+{
+  "binary_verification": {
+    "binary_built_at": "2026-11-29T15:20:18.665153+00:00",
+    "binary_sha256": "15935f9946dc94184203e6efcdab01abc7d6260f40663d89277515c441e4f892",
+    "candidate_commit_matches": true,
+    "manifest_candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+    "manifest_mtime": "2026-11-29T15:20:18.576134+00:00",
+    "manifest_sha256": "15935f9946dc94184203e6efcdab01abc7d6260f40663d89277515c441e4f892",
+    "mtime_epoch": 1795965618.5761342,
+    "sha256_matches": true,
+    "verified_at": "2026-11-29T15:25:30.391880Z"
+  },
+  "runtime_status": "blocked-shared-runtime-lock-active",
+  "screenshots": [],
+  "started_utc": "2026-11-29T15:25:30.331006Z",
+  "steps": {}
+}

@@ -1,0 +1,363 @@
+### rust/apps/dsh-gpui/src/main.rs picker close/projection/toggle/add lines 10982-11075 @ d6e23593aa48c69ef4e823a842eaddb61d2ad200
+10982:    fn close_workspace_picker(&mut self, cx: &mut Context<Self>) {
+10983:        self.workspace_picker_open = false;
+10984:        self.workspace_picker = None;
+10985:        self.workspace_picker_subscription = None;
+10986:        cx.notify();
+10987:    }
+10988:
+10989:    fn workspace_choice_projection(&self, cx: &App) -> (Vec<WorkspaceChoice>, Option<String>) {
+10990:        let runtime = self.runtime.read(cx);
+10991:        let workspaces = runtime.workspaces.as_ref().map(|model| model.snapshot());
+10992:        let sessions = runtime.sessions.as_ref().map(|model| model.list_snapshot());
+10993:        let active = runtime.active_session_id.clone();
+10994:        let selected = self.pending_workspace_id.clone().or_else(|| {
+10995:            workspaces.as_ref().and_then(|snapshot| {
+10996:                sessions.as_ref().and_then(|list| {
+10997:                    active.as_ref().and_then(|session| {
+10998:                        workspace_location_for_session(snapshot, list, session)
+10999:                            .map(|(workspace_id, _)| workspace_id)
+11000:                    })
+11001:                })
+11002:            })
+11003:        });
+11004:        let choices = workspaces
+11005:            .map(|snapshot| {
+11006:                snapshot
+11007:                    .items
+11008:                    .iter()
+11009:                    .map(|workspace| WorkspaceChoice {
+11010:                        id: workspace.workspace_id.clone(),
+11011:                        title: workspace.title.clone(),
+11012:                        path: workspace.path.clone(),
+11013:                        selected: selected.as_deref() == Some(workspace.workspace_id.as_str()),
+11014:                    })
+11015:                    .collect()
+11016:            })
+11017:            .unwrap_or_default();
+11018:        (choices, selected)
+11019:    }
+11020:
+11021:    fn toggle_workspace_picker(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+11022:        if self.workspace_picker_open {
+11023:            self.close_workspace_picker(cx);
+11024:            return;
+11025:        }
+11026:        let (choices, selected) = self.workspace_choice_projection(cx);
+11027:        let picker = cx
+11028:            .new(|cx| WorkspacePicker::new(choices, selected.as_deref(), true, false, window, cx));
+11029:        let subscription = cx.subscribe(&picker, |this, _, event, cx| {
+11030:            match event {
+11031:                WorkspacePickerEvent::Pick(workspace_id) => {
+11032:                    let workspace_id = workspace_id.clone();
+11033:                    this.pending_workspace_id = Some(workspace_id.clone());
+11034:                    this.close_workspace_picker(cx);
+11035:                    this.start_workspace_session(workspace_id, cx);
+11036:                }
+11037:                WorkspacePickerEvent::AddWorkspace => {
+11038:                    this.close_workspace_picker(cx);
+11039:                    this.add_workspace(cx);
+11040:                }
+11041:                WorkspacePickerEvent::Dismiss => this.close_workspace_picker(cx),
+11042:            }
+11043:            cx.notify();
+11044:        });
+11045:        self.workspace_picker = Some(picker);
+11046:        self.workspace_picker_subscription = Some(subscription);
+11047:        self.workspace_picker_open = true;
+11048:        cx.notify();
+11049:    }
+11050:
+11051:    fn add_workspace(&mut self, cx: &mut Context<Self>) {
+11052:        if self.workspace_action_busy {
+11053:            return;
+11054:        }
+11055:        let Some(workspaces) = self.runtime.read(cx).workspaces.clone() else {
+11056:            return;
+11057:        };
+11058:        self.workspace_action_busy = true;
+11059:        let picker = self.directory_picker.clone();
+11060:        cx.spawn(async move |this, cx| {
+11061:            let picked = picker.pick(cx.clone()).await;
+11062:            let outcome = match picked {
+11063:                Ok(Some(path)) => {
+11064:                    match workspaces
+11065:                        .create(workspace_api::WorkspaceCreateRequest { path })
+11066:                        .await
+11067:                    {
+11068:                        workspace_api::RemoteResult::Ok(value) => Ok(value.workspace.workspace_id),
+11069:                        workspace_api::RemoteResult::Err(error) => {
+11070:                            Err(format!("{}: {}", error.code, error.message))
+11071:                        }
+11072:                    }
+11073:                }
+11074:                Ok(None) => Ok(String::new()),
+11075:                Err(error) => Err(error),
+### rust/apps/dsh-gpui/src/main.rs composer placeholder/inert posture lines 19094-19192 @ d6e23593aa48c69ef4e823a842eaddb61d2ad200
+19094:            .flatten();
+19095:        let usage = (!hero && session_present)
+19096:            .then(|| usage_pill_model(projections.token_usage.as_ref(), performance_mode, locale))
+19097:            .flatten();
+19098:        let placeholder_key = match self.composer_placeholder_mode {
+19099:            ComposerPlaceholderMode::Hero => "placeholder.hero",
+19100:            ComposerPlaceholderMode::Session => "placeholder.default",
+19101:        };
+19102:        let command_claim = if draft.starts_with('/') {
+19103:            self.runtime
+19104:                .read(cx)
+19105:                .active_session_id
+19106:                .as_ref()
+19107:                .and_then(|session_id| self.command_catalog.get(session_id.as_str()))
+19108:                .and_then(|commands| {
+19109:                    commands.iter().find_map(|command| {
+19110:                        let input = command.input.as_ref()?;
+19111:                        let shown = if matches!(
+19112:                            command.name.as_str(),
+19113:                            "goal" | "plan" | "feedback" | "compact" | "permission" | "export"
+19114:                        ) {
+19115:                            cx.t("command", &format!("token.{}", command.name))
+19116:                                .to_string()
+19117:                        } else {
+19118:                            command.name.clone()
+19119:                        };
+19120:                        let token = format!("/{shown} ");
+19121:                        draft.starts_with(&token).then(|| CommandClaim {
+19122:                            name: command.name.clone(),
+19123:                            token,
+19124:                            hint: Some(input.hint.clone()),
+19125:                            attachments: input.attachments.then_some(true),
+19126:                        })
+19127:                    })
+19128:                })
+19129:        } else {
+19130:            None
+19131:        };
+19132:        let facts = InputBarFacts {
+19133:            live_input: session_present,
+19134:            live_keyboard: session_present,
+19135:            live_actions: session_present,
+19136:            draft: draft.clone(),
+19137:            draft_rev: 0,
+19138:            attachment_count: composer_attachment_count,
+19139:            queue_len,
+19140:            phase: if self.composer_submitting {
+19141:                InputPhase::Sending
+19142:            } else if command_claim.is_some() {
+19143:                InputPhase::Claimed
+19144:            } else {
+19145:                InputPhase::Plain
+19146:            },
+19147:            claim: command_claim,
+19148:            inert: !session_present,
+19149:            blocked: false,
+19150:            removed,
+19151:            running,
+19152:            retryable_failure,
+19153:            retry_available: false,
+19154:            pending_human_input,
+19155:            history_open: open_state == Some(api::OpenState::Open),
+19156:            submission_pending: pending_submissions,
+19157:            subagent: subagent.is_some(),
+19158:            continuable_subagent,
+19159:            plan_active,
+19160:            has_goal,
+19161:            command_menu_open: slash_trigger_open || reference_trigger_open,
+19162:            enter_claimed: slash_trigger_open || reference_trigger_open,
+19163:            busy_enter: busy_enter_preference(self.setting("ui-conversation", "busyEnter")),
+19164:            workspace_trigger_available: true,
+19165:            workspace_picker_open: self.workspace_picker_open,
+19166:            prompt_denied: false,
+19167:            cancel_denied: false,
+19168:            upload_denied: !session_present || (subagent.is_some() && !continuable_subagent),
+19169:            file_intake_available: session_present && (!subagent.is_some() || continuable_subagent),
+19170:            uploads_pending: composer_uploads_pending,
+19171:            uploads_held_text: cx.t(ns::CONVERSATION, "file.stillUploading"),
+19172:            notice: None,
+19173:            toast: None,
+19174:            owner_placeholder: Some(cx.t(ns::CONVERSATION, placeholder_key)),
+19175:            session_present,
+19176:            column_width: column,
+19177:            user_width: None,
+19178:            activity_expanded: false,
+19179:            context_pressure: projections.context_pressure,
+19180:            context_breakdown: projections.context_breakdown,
+19181:        };
+19182:        let permission_current = self.permission_session_current(cx);
+19183:        self.project_permission_session_picker(derive_input_bar(&facts).locked, cx);
+19184:        self.project_model_picker(derive_input_bar(&facts).locked, cx);
+19185:        let permission_seat = self.permission_session_picker.clone();
+19186:        let model_seat = self.model_picker.clone();
+19187:        let attachment_seat = self.composer_attachment_view.clone();
+19188:        let command_menu = if reference_trigger_open {
+19189:            self.reference_menu
+19190:                .borrow()
+19191:                .clone()
+19192:                .map(|menu| self.reference_menu_overlay(menu, cx.entity(), cx))
+### rust/apps/dsh-gpui/src/main.rs hero picker composition lines 19890-19992 @ d6e23593aa48c69ef4e823a842eaddb61d2ad200
+19890:                    ),
+19891:            )
+19892:            .when_some(tabs, |h, tabs| h.child(tabs));
+19893:        let (workspace_choices, selected_workspace_id) = self.workspace_choice_projection(cx);
+19894:        let workspace_chip_label = selected_workspace_id.as_deref().and_then(|selected| {
+19895:            workspace_choices
+19896:                .iter()
+19897:                .find(|choice| choice.id == selected)
+19898:                .map(|choice| choice.title.clone())
+19899:        });
+19900:        let workspace_chip = render_workspace_chip(
+19901:            workspace_chip_label.as_deref(),
+19902:            self.workspace_picker_open,
+19903:            chat_language,
+19904:            &self.hero_dispatch,
+19905:            cx,
+19906:        );
+19907:        let body = if blank {
+19908:            div()
+19909:                .flex()
+19910:                .flex_1()
+19911:                .items_center()
+19912:                .justify_center()
+19913:                .min_w_0()
+19914:                .px(px(conv::HERO_PADDING_X))
+19915:                .child(
+19916:                    div()
+19917:                        .flex()
+19918:                        .flex_col()
+19919:                        .items_center()
+19920:                        .gap(px(8.0))
+19921:                        .pb(px(32.0))
+19922:                        .w_full()
+19923:                        .max_w(px(cm::card_max_width(column) + 2.0 * cm::SIDE_CLEARANCE))
+19924:                        .child(
+19925:                            div()
+19926:                                .flex()
+19927:                                .flex_wrap()
+19928:                                .items_center()
+19929:                                .justify_center()
+19930:                                .gap(px(conv::HERO_HEADLINE_GAP))
+19931:                                .text_size(px(conv::HERO_HEADLINE_SIZE))
+19932:                                .line_height(px(conv::HERO_HEADLINE_LINE_HEIGHT))
+19933:                                .font_weight(FontWeight(conv::HERO_HEADLINE_WEIGHT))
+19934:                                .text_color(p.alias_label_primary)
+19935:                                .child(FishLogo::new(34.0))
+19936:                                .child(
+19937:                                    div()
+19938:                                        .flex()
+19939:                                        .items_center()
+19940:                                        .gap(px(conv::HERO_TITLE_GAP))
+19941:                                        .child(cx.t(ns::CONVERSATION, "hero.headline"))
+19942:                                        .child(
+19943:                                            div()
+19944:                                                .mt(px(2.0))
+19945:                                                .pt(px(1.0))
+19946:                                                .px(px(7.0))
+19947:                                                .border(px(0.5))
+19948:                                                .border_color(p.alias_interactive_bg_hover)
+19949:                                                .rounded(px(radius::PILL))
+19950:                                                .bg(p.alias_state_business_tertiary)
+19951:                                                .text_color(p.alias_label_primary_bluish)
+19952:                                                .font_family(typography.code_family.clone())
+19953:                                                .text_size(px(12.0))
+19954:                                                .line_height(px(18.0))
+19955:                                                .font_weight(FontWeight::MEDIUM)
+19956:                                                .whitespace_nowrap()
+19957:                                                .child(cx.t(ns::CONVERSATION, "hero.preview")),
+19958:                                        ),
+19959:                                ),
+19960:                        )
+19961:                        .child(
+19962:                            div()
+19963:                                .relative()
+19964:                                .flex()
+19965:                                .items_center()
+19966:                                .gap(px(2.0))
+19967:                                .w_full()
+19968:                                .mt(px(4.0))
+19969:                                .pl(px(20.0))
+19970:                                .pr(px(16.0))
+19971:                                .child(workspace_chip)
+19972:                                .when_some(self.workspace_picker.clone(), |row, picker| {
+19973:                                    row.child(
+19974:                                        div().absolute().top(px(30.0)).left(px(20.0)).child(picker),
+19975:                                    )
+19976:                                }),
+19977:                        )
+19978:                        .child(self.agent_preset_seat.clone())
+19979:                        .child({
+19980:                            let shell = cx.weak_entity();
+19981:                            div()
+19982:                                .size_full()
+19983:                                .drag_over::<gpui::ExternalPaths>(|style, _, _, _| {
+19984:                                    style.bg(gpui::blue().opacity(0.08))
+19985:                                })
+19986:                                .on_drop::<gpui::ExternalPaths>(move |paths, _, cx| {
+19987:                                    let paths = paths.paths().to_vec();
+19988:                                    let _ = shell.update(cx, |this, cx| {
+19989:                                        this.intake_composer_paths(&paths, cx);
+19990:                                    });
+19991:                                })
+19992:                                .child(self.composer(true, column, &snapshot, window, cx))
+### rust/apps/dsh-gpui/src/main.rs root mouse handlers lines 20948-21010 @ d6e23593aa48c69ef4e823a842eaddb61d2ad200
+20948:            }))
+20949:            .capture_key_down(cx.listener(Self::shortcut_key_down))
+20950:            .on_key_down(cx.listener(Self::escape_key_down))
+20951:            .capture_key_up(cx.listener(Self::shortcut_key_up))
+20952:            .capture_any_mouse_down(cx.listener(|_, _, _, cx| {
+20953:                if InputModality::set(cx, InputModality::Pointer) {
+20954:                    cx.notify();
+20955:                }
+20956:            }))
+20957:            .on_mouse_down(
+20958:                MouseButton::Left,
+20959:                cx.listener(|this, _, _, cx| {
+20960:                    if InputModality::set(cx, InputModality::Pointer) {
+20961:                        cx.notify();
+20962:                    }
+20963:                    if this.language_menu_open {
+20964:                        this.language_menu_open = false;
+20965:                        cx.notify();
+20966:                    }
+20967:                }),
+20968:            )
+20969:            .on_scroll_wheel(cx.listener(|_, _, _, cx| cx.notify()))
+20970:            .on_mouse_up(
+20971:                MouseButton::Left,
+20972:                cx.listener(|this, event: &MouseUpEvent, window, cx| {
+20973:                    this.sidebar_drag = None;
+20974:                    this.right_split_drag = None;
+20975:                    this.right_float_drag = None;
+20976:                    if let Some(drag) = this.right_tab_drag.take() {
+20977:                        let x = f32::from(event.position.x);
+20978:                        let y = f32::from(event.position.y);
+20979:                        let moved = (x - drag.origin_x).abs() + (y - drag.origin_y).abs();
+20980:                        if moved >= 6.0 {
+20981:                            let viewport = f32::from(window.viewport_size().width);
+20982:                            let terminal_width = if this.terminal_sidebar.layout.fullscreen {
+20983:                                viewport + 1.0
+20984:                            } else {
+20985:                                this.terminal_sidebar.layout.width
+20986:                            };
+20987:                            let start = (viewport - terminal_width).min(viewport).max(0.0);
+20988:                            let local_x = x - start;
+20989:                            let ratio = clamp_split_ratio(this.terminal_sidebar.layout.split_ratio);
+20990:                            let primary_width = if this.terminal_sidebar.layout.secondary.is_some()
+20991:                            {
+20992:                                terminal_width * ratio
+20993:                            } else {
+20994:                                terminal_width
+20995:                            };
+20996:                            let target_pane = if this.terminal_sidebar.layout.secondary.is_some()
+20997:                                && local_x >= primary_width
+20998:                            {
+20999:                                "secondary"
+21000:                            } else {
+21001:                                "primary"
+21002:                            };
+21003:                            if y <= 38.0 {
+21004:                                let target_start = if target_pane == "secondary" {
+21005:                                    primary_width
+21006:                                } else {
+21007:                                    0.0
+21008:                                };
+21009:                                let width_estimate = 90.0;
+21010:                                let index = ((local_x - target_start - 10.0) / width_estimate)

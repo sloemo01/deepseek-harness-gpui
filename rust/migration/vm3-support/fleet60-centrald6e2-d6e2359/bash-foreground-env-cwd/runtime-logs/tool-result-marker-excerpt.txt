@@ -1,0 +1,8 @@
+MARKERS
+PWD=/private/tmp/dsh60-bashprobe-2gamnypd/workspace
+
+DSH_ENV_BEGIN
+DSH_HOME=/tmp/dsh60-bashprobe-2gamnypd/home
+DSH_SESSION_ID=session-2b297bf2-0fa0-4412-858a-113a23d2e5bf
+DSH_SHELL=1
+DSH_ENV_END

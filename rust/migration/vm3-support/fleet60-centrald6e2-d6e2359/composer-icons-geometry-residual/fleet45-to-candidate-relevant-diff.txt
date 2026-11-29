@@ -1,0 +1,5 @@
+ rust/apps/dsh-gpui/src/main.rs                     | 6251 +++++++++++---------
+ rust/apps/dsh-gpui/src/model_picker.rs             |   60 +-
+ .../ui-conversation/src/units/u119c/input_bar.rs   |  238 +-
+ .../ui-model-selection/src/units/u142b/mod.rs      |    5 +-
+ 4 files changed, 3494 insertions(+), 3060 deletions(-)

@@ -1,0 +1,77 @@
+-- packages/client/ui-conversation/src/client/settings/EnterBehaviorRow.tsx:1-82 at 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+     1	/** General Settings row for the Composer's busy-state Enter preference. */
+     2	import { useState } from 'react'
+     3	import type { SnapshotStore } from '@deepseek-ai/dsh-client-store'
+     4	import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+     5	import { IconChevronDownOutlineRegular, Menu } from '@deepseek-ai/dsh-client-ui-primitives'
+     6	import type { BusyEnterBehavior } from '../contract/composer-submission.ts'
+     7	import type { ConversationKey } from '../locales.ts'
+     8	import css from './EnterBehaviorRow.module.css'
+     9	
+    10	/** Registration-side preference face. */
+    11	export interface EnterBehaviorRowInjected {
+    12	  hooks: {
+    13	    /** Persisted busy-state preference bound as useBusyEnter. */
+    14	    busyEnter: SnapshotStore<BusyEnterBehavior>
+    15	  }
+    16	  /** Change the busy-state plain-Enter behavior. */
+    17	  setBusyEnter: (behavior: BusyEnterBehavior) => void
+    18	}
+    19	
+    20	/** Full Settings-row props. */
+    21	export type EnterBehaviorRowProps =
+    22	  PropsRuntime<'settings.general.item'>
+    23	  & PropsLocale<'conversation'>
+    24	  & InjectFace<EnterBehaviorRowInjected>
+    25	
+    26	const OPTIONS: readonly {
+    27	  id: BusyEnterBehavior
+    28	  label: ConversationKey
+    29	}[] = [
+    30	  { id: 'queue', label: 'settings.enter.queue' },
+    31	  { id: 'steer', label: 'settings.enter.steer' },
+    32	]
+    33	
+    34	/**
+    35	 * Render the busy-state Enter behavior selector.
+    36	 * @param props - composed Settings slot props.
+    37	 * @returns the preference row.
+    38	 */
+    39	export function EnterBehaviorRow({ useBusyEnter, setBusyEnter, t }: EnterBehaviorRowProps) {
+    40	  const behavior = useBusyEnter(value => value)
+    41	  const [open, setOpen] = useState(false)
+    42	  const selectedLabel = behavior === 'queue' ? 'settings.enter.queue' : 'settings.enter.steer'
+    43	
+    44	  return (
+    45	    <div className={css.row}>
+    46	      <div className={css.rowText}>
+    47	        <div className={css.title}>{t('settings.enter.title')}</div>
+    48	        <div className={css.desc}>{t('settings.enter.description')}</div>
+    49	      </div>
+    50	      <Menu
+    51	        open={open}
+    52	        onClose={() => { setOpen(false) }}
+    53	        items={OPTIONS.map(option => ({ id: option.id, label: t(option.label) }))}
+    54	        selectedId={behavior}
+    55	        onSelect={(id) => {
+    56	          setOpen(false)
+    57	          setBusyEnter(id as BusyEnterBehavior)
+    58	        }}
+    59	        align="end"
+    60	        portal
+    61	        anchor={(
+    62	          <button
+    63	            type="button"
+    64	            className={css.selector}
+    65	            aria-haspopup="menu"
+    66	            aria-expanded={open}
+    67	            onClick={() => { setOpen(value => !value) }}
+    68	          >
+    69	            {t(selectedLabel)}
+    70	            <IconChevronDownOutlineRegular className={css.chevron} />
+    71	          </button>
+    72	        )}
+    73	      />
+    74	    </div>
+    75	  )
+    76	}

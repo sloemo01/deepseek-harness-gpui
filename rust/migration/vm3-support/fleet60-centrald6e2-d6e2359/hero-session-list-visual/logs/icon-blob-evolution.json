@@ -1,0 +1,66 @@
+{
+  "all_unchanged": true,
+  "generated_at": "2026-11-29T15:31:49.117312Z",
+  "icons": {
+    "rust/crates/ui-prelude/assets/icons/agent-preset-outline-regular.svg": {
+      "candidate_blob": "14c4abdeaa5a8c42e887fd37150aa8c155c5914f",
+      "prior_blob": "14c4abdeaa5a8c42e887fd37150aa8c155c5914f",
+      "unchanged_from_fleet58_baseline": true
+    },
+    "rust/crates/ui-prelude/assets/icons/archive-outline-regular.svg": {
+      "candidate_blob": "0ff7a2569b8a2e882d2ba3dd58418788b5e30184",
+      "prior_blob": "0ff7a2569b8a2e882d2ba3dd58418788b5e30184",
+      "unchanged_from_fleet58_baseline": true
+    },
+    "rust/crates/ui-prelude/assets/icons/chevron-down-outline-regular.svg": {
+      "candidate_blob": "24eb8ddb5cf385a84335cc0d47937ce3c9ad966c",
+      "prior_blob": "24eb8ddb5cf385a84335cc0d47937ce3c9ad966c",
+      "unchanged_from_fleet58_baseline": true
+    },
+    "rust/crates/ui-prelude/assets/icons/ellipsis-outline-regular.svg": {
+      "candidate_blob": "b3dcc611939053e93a9910c9969b172ecb5bc4b1",
+      "prior_blob": "b3dcc611939053e93a9910c9969b172ecb5bc4b1",
+      "unchanged_from_fleet58_baseline": true
+    },
+    "rust/crates/ui-prelude/assets/icons/folder-close-regular.svg": {
+      "candidate_blob": "34c5e0dc64dafcd5c58f031a29dcc53c2f748743",
+      "prior_blob": "34c5e0dc64dafcd5c58f031a29dcc53c2f748743",
+      "unchanged_from_fleet58_baseline": true
+    },
+    "rust/crates/ui-prelude/assets/icons/folder-open-regular.svg": {
+      "candidate_blob": "23f5dc22ee6db880ce73c606c4ab8736f6317af3",
+      "prior_blob": "23f5dc22ee6db880ce73c606c4ab8736f6317af3",
+      "unchanged_from_fleet58_baseline": true
+    },
+    "rust/crates/ui-prelude/assets/icons/loading-outline-regular.svg": {
+      "candidate_blob": "881947eaea08b96645544b2b23dac27a8ac71cc5",
+      "prior_blob": "881947eaea08b96645544b2b23dac27a8ac71cc5",
+      "unchanged_from_fleet58_baseline": true
+    },
+    "rust/crates/ui-prelude/assets/icons/new-chat-outline-regular.svg": {
+      "candidate_blob": "6dc0d7fb6d290b0a47c2c3a747bddba60f2f0f72",
+      "prior_blob": "6dc0d7fb6d290b0a47c2c3a747bddba60f2f0f72",
+      "unchanged_from_fleet58_baseline": true
+    },
+    "rust/crates/ui-prelude/assets/icons/pin-fill-regular.svg": {
+      "candidate_blob": "5e3e421fb90de38326fcb0d5f05e551b847b05bf",
+      "prior_blob": "5e3e421fb90de38326fcb0d5f05e551b847b05bf",
+      "unchanged_from_fleet58_baseline": true
+    },
+    "rust/crates/ui-prelude/assets/icons/pin-outline-regular.svg": {
+      "candidate_blob": "fbc20be2aeccf96d1338d0d09ec87965caabe36a",
+      "prior_blob": "fbc20be2aeccf96d1338d0d09ec87965caabe36a",
+      "unchanged_from_fleet58_baseline": true
+    },
+    "rust/crates/ui-prelude/assets/icons/triangle-right-fill-regular.svg": {
+      "candidate_blob": "61c419db6b30432a38ddd8ac5c5b80e6b25c6cde",
+      "prior_blob": "61c419db6b30432a38ddd8ac5c5b80e6b25c6cde",
+      "unchanged_from_fleet58_baseline": true
+    },
+    "rust/crates/ui-prelude/assets/icons/unarchive-outline-regular.svg": {
+      "candidate_blob": "93bfd006271d3e7733d80926be9fc0a058c0c85f",
+      "prior_blob": "93bfd006271d3e7733d80926be9fc0a058c0c85f",
+      "unchanged_from_fleet58_baseline": true
+    }
+  }
+}

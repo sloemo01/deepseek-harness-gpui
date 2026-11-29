@@ -1,0 +1,83 @@
+{
+  "analyzed_at": "2026-11-29T15:48:52Z",
+  "runtime_status": "completed",
+  "duplicate_prompt_corrected": {
+    "request_id": "smc-rid-1795967280",
+    "message_id_occurrences": [
+      "70047961-af8b-49df-8a11-736c1670eb14",
+      "70047961-af8b-49df-8a11-736c1670eb14"
+    ],
+    "message_id_seq_type_occurrences": [
+      [
+        "70047961-af8b-49df-8a11-736c1670eb14",
+        4,
+        "agent/inbox/spliced"
+      ],
+      [
+        "70047961-af8b-49df-8a11-736c1670eb14",
+        9,
+        "user/message"
+      ]
+    ],
+    "distinct_message_ids": [
+      "70047961-af8b-49df-8a11-736c1670eb14"
+    ],
+    "distinct_message_id_count": 1,
+    "exactly_one_logical_prompt": true,
+    "raw_durable_check": {
+      "requestId_occurrences": 2,
+      "exactly_one_request_id": false
+    },
+    "why_raw_script_may_flag_false": "the same admitted user message appears first inside agent/inbox/spliced and later as user/message, so raw request-id/string or carrier-seq counts can double-count one logical prompt"
+  },
+  "cold_projection_corrected": {
+    "wrongly_inherits_live_a_title": false,
+    "wrongly_inherits_live_a_workingDirectory": false,
+    "correct_b_title": true,
+    "expected_b_workingDirectory": "/tmp/fleet60-sync-session-multiclient-residual-runtime/work-b",
+    "canonical_expected_b_workingDirectory": "/private/tmp/fleet60-sync-session-multiclient-residual-runtime/work-b",
+    "actual_b_workingDirectory": "/private/tmp/fleet60-sync-session-multiclient-residual-runtime/work-b",
+    "canonical_working_directory_correct": true,
+    "raw_correct_b_workingDirectory": false
+  },
+  "positive_runtime_results": {
+    "two_control_baselines": true,
+    "two_follow_snapshots": true,
+    "rename_exactly_once_each_follow": true,
+    "rename_seq": 3,
+    "rename_client1_seqs": [
+      3
+    ],
+    "rename_client2_seqs": [
+      3
+    ],
+    "control_projection_after_rename": {
+      "correct_session_frames_client1": 1,
+      "wrong_session_frames_client1": 0,
+      "no_wrong_session_frames": true,
+      "has_correct_session_frame": true
+    },
+    "control_projection_after_prompt": {
+      "correct_session_frames_client1": 7,
+      "wrong_session_frames_client1": 0,
+      "no_wrong_session_frames": true,
+      "has_correct_session_frame": true
+    },
+    "malformed_rename_oracle_normalized": true,
+    "cold_projection_no_collision": true,
+    "duplicate_prompt_both_accepted": true
+  },
+  "launch": {
+    "launched_at": "2026-11-29T15:47:59Z",
+    "ready_at": "2026-11-29T15:48:00Z",
+    "url": "http://127.0.0.1:54129",
+    "cookie_present": true
+  },
+  "second_host_launch": {
+    "launched_at": "2026-11-29T15:48:25Z",
+    "ready_at": "2026-11-29T15:48:27Z",
+    "url": "http://127.0.0.1:54158"
+  },
+  "finished_at": "2026-11-29T15:48:27Z",
+  "errors": []
+}

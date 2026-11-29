@@ -1,0 +1,4 @@
+{"event": "watch_started", "key": "fca1598b06715c9272f37d16", "at": 1795965998.1359591}
+{"event": "clone_started", "source": "/tmp/dsh60-right-sidebar-panels-runtime/home/legacy-plugin-payload/fca1598b06715c9272f37d16", "at": 1795966008.52531}
+{"event": "clone_complete", "source": "/tmp/dsh60-right-sidebar-panels-runtime/home/legacy-plugin-payload/fca1598b06715c9272f37d16", "path": "/tmp/dsh60-commands-catalog-payload-seed/fca1598b06715c9272f37d16", "at": 1795966014.686363}
+{"event": "watch_finished", "seed_exists": true, "at": 1795966014.686521}

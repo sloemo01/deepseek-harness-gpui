@@ -1,0 +1,76 @@
+{
+ "lane": "settings-chat-effects-popovers",
+ "status": "fail",
+ "generated_at": "2026-11-29T15:45:04.068868Z",
+ "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+ "binary_built_at": "2026-11-29T15:20:18.665153+00:00",
+ "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/settings-chat-effects-popovers",
+ "fixed_or_stale_count": 1,
+ "pass_fail_counts": {
+  "pass": 14,
+  "fail": 19,
+  "blocked": 0
+ },
+ "summary": "19 open defects remain at exact candidate d6e23593 across production transcript/chat effects, scoped settings publication and revision fencing, permission popovers/modal semantics, settings copy/order, and a new post-fleet58 Appearance-card layout regression. Fleet58 D17 was corrected as fixed/not reproducible because production uses editable u138b FamilyFieldInput rows. Runtime evidence verified exact fresh binaries, settings persistence revisions, a language menu that survives outside-panel clicks, editable expanded font rows, and non-oracle dark-mode appearance card fills.",
+ "fleet45_overlap_classification": {
+  "fixed_or_stale": [
+   "F60-SCE-D17"
+  ],
+  "residual": [
+   "F60-SCE-D1",
+   "F60-SCE-D2",
+   "F60-SCE-D3",
+   "F60-SCE-D6",
+   "F60-SCE-D8",
+   "F60-SCE-D9",
+   "F60-SCE-D10",
+   "F60-SCE-D12",
+   "F60-SCE-D13",
+   "F60-SCE-D14",
+   "F60-SCE-D15",
+   "F60-SCE-D16",
+   "F60-SCE-D18",
+   "F60-SCE-D19"
+  ],
+  "changed_but_residual": [
+   "F60-SCE-D4",
+   "F60-SCE-D5",
+   "F60-SCE-D7",
+   "F60-SCE-D11"
+  ],
+  "new_post_fleet58": [
+   "F60-SCE-D20"
+  ]
+ },
+ "runtime": {
+  "run1": {
+   "launch": "2026-11-29T15:35:54.756555Z",
+   "result": "logs/runtime-results-run1.json",
+   "status": "completed clean"
+  },
+  "run2": {
+   "launch": "2026-11-29T15:41:14.863285Z",
+   "result": "logs/runtime-results-run2.json",
+   "status": "completed clean",
+   "observations": [
+    "language menu survived inside-panel outside-menu click",
+    "ui-theme dark revision=1 persisted",
+    "locale de revision=1 persisted after click hit still-open menu overlay",
+    "font disclosure expanded with input rows"
+   ]
+  },
+  "temp_state_removed": true,
+  "runtime_lock_released": true
+ },
+ "validation_method": [
+  "immutable exact git object reads",
+  "mechanical oracle copy/order comparison",
+  "fleet58-to-fleet60 scoped blob/diff comparison",
+  "serialized runtime GUI interaction with screenshots and settings persistence snapshots"
+ ],
+ "limitations": [
+  "No product repair or broad test suite was attempted by design. Runtime clicks cannot prove every keyboard/focus path; those classifications rest on exact source wiring and corroborating runtime overlay behavior."
+ ],
+ "central_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+ "defect_count": 19
+}

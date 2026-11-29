@@ -1,0 +1,7 @@
+# exact static grep evidence at d6e23593aa48c69ef4e823a842eaddb61d2ad200
+$ git -C /Users/devin/repos/deepseek-harness-gpui grep -n zip_route_response d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- rust
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/session-query/session-log-export/src/units/u030b/routes.rs:26:pub fn zip_route_response(
+$ git -C /Users/devin/repos/deepseek-harness-gpui grep -n session_log_zip_entries d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- rust
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/session-query/session-log-export/src/units/u030b/archive.rs:309:pub fn session_log_zip_entries(
+$ git -C /Users/devin/repos/deepseek-harness-gpui grep -n command/executed d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/web/src/browser_app.rs rust/crates/session-query/session-log-export/src/units/u030b/client.rs
+$ git -C /Users/devin/repos/deepseek-harness-gpui grep -n DesktopAuthentication d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- rust/apps/dsh/src/desktop.rs rust/crates/boot/app-boot/src/units/u093a

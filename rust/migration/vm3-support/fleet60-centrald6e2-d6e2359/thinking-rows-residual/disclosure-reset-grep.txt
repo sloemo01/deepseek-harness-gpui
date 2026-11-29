@@ -1,0 +1,5 @@
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-chat/src/units/u126a/state.rs:117:    pub fn reset_to(&mut self, version: u64) {
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-chat/src/units/u126a/state.rs:151:        DisclosureState::new(self.source.snapshot())
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-chat/src/units/u126a/state.rs:156:pub fn bind_disclosure<S: ObservableValue<u64>>(source: S) -> BoundDisclosure<S> {
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-chat/src/units/u126a/state.rs:334:        let mut disclosure = DisclosureState::new(4);
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-chat/src/units/u126a/state.rs:338:        disclosure.reset_to(5);

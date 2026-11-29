@@ -1,0 +1,26 @@
+{
+  "checked_at": "2026-11-29T15:31:42.705905Z",
+  "candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "entries_source": "legacy-payload-materializer.config.snapshot.json written by the exact production binary during this lane runtime",
+  "entry_count": 171,
+  "sourceRoot": "/Users/devin/dsh-central-baea",
+  "installationPackage": "@deepseek-ai/dsh",
+  "exact_candidate_materializer_sha256": "cac06d236ba508e3c80ee8be41d8ee8cac2c1643f28eff877a41798619e1016d",
+  "keyprobe": {
+    "keyOnly": true,
+    "generationKey": "fca1598b06715c9272f37d16",
+    "scannedFiles": 1306,
+    "neededPackages": 351,
+    "missing": []
+  },
+  "generation_key": "fca1598b06715c9272f37d16",
+  "marker_present_in_shared_home_at_check": true,
+  "packages_reported": 614,
+  "scannedFiles": 1306,
+  "compiledFiles": 2612,
+  "missing": [],
+  "runtime_use": "The lane-private home symlinked node_modules/package.json/package-lock.json from the already-complete immutable shared generation and rewrote only the small marker paths; no payload cache content was copied into artifacts.",
+  "redundant_temp_seed": "A watcher clone-copied another lane complete generation to /tmp/dsh60-commands-catalog-payload-seed before the shared generation appeared, but launch evidence selected the shared generation. The redundant temporary seed was deleted; see payload-seed-watch.jsonl and temp-cleanup.txt.",
+  "entries_byte_equal_to_fleet58_runtime_config": true,
+  "keyprobe_entries_note": "The key-only probe used the fleet58 entry list before launch; the exact production config written during this lane later proved byte-equal, so the probe key is the exact candidate key."
+}

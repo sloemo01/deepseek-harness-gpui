@@ -1,0 +1,65 @@
+4679:         // Mirrors packages/client/connection/src/rpc-host.ts assertFetchRoute:
+4680:         // exact routes live below /api, own a non-repeating non-empty method
+4681:         // set, and expose one Fetch closure. The node:http exchange adapts
+4682:         // back into a Fetch Request exactly like the oracle bridge() does.
+4683:         if (!route || typeof route !== 'object') {
+4684:           throw new TypeError('connection.fetch.register expects a route object');
+4685:         }
+4686:         if (endpointFromApiPath(route.path) === undefined) {
+4687:           throw new Error(`connection: invalid exact Fetch route ${JSON.stringify(route.path)}`);
+4688:         }
+4689:         if (!Array.isArray(route.methods) || route.methods.length === 0) {
+4690:           throw new Error(`connection: exact Fetch route ${JSON.stringify(route.path)} declares no methods`);
+4691:         }
+4692:         const methods = new Set(route.methods);
+4693:         if (methods.size !== route.methods.length) {
+4694:           throw new Error(`connection: exact Fetch route ${JSON.stringify(route.path)} repeats a method`);
+4695:         }
+4696:         for (const method of methods) {
+4697:           if (method !== 'GET' && method !== 'HEAD' && method !== 'POST') {
+4698:             throw new Error(`connection: exact Fetch route ${JSON.stringify(route.path)} declares unsupported method ${JSON.stringify(method)}`);
+4699:           }
+4700:         }
+4701:         if (route.requestBody !== 'buffered' && route.requestBody !== 'streaming') {
+4702:           throw new Error(`connection: exact Fetch route ${JSON.stringify(route.path)} declares invalid requestBody`);
+4703:         }
+4704:         if (typeof route.fetch !== 'function') {
+4705:           throw new TypeError('connection.fetch.register route requires a fetch function');
+4706:         }
+4707:         const handler = async (req, res) => {
+4708:           if (!methods.has(req.method)) {
+4709:             res.writeHead(404, { 'content-type': 'text/plain' });
+4710:             res.end('not found');
+4711:             return;
+4712:           }
+4713:           const headers = new Headers();
+4714:           for (const [name, raw] of Object.entries(req.headers ?? {})) {
+4715:             for (const value of Array.isArray(raw) ? raw : [raw]) {
+4716:               try { headers.append(name, String(value)); } catch { /* the socket already admitted this header */ }
+4717:             }
+4718:           }
+4719:           const chunks = [];
+4720:           for await (const chunk of req) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+4721:           const body = chunks.length === 0 ? undefined : Buffer.concat(chunks);
+4722:           const target = (() => {
+4723:             try { return new URL(req.url, 'http://127.0.0.1').href; } catch { return 'http://127.0.0.1/'; }
+4724:           })();
+4725:           const init = { method: req.method, headers };
+4726:           if (req.method !== 'GET' && req.method !== 'HEAD' && body !== undefined) init.body = body;
+4727:           const request = annotateWebPeer(new Request(target, init), req?.[BRIDGE_WEB_PEER]);
+4728:           const response = await route.fetch(request);
+4729:           const outHeaders = {};
+4730:           response.headers.forEach((value, name) => { outHeaders[name] = value; });
+4731:           res.writeHead(response.status, outHeaders);
+4732:           const bytes = Buffer.from(await response.arrayBuffer());
+4733:           res.end(bytes);
+4734:         };
+4735:         const dispose = captureWebRoute('exact', route.path, { handler }, false, 'required');
+4736:         return async () => {
+4737:           dispose();
+4738:         };
+4739:       },
+4740:     },
+4741:   };
+4742: }
+4743: 

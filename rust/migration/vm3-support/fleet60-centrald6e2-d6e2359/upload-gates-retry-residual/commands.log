@@ -1,0 +1,29 @@
+# Exact command/evidence chronology (times UTC)
+
+2026-11-29T15:20:18Z fleet60 manifest/build completed for candidate d6e23593aa48c69ef4e823a842eaddb61d2ad200 (copied manifest; not a lane command).
+2026-11-29T15:21Z mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/upload-gates-retry-residual
+2026-11-29T15:21Z cat /Users/devin/dsh-fleet60-runtime/build-manifest.json
+2026-11-29T15:21Z shasum -a 256 /Users/devin/dsh-fleet60-runtime/dsh /Users/devin/dsh-fleet60-runtime/dsh-gpui
+2026-11-29T15:21Z stat -f '%N %Sm %z' /Users/devin/dsh-fleet60-runtime/dsh /Users/devin/dsh-fleet60-runtime/dsh-gpui
+2026-11-29T15:22Z git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t d6e23593aa48c69ef4e823a842eaddb61d2ad200
+2026-11-29T15:22Z git -C /Users/devin/repos/deepseek-harness-gpui show --no-patch --format='%H%n%ci%n%s' d6e23593aa48c69ef4e823a842eaddb61d2ad200
+2026-11-29T15:23Z python3 collect_static.py
+  collect_static.py internally uses git show d6e23593aa48c69ef4e823a842eaddb61d2ad200:<path> and git show 725e33f29b3c3e336fa9aade145c7de68d95701b:<path>; writes exact Rust/oracle excerpts, binary-verification.json, oracle-mechanical-checks.json, static-mechanical-checks.json, main-diff-fleet58-to-candidate.patch, logs/file-picker-search.txt.
+2026-11-29T15:23Z git -C /Users/devin/repos/deepseek-harness rev-parse HEAD -> 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+2026-11-29T15:23Z git -C /Users/devin/repos/deepseek-harness status --short | wc -l -> 0
+2026-11-29T15:23Z git diff 725e33f29b3c3e336fa9aade145c7de68d95701b d6e23593aa48c69ef4e823a842eaddb61d2ad200 --stat > diffstat-fleet58-to-candidate.txt
+2026-11-29T15:23Z git diff 725e33f2..d6e23593 -- rust/apps/dsh/src/desktop_remote.rs > desktop-remote-fleet58-to-candidate.diff
+2026-11-29T15:23Z git diff 725e33f2..d6e23593 -- rust/crates/api/session-controller/src/units/u002/composer.rs rust/crates/api/session-controller/src/units/u002/composer/profile_model.rs > u002-composer-fleet58-to-candidate.diff
+2026-11-29T15:23Z git diff 725e33f2..d6e23593 -- rust/apps/web/src/permission_plane.rs rust/apps/web/src/backend.rs > web-permission-backend-fleet58-to-candidate.diff
+2026-11-29T15:23Z git diff 725e33f2..d6e23593 -- rust/crates/boot/app-boot/src/units/u093a/agent_plane_bridge.rs rust/apps/dsh/src/runtime_boot.rs rust/apps/web/src/bin/dsh-web.rs rust/crates/cordis/src/js_bridge/mod.rs rust/crates/cordis/src/js_bridge/node_worker.rs > permission-runtime-context-fleet58-to-candidate.diff
+2026-11-29T15:23Z git diff 725e33f2..d6e23593 > full-fleet58-to-candidate.patch
+2026-11-29T15:23Z python3 full-diff token scan -> logs/full-diff-upload-token-scan.txt (0 product-code upload lifecycle matches; only two README prose lines)
+2026-11-29T15:24:12Z atomic mkdir /tmp/dsh60-runtime-lock probe: failed; owner lane=bash-foreground-env-cwd pid=23261
+2026-11-29T15:26:02Z atomic mkdir /tmp/dsh60-runtime-lock probe: failed; owner lane=runtime-smoke-version-preview pid=27539
+2026-11-29T15:27Z atomic mkdir /tmp/dsh60-runtime-lock probe: failed; owner lane=right-sidebar-panels-residual pid=26304
+2026-11-29T15:27Z python3 generate_report.py -> defects.json
+2026-11-29T15:28Z python3 finalize_static_report.py -> pass-fail-matrix.json runtime-summary.json
+2026-11-29T15:28:12Z atomic mkdir /tmp/dsh60-runtime-lock probe: failed; owner lane=right-sidebar-panels-residual pid=26304
+2026-11-29T15:31:39Z atomic mkdir /tmp/dsh60-runtime-lock probe: failed; owner lane=bash-jobs-lifecycle-residual fleet60 pid=40497
+2026-11-29T15:34Z atomic mkdir /tmp/dsh60-runtime-lock probe: failed; owner lane=memory-base-light pid=58754
+2026-11-29T15:35Z corrected static-mechanical-checks.json comparison_basis/interpretation after mechanical transform; regenerated pass-fail-matrix/runtime summary with five lock probes

@@ -1,0 +1,282 @@
+{
+  "lane": "bash-foreground-env-cwd",
+  "status": "fail",
+  "central_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "generated_at": "2026-11-29T15:35:56.367364Z",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/bash-foreground-env-cwd",
+  "defect_count": 5,
+  "binary_built_at": "2026-11-29T15:20:18.665153+00:00",
+  "summary": "FAIL: all five foreground-bash lane defects remain present at exact candidate d6e23593. Exact-source mechanical comparison shows the post-fleet58 sandbox_factories.rs delta is only render_policy_context visibility for permission runtime contexts; lane-decisive cwd/env/spill/schema/null-exit logic is unchanged and the other decisive production blobs are byte-identical. Exact-binary runtime completed with NVIDIA NIM and observed one Bash call: it confirmed oracle-matching promotion/run_in_background request text and no top-level additionalProperties, canonical initial cwd, only DSH_HOME/DSH_SESSION_ID/DSH_SHELL managed facts, and truncation ending full output: (unavailable). Static residuals remain cwd projection/ensure omission, missing profile/install/Node facts, spill loss, exitCode number|null versus integer|null plus static jobs registration, and null exitCode rendered as 0.",
+  "fleet45_classification": {
+    "BASH-CWD-PROJECTION": "residual",
+    "BASH-ENV-BUILTINS": "residual/runtime-confirmed",
+    "BASH-SPILL-LOSS": "residual/runtime-confirmed",
+    "BASH-TIMEOUT-SCHEMA-TEXT": "partially fixed before fleet57; residual narrowed and unchanged at d6e23593",
+    "BASH-NULL-EXIT-TEXT": "residual"
+  },
+  "fixed_or_changed_subitems": [
+    "runtime request/header proves timeoutMs uses the oracle promotion sentence in the jobs composition",
+    "runtime request/header proves Bash run_in_background uses the exact oracle sentence",
+    "runtime request/header has no top-level additionalProperties",
+    "run_in_background remains present in the jobs-composed runtime shape and is omitted in the initial no-jobs static construction",
+    "post-fleet58 sandbox_factories.rs change is visibility-only for permission runtime context; no lane-decisive behavior changed",
+    "post-fleet58 approval/permission runtime-context bridge and terminal shell ordering diffs are lane-adjacent but do not affect foreground Bash execution facts"
+  ],
+  "runtime": {
+    "runtime_status": "completed",
+    "binary_verification": {
+      "binary": "/Users/devin/dsh-fleet60-runtime/dsh",
+      "manifest": "/Users/devin/dsh-fleet60-runtime/build-manifest.json",
+      "verified_at": "2026-11-29T15:23:39.684894Z",
+      "candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+      "commit_matches": true,
+      "built_at": "2026-11-29T15:20:18.665153+00:00",
+      "mtime_utc": "2026-11-29T15:20:18.515532Z",
+      "size": 62089168,
+      "size_matches": true,
+      "sha256": "39d7ac0d09629d5f2720aa41f64630f1223db53579f93c904d6fe260a940b35a",
+      "sha256_matches": true
+    },
+    "runtime_lock": {
+      "path": "/tmp/dsh60-runtime-lock",
+      "acquired": true,
+      "waited_seconds": 28.43360209465027,
+      "acquired_at": "2026-11-29T15:24:08.118430Z",
+      "owner": "lane=bash-foreground-env-cwd\npid=23261\nacquired_at=2026-11-29T15:24:08.118430Z\n",
+      "observations": [
+        {
+          "at": "2026-11-29T15:23:39.685250Z",
+          "waited_seconds": 0.0,
+          "owner": "lane=stop-click-cancel-residual\npid=19351\nacquired_at=2026-11-29T15:23:32.745778Z\n"
+        },
+        {
+          "at": "2026-11-29T15:23:40.185328Z",
+          "waited_seconds": 0.5,
+          "owner": "lane=stop-click-cancel-residual\npid=19351\nacquired_at=2026-11-29T15:23:32.745778Z\n"
+        },
+        {
+          "at": "2026-11-29T15:23:40.685324Z",
+          "waited_seconds": 1.0,
+          "owner": "lane=stop-click-cancel-residual\npid=19351\nacquired_at=2026-11-29T15:23:32.745778Z\n"
+        },
+        {
+          "at": "2026-11-29T15:23:41.185331Z",
+          "waited_seconds": 1.5,
+          "owner": "lane=stop-click-cancel-residual\npid=19351\nacquired_at=2026-11-29T15:23:32.745778Z\n"
+        },
+        {
+          "at": "2026-11-29T15:23:41.687501Z",
+          "waited_seconds": 2.002,
+          "owner": "lane=stop-click-cancel-residual\npid=19351\nacquired_at=2026-11-29T15:23:32.745778Z\n"
+        },
+        {
+          "at": "2026-11-29T15:23:42.187544Z",
+          "waited_seconds": 2.502,
+          "owner": "lane=stop-click-cancel-residual\npid=19351\nacquired_at=2026-11-29T15:23:32.745778Z\n"
+        },
+        {
+          "at": "2026-11-29T15:23:42.687519Z",
+          "waited_seconds": 3.002,
+          "owner": "lane=stop-click-cancel-residual\npid=19351\nacquired_at=2026-11-29T15:23:32.745778Z\n"
+        },
+        {
+          "at": "2026-11-29T15:23:43.187528Z",
+          "waited_seconds": 3.502,
+          "owner": "lane=stop-click-cancel-residual\npid=19351\nacquired_at=2026-11-29T15:23:32.745778Z\n"
+        },
+        {
+          "at": "2026-11-29T15:23:43.687521Z",
+          "waited_seconds": 4.002,
+          "owner": "lane=stop-click-cancel-residual\npid=19351\nacquired_at=2026-11-29T15:23:32.745778Z\n"
+        },
+        {
+          "at": "2026-11-29T15:23:44.187517Z",
+          "waited_seconds": 4.502,
+          "owner": "lane=stop-click-cancel-residual\npid=19351\nacquired_at=2026-11-29T15:23:32.745778Z\n"
+        },
+        {
+          "at": "2026-11-29T15:23:44.687524Z",
+          "waited_seconds": 5.002,
+          "owner": "lane=stop-click-cancel-residual\npid=19351\nacquired_at=2026-11-29T15:23:32.745778Z\n"
+        },
+        {
+          "at": "2026-11-29T15:23:45.187527Z",
+          "waited_seconds": 5.502,
+          "owner": "lane=stop-click-cancel-residual\npid=19351\nacquired_at=2026-11-29T15:23:32.745778Z\n"
+        },
+        {
+          "at": "2026-11-29T15:23:45.687555Z",
+          "waited_seconds": 6.002,
+          "owner": "lane=stop-click-cancel-residual\npid=19351\nacquired_at=2026-11-29T15:23:32.745778Z\n"
+        },
+        {
+          "at": "2026-11-29T15:23:46.187548Z",
+          "waited_seconds": 6.502,
+          "owner": "lane=stop-click-cancel-residual\npid=19351\nacquired_at=2026-11-29T15:23:32.745778Z\n"
+        },
+        {
+          "at": "2026-11-29T15:23:46.687536Z",
+          "waited_seconds": 7.002,
+          "owner": "lane=stop-click-cancel-residual\npid=19351\nacquired_at=2026-11-29T15:23:32.745778Z\n"
+        },
+        {
+          "at": "2026-11-29T15:23:47.187554Z",
+          "waited_seconds": 7.502,
+          "owner": "lane=stop-click-cancel-residual\npid=19351\nacquired_at=2026-11-29T15:23:32.745778Z\n"
+        },
+        {
+          "at": "2026-11-29T15:23:47.687513Z",
+          "waited_seconds": 8.002,
+          "owner": "lane=stop-click-cancel-residual\npid=19351\nacquired_at=2026-11-29T15:23:32.745778Z\n"
+        },
+        {
+          "at": "2026-11-29T15:23:48.187521Z",
+          "waited_seconds": 8.502,
+          "owner": "lane=stop-click-cancel-residual\npid=19351\nacquired_at=2026-11-29T15:23:32.745778Z\n"
+        },
+        {
+          "at": "2026-11-29T15:23:48.687571Z",
+          "waited_seconds": 9.002,
+          "owner": "lane=stop-click-cancel-residual\npid=19351\nacquired_at=2026-11-29T15:23:32.745778Z\n"
+        },
+        {
+          "at": "2026-11-29T15:23:49.187558Z",
+          "waited_seconds": 9.502,
+          "owner": "lane=stop-click-cancel-residual\npid=19351\nacquired_at=2026-11-29T15:23:32.745778Z\n"
+        }
+      ]
+    },
+    "launch": {
+      "at": "2026-11-29T15:24:08.120560Z",
+      "argv": [
+        "/Users/devin/dsh-fleet60-runtime/dsh",
+        "desktop-host",
+        "/Users/devin/dsh-central-baea",
+        "/tmp/dsh60-bashprobe-2gamnypd/home/profiles/desktop"
+      ],
+      "pid": 24467,
+      "cwd": "/tmp/dsh60-bashprobe-2gamnypd/workspace",
+      "screenshot_time": null,
+      "screenshot_note": "headless desktop-host RPC probe; no GUI driven"
+    },
+    "ready_at": "2026-11-29T15:24:25.248788Z",
+    "collection_finished_at": "2026-11-29T15:24:27.268640Z",
+    "screenshot_time": null,
+    "screenshot_note": "headless desktop-host RPC probe; no GUI driven",
+    "tool_events": {
+      "bash_call_count": 1,
+      "tool_result_count": 1,
+      "bash_inputs": [
+        {
+          "command": "python3 -c 'print(\"X\"*2100,end=\"\")'; printf '\\nMARKERS\\nPWD='; pwd; printf '\\nDSH_ENV_BEGIN\\n'; env | grep '^DSH_' | sort; printf 'DSH_ENV_END\\n'",
+          "description": "Probe shell environment and truncation"
+        }
+      ]
+    },
+    "schema_checks": {
+      "runtime_schema_present": true,
+      "top_level_additionalProperties_present": false,
+      "timeoutMs_description": "Timeout in milliseconds. The executor applies its configured default and cap; on expiry the command moves to the background as a job instead of being killed.",
+      "timeout_promote_oracle_exact": true,
+      "run_in_background_present": true,
+      "run_in_background_oracle_exact": true
+    },
+    "postanalysis": {
+      "generated_at": "2026-11-29T15:35:56.366779Z",
+      "runtime_status": "completed",
+      "binary_built_at": "2026-11-29T15:20:18.665153+00:00",
+      "binary_verified_at": "2026-11-29T15:23:39.684894Z",
+      "lock_acquired_at": "2026-11-29T15:24:08.118430Z",
+      "lock_waited_seconds": 28.43360209465027,
+      "launch_at": "2026-11-29T15:24:08.120560Z",
+      "ready_at": "2026-11-29T15:24:25.248788Z",
+      "collection_finished_at": "2026-11-29T15:24:27.268640Z",
+      "finished_at": "2026-11-29T15:24:27.387343Z",
+      "screenshot_time": null,
+      "screenshot_note": "headless desktop-host RPC probe; no GUI driven, so no screenshot",
+      "bash_call_count": 1,
+      "tool_result_count": 1,
+      "request_config": {
+        "provider": "nvidia-nim",
+        "model": "nvidia/nemotron-3.5-bolt-e4b"
+      },
+      "schema_checks": {
+        "runtime_schema_present": true,
+        "top_level_additionalProperties_present": false,
+        "timeoutMs_description": "Timeout in milliseconds. The executor applies its configured default and cap; on expiry the command moves to the background as a job instead of being killed.",
+        "timeout_promote_oracle_exact": true,
+        "run_in_background_present": true,
+        "run_in_background_oracle_exact": true
+      },
+      "pwd_raw": "/private/tmp/dsh60-bashprobe-2gamnypd/workspace",
+      "launch_cwd_raw": "/tmp/dsh60-bashprobe-2gamnypd/workspace",
+      "pwd_matches_launch_workspace_after_macos_private_tmp_canonicalization": true,
+      "canonicalization_note": "macOS /tmp is a symlink to /private/tmp; the shell reports the canonical /private/tmp path.",
+      "dsh_vars": {
+        "DSH_HOME": "/tmp/dsh60-bashprobe-2gamnypd/home",
+        "DSH_SESSION_ID": "session-2b297bf2-0fa0-4412-858a-113a23d2e5bf",
+        "DSH_SHELL": "1"
+      },
+      "managed_fact_presence": {
+        "DSH_HOME": true,
+        "DSH_SHELL": true,
+        "DSH_SESSION_ID": true,
+        "DSH_PROFILE": false,
+        "DSH_PROFILE_DIR": false,
+        "DSH_INSTALL_DIR": false,
+        "DSH_NODE_EXECUTABLE": false
+      },
+      "truncation": {
+        "notice_present": true,
+        "notice_unavailable": true,
+        "spill_path_present": false,
+        "exact_notice": "[output truncated; full output: (unavailable)]"
+      },
+      "runtime_confirmations": {
+        "BASH-ENV-BUILTINS": "runtime-confirmed-missing",
+        "BASH-SPILL-LOSS": "runtime-confirmed-unavailable"
+      },
+      "cleanup": {
+        "host_pid_absent_after_probe": true,
+        "temp_root_removed": true,
+        "lock_released_by_probe": true,
+        "foreign_lock_not_stolen": true,
+        "current_lock_owner_note": "A different fleet60 lane owns /tmp/dsh60-runtime-lock at report time; its presence proves this lane released the mkdir lock. It was not touched.",
+        "current_lock_owner_excerpt": "lane=settings-chat-effects-popovers pid=84591 token=1795966486618317000\nacquired=2026-11-29T15:35:48.672038Z\n"
+      },
+      "errors": []
+    },
+    "errors": [],
+    "credential_note": "NVIDIA_NIM_API_KEY was supplied through secret binding to the probe process only; no credential value or separate plaintext copy is in artifacts"
+  },
+  "non_lane_runtime_observations": [],
+  "primary_files": {
+    "evidence": "evidence.md",
+    "defects": "defects.json",
+    "matrix": "matrix.json",
+    "static_analysis": "static-analysis.json",
+    "mechanical_oracle_comparison": "mechanical-oracle-comparison.json",
+    "schema_comparison": "oracle-schema-comparison.json",
+    "runtime_result": "runtime-logs/runtime-result.json",
+    "runtime_postanalysis": "runtime-postanalysis.json",
+    "runtime_schema": "runtime-logs/bash-tool-runtime-schema.json",
+    "runtime_calls_results": "runtime-logs/bash-calls-results.json",
+    "commands": "commands.log",
+    "timestamps": "timestamps.txt",
+    "candidate_commit": "candidate-commit.txt",
+    "oracle_commit": "oracle-commit.txt"
+  },
+  "validation_constraints_observed": [
+    "no product-source edits",
+    "no commits/pushes/PRs",
+    "no branch switches",
+    "no cargo builds",
+    "no broad test suites",
+    "no dependency installs",
+    "no extra worktrees",
+    "artifact contains no binaries,node_modules,payload caches,target dirs,or large runtime state",
+    "foreign runtime locks were not stolen or removed",
+    "lane temp state cleaned and product process tree absent"
+  ]
+}

@@ -1,0 +1,42 @@
+rust/apps/dsh-gpui/src/main.rs:12295-12335 @ d6e23593aa48c69ef4e823a842eaddb61d2ad200
+ 12295	                cx.notify();
+ 12296	            }
+ 12297	            _ => {}
+ 12298	        }
+ 12299	    }
+ 12300	
+ 12301	    fn pick_command_candidate(
+ 12302	        &mut self,
+ 12303	        command: NativeCommandDescriptor,
+ 12304	        hit: dsh_client_ui_input_trigger::units::u141b::TriggerHit,
+ 12305	        cx: &mut Context<Self>,
+ 12306	    ) {
+ 12307	        if command.input.is_some() {
+ 12308	            let shown = if matches!(
+ 12309	                command.name.as_str(),
+ 12310	                "goal" | "plan" | "feedback" | "compact" | "permission" | "export"
+ 12311	            ) {
+ 12312	                cx.t("command", &format!("token.{}", command.name))
+ 12313	                    .to_string()
+ 12314	            } else {
+ 12315	                command.name.clone()
+ 12316	            };
+ 12317	            self.replace_composer_span(hit.span.start, hit.span.end, &format!("/{shown} "), cx);
+ 12318	        } else {
+ 12319	            self.replace_composer_span(hit.span.start, hit.span.end, "", cx);
+ 12320	            self.execute_command_line(format!("/{}", command.name), false, cx);
+ 12321	        }
+ 12322	    }
+ 12323	
+ 12324	    fn ensure_reference_menu(
+ 12325	        &mut self,
+ 12326	        hit: &dsh_client_ui_input_trigger::units::u141b::TriggerHit,
+ 12327	        cx: &mut Context<Self>,
+ 12328	    ) {
+ 12329	        if hit.trigger != dsh_client_ui_input_trigger::units::u141b::TriggerChar::At {
+ 12330	            if self.reference_menu.borrow().is_some() {
+ 12331	                self.reference_menu.replace(None);
+ 12332	                self.reference_menu_highlight = 0;
+ 12333	            }
+ 12334	            return;
+ 12335	        }

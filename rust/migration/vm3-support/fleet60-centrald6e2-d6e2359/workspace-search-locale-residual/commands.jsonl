@@ -1,0 +1,11 @@
+{"seq": 1, "command": "mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/workspace-search-locale-residual"}
+{"seq": 2, "command": "cat /Users/devin/dsh-fleet60-runtime/build-manifest.json"}
+{"seq": 3, "command": "shasum -a 256 /Users/devin/dsh-fleet60-runtime/dsh /Users/devin/dsh-fleet60-runtime/dsh-gpui /tmp/dshcentralrel-target/release/dsh /tmp/dshcentralrel-target/release/dsh-gpui"}
+{"seq": 4, "command": "git -C /Users/devin/repos/deepseek-harness-gpui cat-file -e d6e23593aa48c69ef4e823a842eaddb61d2ad200^{commit}"}
+{"seq": 5, "command": "git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 725e33f29b3c3e336fa9aade145c7de68d95701b d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- rust/apps/dsh-gpui/src/main.rs rust/apps/dsh-gpui/src/workspace_files.rs rust/crates/client/ui-sidebar-files rust/crates/api/workspace-files/src/units/u008b/mod.rs"}
+{"seq": 6, "command": "git -C /Users/devin/repos/deepseek-harness-gpui show d6e23593aa48c69ef4e823a842eaddb61d2ad200:<lane-source-path>"}
+{"seq": 7, "command": "python3 scan_integration.py > integration-wiring-scan.json"}
+{"seq": 8, "command": "python3 scan_rendered_keys.py > rendered-key-scan.json"}
+{"seq": 9, "command": "node compare_locale_dictionaries.cjs > sidebar-files-locale-diff.json"}
+{"seq": 10, "command": "python3 probe_unicode_order_highlight.py > unicode-order-highlight-probe.json"}
+{"seq": 11, "command": "python3 runtime_workspace_files.py > logs-runtime-runner.stdout.log 2>&1"}

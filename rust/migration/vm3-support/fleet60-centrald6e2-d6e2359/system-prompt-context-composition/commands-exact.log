@@ -1,0 +1,9 @@
+# Exact relevant command shapes used for validation/evidence (secrets never used)
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+git -C /Users/devin/repos/deepseek-harness-gpui show d6e23593aa48c69ef4e823a842eaddb61d2ad200:<path>
+sha256sum/shasum equivalent via python hashlib for /tmp/dshcentralrel-target/release/dsh and dsh-gpui
+python3 -m py_compile validate_prompt_composition.py mock_deepseek.py
+python3 validate_prompt_composition.py   # waited for /tmp/dsh60-runtime-lock; acquired nothing; terminated before launching runtime validation
+pkill -f validate_prompt_composition.py  # terminated only this lane's waiting validator before it acquired the lock
+# Runtime facts were extracted with python json/math scripts from exact-candidate fleet60 file-rwe artifacts into crosslane-candidate-runtime-extract.json.
+# No cargo builds, dependency installs, product-source edits, commits, pushes, branch switches, or PRs.

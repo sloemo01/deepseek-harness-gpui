@@ -1,0 +1,394 @@
+{
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/choose-workspace-picker",
+  "baseline_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "binary_built_at": "2026-11-29T15:20:18.665153+00:00",
+  "central_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "defect_count": 19,
+  "fail_count": 19,
+  "fleet45_overlap": {
+    "fixed": [],
+    "new": [],
+    "residual": [
+      "outside-click-and-focus-restoration",
+      "composer-trigger-toggles-closed-while-open",
+      "empty-list-auto-plus-and-loading-missing",
+      "add-flow-busy-and-error-contract-missing",
+      "search-placeholder-and-initial-focus-wrong",
+      "search-keyboard-contract-missing",
+      "query-not-reset-when-search-hides",
+      "default-workspace-title-not-localized",
+      "fuzzy-search-semantics-diverge",
+      "popover-placement-width-not-anchored-or-clamped",
+      "search-footer-no-results-geometry-mismatch",
+      "choice-row-icon-check-suffix-geometry-mismatch",
+      "workspace-chip-hover-fill-missing",
+      "agent-preset-outside-hero-workspace-row"
+    ],
+    "stale": [],
+    "unchanged_pass": [
+      "hero-chip-opens-picker",
+      "chip-base-geometry",
+      "hero-row-container-geometry",
+      "row-click-picks-and-closes",
+      "row-focused-arrow-home-enter-escape-subset",
+      "six-row-scroll-height",
+      "search-copy-localized",
+      "path-suffix-disambiguation-present",
+      "plus-action-basic-invocation"
+    ]
+  },
+  "fleet58_visual_comparison": {
+    "note": "Baseline comparison is supporting evidence only; exact candidate source and fresh runtime are authoritative.",
+    "rows": [
+      {
+        "candidate_bytes": 1501351,
+        "candidate_sha256": "d80373394e5c6525a459f049bdd5ee036ab8eb907b7f488bfe44f938eeea1736",
+        "file": "01-initial-hero.png",
+        "fleet58_bytes": 1500997,
+        "fleet58_sha256": "6424c037bd810c0e3d74e1ec3454183163e4cc087db4b25f846b0c8bb4c105ea",
+        "identical_to_fleet58": false
+      },
+      {
+        "candidate_bytes": 32740,
+        "candidate_sha256": "ebdff4a89110f3b40043da5ab53270549f8cef76f5bf93e39c7d5a1033dd7d96",
+        "file": "01z-initial-center.png",
+        "fleet58_bytes": 32291,
+        "fleet58_sha256": "37a06031b85ba244e31b3c63f4b66cabcdf7e47d8527127af3f02f90b87b1b74",
+        "identical_to_fleet58": false
+      },
+      {
+        "candidate_bytes": 12397,
+        "candidate_sha256": "9355a6c206354e5029ea3ee4667fed43c6cc3d7e05a1b8b6d6560523ed265049",
+        "file": "02-chip-hover.png",
+        "fleet58_bytes": 12397,
+        "fleet58_sha256": "9355a6c206354e5029ea3ee4667fed43c6cc3d7e05a1b8b6d6560523ed265049",
+        "identical_to_fleet58": true
+      },
+      {
+        "candidate_bytes": 1510618,
+        "candidate_sha256": "ed71f47c275518bd67e62b64ec4f7f460675e86c9d4ab91c4767fa3cf4f954b0",
+        "file": "03-picker-open-click.png",
+        "fleet58_bytes": 1510874,
+        "fleet58_sha256": "b040078fd5ba2dd080a41d7871a6248463a242051a137194d809f30045bcbed5",
+        "identical_to_fleet58": false
+      },
+      {
+        "candidate_bytes": 37979,
+        "candidate_sha256": "fce150dbc8b43cba243c35b160858eafe942b48cf99bc21f09ddad0d88ac0c47",
+        "file": "03z-picker-open.png",
+        "fleet58_bytes": 37979,
+        "fleet58_sha256": "fce150dbc8b43cba243c35b160858eafe942b48cf99bc21f09ddad0d88ac0c47",
+        "identical_to_fleet58": true
+      },
+      {
+        "candidate_bytes": 37979,
+        "candidate_sha256": "fce150dbc8b43cba243c35b160858eafe942b48cf99bc21f09ddad0d88ac0c47",
+        "file": "04-after-outside-click.png",
+        "fleet58_bytes": 37979,
+        "fleet58_sha256": "fce150dbc8b43cba243c35b160858eafe942b48cf99bc21f09ddad0d88ac0c47",
+        "identical_to_fleet58": true
+      },
+      {
+        "candidate_bytes": 29911,
+        "candidate_sha256": "86e25dfcbc352336bf8f81c9c8fea78bfb8b62e2e43f79351e450c7d9b776325",
+        "file": "05-after-chip-toggle-close.png",
+        "fleet58_bytes": 29911,
+        "fleet58_sha256": "86e25dfcbc352336bf8f81c9c8fea78bfb8b62e2e43f79351e450c7d9b776325",
+        "identical_to_fleet58": true
+      },
+      {
+        "candidate_bytes": 29947,
+        "candidate_sha256": "a22d66d6c0ccf1c85aff15797f5bebf92a047bdba4f13d43a70998f0a1566dd2",
+        "file": "06-after-composer-open.png",
+        "fleet58_bytes": 29947,
+        "fleet58_sha256": "a22d66d6c0ccf1c85aff15797f5bebf92a047bdba4f13d43a70998f0a1566dd2",
+        "identical_to_fleet58": true
+      },
+      {
+        "candidate_bytes": 29947,
+        "candidate_sha256": "a22d66d6c0ccf1c85aff15797f5bebf92a047bdba4f13d43a70998f0a1566dd2",
+        "file": "07-after-composer-repeat.png",
+        "fleet58_bytes": 29947,
+        "fleet58_sha256": "a22d66d6c0ccf1c85aff15797f5bebf92a047bdba4f13d43a70998f0a1566dd2",
+        "identical_to_fleet58": true
+      },
+      {
+        "candidate_bytes": 37979,
+        "candidate_sha256": "fce150dbc8b43cba243c35b160858eafe942b48cf99bc21f09ddad0d88ac0c47",
+        "file": "08-after-four-arrow-downs.png",
+        "fleet58_bytes": 37979,
+        "fleet58_sha256": "fce150dbc8b43cba243c35b160858eafe942b48cf99bc21f09ddad0d88ac0c47",
+        "identical_to_fleet58": true
+      },
+      {
+        "candidate_bytes": 37979,
+        "candidate_sha256": "fce150dbc8b43cba243c35b160858eafe942b48cf99bc21f09ddad0d88ac0c47",
+        "file": "09-after-row-escape.png",
+        "fleet58_bytes": 37979,
+        "fleet58_sha256": "fce150dbc8b43cba243c35b160858eafe942b48cf99bc21f09ddad0d88ac0c47",
+        "identical_to_fleet58": true
+      },
+      {
+        "candidate_bytes": 1587795,
+        "candidate_sha256": "0a975a197cb2a3b978d7ed61b251c7c1198aff7e83761ae387b0650ff9236c65",
+        "file": "10-after-plus-click.png",
+        "fleet58_bytes": 1588041,
+        "fleet58_sha256": "a295d13867867b181b23e3edf7a6ff3bb7050e5303edbdf4b6ff248a7c9cf82d",
+        "identical_to_fleet58": false
+      },
+      {
+        "candidate_bytes": 20381,
+        "candidate_sha256": "45a9011e34cb30fffd24f561edbb0f67ae95a3413107abcadd024ec1446425d9",
+        "file": "10z-after-plus-click-center.png",
+        "fleet58_bytes": 20381,
+        "fleet58_sha256": "45a9011e34cb30fffd24f561edbb0f67ae95a3413107abcadd024ec1446425d9",
+        "identical_to_fleet58": true
+      },
+      {
+        "candidate_bytes": 63069,
+        "candidate_sha256": "829a6dd349f18ac4cbfe872c86e8707a38c68b929401f16c757a60972441d0c2",
+        "file": "11-after-plus-cancel.png",
+        "fleet58_bytes": 63069,
+        "fleet58_sha256": "829a6dd349f18ac4cbfe872c86e8707a38c68b929401f16c757a60972441d0c2",
+        "identical_to_fleet58": true
+      },
+      {
+        "candidate_bytes": 37979,
+        "candidate_sha256": "fce150dbc8b43cba243c35b160858eafe942b48cf99bc21f09ddad0d88ac0c47",
+        "file": "12-before-search.png",
+        "fleet58_bytes": 37979,
+        "fleet58_sha256": "fce150dbc8b43cba243c35b160858eafe942b48cf99bc21f09ddad0d88ac0c47",
+        "identical_to_fleet58": true
+      },
+      {
+        "candidate_bytes": 33320,
+        "candidate_sha256": "16c583c6616f7d4c819fff0c11ae4aa761451602bf6042625f4d01d4fa928fa1",
+        "file": "13-after-search-sha.png",
+        "fleet58_bytes": 33320,
+        "fleet58_sha256": "16c583c6616f7d4c819fff0c11ae4aa761451602bf6042625f4d01d4fa928fa1",
+        "identical_to_fleet58": true
+      },
+      {
+        "candidate_bytes": 33320,
+        "candidate_sha256": "16c583c6616f7d4c819fff0c11ae4aa761451602bf6042625f4d01d4fa928fa1",
+        "file": "14-after-search-enter.png",
+        "fleet58_bytes": 33320,
+        "fleet58_sha256": "16c583c6616f7d4c819fff0c11ae4aa761451602bf6042625f4d01d4fa928fa1",
+        "identical_to_fleet58": true
+      },
+      {
+        "candidate_bytes": 33320,
+        "candidate_sha256": "16c583c6616f7d4c819fff0c11ae4aa761451602bf6042625f4d01d4fa928fa1",
+        "file": "15-after-search-escape.png",
+        "fleet58_bytes": 33320,
+        "fleet58_sha256": "16c583c6616f7d4c819fff0c11ae4aa761451602bf6042625f4d01d4fa928fa1",
+        "identical_to_fleet58": true
+      },
+      {
+        "candidate_bytes": 1500430,
+        "candidate_sha256": "e8e61fc271c013b9e8eb20fbbd80860dabfc39610308ca6609bd24863f22003e",
+        "file": "16-after-filtered-row-click.png",
+        "fleet58_bytes": 1500761,
+        "fleet58_sha256": "2e9a4082baa21980558b7b9fc85d58e34b9c3d5d600c568a0b1a28a113d9cdf2",
+        "identical_to_fleet58": false
+      },
+      {
+        "candidate_bytes": 41005,
+        "candidate_sha256": "619ab03a98e6e2b7084848a3fd1d14a70bdbba7048e56e77748be19dbe5f036f",
+        "file": "16z-after-filtered-row-click-center.png",
+        "fleet58_bytes": 42611,
+        "fleet58_sha256": "18bbf6f17f0f603c8656f8e3b59b0fe47b4e07091da21d45256c6732946af64c",
+        "identical_to_fleet58": false
+      }
+    ]
+  },
+  "generated_at": "2026-11-29T15:41:45.860647Z",
+  "hash_transitions": [
+    {
+      "a": "03z-picker-open.png",
+      "b": "04-after-outside-click.png",
+      "identical": true,
+      "meaning": "outside click left picker pixels unchanged"
+    },
+    {
+      "a": "08-after-four-arrow-downs.png",
+      "b": "03z-picker-open.png",
+      "identical": true,
+      "meaning": "arrow keys caused no visible change in occluded picker crop"
+    },
+    {
+      "a": "08-after-four-arrow-downs.png",
+      "b": "09-after-row-escape.png",
+      "identical": true,
+      "meaning": "row escape left picker pixels unchanged"
+    },
+    {
+      "a": "14-after-search-enter.png",
+      "b": "15-after-search-escape.png",
+      "identical": true,
+      "meaning": "search escape left picker pixels unchanged"
+    },
+    {
+      "a": "13-after-search-sha.png",
+      "b": "14-after-search-enter.png",
+      "identical": true,
+      "meaning": "search enter left picker pixels unchanged"
+    },
+    {
+      "a": "10z-after-plus-click-center.png",
+      "b": "11-after-plus-cancel.png",
+      "identical": false,
+      "meaning": "escape/cancel state after plus invocation"
+    }
+  ],
+  "lane": "choose-workspace-picker",
+  "non_fleet45_overlap": {
+    "new_at_d6e2359": [],
+    "residual_from_fleet54_newly_found_defects": [
+      "blank-composer-workspace-trigger-posture-missing",
+      "open-picker-not-live-to-workspace-changes",
+      "pending-workspace-pick-never-settles",
+      "workspace-chip-loading-cwd-fallback-missing",
+      "plus-action-not-in-arrow-navigation"
+    ]
+  },
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "pass_count": 9,
+  "runtime_completed": true,
+  "runtime_results": [
+    [
+      "binary freshness",
+      "pass",
+      "manifest candidate and sha256 verified before launch; see runtime-preflight.json"
+    ],
+    [
+      "launch",
+      "pass",
+      "launch=2026-11-29T15:36:49.162939Z pid/actions in runtime-actions.jsonl"
+    ],
+    [
+      "chip hover fill",
+      "fail-confirmed",
+      "02 shows the hovered chip without the oracle hover fill"
+    ],
+    [
+      "outside click",
+      "fail-confirmed",
+      "04 is byte-identical to 03z when the popover remains open"
+    ],
+    [
+      "composer capsule posture",
+      "fail-confirmed",
+      "inspect 06/07: the blank hero capsule focuses/edits instead of opening the picker"
+    ],
+    [
+      "row visibility/geometry",
+      "fail-confirmed",
+      "inspect 03z/full 03: workspace rows are behind the later composer sibling; only search and the unfiltered plus footer bleed out above/below"
+    ],
+    [
+      "row arrow/escape focus path",
+      "fail-confirmed",
+      "08 and 09 are byte-identical; Escape after row arrows does not close the picker in the shipped mouse-open focus path (the narrower pass row covers only an actually row-focused component)"
+    ],
+    [
+      "search Enter/Escape",
+      "fail-confirmed",
+      "13/14/15 are byte-identical after typing sha, pressing Enter, then pressing Escape; neither oracle selection nor close occurs"
+    ],
+    [
+      "plus invocation",
+      "pass-confirmed",
+      "10 shows the native macOS directory picker after clicking Add workspace; 11 shows it cancelled and the app picker closed"
+    ],
+    [
+      "occluded row mouse activation",
+      "pass-observed",
+      "the click at the occluded first filtered row closes the picker (16); because outside clicks do not close it, this is row activation even though the row is visually hidden"
+    ]
+  ],
+  "screenshot_index": {
+    "01-initial-hero.png": {
+      "bytes": 1501351,
+      "sha256": "d80373394e5c6525a459f049bdd5ee036ab8eb907b7f488bfe44f938eeea1736"
+    },
+    "01z-initial-center.png": {
+      "bytes": 32740,
+      "sha256": "ebdff4a89110f3b40043da5ab53270549f8cef76f5bf93e39c7d5a1033dd7d96"
+    },
+    "02-chip-hover.png": {
+      "bytes": 12397,
+      "sha256": "9355a6c206354e5029ea3ee4667fed43c6cc3d7e05a1b8b6d6560523ed265049"
+    },
+    "03-picker-open-click.png": {
+      "bytes": 1510618,
+      "sha256": "ed71f47c275518bd67e62b64ec4f7f460675e86c9d4ab91c4767fa3cf4f954b0"
+    },
+    "03z-picker-open.png": {
+      "bytes": 37979,
+      "sha256": "fce150dbc8b43cba243c35b160858eafe942b48cf99bc21f09ddad0d88ac0c47"
+    },
+    "04-after-outside-click.png": {
+      "bytes": 37979,
+      "sha256": "fce150dbc8b43cba243c35b160858eafe942b48cf99bc21f09ddad0d88ac0c47"
+    },
+    "05-after-chip-toggle-close.png": {
+      "bytes": 29911,
+      "sha256": "86e25dfcbc352336bf8f81c9c8fea78bfb8b62e2e43f79351e450c7d9b776325"
+    },
+    "06-after-composer-open.png": {
+      "bytes": 29947,
+      "sha256": "a22d66d6c0ccf1c85aff15797f5bebf92a047bdba4f13d43a70998f0a1566dd2"
+    },
+    "07-after-composer-repeat.png": {
+      "bytes": 29947,
+      "sha256": "a22d66d6c0ccf1c85aff15797f5bebf92a047bdba4f13d43a70998f0a1566dd2"
+    },
+    "08-after-four-arrow-downs.png": {
+      "bytes": 37979,
+      "sha256": "fce150dbc8b43cba243c35b160858eafe942b48cf99bc21f09ddad0d88ac0c47"
+    },
+    "09-after-row-escape.png": {
+      "bytes": 37979,
+      "sha256": "fce150dbc8b43cba243c35b160858eafe942b48cf99bc21f09ddad0d88ac0c47"
+    },
+    "10-after-plus-click.png": {
+      "bytes": 1587795,
+      "sha256": "0a975a197cb2a3b978d7ed61b251c7c1198aff7e83761ae387b0650ff9236c65"
+    },
+    "10z-after-plus-click-center.png": {
+      "bytes": 20381,
+      "sha256": "45a9011e34cb30fffd24f561edbb0f67ae95a3413107abcadd024ec1446425d9"
+    },
+    "11-after-plus-cancel.png": {
+      "bytes": 63069,
+      "sha256": "829a6dd349f18ac4cbfe872c86e8707a38c68b929401f16c757a60972441d0c2"
+    },
+    "12-before-search.png": {
+      "bytes": 37979,
+      "sha256": "fce150dbc8b43cba243c35b160858eafe942b48cf99bc21f09ddad0d88ac0c47"
+    },
+    "13-after-search-sha.png": {
+      "bytes": 33320,
+      "sha256": "16c583c6616f7d4c819fff0c11ae4aa761451602bf6042625f4d01d4fa928fa1"
+    },
+    "14-after-search-enter.png": {
+      "bytes": 33320,
+      "sha256": "16c583c6616f7d4c819fff0c11ae4aa761451602bf6042625f4d01d4fa928fa1"
+    },
+    "15-after-search-escape.png": {
+      "bytes": 33320,
+      "sha256": "16c583c6616f7d4c819fff0c11ae4aa761451602bf6042625f4d01d4fa928fa1"
+    },
+    "16-after-filtered-row-click.png": {
+      "bytes": 1500430,
+      "sha256": "e8e61fc271c013b9e8eb20fbbd80860dabfc39610308ca6609bd24863f22003e"
+    },
+    "16z-after-filtered-row-click-center.png": {
+      "bytes": 41005,
+      "sha256": "619ab03a98e6e2b7084848a3fd1d14a70bdbba7048e56e77748be19dbe5f036f"
+    }
+  },
+  "status": "fail",
+  "summary": "Exact candidate revalidation: 9 behavior checks pass and 19 oracle parity defects remain residual. Picker behavior code is mechanically unchanged from fleet58; runtime corroborates outside-click, hover, composer-posture, row-occlusion, and search-keyboard defects while confirming basic plus invocation and observing row-click closure consistent with row activation."
+}

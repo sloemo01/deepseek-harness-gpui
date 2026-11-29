@@ -1,0 +1,59 @@
+{
+  "binary_verification": {
+    "binary": "/tmp/dshcentralrel-target/release/dsh",
+    "binary_built_at": "2026-11-29T15:20:18.665153+00:00",
+    "candidate_commit_matches": true,
+    "manifest_candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+    "manifest_sha256": "39d7ac0d09629d5f2720aa41f64630f1223db53579f93c904d6fe260a940b35a",
+    "manifest_size": 62089168,
+    "mtime_epoch": 1795964993.2224312,
+    "mtime_local": "2026-11-29T07:09:53.222431",
+    "sha256": "39d7ac0d09629d5f2720aa41f64630f1223db53579f93c904d6fe260a940b35a",
+    "sha256_matches": true,
+    "size": 62089168,
+    "size_matches": true,
+    "verified_at": "2026-11-29T15:23:16.051141Z"
+  },
+  "finished_utc": "2026-11-29T15:25:16.547256Z",
+  "lock_observations": [
+    {
+      "exists": true,
+      "observed_at": "2026-11-29T15:23:16.052029Z",
+      "owner": "lane=workspace-relaunch-autoselect-rpc\npid=15694\nacquired=2026-11-29T15:22:36.397058Z\n",
+      "pid_error": "[Errno 2] No such file or directory: '/tmp/dsh60-runtime-lock/pid'"
+    },
+    {
+      "exists": true,
+      "observed_at": "2026-11-29T15:23:33.192279Z",
+      "owner": "lane=stop-click-cancel-residual\npid=19351\nacquired_at=2026-11-29T15:23:32.745778Z\n",
+      "pid_error": "[Errno 2] No such file or directory: '/tmp/dsh60-runtime-lock/pid'"
+    },
+    {
+      "exists": true,
+      "observed_at": "2026-11-29T15:24:08.117088Z",
+      "owner_error": "[Errno 2] No such file or directory: '/tmp/dsh60-runtime-lock/owner'",
+      "pid_error": "[Errno 2] No such file or directory: '/tmp/dsh60-runtime-lock/pid'"
+    },
+    {
+      "exists": true,
+      "observed_at": "2026-11-29T15:24:08.620365Z",
+      "owner": "lane=bash-foreground-env-cwd\npid=23261\nacquired_at=2026-11-29T15:24:08.118430Z\n",
+      "pid": "23261\n"
+    },
+    {
+      "exists": true,
+      "observed_at": "2026-11-29T15:24:27.743919Z",
+      "owner": "lane=hero-session-list-visual pid=25939 token=1795965867224141000\nacquired=2026-11-29T15:24:27.388610Z\n",
+      "pid": "25939\n"
+    },
+    {
+      "exists": true,
+      "observed_at": "2026-11-29T15:24:52.377984Z",
+      "owner": "lane=double-escape-cancel-residual\npid=23434\nacquired_at=2026-11-29T15:24:52.207899Z\n",
+      "pid_error": "[Errno 2] No such file or directory: '/tmp/dsh60-runtime-lock/pid'"
+    }
+  ],
+  "probe_kind": "desktop-host-unary-command-plane",
+  "runtime_status": "blocked-shared-runtime-lock-active",
+  "started_utc": "2026-11-29T15:23:16.023670Z"
+}

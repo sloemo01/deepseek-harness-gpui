@@ -1,0 +1,38 @@
+{
+  "binary_built_at": "2026-11-29T15:20:18.665153+00:00",
+  "binary_sha256": "15935f9946dc94184203e6efcdab01abc7d6260f40663d89277515c441e4f892",
+  "binary_sha256_matches_manifest": true,
+  "candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "copied_screenshots": {
+    "corroborating-candidate-full-initial.png": {
+      "bytes": 1504257,
+      "hash_matches_log": true,
+      "logged_sha256": "f05a40f735a788d844f2e768ad7076982442e52729ca1ca715ba0d413cc8e5eb",
+      "region": null,
+      "sha256": "f05a40f735a788d844f2e768ad7076982442e52729ca1ca715ba0d413cc8e5eb",
+      "source_file": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/hero-session-list-visual/screenshots/01-full-initial-hero.png",
+      "taken_at": "2026-11-29T15:24:45.315447Z"
+    },
+    "corroborating-candidate-hero-center.png": {
+      "bytes": 35926,
+      "hash_matches_log": true,
+      "logged_sha256": "3bfc057883d3e422309e60ed0147d82d9183833f673c068aeabc78cffcef9fce",
+      "region": [
+        0.23,
+        0.22,
+        0.58,
+        0.55
+      ],
+      "sha256": "3bfc057883d3e422309e60ed0147d82d9183833f673c068aeabc78cffcef9fce",
+      "source_file": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/hero-session-list-visual/screenshots/01z-hero-center.png",
+      "taken_at": "2026-11-29T15:24:45.531241Z"
+    }
+  },
+  "corroborating_lane": "hero-session-list-visual",
+  "created_at": "2026-11-29T15:26:43.556078Z",
+  "finished_utc": "2026-11-29T15:24:52.207937Z",
+  "launch_timestamp": "2026-11-29T15:24:34.055818Z",
+  "lock_evidence": "corroborating-runtime-actions.jsonl records runtime_lock_acquired 2026-11-29T15:24:27.388904Z before launch and runtime_lock_released 2026-11-29T15:24:52.207813Z after screenshots",
+  "source_artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/hero-session-list-visual",
+  "visual_scope": "Exact-candidate runtime evidence directly confirms split workspace/Standard-mode hero rows, always-visible leading model glyph before Select model, circular plus, Workspace Write row, and circular blue primary/send button."
+}

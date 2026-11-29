@@ -1,0 +1,11 @@
+{
+  "candidate_sha256": "0d268ed071bdedc1762d309f06f59754b9e960ec7b7a4805ab6926c4bb25be72",
+  "fleet58_sha256": "0d268ed071bdedc1762d309f06f59754b9e960ec7b7a4805ab6926c4bb25be72",
+  "generated_at": "2026-11-29T15:31:48.476790Z",
+  "root_dismissal_candidate_line": 3353,
+  "root_dismissal_candidate_sha256": "b576098ebd8c22ca541b01f31d7caf387b7f23cf71945615b0db1b858c83f937",
+  "root_dismissal_fleet58_line": 3353,
+  "root_dismissal_fleet58_sha256": "b576098ebd8c22ca541b01f31d7caf387b7f23cf71945615b0db1b858c83f937",
+  "root_dismissal_snippet_unchanged_from_fleet58": true,
+  "whole_view_byte_identical_to_fleet58": true
+}

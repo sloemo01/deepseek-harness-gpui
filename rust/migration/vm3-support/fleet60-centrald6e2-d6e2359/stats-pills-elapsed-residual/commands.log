@@ -1,0 +1,18 @@
+# Exact command/evidence log for fleet60 stats-pills-elapsed-residual
+# Rust product source was never edited. Exact candidate reads used `git -C /Users/devin/repos/deepseek-harness-gpui show d6e23593aa48c69ef4e823a842eaddb61d2ad200:<path>` inside the lane scripts; the mutable checkout/branch was never switched.
+2026-11-29T15:42:53.606005Z mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/stats-pills-elapsed-residual
+2026-11-29T15:42:53.606168Z cat /Users/devin/dsh-fleet60-runtime/build-manifest.json  # candidate d6e23593aa48c69ef4e823a842eaddb61d2ad200, build_exit 0, built_at 2026-11-29T15:20:18.665153+00:00
+2026-11-29T15:42:53.606171Z python3 mechanical_compare.py > mechanical_compare.stdout.json 2> mechanical_compare.stderr.log
+2026-11-29T15:42:53.606172Z cd /Users/devin/repos/deepseek-harness && ./node_modules/.bin/tsx /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/stats-pills-elapsed-residual/oracle_probe.ts > oracle-probe.json
+2026-11-29T15:42:53.606173Z cd /Users/devin/repos/deepseek-harness && ./node_modules/.bin/tsx /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/stats-pills-elapsed-residual/oracle_projection_probe.ts > oracle-projection-probe.json
+2026-11-29T15:42:53.606175Z python3 projection_compare.py > projection_compare.stdout.json 2> projection_compare.stderr.log
+2026-11-29T15:42:53.606176Z python3 label_model_structure_compare.py > label_model_structure_compare.stdout.json 2> label_model_structure_compare.stderr.log
+2026-11-29T15:42:53.606177Z python3 deep_static_validate.py > deep_static_validate.stdout.json 2> deep_static_validate.stderr.log
+2026-11-29T15:42:53.606177Z python3 validate_usage_static.py > validate_usage_static.stdout.json 2> validate_usage_static.stderr.log
+2026-11-29T15:42:53.606178Z python3 usage_content_structure_compare.py > usage_content_structure_compare.stdout.json 2> usage_content_structure_compare.stderr.log
+2026-11-29T15:42:53.606179Z python3 generate_validation_artifacts.py > generate_validation_artifacts.stdout.json 2> generate_validation_artifacts.stderr.log
+2026-11-29T15:42:53.606180Z python3 driver/runtime_validate.py 1500 > runtime-driver.stdout.json 2> runtime-driver.stderr.log  # acquired /tmp/dsh60-runtime-lock at 2026-11-29T15:29:58.253470Z; launched pid 40080; released after kill/cleanup
+2026-11-29T15:42:53.606182Z python3 driver/runtime_usage_validate.py 1500 > runtime-usage-driver.stdout.json 2> runtime-usage-driver.stderr.log  # acquired /tmp/dsh60-runtime-lock at 2026-11-29T15:36:12.480250Z; launched pid 34506; released after kill/cleanup
+2026-11-29T15:42:53.606184Z python3 build_lane_results.py > build_lane_results.stdout.json 2> build_lane_results.stderr.log
+2026-11-29T15:42:53.606184Z python3 finalize_results.py  # wrote evidence.md/result.json/artifact-validation.json
+# Additional exact audit commands embedded in generated scripts: git diff 725e33f29b3c3e336fa9aade145c7de68d95701b d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- <lane files>; git diff 94dca89161d346718661593dcac0d0b06be36273 d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs; shasum/sha256 verification of /tmp/dshcentralrel-target/release/dsh-gpui.

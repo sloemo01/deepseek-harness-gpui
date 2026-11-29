@@ -1,0 +1,12 @@
+git diff --name-only 4a8572812 d6e23593aa48c69ef4e823a842eaddb61d2ad200
+README.md
+
+git diff --name-only ... -- rust
+(end; blank means no rust changes)
+
+git log --oneline --max-count=5 d6e23593aa48c69ef4e823a842eaddb61d2ad200
+d6e23593a docs: readme progress — fusion wave-2 (ask-question, permissions, think rows)
+4a8572812 Keep the login shell first in Terminal
+9f0026b70 Match Web workspace review controls and preview sizing
+bb963a812 Match responsive Appearance cards to the oracle
+7affb5f75 Match the DeepSeek Account signed-in indicator

@@ -1,0 +1,36 @@
+{
+  "old": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "new": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "rust_changed_file_count": 19,
+  "lane_file_count": 121,
+  "lane_changed_count": 1,
+  "lane_changed": [
+    {
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "old_sha256": "228f3b1fb5d52d8ab79104a227595bd318b36d76efeacbbf437e0f2c6b5018af",
+      "new_sha256": "68d31bb4b79e974911006ca85a339070d61242ec349fb87f0c74870ba40a54f8",
+      "identical": false
+    }
+  ],
+  "all_rust_changed_paths_sample": [
+    "rust/apps/dsh-gpui/src/main.rs",
+    "rust/apps/dsh/src/desktop_remote.rs",
+    "rust/apps/dsh/src/runtime_boot.rs",
+    "rust/apps/web/src/backend.rs",
+    "rust/apps/web/src/bin/dsh-web.rs",
+    "rust/apps/web/src/terminal.rs",
+    "rust/apps/web/src/webhost/unary_api.rs",
+    "rust/crates/api/session-controller/src/units/u002/composer.rs",
+    "rust/crates/api/terminal-controller/src/units/u004b/shells.rs",
+    "rust/crates/boot/app-boot/src/units/u093a/agent_plane_bridge.rs",
+    "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs",
+    "rust/crates/client/ui-settings-models/src/units/u155c/section.rs",
+    "rust/crates/client/ui-sidebar-browser/src/units/u169b/view.rs",
+    "rust/crates/client/ui-sidebar-browser/src/units/u169b/webkit.rs",
+    "rust/crates/client/ui-theme/src/units/u138b/rows.rs",
+    "rust/crates/client/web/src/browser_app.rs",
+    "rust/crates/client/web/src/browser_shell.css",
+    "rust/crates/cordis/src/js_bridge/mod.rs",
+    "rust/crates/cordis/src/js_bridge/node_worker.rs"
+  ]
+}

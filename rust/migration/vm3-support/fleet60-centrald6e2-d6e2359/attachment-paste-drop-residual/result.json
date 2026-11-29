@@ -1,0 +1,10 @@
+{
+  "lane": "attachment-paste-drop-residual",
+  "status": "fail",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/attachment-paste-drop-residual",
+  "central_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "defect_count": 10,
+  "binary_built_at": "2026-11-29T15:20:18.665153+00:00",
+  "runtime": "blocked (serialization lock owned by another lane at every probe; never stolen; no process launched)",
+  "summary": "10 paste/drop/dedup/chip/failure defects remain at exact d6e23593: nine fleet58 findings are unchanged residuals, and AP-6 is a narrowed residual (weak image-object publication plus incomplete root/home durability; generic file object publication is stronger). Exact-source hashes/segments and oracle control flow are conclusive; runtime GUI was lock-blocked."
+}

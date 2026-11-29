@@ -1,0 +1,28 @@
+{
+  "generated_at": "2026-11-29T15:36:31.222912Z",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "checks": {
+    "shells_default_first_insertion_map": true,
+    "attach_finally_broadcasts_release": true,
+    "host_list_insertion_map_values": true,
+    "agent_capacity_single_thread_before_await": true,
+    "watch_finally_removes_listener": true,
+    "client_retries_failed_inventory": true,
+    "client_coalesces_creation_loading": true,
+    "dispose_awaits_detaching": true,
+    "sidebar_new_terminal_replaces_tab": true,
+    "sidebar_missing_terminal_recovery": true,
+    "sidebar_xterm_encodes_input": true,
+    "sidebar_close_handler_chain": true
+  },
+  "sha256": {
+    "packages/api/terminal-controller/src/shells.ts": "f7e6be45e83c1761a4fd97bd6c019955b235bc0eca8c555e644178e57bda288f",
+    "packages/api/terminal-controller/src/terminal.ts": "1faf2ecb36bf151165ceb8aed99fc7feb8f12533baeeb49684969946f3465363",
+    "packages/api/terminal-controller/src/index.ts": "ccffe5f66617e910ac42c41466412e1586ab0688ce8a598386f9b088264239af",
+    "packages/api/terminal-controller/src/client/index.ts": "e5f361aed6809a0feedbc1e07375257e3976b7d520be6b41aab3264d5858505f",
+    "packages/api/terminal-controller/src/client/model.ts": "8852701faa0ab4616a24330b7aedf26af9369c33249b4f705c6a1347b4230f81",
+    "packages/client/ui-sidebar-terminal/src/client/terminal.tsx": "3eb8cae6b8a2eec6b700de111f964395e0a1ec3879cd0ccdd1900c616dd4df15",
+    "packages/client/ui-sidebar-terminal/src/client/index.ts": "0172d00b680623936444e79f21eeffd10b4cbd90993158998b07dbb2fafedea9",
+    "packages/client/ui-sidebar-right/src/client/service.ts": "a064826b3b905f0691e7ebffef6b532a164df759e1b0abb534b614abd5de0537"
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "baseline": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "candidate": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "generated_at": "2026-11-29T15:28:39.752275+00:00",
+  "scan": "added lines only in git diff -U0",
+  "terms": [
+    "session/follow",
+    "buffer_older",
+    "resetGeneration",
+    "resetConnected",
+    "attachWait",
+    "userQuestions/attachWait",
+    "terminal/attach",
+    "terminal/watch",
+    "approval/request",
+    "settings/document-updated",
+    "connection/reset",
+    "remote.mux",
+    "update_since",
+    "TransientTail",
+    "permission-presets",
+    "permissionPresets",
+    "runtime context",
+    "reasoningEffort"
+  ],
+  "hits": []
+}

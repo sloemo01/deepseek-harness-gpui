@@ -1,0 +1,9 @@
+{
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/composer-submit-draft-paste",
+  "binary_built_at": "",
+  "central_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "defect_count": 6,
+  "lane": "composer-submit-draft-paste",
+  "status": "fail",
+  "summary": "FAIL: six residual composer submission/draft/paste defects at exact d6e23593a: in-flight editing/paste is not immutable, ordinary clear depends on exact mutable draft equality, paste keeps reference placeholder codepoints, command drafts clear before outcome and cannot restore failure state, clipboard file/image payloads are dropped, and per-session draft persistence is not integrated. Runtime GUI probing was blocked after two serialized mkdir lock attempts; exact candidate/oracle static evidence is conclusive."
+}

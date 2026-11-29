@@ -1,0 +1,42 @@
+rust/apps/dsh-gpui/src/main.rs:19145-19185 @ d6e23593aa48c69ef4e823a842eaddb61d2ad200
+ 19145	                InputPhase::Plain
+ 19146	            },
+ 19147	            claim: command_claim,
+ 19148	            inert: !session_present,
+ 19149	            blocked: false,
+ 19150	            removed,
+ 19151	            running,
+ 19152	            retryable_failure,
+ 19153	            retry_available: false,
+ 19154	            pending_human_input,
+ 19155	            history_open: open_state == Some(api::OpenState::Open),
+ 19156	            submission_pending: pending_submissions,
+ 19157	            subagent: subagent.is_some(),
+ 19158	            continuable_subagent,
+ 19159	            plan_active,
+ 19160	            has_goal,
+ 19161	            command_menu_open: slash_trigger_open || reference_trigger_open,
+ 19162	            enter_claimed: slash_trigger_open || reference_trigger_open,
+ 19163	            busy_enter: busy_enter_preference(self.setting("ui-conversation", "busyEnter")),
+ 19164	            workspace_trigger_available: true,
+ 19165	            workspace_picker_open: self.workspace_picker_open,
+ 19166	            prompt_denied: false,
+ 19167	            cancel_denied: false,
+ 19168	            upload_denied: !session_present || (subagent.is_some() && !continuable_subagent),
+ 19169	            file_intake_available: session_present && (!subagent.is_some() || continuable_subagent),
+ 19170	            uploads_pending: composer_uploads_pending,
+ 19171	            uploads_held_text: cx.t(ns::CONVERSATION, "file.stillUploading"),
+ 19172	            notice: None,
+ 19173	            toast: None,
+ 19174	            owner_placeholder: Some(cx.t(ns::CONVERSATION, placeholder_key)),
+ 19175	            session_present,
+ 19176	            column_width: column,
+ 19177	            user_width: None,
+ 19178	            activity_expanded: false,
+ 19179	            context_pressure: projections.context_pressure,
+ 19180	            context_breakdown: projections.context_breakdown,
+ 19181	        };
+ 19182	        let permission_current = self.permission_session_current(cx);
+ 19183	        self.project_permission_session_picker(derive_input_bar(&facts).locked, cx);
+ 19184	        self.project_model_picker(derive_input_bar(&facts).locked, cx);
+ 19185	        let permission_seat = self.permission_session_picker.clone();

@@ -1,0 +1,30 @@
+--- native production composition rows mount bash-sandbox then tool-bash lines 356-383 ---
+   356	        approval: bool,
+   357	        sandbox_config: Value,
+   358	        include_jobs: bool,
+   359	    ) -> Booted {
+   360	        let mut rows = vec![
+   361	            json!({"id":"session-projection", "name":"@deepseek-ai/dsh-session-projection"}),
+   362	            json!({"id":"system-prompt", "name":"@deepseek-ai/dsh-system-prompt"}),
+   363	            json!({"id":"tools", "name":"@deepseek-ai/dsh-tools"}),
+   364	            json!({"id":"subprocess", "name":"@deepseek-ai/dsh-subprocess-local"}),
+   365	            json!({"id":"sandbox", "name":"@deepseek-ai/dsh-sandbox-local", "config":sandbox_config}),
+   366	            json!({
+   367	                "id":"sandbox-policy",
+   368	                "name":"@deepseek-ai/dsh-sandbox-policy",
+   369	                "config":{
+   370	                    "mode":mode,
+   371	                    "workspaceRoot":workspace.to_string_lossy(),
+   372	                }
+   373	            }),
+   374	            json!({"id":"shell-env", "name":"@deepseek-ai/dsh-shell-env"}),
+   375	            json!({
+   376	                "id":"bash-sandbox",
+   377	                "name":"@deepseek-ai/dsh-bash-sandbox",
+   378	                "config":{"timeoutMs":10000}
+   379	            }),
+   380	        ];
+   381	        if include_jobs {
+   382	            rows.push(json!({"id":"jobs", "name":"@deepseek-ai/dsh-jobs-local"}));
+   383	        }
+

@@ -1,0 +1,206 @@
+rust/crates/boot/plugin-manager/src/units/u094c/operations.rs:717-785,927-1034,1075-1100
+717: async fn reconcile_activation(
+718:     before: &ProfileManifest,
+719:     dir: &Path,
+720:     anchor: &Path,
+721:     options: &PackageOperationOptions,
+722: ) -> Result<Vec<String>, String> {
+723:     let mut after = read_profile_manifest("dsh", dir)?;
+724:     let dependencies: Vec<String> = after
+725:         .dependencies
+726:         .as_ref()
+727:         .map(|d| d.keys().cloned().collect())
+728:         .unwrap_or_default();
+729:     let before_deps: BTreeSet<String> = before
+730:         .dependencies
+731:         .as_ref()
+732:         .map(|d| d.keys().cloned().collect())
+733:         .unwrap_or_default();
+734:     let previous = after.bundles();
+735:     let mut unsupported = Vec::new();
+736:     let mut bundles: Vec<String> = previous
+737:         .iter()
+738:         .filter(|name| {
+739:             if !before_deps.contains(*name) && !dependencies.contains(*name) {
+740:                 return true;
+741:             }
+742:             dependencies.contains(*name)
+743:                 && matches!(bundle_manifest(name, dir, anchor), Ok(Some(_)))
+744:         })
+745:         .cloned()
+746:         .collect();
+747:     for name in dependencies {
+748:         if before_deps.contains(&name) {
+749:             continue;
+750:         }
+751:         let metadata = bundle_manifest(&name, dir, anchor)?;
+752:         let Some(metadata) = metadata else {
+753:             if let Some(callback) = &options.on_output {
+754:                 callback(
+755:                     &format!(
+756:                         "dsh: warning: {name} declares no dsh.bundle — installed as a plain dependency, not a profile layer\n"
+757:                     ),
+758:                     InstallLogStream::Stderr,
+759:                 );
+760:             }
+761:             continue;
+762:         };
+763:         let bundle = metadata.bundle().cloned().unwrap_or(Value::Null);
+764:         if let Err(error) = assert_bundle_platform(bundle.get("platforms"), node_platform()) {
+765:             unsupported.push(format!("{name}: {error}"));
+766:             continue;
+767:         }
+768:         let package_dir = resolve_bundle_dir("dsh", &name, anchor, dir)?;
+769:         patch_files_validate(&package_dir, &metadata)?;
+770:         if !bundles.contains(&name) {
+771:             bundles.push(name);
+772:         }
+773:     }
+774:     if !unsupported.is_empty() {
+775:         return Ok(unsupported);
+776:     }
+777:     if previous == bundles {
+778:         return Ok(Vec::new());
+779:     }
+780:     after = after.with_bundles(&bundles);
+781:     save_manifest(dir, &after)
+782:         .await
+783:         .map_err(|e| e.to_string())?;
+784:     Ok(Vec::new())
+785: }
+
+927:     if exit_code == 0 && !stalled {
+928:         let after = read_profile_manifest("dsh", &dir)?;
+929:         let mut seen = false;
+930:         for (name, spec) in direct_dependencies(&after) {
+931:             let package_dir = dir.join("node_modules").join(&name);
+932:             let Ok(Some(installed)) = optional_file(&package_dir.join("package.json")) else {
+933:                 continue;
+934:             };
+935:             let untouched = before_dependencies.get(&name) == Some(&spec)
+936:                 && installed_before
+937:                     .get(&name)
+938:                     .is_some_and(|before| before.as_deref() == Some(installed.as_str()));
+939:             let mut found = Vec::new();
+940:             let mut issues = Vec::new();
+941:             match read_profile_manifest("dsh", &package_dir) {
+942:                 Ok(manifest) => {
+943:                     let installed_as =
+944:                         format!("{}@{}", name, manifest.version.clone().unwrap_or_default());
+945:                     if let Some(expected) = &options.expected {
+946:                         let wanted = format!("{}@{}", expected.name, expected.version);
+947:                         if name == expected.name {
+948:                             seen = true;
+949:                             if installed_as != wanted {
+950:                                 if unmet != Some(PackageUnmet::UnexpectedPackage) {
+951:                                     unmet = Some(PackageUnmet::UnexpectedPackage);
+952:                                 }
+953:                                 found.push(format!(
+954:                                     "{installed_as} is installed where {wanted} was expected"
+955:                                 ));
+956:                             } else if manifest.bundle().is_none() {
+957:                                 if unmet != Some(PackageUnmet::UnexpectedPackage) {
+958:                                     unmet = Some(PackageUnmet::NotBundle);
+959:                                 }
+960:                                 found.push(format!("{installed_as} declares no bundle"));
+961:                             } else if let Err(error) = patch_files_validate(&package_dir, &manifest)
+962:                             {
+963:                                 found.push(error);
+964:                             }
+965:                         } else if !untouched {
+966:                             unmet = Some(PackageUnmet::UnexpectedPackage);
+967:                             found.push(format!(
+968:                                 "{installed_as} is installed where {wanted} was expected"
+969:                             ));
+970:                         }
+971:                     }
+972:                     let mut candidates = vec![manifest_value(&manifest)];
+973:                     candidates.extend(
+974:                         bundle_component_manifests(
+975:                             &manifest,
+976:                             &package_dir,
+977:                             &context.install_anchor,
+978:                         )
+979:                         .iter()
+980:                         .map(manifest_value),
+981:                     );
+982:                     for candidate in candidates {
+983:                         match compatibility_issue(
+984:                             &candidate,
+985:                             &read_profile_version_exemptions(&dir),
+986:                             &options.runtime_version,
+987:                         ) {
+988:                             Ok(Some(issue)) => {
+989:                                 found.push(format!(
+990:                                     "Plugin {}@{} is incompatible with dsh {}: requirements {}",
+991:                                     issue.name,
+992:                                     issue.version,
+993:                                     issue.runtime_version,
+994:                                     serde_json::to_string(&issue.requirements)
+995:                                         .unwrap_or_else(|_| "{}".into())
+996:                                 ));
+997:                                 issues.push(issue);
+998:                             }
+999:                             Ok(None) => {}
+1000:                             Err(error) => found.push(error),
+1001:                         }
+1002:                     }
+1003:                 }
+1004:                 Err(error) => {
+1005:                     found.push(format!("Cannot validate installed package {name}: {error}"))
+1006:                 }
+1007:             }
+1008:             if !found.is_empty() {
+1009:                 if !untouched {
+1010:                     warnings.extend(found);
+1011:                     incompatible.extend(issues);
+1012:                 } else {
+1013:                     let notice = format!(
+1014:                         "\ndsh: warning: {}\ndsh: it stays installed but profile startup denies it until you grant an exemption for those exact versions.\n",
+1015:                         found.join("\n")
+1016:                     );
+1017:                     if let Ok(mut file) = log_file.lock() {
+1018:                         let _ = file.write_all(notice.as_bytes());
+1019:                     }
+1020:                     if let Some(callback) = &options.on_output {
+1021:                         callback(&notice, InstallLogStream::Stderr);
+1022:                     }
+1023:                 }
+1024:             }
+1025:         }
+1026:         if let Some(expected) = &options.expected {
+1027:             if !seen {
+1028:                 unmet = Some(PackageUnmet::UnexpectedPackage);
+1029:                 warnings.push(format!(
+1030:                     "{}@{} is not installed",
+1031:                     expected.name, expected.version
+1032:                 ));
+1033:             }
+1034:         }
+
+1075:             callback(&diagnostic, InstallLogStream::Stderr);
+1076:         }
+1077:         output.push_str(&diagnostic);
+1078:         exit_code = 1;
+1079:     } else if exit_code == 0 && !stalled && options.activate_new_bundles != Some(false) {
+1080:         let unsupported =
+1081:             reconcile_activation(&before, &dir, &context.install_anchor, options).await?;
+1082:         if !unsupported.is_empty() {
+1083:             let diagnostic = format!(
+1084:                 "\ndsh: bundle activation rejected: {}\ndsh: installed dependencies remain; bundle selection is unchanged. Use a supported Host or remove the unwanted dependencies with 'dsh plugin remove <package>'.\n",
+1085:                 unsupported.join("\n")
+1086:             );
+1087:             if let Ok(mut file) = log_file.lock() {
+1088:                 let _ = file.write_all(diagnostic.as_bytes());
+1089:             }
+1090:             if let Some(callback) = &options.on_output {
+1091:                 callback(&diagnostic, InstallLogStream::Stderr);
+1092:             }
+1093:             output.push_str(&diagnostic);
+1094:             exit_code = 1;
+1095:         }
+1096:     }
+1097:     if exit_code != 0 || stalled {
+1098:         // pnpm has exited by now. The caller must never inherit a half-written
+1099:         // dependency manifest or lockfile; downloaded module files may remain.
+1100:         let _ = restore_files(&saved_files);

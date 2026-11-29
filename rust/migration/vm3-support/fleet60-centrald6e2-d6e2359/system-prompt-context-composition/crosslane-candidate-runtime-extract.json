@@ -1,0 +1,47 @@
+{
+  "source_lane": "file-rwe-tools-residual",
+  "source_note": "exact candidate d6e23593 runtime evidence extracted for corroboration; primary paired capture remains validator output when available",
+  "system_messages": [
+    {
+      "seq": 7,
+      "chars": 0,
+      "content_count": 0,
+      "sections": [],
+      "prefix": ""
+    }
+  ],
+  "user_rows": [
+    {
+      "seq": 8,
+      "kind": "user",
+      "chars": 1093,
+      "prefix": "Use the file tools, not bash, in this exact order. 1) call write for invalid-write.tmp with content \"invalid\n\" and justification \"Testing validation error repre"
+    },
+    {
+      "seq": 21,
+      "kind": "user",
+      "chars": 486,
+      "prefix": "Use the write tool exactly once, not bash. Write the absolute path /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/fi"
+    }
+  ],
+  "request_header": {
+    "seq": 10,
+    "tool_count": 41,
+    "config": {
+      "provider": "deepseek-official",
+      "model": "deepseek-flash",
+      "reasoningEffort": "high",
+      "maxTokens": 256000
+    },
+    "tools_json_chars": 37254,
+    "estimated_tools_tokens": 9318
+  },
+  "non_user_context_rows": [],
+  "missing_rows": [
+    "runtime-context",
+    "skill-catalog",
+    "time-context"
+  ],
+  "estimated_system_tokens": 0,
+  "observed_model_visible_context_tokens_excluding_tools": 412
+}

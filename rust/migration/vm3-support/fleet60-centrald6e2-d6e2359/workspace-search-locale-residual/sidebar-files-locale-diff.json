@@ -1,0 +1,33 @@
+{
+  "oraclePath": "/Users/devin/repos/deepseek-harness/packages/client/ui-sidebar-files/src/client/locales.ts",
+  "rustPath": "/tmp/dsh60-wsl-src/candidate/rust/crates/client/ui-sidebar-files/src/units/u162a/locales.rs",
+  "oracleKeysPerLocale": {
+    "zh": 53,
+    "en": 53,
+    "ja": 53,
+    "es": 53,
+    "fr": 53,
+    "de": 53,
+    "ru": 53,
+    "pt": 53
+  },
+  "rustKeysPerLocale": {
+    "zh": 53,
+    "en": 53,
+    "ja": 53,
+    "es": 53,
+    "fr": 53,
+    "de": 53,
+    "ru": 53,
+    "pt": 53
+  },
+  "differences": {},
+  "totals": {
+    "oracleEntries": 424,
+    "rustEntries": 424,
+    "missing": 0,
+    "extra": 0,
+    "mismatched": 0
+  },
+  "identical": true
+}

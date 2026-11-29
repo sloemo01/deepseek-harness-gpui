@@ -1,0 +1,48 @@
+{
+  "verified_at": "2026-11-29T15:31:34.406990Z",
+  "manifest_path": "/Users/devin/dsh-fleet60-runtime/build-manifest.json",
+  "candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "candidate_matches": true,
+  "built_at": "2026-11-29T15:20:18.665153+00:00",
+  "build_exit": 0,
+  "note": "d6e23593a is a docs-only commit after 4a8572812; cargo finished in 2.39s because code artifacts were unchanged from the immediately preceding exact build.",
+  "runtime_file_interpretation": "manifest files object has no paths; fleet runtime copies /Users/devin/dsh-fleet60-runtime/{dsh,dsh-gpui} exactly match manifest sha256/size/mtime and are the only paths this lane would launch",
+  "files": {
+    "dsh": {
+      "path": "/Users/devin/dsh-fleet60-runtime/dsh",
+      "sha256": "39d7ac0d09629d5f2720aa41f64630f1223db53579f93c904d6fe260a940b35a",
+      "manifest_sha256": "39d7ac0d09629d5f2720aa41f64630f1223db53579f93c904d6fe260a940b35a",
+      "sha256_matches": true,
+      "size": 62089168,
+      "manifest_size": 62089168,
+      "size_matches": true,
+      "mtime_epoch": 1795965618.5155318,
+      "mtime_utc": "2026-11-29T15:20:18.515532Z",
+      "manifest_mtime": "2026-11-29T15:20:18.515532+00:00",
+      "mtime_matches_manifest_second": true,
+      "target_dir_crosscheck": {
+        "path": "/tmp/dshcentralrel-target/release/dsh",
+        "sha256_matches": true,
+        "mtime_utc": "2026-11-29T15:09:53.222431Z"
+      }
+    },
+    "dsh-gpui": {
+      "path": "/Users/devin/dsh-fleet60-runtime/dsh-gpui",
+      "sha256": "15935f9946dc94184203e6efcdab01abc7d6260f40663d89277515c441e4f892",
+      "manifest_sha256": "15935f9946dc94184203e6efcdab01abc7d6260f40663d89277515c441e4f892",
+      "sha256_matches": true,
+      "size": 60899936,
+      "manifest_size": 60899936,
+      "size_matches": true,
+      "mtime_epoch": 1795965618.5761342,
+      "mtime_utc": "2026-11-29T15:20:18.576134Z",
+      "manifest_mtime": "2026-11-29T15:20:18.576134+00:00",
+      "mtime_matches_manifest_second": true,
+      "target_dir_crosscheck": {
+        "path": "/tmp/dshcentralrel-target/release/dsh-gpui",
+        "sha256_matches": true,
+        "mtime_utc": "2026-11-29T15:10:09.536865Z"
+      }
+    }
+  }
+}

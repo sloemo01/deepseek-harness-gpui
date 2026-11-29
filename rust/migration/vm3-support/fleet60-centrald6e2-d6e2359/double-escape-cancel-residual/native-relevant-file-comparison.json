@@ -1,0 +1,222 @@
+{
+  "candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "hunk_comparisons": [
+    {
+      "byte_identical_body": true,
+      "candidate": {
+        "end_line": 9633,
+        "found": true,
+        "sha256": "f3dd4b3d718b25b1d285ea51986cfba6d8c42807269d365fee8e82f42bdd168a",
+        "start_line": 9623
+      },
+      "candidate_body": "    fn escape_key_down(\n        &mut self,\n        event: &KeyDownEvent,\n        window: &mut Window,\n        cx: &mut Context<Self>,\n    ) {\n        if gpui_key_identity(&event.keystroke).code == \"Escape\" {\n            self.close_drawer_surface(window, cx);\n            cx.stop_propagation();\n        }\n    }",
+      "fleet58": {
+        "end_line": 9613,
+        "found": true,
+        "sha256": "f3dd4b3d718b25b1d285ea51986cfba6d8c42807269d365fee8e82f42bdd168a",
+        "start_line": 9603
+      },
+      "name": "native Escape key handler exact body",
+      "path": "rust/apps/dsh-gpui/src/main.rs"
+    },
+    {
+      "byte_identical_body": true,
+      "candidate": {
+        "end_line": 10763,
+        "found": true,
+        "sha256": "63ed77baa4b31b40d2f3aacaf6dce87035200f5e582c48547ac79dc046181fdf",
+        "start_line": 10739
+      },
+      "candidate_body": "    fn close_drawer_surface(&mut self, window: &mut Window, cx: &mut Context<Self>) {\n        if self.terminal_shell_menu_open {\n            self.close_terminal_shell_menu();\n            cx.notify();\n            return;\n        }\n        if self.settings_state.open {\n            self.settings_state.close();\n            cx.notify();\n            return;\n        }\n        if self.sidebar_state.more_open {\n            self.sidebar_state.more_open = false;\n            window.focus(&self.sidebar_more_focus.anchor);\n            cx.notify();\n            return;\n        }\n        if SidebarPresentation::for_viewport(f32::from(window.viewport_size().width))\n            == SidebarPresentation::Drawer\n        {\n            self.sidebar_open = false;\n            self.sidebar_state.collapsed = true;\n            cx.notify();\n        }\n    }",
+      "fleet58": {
+        "end_line": 10743,
+        "found": true,
+        "sha256": "63ed77baa4b31b40d2f3aacaf6dce87035200f5e582c48547ac79dc046181fdf",
+        "start_line": 10719
+      },
+      "name": "native close_drawer_surface exact body",
+      "path": "rust/apps/dsh-gpui/src/main.rs"
+    },
+    {
+      "byte_identical_body": true,
+      "candidate": {
+        "end_line": 13618,
+        "found": true,
+        "sha256": "9a7e2d5ff47d9eec6ff43c1e8df969dc04e0ec9e1d7df158cd4befce7a4d6ef2",
+        "start_line": 13604
+      },
+      "candidate_body": "    fn stop_composer(&mut self, cx: &mut Context<Self>) {\n        let Some(session) = self.runtime.read(cx).session.clone() else {\n            return;\n        };\n        let runtime_entity = self.runtime.clone();\n        cx.spawn(async move |_, cx| {\n            if let Err(error) = session.cancel().await {\n                let _ = runtime_entity.update(cx, |runtime, cx| {\n                    runtime.error = Some(error.to_string());\n                    cx.notify();\n                });\n            }\n        })\n        .detach();\n    }",
+      "fleet58": {
+        "end_line": 13598,
+        "found": true,
+        "sha256": "9a7e2d5ff47d9eec6ff43c1e8df969dc04e0ec9e1d7df158cd4befce7a4d6ef2",
+        "start_line": 13584
+      },
+      "name": "native stop_composer exact body",
+      "path": "rust/apps/dsh-gpui/src/main.rs"
+    },
+    {
+      "byte_identical_body": true,
+      "candidate": {
+        "found": true,
+        "line": 20950,
+        "sha256": "2ac6039cb5b2425e9c3f2c0656ea3c279f227606b18f3889ae3723f120135037",
+        "span": [
+          20948,
+          20954
+        ]
+      },
+      "candidate_body": "            }))\n            .capture_key_down(cx.listener(Self::shortcut_key_down))\n            .on_key_down(cx.listener(Self::escape_key_down))\n            .capture_key_up(cx.listener(Self::shortcut_key_up))\n            .capture_any_mouse_down(cx.listener(|_, _, _, cx| {\n                if InputModality::set(cx, InputModality::Pointer) {\n                    cx.notify();",
+      "fleet58": {
+        "found": true,
+        "line": 20901,
+        "sha256": "2ac6039cb5b2425e9c3f2c0656ea3c279f227606b18f3889ae3723f120135037",
+        "span": [
+          20899,
+          20905
+        ]
+      },
+      "name": "native root key registrations context",
+      "path": "rust/apps/dsh-gpui/src/main.rs"
+    },
+    {
+      "byte_identical_body": true,
+      "candidate": {
+        "found": true,
+        "line": 19173,
+        "sha256": "42ce9555ba247be14712d789845b7ac48aae30366073292f8aecec9808eb45e0",
+        "span": [
+          19166,
+          19176
+        ]
+      },
+      "candidate_body": "            prompt_denied: false,\n            cancel_denied: false,\n            upload_denied: !session_present || (subagent.is_some() && !continuable_subagent),\n            file_intake_available: session_present && (!subagent.is_some() || continuable_subagent),\n            uploads_pending: composer_uploads_pending,\n            uploads_held_text: cx.t(ns::CONVERSATION, \"file.stillUploading\"),\n            notice: None,\n            toast: None,\n            owner_placeholder: Some(cx.t(ns::CONVERSATION, placeholder_key)),\n            session_present,\n            column_width: column,",
+      "fleet58": {
+        "found": true,
+        "line": 19124,
+        "sha256": "42ce9555ba247be14712d789845b7ac48aae30366073292f8aecec9808eb45e0",
+        "span": [
+          19117,
+          19127
+        ]
+      },
+      "name": "native InputBarFacts toast none context",
+      "path": "rust/apps/dsh-gpui/src/main.rs"
+    },
+    {
+      "byte_identical_body": true,
+      "candidate": {
+        "found": true,
+        "line": 6362,
+        "sha256": "268128a5246a8dcc44643db2984d1b2e0a340a114292855d03aee132a8579ca1",
+        "span": [
+          6349,
+          6376
+        ]
+      },
+      "candidate_body": "                key_state.active_menu.set(None);\n                key_state.session_menu.set(None);\n                key_state.workspace_menu.set(None);\n                dismiss_rightbar_tab_menu(key_state);\n                key_state.rightbar_file_menu.set(None);\n                let had_settings_modal = !had_menu && key_state.settings_open.get_untracked();\n                if had_settings_modal {\n                    key_state.settings_open.set(false);\n                }\n                let now = web_sys::window()\n                    .and_then(|window| window.performance())\n                    .map(|performance| performance.now())\n                    .unwrap_or_default();\n                let double_press = now - last_escape.get() <= 700.0;\n                last_escape.set(now);\n                let running = key_state\n                    .session_id\n                    .get_untracked()\n                    .and_then(|selected| {\n                        key_state\n                            .sessions\n                            .get_untracked()\n                            .into_iter()\n                            .find(|session| session.id == selected)\n                    })\n                    .is_some_and(|session| session.running);\n                if double_press && !had_menu && !had_settings_modal && running {\n                    wasm_bindgen_futures::spawn_local(cancel_session_prompt(key_state));",
+      "fleet58": {
+        "found": true,
+        "line": 6357,
+        "sha256": "268128a5246a8dcc44643db2984d1b2e0a340a114292855d03aee132a8579ca1",
+        "span": [
+          6344,
+          6371
+        ]
+      },
+      "name": "standalone Web double-Escape branch context",
+      "path": "rust/crates/client/web/src/browser_app.rs"
+    },
+    {
+      "byte_identical_body": true,
+      "candidate": {
+        "found": true,
+        "line": 8972,
+        "sha256": "6ddefa08a09103537118fa3b7febab66c6e9c03ba1e201792aa689f9d73ae99e",
+        "span": [
+          8967,
+          8977
+        ]
+      },
+      "candidate_body": "                    (\"fixed.complementary\", \"conversation\", \"shortcut.complementary\", \"Primary + Enter\"),\n                    (\"fixed.mention\", \"conversation\", \"shortcut.mention\", \"@\"),\n                    (\"fixed.newline\", \"conversation\", \"shortcut.newline\", \"Shift + Enter\"),\n                    (\"fixed.send\", \"conversation\", \"input.send\", \"Enter\"),\n                    (\"fixed.slash\", \"conversation\", \"shortcut.slash\", \"/\"),\n                    (\"response.stop\", \"conversation\", \"input.stop\", \"Esc Esc\"),\n                ][..]),\n                (\"menus\", &[(\"fixed.dismiss\", \"shortcuts\", \"dismiss\", \"Esc\"), (\"fixed.move\", \"shortcuts\", \"move\", \"\u2191 \u2193\"), (\"fixed.select\", \"shortcuts\", \"select\", \"Enter\")]),\n                (\"approval\", &[(\"approval.allow\", \"approval\", \"allow\", \"Enter\"), (\"approval.reject\", \"approval\", \"reject\", \"Esc\")]),\n            ].into_iter().map(|(group, rows)| view! {\n                <section>",
+      "fleet58": {
+        "found": true,
+        "line": 8864,
+        "sha256": "6ddefa08a09103537118fa3b7febab66c6e9c03ba1e201792aa689f9d73ae99e",
+        "span": [
+          8859,
+          8869
+        ]
+      },
+      "name": "standalone Web response.stop catalog row context",
+      "path": "rust/crates/client/web/src/browser_app.rs"
+    }
+  ],
+  "method": "git show exact commits; compare anchored body text bytes and whole-file bytes",
+  "previous_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "relevant_non_main_files": [
+    {
+      "byte_identical": true,
+      "candidate_lines": 5,
+      "candidate_sha256": "4c4626df79ed21ae4b189a7bcf70e8a46d7748550f7f84235c042c8922afdb88",
+      "fleet58_sha256": "4c4626df79ed21ae4b189a7bcf70e8a46d7748550f7f84235c042c8922afdb88",
+      "path": "rust/crates/client/ui-conversation/src/units/u121c/mod.rs"
+    },
+    {
+      "byte_identical": true,
+      "candidate_lines": 202,
+      "candidate_sha256": "2b7e2c0ccb9ca60b603b1cdd9838f4033e5d5becda7e5918b543c2eee6dea931",
+      "fleet58_sha256": "2b7e2c0ccb9ca60b603b1cdd9838f4033e5d5becda7e5918b543c2eee6dea931",
+      "path": "rust/crates/client/ui-conversation/src/units/u121c/stop.rs"
+    },
+    {
+      "byte_identical": true,
+      "candidate_lines": 180,
+      "candidate_sha256": "de95fd3715c64ab1a3589456037cbd31807d39f7a8201db607162b69527a3398",
+      "fleet58_sha256": "de95fd3715c64ab1a3589456037cbd31807d39f7a8201db607162b69527a3398",
+      "path": "rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs"
+    },
+    {
+      "byte_identical": true,
+      "candidate_lines": 726,
+      "candidate_sha256": "8ea15918866e3a60bfab12f9a15daf57c545ba1e861ce72d6af77285c94e2547",
+      "fleet58_sha256": "8ea15918866e3a60bfab12f9a15daf57c545ba1e861ce72d6af77285c94e2547",
+      "path": "rust/crates/client/ui-conversation/src/units/u121a/apply.rs"
+    },
+    {
+      "byte_identical": true,
+      "candidate_lines": 676,
+      "candidate_sha256": "e120d5a8be4d56c6836ac6ea6d9b32d071c35b13fb6fc07ea829d9b29798ec11",
+      "fleet58_sha256": "e120d5a8be4d56c6836ac6ea6d9b32d071c35b13fb6fc07ea829d9b29798ec11",
+      "path": "rust/apps/dsh-gpui/src/shortcuts.rs"
+    },
+    {
+      "byte_identical": true,
+      "candidate_lines": 71,
+      "candidate_sha256": "27024bfe9001acbe16e543274e99f7a111d9b6a7399d3224a2ad343b943fa60e",
+      "fleet58_sha256": "27024bfe9001acbe16e543274e99f7a111d9b6a7399d3224a2ad343b943fa60e",
+      "path": "rust/crates/client/ui-shortcuts/src/units/u142c/fixed.rs"
+    },
+    {
+      "byte_identical": true,
+      "candidate_lines": 782,
+      "candidate_sha256": "2a8a637e5d20a8ff446325e723c001f40207fc286a0310656c05996b8ca46444",
+      "fleet58_sha256": "2a8a637e5d20a8ff446325e723c001f40207fc286a0310656c05996b8ca46444",
+      "path": "rust/crates/client/ui-shortcuts/src/units/u142c/mod.rs"
+    },
+    {
+      "byte_identical": true,
+      "candidate_lines": 36,
+      "candidate_sha256": "3d740da98e7da90f9e70efe18b65a712f6e0f4a620fc7cba6e3059e42f4db0c1",
+      "fleet58_sha256": "3d740da98e7da90f9e70efe18b65a712f6e0f4a620fc7cba6e3059e42f4db0c1",
+      "path": "rust/crates/client/shortcuts/src/units/u144a/mod.rs"
+    },
+    {
+      "byte_identical": true,
+      "candidate_lines": 1998,
+      "candidate_sha256": "1e0c24f9ddd399d04023ae4d6cbde49c03ad85055f4003005142ebc925ad2fe6",
+      "fleet58_sha256": "1e0c24f9ddd399d04023ae4d6cbde49c03ad85055f4003005142ebc925ad2fe6",
+      "path": "rust/crates/api/session-controller/src/units/u003/session.rs"
+    }
+  ]
+}

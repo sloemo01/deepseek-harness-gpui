@@ -1,0 +1,142 @@
+{
+  "candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "candidate_surfaces": {
+    "rust_gpui_u145b_static_unit": {
+      "files": [
+        "rust/crates/client/ui-directory-picker-browse/src/units/u145b/view.rs",
+        "rust/crates/client/ui-directory-picker-browse/src/units/u145b/mod.rs"
+      ],
+      "mechanical_observations": [
+        {
+          "evidence": "SLOW_SCAN_MS=300 and request() arms a timer, matching the oracle timing constant",
+          "fact": "slow scan timing exists",
+          "refs": [
+            "rust/crates/client/ui-directory-picker-browse/src/units/u145b/mod.rs:31",
+            "rust/crates/client/ui-directory-picker-browse/src/units/u145b/view.rs:162-180"
+          ]
+        },
+        {
+          "evidence": "when slow, the indicator is appended as an ordinary flex-column child after columns with only .px(24), font 12, tertiary color; it is not absolutely positioned right 16/bottom 8, has no 2px 8px padding, no layer-2 background, and therefore shifts layout instead of floating over the stale Miller columns",
+          "fact": "loading indicator geometry does not match oracle",
+          "refs": [
+            "rust/crates/client/ui-directory-picker-browse/src/units/u145b/view.rs:709-718",
+            "packages/client/ui-directory-picker-browse/src/client/DirectoryBrowser.module.css:329-344"
+          ]
+        },
+        {
+          "evidence": "truncated and error rows use .px(24) rather than oracle padding 4px plus reserved right padding 120px; they also use tertiary rather than oracle secondary for the truncated status",
+          "fact": "status rows use horizontal-only padding",
+          "refs": [
+            "rust/crates/client/ui-directory-picker-browse/src/units/u145b/view.rs:719-741",
+            "packages/client/ui-directory-picker-browse/src/client/DirectoryBrowser.module.css:310-327"
+          ]
+        }
+      ]
+    },
+    "rust_leptos_webui": {
+      "files": [
+        "rust/crates/client/web/src/browser_app.rs",
+        "rust/crates/client/web/src/browser_shell.css"
+      ],
+      "mechanical_observations": [
+        {
+          "evidence": "open_workspace_picker sets directory_opening=true at browser_app.rs:4551, awaits directoryPicker/list at 4553-4555, and only then assigns directory_browse; DirectoryBrowserDialog markup is conditional on browse.get() at 5446",
+          "fact": "initial directory scan is hidden until completion",
+          "refs": [
+            "rust/crates/client/web/src/browser_app.rs:4546-4569",
+            "rust/crates/client/web/src/browser_app.rs:5445-5453"
+          ]
+        },
+        {
+          "evidence": "inside dp-content only truncated status and error alert are emitted at 5530-5531; grep finds no browser.loading use or loadingFloat/dp-loadingFloat in browser_app.rs/browser_shell.css",
+          "fact": "no loading pill markup",
+          "refs": [
+            "rust/crates/client/web/src/browser_app.rs:5500-5532",
+            "rust/crates/client/web/src/browser_shell.css:6328-6342"
+          ]
+        },
+        {
+          "evidence": ".dp-status,.dp-error uses padding 4px, padding-right 120px, font-size 12px, line-height 18px, matching oracle for non-floating rows",
+          "fact": "normal status/error geometry copied",
+          "refs": [
+            "rust/crates/client/web/src/browser_shell.css:6340-6342",
+            "packages/client/ui-directory-picker-browse/src/client/DirectoryBrowser.module.css:310-327"
+          ]
+        }
+      ]
+    }
+  },
+  "generated_at": "2026-11-29T15:48:59.585585Z",
+  "interpretation": "DirectoryBrowser WebUI slow-scan floating status pill plus bottom status/error rows; not the settings connection indicator.",
+  "oracle": {
+    "bottom_status_rows": {
+      "error_color": "var(--dsw-alias-state-error-primary)",
+      "font_size_px": 12,
+      "line_height_px": 18,
+      "padding": "4px",
+      "padding_right_px": 120,
+      "refs": [
+        "packages/client/ui-directory-picker-browse/src/client/DirectoryBrowser.module.css:310-327",
+        "packages/client/ui-directory-picker-browse/src/client/DirectoryBrowser.tsx:954-962"
+      ],
+      "status_color": "var(--dsw-alias-label-secondary)"
+    },
+    "loading_pill": {
+      "background": "var(--dsw-alias-bg-layer-2)",
+      "bottom_px": 8,
+      "content_anchor": "relative",
+      "font_size_px": 12,
+      "line_height_px": 18,
+      "padding": "2px 8px",
+      "position": "absolute",
+      "refs": [
+        "packages/client/ui-directory-picker-browse/src/client/DirectoryBrowser.tsx:952-953",
+        "packages/client/ui-directory-picker-browse/src/client/DirectoryBrowser.module.css:202-215",
+        "packages/client/ui-directory-picker-browse/src/client/DirectoryBrowser.module.css:329-344"
+      ],
+      "right_px": 16,
+      "role": "status",
+      "text": "Loading\u2026"
+    },
+    "timing": {
+      "refs": [
+        "packages/client/ui-directory-picker-browse/src/client/DirectoryBrowser.tsx:84-91",
+        "packages/client/ui-directory-picker-browse/src/client/DirectoryBrowser.tsx:651-662"
+      ],
+      "slow_scan_delay_ms": 300
+    }
+  },
+  "oracle_checkout": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "pass_fail_matrix": [
+    {
+      "check": "slow scan hidden before 300ms, floating Loading\u2026 pill after 300ms",
+      "evidence": "DOM runtime measurements when available + oracle source refs",
+      "result": "oracle-reference",
+      "surface": "oracle WebUI"
+    },
+    {
+      "check": "loading pill existence and transition",
+      "evidence": "no markup/style/state path; dialog absent until scan completion",
+      "result": "fail-static",
+      "surface": "Rust Leptos WebUI"
+    },
+    {
+      "check": "truncated/error bottom-row text and geometry",
+      "evidence": "dp-status/dp-error copied values; runtime confirmation pending",
+      "result": "pass-static-for-shared-css",
+      "surface": "Rust Leptos WebUI"
+    },
+    {
+      "check": "loading pill placement/geometry",
+      "evidence": "ordinary layout child at x-padding 24, not floating bottom-right",
+      "result": "fail-static",
+      "surface": "Rust GPUI u145b static unit"
+    },
+    {
+      "check": "300ms slow-scan threshold",
+      "evidence": "SLOW_SCAN_MS=300 and per-request timer",
+      "result": "pass-static",
+      "surface": "Rust GPUI u145b static unit"
+    }
+  ]
+}

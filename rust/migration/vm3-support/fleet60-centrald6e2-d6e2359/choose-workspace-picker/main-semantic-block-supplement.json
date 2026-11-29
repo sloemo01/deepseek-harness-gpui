@@ -1,0 +1,64 @@
+{
+  "composer_facts_placeholder_posture": {
+    "bytes_candidate": 3725,
+    "bytes_fleet58": 3725,
+    "candidate_sha256": "891634c727b4b9f3ea36439dd1706a2636e80476eaa926064476e2611d647f2c",
+    "candidate_start_line": 19098,
+    "fleet58_sha256": "891634c727b4b9f3ea36439dd1706a2636e80476eaa926064476e2611d647f2c",
+    "fleet58_start_line": 19049,
+    "identical_text": true
+  },
+  "hero_picker_agent_preset_order": {
+    "bytes_candidate": 400,
+    "bytes_fleet58": 400,
+    "candidate_sha256": "fe7cbf2275bb22e7a0a9786ea4fd731afbe932c1d0e0b26b0dd0a88c80113403",
+    "candidate_start_line": 19972,
+    "fleet58_sha256": "fe7cbf2275bb22e7a0a9786ea4fd731afbe932c1d0e0b26b0dd0a88c80113403",
+    "fleet58_start_line": 19923,
+    "identical_text": true
+  },
+  "hero_workspace_composition": {
+    "bytes_candidate": 580,
+    "bytes_fleet58": 580,
+    "candidate_sha256": "35aa94f3a9cd025a182e82b190966f90b83d40e874d667078479b0d6fae752fe",
+    "candidate_start_line": 19893,
+    "fleet58_sha256": "35aa94f3a9cd025a182e82b190966f90b83d40e874d667078479b0d6fae752fe",
+    "fleet58_start_line": 19844,
+    "identical_text": true
+  },
+  "root_pointer_handler": {
+    "bytes_candidate": 638,
+    "bytes_fleet58": 638,
+    "candidate_sha256": "242711ba0a49a047a801120a3a43a5b8eaa7ef7a2a3e3c0f7eb6c3b4e3d28bb6",
+    "candidate_start_line": 20952,
+    "fleet58_sha256": "242711ba0a49a047a801120a3a43a5b8eaa7ef7a2a3e3c0f7eb6c3b4e3d28bb6",
+    "fleet58_start_line": 20903,
+    "identical_text": true
+  },
+  "start_workspace_session": {
+    "candidate": {
+      "bytes": 1609,
+      "line": 10765,
+      "sha256": "8a83b0df6b58a55060c38990d475d3273e472642c41fe9610b5f0374a3f77bed"
+    },
+    "fleet58": {
+      "bytes": 1609,
+      "line": 10745,
+      "sha256": "8a83b0df6b58a55060c38990d475d3273e472642c41fe9610b5f0374a3f77bed"
+    },
+    "identical_text": true
+  },
+  "workspace_location_for_session": {
+    "candidate": {
+      "bytes": 733,
+      "line": 2371,
+      "sha256": "06e912f7855e15b7a184c7d722012c80983a3e71ffcf31ffc157c2a11855af38"
+    },
+    "fleet58": {
+      "bytes": 733,
+      "line": 2371,
+      "sha256": "06e912f7855e15b7a184c7d722012c80983a3e71ffcf31ffc157c2a11855af38"
+    },
+    "identical_text": true
+  }
+}

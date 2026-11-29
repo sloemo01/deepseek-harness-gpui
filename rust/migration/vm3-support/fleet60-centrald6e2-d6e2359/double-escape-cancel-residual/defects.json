@@ -1,0 +1,86 @@
+{
+  "candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "defects": [
+    {
+      "classification": "residual-critical-regression-still-present-at-fleet60",
+      "id": "D1",
+      "oracle_evidence": [
+        "packages/client/ui-conversation/src/client/apply.ts:286-296",
+        "packages/client/ui-conversation/src/client/stop-shortcut.ts:31-64",
+        "packages/client/ui-conversation/src/client/stop-sequence.ts:38-52"
+      ],
+      "reproduction": "Launch the exact fresh dsh-gpui binary in an isolated home with the artifact-recorded NVIDIA NIM provider/model overlay, submit the long-output ESCAPETEST prompt, wait for turn/start plus step/start plus request/header and visible streaming assistant integers, then press Escape twice within the oracle 500 ms interval. Oracle behavior consumes the first press and cancels on the same-target second press; candidate turn 1 remains without turn/end or interrupted assistant message. A subsequent expiry/rearm triple-press probe also leaves the turn active.",
+      "runtime_evidence": [
+        "runtime-summary.json probe.quick_escape_turn_end_reasons=[] and quick_escape_assistant_interrupted=false",
+        "runtime-summary.json probe.expiry_probe_turn_end_reasons=[] and final_turn_end_reasons=[]",
+        "session-analysis.json/session-events-excerpt.txt: turn/start, step/start, request/header, and user/message with no turn/end",
+        "runtime-actions.jsonl streaming_visibility_probe count transitions 0->1217 dark glyph pixels before Escape"
+      ],
+      "rust_evidence": [
+        "rust/apps/dsh-gpui/src/main.rs:9623-9633 handles Escape only by calling close_drawer_surface and stopping propagation",
+        "rust/apps/dsh-gpui/src/main.rs:10739-10763 closes terminal menu/settings/more/drawer surfaces only; it never resolves a session/turn or calls cancellation",
+        "rust/apps/dsh-gpui/src/main.rs:20948-20954 registers configurable shortcut capture, this Escape handler, and pointer modality capture, with no fixed stop input or reset wiring",
+        "static-checks.json: main StopSequence/EscapeShortcut/cancel_active_session/stop_sequence_ms/observe_fixed_input refs are all empty",
+        "binary-string-checks.json: contains_response_stop=false, contains_dsh_gpui_stop_trace=false, contains_double_escape_doc=false"
+      ],
+      "severity": "critical",
+      "title": "Production native GPUI double-Escape cancellation is entirely absent/unwired"
+    },
+    {
+      "classification": "residual-incomplete-dead-implementation-still-present-at-fleet60",
+      "id": "D2",
+      "oracle_evidence": [
+        "packages/client/ui-conversation/src/client/stop-sequence.ts:20-23,38-52",
+        "packages/client/ui-conversation/src/client/stop-shortcut.ts:25-30,56-62",
+        "packages/client/shortcuts/src/client/dom.ts:37-40,90-101",
+        "packages/client/shortcuts/src/index.ts:9-12",
+        "packages/client/shortcuts/src/client/index.ts:46-60,76-86"
+      ],
+      "positive_dead_code_parity": "rust/crates/client/ui-conversation/src/units/u121c/stop.rs:83-127 uses an inclusive deadline, clears prior state before cancel/rearm, rereads its interval callback per press, and uses interval+1 expiry; this is dead code and does not cure the outer shortcut mismatches.",
+      "reproduction": "Exact-source inspection. u121c stop.rs and shortcut.rs are not exported or wired. If wired as written, volatile Host stopSequenceMs changes would not be reread because EscapeShortcut freezes the constructor Duration; watcher release is a no-op; generation identity never changes because it is always zero; no production adapter invalidates on non-Escape input/pointer/focus/modal/lifecycle changes.",
+      "rust_evidence": [
+        "rust/crates/client/ui-conversation/src/units/u121c/mod.rs:1-5 exports only contracts; stop.rs and shortcut.rs are not compiled",
+        "rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:81-85 captures interval.as_millis() once and passes Arc::new(|| {}) as release",
+        "rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:116-121 hardcodes StopTarget generation to 0 instead of the live binding identity",
+        "no production adapter establishes/releases the oracle turn/session/pending-interaction watchers or invalidates on non-Escape input/pointer/focus/lifecycle changes"
+      ],
+      "severity": "high",
+      "title": "The orphan Rust stop sequence remains uncompiled and its outer timing/reset/generation semantics do not match the oracle"
+    },
+    {
+      "classification": "residual-fleet45-R4-native-GPUI; standalone-web-catalog-partially-changed",
+      "id": "D3",
+      "oracle_evidence": [
+        "packages/client/ui-conversation/src/client/apply.ts:289-296"
+      ],
+      "reproduction": "Open the native shortcut reference or inspect the production native registry metadata: there is no registered response.stop fixed row with keys Esc Esc. Exact source and fresh native-binary string evidence agree.",
+      "rust_evidence": [
+        "rust/crates/client/ui-conversation/src/units/u121a/apply.rs:395-406 defines fixed_stop_shortcut but exact git grep finds no production caller",
+        "rust/apps/dsh-gpui/src/shortcuts.rs:249-267 registers only ui::fixed_commands(locale)",
+        "rust/crates/client/ui-shortcuts/src/units/u142c/fixed.rs:28-52 contains only fixed.move/fixed.select/fixed.dismiss",
+        "rust/crates/client/ui-shortcuts/src/units/u142c/mod.rs:59-62 has a sort-only response.stop mention, not native registration metadata",
+        "binary-string-checks.json contains_response_stop=false for the native dsh-gpui binary",
+        "changed adjacent evidence: rust/crates/client/web/src/browser_app.rs:8967-8977 has a standalone-Web display row for response.stop/Esc Esc, but that row is not the native GPUI registry and does not install native cancellation behavior"
+      ],
+      "severity": "medium",
+      "title": "Native GPUI fixed response.stop registration and Esc Esc shortcut reference remain absent"
+    },
+    {
+      "classification": "residual-fleet45-R5",
+      "id": "D4",
+      "oracle_evidence": [
+        "packages/api/session-controller/src/client/sessions/session.ts:371-388",
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:123-141"
+      ],
+      "reproduction": "Force or simulate a cancellation failure in the native composer. The lower Session records prompt_error, but the GPUI shell cannot project it into the composer toast because InputBarFacts.toast is hardcoded to None and stop_composer diverts the error to runtime.error.",
+      "rust_evidence": [
+        "rust/crates/api/session-controller/src/units/u003/session.rs:609-633 records prompt_error for cancel failure in the lower Session layer",
+        "rust/apps/dsh-gpui/src/main.rs has no prompt_error projection/reference",
+        "rust/apps/dsh-gpui/src/main.rs:13604-13618 writes cancellation failure text only to runtime.error",
+        "rust/apps/dsh-gpui/src/main.rs:19166-19176 constructs InputBarFacts with toast: None"
+      ],
+      "severity": "medium",
+      "title": "Cancellation failure is not surfaced in the oracle composer promptError toast slot"
+    }
+  ]
+}

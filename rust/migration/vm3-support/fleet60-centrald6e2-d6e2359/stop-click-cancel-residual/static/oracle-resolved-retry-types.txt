@@ -1,0 +1,21 @@
+--- packages/llm/llm/src/retry-policy.ts:78-97 at 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+    78	
+    79	/** Immutable provider policy captured when its adapter route is registered. */
+    80	export type ResolvedRetryPolicy = ResolvedNormalRetryPolicy | ResolvedAlwaysRetryPolicy
+    81	
+    82	// Field bounds live in the schema so settings forms can read them; resolveRetryPolicy
+    83	// additionally enforces the cross-field rules no field bound expresses.
+    84	const backoffSchema: z<BackoffConfig> = z.object({
+    85	  initialDelayMs: z.number().min(Number.MIN_VALUE).max(MAX_TIMER_DELAY_MS).default(DEFAULT_INITIAL_DELAY_MS),
+    86	  maxDelayMs: z.number().min(Number.MIN_VALUE).max(MAX_TIMER_DELAY_MS).default(DEFAULT_MAX_DELAY_MS),
+    87	  jitterRatio: z.number().min(0).max(1).default(DEFAULT_JITTER_RATIO),
+    88	})
+    89	
+    90	const normalPolicySchema: z<NormalRetryPolicyConfig> = z.object({
+    91	  mode: z.const('normal').required(),
+    92	  maxRetries: z.number().step(1).min(0).max(Number.MAX_SAFE_INTEGER).default(DEFAULT_MAX_RETRIES),
+    93	  // The constant branches publish the built-in choices to settings forms; the
+    94	  // string branch admits codes that other providers raise.
+    95	  retryableCodes: z.array(z.union([...RETRY_CODE_CHOICES.map(code => z.const(code)), z.string().min(1)]))
+    96	    .min(1).default([...DEFAULT_RETRYABLE_CODES]),
+    97	  backoff: backoffSchema,

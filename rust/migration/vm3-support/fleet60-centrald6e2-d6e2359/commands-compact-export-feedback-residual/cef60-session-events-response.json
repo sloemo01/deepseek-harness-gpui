@@ -1,0 +1,202 @@
+{
+  "endpoint": "session/events",
+  "request_body": {
+    "type": "client-request",
+    "rpcId": "cef60-session-events",
+    "method": "session/events",
+    "payload": {
+      "args": {
+        "request": {
+          "address": {
+            "sessionId": "session-35846fa3-2fec-475e-a6db-197c095abacf"
+          },
+          "maxMessages": 256
+        }
+      }
+    }
+  },
+  "started_at": "2026-11-29T15:29:13.876196Z",
+  "finished_at": "2026-11-29T15:29:13.876674Z",
+  "http_status": 200,
+  "http_reason": "OK",
+  "headers": {
+    "content-type": "application/json",
+    "content-length": "2087",
+    "date": "Sun, 29 Nov 2026 15:29:13 GMT"
+  },
+  "body_text": "{\"type\":\"server-response\",\"rpcId\":\"cef60-session-events\",\"result\":{\"ok\":true,\"value\":{\"records\":[{\"event\":{\"type\":\"permission/preset\",\"seq\":0,\"time\":1795966153863,\"data\":{\"preset\":\"workspace-write\"}}},{\"event\":{\"type\":\"sandbox/mode\",\"seq\":1,\"time\":1795966153863,\"data\":{\"mode\":\"workspace-write\"}}},{\"event\":{\"type\":\"approval/policy\",\"seq\":2,\"time\":1795966153863,\"data\":{\"policy\":\"ask\"}}},{\"event\":{\"type\":\"command/run\",\"seq\":3,\"time\":1795966153868,\"data\":{\"commandId\":\"cmd-f0de49d8-1\",\"name\":\"compact\",\"args\":\"\",\"source\":{\"kind\":\"user\"}}}},{\"event\":{\"type\":\"command/done\",\"seq\":4,\"time\":1795966153870,\"data\":{\"commandId\":\"cmd-f0de49d8-1\",\"kind\":\"error\",\"text\":\"Compaction is unavailable because this process has an active compaction, or the agent is not idle.\"}}},{\"event\":{\"type\":\"command/run\",\"seq\":5,\"time\":1795966153870,\"data\":{\"commandId\":\"cmd-f0de49d8-2\",\"name\":\"export\",\"args\":\"\",\"source\":{\"kind\":\"user\"}}}},{\"event\":{\"type\":\"command/done\",\"seq\":6,\"time\":1795966153871,\"data\":{\"commandId\":\"cmd-f0de49d8-2\",\"kind\":\"success\",\"text\":\"Session log download requested.\"}}},{\"event\":{\"type\":\"command/run\",\"seq\":7,\"time\":1795966153871,\"data\":{\"commandId\":\"cmd-f0de49d8-3\",\"name\":\"export\",\"args\":\" anywhere\",\"source\":{\"kind\":\"user\"}}}},{\"event\":{\"type\":\"command/done\",\"seq\":8,\"time\":1795966153872,\"data\":{\"commandId\":\"cmd-f0de49d8-3\",\"kind\":\"error\",\"text\":\"The Web /export command does not accept a path.\"}}},{\"event\":{\"type\":\"command/run\",\"seq\":9,\"time\":1795966153872,\"data\":{\"commandId\":\"cmd-f0de49d8-4\",\"name\":\"feedback\",\"source\":{\"kind\":\"user\"}}}},{\"event\":{\"type\":\"command/done\",\"seq\":10,\"time\":1795966153873,\"data\":{\"commandId\":\"cmd-f0de49d8-4\",\"kind\":\"error\",\"text\":\"Feedback text is required. Usage: /feedback <text>\"}}},{\"event\":{\"type\":\"command/run\",\"seq\":11,\"time\":1795966153873,\"data\":{\"commandId\":\"cmd-f0de49d8-5\",\"name\":\"feedback\",\"source\":{\"kind\":\"user\"}}}},{\"event\":{\"type\":\"command/done\",\"seq\":12,\"time\":1795966153874,\"data\":{\"commandId\":\"cmd-f0de49d8-5\",\"kind\":\"error\",\"text\":\"JS bridge transport error: command invocation failed: session.append is not a function\"}}}]}}}",
+  "body_json": {
+    "type": "server-response",
+    "rpcId": "cef60-session-events",
+    "result": {
+      "ok": true,
+      "value": {
+        "records": [
+          {
+            "event": {
+              "type": "permission/preset",
+              "seq": 0,
+              "time": 1795966153863,
+              "data": {
+                "preset": "workspace-write"
+              }
+            }
+          },
+          {
+            "event": {
+              "type": "sandbox/mode",
+              "seq": 1,
+              "time": 1795966153863,
+              "data": {
+                "mode": "workspace-write"
+              }
+            }
+          },
+          {
+            "event": {
+              "type": "approval/policy",
+              "seq": 2,
+              "time": 1795966153863,
+              "data": {
+                "policy": "ask"
+              }
+            }
+          },
+          {
+            "event": {
+              "type": "command/run",
+              "seq": 3,
+              "time": 1795966153868,
+              "data": {
+                "commandId": "cmd-f0de49d8-1",
+                "name": "compact",
+                "args": "",
+                "source": {
+                  "kind": "user"
+                }
+              }
+            }
+          },
+          {
+            "event": {
+              "type": "command/done",
+              "seq": 4,
+              "time": 1795966153870,
+              "data": {
+                "commandId": "cmd-f0de49d8-1",
+                "kind": "error",
+                "text": "Compaction is unavailable because this process has an active compaction, or the agent is not idle."
+              }
+            }
+          },
+          {
+            "event": {
+              "type": "command/run",
+              "seq": 5,
+              "time": 1795966153870,
+              "data": {
+                "commandId": "cmd-f0de49d8-2",
+                "name": "export",
+                "args": "",
+                "source": {
+                  "kind": "user"
+                }
+              }
+            }
+          },
+          {
+            "event": {
+              "type": "command/done",
+              "seq": 6,
+              "time": 1795966153871,
+              "data": {
+                "commandId": "cmd-f0de49d8-2",
+                "kind": "success",
+                "text": "Session log download requested."
+              }
+            }
+          },
+          {
+            "event": {
+              "type": "command/run",
+              "seq": 7,
+              "time": 1795966153871,
+              "data": {
+                "commandId": "cmd-f0de49d8-3",
+                "name": "export",
+                "args": " anywhere",
+                "source": {
+                  "kind": "user"
+                }
+              }
+            }
+          },
+          {
+            "event": {
+              "type": "command/done",
+              "seq": 8,
+              "time": 1795966153872,
+              "data": {
+                "commandId": "cmd-f0de49d8-3",
+                "kind": "error",
+                "text": "The Web /export command does not accept a path."
+              }
+            }
+          },
+          {
+            "event": {
+              "type": "command/run",
+              "seq": 9,
+              "time": 1795966153872,
+              "data": {
+                "commandId": "cmd-f0de49d8-4",
+                "name": "feedback",
+                "source": {
+                  "kind": "user"
+                }
+              }
+            }
+          },
+          {
+            "event": {
+              "type": "command/done",
+              "seq": 10,
+              "time": 1795966153873,
+              "data": {
+                "commandId": "cmd-f0de49d8-4",
+                "kind": "error",
+                "text": "Feedback text is required. Usage: /feedback <text>"
+              }
+            }
+          },
+          {
+            "event": {
+              "type": "command/run",
+              "seq": 11,
+              "time": 1795966153873,
+              "data": {
+                "commandId": "cmd-f0de49d8-5",
+                "name": "feedback",
+                "source": {
+                  "kind": "user"
+                }
+              }
+            }
+          },
+          {
+            "event": {
+              "type": "command/done",
+              "seq": 12,
+              "time": 1795966153874,
+              "data": {
+                "commandId": "cmd-f0de49d8-5",
+                "kind": "error",
+                "text": "JS bridge transport error: command invocation failed: session.append is not a function"
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

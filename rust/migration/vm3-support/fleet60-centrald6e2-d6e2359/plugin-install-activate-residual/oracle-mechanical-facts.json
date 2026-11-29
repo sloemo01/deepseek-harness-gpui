@@ -1,0 +1,76 @@
+{
+  "generated_at": "2026-11-29T15:29:01.126544Z",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "path": "packages/boot/plugin-manager/src/index.ts",
+  "line_refs": {
+    "optional_wire_uses_optional_bundles": [
+      529
+    ],
+    "install_log_emit": [
+      1022,
+      1237,
+      1243,
+      1253
+    ],
+    "install_state_emit": [
+      983,
+      1143
+    ],
+    "update_state_emit": [
+      749
+    ],
+    "control_phase_applying": [
+      1104
+    ],
+    "cancel_waits_control_result": [
+      1146
+    ],
+    "exact_dependency_delta": [
+      1082
+    ],
+    "ambiguous_install_check": [
+      1089
+    ],
+    "service_run_pnpm_activate_new_bundles_false": [
+      1234
+    ],
+    "publish_and_reload": [
+      958,
+      1116,
+      1186,
+      1347
+    ],
+    "refresh_plugin_packages": [
+      1330,
+      1348
+    ],
+    "management_required": [
+      488,
+      557,
+      1292
+    ],
+    "assert_bundle_platform": [
+      26,
+      543,
+      585,
+      1285
+    ],
+    "evaluate_plugin_compatibility_enable": [
+      23,
+      577,
+      706,
+      871,
+      1094,
+      1286
+    ]
+  },
+  "counts": {
+    "plugin-manager/install-log": 4,
+    "plugin-manager/install-state": 2,
+    "plugin-manager/update-state": 1,
+    "activateNewBundles: false": 1,
+    "publishAndReload": 4,
+    "refreshPackages": 2,
+    "onOutput": 1
+  }
+}

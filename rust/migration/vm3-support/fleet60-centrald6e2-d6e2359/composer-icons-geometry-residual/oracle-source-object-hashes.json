@@ -1,0 +1,41 @@
+{
+  "objects": {
+    "ConversationContent.tsx": {
+      "path": "packages/client/ui-conversation/src/client/skeleton/ConversationContent.tsx",
+      "sha256": "fb4ea024dddbec7c1f11becddfff70bbbda5f403bbb7270bd9e2f586ae8fb911"
+    },
+    "ConversationRoot.module.css": {
+      "path": "packages/client/ui-conversation/src/client/skeleton/ConversationRoot.module.css",
+      "sha256": "63a89d404927f9fcb3f8126019e4621f47d4e0f517b276ab803f809aeedb7998"
+    },
+    "InputBar.module.css": {
+      "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.module.css",
+      "sha256": "1723c376dbf666295c52ecf144bc2b8abb1642435d60b865b167cf468f7c6eba"
+    },
+    "InputBar.tsx": {
+      "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+      "sha256": "15c941869aa1cf9cf0a98033174514f6de0d05b3c8835c0ad91975e7afd09e4a"
+    },
+    "ModelSelect.module.css": {
+      "path": "packages/client/ui-model-selection/src/client/ModelSelect.module.css",
+      "sha256": "611b816581066beec079535a4d33aa2250d52f09e3644cbd5c1942b813f86493"
+    },
+    "ModelSelect.tsx": {
+      "path": "packages/client/ui-model-selection/src/client/ModelSelect.tsx",
+      "sha256": "49391284e6efe39023438874c17d2a5eaeea65aa5510b4049274939a4201449f"
+    },
+    "PermissionSelect.module.css": {
+      "path": "packages/client/ui-permission-presets/src/client/PermissionSelect.module.css",
+      "sha256": "c67c08346d5ba1589744624d23dbbd2cb455e4c2995048478ce7e27b2f56a7ae"
+    },
+    "artwork.ts": {
+      "path": "packages/client/ui-primitives/src/icons/artwork.ts",
+      "sha256": "b4295b75a2e82f675009decfacb0908cc5eee7718fa036c5b4617f288646f9fc"
+    },
+    "control-row-layout.ts": {
+      "path": "packages/client/ui-conversation/src/client/skeleton/control-row-layout.ts",
+      "sha256": "4d8e50b98ed790259f0c33e44fcc3406676369544a2fe75f1efb44401a4b87ed"
+    }
+  },
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96"
+}

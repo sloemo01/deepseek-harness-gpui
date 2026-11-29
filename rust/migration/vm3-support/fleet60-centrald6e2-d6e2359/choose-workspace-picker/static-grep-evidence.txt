@@ -1,0 +1,189 @@
+## main derive/display helper references
+$ git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'hero_workspace_chip_title|workspace_display_title|derive_workspace_picker' d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- rust/apps/dsh-gpui/src/main.rs
+exit=1
+<no stdout>
+
+## production set_add_busy callers
+$ git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'set_add_busy\s*\(' d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-workspace/src/units/u163a/view.rs rust/crates/client/ui-workspace/src/units/u163a/locales.rs rust/crates/client/ui-core/src/states.rs rust/crates/client/ui-core/src/workspace/text_search.rs rust/crates/ui-prelude/src/composer_view.rs rust/crates/ui-prelude/src/navigation.rs rust/crates/ui-prelude/src/panel.rs rust/crates/client/ui-conversation/src/units/u117c/hero.rs rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs rust/crates/client/ui-conversation/src/units/u117c/session.rs
+exit=0
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-workspace/src/units/u163a/view.rs:607:    pub fn set_add_busy(&mut self, busy: bool, cx: &mut Context<Self>) {
+
+
+## replace_choices references
+$ git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E replace_choices d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- rust
+exit=0
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-workspace/src/units/u163a/view.rs:612:    pub fn replace_choices(&mut self, choices: Vec<WorkspaceChoice>, cx: &mut Context<Self>) {
+
+
+## workspace picker outside close
+$ git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'workspace_picker[^\n]*on_mouse_down_out|on_mouse_down_out[^\n]*workspace_picker' d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-workspace/src/units/u163a/view.rs
+exit=1
+<no stdout>
+
+## all main on_mouse_down_out sites
+$ git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E on_mouse_down_out d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- rust/apps/dsh-gpui/src/main.rs
+exit=0
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/apps/dsh-gpui/src/main.rs:14948:                    .on_mouse_down_out(move |_, window, cx| {
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/apps/dsh-gpui/src/main.rs:15829:                                        .on_mouse_down_out(cx.listener(|this, _, window, cx| {
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/apps/dsh-gpui/src/main.rs:16530:                        .on_mouse_down_out(cx.listener(|this, _, _, cx| {
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/apps/dsh-gpui/src/main.rs:16843:                        .on_mouse_down_out(cx.listener(|this, _, _, cx| {
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/apps/dsh-gpui/src/main.rs:19441:            .on_mouse_down_out(cx.listener(|this, _, _, cx| {
+
+
+## pending workspace id references
+$ git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E pending_workspace_id d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- rust/apps/dsh-gpui/src/main.rs
+exit=0
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/apps/dsh-gpui/src/main.rs:4592:    pending_workspace_id: Option<String>,
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/apps/dsh-gpui/src/main.rs:6227:            pending_workspace_id: None,
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/apps/dsh-gpui/src/main.rs:10994:        let selected = self.pending_workspace_id.clone().or_else(|| {
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/apps/dsh-gpui/src/main.rs:11033:                    this.pending_workspace_id = Some(workspace_id.clone());
+
+
+## placeholder workspace or chip resolver in main
+$ git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'placeholder\.workspace|resolve_workspace_chip_title' d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- rust/apps/dsh-gpui/src/main.rs
+exit=1
+<no stdout>
+
+## blob comparison
+{
+  "rust/apps/dsh-gpui/src/main.rs": {
+    "candidate_blob": "28e4899c3a7a670bc664805cc5ee2156334159bd",
+    "fleet58_blob": "fd8296071068865400081060cf29e35ec0fa032a",
+    "unchanged_since_fleet58": false
+  },
+  "rust/crates/client/ui-conversation/src/units/u117c/hero.rs": {
+    "candidate_blob": "6a17c58f2f0738b3ff8c61d2a3ef3a274d9da2bc",
+    "fleet58_blob": "6a17c58f2f0738b3ff8c61d2a3ef3a274d9da2bc",
+    "unchanged_since_fleet58": true
+  },
+  "rust/crates/client/ui-conversation/src/units/u117c/session.rs": {
+    "candidate_blob": "43b407ee7a66ee8a5ef27914f17a683d08f0eecb",
+    "fleet58_blob": "43b407ee7a66ee8a5ef27914f17a683d08f0eecb",
+    "unchanged_since_fleet58": true
+  },
+  "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs": {
+    "candidate_blob": "d67826f2835d1f931b8c7fb269f8bd44b3f5a34f",
+    "fleet58_blob": "d67826f2835d1f931b8c7fb269f8bd44b3f5a34f",
+    "unchanged_since_fleet58": true
+  },
+  "rust/crates/client/ui-core/src/states.rs": {
+    "candidate_blob": "9138a82dd590dc2c634334ea80e83a341e51c821",
+    "fleet58_blob": "9138a82dd590dc2c634334ea80e83a341e51c821",
+    "unchanged_since_fleet58": true
+  },
+  "rust/crates/client/ui-core/src/workspace/text_search.rs": {
+    "candidate_blob": "b68119dc3fb65566640fd478e5db4dca8271cae1",
+    "fleet58_blob": "b68119dc3fb65566640fd478e5db4dca8271cae1",
+    "unchanged_since_fleet58": true
+  },
+  "rust/crates/client/ui-workspace/src/units/u163a/locales.rs": {
+    "candidate_blob": "3a892bbd4526c3e41197886e93deae707f86836b",
+    "fleet58_blob": "3a892bbd4526c3e41197886e93deae707f86836b",
+    "unchanged_since_fleet58": true
+  },
+  "rust/crates/client/ui-workspace/src/units/u163a/view.rs": {
+    "candidate_blob": "2fc8418d629c5e866d0bcc63c4ebd3d4c1fe992a",
+    "fleet58_blob": "2fc8418d629c5e866d0bcc63c4ebd3d4c1fe992a",
+    "unchanged_since_fleet58": true
+  },
+  "rust/crates/ui-prelude/src/composer_view.rs": {
+    "candidate_blob": "1c8d16c3946a7db9afbdc426e721d3910e07ed6b",
+    "fleet58_blob": "1c8d16c3946a7db9afbdc426e721d3910e07ed6b",
+    "unchanged_since_fleet58": true
+  },
+  "rust/crates/ui-prelude/src/navigation.rs": {
+    "candidate_blob": "74ffeddb8bebb34a75403b87e900a8ca5deb8d1e",
+    "fleet58_blob": "74ffeddb8bebb34a75403b87e900a8ca5deb8d1e",
+    "unchanged_since_fleet58": true
+  },
+  "rust/crates/ui-prelude/src/panel.rs": {
+    "candidate_blob": "8a16a2bda5afa08add0d8384ff4b63e741e58674",
+    "fleet58_blob": "8a16a2bda5afa08add0d8384ff4b63e741e58674",
+    "unchanged_since_fleet58": true
+  }
+}
+## semantic block comparison
+{
+  "add_workspace": {
+    "bytes_candidate": 7438,
+    "bytes_fleet58": 7438,
+    "identical_text": true,
+    "sha256_candidate": "a014207417cf44b113fb27c16adf151277e8c23dbe5897bb11c50bcb0d597b3b",
+    "sha256_fleet58": "a014207417cf44b113fb27c16adf151277e8c23dbe5897bb11c50bcb0d597b3b"
+  },
+  "close_workspace_picker": {
+    "bytes_candidate": 227,
+    "bytes_fleet58": 227,
+    "identical_text": true,
+    "sha256_candidate": "c594b2b16e6e4139ead5caebaa24a391897058390e69a58b30abafbee564457c",
+    "sha256_fleet58": "c594b2b16e6e4139ead5caebaa24a391897058390e69a58b30abafbee564457c"
+  },
+  "show_workspace_message": {
+    "bytes_candidate": 689,
+    "bytes_fleet58": 689,
+    "identical_text": true,
+    "sha256_candidate": "b1a48706f3525e120ca99903fb21200305cde401fee55c32542de491b3a09776",
+    "sha256_fleet58": "b1a48706f3525e120ca99903fb21200305cde401fee55c32542de491b3a09776"
+  },
+  "toggle_workspace_picker": {
+    "bytes_candidate": 1321,
+    "bytes_fleet58": 1321,
+    "identical_text": true,
+    "sha256_candidate": "000d2ecf1f47e21ee4ad630140c5ea7185d19691aaf72cc116c55b44ec849570",
+    "sha256_fleet58": "000d2ecf1f47e21ee4ad630140c5ea7185d19691aaf72cc116c55b44ec849570"
+  },
+  "workspace_choice_projection": {
+    "bytes_candidate": 1416,
+    "bytes_fleet58": 1416,
+    "identical_text": true,
+    "sha256_candidate": "c8ee510d37d45aba5a6c11c60fb138724c6c2ea7b11f0d8fd249a9888874b776",
+    "sha256_fleet58": "c8ee510d37d45aba5a6c11c60fb138724c6c2ea7b11f0d8fd249a9888874b776"
+  }
+}
+## main workspace-region diff overlap
+{
+  "composer_placeholder_inert": {
+    "fleet58_line_range": [
+      19049,
+      19132
+    ],
+    "overlapping_diff_hunks": [],
+    "unchanged_by_diff_hunk_overlap": true
+  },
+  "hero_workspace_composition": {
+    "fleet58_line_range": [
+      19844,
+      19944
+    ],
+    "overlapping_diff_hunks": [],
+    "unchanged_by_diff_hunk_overlap": true
+  },
+  "root_mouse_handlers": {
+    "fleet58_line_range": [
+      20903,
+      20920
+    ],
+    "overlapping_diff_hunks": [],
+    "unchanged_by_diff_hunk_overlap": true
+  },
+  "workspace_notice": {
+    "fleet58_line_range": [
+      11225,
+      11241
+    ],
+    "overlapping_diff_hunks": [],
+    "unchanged_by_diff_hunk_overlap": true
+  },
+  "workspace_picker_close_project_toggle_add": {
+    "fleet58_line_range": [
+      10962,
+      11072
+    ],
+    "overlapping_diff_hunks": [],
+    "unchanged_by_diff_hunk_overlap": true
+  }
+}
+## input_bar diff
+```diff
+
+```

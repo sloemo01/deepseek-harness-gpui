@@ -1,0 +1,23 @@
+   14	/// Keyboard- and pointer-operable row control. Enter and Space activate once;
+   15	/// held key repeats do not, matching the browser button activation shape.
+   16	pub fn action_control(
+   17	    id: impl Into<ElementId>,
+   18	    element: Div,
+   19	    action: RowCallback,
+   20	    cx: &App,
+   21	) -> Stateful<Div> {
+   22	    let click = action.clone();
+   23	    element
+   24	        .id(id)
+   25	        .focusable()
+   26	        .tab_index(0)
+   27	        .focus_ring(cx)
+   28	        .cursor_pointer()
+   29	        .on_click(move |_, window, cx| click(window, cx))
+   30	        .on_key_down(move |event, window, cx| {
+   31	            if !event.is_held && matches!(event.keystroke.key.as_str(), "enter" | "space") {
+   32	                cx.stop_propagation();
+   33	                action(window, cx);
+   34	            }
+   35	        })
+   36	}

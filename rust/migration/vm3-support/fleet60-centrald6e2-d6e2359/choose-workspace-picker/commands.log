@@ -1,0 +1,17 @@
+# exact commands/manual shell operations used for this lane (artifact paths abbreviated as $ART)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/choose-workspace-picker
+cat /Users/devin/dsh-fleet60-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet60-runtime/dsh /Users/devin/dsh-fleet60-runtime/dsh-gpui
+git -C /Users/devin/repos/deepseek-harness-gpui rev-parse --verify d6e23593aa48c69ef4e823a842eaddb61d2ad200^{commit}
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+python3 extract_static.py > extract-static.stdout.log 2>&1
+python3 runtime_validate.py > runtime-driver.stdout.log 2> runtime-driver.stderr.log
+# focused exact-source extraction/comparison used git show d6e23593...:rust/apps/dsh-gpui/src/main.rs and git show 725e33f...:rust/apps/dsh-gpui/src/main.rs without checkout/mutation
+# runtime_validate.py was restarted once before it ever acquired the lock; only its mkdir poll interval changed from 50ms to 5ms. It still uses atomic mkdir and never removes another lane's lock.
+# runtime_validate.py was restarted a second time before lock acquisition; poll interval changed to 0.1ms to match other fleet60 lanes. Atomic mkdir lock ownership rules unchanged.
+python3 compare_visual.py
+python3 finalize_evidence.py > finalize.stdout.log 2> finalize.stderr.log
+python3 -m json.tool result.json >/dev/null
+python3 -m json.tool static-matrix.json >/dev/null
+python3 -m json.tool runtime-results.json >/dev/null
+# extract_static.py was corrected after the first run so its main.rs excerpt ranges and fleet58 diff regions are exact; final extract-static.stdout.log is the corrected rerun.

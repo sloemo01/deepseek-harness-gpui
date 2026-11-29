@@ -1,0 +1,1218 @@
+Exact candidate d6e23593aa48c69ef4e823a842eaddb61d2ad200; extracted with git show at 2026-11-29T15:29:04.501182+00:00
+
+===== rust/crates/client/ui-chat/src/units/u115a/transcript.rs =====
+-- lines 88-112 --
+    88	#[derive(Clone, Debug, PartialEq)]
+    89	pub enum Row {
+    90	    User {
+    91	        seq: u64,
+    92	        text: String,
+    93	        attachments: Vec<String>,
+    94	        actions_visible: bool,
+    95	    },
+    96	    QuestionReply {
+    97	        seq: u64,
+    98	        data: Box<QuestionReplyData>,
+    99	    },
+   100	    Assistant {
+   101	        seq: u64,
+   102	        text: String,
+   103	        streaming: bool,
+   104	    },
+   105	    Reasoning {
+   106	        seq: u64,
+   107	        text: String,
+   108	        language: String,
+   109	        running: bool,
+   110	    },
+   111	    Process {
+   112	        seq: u64,
+-- lines 280-303 --
+   280	fn push_blocks(
+   281	    rows: &mut Vec<Row>,
+   282	    seq: u64,
+   283	    blocks: &[AssistantBlock],
+   284	    streaming: bool,
+   285	    lang: &str,
+   286	) {
+   287	    for (index, b) in blocks.iter().enumerate() {
+   288	        match b {
+   289	            AssistantBlock::Reasoning(r) if !r.trim().is_empty() => rows.push(Row::Reasoning {
+   290	                seq,
+   291	                text: r.clone(),
+   292	                language: lang.to_owned(),
+   293	                running: streaming && index + 1 == blocks.len(),
+   294	            }),
+   295	            AssistantBlock::Text(s) if !s.trim().is_empty() => rows.push(Row::Assistant {
+   296	                seq,
+   297	                text: s.clone(),
+   298	                streaming,
+   299	            }),
+   300	            _ => {}
+   301	        }
+   302	    }
+   303	}
+-- lines 586-608 --
+   586	fn push_browser_row(out: &mut impl FnMut(Row), row: &BrowserTranscriptRow, lang: &str) {
+   587	    match row {
+   588	        BrowserTranscriptRow::Assistant(row) => {
+   589	            for (index, block) in row.blocks.iter().enumerate() {
+   590	                match block {
+   591	                    BrowserAssistantBlock::Text { text } if !text.trim().is_empty() => {
+   592	                        out(Row::Assistant {
+   593	                            seq: browser_seq(row.anchor_seq),
+   594	                            text: text.clone(),
+   595	                            streaming: row.status == "running",
+   596	                        });
+   597	                    }
+   598	                    BrowserAssistantBlock::Reasoning { text } if !text.trim().is_empty() => {
+   599	                        out(Row::Reasoning {
+   600	                            seq: browser_seq(row.anchor_seq),
+   601	                            text: text.clone(),
+   602	                            language: lang.to_owned(),
+   603	                            running: row.status == "running" && index + 1 == row.blocks.len(),
+   604	                        });
+   605	                    }
+   606	                    _ => {}
+   607	                }
+   608	            }
+-- lines 1707-1728 --
+  1707	fn reasoning_row(
+  1708	    seq: u64,
+  1709	    text: &str,
+  1710	    language: &str,
+  1711	    running: bool,
+  1712	    interaction: Option<&ProcessRowInteraction>,
+  1713	    cx: &App,
+  1714	) -> gpui::AnyElement {
+  1715	    let open = interaction.is_some_and(|state| state.open);
+  1716	    let noop: RowCallback = Rc::new(|_, _| {});
+  1717	    let toggle = interaction.map_or(noop.clone(), |state| state.toggle.clone());
+  1718	    let model = reasoning_row_model(text, running, open, true);
+  1719	    let locale = Locale::from_tag(language).unwrap_or_default();
+  1720	    render_reasoning_row(
+  1721	        &format!("flat-{seq}"),
+  1722	        &model,
+  1723	        None,
+  1724	        toggle,
+  1725	        locale,
+  1726	        cx,
+  1727	    )
+  1728	}
+-- lines 2025-2040 --
+  2025	        Row::Assistant { text, .. } => div()
+  2026	            .flex()
+  2027	            .flex_col()
+  2028	            .gap(px(16.0))
+  2029	            .min_w_0()
+  2030	            .text_color(c.alias_label_primary)
+  2031	            .text_size(px(14.0))
+  2032	            .line_height(px(24.0))
+  2033	            .child(markdown_document(text, None, cx))
+  2034	            .into_any_element(),
+  2035	        Row::Reasoning {
+  2036	            seq,
+  2037	            text,
+  2038	            language,
+  2039	            running,
+  2040	        } => reasoning_row(*seq, text, language, *running, process, cx),
+-- lines 2279-2303 --
+  2279	    #[test]
+  2280	    fn only_the_trailing_reasoning_block_shimmers_while_streaming() {
+  2281	        let mut rows = Vec::new();
+  2282	        let blocks = [
+  2283	            AssistantBlock::Reasoning("first".into()),
+  2284	            AssistantBlock::Reasoning("second".into()),
+  2285	        ];
+  2286	        push_blocks(&mut rows, 1, &blocks, true, "en");
+  2287	        assert!(matches!(
+  2288	            rows.as_slice(),
+  2289	            [
+  2290	                Row::Reasoning { running: false, .. },
+  2291	                Row::Reasoning { running: true, .. }
+  2292	            ]
+  2293	        ));
+  2294	        rows.clear();
+  2295	        push_blocks(&mut rows, 1, &blocks, false, "en");
+  2296	        assert!(matches!(
+  2297	            rows.as_slice(),
+  2298	            [
+  2299	                Row::Reasoning { running: false, .. },
+  2300	                Row::Reasoning { running: false, .. }
+  2301	            ]
+  2302	        ));
+  2303	    }
+
+===== rust/crates/client/ui-chat/src/units/u115a/assistant.rs =====
+-- lines 158-249 --
+   158	/// Visible rows in AssistantMarkdown after group-part filtering, empty
+   159	/// reasoning omission, Tool-head grouping, and consecutive-image coalescing.
+   160	#[derive(Clone, Debug, PartialEq)]
+   161	pub enum AssistantMarkdownItem {
+   162	    Text {
+   163	        index: usize,
+   164	        text: String,
+   165	    },
+   166	    Reasoning {
+   167	        index: usize,
+   168	        text: String,
+   169	        running: bool,
+   170	    },
+   171	    ImageGroup {
+   172	        first_index: usize,
+   173	        attachments: Vec<Value>,
+   174	    },
+   175	    Unknown {
+   176	        index: usize,
+   177	        block: Value,
+   178	    },
+   179	}
+   180	
+   181	/// Build the exact item sequence; Tool-call heads are grouped elsewhere and a
+   182	/// shell containing only them is not rendered at all.
+   183	pub fn assistant_markdown_items(
+   184	    blocks: &[AssistantBlock],
+   185	    streaming: bool,
+   186	    interrupted: bool,
+   187	    group_part: Option<&str>,
+   188	) -> Option<Vec<AssistantMarkdownItem>> {
+   189	    let has_visible = streaming
+   190	        || interrupted
+   191	        || blocks
+   192	            .iter()
+   193	            .any(|block| !matches!(block, AssistantBlock::ToolCall { .. }));
+   194	    if !has_visible {
+   195	        return None;
+   196	    }
+   197	    let last = blocks.len().saturating_sub(1);
+   198	    let mut items = Vec::new();
+   199	    let mut index = 0usize;
+   200	    while index < blocks.len() {
+   201	        let block = &blocks[index];
+   202	        let reasoning = matches!(block, AssistantBlock::Reasoning { .. });
+   203	        if group_part == Some("reasoning") && !reasoning {
+   204	            index += 1;
+   205	            continue;
+   206	        }
+   207	        if group_part == Some("response") && reasoning {
+   208	            index += 1;
+   209	            continue;
+   210	        }
+   211	        match block {
+   212	            AssistantBlock::Text { text } => items.push(AssistantMarkdownItem::Text {
+   213	                index,
+   214	                text: text.clone(),
+   215	            }),
+   216	            AssistantBlock::Reasoning { text } => {
+   217	                if !text.trim().is_empty() {
+   218	                    items.push(AssistantMarkdownItem::Reasoning {
+   219	                        index,
+   220	                        text: text.clone(),
+   221	                        running: streaming && index == last,
+   222	                    });
+   223	                }
+   224	            }
+   225	            AssistantBlock::Image { attachment } => {
+   226	                let first_index = index;
+   227	                let mut attachments = vec![attachment.clone()];
+   228	                while index + 1 < blocks.len() {
+   229	                    let AssistantBlock::Image { attachment: next } = &blocks[index + 1] else {
+   230	                        break;
+   231	                    };
+   232	                    attachments.push(next.clone());
+   233	                    index += 1;
+   234	                }
+   235	                items.push(AssistantMarkdownItem::ImageGroup {
+   236	                    first_index,
+   237	                    attachments,
+   238	                });
+   239	            }
+   240	            AssistantBlock::ToolCall { .. } => {}
+   241	            AssistantBlock::Other { block } => items.push(AssistantMarkdownItem::Unknown {
+   242	                index,
+   243	                block: block.clone(),
+   244	            }),
+   245	        }
+   246	        index += 1;
+   247	    }
+   248	    Some(items)
+   249	}
+-- lines 268-325 --
+   268	/// Render the assistant body using the migration crate's native Markdown and
+   269	/// the exact reasoning row from this unit. `render_images` is the integration
+   270	/// binding for `conversation.chat.message.images`; grouping/key identity stays
+   271	/// here even though the gallery component is slot-owned.
+   272	pub fn render_assistant_markdown(
+   273	    key: &str,
+   274	    blocks: &[AssistantBlock],
+   275	    streaming: bool,
+   276	    interrupted: bool,
+   277	    group_part: Option<&str>,
+   278	    reasoning_hidden: bool,
+   279	    settled_reasoning_preview: bool,
+   280	    reasoning_open: impl Fn(usize) -> bool,
+   281	    reasoning_toggle: impl Fn(usize) -> RowCallback,
+   282	    render_images: impl Fn(usize, &[Value]) -> AnyElement,
+   283	    markdown_links: Option<&MarkdownLinkHandler>,
+   284	    content_font_delta: f32,
+   285	    locale: Locale,
+   286	    cx: &App,
+   287	) -> AnyElement {
+   288	    let Some(items) = assistant_markdown_items(blocks, streaming, interrupted, group_part) else {
+   289	        return div().into_any_element();
+   290	    };
+   291	    let palette = cx.theme().palette;
+   292	    let gap = if group_part == Some("reasoning") {
+   293	        4.0
+   294	    } else {
+   295	        16.0
+   296	    };
+   297	    let mut body = div()
+   298	        .flex()
+   299	        .flex_col()
+   300	        .gap(px(gap))
+   301	        .min_w_0()
+   302	        .text_size(px(14.0 + content_font_delta))
+   303	        .line_height(px(24.0 + content_font_delta))
+   304	        .text_color(palette.alias_label_primary);
+   305	    for item in items {
+   306	        match item {
+   307	            AssistantMarkdownItem::Text { text, .. } => {
+   308	                body = body.child(markdown_document(&text, markdown_links, cx));
+   309	            }
+   310	            AssistantMarkdownItem::Reasoning {
+   311	                index,
+   312	                text,
+   313	                running,
+   314	            } => {
+   315	                if !reasoning_hidden {
+   316	                    let open = reasoning_open(index);
+   317	                    let model = reasoning_row_model(text, running, open, settled_reasoning_preview);
+   318	                    body = body.child(render_reasoning_row(
+   319	                        &format!("{key}-{index}"),
+   320	                        &model,
+   321	                        None,
+   322	                        reasoning_toggle(index),
+   323	                        locale,
+   324	                        cx,
+   325	                    ));
+
+===== rust/crates/client/ui-chat/src/units/u115a/markdown_view.rs =====
+-- lines 392-416 --
+   392	/// Render a complete assistant Markdown document in source order.
+   393	pub fn markdown_document(
+   394	    source: &str,
+   395	    handler: Option<&MarkdownLinkHandler>,
+   396	    cx: &App,
+   397	) -> AnyElement {
+   398	    // Oracle block flow: paragraphs, lists, code blocks, and tables carry
+   399	    // 16px vertical margins that collapse to a 16px inter-block gap.
+   400	    div()
+   401	        .flex()
+   402	        .flex_col()
+   403	        .gap(px(16.0))
+   404	        .min_w_0()
+   405	        .children(
+   406	            parse(source)
+   407	                .iter()
+   408	                .map(|node| markdown_block(node, handler, cx)),
+   409	        )
+   410	        .into_any_element()
+   411	}
+   412	
+   413	/// Render without link activation; useful for static previews and tests.
+   414	pub fn static_markdown_document(source: &str, cx: &App) -> AnyElement {
+   415	    markdown_document(source, None, cx)
+   416	}
+
+===== rust/crates/client/ui-chat/src/units/u116b/reasoning.rs =====
+-- lines 202-319 --
+   202	    let mut header = div()
+   203	        .group(group.clone())
+   204	        .flex()
+   205	        .flex_row()
+   206	        .items_center()
+   207	        .min_w_0()
+   208	        .h(px(24.0 + delta))
+   209	        .overflow_hidden()
+   210	        .text_size(px(cx.theme().typography.secondary_size()))
+   211	        .line_height(px(24.0 + delta))
+   212	        .text_color(header_color)
+   213	        .hover(|style| style.text_color(palette.alias_label_secondary))
+   214	        .child(leading)
+   215	        .child(
+   216	            div()
+   217	                .flex_none()
+   218	                .ml(px(6.0))
+   219	                .child(t(locale, "message.think")),
+   220	        );
+   221	    if model.preview {
+   222	        header = header
+   223	            .child(
+   224	                div()
+   225	                    .flex_none()
+   226	                    .size(px(2.0))
+   227	                    .mx(px(8.0))
+   228	                    .rounded(px(1.0))
+   229	                    .bg(palette.alias_label_caption),
+   230	            )
+   231	            .child({
+   232	                let line_height = px(7.0 + cx.theme().typography.secondary_size());
+   233	                let mut summary = div()
+   234	                    .relative()
+   235	                    .flex_1()
+   236	                    .min_w_0()
+   237	                    .h(line_height)
+   238	                    .line_height(line_height)
+   239	                    .overflow_hidden()
+   240	                    .text_color(header_color)
+   241	                    .child(
+   242	                        div()
+   243	                            .absolute()
+   244	                            .inset_0()
+   245	                            .whitespace_nowrap()
+   246	                            .when(!model.running, |line| line.text_ellipsis())
+   247	                            .child(model.summary.clone()),
+   248	                    );
+   249	                if model.running {
+   250	                    let text = model.summary.clone();
+   251	                    summary = summary.child(div().absolute().inset_0().with_animation(
+   252	                        ElementId::Name(format!("{group}-shimmer").into()),
+   253	                        Animation::new(Duration::from_millis(1500)).repeat(),
+   254	                        move |mut overlay, progress| {
+   255	                            if progress < 2.0 / 3.0 {
+   256	                                let sweep = (progress * 48.0).floor() / 32.0 * 1.3 - 0.3;
+   257	                                for (band, opacity) in
+   258	                                    [0.25, 0.55, 1.0, 0.55, 0.25].into_iter().enumerate()
+   259	                                {
+   260	                                    const BAND_WIDTH: f32 = 0.06;
+   261	                                    let left = sweep + band as f32 * BAND_WIDTH;
+   262	                                    overlay = overlay.child(
+   263	                                        div()
+   264	                                            .absolute()
+   265	                                            .top_0()
+   266	                                            .h_full()
+   267	                                            .left(relative(left))
+   268	                                            .w(relative(BAND_WIDTH))
+   269	                                            .overflow_hidden()
+   270	                                            .child(
+   271	                                                div()
+   272	                                                    .absolute()
+   273	                                                    .top_0()
+   274	                                                    .left(relative(-left / BAND_WIDTH))
+   275	                                                    .whitespace_nowrap()
+   276	                                                    .text_color(Rgba {
+   277	                                                        a: palette.alias_label_shimmer.a * opacity,
+   278	                                                        ..palette.alias_label_shimmer
+   279	                                                    })
+   280	                                                    .child(text.clone()),
+   281	                                            ),
+   282	                                    );
+   283	                                }
+   284	                            }
+   285	                            overlay
+   286	                        },
+   287	                    ));
+   288	                    summary = summary.child(
+   289	                        div()
+   290	                            .absolute()
+   291	                            .top_0()
+   292	                            .right_0()
+   293	                            .bottom_0()
+   294	                            .w(px(48.0))
+   295	                            .bg(linear_gradient(
+   296	                                90.0,
+   297	                                linear_color_stop(
+   298	                                    Rgba {
+   299	                                        a: 0.0,
+   300	                                        ..palette.alias_bg_base
+   301	                                    },
+   302	                                    0.0,
+   303	                                ),
+   304	                                linear_color_stop(palette.alias_bg_base, 1.0),
+   305	                            )),
+   306	                    );
+   307	                }
+   308	                summary
+   309	            });
+   310	    }
+   311	    if model.expanded {
+   312	        header = header.bg(palette.alias_bg_base);
+   313	    }
+   314	    let header = action_control(ElementId::Name(group.into()), header, toggle, cx);
+   315	    let header_height = px(24.0 + delta);
+   316	    let root = div().flex().flex_col().min_w_0();
+   317	    if !model.expanded {
+   318	        return root.h(header_height).child(header).into_any_element();
+   319	    }
+-- lines 343-430 --
+   343	    PinnedReasoning {
+   344	        body: root
+   345	            .child(div().flex_none().h(header_height))
+   346	            .child(div().min_w_0().pl(px(22.0 + delta)).child(body))
+   347	            .into_any_element(),
+   348	        header: header.w_full().into_any_element(),
+   349	    }
+   350	    .into_any_element()
+   351	}
+   352	
+   353	struct PinnedReasoning {
+   354	    body: AnyElement,
+   355	    header: AnyElement,
+   356	}
+   357	
+   358	impl IntoElement for PinnedReasoning {
+   359	    type Element = Self;
+   360	
+   361	    fn into_element(self) -> Self {
+   362	        self
+   363	    }
+   364	}
+   365	
+   366	fn pinned_header_top(bounds: Bounds<Pixels>, clip_top: Pixels, height: Pixels) -> Pixels {
+   367	    clip_top.clamp(bounds.top(), (bounds.bottom() - height).max(bounds.top()))
+   368	}
+   369	
+   370	impl Element for PinnedReasoning {
+   371	    type RequestLayoutState = ();
+   372	    type PrepaintState = ();
+   373	
+   374	    fn id(&self) -> Option<ElementId> {
+   375	        None
+   376	    }
+   377	
+   378	    fn source_location(&self) -> Option<&'static std::panic::Location<'static>> {
+   379	        None
+   380	    }
+   381	
+   382	    fn request_layout(
+   383	        &mut self,
+   384	        _: Option<&GlobalElementId>,
+   385	        _: Option<&InspectorElementId>,
+   386	        window: &mut Window,
+   387	        cx: &mut App,
+   388	    ) -> (LayoutId, ()) {
+   389	        (self.body.request_layout(window, cx), ())
+   390	    }
+   391	
+   392	    fn prepaint(
+   393	        &mut self,
+   394	        _: Option<&GlobalElementId>,
+   395	        _: Option<&InspectorElementId>,
+   396	        bounds: Bounds<Pixels>,
+   397	        _: &mut (),
+   398	        window: &mut Window,
+   399	        cx: &mut App,
+   400	    ) {
+   401	        self.body.prepaint(window, cx);
+   402	        let header_size = self.header.layout_as_root(
+   403	            size(
+   404	                AvailableSpace::Definite(bounds.size.width),
+   405	                AvailableSpace::MinContent,
+   406	            ),
+   407	            window,
+   408	            cx,
+   409	        );
+   410	        let top = pinned_header_top(
+   411	            bounds,
+   412	            window.content_mask().bounds.top(),
+   413	            header_size.height,
+   414	        );
+   415	        self.header
+   416	            .prepaint_at(point(bounds.left(), top), window, cx);
+   417	    }
+   418	
+   419	    fn paint(
+   420	        &mut self,
+   421	        _: Option<&GlobalElementId>,
+   422	        _: Option<&InspectorElementId>,
+   423	        _: Bounds<Pixels>,
+   424	        _: &mut (),
+   425	        _: &mut (),
+   426	        window: &mut Window,
+   427	        cx: &mut App,
+   428	    ) {
+   429	        self.body.paint(window, cx);
+   430	        self.header.paint(window, cx);
+
+===== rust/apps/dsh-gpui/src/main.rs =====
+-- lines 469-616 --
+   469	fn trajectory_events_layout(events: &[CentralEvent]) -> TrajectoryLayoutInput {
+   470	    let mut nodes = Vec::new();
+   471	    let mut event_locations = HashMap::new();
+   472	    let mut running_calls = Vec::new();
+   473	    let mut partial: Option<PartialAssistant> = None;
+   474	    let mut partial_blocks: BTreeMap<(u32, u32, usize), TrajectoryAssistantBlock> = BTreeMap::new();
+   475	    let mut partial_key: Option<(u32, u32)> = None;
+   476	    for event in events {
+   477	        let seq = event.seq;
+   478	        let time = event.time as f64;
+   479	        let turn = event
+   480	            .data
+   481	            .get("turn")
+   482	            .and_then(Value::as_u64)
+   483	            .map(|turn| turn as u32);
+   484	        let step = event
+   485	            .data
+   486	            .get("step")
+   487	            .and_then(Value::as_u64)
+   488	            .map(|step| step as u32);
+   489	        if let (Some(turn), step) = (turn, step) {
+   490	            event_locations.insert(seq, TrajectoryConversationLocation { turn, step });
+   491	        }
+   492	        match event.type_name.as_str() {
+   493	            kind if trajectory_input_kind(kind).is_some() => {
+   494	                let content = event
+   495	                    .data
+   496	                    .get("content")
+   497	                    .and_then(Value::as_array)
+   498	                    .cloned()
+   499	                    .unwrap_or_default();
+   500	                if !content.is_empty() {
+   501	                    nodes.push(TrajectoryConversationNode::Input(InputNode {
+   502	                        seq,
+   503	                        time,
+   504	                        kind: trajectory_input_kind(kind).expect("kind checked above"),
+   505	                        content,
+   506	                        source: event.data.get("source").cloned(),
+   507	                    }));
+   508	                }
+   509	            }
+   510	            "assistant/message" if event.is_append_surface() => {
+   511	                let blocks = event
+   512	                    .data
+   513	                    .get("message")
+   514	                    .and_then(|message| message.get("content"))
+   515	                    .and_then(Value::as_array)
+   516	                    .map(|blocks| blocks.iter().map(trajectory_assistant_block).collect())
+   517	                    .unwrap_or_default();
+   518	                if let (Some(turn), Some(step)) = (turn, step) {
+   519	                    nodes.push(TrajectoryConversationNode::Assistant(
+   520	                        AssistantMessageNode {
+   521	                            seq,
+   522	                            time,
+   523	                            turn,
+   524	                            step,
+   525	                            blocks,
+   526	                            usage: event.data.get("usage").cloned(),
+   527	                            timing: Some(AssistantTiming {
+   528	                                step_start_time: None,
+   529	                                first_token_time: event
+   530	                                    .data
+   531	                                    .get("firstTokenTime")
+   532	                                    .and_then(Value::as_f64),
+   533	                            }),
+   534	                            interrupted: event
+   535	                                .data
+   536	                                .get("interrupted")
+   537	                                .and_then(Value::as_bool)
+   538	                                .unwrap_or(false),
+   539	                        },
+   540	                    ));
+   541	                }
+   542	            }
+   543	            "assistant/live-chunk" => {
+   544	                if let (Some(turn), Some(step), Some(chunk)) = (turn, step, event.data.get("chunk"))
+   545	                {
+   546	                    partial_key = Some((turn, step));
+   547	                    let index = chunk
+   548	                        .get("index")
+   549	                        .and_then(Value::as_u64)
+   550	                        .unwrap_or_default() as usize;
+   551	                    let key = (turn, step, index);
+   552	                    match chunk.get("type").and_then(Value::as_str) {
+   553	                        Some("text-delta") => {
+   554	                            let delta = chunk
+   555	                                .get("text")
+   556	                                .and_then(Value::as_str)
+   557	                                .unwrap_or_default();
+   558	                            match partial_blocks.entry(key).or_insert_with(|| {
+   559	                                TrajectoryAssistantBlock::Text {
+   560	                                    text: String::new(),
+   561	                                }
+   562	                            }) {
+   563	                                TrajectoryAssistantBlock::Text { text } => text.push_str(delta),
+   564	                                _ => {}
+   565	                            }
+   566	                        }
+   567	                        Some("reasoning-delta") => {
+   568	                            let delta = chunk
+   569	                                .get("text")
+   570	                                .and_then(Value::as_str)
+   571	                                .unwrap_or_default();
+   572	                            match partial_blocks.entry(key).or_insert_with(|| {
+   573	                                TrajectoryAssistantBlock::Reasoning {
+   574	                                    text: String::new(),
+   575	                                }
+   576	                            }) {
+   577	                                TrajectoryAssistantBlock::Reasoning { text } => {
+   578	                                    text.push_str(delta)
+   579	                                }
+   580	                                _ => {}
+   581	                            }
+   582	                        }
+   583	                        Some("tool-call-delta") => {
+   584	                            let call_id = chunk
+   585	                                .get("id")
+   586	                                .map(|value| match value {
+   587	                                    Value::String(text) => text.clone(),
+   588	                                    other => other.to_string(),
+   589	                                })
+   590	                                .unwrap_or_default();
+   591	                            let name = chunk
+   592	                                .get("name")
+   593	                                .and_then(Value::as_str)
+   594	                                .unwrap_or_default()
+   595	                                .to_owned();
+   596	                            let delta = chunk
+   597	                                .get("argumentsDelta")
+   598	                                .and_then(Value::as_str)
+   599	                                .unwrap_or_default();
+   600	                            match partial_blocks.entry(key).or_insert_with(|| {
+   601	                                TrajectoryAssistantBlock::ToolCall {
+   602	                                    call_id,
+   603	                                    name,
+   604	                                    args_raw: String::new(),
+   605	                                }
+   606	                            }) {
+   607	                                TrajectoryAssistantBlock::ToolCall { args_raw, .. } => {
+   608	                                    args_raw.push_str(delta)
+   609	                                }
+   610	                                _ => {}
+   611	                            }
+   612	                        }
+   613	                        _ => {}
+   614	                    }
+   615	                }
+   616	            }
+-- lines 1642-1682 --
+  1642	    fn replace_window(
+  1643	        &mut self,
+  1644	        entries: Vec<api::SessionEventLikeEntry>,
+  1645	        composer_projections: ComposerProjectionValues,
+  1646	    ) {
+  1647	        self.running_turn_start_ms = running_turn_start_ms(&entries);
+  1648	        self.turn_statuses = completed_turn_evidence(&entries);
+  1649	        self.turn_tail_rows = project_turn_tail_rows(&entries);
+  1650	        let central_events = entries.iter().map(runtime_central_event).collect();
+  1651	        self.assembler.replace(entries.iter().map(runtime_event));
+  1652	        self.pending_central_events = Some(central_events);
+  1653	        self.pending_trajectory_tail = false;
+  1654	        self.composer_projections = composer_projections;
+  1655	        self.revision = self.revision.saturating_add(1);
+  1656	    }
+  1657	
+  1658	    fn take_central_events(&mut self) -> Option<Vec<CentralEvent>> {
+  1659	        self.pending_central_events.take()
+  1660	    }
+  1661	
+  1662	    fn apply_window_update(
+  1663	        &mut self,
+  1664	        update: api::SessionEventWindowUpdate,
+  1665	        projections: ComposerProjectionValues,
+  1666	    ) {
+  1667	        match update {
+  1668	            api::SessionEventWindowUpdate::Snapshot(window) => {
+  1669	                self.replace_window(window.entries, projections);
+  1670	                return;
+  1671	            }
+  1672	            api::SessionEventWindowUpdate::TransientTail { entries, .. } => {
+  1673	                for entry in &entries {
+  1674	                    self.assembler.apply(runtime_event(entry));
+  1675	                }
+  1676	                self.pending_trajectory_tail = true;
+  1677	                self.revision = self.revision.saturating_add(1);
+  1678	            }
+  1679	            api::SessionEventWindowUpdate::Unchanged => {}
+  1680	        }
+  1681	        self.composer_projections = projections;
+  1682	    }
+-- lines 1925-1980 --
+  1925	                let _ = notice_tx.try_send(());
+  1926	                drop(notice_tx);
+  1927	                let mut revision = initial_revision;
+  1928	                let mut last_projections = Some(initial_projections);
+  1929	                loop {
+  1930	                    tokio::select! {
+  1931	                        notice = notice_rx.recv() => {
+  1932	                            if notice.is_none() {
+  1933	                                break;
+  1934	                            }
+  1935	                            gpui::Timer::after(Duration::from_millis(16)).await;
+  1936	                        }
+  1937	                        _ = gpui::Timer::after(std::time::Duration::from_secs(1)) => {}
+  1938	                    }
+  1939	                    while notice_rx.try_recv().is_ok() {}
+  1940	                    let Some(entity) = weak.upgrade() else {
+  1941	                        break;
+  1942	                    };
+  1943	                    let session_still_active = entity
+  1944	                        .update(cx, |runtime, _| runtime.owns_session_generation(generation))
+  1945	                        .unwrap_or(false);
+  1946	                    if !session_still_active {
+  1947	                        break;
+  1948	                    }
+  1949	                    let update = source.update_since(revision);
+  1950	                    let projections = composer_projection_values(&session);
+  1951	                    let projections_changed = last_projections.as_ref() != Some(&projections);
+  1952	                    if matches!(update, api::SessionEventWindowUpdate::Unchanged)
+  1953	                        && !projections_changed
+  1954	                    {
+  1955	                        continue;
+  1956	                    }
+  1957	                    revision = match &update {
+  1958	                        api::SessionEventWindowUpdate::Unchanged => revision,
+  1959	                        api::SessionEventWindowUpdate::TransientTail { revision, .. } => *revision,
+  1960	                        api::SessionEventWindowUpdate::Snapshot(window) => window.revision,
+  1961	                    };
+  1962	                    last_projections = Some(projections.clone());
+  1963	                    let keep_watching = entity
+  1964	                        .update(cx, |runtime, cx| {
+  1965	                            if !runtime.owns_session_generation(generation) {
+  1966	                                return false;
+  1967	                            }
+  1968	                            runtime.apply_window_update(update, projections);
+  1969	                            cx.notify();
+  1970	                            true
+  1971	                        })
+  1972	                        .unwrap_or(false);
+  1973	                    if !keep_watching {
+  1974	                        break;
+  1975	                    }
+  1976	                }
+  1977	                unsubscribe_events();
+  1978	                unsubscribe_projections();
+  1979	            })
+  1980	            .detach();
+-- lines 20196-20236 --
+ 20196	            let chat_row_count = transcript_rows.len();
+ 20197	            let workflow_row_count = workflow_rows.len();
+ 20198	            // The session-level running indicator is already the final
+ 20199	            // transcript row above, so it participates in tail retention and
+ 20200	            // memory budgeting. Do not add a second copy outside that window.
+ 20201	            let row_count = chat_row_count + workflow_row_count;
+ 20202	            if self.transcript_list.item_count() != row_count {
+ 20203	                self.transcript_list.reset(row_count);
+ 20204	            }
+ 20205	            let detailed_usage = self
+ 20206	                .setting("ui-chat", "performanceUsage")
+ 20207	                .and_then(Value::as_str)
+ 20208	                .and_then(PerformanceUsageMode::parse)
+ 20209	                .unwrap_or_default()
+ 20210	                == PerformanceUsageMode::Detailed;
+ 20211	            let usage_open_turns = self.usage_open_turns.clone();
+ 20212	            let copied_turn = self.copied_turn.map(|(turn, _)| turn);
+ 20213	            let shell_entity = cx.entity();
+ 20214	            let transcript_session_key = compaction_session
+ 20215	                .as_ref()
+ 20216	                .map(|session| session.as_str().to_owned())
+ 20217	                .unwrap_or_else(|| "offline".to_owned());
+ 20218	            let now_ms = chrono::Utc::now().timestamp_millis();
+ 20219	            let latest_tail_turn = transcript_rows
+ 20220	                .iter()
+ 20221	                .filter_map(|row| match row {
+ 20222	                    Row::TurnTail { data, .. } => Some(data.turn),
+ 20223	                    _ => None,
+ 20224	                })
+ 20225	                .max();
+ 20226	            let transcript_scroll_entity = cx.entity();
+ 20227	            self.transcript_list
+ 20228	                .set_scroll_handler(move |event, _, cx| {
+ 20229	                    let scrolled_up = event.is_scrolled && event.visible_range.end < event.count;
+ 20230	                    let _ = transcript_scroll_entity.update(cx, |this, cx| {
+ 20231	                        if this.transcript_scrolled_up != scrolled_up {
+ 20232	                            this.transcript_scrolled_up = scrolled_up;
+ 20233	                            cx.notify();
+ 20234	                        }
+ 20235	                    });
+ 20236	                });
+-- lines 20271-20317 --
+ 20271	                    let process_key = match &transcript_rows[index] {
+ 20272	                        Row::Reasoning { seq, .. } => Some(format!("reasoning:{seq}")),
+ 20273	                        Row::Tool { seq, call_id, .. } => Some(format!("tool:{seq}:{call_id}")),
+ 20274	                        Row::Process { seq, .. } => Some(format!("group:{seq}")),
+ 20275	                        Row::TurnStatus { seq, .. } => Some(format!("turn:{seq}")),
+ 20276	                        _ => None,
+ 20277	                    };
+ 20278	                    if let Some(identity) = process_key {
+ 20279	                        let key = format!("{transcript_session_key}:{identity}");
+ 20280	                        let open = shell_entity
+ 20281	                            .read(cx)
+ 20282	                            .process_open_rows
+ 20283	                            .borrow()
+ 20284	                            .contains(&key);
+ 20285	                        let entity = shell_entity.clone();
+ 20286	                        let toggle = Rc::new(move |_: &mut Window, cx: &mut App| {
+ 20287	                            let _ = entity.update(cx, |this, cx| {
+ 20288	                                let mut rows = this.process_open_rows.borrow_mut();
+ 20289	                                if let Some(index) = rows.iter().position(|row| row == &key) {
+ 20290	                                    rows.remove(index);
+ 20291	                                } else {
+ 20292	                                    rows.push_back(key.clone());
+ 20293	                                }
+ 20294	                                while rows.len() > 128 {
+ 20295	                                    rows.pop_front();
+ 20296	                                }
+ 20297	                                drop(rows);
+ 20298	                                cx.notify();
+ 20299	                            });
+ 20300	                        })
+ 20301	                            as dsh_client_ui_chat::units::u116b::controls::RowCallback;
+ 20302	                        let inspect = match &transcript_rows[index] {
+ 20303	                            Row::Tool { call_id, .. } => {
+ 20304	                                let call_id = call_id.clone();
+ 20305	                                let entity = shell_entity.clone();
+ 20306	                                Some(Rc::new(move |_: &mut Window, cx: &mut App| {
+ 20307	                                    let _ = entity.update(cx, |this, cx| {
+ 20308	                                        this.open_trajectory_inspect(call_id.clone(), cx);
+ 20309	                                    });
+ 20310	                                }) as dsh_client_ui_chat::units::u116b::controls::RowCallback)
+ 20311	                            }
+ 20312	                            _ => None,
+ 20313	                        };
+ 20314	                        process_interaction = Some(ProcessRowInteraction { open, toggle, inspect });
+ 20315	                    } else {
+ 20316	                        process_interaction = None;
+ 20317	                    }
+-- lines 20482-20531 --
+ 20482	            div()
+ 20483	                .flex()
+ 20484	                .flex_col()
+ 20485	                .flex_1()
+ 20486	                .min_h_0()
+ 20487	                .child(
+ 20488	                    div()
+ 20489	                        .relative()
+ 20490	                        .flex()
+ 20491	                        .flex_col()
+ 20492	                        .flex_1()
+ 20493	                        .min_h_0()
+ 20494	                        .child(list_scroll_area(
+ 20495	                            &self.transcript_list,
+ 20496	                            Elevation::L1,
+ 20497	                            transcript_list,
+ 20498	                            cx,
+ 20499	                        ))
+ 20500	                        .when(self.transcript_scrolled_up, |container| {
+ 20501	                            container.child(
+ 20502	                                div()
+ 20503	                                    .id("conversation-scroll-to-bottom")
+ 20504	                                    .absolute()
+ 20505	                                    .right(px(24.0))
+ 20506	                                    .bottom(px(16.0))
+ 20507	                                    .flex()
+ 20508	                                    .items_center()
+ 20509	                                    .justify_center()
+ 20510	                                    .size(px(34.0))
+ 20511	                                    .rounded(px(17.0))
+ 20512	                                    .bg(p.alias_button_floating_fill)
+ 20513	                                    .shadow_lg()
+ 20514	                                    .cursor_pointer()
+ 20515	                                    .hover(move |style| style.bg(p.alias_button_floating_hover))
+ 20516	                                    .on_click(cx.listener(move |this, _, _, cx| {
+ 20517	                                        if row_count > 0 {
+ 20518	                                            this.transcript_list
+ 20519	                                                .scroll_to_reveal_item(row_count - 1);
+ 20520	                                        }
+ 20521	                                        this.transcript_scrolled_up = false;
+ 20522	                                        cx.stop_propagation();
+ 20523	                                        cx.notify();
+ 20524	                                    }))
+ 20525	                                    .child(
+ 20526	                                        icon("chevron-down-outline")
+ 20527	                                            .size(16.0)
+ 20528	                                            .color(p.alias_label_primary),
+ 20529	                                    ),
+ 20530	                            )
+ 20531	                        }),
+-- lines 22064-22105 --
+ 22064	    #[test]
+ 22065	    fn streaming_tail_matches_replay_without_republishing_the_central_window() {
+ 22066	        let source = api::MutableSessionEventSource::new();
+ 22067	        let event = |kind: &str, seq, data| {
+ 22068	            api::SessionEventLikeEntry::Event(api::SessionWireEvent {
+ 22069	                event_type: kind.into(),
+ 22070	                seq,
+ 22071	                time: seq,
+ 22072	                data,
+ 22073	                ignorable: None,
+ 22074	                source_event_seqs: None,
+ 22075	                surface_op: None,
+ 22076	            })
+ 22077	        };
+ 22078	        let mut entries = vec![
+ 22079	            event("turn/start", 1, json!({"turn": 1})),
+ 22080	            event("step/start", 2, json!({"turn": 1, "step": 1})),
+ 22081	        ];
+ 22082	        source.replace(entries.clone(), false);
+ 22083	        let mut runtime = ChatRuntime::default();
+ 22084	        runtime.replace_window(entries.clone(), ComposerProjectionValues::default());
+ 22085	        assert!(runtime.take_central_events().is_some());
+ 22086	
+ 22087	        for (seq, text) in [(2.1, "thinking"), (2.2, " through it")] {
+ 22088	            let entry = api::SessionEventLikeEntry::Transient(api::AssistantLiveChunkEvent::new(
+ 22089	                seq,
+ 22090	                3,
+ 22091	                "attempt".into(),
+ 22092	                1,
+ 22093	                1,
+ 22094	                json!({"type": "reasoning-delta", "index": 0, "text": text}),
+ 22095	            ));
+ 22096	            source.append(entry.clone());
+ 22097	            entries.push(entry);
+ 22098	        }
+ 22099	        runtime.apply_window_update(source.update_since(1), ComposerProjectionValues::default());
+ 22100	        assert!(runtime.take_central_events().is_none());
+ 22101	        assert_eq!(
+ 22102	            runtime.snapshot(),
+ 22103	            BrowserTranscriptAssembler::load(entries.iter().map(runtime_event)).snapshot(),
+ 22104	        );
+ 22105	    }
+
+===== rust/crates/ui-prelude/src/components.rs =====
+-- lines 220-260 --
+   220	/// Vertical variable-height virtualized list region with the same themed
+   221	/// overlay thumb as [`scroll_area`]. The [`ListState`] remains view-owned, so
+   222	/// item measurement and logical scroll anchors survive frames.
+   223	pub fn list_scroll_area(
+   224	    state: &ListState,
+   225	    elevation: Elevation,
+   226	    content: impl IntoElement,
+   227	    cx: &App,
+   228	) -> Div {
+   229	    let theme: &Theme = cx.theme();
+   230	    let viewport = state.viewport_bounds().size.height;
+   231	    let max = state.max_offset_for_scrollbar().height;
+   232	    let thumb: Option<AnyElement> = (max > px(0.5) && viewport > px(0.0)).then(|| {
+   233	        let content_height = viewport + max;
+   234	        let ratio = (viewport / content_height).clamp(0.05, 1.0);
+   235	        let progress = (-state.scroll_px_offset_for_scrollbar().y / max).clamp(0.0, 1.0);
+   236	        let thumb_color = theme.scrollbar_thumb(elevation, false);
+   237	        let thumb_hover = theme.scrollbar_thumb(elevation, true);
+   238	        div()
+   239	            .absolute()
+   240	            .top_0()
+   241	            .bottom_0()
+   242	            .right_0()
+   243	            .w(px(scrollbar::WIDTH))
+   244	            .child(
+   245	                div()
+   246	                    .absolute()
+   247	                    .left_0()
+   248	                    .w_full()
+   249	                    .h(relative(ratio))
+   250	                    .top(relative(progress * (1.0 - ratio)))
+   251	                    .rounded(px(scrollbar::WIDTH))
+   252	                    .bg(thumb_color)
+   253	                    .hover(move |s| s.bg(thumb_hover)),
+   254	            )
+   255	            .into_any_element()
+   256	    });
+   257	    div()
+   258	        .relative()
+   259	        .flex()
+   260	        .flex_col()
+
+===== rust/apps/dsh-gpui/src/main.rs ownership construction =====
+-- lines 4650-4656 --
+  4650	    usage_open_turns: BTreeSet<u32>,
+  4651	    copied_turn: Option<(u32, u64)>,
+  4652	    copied_question_replies: HashMap<String, Task<()>>,
+  4653	    backend_revision: u64,
+  4654	    transcript_list: ListState,
+  4655	    transcript_scrolled_up: bool,
+  4656	    transcript_limits: ResidencyLimits,
+-- lines 6288-6291 --
+  6288	            backend_revision: initial_backend_revision,
+  6289	            transcript_list: ListState::new(0, ListAlignment::Bottom, px(600.0)),
+  6290	            transcript_scrolled_up: false,
+  6291	            transcript_limits: ResidencyLimits::default(),
+
+===== rust/crates/client/ui-chat/src/units/u115b/scroll.rs oracle-composition implementation present but not used by HarnessShell =====
+-- lines 19-21 --
+    19	/// Follow tolerance passed by the original hook: source constant 24 plus one.
+    20	pub const SCROLL_FOLLOW_THRESHOLD: f64 = 25.0;
+    21	
+-- lines 59-103 --
+    59	/// Compose the oracle's effect ordering into one deterministic decision.
+    60	pub fn decide_content_scroll(facts: ChatScrollContentFacts) -> ChatScrollDecision {
+    61	    if facts.content_changed {
+    62	        if facts.initial_layout {
+    63	            if facts.initial_waiting {
+    64	                return ChatScrollDecision::WaitForInitialLayout;
+    65	            }
+    66	            if facts.own_input
+    67	                && facts.tip_changed
+    68	                && facts.has_loaded_content
+    69	                && !facts.following_tail
+    70	            {
+    71	                return ChatScrollDecision::OwnInputBottom(FollowBehavior::Instant);
+    72	            }
+    73	            return ChatScrollDecision::FollowTailBottom(if facts.reduced_motion {
+    74	                FollowBehavior::Instant
+    75	            } else {
+    76	                FollowBehavior::Smooth
+    77	            });
+    78	        }
+    79	        if facts.own_input && facts.tip_changed && facts.has_loaded_content {
+    80	            let behavior = if facts.following_tail {
+    81	                FollowBehavior::Instant
+    82	            } else {
+    83	                FollowBehavior::Smooth
+    84	            };
+    85	            return ChatScrollDecision::OwnInputBottom(behavior);
+    86	        }
+    87	        if facts.following_tail {
+    88	            return ChatScrollDecision::FollowTailBottom(FollowBehavior::Instant);
+    89	        }
+    90	        return ChatScrollDecision::RestorePosition;
+    91	    }
+    92	    if facts.initialized && !facts.following_tail {
+    93	        if let Some(turn) = facts.active_turn {
+    94	            if Some(turn) != facts.bottom_turn {
+    95	                return ChatScrollDecision::FollowActiveTurn {
+    96	                    turn,
+    97	                    instant: facts.reduced_motion,
+    98	                };
+    99	            }
+   100	        }
+   101	    }
+   102	    ChatScrollDecision::None
+   103	}
+
+===== rust/crates/client/ui-core/src/scroll/mod.rs oracle-composition implementation present but not used by HarnessShell =====
+-- lines 37-69 --
+    37	/// One scrollport's follow intent; native animation progress does not count as reader movement.
+    38	#[derive(Clone, Debug)]
+    39	pub struct ScrollFollow {
+    40	    following: bool,
+    41	    threshold: f64,
+    42	    target: Option<f64>,
+    43	    sampled_top: Option<f64>,
+    44	}
+    45	
+    46	impl ScrollFollow {
+    47	    pub fn new(following: bool, threshold: f64) -> Self {
+    48	        Self {
+    49	            following,
+    50	            threshold,
+    51	            target: None,
+    52	            sampled_top: None,
+    53	        }
+    54	    }
+    55	
+    56	    /// Expose follow intent independently of the current offset.
+    57	    pub fn active(&self) -> bool {
+    58	        self.following
+    59	    }
+    60	
+    61	    /// Expose outstanding native motion before accepting reader input.
+    62	    pub fn animating(&self) -> bool {
+    63	        self.target.is_some()
+    64	    }
+    65	
+    66	    /// Classify bottom arrivals using this scrollport's own tolerance.
+    67	    pub fn near_bottom(&self, metrics: ViewportMetrics) -> bool {
+    68	        (metrics.floor - metrics.top).abs() <= self.threshold
+    69	    }
+-- lines 85-156 --
+    85	    /// Adopt delivered scrolling while retaining intent during native animation.
+    86	    pub fn sample(&mut self, metrics: ViewportMetrics, moved_by_reader: Option<bool>) -> bool {
+    87	        let moved = moved_by_reader.unwrap_or_else(|| {
+    88	            self.sampled_top
+    89	                .is_none_or(|top| (metrics.top - top).abs() > 0.5)
+    90	        });
+    91	        self.sampled_top = Some(metrics.top);
+    92	        if !self.animating() && moved {
+    93	            self.following = self.near_bottom(metrics);
+    94	        }
+    95	        self.active()
+    96	    }
+    97	
+    98	    /// Settle native scrolling; an off-target stop releases follow intent.
+    99	    pub fn settle(&mut self, metrics: ViewportMetrics) -> bool {
+   100	        let target = self.target.take();
+   101	        self.sample(
+   102	            metrics,
+   103	            target.map(|target| (metrics.top - target.min(metrics.floor)).abs() > self.threshold),
+   104	        )
+   105	    }
+   106	
+   107	    /// Position immediately and adopt the resulting follow intent.
+   108	    pub fn jump(&mut self, metrics: ViewportMetrics, top: f64) -> (ViewportMetrics, ScrollCommand) {
+   109	        let animated = self.animating();
+   110	        self.target = None;
+   111	        let target = top.clamp(0.0, metrics.floor);
+   112	        let command = if animated || target != metrics.top {
+   113	            ScrollCommand::Jump { top: target }
+   114	        } else {
+   115	            ScrollCommand::None
+   116	        };
+   117	        let landed = ViewportMetrics {
+   118	            top: target,
+   119	            ..metrics
+   120	        };
+   121	        self.sampled_top = Some(target);
+   122	        self.following = self.near_bottom(landed);
+   123	        (landed, command)
+   124	    }
+   125	
+   126	    /// Follow the measured floor. Smooth requests preserve an outstanding target;
+   127	    /// immediate growth retargets active motion rather than cutting to the floor.
+   128	    pub fn to_bottom(
+   129	        &mut self,
+   130	        metrics: ViewportMetrics,
+   131	        behavior: FollowBehavior,
+   132	        reduced_motion: bool,
+   133	    ) -> ScrollCommand {
+   134	        self.following = true;
+   135	        if metrics.top == metrics.floor {
+   136	            return self.jump(metrics, metrics.floor).1;
+   137	        }
+   138	        if behavior == FollowBehavior::Instant && self.animating() {
+   139	            if self.target != Some(metrics.floor) {
+   140	                self.target = Some(metrics.floor);
+   141	                return ScrollCommand::RetargetSmooth { top: metrics.floor };
+   142	            }
+   143	            return ScrollCommand::None;
+   144	        }
+   145	        if behavior == FollowBehavior::Instant || (!self.animating() && self.near_bottom(metrics)) {
+   146	            return self.jump(metrics, metrics.floor).1;
+   147	        }
+   148	        if reduced_motion {
+   149	            return self.jump(metrics, metrics.floor).1;
+   150	        }
+   151	        if self.target.is_none() {
+   152	            self.target = Some(metrics.floor);
+   153	            return ScrollCommand::Smooth { top: metrics.floor };
+   154	        }
+   155	        ScrollCommand::None
+   156	    }
+-- lines 208-220 --
+   208	impl ChatReading {
+   209	    pub const FOLLOW_THRESHOLD: f64 = 25.0;
+   210	
+   211	    pub fn new(saved_position: Option<&ChatScrollPosition>, initial_turn: Option<u32>) -> Self {
+   212	        let following_tail = saved_position.is_none();
+   213	        Self {
+   214	            state: ChatReadingState {
+   215	                initialized: false,
+   216	                following_tail,
+   217	                active_turn: initial_turn,
+   218	            },
+   219	            follow: ScrollFollow::new(following_tail, Self::FOLLOW_THRESHOLD),
+   220	            pending: false,
+-- lines 268-280 --
+   268	    /// Reader input marks sampling pending; arrivals within one pixel of the floor
+   269	    /// take bottom ownership immediately, as in the web scroll handler.
+   270	    pub fn on_scroll(&mut self, metrics: ViewportMetrics, moved_by_reader: bool) -> bool {
+   271	        if self.follow.animating() {
+   272	            return false;
+   273	        }
+   274	        if (!moved_by_reader && self.state.following_tail)
+   275	            || (moved_by_reader && (metrics.top - metrics.floor).abs() < 1.0)
+   276	        {
+   277	            self.follow.set_following(true);
+   278	            self.state.following_tail = true;
+   279	            return true;
+   280	        }

@@ -1,0 +1,82 @@
+# Exact validation command record — workspace-ownership-race fleet60
+
+All commands ran as user `devin` on macOS. No product source file was edited; validator/generator scripts were written only inside this artifact directory. Runtime temporary state is confined to `/tmp/dsh60-workspace-ownership-race-runtime` and removed by the harness.
+
+## Artifact setup
+
+```sh
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/workspace-ownership-race
+```
+
+## Exact candidate/oracle identity checks
+
+```sh
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t d6e23593aa48c69ef4e823a842eaddb61d2ad200
+git -C /Users/devin/repos/deepseek-harness-gpui show -s --format='%H%n%ci%n%s' d6e23593aa48c69ef4e823a842eaddb61d2ad200
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+git -C /Users/devin/repos/deepseek-harness status --porcelain
+```
+
+Observed candidate object type `commit`; candidate subject `docs: readme progress — fusion wave-2 (ask-question, permissions, think rows)`; oracle HEAD `4b399c39a6d1479cd84ca591b4d7c88e24d38a96`; oracle status clean.
+
+## Static exact-candidate oracle comparison
+
+```sh
+cd /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/workspace-ownership-race
+python3 static_validate.py > static-validate.stdout.json 2> static-validate.stderr.log
+echo $? > static-validate.exitcode
+python3 supplement_static.py > supplement-static.stdout.json
+```
+
+`static_validate.py` obtains every Rust source fact through `git show d6e23593aa48c69ef4e823a842eaddb61d2ad200:<path>`; it never treats the mutable parent checkout as candidate source. The exact prior complete baseline used for mechanical comparison is fleet58 candidate `725e33f29b3c3e336fa9aade145c7de68d95701b`, not incomplete fleet59.
+
+Additional mechanical commands represented in artifacts:
+
+```sh
+git -C /Users/devin/repos/deepseek-harness-gpui diff --unified=0 \
+  725e33f29b3c3e336fa9aade145c7de68d95701b \
+  d6e23593aa48c69ef4e823a842eaddb61d2ad200 \
+  -- rust/apps/web/src/backend.rs
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat \
+  725e33f29b3c3e336fa9aade145c7de68d95701b \
+  d6e23593aa48c69ef4e823a842eaddb61d2ad200 --
+git -C /Users/devin/repos/deepseek-harness-gpui diff --name-only \
+  725e33f29b3c3e336fa9aade145c7de68d95701b \
+  d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- \
+  rust/crates/api/session-controller rust/crates/session rust/crates/core/agent rust/apps/web/src/backend.rs
+git -C /Users/devin/repos/deepseek-harness-gpui diff --unified=20 \
+  725e33f29b3c3e336fa9aade145c7de68d95701b \
+  d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- \
+  rust/crates/api/session-controller/src/units/u002/composer.rs
+```
+
+## Binary freshness verification before launch
+
+```sh
+cat /Users/devin/dsh-fleet60-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet60-runtime/dsh /Users/devin/dsh-fleet60-runtime/dsh-gpui
+python3 verify_binary.py > verify-binary.stdout.json
+cp /Users/devin/dsh-fleet60-runtime/build-manifest.json build-manifest-copy.json
+```
+
+The corrected byte verifier completed before any product-process launch at the timestamp in `binary-verification.json`. Both binary SHA-256 values, sizes, and fractional mtimes exactly matched the runtime-copy entries in the exact-candidate manifest. Verified runtime-copy mtimes are `2026-11-29T15:20:18.515532Z` (`dsh`) and `2026-11-29T15:20:18.576134Z` (`dsh-gpui`).
+
+## Serialized runtime ownership probe
+
+```sh
+cd /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/workspace-ownership-race
+python3 runtime_validate.py > runtime-validate.stdout.log 2> runtime-validate.stderr.log
+echo $? > runtime-validate.exitcode
+```
+
+The harness polls a free lock at 5ms intervals but never removes or steals another lane's lock. Runtime serialization uses mkdir lock `/tmp/dsh60-runtime-lock`; the harness writes lane/pid acquisition evidence inside, holds it for the entire interaction, kills its process tree, removes `/tmp/dsh60-workspace-ownership-race-runtime`, and releases the lock. It never steals another lane's lock. The launched binary is only `/Users/devin/dsh-fleet60-runtime/dsh` in `desktop-host` mode, using the TypeScript oracle install anchor `/Users/devin/repos/deepseek-harness` plus isolated `DSH_HOME`, work directory, and copied profile. The ownership endpoints under test are native Rust binary paths; the oracle install anchor is the payload-resolution root used by the fleet58-validated harness. An exploratory central-anchor start timed out during legacy payload materialization before any API measurement; its small result/log is preserved as `runtime-attempt-central-anchor-result.json` and was not used as behavior evidence. No GUI surface is driven, so screenshot time is not applicable; launch/ready/API times are recorded in `runtime-result.json`.
+
+
+Harness correction during the successful run: the inherited cache-shadowing loop initially symlinked `.materialize.lock` itself into the isolated home. That harness-created symlink made the product's mkdir materialization lock permanently uncontended-but-unacquirable. Before the first Host became ready and before any session/API measurement, the lane removed only `/tmp/dsh60-workspace-ownership-race-runtime/home/legacy-plugin-payload/.materialize.lock` (approximately 15:46:20Z); startup then completed and the measured interaction began at 15:46:51Z. `runtime_validate.py` was corrected afterward to exclude `.materialize.lock` from cache shadowing. This was isolated harness state, not product source or measured session state.
+
+## Report generation
+
+```sh
+cd /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/workspace-ownership-race
+python3 generate_report.py > generate-report.stdout.json 2> generate-report.stderr.log
+```

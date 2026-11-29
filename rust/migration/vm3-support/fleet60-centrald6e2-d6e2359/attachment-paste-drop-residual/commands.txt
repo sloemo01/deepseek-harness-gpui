@@ -1,0 +1,29 @@
+# exact command/evidence chronology (validation only)
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/attachment-paste-drop-residual
+cat /Users/devin/dsh-fleet60-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet60-runtime/dsh /Users/devin/dsh-fleet60-runtime/dsh-gpui
+stat -f '%N %Sm %z' -t '%Y-%m-%dT%H:%M:%S%z' /Users/devin/dsh-fleet60-runtime/dsh /Users/devin/dsh-fleet60-runtime/dsh-gpui
+
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 725e33f29b3c3e336fa9aade145c7de68d95701b d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- rust/crates/client/ui-attachment rust/crates/client/ui-conversation rust/crates/attachment rust/crates/client/file-upload rust/apps/dsh-gpui/src/main.rs
+git -C /Users/devin/repos/deepseek-harness-gpui diff 725e33f29b3c3e336fa9aade145c7de68d95701b d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- rust/apps/dsh-gpui/src/main.rs
+
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/attachment-paste-drop-residual/collect_static.py
+bash /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/attachment-paste-drop-residual/collect_excerpts.sh
+
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+git -C /Users/devin/repos/deepseek-harness status --short
+git -C /Users/devin/repos/deepseek-harness-gpui rev-parse --verify d6e23593aa48c69ef4e823a842eaddb61d2ad200^{commit}
+
+mkdir /tmp/dsh60-runtime-lock
+# Four atomic probes only; all failed because the directory existed. This lane never acquired the lock,
+# never wrote an owner file, never removed another lane's lock, and never launched dsh/dsh-gpui/app.
+
+# Notes:
+# - collect_static.py internally uses only git show/git diff plus sha256/stat/manifest reads and regenerates
+#   file-hash-comparison.json, main-diff-lane-scan.json, main-function-segment-hashes.json,
+#   binary-verification.json, and build-manifest-copy.json.
+# - collect_excerpts.sh contains the exact git grep/git show/nl/sed commands used to regenerate
+#   candidate-line-scan.txt and every small excerpt under excerpts/.
+# - No cargo build, broad test suite, dependency install, extra worktree, product-source edit, commit, push,
+#   or PR was performed.

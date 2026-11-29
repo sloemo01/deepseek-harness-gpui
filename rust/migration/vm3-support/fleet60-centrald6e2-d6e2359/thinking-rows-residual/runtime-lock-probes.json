@@ -1,0 +1,22 @@
+{
+  "lock": "/tmp/dsh60-runtime-lock",
+  "acquired": false,
+  "probes": [
+    {
+      "at": "2026-11-29T15:22Z",
+      "result": "busy",
+      "owner": "plugin-invoke-registry-residual pid=16875 at=2026-11-29T15:22:11.417677Z"
+    },
+    {
+      "at": "2026-11-29T15:29Z",
+      "result": "busy",
+      "owner": "plugin-install-activate-residual pid=29002 token=1795966109600946000 acquired=2026-11-29T15:28:29.601096Z"
+    },
+    {
+      "at": "2026-11-29T15:29:59Z",
+      "result": "busy",
+      "owner": "file-rwe-tools-residual pid=24098 acquired_at=2026-11-29T15:29:39.440295Z"
+    }
+  ],
+  "note": "Lock was busy at every probe, was never stolen, and no dsh/dsh-gui process was launched. First two probe times are minute-level because they were observed interactively before this JSON was written; owner lines are exact."
+}

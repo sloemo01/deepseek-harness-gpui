@@ -1,0 +1,15 @@
+{
+ "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/tool-rows-residual",
+ "binary_built_at": "2026-11-29T15:20:18.665153+00:00",
+ "candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+ "central_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+ "defect_count": 14,
+ "evidence": "evidence.md",
+ "generated_at": "2026-11-29T15:52:14.220242Z",
+ "lane": "tool-rows-residual",
+ "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+ "pass_fail_matrix": "pass-fail-matrix.json",
+ "runtime_status": "pass1-seed-format-rejected-stringified-tools; pass2-hydrated-interaction-probe-completed; static-verdict-conclusive",
+ "status": "fail",
+ "summary": "Exact central d6e23593 fails tool/activity-row oracle parity: all 14 fleet58 defects remain residual. Only rust/apps/dsh-gpui/src/main.rs changed after fleet58 (browser workspace storage scoping, terminal sync/login-shell ordering, appearance/workspace-review tests) with zero hunks in tool-row mechanics; every tool-row implementation file is byte-identical and every failing exact-source mechanical predicate regenerates at d6e23593: flattened nested rows, discarded nested identity, missing hover chevron/running tool-row shimmer, whole-row error coloring, mutable expansion keys, absent oracle process/activity composition, no inner disclosure reset, explicit-null/nonzero terminal mishandling, missing single-file/Auto Review suppression, input-starved ask rows. Runtime pass 2 on the fresh manifest-verified binary hydrated the seeded oracle present session and visually corroborated the static verdict: flat sibling rows, whole-row-red error rows, flat bash-only Ran-commands group, depth-padded nested child rows with raw JSON summaries \u2014 versus the oracle same-session transcript (snapshots/web/present/ui.expected.md) nesting a mixed-activity group inside the Completed-in turn row with small Failed status segments and semantic titles."
+}

@@ -1,0 +1,49 @@
+   202	/* Miller content: symmetric 16px vertical padding so the divider clears the
+   203	 * header and footer rules evenly; each column scrolls alone (column widths
+   204	 * live at .column). */
+   205	.content {
+   206	  display: flex;
+   207	  flex-direction: column;
+   208	  flex: 1 1 0;
+   209	  min-height: 0;
+   210	  /* Anchors the floating loading pill (.loadingFloat). */
+   211	  position: relative;
+   212	  /* Right inset is slimmer than the left: the trailing column's own 8px
+   213	   * scrollbar clearance makes up the optical difference. */
+   214	  padding: 16px 16px 16px 24px;
+   215	}
+   310	.status,
+   311	.error {
+   312	  padding: 4px;
+   313	  /* The loading pill occupies the opposite corner while a stale status stays
+   314	   * visible. Reserve its widest localized footprint so wrapped text cannot
+   315	   * run underneath it on a narrow card. */
+   316	  padding-right: 120px;
+   317	  font-size: 12px;
+   318	  line-height: 18px;
+   319	}
+   320	
+   321	.status {
+   322	  color: var(--dsw-alias-label-secondary);
+   323	}
+   324	
+   325	.error {
+   326	  color: var(--dsw-alias-state-error-primary);
+   327	}
+   328	
+   329	/* The slow-scan indicator floats over the content's bottom-RIGHT corner on
+   330	 * the card background instead of occupying a row: a scan must never shift
+   331	 * the columns' height, and the stale view keeps rendering beneath it (it
+   332	 * only appears at all once a scan outlives SLOW_SCAN_DELAY_MS). Right,
+   333	 * not left: the truncated/error status rows flow at the bottom LEFT and
+   334	 * stay on screen through a scan, with their reserved right padding keeping
+   335	 * both legible even on a narrow card. After .status in the cascade — the
+   336	 * element carries both classes and this padding must win the
+   337	 * same-specificity race. */
+   338	.loadingFloat {
+   339	  position: absolute;
+   340	  right: 16px;
+   341	  bottom: 8px;
+   342	  padding: 2px 8px;
+   343	  background: var(--dsw-alias-bg-layer-2);
+   344	}

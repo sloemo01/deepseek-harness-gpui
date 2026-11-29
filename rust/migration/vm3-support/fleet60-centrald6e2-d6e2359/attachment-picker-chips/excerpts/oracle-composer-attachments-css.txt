@@ -1,0 +1,129 @@
+packages/client/ui-attachment/src/client/ComposerAttachments.module.css:1-135 @ oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+     1	.rail {
+     2	  min-width: 0;
+     3	  padding: 2px 10px 0;
+     4	  /* The card's flex gap (12px) separates every row pair; the thumbnails sit
+     5	     closer to the draft text than the other rows, so pull back 6 here. */
+     6	  margin-bottom: -6px;
+     7	}
+     8	
+     9	.imageItem {
+    10	  position: relative;
+    11	  width: 64px;
+    12	  height: 64px;
+    13	}
+    14	
+    15	.thumbnail {
+    16	  width: 64px;
+    17	  height: 64px;
+    18	  padding: 0;
+    19	  overflow: hidden;
+    20	  border: 0.5px solid var(--dsw-alias-border-l2-darkmode-thin);
+    21	  border-radius: var(--dsw-radius-xl);
+    22	  background: var(--dsw-alias-interactive-bg-hover);
+    23	  cursor: zoom-in;
+    24	}
+    25	
+    26	.thumbnail img {
+    27	  display: block;
+    28	  width: 100%;
+    29	  height: 100%;
+    30	  object-fit: cover;
+    31	}
+    32	
+    33	.thumbnailFailed {
+    34	  border-color: var(--dsw-alias-state-error-primary);
+    35	  cursor: pointer;
+    36	}
+    37	
+    38	.thumbnailFailed img {
+    39	  opacity: 0.4;
+    40	}
+    41	
+    42	.thumbnailRefused {
+    43	  cursor: default;
+    44	}
+    45	
+    46	.failureGlyph {
+    47	  position: absolute;
+    48	  inset: 0;
+    49	  display: grid;
+    50	  place-items: center;
+    51	  color: var(--dsw-alias-state-error-primary);
+    52	}
+    53	
+    54	.progressTrack {
+    55	  position: absolute;
+    56	  right: 8px;
+    57	  bottom: 6px;
+    58	  left: 8px;
+    59	  overflow: hidden;
+    60	  height: 2px;
+    61	  border-radius: 1px;
+    62	  background: var(--dsw-specific-file-upload-track);
+    63	  pointer-events: none;
+    64	}
+    65	
+    66	.progressBar {
+    67	  display: block;
+    68	  width: 35%;
+    69	  height: 100%;
+    70	  border-radius: inherit;
+    71	  background: var(--dsw-alias-brand-primary);
+    72	  animation: image-upload-progress 1.2s ease-in-out infinite alternate;
+    73	}
+    74	
+    75	.progressBar[style] {
+    76	  animation: none;
+    77	}
+    78	
+    79	@keyframes image-upload-progress {
+    80	  from { transform: translateX(-70%); }
+    81	  to { transform: translateX(220%); }
+    82	}
+    83	
+    84	.remove {
+    85	  position: absolute;
+    86	  top: 4px;
+    87	  right: 4px;
+    88	  z-index: 1;
+    89	  display: grid;
+    90	  place-items: center;
+    91	  width: 18px;
+    92	  height: 18px;
+    93	  padding: 0;
+    94	  border: none;
+    95	  border-radius: 50%;
+    96	  corner-shape: round;
+    97	  background: var(--dsw-alias-button-contrast-fill);
+    98	  color: var(--dsw-alias-label-primary-inverted);
+    99	  cursor: pointer;
+   100	  opacity: 0;
+   101	  transition: opacity 0.2s ease-in-out;
+   102	}
+   103	
+   104	.remove:focus-visible {
+   105	  opacity: 1;
+   106	}
+   107	
+   108	@media (hover: hover) {
+   109	  .imageItem:hover .remove {
+   110	    opacity: 1;
+   111	  }
+   112	}
+   113	
+   114	@media (hover: none), (pointer: coarse) {
+   115	  .remove {
+   116	    opacity: 1;
+   117	  }
+   118	}
+   119	
+   120	@media (prefers-reduced-motion: reduce) {
+   121	  .remove {
+   122	    transition: none;
+   123	  }
+   124	
+   125	  .progressBar {
+   126	    animation: none;
+   127	  }
+   128	}

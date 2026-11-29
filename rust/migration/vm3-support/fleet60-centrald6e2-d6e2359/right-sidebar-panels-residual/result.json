@@ -1,0 +1,626 @@
+{
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/right-sidebar-panels-residual",
+  "binary_built_at": "2026-11-29T15:20:18.665153+00:00",
+  "binary_verified_at": "2026-11-29T15:26:26Z",
+  "central_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "cleanup": {
+    "artifact_large_runtime_state_copied": false,
+    "commits_or_pushes": false,
+    "product_source_modified": false,
+    "runtime_process_tree_killed": true,
+    "temporary_runtime_state_removed": true
+  },
+  "defect_count": 10,
+  "defects": [
+    {
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:16680-16699 Browser guide card exists on macOS",
+        "rust/apps/dsh-gpui/src/main.rs:21479 secondary-t is NewTerminal",
+        "rust/apps/dsh-gpui/src/shortcuts.rs:239-326 no browser.new registration"
+      ],
+      "classification": "residual, narrowed/changed from fleet45",
+      "evidence": [
+        "screenshots/01a-start-guide-right576.png",
+        "screenshots/04-browser-open-initial.png",
+        "screenshots/08a-cmd-t-readonly-right576.png",
+        "screenshots/13a-quick-cmd-t-blank-right576.png",
+        "excerpts/main-browser-guide-keys-layout.txt",
+        "excerpts/gpui-shortcut-registry.txt",
+        "static-analysis.json"
+      ],
+      "fleet45_disposition": "residual",
+      "fleet45_overlap": "RSP-001",
+      "fleet58_overlap": "RSP58-001",
+      "id": "RSP60-001",
+      "notes": "The macOS guide card exists and opens a working Browser page, but exact candidate source still has no browser.new/NewBrowser command or native shortcut registration. secondary-t remains NewTerminal, and runtime Cmd-T created a second zsh tab rather than Browser.",
+      "oracle_refs": [
+        "packages/client/ui-sidebar-browser/src/client/definition.tsx:19 multiple=true",
+        "packages/client/ui-sidebar-browser/src/client/definition.tsx:22-25 Browser guide entry command browser.new",
+        "packages/client/ui-sidebar-browser/src/client/index.ts:47-63 browser.new desktop primary+KeyT opens sidebar kind browser"
+      ],
+      "reproduction": [
+        "Open a session and press Cmd-J; the Browser card is visible and clickable.",
+        "Press Cmd-T.",
+        "Observe another zsh terminal tab rather than a Browser tab (08-cmd-t-effect.png and 13-quick-cmd-t-after-5s.png).",
+        "Inspect exact source: no browser.new/NewBrowser exists in integrated main.rs or shortcuts.rs; secondary-t remains NewTerminal."
+      ],
+      "severity": "major",
+      "title": "Browser is guide-accessible but still has no browser.new command or Cmd-T shortcut"
+    },
+    {
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:16782 menu_entries is a zero-length array",
+        "rust/apps/dsh-gpui/src/main.rs:16817-16825 menu_content receives that empty array"
+      ],
+      "classification": "residual",
+      "evidence": [
+        "screenshots/02a-more-menu-right576.png",
+        "screenshots/11a-quick-more-menu-right576.png",
+        "excerpts/main-browser-guide-keys-layout.txt",
+        "excerpts/oracle-numbered-excerpts.txt"
+      ],
+      "fleet45_disposition": "not applicable",
+      "fleet45_overlap": "none direct; first split out as RSP54-003",
+      "fleet58_overlap": "RSP58-003",
+      "id": "RSP60-003",
+      "notes": "Exact integrated source still constructs a zero-length SidebarMenuEntry array. Runtime shows only Browse other plugins and Create your plugin; no registered Browser/terminal/custom entries and no pin rows appear.",
+      "oracle_refs": [
+        "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.tsx:161-171 GuideMoreMenu receives all non-fixed entries and pinned state"
+      ],
+      "reproduction": [
+        "Open the right-sidebar Start guide.",
+        "Click More tools.",
+        "Observe only Browse other plugins and Create your plugin; compare the oracle entries/pin rows contract."
+      ],
+      "severity": "major",
+      "title": "More tools menu still has no tool entries or pin customization rows"
+    },
+    {
+      "candidate_refs": [
+        "rust/crates/client/ui-sidebar-terminal/src/units/u168c/view.rs:239-327 implementation exists",
+        "rust/apps/dsh-gpui/src/main.rs:15950-16195 integrated terminal render path lacks it"
+      ],
+      "classification": "residual",
+      "evidence": [
+        "excerpts/terminal-view.txt",
+        "excerpts/main-terminal-render.txt",
+        "static-analysis.json"
+      ],
+      "fleet45_disposition": "residual",
+      "fleet45_overlap": "RSP-003",
+      "fleet58_overlap": "RSP58-004",
+      "id": "RSP60-004",
+      "notes": "TerminalBodyView implements the oracle missingTerminal recovery body, but integrated dsh-gpui main.rs still has no TerminalBodyView or missingTerminal reference. Missing active terminals therefore cannot reach the centered artwork/copy/New terminal recovery UI.",
+      "oracle_refs": [
+        "packages/client/ui-sidebar-terminal/src/client/terminal.tsx:31-45 missingTerminal centered artwork/copy/New terminal action",
+        "packages/api/terminal-controller/src/client/model.ts:124-152 refresh can report missingTerminal"
+      ],
+      "reproduction": [
+        "Inspect exact candidate source: TerminalBodyView exists in ui-sidebar-terminal view.rs.",
+        "Inspect integrated main.rs: no TerminalBodyView or missingTerminal reference exists in the active terminal render chain.",
+        "A missing terminal falls through the generic terminal/issue paths rather than the oracle recovery body."
+      ],
+      "severity": "major",
+      "title": "Missing-terminal recovery state remains implemented but not integrated"
+    },
+    {
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:16341-16364 browser branch then final else",
+        "rust/apps/dsh-gpui/src/main.rs:16364-16852 final else constructs guide"
+      ],
+      "classification": "residual",
+      "evidence": [
+        "excerpts/main-browser-guide-keys-layout.txt",
+        "excerpts/oracle-numbered-excerpts.txt",
+        "static-analysis.json"
+      ],
+      "fleet45_disposition": "residual",
+      "fleet45_overlap": "RSP-004",
+      "fleet58_overlap": "RSP58-005",
+      "id": "RSP60-005",
+      "notes": "The active_tab_kind chain still uses a final else that constructs the Start guide for non-file/non-text/non-browser/terminal-missing kinds. tab.unavailable is used only in narrow text/browser unavailable branches.",
+      "oracle_refs": [
+        "packages/client/ui-sidebar-right guide/body separation shown in oracle excerpts; unknown kinds must not silently become Start"
+      ],
+      "reproduction": [
+        "Inspect the active_tab_kind chain in exact main.rs.",
+        "Non-file/non-text/non-browser/terminal-missing kinds enter the final else that constructs the Start guide.",
+        "Oracle guide/body separation does not silently convert unknown kinds into Start."
+      ],
+      "severity": "major",
+      "title": "Unknown sidebar tab kinds still fall through to the Start guide instead of tab.unavailable"
+    },
+    {
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:16575 visible option+command+P chip",
+        "rust/apps/dsh-gpui/src/main.rs:21479-21480 secondary-t NewTerminal and secondary-shift-f ToggleFiles"
+      ],
+      "classification": "residual",
+      "evidence": [
+        "screenshots/01a-start-guide-right576.png",
+        "screenshots/08a-cmd-t-readonly-right576.png",
+        "excerpts/main-browser-guide-keys-layout.txt",
+        "excerpts/oracle-numbered-excerpts.txt"
+      ],
+      "fleet45_disposition": "residual",
+      "fleet45_overlap": "GEO-002",
+      "fleet58_overlap": "RSP58-006",
+      "id": "RSP60-006",
+      "notes": "The visible Workspace files chip remains option+command+P, while oracle desktop workspace.files is primary+P. Integrated keys use secondary-shift-f for files and secondary-t for NewTerminal; no browser.new primary-T binding exists. Runtime Cmd-T creates zsh.",
+      "oracle_refs": [
+        "packages/client/ui-sidebar-files/src/client/index.ts:130-139 desktop primary+KeyP",
+        "packages/client/ui-sidebar-browser/src/client/index.ts:47-63 desktop primary+KeyT"
+      ],
+      "reproduction": [
+        "Open the Start guide and inspect the Workspace files chip.",
+        "Press Cmd-T.",
+        "Observe a terminal, then inspect exact bindings: secondary-shift-f ToggleFiles and secondary-t NewTerminal."
+      ],
+      "severity": "major",
+      "title": "Workspace-files/Browser shortcut semantics and visible chips still diverge from the oracle"
+    },
+    {
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:16367-16376 plain justify_center",
+        "rust/apps/dsh-gpui/src/main.rs:16852 trailing 10% spacer exists"
+      ],
+      "classification": "residual",
+      "evidence": [
+        "excerpts/main-browser-guide-keys-layout.txt",
+        "excerpts/oracle-numbered-excerpts.txt",
+        "static-analysis.json"
+      ],
+      "fleet45_disposition": "residual",
+      "fleet45_overlap": "GEO-003",
+      "fleet58_overlap": "RSP58-007",
+      "id": "RSP60-007",
+      "notes": "Exact guide construction still uses plain justify_center. No safe-center behavior exists. Oracle CSS uses justify-content: safe center so overflowing capsules remain reachable from the top.",
+      "oracle_refs": [
+        "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.module.css:4-28 14px gap, safe center, padding, trailing 10% spacer"
+      ],
+      "reproduction": [
+        "Inspect exact guide construction.",
+        "It uses plain justify_center; no safe-center behavior exists.",
+        "Compare GuideBody.module.css safe center."
+      ],
+      "severity": "medium",
+      "title": "Guide vertical overflow still does not implement safe centering"
+    },
+    {
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:13972-13985 cross-pane dedupe/early return",
+        "rust/apps/dsh-gpui/src/main.rs:13986-14008 guide close only on creation path/open_files_page"
+      ],
+      "classification": "residual",
+      "evidence": [
+        "excerpts/main-terminal-render.txt",
+        "excerpts/oracle-numbered-excerpts.txt",
+        "static-analysis.json"
+      ],
+      "fleet45_disposition": "residual",
+      "fleet45_overlap": "GEO-004",
+      "fleet58_overlap": "RSP58-008",
+      "id": "RSP60-008",
+      "notes": "Exact open_dock_page first searches every primary/secondary/floating pane for kind files. If found it selects/reveals that existing tab and returns before the guide-close path. Oracle open() uses replaceTab and then close() for the source guide.",
+      "oracle_refs": [
+        "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.tsx:138-142 opening a guide entry replaces the guide and closes the guide"
+      ],
+      "reproduction": [
+        "Open a Files page in one right-dock pane.",
+        "Open a Start guide in another tab/pane.",
+        "Invoke Workspace files from the guide.",
+        "open_dock_page selects the existing files tab and returns before closing the source guide."
+      ],
+      "severity": "medium",
+      "title": "Revealing an existing Files page from the guide still leaves the source guide open and deduplicates across panes"
+    },
+    {
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:15950-16195 integrated terminal render/status path",
+        "rust/apps/dsh-gpui/src/main.rs:14440-14475 terminal fingerprint/pump",
+        "terminal-controller client/model files are byte-identical to fleet58"
+      ],
+      "classification": "residual, changed/narrowed from fleet58",
+      "evidence": [
+        "screenshots/05-terminal-shortcut.png",
+        "screenshots/06a-terminal-blank-right576.png",
+        "screenshots/07a-shell-echo-right576.png",
+        "screenshots/12a-quick-first-terminal-right576.png",
+        "screenshots/13a-quick-cmd-t-blank-right576.png",
+        "runtime-observations.json",
+        "logs/runtime-actions.jsonl",
+        "logs/runtime-actions-quick.jsonl",
+        "excerpts/main-terminal-render.txt"
+      ],
+      "fleet45_disposition": "residual",
+      "fleet45_overlap": "TERM-001",
+      "fleet58_overlap": "RSP58-009",
+      "id": "RSP60-009",
+      "notes": "The quick first terminal now shows a transient Connecting... status at 1.5s, proving part of the oracle status path can render. However the primary terminal is blank at 1.5s and after five more seconds, the quick Cmd-T terminal remains blank five seconds later, and typing echoes only output plus a fresh zsh prompt without the typed command line or pre-existing prompt history. This violates the oracle serialized attach baseline/output contract. The inherited probe text is RSP58_SHELL_OK even though this run is fleet60/d6e23593.",
+      "oracle_refs": [
+        "packages/client/ui-sidebar-terminal/src/client/terminal.tsx:47-56 loading/creating/connecting status and read-only control",
+        "packages/api/terminal-controller/src/terminal.ts:85-121 attach returns a serialized screen baseline before output"
+      ],
+      "reproduction": [
+        "Primary probe: press Ctrl-backquote. At 1.5s the terminal viewport is blank; after five more seconds it is still blank with no loading/creating/connecting status or prompt.",
+        "Type echo RSP58_SHELL_OK and Enter. Output and a zsh prompt appear, but the typed command line and pre-existing prompt history do not.",
+        "Quick probe: first terminal correctly shows Connecting... at 1.5s; press Cmd-T and wait five seconds. The new second zsh viewport is blank."
+      ],
+      "severity": "major",
+      "title": "Terminal baseline/startup rendering and input history remain wrong: primary and Cmd-T terminals are blank and typed input is lost"
+    },
+    {
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:14011-14028 fresh UUID per invocation",
+        "rust/apps/dsh-gpui/src/main.rs:14066-14077 popup opens another Browser page",
+        "rust/apps/dsh-gpui/src/main.rs:21479 Cmd-T remains NewTerminal"
+      ],
+      "classification": "residual, narrowed/changed from fleet45",
+      "evidence": [
+        "screenshots/04-browser-open-initial.png",
+        "screenshots/08a-cmd-t-readonly-right576.png",
+        "excerpts/main-browser-guide-keys-layout.txt",
+        "static-analysis.json"
+      ],
+      "fleet45_disposition": "not applicable",
+      "fleet45_overlap": "none direct; first split out as RSP54-010",
+      "fleet58_overlap": "RSP58-010",
+      "id": "RSP60-010",
+      "notes": "open_browser_page creates a fresh UUID and popup plumbing can invoke it again, so the old hard dedupe remains gone. Session-keyed stores/views improve ownership at this candidate. However the only normal visible entry is the one-shot guide card; after opening Browser the guide closes, More tools is empty, and browser.new/Cmd-T does not exist. A user still has no oracle-equivalent repeatable way to open independent Browser pages.",
+      "oracle_refs": [
+        "packages/client/ui-sidebar-browser/src/client/definition.tsx:19 multiple=true",
+        "packages/client/ui-sidebar-browser/src/client/index.ts:47-63 browser.new desktop primary+KeyT opens sidebar kind browser"
+      ],
+      "reproduction": [
+        "Open Browser from the guide.",
+        "Try to open a second Browser page through the command/shortcut/more-tools UI.",
+        "No browser.new/Cmd-T or populated More-tools entry exists; only internal popup plumbing can create another page."
+      ],
+      "severity": "medium",
+      "title": "Multiple Browser pages are structurally possible but still not oracle-accessible as independent pages"
+    },
+    {
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:2393-2410 browser_workspace_key returns None unless phase Ready",
+        "rust/apps/dsh-gpui/src/main.rs:16341-16362 None becomes tab.unavailable",
+        "rust/apps/dsh-gpui/src/main.rs:22432-22454 candidate test explicitly expects Pending => None"
+      ],
+      "classification": "new at candidate Browser-storage implementation",
+      "evidence": [
+        "excerpts/main-browser-guide-keys-layout.txt",
+        "excerpts/oracle-numbered-excerpts.txt",
+        "static-analysis.json"
+      ],
+      "fleet45_disposition": "new",
+      "fleet45_overlap": "none",
+      "fleet58_overlap": "none; fleet58 had no workspace-scoped Browser storage key",
+      "id": "RSP60-011",
+      "notes": "Candidate browser_workspace_key returns None while the Workspace list phase is not Ready, and the integrated Browser branch then renders tab.unavailable. The oracle browserWorkspace waits asynchronously for the authoritative ready Workspace list, while Electron frame initialization keeps the Browser in its loading/start state before acquiring the guest. Runtime did not reproduce the slow-workspace edge because the seeded workspace was ready before interaction; this is an exact static oracle mismatch in the newly added storage path.",
+      "oracle_refs": [
+        "packages/client/ui-sidebar-browser/src/client/electron/workspace.ts:10-32 waits for authoritative ready Workspace list",
+        "packages/client/ui-sidebar-browser/src/client/electron/ElectronWebViewImpl.ts:145-147 frame initialization awaits workspace key before acquiring guest",
+        "packages/client/ui-sidebar-browser/src/client/view/BrowserBody.tsx:126-129 loading/start placeholders"
+      ],
+      "reproduction": [
+        "Use a backend/workspace list that remains pending when a Browser tab is first shown.",
+        "Open Browser from the guide.",
+        "active_browser_workspace returns None, so the integrated branch renders tab.unavailable rather than retaining Browser body loading/start while workspace resolution waits."
+      ],
+      "severity": "minor",
+      "title": "Browser workspace readiness is synchronous: a pending Workspace list renders tab.unavailable instead of the oracle loading/start state"
+    }
+  ],
+  "fixed_or_improved_since_fleet58": [
+    "Login/default shell ordering fixed: zsh is first/checked on this macOS host, matching oracle default-shell-first behavior.",
+    "Browser workspace storage/session ownership largely implemented: canonical cwd keys, ungrouped session isolation, session-keyed stores/views, shared process-local nonpersistent WKWebsiteDataStore, and exact unit tests exist.",
+    "Real Browser carrier remains fixed and revalidated with example.com content.",
+    "Quick first terminal transiently rendered Connecting..., an improvement over the completely blank fleet58 quick first capture, but RSP60-009 remains residual."
+  ],
+  "fleet58_baseline_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "generated_at": "2026-11-29T15:38:30Z",
+  "lane": "right-sidebar-panels-residual",
+  "machine_readable_logs": [
+    "logs/outer-lock.jsonl",
+    "logs/runtime-actions.jsonl",
+    "logs/runtime-actions-quick.jsonl",
+    "logs/binary-verification.json",
+    "logs/static-mechanical-checks.log",
+    "logs/commands.log",
+    "logs/validation-commands.log",
+    "oracle-feature-matrix.json",
+    "runtime-observations.json",
+    "runtime-summary.json",
+    "runtime-quick-summary.json",
+    "runtime-outer-summary.json"
+  ],
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "oracle_feature_matrix": "oracle-feature-matrix.json",
+  "pass_fail_matrix": "pass-fail-matrix.json",
+  "runtime": {
+    "backend_ready": true,
+    "backend_ready_at": "2026-11-29T15:26:49Z",
+    "binary": "/Users/devin/dsh-fleet60-runtime/dsh-gpui",
+    "binary_built_at": "2026-11-29T15:20:18.665153+00:00",
+    "binary_verification": {
+      "binaries": {
+        "dsh": {
+          "manifest": {
+            "mtime": "2026-11-29T15:20:18.515532+00:00",
+            "sha256": "39d7ac0d09629d5f2720aa41f64630f1223db53579f93c904d6fe260a940b35a",
+            "size": 62089168
+          },
+          "mtime_utc": "2026-11-29T15:20:18Z",
+          "path": "/Users/devin/dsh-fleet60-runtime/dsh",
+          "sha256": "39d7ac0d09629d5f2720aa41f64630f1223db53579f93c904d6fe260a940b35a",
+          "size": 62089168
+        },
+        "dsh-gpui": {
+          "manifest": {
+            "mtime": "2026-11-29T15:20:18.576134+00:00",
+            "sha256": "15935f9946dc94184203e6efcdab01abc7d6260f40663d89277515c441e4f892",
+            "size": 60899936
+          },
+          "mtime_utc": "2026-11-29T15:20:18Z",
+          "path": "/Users/devin/dsh-fleet60-runtime/dsh-gpui",
+          "sha256": "15935f9946dc94184203e6efcdab01abc7d6260f40663d89277515c441e4f892",
+          "size": 60899936
+        }
+      },
+      "fresh": true,
+      "manifest": "/Users/devin/dsh-fleet60-runtime/build-manifest.json",
+      "manifest_built_at": "2026-11-29T15:20:18.665153+00:00",
+      "manifest_candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+      "mismatches": [],
+      "verified_at": "2026-11-29T15:26:26Z"
+    },
+    "central_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+    "finished_at": "2026-11-29T15:27:38Z",
+    "lane": "right-sidebar-panels-residual",
+    "launched_at": "2026-11-29T15:26:26Z",
+    "lock": {
+      "acquired_at": "2026-11-29T15:26:26Z",
+      "owner_pid": 32156,
+      "path": "/tmp/dsh60-runtime-lock-inner-full-rsp"
+    },
+    "lock_released_at": "2026-11-29T15:27:38Z",
+    "pid": 32157,
+    "process_exit": 0,
+    "runtime_state_removed": true,
+    "screenshots": [
+      {
+        "attempt": 1,
+        "bytes": 1536532,
+        "captured_at": "2026-11-29T15:27:09Z",
+        "file": "screenshots/01-start-guide.png",
+        "sha256": "38c3622a3b436377460d3f7115b017310356593c9329ff285f27583691807566"
+      },
+      {
+        "bytes": 40985,
+        "captured_at": "2026-11-29T15:27:09Z",
+        "crop": [
+          864,
+          190,
+          1440,
+          1010
+        ],
+        "file": "screenshots/01a-start-guide-right576.png",
+        "sha256": "109882329b7a0cb3e6c158ff269afc9cdb1ceee0566ff44f994492c1ce1a5cc7"
+      },
+      {
+        "bytes": 25674,
+        "captured_at": "2026-11-29T15:27:09Z",
+        "crop": [
+          940,
+          436,
+          1420,
+          895
+        ],
+        "file": "screenshots/01b-guide-cards-zoom.png",
+        "sha256": "42452b6ce08524423106655ee83038bfffcc7c2b64c5bfa54d8dc0d9c5dc2239"
+      }
+    ],
+    "session_opened": true,
+    "shared_legacy_payload_cache_symlinked": true,
+    "terminal_opened": true,
+    "window_metrics_after_open": {
+      "height": 820,
+      "width": 1280,
+      "x": 160,
+      "y": 190
+    }
+  },
+  "runtime_observations": "runtime-observations.json",
+  "runtime_outer": {
+    "acquired_at": "2026-11-29T15:26:26Z",
+    "finished_at": "2026-11-29T15:28:29Z",
+    "full_exit": 0,
+    "lane": "right-sidebar-panels-residual-outer",
+    "lock": "/tmp/dsh60-runtime-lock",
+    "lock_released_at": "2026-11-29T15:28:29Z",
+    "pid": 26304,
+    "postprocess_exit": 0,
+    "postprocess_quick_exit": 0,
+    "quick_exit": 0
+  },
+  "runtime_quick": {
+    "backend_ready": true,
+    "backend_ready_at": "2026-11-29T15:28:03Z",
+    "binary": "/Users/devin/dsh-fleet60-runtime/dsh-gpui",
+    "central_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+    "finished_at": "2026-11-29T15:28:29Z",
+    "guide_opened": true,
+    "lane": "right-sidebar-panels-residual-quick",
+    "launched_at": "2026-11-29T15:27:38Z",
+    "lock": {
+      "owner_pid": 34888,
+      "path": "/tmp/dsh60-runtime-lock-inner-quick-rsp"
+    },
+    "lock_released_at": "2026-11-29T15:28:29Z",
+    "pid": 34889,
+    "process_exit": 0,
+    "runtime_state_removed": true,
+    "screenshots": [
+      {
+        "attempt": 1,
+        "bytes": 1529244,
+        "captured_at": "2026-11-29T15:28:10Z",
+        "file": "screenshots/10-quick-start-guide.png",
+        "sha256": "2aac845120af5dab50e83537a5c91b465d09fe3bc5466d72c710552473777b0c"
+      },
+      {
+        "bytes": 1542360,
+        "captured_at": "2026-11-29T15:28:12Z",
+        "file": "screenshots/11-quick-more-tools-menu.png",
+        "sha256": "ae28426de8607de9dc80b8ce1586639a9f6dedeb990541cd2152c6c50048a700"
+      },
+      {
+        "bytes": 1509485,
+        "captured_at": "2026-11-29T15:28:14Z",
+        "file": "screenshots/12-quick-first-terminal.png",
+        "sha256": "229407f28df06a952137e655527d822eeb14b8d9fbafa7d8afd59c3e557540c4"
+      },
+      {
+        "bytes": 1508920,
+        "captured_at": "2026-11-29T15:28:19Z",
+        "file": "screenshots/13-quick-cmd-t-after-5s.png",
+        "sha256": "b2c10c35bb9f81ec5304fc2b7c25cf51f409fd26f5b83305d4a5afdd4cd2a6a5"
+      }
+    ],
+    "window_metrics": {
+      "height": 820,
+      "width": 1280,
+      "x": 160,
+      "y": 190
+    }
+  },
+  "screenshots": [
+    {
+      "bytes": 1509572,
+      "file": "screenshots/00-backend-ready.png",
+      "sha256": "b31b9803fc962cb2a310be288292f288c667c5f463fd6558894eabd4b05dfe89"
+    },
+    {
+      "bytes": 1536532,
+      "file": "screenshots/01-start-guide.png",
+      "sha256": "38c3622a3b436377460d3f7115b017310356593c9329ff285f27583691807566"
+    },
+    {
+      "bytes": 40985,
+      "file": "screenshots/01a-start-guide-right576.png",
+      "sha256": "109882329b7a0cb3e6c158ff269afc9cdb1ceee0566ff44f994492c1ce1a5cc7"
+    },
+    {
+      "bytes": 25674,
+      "file": "screenshots/01b-guide-cards-zoom.png",
+      "sha256": "42452b6ce08524423106655ee83038bfffcc7c2b64c5bfa54d8dc0d9c5dc2239"
+    },
+    {
+      "bytes": 1547040,
+      "file": "screenshots/02-more-tools-menu.png",
+      "sha256": "569874bfba206bbd27289dfb522b6253bb31d6d6541e4fa480dca4cae8481121"
+    },
+    {
+      "bytes": 49537,
+      "file": "screenshots/02a-more-menu-right576.png",
+      "sha256": "b02358ee9b0db354011e83841a6c4e11464058c614741b18a04fea7cec97dc65"
+    },
+    {
+      "bytes": 1542605,
+      "file": "screenshots/03-shell-menu.png",
+      "sha256": "8cbc110a82c4e7852812eaf22c5f974ae78b02bed0ba8bb72f17802836fd754e"
+    },
+    {
+      "bytes": 45561,
+      "file": "screenshots/03a-shell-menu-right576.png",
+      "sha256": "c80494afae9489e1e9cea0cccea02f24c4192a85e753175f2750433a9233061d"
+    },
+    {
+      "bytes": 1521771,
+      "file": "screenshots/04-browser-open-initial.png",
+      "sha256": "d8f3bce8e4e600b5bece2615655c1333c2cf73ea833d037d9af19c402db11eef"
+    },
+    {
+      "bytes": 1598674,
+      "file": "screenshots/04b-browser-example-after-5s.png",
+      "sha256": "06d8233ec99f268a255423fb16b3ecc1bf369b1ea3b7e3e928877778331a2018"
+    },
+    {
+      "bytes": 1515705,
+      "file": "screenshots/05-terminal-shortcut.png",
+      "sha256": "25db3aa0353c7964094118710a49c6c0169f050b29a93e45c091af05ed99de34"
+    },
+    {
+      "bytes": 1515357,
+      "file": "screenshots/06-terminal-after-owner-wait.png",
+      "sha256": "3790a579a694546c55544a3f9adf4cfec36884bcac3612052aeb455e50cbedc2"
+    },
+    {
+      "bytes": 20123,
+      "file": "screenshots/06a-terminal-blank-right576.png",
+      "sha256": "abe9669d5be1707170ebc828532570b08de8d76894c46737e3940b2bc6b0d202"
+    },
+    {
+      "bytes": 1520321,
+      "file": "screenshots/07-shell-prompt-echo.png",
+      "sha256": "f7af6356d36a7248157696a50ec963a0161b3566009d97a1e9f7867cc2faaa47"
+    },
+    {
+      "bytes": 26322,
+      "file": "screenshots/07a-shell-echo-right576.png",
+      "sha256": "93e5b4aee24946382128aa38be79d574a1c25b12c788967581ef6b8c377f20c4"
+    },
+    {
+      "bytes": 1516362,
+      "file": "screenshots/08-cmd-t-effect.png",
+      "sha256": "ba3b9087f5e823183c6b6c4c730117e4bdf62667c9a8571e9d90896337edd23f"
+    },
+    {
+      "bytes": 20766,
+      "file": "screenshots/08a-cmd-t-readonly-right576.png",
+      "sha256": "438e7aecfa7389ea92726a730f5b7e006108dac936bc7ecc188cc3608738c3f8"
+    },
+    {
+      "bytes": 1529244,
+      "file": "screenshots/10-quick-start-guide.png",
+      "sha256": "2aac845120af5dab50e83537a5c91b465d09fe3bc5466d72c710552473777b0c"
+    },
+    {
+      "bytes": 40866,
+      "file": "screenshots/10a-quick-start-guide-right576.png",
+      "sha256": "195b7902bfe8cdcfab6986248138519028ad3dc5e27a2a7fd160788377eb933f"
+    },
+    {
+      "bytes": 1542360,
+      "file": "screenshots/11-quick-more-tools-menu.png",
+      "sha256": "ae28426de8607de9dc80b8ce1586639a9f6dedeb990541cd2152c6c50048a700"
+    },
+    {
+      "bytes": 49537,
+      "file": "screenshots/11a-quick-more-menu-right576.png",
+      "sha256": "b02358ee9b0db354011e83841a6c4e11464058c614741b18a04fea7cec97dc65"
+    },
+    {
+      "bytes": 1509485,
+      "file": "screenshots/12-quick-first-terminal.png",
+      "sha256": "229407f28df06a952137e655527d822eeb14b8d9fbafa7d8afd59c3e557540c4"
+    },
+    {
+      "bytes": 19722,
+      "file": "screenshots/12a-quick-first-terminal-right576.png",
+      "sha256": "af97f3384c1338357149f3ff4ef71f5c3b85529e9705427823446b8622b3bd17"
+    },
+    {
+      "bytes": 1508920,
+      "file": "screenshots/13-quick-cmd-t-after-5s.png",
+      "sha256": "b2c10c35bb9f81ec5304fc2b7c25cf51f409fd26f5b83305d4a5afdd4cd2a6a5"
+    },
+    {
+      "bytes": 18795,
+      "file": "screenshots/13a-quick-cmd-t-blank-right576.png",
+      "sha256": "d2104b18435d10a19486d401ee73a98101c5c3c004acc9e678747f5173a1d578"
+    }
+  ],
+  "static_analysis": "static-analysis.json",
+  "status": "fail",
+  "summary": "FAIL: exact-candidate validation found 10 defects. Browser renders real web content and workspace-scoped storage/session ownership is partly implemented, but browser.new/Cmd-T and repeatable Browser access remain absent; More tools remains empty; missing-terminal and unknown-kind recovery remain unintegrated; shortcut/chip semantics and safe-center/guide-close geometry diverge; terminal baseline/startup/input-history defects persist. Login-shell ordering is fixed (zsh first), exact 576px right-sidebar geometry passes, and the quick first terminal transiently shows Connecting. One new minor Browser-storage readiness mismatch was found."
+}

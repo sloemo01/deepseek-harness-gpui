@@ -1,0 +1,15 @@
+{
+  "binary_freshness": "pass",
+  "runtime_lock_serialization": "pass",
+  "exact_source_static_inspection": "pass",
+  "first_launch_payload_memory_spike": "fail",
+  "first_launch_payload_disk": "fail",
+  "oracle_prepared_runtime_parity": "fail",
+  "payload_scoped_to_live_gpui_rows": "fail",
+  "steady_node_memory_attribution": "fail",
+  "payload_report_stdout_transport": "fail_residual_from_fleet58_new_in_fleet53_vs_fleet45",
+  "accidental_worker_restart_loop": "pass_none_observed",
+  "idle_leak_final45": "pass_no_meaningful_growth",
+  "process_tree_cleanup": "pass",
+  "second_launch_cached_payload": "not_run"
+}

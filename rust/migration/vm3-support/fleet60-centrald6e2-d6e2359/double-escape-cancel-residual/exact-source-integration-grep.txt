@@ -1,0 +1,42 @@
+$ git grep -nE pattern CUR -- rust/apps rust/crates/client rust/crates/api
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/apps/dsh-gpui/src/main.rs:9630:            self.close_drawer_surface(window, cx);
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/apps/dsh-gpui/src/main.rs:10736:        self.close_drawer_surface(window, cx);
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/apps/dsh-gpui/src/main.rs:10739:    fn close_drawer_surface(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/api/session-controller/src/units/u003/session.rs:137:    pub prompt_error: Option<PromptError>,
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/api/session-controller/src/units/u003/session.rs:225:    prompt_error: Option<PromptError>,
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/api/session-controller/src/units/u003/session.rs:253:            prompt_error: None,
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/api/session-controller/src/units/u003/session.rs:401:            prompt_error: state.prompt_error.clone(),
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/api/session-controller/src/units/u003/session.rs:455:    /// Send a prompt into the session; failures land in `snapshot.prompt_error`.
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/api/session-controller/src/units/u003/session.rs:468:            state.prompt_error = None;
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/api/session-controller/src/units/u003/session.rs:530:                    state.prompt_error = Some(PromptError {
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/api/session-controller/src/units/u003/session.rs:626:            self.lock().prompt_error = Some(PromptError {
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/api/session-controller/src/units/u010b/snapshot.rs:116:    pub prompt_error: Option<PromptError>,
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/shortcuts/src/units/u144a/mod.rs:27:    pub stop_sequence_ms: u32,
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/shortcuts/src/units/u144a/mod.rs:33:            stop_sequence_ms: 500,
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-conversation/src/units/u119c/mod.rs:6:pub mod prompt_error;
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-conversation/src/units/u119c/mod.rs:22:pub use prompt_error::{PromptErrorSurface, PromptOperation, prompt_error_text};
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:55:pub fn prompt_error_text(
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:84:            prompt_error_text("en", &error, None),
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:97:            prompt_error_text("en", &error, None),
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:106:            prompt_error_text("en", &error, None),
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:111:            prompt_error_text("en", &stop, None),
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-conversation/src/units/u121a/apply.rs:395:pub fn fixed_stop_shortcut() -> FixedShortcutSpec {
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-conversation/src/units/u121a/apply.rs:397:        id: "response.stop",
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:10:use super::stop::{StopSequence, StopTarget};
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:75:pub struct EscapeShortcut {
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:76:    sequence: StopSequence,
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:80:impl EscapeShortcut {
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:84:            sequence: StopSequence::new(Arc::new(move || interval_ms), Arc::new(|| {})),
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:162:        let mut shortcut = EscapeShortcut::new(Duration::from_millis(800), Arc::new(Binding));
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-conversation/src/units/u121c/stop.rs:30:pub struct StopSequence {
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-conversation/src/units/u121c/stop.rs:36:impl StopSequence {
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-conversation/src/units/u121c/stop.rs:150:        let sequence = StopSequence::new(
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-conversation/src/units/u121c/stop.rs:174:        let sequence = StopSequence::new(
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-conversation/src/units/u121c/stop.rs:188:        let sequence = StopSequence::new(Arc::new(|| 100), Arc::new(|| {}));
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-core/src/states.rs:439:pub fn prompt_error_toast_text(
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-core/src/states.rs:1012:    fn prompt_error_copy_preserves_writer_attachment_and_diagnostic_branches() {
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-core/src/states.rs:1015:            prompt_error_toast_text(&catalog, "session/writer-held", "held", None, None),
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-core/src/states.rs:1019:            prompt_error_toast_text(&catalog, "provider/failure", "boom", None, None),
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-shortcuts/src/units/u142c/mod.rs:59:/// `response.stop` stays after the other fixed input actions.
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-shortcuts/src/units/u142c/mod.rs:62:        id == "response.stop",
+d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/web/src/browser_app.rs:8972:                    ("response.stop", "conversation", "input.stop", "Esc Esc"),

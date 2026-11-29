@@ -1,0 +1,127 @@
+  4546	fn open_workspace_picker(state: ShellState) {
+  4547	    if state.directory_opening.get_untracked() || state.directory_browse.get_untracked().is_some() {
+  4548	        return;
+  4549	    }
+  4550	    state.active_menu.set(None);
+  4551	    state.directory_opening.set(true);
+  4552	    state.directory_browse_error.set(None);
+  4553	    wasm_bindgen_futures::spawn_local(async move {
+  4554	        match unary_call_detailed("directoryPicker/list", json!({"path":null}), None).await {
+  4555	            Ok(value) => state.directory_browse.set(parse_directory_listing(&value)),
+  4556	            Err((Some(code), _)) if code == "directory-picker/unavailable" => {
+  4557	                match unary_call("directoryPicker/pick", json!({})).await {
+  4558	                    Ok(path) => {
+  4559	                        if let Some(path) = path.as_str() {
+  4560	                            spawn_workspace_adopt(state, path.to_owned());
+  4561	                        }
+  4562	                    }
+  4563	                    Err(error) => state.notice.set(Some(error)),
+  4564	                }
+  4565	            }
+  4566	            Err((_, error)) => state.notice.set(Some(error)),
+  4567	        }
+  4568	        state.directory_opening.set(false);
+  4569	    });
+  5430	fn DirectoryBrowserDialog(
+  5431	    state: ShellState,
+  5432	    browse: RwSignal<Option<DirectoryListing>>,
+  5433	    browse_error: RwSignal<Option<String>>,
+  5434	) -> impl IntoView {
+  5435	    let child = RwSignal::new(None::<DirectoryListing>);
+  5436	    let selected_path = RwSignal::new(None::<String>);
+  5437	    let show_hidden = RwSignal::new(false);
+  5438	    let create_open = RwSignal::new(false);
+  5439	    let create_name = RwSignal::new(String::new());
+  5440	    let create_error = RwSignal::new(None::<String>);
+  5441	    let path_editing = RwSignal::new(false);
+  5442	    let path_draft = RwSignal::new(String::new());
+  5443	    let filter_prefix = RwSignal::new(None::<String>);
+  5444	    let locale = state.locale;
+  5445	    view! {
+  5446	      {move || browse.get().map(|listing| {
+  5447	        let current_path = listing.path.clone();
+  5448	        let create_in_label = copy_value(&locale.get_untracked(), "directory-browser:browser.createIn").replace("{name}", path_basename(&current_path));
+  5449	        let crumbs = listing.crumbs.clone();
+  5450	        let entries = listing.entries.clone();
+  5451	        let truncated = listing.truncated;
+  5452	        view! {
+  5453	          <div class="dp-mask" data-modal-root>
+  5454	            <div class="dp-dialog" role="dialog" aria-modal="true" aria-label=move || copy_value(&locale.get(), "directory-browser:browser.title") on:keydown=move |event| {
+  5455	              if event.key() == "Escape" {
+  5456	                browse.set(None);
+  5457	                child.set(None);
+  5458	                selected_path.set(None);
+  5459	                path_editing.set(false);
+  5460	                filter_prefix.set(None);
+  5461	              }
+  5462	            }>
+  5463	              <div class="dp-header">
+  5464	                <h2 class="dp-title">{move || copy_value(&locale.get(), "directory-browser:browser.title")}</h2>
+  5465	                <div class="dp-crumbBar"><div class="dp-crumbTrail">
+  5466	                  {crumbs.into_iter().map(|crumb| {
+  5467	                    let path = crumb.path.clone();
+  5468	                    view! { <span class="dp-crumbSeat"><button type="button" class="dp-crumb" on:click=move |_| {
+  5469	                      child.set(None);
+  5470	                      selected_path.set(None);
+  5471	                      wasm_bindgen_futures::spawn_local(load_directory_signal(browse, browse_error, Some(path.clone())));
+  5472	                    }>{crumb.name.clone()}</button><span class="dp-crumbChevron">{chevron_icon(12)}</span></span> }
+  5473	                  }).collect_view()}
+  5474	                </div><button type="button" class="dp-crumbEditZone" aria-label=move || copy_value(&locale.get(), "directory-browser:browser.editPath") on:click=move |_| {
+  5475	                    path_draft.set(current_path.clone());
+  5476	                    path_editing.set(true);
+  5477	                  }><span class="dp-crumbEditGlyph">{edit_icon(14)}</span></button><Show when=move || path_editing.get()><input type="text" class="dp-pathInput" aria-label=move || copy_value(&locale.get(), "directory-browser:browser.editPath") autofocus prop:value=move || path_draft.get() on:input=move |event| {
+  5478	                    let value = event_target_value(&event);
+  5479	                    let prefix = value.rsplit('/').next().filter(|part| part.starts_with('.')).map(str::to_owned);
+  5480	                    filter_prefix.set(prefix);
+  5481	                    path_draft.set(value);
+  5482	                  } on:keydown=move |event| {
+  5483	                    if event.key() == "Escape" {
+  5484	                      event.stop_propagation();
+  5485	                      path_editing.set(false);
+  5486	                      filter_prefix.set(None);
+  5487	                    } else if event.key() == "Enter" {
+  5488	                      event.prevent_default();
+  5489	                      let path = path_draft.get_untracked();
+  5490	                      if !path.trim().is_empty() {
+  5491	                        path_editing.set(false);
+  5492	                        filter_prefix.set(None);
+  5493	                        child.set(None);
+  5494	                        selected_path.set(None);
+  5495	                        wasm_bindgen_futures::spawn_local(load_directory_signal(browse, browse_error, Some(path)));
+  5496	                      }
+  5497	                    }
+  5498	                  }/></Show></div>
+  5499	              </div>
+  5500	              <div class="dp-content"><div class="dp-millerRow">
+  5501	                <div class="dp-column" role="list">
+  5502	                  {entries.into_iter().filter(|entry| filter_prefix.get().is_some_and(|prefix| entry.name.starts_with(&prefix)) || (filter_prefix.get().is_none() && (show_hidden.get() || !entry.hidden))).map(|entry| {
+  5503	                    let entry_path = entry.path.clone();
+  5504	                    let row_path = entry.path.clone();
+  5505	                    view! { <span role="listitem" class="dp-rowSeat"><button type="button" class=move || if selected_path.get().as_deref() == Some(row_path.as_str()) { "dp-row dp-rowSelected" } else { "dp-row" } aria-current=move || (selected_path.get().as_deref() == Some(entry_path.as_str())).then_some("true") on:click=move |_| {
+  5506	                      selected_path.set(Some(entry.path.clone()));
+  5507	                      child.set(None);
+  5508	                      let child_path = entry.path.clone();
+  5509	                      wasm_bindgen_futures::spawn_local(async move {
+  5510	                        if let Ok(value) = unary_call("directoryPicker/list", json!({"path":child_path})).await {
+  5511	                          child.set(parse_directory_listing(&value));
+  5512	                        }
+  5513	                      });
+  5514	                    }><span class="dp-rowIcon">{folder_icon(16)}</span><span class="dp-rowName">{entry.name.clone()}</span><span class="dp-rowChevron">{chevron_icon(12)}</span></button></span> }
+  5515	                  }).collect_view()}
+  5516	                </div>
+  5517	                {move || child.get().map(|child_listing| view! {
+  5518	                  <><span class="dp-divider"></span><div class="dp-column" role="list">
+  5519	                    {child_listing.entries.into_iter().filter(|entry| filter_prefix.get().is_some_and(|prefix| entry.name.starts_with(&prefix)) || (filter_prefix.get().is_none() && (show_hidden.get() || !entry.hidden))).map(|entry| view! {
+  5520	                      <span role="listitem" class="dp-rowSeat"><button type="button" class="dp-row" on:click=move |_| {
+  5521	                        let next = entry.path.clone();
+  5522	                        selected_path.set(Some(next.clone()));
+  5523	                        child.set(None);
+  5524	                        wasm_bindgen_futures::spawn_local(load_directory_signal(browse, browse_error, Some(next)));
+  5525	                      }><span class="dp-rowIcon">{folder_icon(16)}</span><span class="dp-rowName">{entry.name.clone()}</span><span class="dp-rowChevron">{chevron_icon(12)}</span></button></span>
+  5526	                    }).collect_view()}
+  5527	                  </div></>
+  5528	                })}
+  5529	              </div>
+  5530	              {truncated.then(|| view! { <div class="dp-status">{move || copy_value(&locale.get(), "directory-browser:browser.truncated")}</div> })}
+  5531	              {move || browse_error.get().map(|error| view! { <div class="dp-error" role="alert">{error}</div> })}
+  5532	              </div>

@@ -1,0 +1,12 @@
+{
+  "manifest_built_at": "2026-11-29T15:20:18.665153+00:00",
+  "candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "dsh_sha256": "39d7ac0d09629d5f2720aa41f64630f1223db53579f93c904d6fe260a940b35a",
+  "dsh_mtime": "2026-11-29T15:09:53.222431Z",
+  "gpui_sha256": "15935f9946dc94184203e6efcdab01abc7d6260f40663d89277515c441e4f892",
+  "gpui_mtime": "2026-11-29T15:10:09.536865Z",
+  "dsh_exact_match": true,
+  "gpui_exact_match": true,
+  "runtime_repo_head": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "runtime_repo_exact_match": true
+}

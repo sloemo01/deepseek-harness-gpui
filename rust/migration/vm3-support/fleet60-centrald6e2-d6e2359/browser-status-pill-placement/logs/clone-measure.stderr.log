@@ -1,0 +1,13 @@
+file:///Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/browser-status-pill-placement/oracle-harness/measure-clone-web.mjs:10
+const started=Date.now(); let lastGotoError=null; for(let attempt=0;attempt<12;attempt++){try{await page.goto(url,{waitUntil:'domcontentloaded',timeout:8000});lastGotoError=null;break}catch(e){lastGotoError=String(e);await page.waitForTimeout(500)}} if(lastGotoError) throw new Error(lastGotoError)
+                                                                                                                                                                                                                                                                                  ^
+
+Error: Error: page.goto: net::ERR_HTTP_RESPONSE_CODE_FAILURE at http://127.0.0.1:3080/?token=U9rFOktqeak8Nd7EZu4dcRMhNAz92S2aBRQ9gTTeWk4
+Call log:
+  - navigating to "http://127.0.0.1:3080/?token=U9rFOktqeak8Nd7EZu4dcRMhNAz92S2aBRQ9gTTeWk4", waiting until "domcontentloaded"
+
+    at file:///Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/browser-status-pill-placement/oracle-harness/measure-clone-web.mjs:10:275
+    at runNextTicks (node:internal/process/task_queues:65:5)
+    at process.processImmediate (node:internal/timers:541:9)
+
+Node.js v24.21.0

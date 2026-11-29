@@ -1,0 +1,14 @@
+--- packages/core/agent/src/runtime-types.ts:380-392 at 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+   380	     * @param payload.agent - the agent whose request failed.
+   381	     * @param payload.turn - the turn containing the failed request.
+   382	     * @param payload.step - the step containing the failed request attempt.
+   383	     * @param payload.provider - the provider selected for the failed request.
+   384	     * @param payload.failure - serializable facts normalized at the final adapter boundary.
+   385	     * @param payload.retryPolicy - the policy of the adapter registration that served the failed request.
+   386	     * @param payload.signal - the turn abort signal.
+   387	     * Scope-filtered dispatch (`@deepseek-ai/dsh-scope`): agent-scoped listeners receive only that agent.
+   388	     * @mode waterfall
+   389	     */
+   390	    'agent/request-error'(this: Scoped<Agent>, payload: { agent: Agent; turn: number; step: number; provider: string; failure: LlmFailure; retryPolicy: ResolvedRetryPolicy | undefined; signal: AbortSignal }, next: () => Promise<RequestErrorAction>): Promise<RequestErrorAction>
+   391	    /**
+   392	     * Process-local assistant-stream publication. Chunk frames are transient;

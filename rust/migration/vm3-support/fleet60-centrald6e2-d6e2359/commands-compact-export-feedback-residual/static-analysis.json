@@ -1,0 +1,2056 @@
+{
+  "generated_at": "2026-11-29T15:36:03.849846Z",
+  "candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "previous_complete_baseline_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "oracle_file_comparisons": [
+    {
+      "path": "packages/interaction/commands/src/index.ts",
+      "candidate_present": true,
+      "oracle_present": true,
+      "candidate_sha256": "8d61a004286427b8e91e0b3a01a8e703205ee759151635d4d23cf29eb4233381",
+      "oracle_sha256": "8d61a004286427b8e91e0b3a01a8e703205ee759151635d4d23cf29eb4233381",
+      "byte_identical": true
+    },
+    {
+      "path": "packages/api/session-controller/src/client/sessions/session.ts",
+      "candidate_present": true,
+      "oracle_present": true,
+      "candidate_sha256": "2ead090570c0e5d41e27fdca8792a9d1c2c1b8fbb84280804776117f230136de",
+      "oracle_sha256": "2ead090570c0e5d41e27fdca8792a9d1c2c1b8fbb84280804776117f230136de",
+      "byte_identical": true
+    },
+    {
+      "path": "packages/client/ui-commands/src/client/service.ts",
+      "candidate_present": true,
+      "oracle_present": true,
+      "candidate_sha256": "9ac016bff14781252421071054356e16c01a44fcadd09a6a6f45a01beaf6e2ac",
+      "oracle_sha256": "9ac016bff14781252421071054356e16c01a44fcadd09a6a6f45a01beaf6e2ac",
+      "byte_identical": true
+    },
+    {
+      "path": "packages/compaction/command-compact/src/index.ts",
+      "candidate_present": true,
+      "oracle_present": true,
+      "candidate_sha256": "62a90a84b6bb2499307426ebc0d54cb53c8792f99ea56bb027c0f3c5d55fd8bd",
+      "oracle_sha256": "62a90a84b6bb2499307426ebc0d54cb53c8792f99ea56bb027c0f3c5d55fd8bd",
+      "byte_identical": true
+    },
+    {
+      "path": "packages/feedback/command-feedback/src/index.ts",
+      "candidate_present": true,
+      "oracle_present": true,
+      "candidate_sha256": "aa4342eaafcd7ba6cbbc93de1654855d615ea53883a8e30d8776de2aa376ff40",
+      "oracle_sha256": "aa4342eaafcd7ba6cbbc93de1654855d615ea53883a8e30d8776de2aa376ff40",
+      "byte_identical": true
+    },
+    {
+      "path": "packages/session-query/session-log-export/src/index.ts",
+      "candidate_present": true,
+      "oracle_present": true,
+      "candidate_sha256": "a5123ad9800e903902e5e6057562ab25f44fe8adbba418efc610bf549588c674",
+      "oracle_sha256": "a5123ad9800e903902e5e6057562ab25f44fe8adbba418efc610bf549588c674",
+      "byte_identical": true
+    },
+    {
+      "path": "packages/session-query/session-log-export/src/client/index.ts",
+      "candidate_present": true,
+      "oracle_present": true,
+      "candidate_sha256": "667da5ec691f587b2ccc1b5f838d5f7a0809b33427269936312d6c2bead13240",
+      "oracle_sha256": "667da5ec691f587b2ccc1b5f838d5f7a0809b33427269936312d6c2bead13240",
+      "byte_identical": true
+    },
+    {
+      "path": "packages/session-query/session-log-export/src/client/controller.ts",
+      "candidate_present": true,
+      "oracle_present": true,
+      "candidate_sha256": "d1b8937ca1fbdd91cb426f8734a629f45149b24171f406915576fdfbf6659e16",
+      "oracle_sha256": "d1b8937ca1fbdd91cb426f8734a629f45149b24171f406915576fdfbf6659e16",
+      "byte_identical": true
+    },
+    {
+      "path": "packages/session-query/session-log-export/src/archive.ts",
+      "candidate_present": true,
+      "oracle_present": true,
+      "candidate_sha256": "bc6d96b8ac8dffe730cb1c363f99cdb2648104817757c3307976d3a6ef0e0d10",
+      "oracle_sha256": "bc6d96b8ac8dffe730cb1c363f99cdb2648104817757c3307976d3a6ef0e0d10",
+      "byte_identical": true
+    },
+    {
+      "path": "apps/desktop-host/src/index.ts",
+      "candidate_present": true,
+      "oracle_present": true,
+      "candidate_sha256": "ce547588f1c635692aecb20c0fb7c1ef3801b34cd27c732147e12e7dee646404",
+      "oracle_sha256": "ce547588f1c635692aecb20c0fb7c1ef3801b34cd27c732147e12e7dee646404",
+      "byte_identical": true
+    },
+    {
+      "path": "packages/host/authentication-desktop/src/index.ts",
+      "candidate_present": true,
+      "oracle_present": true,
+      "candidate_sha256": "297872098b0146a9d73a932b658125c8e0134f84958876351f4d9b69415101ef",
+      "oracle_sha256": "297872098b0146a9d73a932b658125c8e0134f84958876351f4d9b69415101ef",
+      "byte_identical": true
+    }
+  ],
+  "oracle_all_identical": true,
+  "region_comparisons": [
+    {
+      "name": "backend-live-command-agent",
+      "path": "rust/apps/web/src/backend.rs",
+      "start_marker": "struct LiveSlashCommandAgent",
+      "end_marker": "/// Oracle legacy-tooling composition",
+      "baseline": {
+        "commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+        "start": 1876,
+        "end": 1922,
+        "sha256": "e2aae2fcbd9e479ff772016498b8b65ba9f31752aaf1581e35c2ccfcd7005258"
+      },
+      "candidate": {
+        "commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+        "start": 1876,
+        "end": 1922,
+        "sha256": "e2aae2fcbd9e479ff772016498b8b65ba9f31752aaf1581e35c2ccfcd7005258"
+      },
+      "byte_identical_since_fleet58": true
+    },
+    {
+      "name": "backend-execute-slash-command",
+      "path": "rust/apps/web/src/backend.rs",
+      "start_marker": "async fn execute_slash_command",
+      "end_marker": "/// Stable runtime token",
+      "baseline": {
+        "commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+        "start": 2952,
+        "end": 2996,
+        "sha256": "5a09dc8adda65a48071d937e5cb8dfa820ca8e20a2aaec0092950dc7e78e1405"
+      },
+      "candidate": {
+        "commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+        "start": 2952,
+        "end": 2996,
+        "sha256": "5a09dc8adda65a48071d937e5cb8dfa820ca8e20a2aaec0092950dc7e78e1405"
+      },
+      "byte_identical_since_fleet58": true
+    },
+    {
+      "name": "backend-commands-registration",
+      "path": "rust/apps/web/src/backend.rs",
+      "start_marker": "// Oracle anchor: `packages/interaction/commands/src/index.ts` `list`",
+      "end_marker": "register_unary(&mut dispatcher, \"session\", \"create\"",
+      "baseline": {
+        "commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+        "start": 5809,
+        "end": 5851,
+        "sha256": "b32e1f7345d9c4e506ccbb6e1a1cbea5b0f4c11772af65adeb19a32ed10dc56c"
+      },
+      "candidate": {
+        "commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+        "start": 5809,
+        "end": 5851,
+        "sha256": "b32e1f7345d9c4e506ccbb6e1a1cbea5b0f4c11772af65adeb19a32ed10dc56c"
+      },
+      "byte_identical_since_fleet58": true
+    },
+    {
+      "name": "gpui-execute-command-line",
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "start_marker": "fn execute_command_line",
+      "end_marker": "fn handle_command_menu_key",
+      "baseline": {
+        "commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+        "start": 12188,
+        "end": 12210,
+        "sha256": "b3f653cbdd0b13927df7caa9389351110517d44bca4b097113127de67f54ff4f"
+      },
+      "candidate": {
+        "commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+        "start": 12208,
+        "end": 12230,
+        "sha256": "b3f653cbdd0b13927df7caa9389351110517d44bca4b097113127de67f54ff4f"
+      },
+      "byte_identical_since_fleet58": true
+    },
+    {
+      "name": "gpui-session-menu-download",
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "start_marker": "let log = serde_json::to_string_pretty(&snapshot)",
+      "end_marker": "rows = rows.child(div().h(px(1.0))",
+      "baseline": {
+        "commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+        "start": 20557,
+        "end": 20571,
+        "sha256": "1a9103b093d23b0cd34c3000bc0a721c0df52525b3432131aacc7501b58aef22"
+      },
+      "candidate": {
+        "commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+        "start": 20606,
+        "end": 20620,
+        "sha256": "1a9103b093d23b0cd34c3000bc0a721c0df52525b3432131aacc7501b58aef22"
+      },
+      "byte_identical_since_fleet58": true
+    },
+    {
+      "name": "browser-execute-slash-command",
+      "path": "rust/crates/client/web/src/browser_app.rs",
+      "start_marker": "async fn execute_slash_command",
+      "end_marker": "fn insert_composer_reference",
+      "baseline": {
+        "commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+        "start": 4147,
+        "end": 4194,
+        "sha256": "902996be7132224506c61191be1f9f9b00390ce6772e3f578451001c06da3e3e"
+      },
+      "candidate": {
+        "commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+        "start": 4152,
+        "end": 4199,
+        "sha256": "902996be7132224506c61191be1f9f9b00390ce6772e3f578451001c06da3e3e"
+      },
+      "byte_identical_since_fleet58": true
+    },
+    {
+      "name": "ui-commands-admit-outcome",
+      "path": "rust/crates/client/ui-commands/src/units/u144b/surface.rs",
+      "start_marker": "pub fn admit_outcome",
+      "end_marker": "#[cfg(test)]",
+      "baseline": {
+        "commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+        "start": 607,
+        "end": 624,
+        "sha256": "2208b00f2278df0f0fed734044358835e1caa72462cb8e347736821f199f7393"
+      },
+      "candidate": {
+        "commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+        "start": 607,
+        "end": 624,
+        "sha256": "2208b00f2278df0f0fed734044358835e1caa72462cb8e347736821f199f7393"
+      },
+      "byte_identical_since_fleet58": true
+    },
+    {
+      "name": "worker-fetch-route-buffered-exchange",
+      "path": "rust/crates/cordis/src/js_bridge/node_worker.rs",
+      "start_marker": "// Mirrors packages/client/connection/src/rpc-host.ts assertFetchRoute:",
+      "end_marker": "function makeWebServerProjection",
+      "baseline": {
+        "commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+        "start": 4667,
+        "end": 4731,
+        "sha256": "a0d29a3538636a6b111598f3b6867843edfbb8cb94463fc60d2661a6048e9dc9"
+      },
+      "candidate": {
+        "commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+        "start": 4679,
+        "end": 4743,
+        "sha256": "a0d29a3538636a6b111598f3b6867843edfbb8cb94463fc60d2661a6048e9dc9"
+      },
+      "byte_identical_since_fleet58": true
+    },
+    {
+      "name": "worker-handle-invoke-command",
+      "path": "rust/crates/cordis/src/js_bridge/node_worker.rs",
+      "start_marker": "async function handleInvokeCommand",
+      "end_marker": "// Web route invocation",
+      "baseline": {
+        "commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+        "start": 6611,
+        "end": 6639,
+        "sha256": "70cd58c8d14bfab9200da8612de193ae65d96ebdded38817c57df65218613dde"
+      },
+      "candidate": {
+        "commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+        "start": 6623,
+        "end": 6651,
+        "sha256": "70cd58c8d14bfab9200da8612de193ae65d96ebdded38817c57df65218613dde"
+      },
+      "byte_identical_since_fleet58": true
+    },
+    {
+      "name": "worker-serialize-web-route-response",
+      "path": "rust/crates/cordis/src/js_bridge/node_worker.rs",
+      "start_marker": "async function serializeWebRouteResponse",
+      "end_marker": "// The oracle default bind is loopback",
+      "baseline": {
+        "commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+        "start": 6651,
+        "end": 6677,
+        "sha256": "ad79cc688f47383556e04961fbb409cf3b70adf3a59747f6b4eedcb9ae831854"
+      },
+      "candidate": {
+        "commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+        "start": 6663,
+        "end": 6689,
+        "sha256": "ad79cc688f47383556e04961fbb409cf3b70adf3a59747f6b4eedcb9ae831854"
+      },
+      "byte_identical_since_fleet58": true
+    },
+    {
+      "name": "worker-handle-invoke-web-route",
+      "path": "rust/crates/cordis/src/js_bridge/node_worker.rs",
+      "start_marker": "async function handleInvokeWebRoute",
+      "end_marker": "async function handleInvokeLlmAdapter",
+      "baseline": {
+        "commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+        "start": 7129,
+        "end": 7198,
+        "sha256": "fe79d4f9349c3f15de4063ed40193245f087c4c9042ecbc1fe8156683ed03e13"
+      },
+      "candidate": {
+        "commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+        "start": 7141,
+        "end": 7210,
+        "sha256": "fe79d4f9349c3f15de4063ed40193245f087c4c9042ecbc1fe8156683ed03e13"
+      },
+      "byte_identical_since_fleet58": true
+    }
+  ],
+  "whole_file_comparisons": [
+    {
+      "path": "rust/crates/interaction/commands/src/units/u007c/js_mirror.rs",
+      "baseline_sha256": "0fd2a9e5f8aa772df184abbf3bbe90a7976d14b080df097657033b1fc1eef9f6",
+      "candidate_sha256": "0fd2a9e5f8aa772df184abbf3bbe90a7976d14b080df097657033b1fc1eef9f6",
+      "byte_identical_since_fleet58": true,
+      "candidate_lines": 377
+    },
+    {
+      "path": "rust/crates/interaction/commands/src/units/u007c/runtime.rs",
+      "baseline_sha256": "b6309ca75c1c6fefc12c2f8be674d8d489d8a73daaa986bf8936e0605ec43102",
+      "candidate_sha256": "b6309ca75c1c6fefc12c2f8be674d8d489d8a73daaa986bf8936e0605ec43102",
+      "byte_identical_since_fleet58": true,
+      "candidate_lines": 1177
+    },
+    {
+      "path": "rust/crates/session-query/session-log-export/src/units/u030b/archive.rs",
+      "baseline_sha256": "2112e2ae99ab12cf45fa13148391ca487c2b82dd488e2f1483472830cb90f10f",
+      "candidate_sha256": "2112e2ae99ab12cf45fa13148391ca487c2b82dd488e2f1483472830cb90f10f",
+      "byte_identical_since_fleet58": true,
+      "candidate_lines": 324
+    },
+    {
+      "path": "rust/crates/session-query/session-log-export/src/units/u030b/client.rs",
+      "baseline_sha256": "3df43e114b40877e054839bb4d8325acc213546f2fcc6ee92657db0495eed5cf",
+      "candidate_sha256": "3df43e114b40877e054839bb4d8325acc213546f2fcc6ee92657db0495eed5cf",
+      "byte_identical_since_fleet58": true,
+      "candidate_lines": 122
+    },
+    {
+      "path": "rust/crates/session-query/session-log-export/src/units/u030b/routes.rs",
+      "baseline_sha256": "5775d523476f6f9e6d2adbb46f94381ca7559d5b3b2a28eee5882e63a20bae66",
+      "candidate_sha256": "5775d523476f6f9e6d2adbb46f94381ca7559d5b3b2a28eee5882e63a20bae66",
+      "byte_identical_since_fleet58": true,
+      "candidate_lines": 63
+    },
+    {
+      "path": "rust/crates/api/session-controller/src/units/u003/session.rs",
+      "baseline_sha256": "1e0c24f9ddd399d04023ae4d6cbde49c03ad85055f4003005142ebc925ad2fe6",
+      "candidate_sha256": "1e0c24f9ddd399d04023ae4d6cbde49c03ad85055f4003005142ebc925ad2fe6",
+      "byte_identical_since_fleet58": true,
+      "candidate_lines": 1998
+    },
+    {
+      "path": "rust/apps/dsh/src/desktop.rs",
+      "baseline_sha256": "025dd1a0a7f36ab53c9169174a016bc4214869e276c44ca2e7d959cbcffc7c2e",
+      "candidate_sha256": "025dd1a0a7f36ab53c9169174a016bc4214869e276c44ca2e7d959cbcffc7c2e",
+      "byte_identical_since_fleet58": true,
+      "candidate_lines": 496
+    },
+    {
+      "path": "rust/crates/host/authentication-desktop/src/units/u007a/plugin.rs",
+      "baseline_sha256": "cf653835d536d4c65e985c0e681952ff05df6112c46f932449e457bf0a4aead7",
+      "candidate_sha256": "cf653835d536d4c65e985c0e681952ff05df6112c46f932449e457bf0a4aead7",
+      "byte_identical_since_fleet58": true,
+      "candidate_lines": 467
+    },
+    {
+      "path": "rust/crates/host/webserver/src/units/u007c/server.rs",
+      "baseline_sha256": "dc667760d9c8ca547089f5fbf23a5ba43b3c6d313ec65e48edd12eaf420fcf75",
+      "candidate_sha256": "dc667760d9c8ca547089f5fbf23a5ba43b3c6d313ec65e48edd12eaf420fcf75",
+      "byte_identical_since_fleet58": true,
+      "candidate_lines": 1738
+    }
+  ],
+  "all_defect_owning_regions_byte_identical_since_fleet58": true,
+  "production_grep_facts": {
+    "rust/apps/web/src/backend.rs": {
+      "commands/execute": {
+        "count": 4,
+        "matches": [
+          {
+            "line": 2991,
+            "text": "if error.is_abort() { \"gateway/cancelled\" } else { \"commands/execute-failed\" },"
+          },
+          {
+            "line": 5843,
+            "text": "let id: String = decode(&args, 0, \"commands/execute agentId\")?;"
+          },
+          {
+            "line": 5844,
+            "text": "let line: String = decode(&args, 1, \"commands/execute line\")?;"
+          },
+          {
+            "line": 5846,
+            "text": "decode(&args, 2, \"commands/execute submittedAttachments\")?;"
+          }
+        ]
+      },
+      "commands/list": {
+        "count": 2,
+        "matches": [
+          {
+            "line": 2343,
+            "text": "/// Canonical slash-command registry owning the `commands/list` Remote"
+          },
+          {
+            "line": 5817,
+            "text": "let agent_id: String = decode(&args, 0, \"commands/list agentId\")?;"
+          }
+        ]
+      },
+      "command/executed": {
+        "count": 0,
+        "matches": []
+      },
+      "session.export": {
+        "count": 0,
+        "matches": []
+      },
+      "feedback/record": {
+        "count": 0,
+        "matches": []
+      },
+      "compactNow": {
+        "count": 0,
+        "matches": []
+      },
+      "DesktopAuthentication": {
+        "count": 0,
+        "matches": []
+      },
+      "install_webserver_admission": {
+        "count": 0,
+        "matches": []
+      },
+      "dsh-desktop-session": {
+        "count": 0,
+        "matches": []
+      },
+      "dsh-session-log.json": {
+        "count": 0,
+        "matches": []
+      },
+      "arrayBuffer": {
+        "count": 0,
+        "matches": []
+      },
+      "bodyBase64": {
+        "count": 0,
+        "matches": []
+      },
+      "write_zip": {
+        "count": 0,
+        "matches": []
+      },
+      "unknown or malformed command": {
+        "count": 0,
+        "matches": []
+      },
+      "Unknown or unavailable slash command": {
+        "count": 0,
+        "matches": []
+      },
+      "admit_outcome": {
+        "count": 0,
+        "matches": []
+      },
+      "execute_command_line": {
+        "count": 0,
+        "matches": []
+      },
+      "session.append": {
+        "count": 2,
+        "matches": [
+          {
+            "line": 3287,
+            "text": "session.append(SessionEventInput {"
+          },
+          {
+            "line": 6769,
+            "text": "session.append(SessionEventInput {"
+          }
+        ]
+      },
+      "runMaintenance": {
+        "count": 0,
+        "matches": []
+      },
+      "download(sessionId": {
+        "count": 0,
+        "matches": []
+      }
+    },
+    "rust/apps/dsh/src/desktop_remote.rs": {
+      "commands/execute": {
+        "count": 1,
+        "matches": [
+          {
+            "line": 1858,
+            "text": "\"commands/execute\","
+          }
+        ]
+      },
+      "commands/list": {
+        "count": 8,
+        "matches": [
+          {
+            "line": 925,
+            "text": "// durable fix for the missing-route defect class (`commands/list`,"
+          },
+          {
+            "line": 1853,
+            "text": "let commands = unary(state.clone(), \"commands/list\", json!({\"agentId\":id})).await;"
+          },
+          {
+            "line": 2784,
+            "text": "/// (runtime evidence: `gateway/internal: Host unary commands/list failed"
+          },
+          {
+            "line": 2858,
+            "text": "\"commands/list\","
+          },
+          {
+            "line": 2922,
+            "text": "/// Runtime-evidence regression: `commands/list` must serve the real"
+          },
+          {
+            "line": 2967,
+            "text": "\"commands/list\","
+          },
+          {
+            "line": 2973,
+            "text": "\"commands/list failed — the b1d60b2a47 404 defect regressed: {listed}\""
+          },
+          {
+            "line": 2977,
+            "text": "\"commands/list returns the name-sorted descriptor array: {listed}\""
+          }
+        ]
+      },
+      "command/executed": {
+        "count": 0,
+        "matches": []
+      },
+      "session.export": {
+        "count": 0,
+        "matches": []
+      },
+      "feedback/record": {
+        "count": 0,
+        "matches": []
+      },
+      "compactNow": {
+        "count": 0,
+        "matches": []
+      },
+      "DesktopAuthentication": {
+        "count": 0,
+        "matches": []
+      },
+      "install_webserver_admission": {
+        "count": 0,
+        "matches": []
+      },
+      "dsh-desktop-session": {
+        "count": 0,
+        "matches": []
+      },
+      "dsh-session-log.json": {
+        "count": 0,
+        "matches": []
+      },
+      "arrayBuffer": {
+        "count": 0,
+        "matches": []
+      },
+      "bodyBase64": {
+        "count": 0,
+        "matches": []
+      },
+      "write_zip": {
+        "count": 0,
+        "matches": []
+      },
+      "unknown or malformed command": {
+        "count": 0,
+        "matches": []
+      },
+      "Unknown or unavailable slash command": {
+        "count": 0,
+        "matches": []
+      },
+      "admit_outcome": {
+        "count": 0,
+        "matches": []
+      },
+      "execute_command_line": {
+        "count": 0,
+        "matches": []
+      },
+      "session.append": {
+        "count": 0,
+        "matches": []
+      },
+      "runMaintenance": {
+        "count": 0,
+        "matches": []
+      },
+      "download(sessionId": {
+        "count": 0,
+        "matches": []
+      }
+    },
+    "rust/apps/dsh/src/desktop.rs": {
+      "commands/execute": {
+        "count": 0,
+        "matches": []
+      },
+      "commands/list": {
+        "count": 0,
+        "matches": []
+      },
+      "command/executed": {
+        "count": 0,
+        "matches": []
+      },
+      "session.export": {
+        "count": 0,
+        "matches": []
+      },
+      "feedback/record": {
+        "count": 0,
+        "matches": []
+      },
+      "compactNow": {
+        "count": 0,
+        "matches": []
+      },
+      "DesktopAuthentication": {
+        "count": 0,
+        "matches": []
+      },
+      "install_webserver_admission": {
+        "count": 0,
+        "matches": []
+      },
+      "dsh-desktop-session": {
+        "count": 0,
+        "matches": []
+      },
+      "dsh-session-log.json": {
+        "count": 0,
+        "matches": []
+      },
+      "arrayBuffer": {
+        "count": 0,
+        "matches": []
+      },
+      "bodyBase64": {
+        "count": 0,
+        "matches": []
+      },
+      "write_zip": {
+        "count": 0,
+        "matches": []
+      },
+      "unknown or malformed command": {
+        "count": 0,
+        "matches": []
+      },
+      "Unknown or unavailable slash command": {
+        "count": 0,
+        "matches": []
+      },
+      "admit_outcome": {
+        "count": 0,
+        "matches": []
+      },
+      "execute_command_line": {
+        "count": 0,
+        "matches": []
+      },
+      "session.append": {
+        "count": 0,
+        "matches": []
+      },
+      "runMaintenance": {
+        "count": 0,
+        "matches": []
+      },
+      "download(sessionId": {
+        "count": 0,
+        "matches": []
+      }
+    },
+    "rust/apps/dsh-gpui/src/main.rs": {
+      "commands/execute": {
+        "count": 0,
+        "matches": []
+      },
+      "commands/list": {
+        "count": 1,
+        "matches": [
+          {
+            "line": 12129,
+            "text": "\"commands/list\","
+          }
+        ]
+      },
+      "command/executed": {
+        "count": 0,
+        "matches": []
+      },
+      "session.export": {
+        "count": 0,
+        "matches": []
+      },
+      "feedback/record": {
+        "count": 0,
+        "matches": []
+      },
+      "compactNow": {
+        "count": 0,
+        "matches": []
+      },
+      "DesktopAuthentication": {
+        "count": 0,
+        "matches": []
+      },
+      "install_webserver_admission": {
+        "count": 0,
+        "matches": []
+      },
+      "dsh-desktop-session": {
+        "count": 0,
+        "matches": []
+      },
+      "dsh-session-log.json": {
+        "count": 2,
+        "matches": [
+          {
+            "line": 20614,
+            "text": ".map(|home| format!(\"{home}/Downloads/dsh-session-log.json\"))"
+          },
+          {
+            "line": 20615,
+            "text": ".unwrap_or_else(|_| \"dsh-session-log.json\".to_owned());"
+          }
+        ]
+      },
+      "arrayBuffer": {
+        "count": 0,
+        "matches": []
+      },
+      "bodyBase64": {
+        "count": 0,
+        "matches": []
+      },
+      "write_zip": {
+        "count": 0,
+        "matches": []
+      },
+      "unknown or malformed command": {
+        "count": 0,
+        "matches": []
+      },
+      "Unknown or unavailable slash command": {
+        "count": 0,
+        "matches": []
+      },
+      "admit_outcome": {
+        "count": 0,
+        "matches": []
+      },
+      "execute_command_line": {
+        "count": 3,
+        "matches": [
+          {
+            "line": 5119,
+            "text": "this.execute_command_line(line, true, cx);"
+          },
+          {
+            "line": 12208,
+            "text": "fn execute_command_line(&mut self, line: String, clear_draft: bool, cx: &mut Context<Self>) {"
+          },
+          {
+            "line": 12320,
+            "text": "self.execute_command_line(format!(\"/{}\", command.name), false, cx);"
+          }
+        ]
+      },
+      "session.append": {
+        "count": 0,
+        "matches": []
+      },
+      "runMaintenance": {
+        "count": 0,
+        "matches": []
+      },
+      "download(sessionId": {
+        "count": 0,
+        "matches": []
+      }
+    },
+    "rust/crates/client/web/src/browser_app.rs": {
+      "commands/execute": {
+        "count": 2,
+        "matches": [
+          {
+            "line": 4150,
+            "text": "/// Execute one Host command through the same `commands/execute` admission"
+          },
+          {
+            "line": 4159,
+            "text": "\"commands/execute\","
+          }
+        ]
+      },
+      "commands/list": {
+        "count": 4,
+        "matches": [
+          {
+            "line": 1007,
+            "text": "/// Host-published slash command row (`commands/list`), the dynamic half of"
+          },
+          {
+            "line": 1420,
+            "text": "/// `(session id, rows)` of the host command catalog once `commands/list`"
+          },
+          {
+            "line": 11241,
+            "text": "/// Parse the host `commands/list` answer into descriptor rows, bounded like"
+          },
+          {
+            "line": 11354,
+            "text": "let result = unary_call(\"commands/list\", json!({\"agentId\": session_id.clone()})).await;"
+          }
+        ]
+      },
+      "command/executed": {
+        "count": 0,
+        "matches": []
+      },
+      "session.export": {
+        "count": 0,
+        "matches": []
+      },
+      "feedback/record": {
+        "count": 0,
+        "matches": []
+      },
+      "compactNow": {
+        "count": 0,
+        "matches": []
+      },
+      "DesktopAuthentication": {
+        "count": 0,
+        "matches": []
+      },
+      "install_webserver_admission": {
+        "count": 0,
+        "matches": []
+      },
+      "dsh-desktop-session": {
+        "count": 0,
+        "matches": []
+      },
+      "dsh-session-log.json": {
+        "count": 0,
+        "matches": []
+      },
+      "arrayBuffer": {
+        "count": 0,
+        "matches": []
+      },
+      "bodyBase64": {
+        "count": 0,
+        "matches": []
+      },
+      "write_zip": {
+        "count": 0,
+        "matches": []
+      },
+      "unknown or malformed command": {
+        "count": 0,
+        "matches": []
+      },
+      "Unknown or unavailable slash command": {
+        "count": 1,
+        "matches": [
+          {
+            "line": 4190,
+            "text": ".set(Some(\"Unknown or unavailable slash command\".to_owned()));"
+          }
+        ]
+      },
+      "admit_outcome": {
+        "count": 0,
+        "matches": []
+      },
+      "execute_command_line": {
+        "count": 0,
+        "matches": []
+      },
+      "session.append": {
+        "count": 0,
+        "matches": []
+      },
+      "runMaintenance": {
+        "count": 0,
+        "matches": []
+      },
+      "download(sessionId": {
+        "count": 0,
+        "matches": []
+      }
+    },
+    "rust/crates/interaction/commands/src/units/u007c/js_mirror.rs": {
+      "commands/execute": {
+        "count": 0,
+        "matches": []
+      },
+      "commands/list": {
+        "count": 0,
+        "matches": []
+      },
+      "command/executed": {
+        "count": 0,
+        "matches": []
+      },
+      "session.export": {
+        "count": 0,
+        "matches": []
+      },
+      "feedback/record": {
+        "count": 0,
+        "matches": []
+      },
+      "compactNow": {
+        "count": 0,
+        "matches": []
+      },
+      "DesktopAuthentication": {
+        "count": 0,
+        "matches": []
+      },
+      "install_webserver_admission": {
+        "count": 0,
+        "matches": []
+      },
+      "dsh-desktop-session": {
+        "count": 0,
+        "matches": []
+      },
+      "dsh-session-log.json": {
+        "count": 0,
+        "matches": []
+      },
+      "arrayBuffer": {
+        "count": 0,
+        "matches": []
+      },
+      "bodyBase64": {
+        "count": 0,
+        "matches": []
+      },
+      "write_zip": {
+        "count": 0,
+        "matches": []
+      },
+      "unknown or malformed command": {
+        "count": 0,
+        "matches": []
+      },
+      "Unknown or unavailable slash command": {
+        "count": 0,
+        "matches": []
+      },
+      "admit_outcome": {
+        "count": 0,
+        "matches": []
+      },
+      "execute_command_line": {
+        "count": 0,
+        "matches": []
+      },
+      "session.append": {
+        "count": 0,
+        "matches": []
+      },
+      "runMaintenance": {
+        "count": 0,
+        "matches": []
+      },
+      "download(sessionId": {
+        "count": 0,
+        "matches": []
+      }
+    },
+    "rust/crates/interaction/commands/src/units/u007c/runtime.rs": {
+      "commands/execute": {
+        "count": 0,
+        "matches": []
+      },
+      "commands/list": {
+        "count": 0,
+        "matches": []
+      },
+      "command/executed": {
+        "count": 0,
+        "matches": []
+      },
+      "session.export": {
+        "count": 0,
+        "matches": []
+      },
+      "feedback/record": {
+        "count": 0,
+        "matches": []
+      },
+      "compactNow": {
+        "count": 0,
+        "matches": []
+      },
+      "DesktopAuthentication": {
+        "count": 0,
+        "matches": []
+      },
+      "install_webserver_admission": {
+        "count": 0,
+        "matches": []
+      },
+      "dsh-desktop-session": {
+        "count": 0,
+        "matches": []
+      },
+      "dsh-session-log.json": {
+        "count": 0,
+        "matches": []
+      },
+      "arrayBuffer": {
+        "count": 0,
+        "matches": []
+      },
+      "bodyBase64": {
+        "count": 0,
+        "matches": []
+      },
+      "write_zip": {
+        "count": 0,
+        "matches": []
+      },
+      "unknown or malformed command": {
+        "count": 0,
+        "matches": []
+      },
+      "Unknown or unavailable slash command": {
+        "count": 0,
+        "matches": []
+      },
+      "admit_outcome": {
+        "count": 0,
+        "matches": []
+      },
+      "execute_command_line": {
+        "count": 0,
+        "matches": []
+      },
+      "session.append": {
+        "count": 0,
+        "matches": []
+      },
+      "runMaintenance": {
+        "count": 0,
+        "matches": []
+      },
+      "download(sessionId": {
+        "count": 0,
+        "matches": []
+      }
+    },
+    "rust/crates/cordis/src/js_bridge/node_worker.rs": {
+      "commands/execute": {
+        "count": 0,
+        "matches": []
+      },
+      "commands/list": {
+        "count": 0,
+        "matches": []
+      },
+      "command/executed": {
+        "count": 0,
+        "matches": []
+      },
+      "session.export": {
+        "count": 0,
+        "matches": []
+      },
+      "feedback/record": {
+        "count": 0,
+        "matches": []
+      },
+      "compactNow": {
+        "count": 0,
+        "matches": []
+      },
+      "DesktopAuthentication": {
+        "count": 0,
+        "matches": []
+      },
+      "install_webserver_admission": {
+        "count": 0,
+        "matches": []
+      },
+      "dsh-desktop-session": {
+        "count": 0,
+        "matches": []
+      },
+      "dsh-session-log.json": {
+        "count": 0,
+        "matches": []
+      },
+      "arrayBuffer": {
+        "count": 2,
+        "matches": [
+          {
+            "line": 4732,
+            "text": "const bytes = Buffer.from(await response.arrayBuffer());"
+          },
+          {
+            "line": 6679,
+            "text": "const buffer = Buffer.from(await response.arrayBuffer());"
+          }
+        ]
+      },
+      "bodyBase64": {
+        "count": 6,
+        "matches": [
+          {
+            "line": 6677,
+            "text": "let bodyBase64;"
+          },
+          {
+            "line": 6680,
+            "text": "if (buffer.length > 0) bodyBase64 = buffer.toString('base64');"
+          },
+          {
+            "line": 6686,
+            "text": "bodyBase64,"
+          },
+          {
+            "line": 7150,
+            "text": "const bodyBytes = typeof facts?.bodyBase64 === 'string' ? Buffer.from(facts.bodyBase64, 'base64') : undefined;"
+          },
+          {
+            "line": 7195,
+            "text": "bodyBase64: undefined,"
+          },
+          {
+            "line": 7205,
+            "text": "bodyBase64: body.length > 0 ? body.toString('base64') : undefined,"
+          }
+        ]
+      },
+      "write_zip": {
+        "count": 0,
+        "matches": []
+      },
+      "unknown or malformed command": {
+        "count": 0,
+        "matches": []
+      },
+      "Unknown or unavailable slash command": {
+        "count": 0,
+        "matches": []
+      },
+      "admit_outcome": {
+        "count": 0,
+        "matches": []
+      },
+      "execute_command_line": {
+        "count": 0,
+        "matches": []
+      },
+      "session.append": {
+        "count": 0,
+        "matches": []
+      },
+      "runMaintenance": {
+        "count": 0,
+        "matches": []
+      },
+      "download(sessionId": {
+        "count": 0,
+        "matches": []
+      }
+    },
+    "rust/crates/session-query/session-log-export/src/units/u030b/archive.rs": {
+      "commands/execute": {
+        "count": 0,
+        "matches": []
+      },
+      "commands/list": {
+        "count": 0,
+        "matches": []
+      },
+      "command/executed": {
+        "count": 0,
+        "matches": []
+      },
+      "session.export": {
+        "count": 0,
+        "matches": []
+      },
+      "feedback/record": {
+        "count": 0,
+        "matches": []
+      },
+      "compactNow": {
+        "count": 0,
+        "matches": []
+      },
+      "DesktopAuthentication": {
+        "count": 0,
+        "matches": []
+      },
+      "install_webserver_admission": {
+        "count": 0,
+        "matches": []
+      },
+      "dsh-desktop-session": {
+        "count": 0,
+        "matches": []
+      },
+      "dsh-session-log.json": {
+        "count": 0,
+        "matches": []
+      },
+      "arrayBuffer": {
+        "count": 0,
+        "matches": []
+      },
+      "bodyBase64": {
+        "count": 0,
+        "matches": []
+      },
+      "write_zip": {
+        "count": 1,
+        "matches": [
+          {
+            "line": 250,
+            "text": "pub fn write_zip(entries: &[SessionLogZipEntry]) -> Result<Vec<u8>, String> {"
+          }
+        ]
+      },
+      "unknown or malformed command": {
+        "count": 0,
+        "matches": []
+      },
+      "Unknown or unavailable slash command": {
+        "count": 0,
+        "matches": []
+      },
+      "admit_outcome": {
+        "count": 0,
+        "matches": []
+      },
+      "execute_command_line": {
+        "count": 0,
+        "matches": []
+      },
+      "session.append": {
+        "count": 0,
+        "matches": []
+      },
+      "runMaintenance": {
+        "count": 0,
+        "matches": []
+      },
+      "download(sessionId": {
+        "count": 0,
+        "matches": []
+      }
+    },
+    "rust/crates/session-query/session-log-export/src/units/u030b/client.rs": {
+      "commands/execute": {
+        "count": 0,
+        "matches": []
+      },
+      "commands/list": {
+        "count": 0,
+        "matches": []
+      },
+      "command/executed": {
+        "count": 0,
+        "matches": []
+      },
+      "session.export": {
+        "count": 0,
+        "matches": []
+      },
+      "feedback/record": {
+        "count": 0,
+        "matches": []
+      },
+      "compactNow": {
+        "count": 0,
+        "matches": []
+      },
+      "DesktopAuthentication": {
+        "count": 0,
+        "matches": []
+      },
+      "install_webserver_admission": {
+        "count": 0,
+        "matches": []
+      },
+      "dsh-desktop-session": {
+        "count": 0,
+        "matches": []
+      },
+      "dsh-session-log.json": {
+        "count": 0,
+        "matches": []
+      },
+      "arrayBuffer": {
+        "count": 0,
+        "matches": []
+      },
+      "bodyBase64": {
+        "count": 0,
+        "matches": []
+      },
+      "write_zip": {
+        "count": 0,
+        "matches": []
+      },
+      "unknown or malformed command": {
+        "count": 0,
+        "matches": []
+      },
+      "Unknown or unavailable slash command": {
+        "count": 0,
+        "matches": []
+      },
+      "admit_outcome": {
+        "count": 0,
+        "matches": []
+      },
+      "execute_command_line": {
+        "count": 0,
+        "matches": []
+      },
+      "session.append": {
+        "count": 0,
+        "matches": []
+      },
+      "runMaintenance": {
+        "count": 0,
+        "matches": []
+      },
+      "download(sessionId": {
+        "count": 0,
+        "matches": []
+      }
+    },
+    "rust/crates/session-query/session-log-export/src/units/u030b/routes.rs": {
+      "commands/execute": {
+        "count": 0,
+        "matches": []
+      },
+      "commands/list": {
+        "count": 0,
+        "matches": []
+      },
+      "command/executed": {
+        "count": 0,
+        "matches": []
+      },
+      "session.export": {
+        "count": 0,
+        "matches": []
+      },
+      "feedback/record": {
+        "count": 0,
+        "matches": []
+      },
+      "compactNow": {
+        "count": 0,
+        "matches": []
+      },
+      "DesktopAuthentication": {
+        "count": 0,
+        "matches": []
+      },
+      "install_webserver_admission": {
+        "count": 0,
+        "matches": []
+      },
+      "dsh-desktop-session": {
+        "count": 0,
+        "matches": []
+      },
+      "dsh-session-log.json": {
+        "count": 0,
+        "matches": []
+      },
+      "arrayBuffer": {
+        "count": 0,
+        "matches": []
+      },
+      "bodyBase64": {
+        "count": 0,
+        "matches": []
+      },
+      "write_zip": {
+        "count": 2,
+        "matches": [
+          {
+            "line": 2,
+            "text": "use crate::units::u030b::archive::{SessionLogZipEntry, session_log_zip_filename, write_zip};"
+          },
+          {
+            "line": 38,
+            "text": "match write_zip(&entries) {"
+          }
+        ]
+      },
+      "unknown or malformed command": {
+        "count": 0,
+        "matches": []
+      },
+      "Unknown or unavailable slash command": {
+        "count": 0,
+        "matches": []
+      },
+      "admit_outcome": {
+        "count": 0,
+        "matches": []
+      },
+      "execute_command_line": {
+        "count": 0,
+        "matches": []
+      },
+      "session.append": {
+        "count": 0,
+        "matches": []
+      },
+      "runMaintenance": {
+        "count": 0,
+        "matches": []
+      },
+      "download(sessionId": {
+        "count": 0,
+        "matches": []
+      }
+    },
+    "rust/crates/host/webserver/src/units/u007c/server.rs": {
+      "commands/execute": {
+        "count": 0,
+        "matches": []
+      },
+      "commands/list": {
+        "count": 0,
+        "matches": []
+      },
+      "command/executed": {
+        "count": 0,
+        "matches": []
+      },
+      "session.export": {
+        "count": 0,
+        "matches": []
+      },
+      "feedback/record": {
+        "count": 0,
+        "matches": []
+      },
+      "compactNow": {
+        "count": 0,
+        "matches": []
+      },
+      "DesktopAuthentication": {
+        "count": 0,
+        "matches": []
+      },
+      "install_webserver_admission": {
+        "count": 0,
+        "matches": []
+      },
+      "dsh-desktop-session": {
+        "count": 0,
+        "matches": []
+      },
+      "dsh-session-log.json": {
+        "count": 0,
+        "matches": []
+      },
+      "arrayBuffer": {
+        "count": 0,
+        "matches": []
+      },
+      "bodyBase64": {
+        "count": 0,
+        "matches": []
+      },
+      "write_zip": {
+        "count": 0,
+        "matches": []
+      },
+      "unknown or malformed command": {
+        "count": 0,
+        "matches": []
+      },
+      "Unknown or unavailable slash command": {
+        "count": 0,
+        "matches": []
+      },
+      "admit_outcome": {
+        "count": 0,
+        "matches": []
+      },
+      "execute_command_line": {
+        "count": 0,
+        "matches": []
+      },
+      "session.append": {
+        "count": 0,
+        "matches": []
+      },
+      "runMaintenance": {
+        "count": 0,
+        "matches": []
+      },
+      "download(sessionId": {
+        "count": 0,
+        "matches": []
+      }
+    },
+    "rust/crates/boot/app-boot/src/units/u093a/inventory.rs": {
+      "commands/execute": {
+        "count": 0,
+        "matches": []
+      },
+      "commands/list": {
+        "count": 0,
+        "matches": []
+      },
+      "command/executed": {
+        "count": 0,
+        "matches": []
+      },
+      "session.export": {
+        "count": 0,
+        "matches": []
+      },
+      "feedback/record": {
+        "count": 0,
+        "matches": []
+      },
+      "compactNow": {
+        "count": 0,
+        "matches": []
+      },
+      "DesktopAuthentication": {
+        "count": 0,
+        "matches": []
+      },
+      "install_webserver_admission": {
+        "count": 0,
+        "matches": []
+      },
+      "dsh-desktop-session": {
+        "count": 0,
+        "matches": []
+      },
+      "dsh-session-log.json": {
+        "count": 0,
+        "matches": []
+      },
+      "arrayBuffer": {
+        "count": 0,
+        "matches": []
+      },
+      "bodyBase64": {
+        "count": 0,
+        "matches": []
+      },
+      "write_zip": {
+        "count": 0,
+        "matches": []
+      },
+      "unknown or malformed command": {
+        "count": 0,
+        "matches": []
+      },
+      "Unknown or unavailable slash command": {
+        "count": 0,
+        "matches": []
+      },
+      "admit_outcome": {
+        "count": 0,
+        "matches": []
+      },
+      "execute_command_line": {
+        "count": 0,
+        "matches": []
+      },
+      "session.append": {
+        "count": 0,
+        "matches": []
+      },
+      "runMaintenance": {
+        "count": 0,
+        "matches": []
+      },
+      "download(sessionId": {
+        "count": 0,
+        "matches": []
+      }
+    },
+    "rust/crates/boot/app-boot/src/units/u093a/factories.rs": {
+      "commands/execute": {
+        "count": 0,
+        "matches": []
+      },
+      "commands/list": {
+        "count": 0,
+        "matches": []
+      },
+      "command/executed": {
+        "count": 0,
+        "matches": []
+      },
+      "session.export": {
+        "count": 0,
+        "matches": []
+      },
+      "feedback/record": {
+        "count": 0,
+        "matches": []
+      },
+      "compactNow": {
+        "count": 0,
+        "matches": []
+      },
+      "DesktopAuthentication": {
+        "count": 0,
+        "matches": []
+      },
+      "install_webserver_admission": {
+        "count": 1,
+        "matches": [
+          {
+            "line": 636,
+            "text": "let guard = connection.install_webserver_admission(&webserver);"
+          }
+        ]
+      },
+      "dsh-desktop-session": {
+        "count": 0,
+        "matches": []
+      },
+      "dsh-session-log.json": {
+        "count": 0,
+        "matches": []
+      },
+      "arrayBuffer": {
+        "count": 0,
+        "matches": []
+      },
+      "bodyBase64": {
+        "count": 0,
+        "matches": []
+      },
+      "write_zip": {
+        "count": 0,
+        "matches": []
+      },
+      "unknown or malformed command": {
+        "count": 0,
+        "matches": []
+      },
+      "Unknown or unavailable slash command": {
+        "count": 0,
+        "matches": []
+      },
+      "admit_outcome": {
+        "count": 0,
+        "matches": []
+      },
+      "execute_command_line": {
+        "count": 0,
+        "matches": []
+      },
+      "session.append": {
+        "count": 0,
+        "matches": []
+      },
+      "runMaintenance": {
+        "count": 0,
+        "matches": []
+      },
+      "download(sessionId": {
+        "count": 0,
+        "matches": []
+      }
+    },
+    "rust/crates/client/ui-commands/src/units/u144b/surface.rs": {
+      "commands/execute": {
+        "count": 0,
+        "matches": []
+      },
+      "commands/list": {
+        "count": 1,
+        "matches": [
+          {
+            "line": 81,
+            "text": "/// order. Real sessions should prefer their effective `commands/list` catalog;"
+          }
+        ]
+      },
+      "command/executed": {
+        "count": 1,
+        "matches": [
+          {
+            "line": 606,
+            "text": "/// `command/executed` acknowledgment payload when the outcome was admitted."
+          }
+        ]
+      },
+      "session.export": {
+        "count": 0,
+        "matches": []
+      },
+      "feedback/record": {
+        "count": 0,
+        "matches": []
+      },
+      "compactNow": {
+        "count": 0,
+        "matches": []
+      },
+      "DesktopAuthentication": {
+        "count": 0,
+        "matches": []
+      },
+      "install_webserver_admission": {
+        "count": 0,
+        "matches": []
+      },
+      "dsh-desktop-session": {
+        "count": 0,
+        "matches": []
+      },
+      "dsh-session-log.json": {
+        "count": 0,
+        "matches": []
+      },
+      "arrayBuffer": {
+        "count": 0,
+        "matches": []
+      },
+      "bodyBase64": {
+        "count": 0,
+        "matches": []
+      },
+      "write_zip": {
+        "count": 0,
+        "matches": []
+      },
+      "unknown or malformed command": {
+        "count": 2,
+        "matches": [
+          {
+            "line": 614,
+            "text": "AdmitOutcome::Error(format!(\"unknown or malformed command: {line}\")),"
+          },
+          {
+            "line": 1288,
+            "text": "AdmitOutcome::Error(\"unknown or malformed command: /missing\".into())"
+          }
+        ]
+      },
+      "Unknown or unavailable slash command": {
+        "count": 0,
+        "matches": []
+      },
+      "admit_outcome": {
+        "count": 5,
+        "matches": [
+          {
+            "line": 607,
+            "text": "pub fn admit_outcome("
+          },
+          {
+            "line": 1287,
+            "text": "admit_outcome(\"/missing\", None, 0).0,"
+          },
+          {
+            "line": 1291,
+            "text": "admit_outcome(\"/compact\", Some(&error), 0).0,"
+          },
+          {
+            "line": 1295,
+            "text": "admit_outcome(\"/compact\", Some(&error), 2).0,"
+          },
+          {
+            "line": 1303,
+            "text": "admit_outcome(\"/export\", Some(&success), 1),"
+          }
+        ]
+      },
+      "execute_command_line": {
+        "count": 0,
+        "matches": []
+      },
+      "session.append": {
+        "count": 0,
+        "matches": []
+      },
+      "runMaintenance": {
+        "count": 0,
+        "matches": []
+      },
+      "download(sessionId": {
+        "count": 0,
+        "matches": []
+      }
+    },
+    "rust/crates/api/session-controller/src/units/u003/session.rs": {
+      "commands/execute": {
+        "count": 0,
+        "matches": []
+      },
+      "commands/list": {
+        "count": 0,
+        "matches": []
+      },
+      "command/executed": {
+        "count": 0,
+        "matches": []
+      },
+      "session.export": {
+        "count": 0,
+        "matches": []
+      },
+      "feedback/record": {
+        "count": 0,
+        "matches": []
+      },
+      "compactNow": {
+        "count": 0,
+        "matches": []
+      },
+      "DesktopAuthentication": {
+        "count": 0,
+        "matches": []
+      },
+      "install_webserver_admission": {
+        "count": 0,
+        "matches": []
+      },
+      "dsh-desktop-session": {
+        "count": 0,
+        "matches": []
+      },
+      "dsh-session-log.json": {
+        "count": 0,
+        "matches": []
+      },
+      "arrayBuffer": {
+        "count": 0,
+        "matches": []
+      },
+      "bodyBase64": {
+        "count": 0,
+        "matches": []
+      },
+      "write_zip": {
+        "count": 0,
+        "matches": []
+      },
+      "unknown or malformed command": {
+        "count": 0,
+        "matches": []
+      },
+      "Unknown or unavailable slash command": {
+        "count": 0,
+        "matches": []
+      },
+      "admit_outcome": {
+        "count": 0,
+        "matches": []
+      },
+      "execute_command_line": {
+        "count": 0,
+        "matches": []
+      },
+      "session.append": {
+        "count": 0,
+        "matches": []
+      },
+      "runMaintenance": {
+        "count": 0,
+        "matches": []
+      },
+      "download(sessionId": {
+        "count": 0,
+        "matches": []
+      }
+    }
+  },
+  "key_excerpts": [
+    {
+      "file": "candidate-worker-fetch-route-buffering.txt",
+      "path": "rust/crates/cordis/src/js_bridge/node_worker.rs",
+      "start": 4718,
+      "end": 4745,
+      "sha256": "48774a214814e68f23dc9a38469e8c6996c1279bc0e41d6f1f2419a7de55e5a1"
+    },
+    {
+      "file": "candidate-worker-command-route-buffering.txt",
+      "path": "rust/crates/cordis/src/js_bridge/node_worker.rs",
+      "start": 6668,
+      "end": 6698,
+      "sha256": "14de6bad5735f3f68dafc87837db5142e9818cab2d605356dad78ff74d246066"
+    },
+    {
+      "file": "candidate-worker-response-buffer-write.txt",
+      "path": "rust/crates/cordis/src/js_bridge/node_worker.rs",
+      "start": 7138,
+      "end": 7212,
+      "sha256": "c88bfa12fbe740b26b84c90bec6ea5264cf428435f4515ddde22528b1ac6eb36"
+    },
+    {
+      "file": "candidate-desktop-composition-auth.txt",
+      "path": "rust/apps/dsh/src/desktop.rs",
+      "start": 151,
+      "end": 176,
+      "sha256": "d193a21d071c636b8a97a86160fb8501063c4d4a7947c8c6d3c9a0feb3c95d85"
+    },
+    {
+      "file": "candidate-desktop-webserver-attach.txt",
+      "path": "rust/apps/dsh/src/desktop.rs",
+      "start": 281,
+      "end": 341,
+      "sha256": "d08b07164561d4c2b3d9b285926704a3511cc809ced32b6723cfc69d6765cac2"
+    },
+    {
+      "file": "candidate-webserver-authorize.txt",
+      "path": "rust/crates/host/webserver/src/units/u007c/server.rs",
+      "start": 1100,
+      "end": 1265,
+      "sha256": "379b67f9d4001fd3aeb1a0f8659261201b9da28fc7357a69341fd075b57b73b6"
+    },
+    {
+      "file": "candidate-desktop-auth-provider.txt",
+      "path": "rust/crates/host/authentication-desktop/src/units/u007a/plugin.rs",
+      "start": 94,
+      "end": 149,
+      "sha256": "7ed89c9b989f063ed973be9644177aea54266603836f20c88abda1f75019b4f0"
+    },
+    {
+      "file": "candidate-session-command-bool.txt",
+      "path": "rust/crates/api/session-controller/src/units/u003/session.rs",
+      "start": 650,
+      "end": 670,
+      "sha256": "565c752fc5f3814b98764397b5eac92c93ad725801c0c9b696ea851babee2456"
+    }
+  ],
+  "oracle_excerpts": [
+    {
+      "file": "oracle-compact.txt",
+      "path": "packages/compaction/command-compact/src/index.ts",
+      "start": 59,
+      "end": 108,
+      "sha256": "eee3adbdc270dbdf81f97d5a2aa5a4fb1e112ea29d6eb824a0fdb2da73636e64"
+    },
+    {
+      "file": "oracle-feedback.txt",
+      "path": "packages/feedback/command-feedback/src/index.ts",
+      "start": 52,
+      "end": 128,
+      "sha256": "86d3a6e9c9c44a037f197e12f9a74795175715105e346cf2c6c4b07ab5c7bf0f"
+    },
+    {
+      "file": "oracle-client-commands-execute.txt",
+      "path": "packages/client/ui-commands/src/client/service.ts",
+      "start": 420,
+      "end": 478,
+      "sha256": "49938e11a2debb6154841d1169d9a2a0771a5759ddd725002203fa1e83074905"
+    },
+    {
+      "file": "oracle-export-command-route.txt",
+      "path": "packages/session-query/session-log-export/src/index.ts",
+      "start": 70,
+      "end": 103,
+      "sha256": "601a0ba0fe1c12810b146b689a94468c63b24f4d90e7f997b8d34f1d3b9b7878"
+    },
+    {
+      "file": "oracle-export-client-hook.txt",
+      "path": "packages/session-query/session-log-export/src/client/index.ts",
+      "start": 62,
+      "end": 84,
+      "sha256": "869e497d6bbc14f5c58b4dcabe4b1a4f44a594584a76a711e37df5d8247e4ff9"
+    },
+    {
+      "file": "oracle-export-controller-download.txt",
+      "path": "packages/session-query/session-log-export/src/client/controller.ts",
+      "start": 35,
+      "end": 49,
+      "sha256": "7de0e6796cc4f35322f1a850e4d12e276a5e26d90b632cfce490f0c6bf7f0b73"
+    },
+    {
+      "file": "oracle-export-controller-head.txt",
+      "path": "packages/session-query/session-log-export/src/client/controller.ts",
+      "start": 113,
+      "end": 130,
+      "sha256": "789c477a91ee26d7ec4610dcfa4dbd27d2164ccbefc101ee253bbb5dfafbf17a"
+    },
+    {
+      "file": "oracle-archive-streaming.txt",
+      "path": "packages/session-query/session-log-export/src/archive.ts",
+      "start": 496,
+      "end": 673,
+      "sha256": "6883a918e476f9757d93124081d444da56f7db57f0aba2ca79c0f66069ec60ce"
+    },
+    {
+      "file": "oracle-desktop-auth-compose.txt",
+      "path": "apps/desktop-host/src/index.ts",
+      "start": 153,
+      "end": 168,
+      "sha256": "ed5719af7a819e93a79df28b5dd2071b8d935469301196e6ae8020d9f1c8612a"
+    },
+    {
+      "file": "oracle-desktop-auth-provider.txt",
+      "path": "packages/host/authentication-desktop/src/index.ts",
+      "start": 23,
+      "end": 42,
+      "sha256": "2f004633092b5f8b4153d142f395d1780697d985959a8416fe4a7b12c0a8ee35"
+    }
+  ],
+  "fleet58_to_candidate_relevant_name_status": "M\trust/apps/dsh-gpui/src/main.rs\nM\trust/apps/dsh/src/desktop_remote.rs\nM\trust/apps/web/src/backend.rs\nM\trust/crates/client/web/src/browser_app.rs\nM\trust/crates/cordis/src/js_bridge/node_worker.rs\n",
+  "static_interpretation": {
+    "compact_feedback_handlers": "The JS mirror still projects only id/sessionId/session.id for invocation.agent. It has no callable session.append or agent maintenance surface; oracle compactNow and feedback record require those object behaviors.",
+    "unmatched_admission": "Host admission correctly returns None for an unmatched line, but Session.command reduces the Remote value to bool and GPUI ignores the false outcome after clearing the draft; browser fallback copy is `Unknown or unavailable slash command`, not oracle `unknown or malformed command: <line>`.",
+    "export_download_hook": "No command/executed publication or listener exists in the GPUI/native browser production command path, and the native export controller has copy but no download method; oracle downloads on successful export.",
+    "gpui_menu_download": "GPUI writes one pretty JSON snapshot to a fixed overwriting dsh-session-log.json path rather than HEAD+ZIP download with session-specific filename.",
+    "archive_transfer": "Compatibility route responses are fully arrayBuffered/base64-crossed before writing; native write_zip builds one complete uncompressed Vec and hard-codes session.v2.jsonl. Oracle streams bounded DEFLATE chunks with generation-derived names and attachments.",
+    "desktop_authentication": "DesktopAuthentication exists as a unit but production desktop composition installs only the RPC DesktopAdmission; no ctx.plugin(DesktopAuthentication)/connection.authentication composition exists, so plugin web routes cannot authorize the private desktop cookie."
+  },
+  "exact_commands": [
+    "git -C /Users/devin/repos/deepseek-harness-gpui show d6e23593aa48c69ef4e823a842eaddb61d2ad200:<path>",
+    "git -C /Users/devin/repos/deepseek-harness-gpui diff --name-status 725e33f29b3c3e336fa9aade145c7de68d95701b d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- <relevant paths>",
+    "oracle checkout files under /Users/devin/repos/deepseek-harness at recorded HEAD"
+  ]
+}

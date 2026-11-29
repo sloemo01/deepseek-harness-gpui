@@ -1,0 +1,321 @@
+[
+  {
+    "id": "F60-PIR-D1",
+    "severity": "blocker",
+    "status": "open-exact-static-confirmed",
+    "central_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+    "fleet45_overlap": "residual fleet45 PIR-D4, still unmasked",
+    "title": "plugin_manager authorization/approval adapter is absent",
+    "reproduction": [
+      "Invoke plugin_manager with {\"action\":\"list_plugins\"} in a profile where the native tool is registered.",
+      "PluginManagerToolPlugin looks up the pluginManagerAuthorization service and passes it into the tool definition.",
+      "No production implementation exists; execution returns APPROVAL_UNAVAILABLE before even read-only list actions."
+    ],
+    "candidate_refs": [
+      "rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:382-393 trait/service key",
+      "rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:445-448 missing-service failure",
+      "rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:513-516 service lookup",
+      "rust/apps/dsh/src/runtime_boot.rs:460 registration",
+      "rust/apps/web/src/bin/dsh-web.rs:375 registration",
+      "exact grep PluginManagerAuthorization confined to tools.rs"
+    ],
+    "oracle_refs": [
+      "packages/boot/plugin-manager/src/tools.ts:105-112 resolves sandboxPolicy and approveEscalation/approval on every invocation"
+    ],
+    "evidence": [
+      "excerpts/rust_plugin_manager_authorization.txt",
+      "excerpts/rust_plugin_manager_tool_registration.txt",
+      "excerpts/oracle_plugin_manager_tool.txt",
+      "mechanical-grep.txt",
+      "static-analysis.json",
+      "candidate-vs-fleet58-file-hashes.json"
+    ],
+    "revalidation_note": "Revalidated at exact candidate d6e23593aa48c69ef4e823a842eaddb61d2ad200; no post-fleet58 lane-relevant change closes this defect. Exact candidate still confines PluginManagerAuthorization references to tools.rs; the new standalone Web permission plane does not implement this service.",
+    "fleet58_overlap": "residual; exact candidate revalidation confirms the fleet58 mechanism remains present. Prior fleet58 note: residual F57-PIR-D1; rust/crates/boot/plugin-manager/src/units/u094c/tools.rs is byte-identical to fleet57"
+  },
+  {
+    "id": "F60-PIR-D2",
+    "severity": "blocker",
+    "status": "open-exact-static-and-runtime-confirmed",
+    "central_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+    "fleet45_overlap": "changed fleet45 PIR-D1; mirror exists but invocation authority remains incompatible",
+    "title": "mirrored command invocation passes a plain identity object instead of the exact live Agent",
+    "reproduction": [
+      "Create a session through production session/create.",
+      "Execute bare /goal through production commands/execute.",
+      "The mirrored JS command bridge receives only a synthesized {id, sessionId, session.id} object rather than the exact live Agent.",
+      "The oracle goal service requires ctx.agents.get(agent.id) === agent; command behavior that depends on live goal/session authority cannot match."
+    ],
+    "candidate_refs": [
+      "rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:71-99 plain identity projection",
+      "rust/crates/cordis/src/js_bridge/node_worker.rs:6623-6645 worker passes commandFacts.agent directly",
+      "rust/crates/interaction/commands/src/units/u007c/runtime.rs:320 deliberately narrow CommandAgent",
+      "rust/apps/web/src/backend.rs:2952-2994 production execute path"
+    ],
+    "oracle_refs": [
+      "packages/interaction/commands/src/index.ts:41-57 exact Agent invocation contract",
+      "packages/interaction/commands/src/index.ts:421 passes the exact agent object",
+      "packages/goal/command-goal/src/index.ts:135-141 bare /goal success path",
+      "packages/goal/goal/src/index.ts:471-475 exact live-agent identity enforcement"
+    ],
+    "evidence": [
+      "excerpts/rust_command_mirror_agent_projection.txt",
+      "excerpts/rust_worker_command_invocation.txt",
+      "excerpts/oracle_command_invocation_goal.txt",
+      "static-analysis.json",
+      "candidate-vs-fleet58-file-hashes.json",
+      "commands-execute-response.json",
+      "commands-execute-analysis.json",
+      "excerpts/oracle_goal_error_surface.txt",
+      "runtime-summary.json"
+    ],
+    "revalidation_note": "Revalidated at exact candidate d6e23593aa48c69ef4e823a842eaddb61d2ad200; no post-fleet58 lane-relevant change closes this defect. Post-fleet57 worker changes improved tool auth/readiness but handleInvokeCommand is byte-identical and still passes commandFacts.agent directly.",
+    "fleet58_overlap": "residual; exact candidate revalidation confirms the fleet58 mechanism remains present. Prior fleet58 note: residual F57-PIR-D2; command mirror file is byte-identical and worker handleInvokeCommand snippet is byte-identical",
+    "runtime_evidence": "Fresh exact-binary production host probe at 2026-11-29T15:22:25Z: commands/execute /goal returned HTTP 200/result.ok true but command result kind=error text=\"The goal command is not valid for the current state. Run /goal to view available commands.\" Oracle command-goal returns that text when GoalError such as GOAL_AGENT_NOT_LIVE is raised; for a genuine live agent bare /goal with no goal returns success \"No goal is currently set...\""
+  },
+  {
+    "id": "F60-PIR-D3",
+    "severity": "major",
+    "status": "open-exact-static-confirmed",
+    "central_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+    "fleet45_overlap": "residual fleet45 PIR-D5",
+    "title": "chat-visible multiline command bodies remain expanded without oracle disclosure/visual semantics",
+    "reproduction": [
+      "Execute a command producing multiline output, such as bare /goal with no goal set.",
+      "Observe the settled GPUI command row.",
+      "The live u115a renderer appends the complete body unconditionally in a plain indented block; the oracle-shaped u126a renderer with expansion state, chevron, bounded body, icon, and click target remains unreferenced."
+    ],
+    "candidate_refs": [
+      "rust/apps/dsh-gpui/src/main.rs:20444 live render_row_with_interactions call",
+      "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1235-1286 live command row",
+      "rust/crates/client/ui-chat/src/units/u126a/commands.rs:372 only exact render_command_node_view reference is its definition"
+    ],
+    "oracle_refs": [
+      "packages/client/ui-chat/src/client/chat/GenericCommandCard.tsx:17-27",
+      "packages/client/ui-chat/src/client/chat/CommandStatusRow.tsx:23-57",
+      "packages/client/ui-primitives/src/DisclosureRow.tsx:43-122"
+    ],
+    "evidence": [
+      "excerpts/rust_chat_command_live.txt",
+      "excerpts/rust_chat_command_correct_unused.txt",
+      "excerpts/rust_gpui_command_client_and_live_wiring.txt",
+      "excerpts/oracle_chat_command.txt",
+      "mechanical-grep.txt",
+      "candidate-vs-fleet58-file-hashes.json"
+    ],
+    "revalidation_note": "Revalidated at exact candidate d6e23593aa48c69ef4e823a842eaddb61d2ad200; no post-fleet58 lane-relevant change closes this defect. Incremental native streaming transcript updates changed the enclosing files, but the exact command-row renderer is unchanged and render_command_node_view reference count remains one (definition only).",
+    "fleet58_overlap": "residual; exact candidate revalidation confirms the fleet58 mechanism remains present. Prior fleet58 note: residual F57-PIR-D3; render_command_status_row snippet is byte-identical even though transcript.rs changed elsewhere"
+  },
+  {
+    "id": "F60-PIR-D4",
+    "severity": "major",
+    "status": "open-exact-static-confirmed",
+    "central_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+    "fleet45_overlap": "new oracle-composition drift introduced after fleet45 and still present",
+    "title": "Standard preset enables apply_patch unlike the oracle composition",
+    "reproduction": [
+      "Compare exact candidate rust/crates/bundle/web-app/oracle/presets/standard.patch.yml with the TypeScript oracle.",
+      "Candidate tool-fs config has applyPatch: true while oracle has applyPatch: false.",
+      "The candidate executable embeds and selects that patch, so the Standard model-visible tool catalog gains apply_patch where the oracle Standard catalog excludes it."
+    ],
+    "candidate_refs": [
+      "rust/crates/bundle/web-app/oracle/presets/standard.patch.yml:30",
+      "rust/crates/bundle/web-app/src/units/u099c/mod.rs:32-36 embedded patch",
+      "rust/crates/boot/app-boot/src/units/u093a/composition.rs:39-50 patch selection"
+    ],
+    "oracle_refs": [
+      "packages/bundle/web-app/presets/standard.patch.yml:27-31 applyPatch false",
+      "packages/fs/tool-fs/src/index.ts:36-37,53,97-101 conditional registration"
+    ],
+    "evidence": [
+      "standard-patch-oracle.diff",
+      "excerpts/rust_standard_patch_apply_patch_drift.txt",
+      "excerpts/rust_embedded_standard_patch_use.txt",
+      "excerpts/oracle_standard_patch.txt",
+      "static-analysis.json"
+    ],
+    "revalidation_note": "Revalidated at exact candidate d6e23593aa48c69ef4e823a842eaddb61d2ad200; no post-fleet58 lane-relevant change closes this defect. Exact oracle/candidate diff is unchanged: candidate removes the oracle comment and flips applyPatch to true.",
+    "fleet58_overlap": "residual; exact candidate revalidation confirms the fleet58 mechanism remains present. Prior fleet58 note: residual F57-PIR-D4; standard.patch.yml is byte-identical to fleet57"
+  },
+  {
+    "id": "F60-PIR-D5",
+    "severity": "blocker",
+    "status": "open-exact-static-confirmed",
+    "central_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+    "fleet45_overlap": "newly identified in fleet53; still present",
+    "title": "mirrored tool deferContext/concludeTurn effects are collected then discarded",
+    "reproduction": [
+      "Register a legacy JS tool whose execute calls exec.deferContext(...) or exec.concludeTurn().",
+      "Invoke it through the mirrored native ToolRegistry.",
+      "The worker returns deferredContexts/concludesTurn, but the native mirror returns only outcome.value and never calls exec.defer_context or exec.conclude_turn; follow-up context and turn termination are silently dropped."
+    ],
+    "candidate_refs": [
+      "rust/crates/cordis/src/js_bridge/node_worker.rs:6550-6608 worker collects/returns deferredContexts and concludesTurn",
+      "rust/crates/cordis/src/js_bridge/mod.rs:535-544 outcome carries deferredContexts/concludesTurn",
+      "rust/crates/core/tools/src/units/u022a/js_mirror.rs:273-278 returns only outcome.value",
+      "rust/crates/core/tools/src/units/u022b/contracts.rs:546-565 native exec effects exist"
+    ],
+    "oracle_refs": [
+      "packages/core/tools/src/pipeline.ts:141-146",
+      "packages/core/tools/src/pipeline.ts:570-581",
+      "packages/goal/tool-goal/src/index.ts:301-310"
+    ],
+    "evidence": [
+      "excerpts/rust_tool_worker_capture_invoke.txt",
+      "excerpts/rust_tool_mirror_invocation.txt",
+      "excerpts/oracle_tool_contract.txt",
+      "mechanical-grep.txt",
+      "static-analysis.json",
+      "candidate-vs-fleet58-file-hashes.json"
+    ],
+    "revalidation_note": "Revalidated at exact candidate d6e23593aa48c69ef4e823a842eaddb61d2ad200; no post-fleet58 lane-relevant change closes this defect. The candidate now transports typed sandbox rejection and presentation metadata, but no Rust use of outcome.deferred_contexts/outcome.concludes_turn exists in the mirror.",
+    "fleet58_overlap": "residual; exact candidate revalidation confirms the fleet58 mechanism remains present. Prior fleet58 note: residual F57-PIR-D5; enclosing files changed for metadata/sandbox work but the effect-drop path remains"
+  },
+  {
+    "id": "F60-PIR-D6",
+    "severity": "major",
+    "status": "open-exact-static-confirmed",
+    "central_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+    "fleet45_overlap": "newly identified in fleet53; still present",
+    "title": "mirrored tool registration still drops options.when and most function facets required for scheduling, post-processing, and chat cards",
+    "reproduction": [
+      "Boot a profile containing legacy web/filesystem tools.",
+      "Invoke web_search/web_fetch or read/edit through the mirrored registry.",
+      "Compare scheduling/result metadata/transcript cards with oracle: registration options.when is retained only worker-locally and not captured into the native registration; projectContent/finalizeContent/isConcurrencySafe/presentCall/presentResult are hard-coded absent."
+    ],
+    "candidate_refs": [
+      "rust/crates/cordis/src/js_bridge/node_worker.rs:3164-3203 capture includes hasPresentationMeta but no registration when or other facet presence",
+      "rust/crates/core/tools/src/units/u022a/js_mirror.rs:319-336 native definition keeps project_content/finalize_content/is_concurrency_safe/present_call/present_result None",
+      "rust/crates/core/tools/src/units/u022a/mod.rs:347-362 native register API receives no registration options"
+    ],
+    "oracle_refs": [
+      "packages/core/tools/src/contracts.ts:115-125",
+      "packages/core/tools/src/schema.ts:491-545",
+      "packages/core/tools/src/pipeline.ts:100-115,570-579",
+      "packages/web/tool-web/src/search.ts:402-419",
+      "packages/web/tool-web/src/fetch.ts:497-516"
+    ],
+    "evidence": [
+      "excerpts/rust_tool_worker_capture_invoke.txt",
+      "excerpts/rust_tool_mirror_invocation.txt",
+      "excerpts/oracle_tool_contract.txt",
+      "mechanical-grep.txt",
+      "static-analysis.json",
+      "candidate-vs-fleet58-file-hashes.json"
+    ],
+    "revalidation_note": "Revalidated at exact candidate d6e23593aa48c69ef4e823a842eaddb61d2ad200; no post-fleet58 lane-relevant change closes this defect. Changed at 725e33f2: hasPresentationMeta/project_tool_meta now mirror the oracle presentationMeta facet. That fixed subpart does not close the remaining when/projectContent/finalizeContent/concurrency/presenter gaps.",
+    "fleet58_overlap": "residual; exact candidate revalidation confirms the fleet58 mechanism remains present. Prior fleet58 note: residual F57-PIR-D6 but narrowed: output.presentationMeta capture/projection is now implemented"
+  },
+  {
+    "id": "F60-PIR-D7",
+    "severity": "major",
+    "status": "open-exact-static-and-runtime-confirmed",
+    "central_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+    "fleet45_overlap": "newly unmasked in the fleet56 wave; still present",
+    "title": "command attachment admission is not connected to the production attachment store or file receipt resolver",
+    "reproduction": [
+      "Create a session and execute /goal <objective> with one image attachment through production commands/execute.",
+      "The exact candidate opens a local attachment store for command-plane upload services, but never calls CommandRuntime::set_attachment_store or register_file_receipt_resolver in production composition.",
+      "The command settles the oracle-incompatible no-store error before the handler."
+    ],
+    "candidate_refs": [
+      "rust/apps/web/src/backend.rs:2624 opens attachment store for command-plane services",
+      "rust/apps/web/src/backend.rs:2787 command runtime injection has no attachment wiring beside it",
+      "rust/crates/interaction/commands/src/units/u007c/runtime.rs:580 default attachment_store None",
+      "rust/crates/interaction/commands/src/units/u007c/runtime.rs:591 setter",
+      "rust/crates/interaction/commands/src/units/u007c/runtime.rs:653 resolver registration",
+      "rust/crates/interaction/commands/src/units/u007c/runtime.rs:834 no-store error",
+      "exact production grep set_attachment_store/register_file_receipt_resolver exit 1"
+    ],
+    "oracle_refs": [
+      "packages/interaction/commands/src/index.ts:389-421 store admission and resolver use",
+      "packages/goal/command-goal/src/index.ts:118-153 admitted attachment follow-up"
+    ],
+    "evidence": [
+      "excerpts/rust_command_attachment_store_gap.txt",
+      "supplemental-static-analysis.json",
+      "mechanical-grep.txt",
+      "candidate-vs-fleet58-file-hashes.json",
+      "commands-execute-attachment-response.json",
+      "commands-execute-attachment-analysis.json",
+      "runtime-summary.json"
+    ],
+    "revalidation_note": "Revalidated at exact candidate d6e23593aa48c69ef4e823a842eaddb61d2ad200; no post-fleet58 lane-relevant change closes this defect. The command_plane.rs changes concern Session command services/uploads; they do not wire the interaction command runtime admission surface.",
+    "fleet58_overlap": "residual; exact candidate revalidation confirms the fleet58 mechanism remains present. Prior fleet58 note: residual F57-PIR-D7; command runtime file is byte-identical and production wiring grep remains empty",
+    "runtime_evidence": "Fresh exact-binary production host probe at 2026-11-29T15:22:25Z: commands/execute /goal with a valid 1x1 PNG submittedAttachment returned command result kind=error text=\"/goal: attachments are unavailable because no attachment store is composed\"."
+  },
+  {
+    "id": "F60-PIR-D8",
+    "severity": "blocker",
+    "status": "open-exact-static-confirmed",
+    "central_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+    "fleet45_overlap": "newly identified in fleet56 wave; still present",
+    "title": "post-activation tool/command registrations remain local to the JS worker and never mirror into the native registries",
+    "reproduction": [
+      "Register a legacy JS plugin whose apply schedules or event-callback registers a tool or slash command after activation commit.",
+      "In the oracle, ctx.tools.register/ctx.commands.register commits immediately to the live registry whenever invoked.",
+      "In the Rust bridge, tool/command registration only appends to activation capture arrays when an activation frame exists. Those arrays serialize once in the activation result, and exact grep finds no tools/register or commands/register hostServiceCall. The web-route bridge has exactly such a post-commit live path, demonstrating the missing asymmetry."
+    ],
+    "candidate_refs": [
+      "rust/crates/cordis/src/js_bridge/node_worker.rs:3188-3211 tool capture",
+      "rust/crates/cordis/src/js_bridge/node_worker.rs:3314-3324 command capture",
+      "rust/crates/cordis/src/js_bridge/node_worker.rs:6472-6489 commit/one-shot capture serialization",
+      "rust/crates/cordis/src/js_bridge/node_worker.rs:4018-4032 web post-commit contrast",
+      "exact grep postcommit_tool_command_live_mirror_exact exit=1"
+    ],
+    "oracle_refs": [
+      "packages/core/tools/src/contracts.ts:115-125 and registry registration contract",
+      "packages/interaction/commands/src/index.ts:285-291 immediate registry effect",
+      "packages/interaction/commands/src/index.ts:314-320 live list projection"
+    ],
+    "evidence": [
+      "excerpts/rust_postcommit_registration_capture_gap.txt",
+      "supplemental-static-analysis.json",
+      "mechanical-grep.txt",
+      "candidate-vs-fleet58-file-hashes.json"
+    ],
+    "revalidation_note": "Revalidated at exact candidate d6e23593aa48c69ef4e823a842eaddb61d2ad200; no post-fleet58 lane-relevant change closes this defect. No post-fleet57 hostServiceCall for tools/register, tools/dispose, commands/register, or commands/dispose exists.",
+    "fleet58_overlap": "residual; exact candidate revalidation confirms the fleet58 mechanism remains present. Prior fleet58 note: residual F57-PIR-D8; activation result capture-copy snippet is byte-identical and live registration grep remains empty"
+  },
+  {
+    "id": "F60-PIR-D9",
+    "severity": "major",
+    "status": "open-exact-static-and-runtime-confirmed",
+    "central_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+    "fleet45_overlap": "new/changed at fleet56 exact candidate; mechanism clarified at fleet56",
+    "title": "session/create does not activate/mount the live Agent preset before returning, so the first command catalog omits compact, goal, and plan",
+    "reproduction": [
+      "Launch the exact candidate desktop-host binary.",
+      "Create a session through production session/create; the response returns agentPreset standard after persisting/flushing the header without creating/resuming a live Agent.",
+      "Immediately query production commands/list: preset lookup reads only the live registry, so compact/goal/plan are absent.",
+      "Execute /goal: execute_slash_command first calls resolve_agent, which resumes/activates the session and binds the preset.",
+      "Re-query commands/list: the exact oracle six-command catalog appears. In the oracle, createSession awaits agents.create with composition.setup, and composition.setup awaits presets.mount before publication."
+    ],
+    "candidate_refs": [
+      "rust/apps/web/src/backend.rs:4415-4567 session/create persists/flushes header but does not create/resume a live Agent",
+      "rust/apps/web/src/backend.rs:5812-5824 commands/list only reads current live registry/preset scope",
+      "rust/apps/web/src/backend.rs:2952-2967 execute path first resolves/resumes live agent",
+      "rust/crates/api/session-controller/src/units/u002/agent.rs resolve_agent resumes on demand",
+      "rust/crates/api/session-controller/src/units/u002/live.rs preset binding occurs during live activation"
+    ],
+    "oracle_refs": [
+      "packages/api/session-controller/src/index.ts:279-282 remote session/create delegates to commands.create",
+      "packages/api/session-controller/src/commands.ts:120-158 commands.create awaits agents.createSession and returns only after it settles",
+      "packages/api/session-controller/src/agent.ts:230-233 createSession awaits created agent",
+      "packages/api/session-controller/src/agent.ts:262-273 composition setup mounts preset",
+      "packages/api/session-controller/src/agent.ts:437-451 agents.create receives setup before returning",
+      "packages/interaction/commands/src/index.ts:314-320 list projects effective scoped commands"
+    ],
+    "evidence": [
+      "excerpts/session_create_lazy_catalog_race.txt",
+      "static-analysis.json",
+      "candidate-vs-fleet58-file-hashes.json",
+      "commands-list-comparison.json",
+      "commands-list-after-execute-comparison.json",
+      "runtime-summary.json"
+    ],
+    "revalidation_note": "Revalidated at exact candidate d6e23593aa48c69ef4e823a842eaddb61d2ad200; no post-fleet58 lane-relevant change closes this defect. The candidate still only calls create_session_with_seed/flush_session/forward_live_session_events in session_create; forward_live_session_events returns unless a materialized session exists and does not activate an Agent.",
+    "fleet58_overlap": "residual; exact candidate revalidation confirms the fleet58 mechanism remains present. Prior fleet58 note: residual F57-PIR-D9; backend.rs changed for model/permission/workspace work but the lazy-create mechanism remains exact",
+    "runtime_evidence": "Fresh exact-binary production host probe at 2026-11-29T15:22:25Z: immediately after session/create, commands/list returned only export,feedback,permission (exact oracle catalog equality false). After one commands/execute call resolved/resumed the agent, commands/list returned exact oracle catalog compact,export,feedback,goal,permission,plan."
+  }
+]

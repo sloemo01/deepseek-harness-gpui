@@ -1,0 +1,5 @@
+{
+ "format!(\"tool:{seq}:{call_id}\")": "rust/apps/dsh-gpui/src/main.rs:20273 at exact d6e23593",
+ "fn completed_process_rows": "rust/apps/dsh-gpui/src/main.rs:1270 at exact d6e23593",
+ "note": "git grep -n <pat> d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- rust/apps/dsh-gpui/src/main.rs"
+}

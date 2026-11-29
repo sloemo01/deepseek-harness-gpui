@@ -1,0 +1,49 @@
+    87	              // An uploading image shows its progress; a failed upload turns the thumbnail into its retry
+    88	              // control, except one the Host refused, which explains why and leaves removal as the way out.
+    89	              // The refusal is the only explanation of its warning, so a tap or click also pins it.
+    90	              const upload = uploads[attachment.id]
+    91	              const name = attachment.file.name || t('image.pending')
+    92	              const refusal = upload?.status === 'error' && upload.reason !== undefined
+    93	                ? uploadFailureText(upload.reason)
+    94	                : undefined
+    95	              return (
+    96	                <div className={css.imageItem}>
+    97	                  {refusal !== undefined
+    98	                    ? (
+    99	                      <Tooltip label={refusal} side="top" delayMs={300} portal openOnClick>
+   100	                        <button
+   101	                          type="button"
+   102	                          className={`${css.thumbnail} ${css.thumbnailFailed} ${css.thumbnailRefused}`}
+   103	                          aria-label={refusal}
+   104	                        >
+   105	                          <img src={attachment.previewUrl} alt="" />
+   106	                          <span className={css.failureGlyph} aria-hidden><IconWarningOutlineRegular size={16} /></span>
+   107	                        </button>
+   108	                      </Tooltip>
+   109	                    )
+   110	                    : upload?.status === 'error'
+   111	                      ? (
+   112	                        <Tooltip label={t('file.uploadFailed')} side="top" delayMs={300} portal>
+   113	                          <button
+   114	                            type="button"
+   115	                            className={`${css.thumbnail} ${css.thumbnailFailed}`}
+   116	                            aria-label={t('file.retry', { name })}
+   117	                            onClick={() => { onRetryFile(attachment.id) }}
+   118	                          >
+   119	                            <img src={attachment.previewUrl} alt="" />
+   120	                            <span className={css.failureGlyph} aria-hidden><IconRefreshOutlineRegular size={16} /></span>
+   121	                          </button>
+   122	                        </Tooltip>
+   123	                      )
+   124	                      : (
+   125	                        <button
+   126	                          type="button"
+   127	                          className={css.thumbnail}
+   128	                          title={t('image.openOriginal')}
+   129	                          aria-busy={upload?.status === 'uploading'}
+   130	                          onClick={() => { setPreview(attachment) }}
+   131	                        >
+   132	                          <img src={attachment.previewUrl} alt={name} />
+   133	                        </button>
+   134	                      )}
+   135	                  {upload?.status === 'uploading' && (

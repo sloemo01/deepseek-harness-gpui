@@ -1,0 +1,27 @@
+{
+  "files": [
+    "01-initial-session.png",
+    "01b-seeded-session-selected.png",
+    "02-after-toggle-files.png",
+    "02a-files-tree-rightdock.png",
+    "03-search-open-zh.png",
+    "03a-search-open-rightdock.png",
+    "04-parentdir-directory-match-count.png",
+    "04a-parentdir-directory-match-count-rightdock.png",
+    "05-unicode-accent-direct-input.png",
+    "05a-unicode-accent-direct-input-rightdock.png",
+    "06-hidden-empty-no-filter-hint.png",
+    "06a-hidden-empty-no-filter-hint-rightdock.png",
+    "07-nested-results-hover-geometry.png",
+    "07a-nested-results-hover-geometry-rightdock.png",
+    "08-case-expansion-query-still-running.png",
+    "08a-case-expansion-query-rightdock.png",
+    "attempt1-01-initial-session.png",
+    "attempt2-02a-files-tree-rightdock.png",
+    "attempt2-03a-search-open-rightdock.png",
+    "attempt2-04a-parentdir-directory-match-count-rightdock.png"
+  ],
+  "generated_at": "2026-11-29T15:51:13.424288Z",
+  "png_count": 20,
+  "status": "captured"
+}

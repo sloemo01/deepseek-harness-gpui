@@ -1,0 +1,29 @@
+# Exact commands/scripts used (all artifact paths under fleet60 .../workspace-rows-icons-visual)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/workspace-rows-icons-visual/{oracle/packages/client/ui-workspace/src/client/rows,logs,screenshots}
+cat /Users/devin/dsh-fleet60-runtime/build-manifest.json
+python3 - <<'PY'
+# sha256/size verification of /Users/devin/dsh-fleet60-runtime/dsh and dsh-gpui against build-manifest.json;
+# full machine-readable output in binary-verification.json
+PY
+git -C /Users/devin/repos/deepseek-harness-gpui show d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-workspace/src/units/u165c/view.rs > rust-u165c-view.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-workspace/src/units/u163b/styles.rs > rust-u163b-styles.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/ui-prelude/src/generated/icons.rs > rust-generated-icons.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/ui-prelude/src/components.rs > rust-ui-prelude-components.rs
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD > oracle-commit.txt
+git -C /Users/devin/repos/deepseek-harness show HEAD:packages/client/ui-workspace/src/client/rows/Rows.tsx > oracle/packages/client/ui-workspace/src/client/rows/Rows.tsx
+git -C /Users/devin/repos/deepseek-harness show HEAD:packages/client/ui-workspace/src/client/rows/Rows.module.css > oracle/packages/client/ui-workspace/src/client/rows/Rows.module.css
+git -C /Users/devin/repos/deepseek-harness show HEAD:packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.tsx > oracle/packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.tsx
+git -C /Users/devin/repos/deepseek-harness show HEAD:packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.module.css > oracle/packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.module.css
+git -C /Users/devin/repos/deepseek-harness show HEAD:packages/client/ui-primitives/src/icons/artwork.ts > oracle/artwork.ts
+git -C /Users/devin/repos/deepseek-harness show HEAD:packages/client/ui-primitives/src/StateDot.tsx > oracle/StateDot.tsx
+git -C /Users/devin/repos/deepseek-harness show HEAD:packages/client/ui-primitives/src/StateDot.module.css > oracle/StateDot.module.css
+git -C /Users/devin/repos/deepseek-harness-gpui diff --name-status 725e33f29b3c3e336fa9aade145c7de68d95701b..d6e23593aa48c69ef4e823a842eaddb61d2ad200 -- rust/crates/client/ui-workspace rust/crates/ui-prelude/src/generated/icons.rs rust/crates/ui-prelude/src/components.rs
+python3 static_compare.py
+python3 runtime_validate.py   # launched with DEEPSEEK_API_KEY bound in process environment; waits for /tmp/dsh60-runtime-lock without stealing it
+# integration/projection inspection and final evidence assembly
+git -C /Users/devin/repos/deepseek-harness-gpui show d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/apps/dsh-gpui/src/main.rs | sed -n '11080,11155p'
+git -C /Users/devin/repos/deepseek-harness-gpui show d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-core/src/workspace/tree.rs > rust-ui-core-workspace-tree.rs
+sha256sum rust-*.rs > source-hashes.txt
+python3 static_compare.py | tee logs/static-run.txt
+python3 -m json.tool result.json >/dev/null
+python3 -m json.tool defects.json >/dev/null

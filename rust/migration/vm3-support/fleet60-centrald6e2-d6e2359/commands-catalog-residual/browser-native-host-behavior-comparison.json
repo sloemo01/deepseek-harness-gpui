@@ -1,0 +1,93 @@
+{
+  "generated_at": "2026-11-29T15:32:19.617052Z",
+  "candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "purpose": "Compare browser-host raw HTTP/JSON-RPC shape and native GPUI consumer/menu behavior with the TypeScript browser oracle; this does not reorder the authoritative commands/list catalog expectation.",
+  "raw_http_json_rpc": {
+    "oracle_browser_client": {
+      "file": "packages/client/connection/src/client/rpc.ts",
+      "lines": {
+        "client_request_envelope": 38,
+        "method_endpoint": 40,
+        "post_route": 45,
+        "post_method": 49,
+        "rpc_id_match_check": 63
+      },
+      "shape": "POST <channel>/<endpoint> with JSON {type:client-request,rpcId,method:endpoint,payload}; response must be server-response with matching rpcId"
+    },
+    "oracle_browser_host": {
+      "file": "packages/client/connection/src/rpc-host.ts",
+      "lines": {
+        "method_must_match_endpoint": 266,
+        "server_response_error": 311
+      }
+    },
+    "candidate_runtime_evidence": {
+      "request_file": "commands-list-response.json",
+      "request_shape_matches_oracle_envelope": true,
+      "runtime_request_method": "commands/list",
+      "runtime_http_path": "/api/commands/list",
+      "runtime_response_type": "server-response",
+      "runtime_rpc_id_echoed": true,
+      "runtime_http_status": 200
+    }
+  },
+  "browser_catalog_consumption": {
+    "oracle_service_file": "packages/client/ui-commands/src/client/service.ts",
+    "oracle_remote_list_line": 110,
+    "oracle_result_value_line": 112,
+    "oracle_invalidates_on_commands_change_line": 127,
+    "oracle_empty_query_expected_order_test_line": 393,
+    "oracle_presentation_file": "packages/client/ui-commands/src/client/presentation.ts",
+    "oracle_section_rows_lines": {
+      "add": 20,
+      "commands": 21,
+      "section_rows": 74
+    }
+  },
+  "native_gpui_consumer": {
+    "file": "rust/apps/dsh-gpui/src/main.rs",
+    "lines": {
+      "descriptor_input": 1332,
+      "descriptor": 1339,
+      "ensure_command_catalog": 12113,
+      "commands_list_call": 12129,
+      "agent_id_arg": 12130,
+      "menu_overlay": 12824,
+      "localized_builtin_names": 5103,
+      "usage_sort": 12880,
+      "goal_order": 12884,
+      "plan_order": 12885,
+      "feedback_order": 12886,
+      "compact_order": 12887,
+      "permission_order": 12888,
+      "export_order": 12890
+    },
+    "comparison": "Native GPUI calls the same commands/list unary method with agentId, consumes name/description/input (serde ignores definitionId), and applies the oracle browser menu usage ordering for built-ins; raw catalog ordering remains the backend/oracle name sort."
+  },
+  "candidate_backend_endpoint": {
+    "file": "rust/apps/web/src/backend.rs",
+    "lines": {
+      "register_unary": 5812,
+      "preset_scope": 2945,
+      "live_registry_read": 5824
+    }
+  },
+  "runtime_catalog_result": {
+    "http_status": 200,
+    "result_ok": true,
+    "exact_oracle_catalog_equal": false,
+    "actual_names": [
+      "export",
+      "feedback",
+      "permission"
+    ],
+    "expected_names": [
+      "compact",
+      "export",
+      "feedback",
+      "goal",
+      "permission",
+      "plan"
+    ]
+  }
+}

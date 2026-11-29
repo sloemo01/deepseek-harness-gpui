@@ -1,0 +1,615 @@
+{
+  "baseline": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "candidate": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "generated_at": "2026-11-29T15:28:57.825906+00:00",
+  "files": {
+    "rust/apps/dsh-gpui/src/main.rs": {
+      "hunk_count": 22,
+      "hunks": [
+        {
+          "new_start": 254,
+          "new_count": 1,
+          "new_end": 254,
+          "overlaps": []
+        },
+        {
+          "new_start": 2392,
+          "new_count": 20,
+          "new_end": 2411,
+          "overlaps": []
+        },
+        {
+          "new_start": 4635,
+          "new_count": 2,
+          "new_end": 4636,
+          "overlaps": []
+        },
+        {
+          "new_start": 6270,
+          "new_count": 1,
+          "new_end": 6270,
+          "overlaps": []
+        },
+        {
+          "new_start": 13860,
+          "new_count": 4,
+          "new_end": 13863,
+          "overlaps": []
+        },
+        {
+          "new_start": 13864,
+          "new_count": 0,
+          "new_end": 13864,
+          "overlaps": []
+        },
+        {
+          "new_start": 14030,
+          "new_count": 16,
+          "new_end": 14045,
+          "overlaps": []
+        },
+        {
+          "new_start": 14048,
+          "new_count": 2,
+          "new_end": 14049,
+          "overlaps": []
+        },
+        {
+          "new_start": 14054,
+          "new_count": 1,
+          "new_end": 14054,
+          "overlaps": []
+        },
+        {
+          "new_start": 14056,
+          "new_count": 0,
+          "new_end": 14056,
+          "overlaps": []
+        },
+        {
+          "new_start": 14064,
+          "new_count": 1,
+          "new_end": 14064,
+          "overlaps": []
+        },
+        {
+          "new_start": 14067,
+          "new_count": 3,
+          "new_end": 14069,
+          "overlaps": []
+        },
+        {
+          "new_start": 14072,
+          "new_count": 3,
+          "new_end": 14074,
+          "overlaps": []
+        },
+        {
+          "new_start": 14076,
+          "new_count": 1,
+          "new_end": 14076,
+          "overlaps": []
+        },
+        {
+          "new_start": 14085,
+          "new_count": 1,
+          "new_end": 14085,
+          "overlaps": []
+        },
+        {
+          "new_start": 14118,
+          "new_count": 3,
+          "new_end": 14120,
+          "overlaps": []
+        },
+        {
+          "new_start": 15670,
+          "new_count": 7,
+          "new_end": 15676,
+          "overlaps": []
+        },
+        {
+          "new_start": 15680,
+          "new_count": 1,
+          "new_end": 15680,
+          "overlaps": []
+        },
+        {
+          "new_start": 16343,
+          "new_count": 9,
+          "new_end": 16351,
+          "overlaps": []
+        },
+        {
+          "new_start": 16353,
+          "new_count": 2,
+          "new_end": 16354,
+          "overlaps": []
+        },
+        {
+          "new_start": 22156,
+          "new_count": 26,
+          "new_end": 22181,
+          "overlaps": []
+        },
+        {
+          "new_start": 22430,
+          "new_count": 68,
+          "new_end": 22497,
+          "overlaps": []
+        }
+      ]
+    },
+    "rust/apps/dsh/src/desktop_remote.rs": {
+      "hunk_count": 9,
+      "hunks": [
+        {
+          "new_start": 1465,
+          "new_count": 9,
+          "new_end": 1473,
+          "overlaps": []
+        },
+        {
+          "new_start": 1655,
+          "new_count": 1,
+          "new_end": 1655,
+          "overlaps": []
+        },
+        {
+          "new_start": 1868,
+          "new_count": 1,
+          "new_end": 1868,
+          "overlaps": []
+        },
+        {
+          "new_start": 1879,
+          "new_count": 1,
+          "new_end": 1879,
+          "overlaps": []
+        },
+        {
+          "new_start": 1881,
+          "new_count": 1,
+          "new_end": 1881,
+          "overlaps": []
+        },
+        {
+          "new_start": 2016,
+          "new_count": 19,
+          "new_end": 2034,
+          "overlaps": []
+        },
+        {
+          "new_start": 2040,
+          "new_count": 4,
+          "new_end": 2043,
+          "overlaps": []
+        },
+        {
+          "new_start": 2045,
+          "new_count": 3,
+          "new_end": 2047,
+          "overlaps": []
+        },
+        {
+          "new_start": 2368,
+          "new_count": 1,
+          "new_end": 2368,
+          "overlaps": [
+            {
+              "defect": "terminal remote ownership adjacent",
+              "label": "remote terminal/session surface",
+              "region": [
+                2241,
+                2500
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "rust/apps/web/src/backend.rs": {
+      "hunk_count": 10,
+      "hunks": [
+        {
+          "new_start": 6882,
+          "new_count": 2,
+          "new_end": 6883,
+          "overlaps": []
+        },
+        {
+          "new_start": 6898,
+          "new_count": 1,
+          "new_end": 6898,
+          "overlaps": []
+        },
+        {
+          "new_start": 6902,
+          "new_count": 1,
+          "new_end": 6902,
+          "overlaps": []
+        },
+        {
+          "new_start": 6916,
+          "new_count": 1,
+          "new_end": 6916,
+          "overlaps": []
+        },
+        {
+          "new_start": 6920,
+          "new_count": 1,
+          "new_end": 6920,
+          "overlaps": []
+        },
+        {
+          "new_start": 6922,
+          "new_count": 2,
+          "new_end": 6923,
+          "overlaps": []
+        },
+        {
+          "new_start": 6931,
+          "new_count": 1,
+          "new_end": 6931,
+          "overlaps": []
+        },
+        {
+          "new_start": 6936,
+          "new_count": 1,
+          "new_end": 6936,
+          "overlaps": []
+        },
+        {
+          "new_start": 6942,
+          "new_count": 1,
+          "new_end": 6942,
+          "overlaps": []
+        },
+        {
+          "new_start": 6946,
+          "new_count": 1,
+          "new_end": 6946,
+          "overlaps": []
+        }
+      ]
+    },
+    "rust/apps/web/src/terminal.rs": {
+      "hunk_count": 2,
+      "hunks": [
+        {
+          "new_start": 82,
+          "new_count": 2,
+          "new_end": 83,
+          "overlaps": []
+        },
+        {
+          "new_start": 136,
+          "new_count": 31,
+          "new_end": 166,
+          "overlaps": []
+        }
+      ]
+    },
+    "rust/crates/client/web/src/browser_app.rs": {
+      "hunk_count": 37,
+      "hunks": [
+        {
+          "new_start": 1227,
+          "new_count": 1,
+          "new_end": 1227,
+          "overlaps": []
+        },
+        {
+          "new_start": 1239,
+          "new_count": 1,
+          "new_end": 1239,
+          "overlaps": []
+        },
+        {
+          "new_start": 1268,
+          "new_count": 1,
+          "new_end": 1268,
+          "overlaps": []
+        },
+        {
+          "new_start": 1277,
+          "new_count": 2,
+          "new_end": 1278,
+          "overlaps": []
+        },
+        {
+          "new_start": 7707,
+          "new_count": 9,
+          "new_end": 7715,
+          "overlaps": []
+        },
+        {
+          "new_start": 7738,
+          "new_count": 6,
+          "new_end": 7743,
+          "overlaps": []
+        },
+        {
+          "new_start": 7745,
+          "new_count": 2,
+          "new_end": 7746,
+          "overlaps": []
+        },
+        {
+          "new_start": 7748,
+          "new_count": 3,
+          "new_end": 7750,
+          "overlaps": []
+        },
+        {
+          "new_start": 7753,
+          "new_count": 32,
+          "new_end": 7784,
+          "overlaps": []
+        },
+        {
+          "new_start": 7786,
+          "new_count": 2,
+          "new_end": 7787,
+          "overlaps": []
+        },
+        {
+          "new_start": 7793,
+          "new_count": 18,
+          "new_end": 7810,
+          "overlaps": []
+        },
+        {
+          "new_start": 7812,
+          "new_count": 2,
+          "new_end": 7813,
+          "overlaps": []
+        },
+        {
+          "new_start": 7814,
+          "new_count": 0,
+          "new_end": 7814,
+          "overlaps": []
+        },
+        {
+          "new_start": 7816,
+          "new_count": 14,
+          "new_end": 7829,
+          "overlaps": []
+        },
+        {
+          "new_start": 7835,
+          "new_count": 19,
+          "new_end": 7853,
+          "overlaps": []
+        },
+        {
+          "new_start": 7866,
+          "new_count": 1,
+          "new_end": 7866,
+          "overlaps": []
+        },
+        {
+          "new_start": 7893,
+          "new_count": 11,
+          "new_end": 7903,
+          "overlaps": []
+        },
+        {
+          "new_start": 7910,
+          "new_count": 1,
+          "new_end": 7910,
+          "overlaps": []
+        },
+        {
+          "new_start": 7914,
+          "new_count": 3,
+          "new_end": 7916,
+          "overlaps": []
+        },
+        {
+          "new_start": 7973,
+          "new_count": 1,
+          "new_end": 7973,
+          "overlaps": []
+        },
+        {
+          "new_start": 12401,
+          "new_count": 1,
+          "new_end": 12401,
+          "overlaps": []
+        },
+        {
+          "new_start": 13313,
+          "new_count": 1,
+          "new_end": 13313,
+          "overlaps": []
+        },
+        {
+          "new_start": 13376,
+          "new_count": 1,
+          "new_end": 13376,
+          "overlaps": []
+        },
+        {
+          "new_start": 13395,
+          "new_count": 1,
+          "new_end": 13395,
+          "overlaps": []
+        },
+        {
+          "new_start": 13400,
+          "new_count": 7,
+          "new_end": 13406,
+          "overlaps": []
+        },
+        {
+          "new_start": 13422,
+          "new_count": 1,
+          "new_end": 13422,
+          "overlaps": []
+        },
+        {
+          "new_start": 13440,
+          "new_count": 1,
+          "new_end": 13440,
+          "overlaps": []
+        },
+        {
+          "new_start": 13443,
+          "new_count": 5,
+          "new_end": 13447,
+          "overlaps": []
+        },
+        {
+          "new_start": 13451,
+          "new_count": 1,
+          "new_end": 13451,
+          "overlaps": []
+        },
+        {
+          "new_start": 13454,
+          "new_count": 9,
+          "new_end": 13462,
+          "overlaps": []
+        },
+        {
+          "new_start": 13464,
+          "new_count": 2,
+          "new_end": 13465,
+          "overlaps": []
+        },
+        {
+          "new_start": 13473,
+          "new_count": 1,
+          "new_end": 13473,
+          "overlaps": []
+        },
+        {
+          "new_start": 13480,
+          "new_count": 23,
+          "new_end": 13502,
+          "overlaps": []
+        },
+        {
+          "new_start": 13504,
+          "new_count": 1,
+          "new_end": 13504,
+          "overlaps": []
+        },
+        {
+          "new_start": 13510,
+          "new_count": 50,
+          "new_end": 13559,
+          "overlaps": []
+        },
+        {
+          "new_start": 14981,
+          "new_count": 1,
+          "new_end": 14981,
+          "overlaps": []
+        },
+        {
+          "new_start": 15061,
+          "new_count": 3,
+          "new_end": 15063,
+          "overlaps": []
+        }
+      ]
+    },
+    "rust/crates/client/ui-settings-models/src/units/u155c/section.rs": {
+      "hunk_count": 3,
+      "hunks": [
+        {
+          "new_start": 11,
+          "new_count": 0,
+          "new_end": 11,
+          "overlaps": []
+        },
+        {
+          "new_start": 551,
+          "new_count": 1,
+          "new_end": 551,
+          "overlaps": []
+        },
+        {
+          "new_start": 553,
+          "new_count": 11,
+          "new_end": 563,
+          "overlaps": []
+        }
+      ]
+    },
+    "rust/crates/api/terminal-controller/src/units/u004b/shells.rs": {
+      "hunk_count": 5,
+      "hunks": [
+        {
+          "new_start": 5,
+          "new_count": 1,
+          "new_end": 5,
+          "overlaps": []
+        },
+        {
+          "new_start": 129,
+          "new_count": 2,
+          "new_end": 130,
+          "overlaps": [
+            {
+              "defect": "terminal shell ordering adjacent",
+              "label": "shell discovery",
+              "region": [
+                117,
+                150
+              ]
+            }
+          ]
+        },
+        {
+          "new_start": 137,
+          "new_count": 3,
+          "new_end": 139,
+          "overlaps": [
+            {
+              "defect": "terminal shell ordering adjacent",
+              "label": "shell discovery",
+              "region": [
+                117,
+                150
+              ]
+            }
+          ]
+        },
+        {
+          "new_start": 141,
+          "new_count": 1,
+          "new_end": 141,
+          "overlaps": [
+            {
+              "defect": "terminal shell ordering adjacent",
+              "label": "shell discovery",
+              "region": [
+                117,
+                150
+              ]
+            }
+          ]
+        },
+        {
+          "new_start": 148,
+          "new_count": 39,
+          "new_end": 186,
+          "overlaps": [
+            {
+              "defect": "terminal shell ordering adjacent",
+              "label": "shell discovery",
+              "region": [
+                117,
+                150
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

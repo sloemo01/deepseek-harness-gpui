@@ -1,0 +1,22 @@
+2026-11-29T15:23:49Z waiting for existing lock waited_s=0
+2026-11-29T15:24:49Z waiting for existing lock waited_s=60
+2026-11-29T15:25:50Z waiting for existing lock waited_s=120
+2026-11-29T15:26:50Z waiting for existing lock waited_s=180
+2026-11-29T15:27:50Z waiting for existing lock waited_s=240
+2026-11-29T15:28:50Z waiting for existing lock waited_s=300
+2026-11-29T15:29:33Z waiting for existing lock waited_s=0
+2026-11-29T15:30:35Z waiting for existing lock waited_s=60.00000000000031
+2026-11-29T15:31:36Z waiting for existing lock waited_s=120.00000000000117
+2026-11-29T15:33:52Z waiting for existing lock waited_s=0
+2026-11-29T15:33:52Z waiting for existing lock waited_s=0.001
+2026-11-29T15:34:06Z lock acquired pid=58754
+2026-11-29T15:34:06Z run start
+2026-11-29T15:34:06Z gate pid 64878
+2026-11-29T15:34:10Z shell pid detected: 64892
+2026-11-29T15:35:09Z light-use driving start
+geometry: 160, 190, 1280, 820
+2026-11-29T15:35:16Z screenshot light-use-composer.png
+2026-11-29T15:35:20Z light-use driving end
+2026-11-29T15:35:43Z gate finished rc=0
+2026-11-29T15:35:48Z isolated profile removed
+2026-11-29T15:35:48Z lock released rc=0

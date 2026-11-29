@@ -1,0 +1,41 @@
+{
+  "lane": "attachment-picker-chips",
+  "status": "fail",
+  "central_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "prior_exact_baseline_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "defect_count": 11,
+  "defect_ids": [
+    "APC-001",
+    "APC-002",
+    "APC-005",
+    "APC-007",
+    "APC-008",
+    "APC-009",
+    "APC-010",
+    "APC-011",
+    "APC-012",
+    "APC-014",
+    "APC-015"
+  ],
+  "fleet45_overlap": {
+    "fixed": 0,
+    "residual": 11,
+    "stale": 0,
+    "new": 0
+  },
+  "binary_built_at": "2026-11-29T15:20:18.665153+00:00",
+  "binary_verified": true,
+  "binary_used_for_runtime": false,
+  "binary_sha256": {
+    "dsh": "39d7ac0d09629d5f2720aa41f64630f1223db53579f93c904d6fe260a940b35a",
+    "dsh-gpui": "15935f9946dc94184203e6efcdab01abc7d6260f40663d89277515c441e4f892"
+  },
+  "runtime_launch": null,
+  "runtime_status": "not-run-shared-runtime-lock-continuously-owned-by-other-lanes",
+  "verification_method": "exact-candidate static/oracle comparison: lane crates byte-identical fleet58\u2192d6e except main.rs; all lane behavior functions fingerprint-identical; main.rs delta confined to Browser storage/session ownership and Appearance tests; d6e docs-only after 4a8572812; oracle unchanged clean 4b399c39a6",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/attachment-picker-chips",
+  "generated_utc": "2026-11-29T15:37:27.021438Z",
+  "summary": "Fail: all 11 fleet58 attachment picker/chip/upload-admission defects remain residual at exact d6e23593. No fixed or new lane defects. Pathful files still upload instead of becoming references, directories vanish, native picker/File action absent, removal does not cancel uploads, uploads start unqueued, live/access gates missing, refusals are untyped/all retryable, preview focus is wrong, and submission lacks next-paint/onRetire settlement. Runtime binaries were exact-hash verified but GUI launch was not performed because the mandatory shared runtime lock was continuously owned by other lanes."
+}

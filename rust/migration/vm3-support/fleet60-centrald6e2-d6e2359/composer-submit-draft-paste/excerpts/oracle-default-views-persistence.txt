@@ -1,0 +1,26 @@
+7	/**
+8	 * Renders the active Session view inside the resident scrollport and keeps
+9	 * the input draft persisted while blank Hero chrome is visible.
+10	 * @param props - Strict Session input/store, view ledger, and render shares.
+11	 * @returns the active view area, or null while the Session remains blank.
+12	 */
+13	export function DefaultConversationViews({
+14	  view, useSession, useConversation, useConversationViews, inputActions, useStore, actions,
+15	  renderSlot, bindDraftPersistence, openView, useInspectCall,
+16	}: ConversationSessionSlotProps) {
+17	  const tabs = useConversationViews(value => value)
+18	  const inspectCall = useInspectCall(value => value)
+19	  const selectedId = useStore(s => s.view)
+20	  const active = resolveActiveView(tabs, selectedId)
+21	  const session = useSession(s => s)
+22	  const conversation = useConversation(s => s)
+23	  const viewRequest = useStore(s => s.viewRequest ?? null)
+24	
+25	  useEffect(() => {
+26	    const unbindDraftPersistence = bindDraftPersistence(actions.setDraft)
+27	    inputActions.persistDraft()
+28	    return () => { unbindDraftPersistence() }
+29	    // The Session input owns content before this persistence writer is attached.
+30	  }, [inputActions])
+31	
+32	  if (session.blank && conversationPhase(session, conversation) === 'blank') return null

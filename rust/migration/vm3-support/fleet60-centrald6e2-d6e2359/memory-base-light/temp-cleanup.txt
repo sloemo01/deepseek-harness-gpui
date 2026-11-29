@@ -1,0 +1,9 @@
+cleanup_time_utc=2026-11-29T15:37:35Z
+isolated_profile_exists=no
+ui_driver_exists=no
+manual_late_screenshot_removed=yes
+artifact_pycache_removed=yes
+owned_shell_64892_running=0
+owned_host_64983_running=0
+owned_node_71694_running=0
+note=/tmp/dsh60-runtime-lock may exist for another fleet lane; this lane released its own ownership at 2026-11-29T15:35:48Z and does not remove foreign locks.

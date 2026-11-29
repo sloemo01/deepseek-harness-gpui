@@ -1,0 +1,150 @@
+{
+  "candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "generated_at": "2026-11-29T15:42:20.712426Z",
+  "method": "git show exact revisions from /Users/devin/repos/deepseek-harness-gpui",
+  "files": {
+    "rust/apps/cli/src/legacy-payload-materializer.mjs": {
+      "fleet53": {
+        "sha256": "cac06d236ba508e3c80ee8be41d8ee8cac2c1643f28eff877a41798619e1016d",
+        "md5": "da458ddd6083b7e9fae49d7934b34aa1",
+        "bytes": 19867
+      },
+      "fleet57": {
+        "sha256": "cac06d236ba508e3c80ee8be41d8ee8cac2c1643f28eff877a41798619e1016d",
+        "md5": "da458ddd6083b7e9fae49d7934b34aa1",
+        "bytes": 19867
+      },
+      "fleet58": {
+        "sha256": "cac06d236ba508e3c80ee8be41d8ee8cac2c1643f28eff877a41798619e1016d",
+        "md5": "da458ddd6083b7e9fae49d7934b34aa1",
+        "bytes": 19867
+      },
+      "candidate": {
+        "sha256": "cac06d236ba508e3c80ee8be41d8ee8cac2c1643f28eff877a41798619e1016d",
+        "md5": "da458ddd6083b7e9fae49d7934b34aa1",
+        "bytes": 19867
+      },
+      "identical_candidate_fleet53": true,
+      "identical_candidate_fleet57": true,
+      "identical_candidate_fleet58": true
+    },
+    "rust/apps/cli/src/profile_resolution.rs": {
+      "fleet53": {
+        "sha256": "fbcf7bc9e1a0f2c331a32cc3334e166ede430c16072482d649071b048659eedd",
+        "md5": "a8fe088cbf1fdd2adf876f829d9dd2a1",
+        "bytes": 27650
+      },
+      "fleet57": {
+        "sha256": "fbcf7bc9e1a0f2c331a32cc3334e166ede430c16072482d649071b048659eedd",
+        "md5": "a8fe088cbf1fdd2adf876f829d9dd2a1",
+        "bytes": 27650
+      },
+      "fleet58": {
+        "sha256": "fbcf7bc9e1a0f2c331a32cc3334e166ede430c16072482d649071b048659eedd",
+        "md5": "a8fe088cbf1fdd2adf876f829d9dd2a1",
+        "bytes": 27650
+      },
+      "candidate": {
+        "sha256": "fbcf7bc9e1a0f2c331a32cc3334e166ede430c16072482d649071b048659eedd",
+        "md5": "a8fe088cbf1fdd2adf876f829d9dd2a1",
+        "bytes": 27650
+      },
+      "identical_candidate_fleet53": true,
+      "identical_candidate_fleet57": true,
+      "identical_candidate_fleet58": true
+    },
+    "rust/crates/boot/app-boot/src/units/u093a/inventory.rs": {
+      "fleet45": {
+        "sha256": "e4cb3983bb7cb50edbb07e718273a7e29f0680bd42e1707c928d2206f0f3671e",
+        "md5": "d4d6e9eef21449561d5cb4671f61a05a",
+        "bytes": 33426
+      },
+      "fleet53": {
+        "sha256": "96f6c45fae92694b43f64cd74bc70ecb9352858b5a61afc6d111e2e46d82e032",
+        "md5": "ec5c2f6a6b86ac4540c303006b6a94b8",
+        "bytes": 41363
+      },
+      "fleet57": {
+        "sha256": "374b931a44d65049e5dc8f22ed9d23b78952cbf99df521eb32790ff533b71af1",
+        "md5": "3752a20d4b0d61d1e398597d78fe03e8",
+        "bytes": 41174
+      },
+      "fleet58": {
+        "sha256": "374b931a44d65049e5dc8f22ed9d23b78952cbf99df521eb32790ff533b71af1",
+        "md5": "3752a20d4b0d61d1e398597d78fe03e8",
+        "bytes": 41174
+      },
+      "candidate": {
+        "sha256": "374b931a44d65049e5dc8f22ed9d23b78952cbf99df521eb32790ff533b71af1",
+        "md5": "3752a20d4b0d61d1e398597d78fe03e8",
+        "bytes": 41174
+      },
+      "identical_candidate_fleet45": false,
+      "identical_candidate_fleet53": false,
+      "identical_candidate_fleet57": true,
+      "identical_candidate_fleet58": true
+    },
+    "rust/apps/dsh/src/runtime_boot.rs": {
+      "fleet45": {
+        "sha256": "afdb5154c11019752c7fbc1064aee09c1d18e976b44cbe43937fc1ac3714c577",
+        "md5": "82fbc14e50f1a5d8dda0bbb5a427583f",
+        "bytes": 73678
+      },
+      "fleet53": {
+        "sha256": "ce416ba46bce3b71cac9f05b3582ed8e6e22e1e3497bd7ec2ba196579cc47b80",
+        "md5": "902da21f6ae1eae68102f6328ffa70c8",
+        "bytes": 52331
+      },
+      "fleet57": {
+        "sha256": "322c86084c948c06a6277ce6b0b0de843f4022fe1fa88c0464d8584fa2c9006e",
+        "md5": "ccfeece0b3f220dc83fff96ab527bc9e",
+        "bytes": 38491
+      },
+      "fleet58": {
+        "sha256": "6876c10ce597a8facf1bcd7384616a4f6b6ddfa606261b5b124cda2576b9ce62",
+        "md5": "320e83a0dd97520c365895ad7c490469",
+        "bytes": 38539
+      },
+      "candidate": {
+        "sha256": "1e45a1312e9d1885b2ebf6d96bc920f4c7bbf284f398ecdecc76b568b53a85f2",
+        "md5": "3e395c454e0d58e76a87235ffe25daff",
+        "bytes": 38583
+      },
+      "identical_candidate_fleet45": false,
+      "identical_candidate_fleet53": false,
+      "identical_candidate_fleet57": false,
+      "identical_candidate_fleet58": false
+    },
+    "rust/crates/cordis/src/js_bridge/node_worker.rs": {
+      "fleet45": {
+        "sha256": "5d12bba44302809587cf17d5ad9a5974819250f9214aa23915549038dbae4347",
+        "md5": "14677997b4cdc8ffdc96065d4176de93",
+        "bytes": 231657
+      },
+      "fleet53": {
+        "sha256": "4c361d60a4df5a10ddf2dba6cedcdb575c8f8c7dbec9a74c808824427864e217",
+        "md5": "a7b18b6907c6ab2261b8078d96d47544",
+        "bytes": 335954
+      },
+      "fleet57": {
+        "sha256": "612dbe4d80dc352a50a4fbcd6a81906e409beb9f0d72d682253d1ced32d57bc9",
+        "md5": "4add24564d82efa60163c4f63c490685",
+        "bytes": 348512
+      },
+      "fleet58": {
+        "sha256": "7fb29504cf606e02859b5d9711ebb6b2b8c5086b047ae01d3e3db3d3331e45dd",
+        "md5": "23e299ef8007d9c883a560ac294a97cd",
+        "bytes": 355770
+      },
+      "candidate": {
+        "sha256": "4e2d46c2286678fc423838973c91956dd4012117e8c2a9f47588024ebd2bd9cd",
+        "md5": "2255d203a6c34edaf02894687f002b11",
+        "bytes": 357126
+      },
+      "identical_candidate_fleet45": false,
+      "identical_candidate_fleet53": false,
+      "identical_candidate_fleet57": false,
+      "identical_candidate_fleet58": false
+    }
+  }
+}

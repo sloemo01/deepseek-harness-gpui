@@ -1,0 +1,8 @@
+{
+  "checked_at": "2026-11-29T15:26:23.645605Z",
+  "owner": "lane=runtime-smoke-version-preview\npid=27539\nacquired_at=2026-11-29T15:25:39Z\n",
+  "owner_process": "27539 01:22 /opt/homebrew/Cellar/python@3.12/3.12.15/Frameworks/Python.framework/Versions/3.12/Resources/Python.app/Contents/MacOS/Python /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/runtime-smoke-version-preview/run_validation_prelocked.py",
+  "owner_process_running": true,
+  "pid": "27539",
+  "present": true
+}

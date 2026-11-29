@@ -1,0 +1,9 @@
+{"action": "outer_lock_wait_begin", "utc": "2026-11-29T15:24:30Z"}
+{"action": "outer_lock_waiting", "elapsed_seconds": 30.0, "owner": "lane=double-escape-cancel-residual; pid=23434; acquired_at=2026-11-29T15:24:52.207899Z; ", "utc": "2026-11-29T15:25:00Z"}
+{"action": "outer_lock_waiting", "elapsed_seconds": 60.0, "owner": "lane=double-escape-cancel-residual; pid=23434; acquired_at=2026-11-29T15:24:52.207899Z; ", "utc": "2026-11-29T15:25:30Z"}
+{"action": "outer_lock_waiting", "elapsed_seconds": 90.0, "owner": "lane=runtime-smoke-version-preview; pid=27539; acquired_at=2026-11-29T15:25:39Z; ", "utc": "2026-11-29T15:26:00Z"}
+{"action": "outer_dead_unowned_lock_recovery", "pid": "27539", "utc": "2026-11-29T15:26:26Z"}
+{"action": "outer_lock_acquired", "utc": "2026-11-29T15:26:26Z", "wait_seconds": 115.79}
+{"action": "inner_exit", "exit": 0, "script": "runtime_validate_inner.py", "utc": "2026-11-29T15:27:38Z"}
+{"action": "inner_exit", "exit": 0, "script": "quick_more_terminal_probe_inner.py", "utc": "2026-11-29T15:28:29Z"}
+{"action": "outer_lock_released", "utc": "2026-11-29T15:28:29Z"}

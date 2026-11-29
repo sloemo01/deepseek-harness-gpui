@@ -1,0 +1,37 @@
+--- packages/api/session-controller/src/client/sessions/session.ts:360-395 at 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+   360	    if (!result.ok) return result
+   361	    const binary = atob(result.value.data)
+   362	    const data = Uint8Array.from(binary, char => char.charCodeAt(0))
+   363	    return { ok: true, value: { attachment: result.value.attachment, data } }
+   364	  }
+   365	
+   366	  /** Apply one operation to a still-pending queue occurrence. */
+   367	  async updateQueue(itemId: MessageId, action: QueueAction): Promise<RemoteResult<{ accepted: true }>> {
+   368	    return this.remote.session.updateQueue({ sessionId: this.sessionId, itemId, action })
+   369	  }
+   370	
+   371	  /**
+   372	   * Stop the active turn while the Host preserves pending inbox work; failures
+   373	   * land in promptError (same error-strip display slot). A subagent address
+   374	   * routes through `subagents.interruptByUser`, authorized on the target Session
+   375	   * without requiring a live parent Agent.
+   376	   * @returns the cancel result.
+   377	   */
+   378	  async cancel(): Promise<RemoteResult<{ accepted: true }>> {
+   379	    const address = this.address
+   380	    const result = address !== undefined
+   381	      ? await this.remote.subagents.interruptByUser(address.childSessionId)
+   382	      : await this.remote.session.cancel({ sessionId: this.sessionId })
+   383	    if (!result.ok) {
+   384	      this.promptError = { op: 'stop', error: result.error }
+   385	      this.notifier.markDirty()
+   386	    }
+   387	    return result
+   388	  }
+   389	
+   390	  /**
+   391	   * Rename: contract session.rename 1:1. On success settle the 'title'
+   392	   * projection cell from the response's `{title, seq}` under the store's
+   393	   * higher-seq-wins rule (the push frame arriving later is a no-op replay),
+   394	   * so the list row and any useProjection('title') reader update without
+   395	   * waiting for the control-stream projection update.

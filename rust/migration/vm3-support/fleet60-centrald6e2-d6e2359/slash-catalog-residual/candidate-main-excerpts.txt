@@ -1,0 +1,410 @@
+=== NativeCommandDescriptor drops definitionId rust/apps/dsh-gpui/src/main.rs:1338-1347
+  1338	#[derive(Clone, Debug, serde::Deserialize)]
+  1339	struct NativeCommandDescriptor {
+  1340	    name: String,
+  1341	    description: String,
+  1342	    input: Option<NativeCommandInputDescriptor>,
+  1343	}
+  1344	
+  1345	#[derive(Clone, Debug, serde::Deserialize)]
+  1346	#[serde(rename_all = "camelCase")]
+  1347	struct NativeSkillEntry {
+
+=== ensure_command_catalog fetch-once caches empty failure rust/apps/dsh-gpui/src/main.rs:12113-12149
+ 12113	    fn ensure_command_catalog(&mut self, cx: &mut Context<Self>) {
+ 12114	        let (client, session_id) = {
+ 12115	            let runtime = self.runtime.read(cx);
+ 12116	            match (&runtime.session_client, &runtime.active_session_id) {
+ 12117	                (Some(client), Some(session_id)) => (client.clone(), session_id.clone()),
+ 12118	                _ => return,
+ 12119	            }
+ 12120	        };
+ 12121	        let key = session_id.as_str().to_owned();
+ 12122	        if self.command_catalog.contains_key(&key) || self.command_catalog_loading.contains(&key) {
+ 12123	            return;
+ 12124	        }
+ 12125	        self.command_catalog_loading.insert(key.clone());
+ 12126	        cx.spawn(async move |this, cx| {
+ 12127	            let result = client
+ 12128	                .unary_args::<Vec<NativeCommandDescriptor>>(
+ 12129	                    "commands/list",
+ 12130	                    json!({ "agentId": session_id }),
+ 12131	                )
+ 12132	                .await;
+ 12133	            let _ = this.update(cx, |this, cx| {
+ 12134	                this.command_catalog_loading.remove(&key);
+ 12135	                match result {
+ 12136	                    Ok(commands) => {
+ 12137	                        this.command_catalog.insert(key, commands);
+ 12138	                    }
+ 12139	                    Err(error) => {
+ 12140	                        this.command_catalog.insert(key, Vec::new());
+ 12141	                        this.runtime.update(cx, |runtime, cx| {
+ 12142	                            runtime.error = Some(error.to_string());
+ 12143	                            cx.notify();
+ 12144	                        });
+ 12145	                    }
+ 12146	                }
+ 12147	                cx.notify();
+ 12148	            });
+ 12149	        })
+
+=== ensure_skill_catalog fetch-once unwrap_or_default rust/apps/dsh-gpui/src/main.rs:12153-12185
+ 12153	    fn ensure_skill_catalog(&mut self, cx: &mut Context<Self>) {
+ 12154	        let (client, session_id) = {
+ 12155	            let runtime = self.runtime.read(cx);
+ 12156	            match (&runtime.session_client, &runtime.active_session_id) {
+ 12157	                (Some(client), Some(session_id)) => (client.clone(), session_id.clone()),
+ 12158	                _ => return,
+ 12159	            }
+ 12160	        };
+ 12161	        let key = session_id.as_str().to_owned();
+ 12162	        if self.skill_catalog.contains_key(&key) || self.skill_catalog_loading.contains(&key) {
+ 12163	            return;
+ 12164	        }
+ 12165	        self.skill_catalog_loading.insert(key.clone());
+ 12166	        cx.spawn(async move |this, cx| {
+ 12167	            let result = client
+ 12168	                .unary_args::<NativeSkillCatalog>("skills/list", json!({ "sessionId": session_id }))
+ 12169	                .await;
+ 12170	            let _ = this.update(cx, |this, cx| {
+ 12171	                this.skill_catalog_loading.remove(&key);
+ 12172	                this.skill_catalog.insert(
+ 12173	                    key,
+ 12174	                    result.map(|catalog| catalog.skills).unwrap_or_default(),
+ 12175	                );
+ 12176	                cx.notify();
+ 12177	            });
+ 12178	        })
+ 12179	        .detach();
+ 12180	    }
+ 12181	
+ 12182	    fn replace_composer_span(
+ 12183	        &mut self,
+ 12184	        start: usize,
+ 12185	        end: usize,
+
+=== pick_command_candidate hand-rolled insert-or-execute rust/apps/dsh-gpui/src/main.rs:12301-12329
+ 12301	    fn pick_command_candidate(
+ 12302	        &mut self,
+ 12303	        command: NativeCommandDescriptor,
+ 12304	        hit: dsh_client_ui_input_trigger::units::u141b::TriggerHit,
+ 12305	        cx: &mut Context<Self>,
+ 12306	    ) {
+ 12307	        if command.input.is_some() {
+ 12308	            let shown = if matches!(
+ 12309	                command.name.as_str(),
+ 12310	                "goal" | "plan" | "feedback" | "compact" | "permission" | "export"
+ 12311	            ) {
+ 12312	                cx.t("command", &format!("token.{}", command.name))
+ 12313	                    .to_string()
+ 12314	            } else {
+ 12315	                command.name.clone()
+ 12316	            };
+ 12317	            self.replace_composer_span(hit.span.start, hit.span.end, &format!("/{shown} "), cx);
+ 12318	        } else {
+ 12319	            self.replace_composer_span(hit.span.start, hit.span.end, "", cx);
+ 12320	            self.execute_command_line(format!("/{}", command.name), false, cx);
+ 12321	        }
+ 12322	    }
+ 12323	
+ 12324	    fn ensure_reference_menu(
+ 12325	        &mut self,
+ 12326	        hit: &dsh_client_ui_input_trigger::units::u141b::TriggerHit,
+ 12327	        cx: &mut Context<Self>,
+ 12328	    ) {
+ 12329	        if hit.trigger != dsh_client_ui_input_trigger::units::u141b::TriggerChar::At {
+
+=== command_menu_overlay position/localization/filter/sort/icons/skeleton rust/apps/dsh-gpui/src/main.rs:12824-12963
+ 12824	    fn command_menu_overlay(
+ 12825	        &self,
+ 12826	        hit: dsh_client_ui_input_trigger::units::u141b::TriggerHit,
+ 12827	        commands: Vec<NativeCommandDescriptor>,
+ 12828	        loading: bool,
+ 12829	        shell: Entity<Self>,
+ 12830	        cx: &mut Context<Self>,
+ 12831	    ) -> AnyElement {
+ 12832	        let p = cx.theme().palette;
+ 12833	        let mut rows: Vec<(NativeCommandDescriptor, String, String, Option<String>)> = commands
+ 12834	            .into_iter()
+ 12835	            .filter(|command| {
+ 12836	                hit.position == dsh_client_ui_input_trigger::units::u141b::TriggerPosition::Leading
+ 12837	                    || command.input.is_none()
+ 12838	            })
+ 12839	            .map(|command| {
+ 12840	                let localized = matches!(
+ 12841	                    command.name.as_str(),
+ 12842	                    "goal" | "plan" | "feedback" | "compact" | "permission" | "export"
+ 12843	                );
+ 12844	                let label = if localized {
+ 12845	                    cx.t("command", &format!("label.{}", command.name))
+ 12846	                        .to_string()
+ 12847	                } else {
+ 12848	                    command.name.clone()
+ 12849	                };
+ 12850	                let description = if localized {
+ 12851	                    cx.t("command", &format!("description.{}", command.name))
+ 12852	                        .to_string()
+ 12853	                } else {
+ 12854	                    command.description.clone()
+ 12855	                };
+ 12856	                let section = if hit.query.is_empty() {
+ 12857	                    Some(
+ 12858	                        if matches!(command.name.as_str(), "goal" | "plan" | "feedback" | "file") {
+ 12859	                            cx.t("command", "section.add").to_string()
+ 12860	                        } else {
+ 12861	                            cx.t("command", "section.commands").to_string()
+ 12862	                        },
+ 12863	                    )
+ 12864	                } else {
+ 12865	                    None
+ 12866	                };
+ 12867	                (command, label, description, section)
+ 12868	            })
+ 12869	            .collect();
+ 12870	        if !hit.query.is_empty() {
+ 12871	            let index = dsh_util_text_search::units::u078a::TextSearchIndex::new(
+ 12872	                rows,
+ 12873	                |(command, label, _, _)| dsh_util_text_search::units::u078a::SearchKeys {
+ 12874	                    fuzzy: vec![Some(command.name.clone()), Some(label.clone())],
+ 12875	                    substring: Vec::new(),
+ 12876	                },
+ 12877	            );
+ 12878	            rows = index.search(&hit.query).into_iter().cloned().collect();
+ 12879	        }
+ 12880	        rows.sort_by_key(|(command, _, _, _)| {
+ 12881	            if hit.query.is_empty() {
+ 12882	                match command.name.as_str() {
+ 12883	                    "file" => 0,
+ 12884	                    "goal" => 1,
+ 12885	                    "plan" => 2,
+ 12886	                    "feedback" => 3,
+ 12887	                    "compact" => 10,
+ 12888	                    "permission" => 11,
+ 12889	                    "model" => 12,
+ 12890	                    "export" => 13,
+ 12891	                    _ => 20,
+ 12892	                }
+ 12893	            } else {
+ 12894	                0
+ 12895	            }
+ 12896	        });
+ 12897	        *self.command_menu_candidates.borrow_mut() = rows
+ 12898	            .iter()
+ 12899	            .map(|(command, _, _, _)| (command.clone(), hit.clone()))
+ 12900	            .collect();
+ 12901	        if self.command_menu_highlight >= rows.len() {
+ 12902	            // Rendering is immutable here; the next key/render normalizes this
+ 12903	            // value. Keeping the stored index monotonic mirrors the oracle's
+ 12904	            // clamped active row without mutating during layout.
+ 12905	        }
+ 12906	        let mut list = div()
+ 12907	            .flex()
+ 12908	            .flex_col()
+ 12909	            .min_h_0()
+ 12910	            .overflow_hidden()
+ 12911	            .max_h(px(400.0));
+ 12912	        let mut last_section: Option<String> = None;
+ 12913	        if loading && rows.is_empty() {
+ 12914	            for width in [0.32_f32, 0.48] {
+ 12915	                list = list.child(
+ 12916	                    div().min_h(px(34.0)).px(px(8.0)).py(px(6.0)).child(
+ 12917	                        div()
+ 12918	                            .h(px(18.0))
+ 12919	                            .w(relative(width))
+ 12920	                            .rounded(px(radius::XS))
+ 12921	                            .bg(p.alias_bg_skeleton),
+ 12922	                    ),
+ 12923	                );
+ 12924	            }
+ 12925	        }
+ 12926	        let active_index = self.command_menu_highlight;
+ 12927	        for (row_index, (command, label, description, section)) in rows.into_iter().enumerate() {
+ 12928	            if section.is_some() && section != last_section {
+ 12929	                let first = last_section.is_none();
+ 12930	                last_section = section.clone();
+ 12931	                list = list.child(
+ 12932	                    div()
+ 12933	                        .flex_none()
+ 12934	                        .min_h(px(23.0))
+ 12935	                        .px(px(8.0))
+ 12936	                        .pt(px(5.0))
+ 12937	                        .pb(px(2.0))
+ 12938	                        .when(!first, |row| row.mt(px(3.0)))
+ 12939	                        .text_size(px(11.0))
+ 12940	                        .line_height(px(16.0))
+ 12941	                        .font_weight(dsh_ui_prelude::gpui::FontWeight::MEDIUM)
+ 12942	                        .text_color(p.alias_label_tertiary)
+ 12943	                        .child(section.unwrap_or_default()),
+ 12944	                );
+ 12945	            }
+ 12946	            let row_command = command.clone();
+ 12947	            let row_hit = hit.clone();
+ 12948	            let row_shell = shell.clone();
+ 12949	            let name = command.name.clone();
+ 12950	            let alias = (!label.eq_ignore_ascii_case(&name)).then_some(name);
+ 12951	            let glyph = match command.name.as_str() {
+ 12952	                "goal" => Some("goal-outline"),
+ 12953	                "plan" => Some("plan-outline"),
+ 12954	                "feedback" => Some("paper-plane-outline"),
+ 12955	                "compact" => Some("compact-outline"),
+ 12956	                "permission" => Some("shield-outline"),
+ 12957	                "export" => Some("download-outline"),
+ 12958	                _ => None,
+ 12959	            };
+ 12960	            list = list.child(
+ 12961	                div()
+ 12962	                    .id(SharedString::from(format!(
+ 12963	                        "slash-command-{}",
+
+=== toggle_composer_command_menu mutates draft rust/apps/dsh-gpui/src/main.rs:13626-13652
+ 13626	    fn toggle_composer_command_menu(&mut self, cx: &mut Context<Self>) {
+ 13627	        let draft = self.composer_draft_text(cx);
+ 13628	        if detect_trigger(
+ 13629	            &draft,
+ 13630	            draft.len(),
+ 13631	            TriggerGuard {
+ 13632	                tier: GuardTier::Plain,
+ 13633	            },
+ 13634	        )
+ 13635	        .is_some()
+ 13636	        {
+ 13637	            cx.notify();
+ 13638	            return;
+ 13639	        }
+ 13640	        let mut next = draft;
+ 13641	        if !next.is_empty() && !next.ends_with([' ', '\n']) {
+ 13642	            next.push(' ');
+ 13643	        }
+ 13644	        next.push('/');
+ 13645	        self.composer.update(cx, |bar, cx| {
+ 13646	            bar.editor().update(cx, |input, cx| {
+ 13647	                input.set_draft(Draft::new(&next), cx);
+ 13648	            });
+ 13649	        });
+ 13650	        cx.notify();
+ 13651	    }
+ 13652	
+
+=== slash trigger always GuardTier Plain rust/apps/dsh-gpui/src/main.rs:18941-18951
+ 18941	        let trigger_hit = detect_trigger(
+ 18942	            &draft,
+ 18943	            caret,
+ 18944	            TriggerGuard {
+ 18945	                tier: GuardTier::Plain,
+ 18946	            },
+ 18947	        );
+ 18948	        if let Some(hit) = &trigger_hit {
+ 18949	            self.ensure_reference_menu(hit, cx);
+ 18950	        } else {
+ 18951	            self.reference_menu.replace(None);
+
+=== InputBarFacts blocked false rust/apps/dsh-gpui/src/main.rs:19133-19152
+ 19133	            live_input: session_present,
+ 19134	            live_keyboard: session_present,
+ 19135	            live_actions: session_present,
+ 19136	            draft: draft.clone(),
+ 19137	            draft_rev: 0,
+ 19138	            attachment_count: composer_attachment_count,
+ 19139	            queue_len,
+ 19140	            phase: if self.composer_submitting {
+ 19141	                InputPhase::Sending
+ 19142	            } else if command_claim.is_some() {
+ 19143	                InputPhase::Claimed
+ 19144	            } else {
+ 19145	                InputPhase::Plain
+ 19146	            },
+ 19147	            claim: command_claim,
+ 19148	            inert: !session_present,
+ 19149	            blocked: false,
+ 19150	            removed,
+ 19151	            running,
+ 19152	            retryable_failure,
+
+=== aggregate skill merge and same-name drop rust/apps/dsh-gpui/src/main.rs:19198-19237
+ 19198	                .and_then(|hit| {
+ 19199	                    let session_id = self.runtime.read(cx).active_session_id.clone()?;
+ 19200	                    let key = session_id.as_str();
+ 19201	                    let loading = self.command_catalog_loading.contains(key)
+ 19202	                        || self.skill_catalog_loading.contains(key);
+ 19203	                    let mut commands = self.command_catalog.get(key).cloned().unwrap_or_default();
+ 19204	                    if let Some(skills) = self.skill_catalog.get(key) {
+ 19205	                        for skill in skills {
+ 19206	                            if commands.iter().any(|command| command.name == skill.name) {
+ 19207	                                continue;
+ 19208	                            }
+ 19209	                            let description = if skill.model_invocable {
+ 19210	                                skill.description.clone()
+ 19211	                            } else {
+ 19212	                                format!(
+ 19213	                                    "{} · {}",
+ 19214	                                    skill_message(locale, SkillKey::UserOnly),
+ 19215	                                    skill.description
+ 19216	                                )
+ 19217	                            };
+ 19218	                            commands.push(NativeCommandDescriptor {
+ 19219	                                name: skill.name.clone(),
+ 19220	                                description,
+ 19221	                                input: Some(NativeCommandInputDescriptor {
+ 19222	                                    hint: String::new(),
+ 19223	                                    attachments: false,
+ 19224	                                }),
+ 19225	                            });
+ 19226	                        }
+ 19227	                    }
+ 19228	                    if !loading && commands.is_empty() {
+ 19229	                        return None;
+ 19230	                    }
+ 19231	                    Some(self.command_menu_overlay(hit, commands, loading, cx.entity(), cx))
+ 19232	                })
+ 19233	        } else {
+ 19234	            None
+ 19235	        };
+ 19236	        let command_menu = Rc::new(RefCell::new(command_menu));
+ 19237	        let stats_renderer = stats_pills_dock_slot_renderer(
+
+=== commands/list live registry rust/apps/web/src/backend.rs:5809-5829
+  5809	    // Oracle anchor: `packages/interaction/commands/src/index.ts` `list` —
+  5810	    // name-sorted effective descriptors of the receiving agent's scope after
+  5811	    // scoped shadowing, read live from the one backend-owned registry.
+  5812	    register_unary(&mut dispatcher, "commands", "list", vec!["agentId"], {
+  5813	        let backend = backend.clone();
+  5814	        Arc::new(move |args, _invocation| {
+  5815	            let backend = backend.clone();
+  5816	            Box::pin(async move {
+  5817	                let agent_id: String = decode(&args, 0, "commands/list agentId")?;
+  5818	                let scope = ScopeKey::new(agent_id.as_str());
+  5819	                let preset = backend
+  5820	                    .agent_host
+  5821	                    .live_registry()
+  5822	                    .get(&CoreSessionId::from(agent_id.as_str()))
+  5823	                    .and_then(|agent| backend.command_preset_scope(&agent));
+  5824	                encode(backend.command_runtime().list_with_preset(Some(&scope), preset.as_ref()))
+  5825	            })
+  5826	        })
+  5827	    });
+  5828	    register_unary_cancellable(
+  5829	        &mut dispatcher,
+
+=== backend wire descriptor carries definitionId rust/crates/interaction/commands/src/units/u007c/types.rs:179-194
+   179	pub struct CommandDescriptor {
+   180	    /// Stable plugin-owned identity; absent for definitions without
+   181	    /// identity-based client behavior.
+   182	    #[serde(skip_serializing_if = "Option::is_none", default)]
+   183	    pub definition_id: Option<CommandDefinitionId>,
+   184	    /// Lowercase command name without the leading slash.
+   185	    pub name: String,
+   186	    /// Human-readable summary used in discovery UI.
+   187	    pub description: String,
+   188	    /// Optional free-form input hint advertised to capable clients.
+   189	    #[serde(skip_serializing_if = "Option::is_none", default)]
+   190	    pub input: Option<CommandInputDescriptor>,
+   191	}
+   192	
+   193	/// Producer record for one command invocation (the `command/run` event's
+   194	/// source slot). Every executor caller is a human-facing UI surface
+
+=== GPUI Cargo dependency evidence
+dsh-client-ui-model-selection = { path = "../../crates/client/ui-model-selection" }
+dsh-client-ui-input-trigger = { path = "../../crates/client/ui-input-trigger" }
+dsh-util-text-search = { path = "../../crates/util/text-search" }

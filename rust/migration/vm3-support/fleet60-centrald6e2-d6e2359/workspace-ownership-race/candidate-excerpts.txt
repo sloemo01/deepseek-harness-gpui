@@ -1,0 +1,903 @@
+--- rust/apps/web/src/backend.rs:2727-2812
+2727:             projections.clone(),
+2728:             settings.clone(),
+2729:             api_key_resolver.clone(),
+2730:             attachments,
+2731:             runtime.clone(),
+2732:             turn_composition,
+2733:             default_model.clone(),
+2734:             profile_default_model,
+2735:             profile_models,
+2736:             cwd.clone(),
+2737:             Some(titles),
+2738:         );
+2739:         runtime.install_projection_runtime(projections.clone());
+2740:         let model_registry = services.llm.clone();
+2741:         let composition =
+2742:             dsh_api_session_controller::units::u002::composition::NativeSessionComposition::compose_with_preset_binding(
+2743:                 services,
+2744:                 |agents| live_presets.clone().map(|registry| match preset_dispatcher {
+2745:                     Some(dispatcher) => dsh_api_session_controller::units::u002::presets::register_live_agent_preset_remote(dispatcher, registry, agents),
+2746:                     None => dsh_api_session_controller::units::u002::presets::LiveAgentPresetRegistryFacade::new(registry, agents),
+2747:                 }),
+2748:             );
+2749:         // The fork-query and upload facades late-bind exactly this one host;
+2750:         // composition is fully assembled before any command can execute.
+2751:         let _ = shared.host.set(composition.host.clone());
+2752:         let default_model_service = shared.default_model.clone();
+2753:         let agent_host = composition.host.clone();
+2754:         let command_port = composition.command_port.clone();
+2755:         let plugin_manager = if options.compose_plugin_manager {
+2756:             match profile_plugin_manager {
+2757:                 Some(manager) => Some(manager),
+2758:                 None => Some(open_web_plugin_manager(state_root)?),
+2759:             }
+2760:         } else {
+2761:             None
+2762:         };
+2763:         let backend = Arc::new(Self {
+2764:             workspace,
+2765:             persistence,
+2766:             runtime,
+2767:             catalog,
+2768:             session_cwds,
+2769:             terminals,
+2770:             workspace_events,
+2771:             session_events,
+2772:             control_events,
+2773:             workspace_mutations: Mutex::new(()),
+2774:             directory_picker,
+2775:             documents_directory: options.documents_directory,
+2776:             documents_lookup_timeout: options.documents_lookup_timeout,
+2777:             workspace_file_max_entries: options.workspace_file_max_entries,
+2778:             projections,
+2779:             workspace_changes,
+2780:             workspace_changes_observers: SyncMutex::new(HashMap::new()),
+2781:             permissions: SyncMutex::new(None),
+2782:             projection_tokens: SyncMutex::new(HashMap::new()),
+2783:             projection_session_ids,
+2784:             session_create_lock: AsyncMutex::new(()),
+2785:             command_serving: SyncMutex::new(None),
+2786:             skills: crate::skills::BrowserSkills::new()?,
+2787:             command_runtime: options
+2788:                 .command_runtime
+2789:                 .or(profile_commands)
+2790:                 .unwrap_or_default(),
+2791:             plugin_manager: SyncMutex::new(plugin_manager),
+2792:             agent_host,
+2793:             agent_presets: live_presets,
+2794:             profile_llm,
+2795:             default_model,
+2796:             default_model_service,
+2797:             model_registry,
+2798:             session_event_objects: SyncMutex::new(HashMap::new()),
+2799:             reading: SessionStatusService::new(),
+2800:             feedback_mutations: AsyncMutex::new(()),
+2801:             account,
+2802:             settings,
+2803:             profile_settings,
+2804:             shortcuts,
+2805:             credentials,
+2806:             home,
+2807:             cwd,
+2808:             _builtin_tool_registrations: builtin_tool_registrations,
+2809:             _legacy_runtime: legacy_runtime,
+2810:             _title_plane: title_plane,
+2811:         });
+2812:         backend.install_command_serving(Arc::new(SessionCommandServing::new(command_port)));
+--- rust/apps/web/src/backend.rs:2998-3014
+2998:     /// distinct sessions, so watermark cells of different sessions cannot
+2999:     /// alias; the maps grow only with the number of distinct sessions served,
+3000:     /// which the durable session set already bounds.
+3001:     fn projection_token(&self, session_id: &str) -> u64 {
+3002:         let mut tokens = self.projection_tokens.lock().expect("poisoned");
+3003:         if let Some(token) = tokens.get(session_id) {
+3004:             return *token;
+3005:         }
+3006:         let token = self.projections.allocate_facade_token();
+3007:         tokens.insert(session_id.to_owned(), token);
+3008:         self.projection_session_ids
+3009:             .lock()
+3010:             .expect("poisoned")
+3011:             .insert(token, session_id.to_owned());
+3012:         token
+3013:     }
+3014: 
+--- rust/apps/web/src/backend.rs:3384-3417
+3384:         }
+3385:         let id = CoreSessionId::from(session_id);
+3386:         let session = match self.runtime.materialized_session(&id) {
+3387:             Some(session) => session,
+3388:             None => self
+3389:                 .runtime
+3390:                 .resume_session(&id)
+3391:                 .await
+3392:                 .map_err(|error| failure("session/unavailable", error.to_string()))?,
+3393:         };
+3394:         self.forward_live_session_events(session_id);
+3395:         let inputs = events
+3396:             .iter()
+3397:             .map(|event| SessionEventInput {
+3398:                 kind: event.kind.clone(),
+3399:                 data: event.data.clone(),
+3400:                 surface_op: event.surface_op.clone(),
+3401:                 source_event_seqs: event.source_event_seqs.clone(),
+3402:                 ignorable: event.ignorable,
+3403:                 time: Some(event.time),
+3404:             })
+3405:             .collect::<Vec<_>>();
+3406:         let committed = session
+3407:             .append_many(&inputs)
+3408:             .map_err(|error| failure("session/write-failed", error.to_string()))?;
+3409:         self.runtime
+3410:             .flush_session(&session)
+3411:             .await
+3412:             .map_err(|error| failure("session/write-failed", error.to_string()))?;
+3413:         // Drive the projection registry synchronously at the commit point so
+3414:         // per-event control frames reflect every committed event. The facade
+3415:         // re-reads the durable log because a cold cell must fold the full
+3416:         // prefix before the new event; a warm cell advances incrementally and
+3417:         // the prefix read serves only its watermark catch-up. Appends are
+--- rust/apps/web/src/backend.rs:4515-4598
+4515:             header
+4516:                 .validate(Some(&id))
+4517:                 .map_err(|error| bad_request(error.to_string()))?;
+4518:             let permission_seed = self
+4519:                 .permissions
+4520:                 .lock()
+4521:                 .expect("permission plane poisoned")
+4522:                 .as_ref()
+4523:                 .map(|plane| plane.seed(&id))
+4524:                 .transpose()
+4525:                 .map_err(|error| failure("session/create-failed", error))?
+4526:                 .unwrap_or_default()
+4527:                 .into_iter()
+4528:                 .enumerate()
+4529:                 .map(|(seq, item)| event(&item.kind, seq as u64, item.data))
+4530:                 .collect::<Result<Vec<_>, _>>()?;
+4531:             let session = self
+4532:                 .runtime
+4533:                 .create_session_with_seed(header.clone(), permission_seed, None, None)
+4534:                 .await
+4535:                 .map_err(|error| failure("session/create-failed", error.to_string()))?;
+4536:             self.runtime
+4537:                 .flush_session(&session)
+4538:                 .await
+4539:                 .map_err(|error| failure("session/create-failed", error.to_string()))?;
+4540:             self.forward_live_session_events(id.as_str());
+4541:             self.remember_stored_header(&header);
+4542:         }
+4543: 
+4544:         if let Some(workspace) = &workspace {
+4545:             workspace
+4546:                 .attach_session(WorkspaceSessionId::from(id.as_str()))
+4547:                 .await
+4548:                 .map_err(|error| {
+4549:                     let mut details = serde_json::Map::new();
+4550:                     details.insert("sessionId".into(), json!(id.as_str()));
+4551:                     details.insert("workspaceId".into(), json!(workspace.id.as_str()));
+4552:                     RemoteFailure::with_details(
+4553:                         "session/workspace-attach-failed",
+4554:                         format!(
+4555:                             "session \"{}\" was created but could not attach to workspace \"{}\": {error}",
+4556:                             id.as_str(),
+4557:                             workspace.id.as_str()
+4558:                         ),
+4559:                         details,
+4560:                     )
+4561:                 })?;
+4562:             self.emit_workspace_upsert(workspace);
+4563:         }
+4564:         encode(SessionCreateValue {
+4565:             session_id: id.as_str().into(),
+4566:             agent_preset: response_agent_preset,
+4567:         })
+4568:     }
+4569: 
+4570:     async fn session_rename(&self, request: SessionRenameRequest) -> Result<Value, RemoteFailure> {
+4571:         // The web bundle composes session-title with maxTitleBytes: 80. Naming
+4572:         // that deployment value here keeps the host append on the same wire
+4573:         // contract while append_many remains the single ordering authority.
+4574:         const WEB_SESSION_TITLE_MAX_BYTES: usize = 80;
+4575:         let title = normalize_session_title(&request.title, WEB_SESSION_TITLE_MAX_BYTES);
+4576:         if title.is_empty() {
+4577:             return Err(failure_with_details(
+4578:                 "session/title-invalid",
+4579:                 "session title must contain visible characters",
+4580:                 json!({ "sessionId": request.session_id.as_str() }),
+4581:             ));
+4582:         }
+4583:         let item = event(
+4584:             "session/title",
+4585:             0,
+4586:             json!({"title":title.clone(),"messageSeqs":[],"source":{"kind":"user"}}),
+4587:         )?;
+4588:         // Never derive the response seq by reading the log first: a concurrent
+4589:         // rename or other writer can append in that gap. `append_many` assigns
+4590:         // authoritative sequence numbers under the session write lock and
+4591:         // returns the exact committed envelope.
+4592:         let committed = self
+4593:             .append_events(request.session_id.as_str(), vec![item])
+4594:             .await?;
+4595:         let item = committed
+4596:             .first()
+4597:             .ok_or_else(|| internal("session rename committed no title event"))?;
+4598:         encode(SessionRenameValue {
+--- rust/apps/web/src/backend.rs:4561-4621
+4561:                 })?;
+4562:             self.emit_workspace_upsert(workspace);
+4563:         }
+4564:         encode(SessionCreateValue {
+4565:             session_id: id.as_str().into(),
+4566:             agent_preset: response_agent_preset,
+4567:         })
+4568:     }
+4569: 
+4570:     async fn session_rename(&self, request: SessionRenameRequest) -> Result<Value, RemoteFailure> {
+4571:         // The web bundle composes session-title with maxTitleBytes: 80. Naming
+4572:         // that deployment value here keeps the host append on the same wire
+4573:         // contract while append_many remains the single ordering authority.
+4574:         const WEB_SESSION_TITLE_MAX_BYTES: usize = 80;
+4575:         let title = normalize_session_title(&request.title, WEB_SESSION_TITLE_MAX_BYTES);
+4576:         if title.is_empty() {
+4577:             return Err(failure_with_details(
+4578:                 "session/title-invalid",
+4579:                 "session title must contain visible characters",
+4580:                 json!({ "sessionId": request.session_id.as_str() }),
+4581:             ));
+4582:         }
+4583:         let item = event(
+4584:             "session/title",
+4585:             0,
+4586:             json!({"title":title.clone(),"messageSeqs":[],"source":{"kind":"user"}}),
+4587:         )?;
+4588:         // Never derive the response seq by reading the log first: a concurrent
+4589:         // rename or other writer can append in that gap. `append_many` assigns
+4590:         // authoritative sequence numbers under the session write lock and
+4591:         // returns the exact committed envelope.
+4592:         let committed = self
+4593:             .append_events(request.session_id.as_str(), vec![item])
+4594:             .await?;
+4595:         let item = committed
+4596:             .first()
+4597:             .ok_or_else(|| internal("session rename committed no title event"))?;
+4598:         encode(SessionRenameValue {
+4599:             title,
+4600:             seq: item.seq.get() as i64,
+4601:         })
+4602:     }
+4603: 
+4604:     /// `session/selectModel` through the oracle command plane. Validation,
+4605:     /// durable `model/selection` admission, and background default persistence
+4606:     /// all remain in the Session command controller; this adapter only carries
+4607:     /// the committed result or typed refusal across the wire.
+4608:     async fn session_select_model(
+4609:         &self,
+4610:         request: SessionSelectModelRequest,
+4611:     ) -> Result<Value, RemoteFailure> {
+4612:         let Some(serving) = self.command_serving() else {
+4613:             return Err(failure(
+4614:                 "session/agent-unavailable",
+4615:                 "no production agent runtime is composed for browser model selection yet",
+4616:             ));
+4617:         };
+4618:         let session_id = request.session_id.as_str().to_owned();
+4619:         let value = serving
+4620:             .select_model(request)
+4621:             .await
+--- rust/apps/web/src/backend.rs:5852-5868
+5852:     register_unary(&mut dispatcher, "session", "create", vec!["request"], {
+5853:         let backend = backend.clone();
+5854:         Arc::new(move |args, _invocation| {
+5855:             let backend = backend.clone();
+5856:             Box::pin(async move {
+5857:                 let request = decode(&args, 0, "session/create request")?;
+5858:                 backend.session_create(request).await
+5859:             })
+5860:         })
+5861:     });
+5862:     register_unary(
+5863:         &mut dispatcher,
+5864:         "session",
+5865:         "selectModel",
+5866:         vec!["request"],
+5867:         {
+5868:             let backend = backend.clone();
+--- rust/apps/web/src/backend.rs:5878-5894
+5878:     register_unary(&mut dispatcher, "session", "rename", vec!["request"], {
+5879:         let backend = backend.clone();
+5880:         Arc::new(move |args, _invocation| {
+5881:             let backend = backend.clone();
+5882:             Box::pin(async move {
+5883:                 let request = decode(&args, 0, "session/rename request")?;
+5884:                 backend.session_rename(request).await
+5885:             })
+5886:         })
+5887:     });
+5888:     register_unary(&mut dispatcher, "session", "prompt", vec!["request"], {
+5889:         let backend = backend.clone();
+5890:         Arc::new(move |args, invocation| {
+5891:             let backend = backend.clone();
+5892:             Box::pin(async move {
+5893:                 let request = decode(&args, 0, "session/prompt request")?;
+5894:                 backend.session_prompt(request, Some(&invocation)).await
+
+--- rust/crates/api/session-controller/src/units/u002/agent.rs:275-320
+275:     pub async fn resolve_agent(
+276:         &self,
+277:         session_id: &str,
+278:     ) -> Result<Arc<dyn AgentFacade>, RemoteError> {
+279:         if let Some(result) = self.live_agent_result(session_id) {
+280:             return result;
+281:         }
+282:         if self
+283:             .host
+284:             .attached_header(session_id)
+285:             .is_some_and(|header| has_api_session_subagent_owner(&header))
+286:         {
+287:             return Err(api_session_subagent_ownership_error(session_id));
+288:         }
+289:         let lock = self.claim_lock(session_id).await;
+290:         let _guard = lock.lock().await;
+291:         if let Some(result) = self.live_agent_result(session_id) {
+292:             return result;
+293:         }
+294:         match self.resume(session_id, None).await {
+295:             Ok(agent) => {
+296:                 if let Some(result) = self.live_agent_result(session_id) {
+297:                     result
+298:                 } else {
+299:                     Ok(agent)
+300:                 }
+301:             }
+302:             Err(error) => Err(self.map_resume_error(session_id, error)),
+303:         }
+304:     }
+305: 
+306:     /// Resolve one ordinary Session from an already retained exact observation.
+307:     pub async fn resolve_observed_agent(
+308:         &self,
+309:         observation: SessionObservation,
+310:     ) -> Result<Arc<dyn AgentFacade>, RemoteError> {
+311:         let session_id = observation.header.id.clone();
+312:         if let Some(result) = self.live_agent_result(&session_id) {
+313:             return result;
+314:         }
+315:         let lock = self.claim_lock(&session_id).await;
+316:         let _guard = lock.lock().await;
+317:         match self.resume(&session_id, Some(observation)).await {
+318:             Ok(agent) => Ok(agent),
+319:             Err(error) => Err(self.map_resume_error(&session_id, error)),
+320:         }
+--- rust/crates/api/session-controller/src/units/u002/agent.rs:580-605
+580:         }
+581:         self.assert_preset_applicable(session_id, request.agent_preset.as_deref())?;
+582:         match self
+583:             .host
+584:             .resume_agent(AgentCompositionRequest {
+585:                 session_id: session_id.to_owned(),
+586:                 cwd: observation.header.cwd.clone(),
+587:                 seed_events: None,
+588:                 parent_source: None,
+589:                 inherited_event_count: None,
+590:                 agent_preset: composition.agent_preset.clone(),
+591:                 model: self.host.current_default_model(),
+592:                 is_seeded: observation.header.is_seeded,
+593:             })
+594:             .await
+595:         {
+596:             Ok(agent) => {
+597:                 if !self.host.is_blank(&agent) {
+598:                     return self
+599:                         .create_minted(&request.cwd, composition)
+600:                         .await
+601:                         .map_err(Into::into);
+602:                 }
+603:                 if let Some(target) = &composition.agent_preset {
+604:                     if self.preset_for_session(&agent).as_deref() != Some(target) {
+605:                         agent
+--- rust/crates/api/session-controller/src/units/u002/agent.rs:751-765
+751:     fn map_resume_error(&self, session_id: &str, error: AgentServiceFailure) -> RemoteError {
+752:         match error {
+753:             AgentServiceFailure::NotFound(message) => RemoteError::new(
+754:                 "session/not-found",
+755:                 message,
+756:                 dsh_prelude::serde_json::json!({ "sessionId": session_id }),
+757:             ),
+758:             AgentServiceFailure::AlreadyOwned(message) => RemoteError::new(
+759:                 "session/writer-held",
+760:                 message,
+761:                 dsh_prelude::serde_json::json!({ "sessionId": session_id }),
+762:             ),
+763:             AgentServiceFailure::StartedSinceObserved => RemoteError::internal(format!(
+764:                 "resume failed for session \"{session_id}\": session started since observed"
+765:             )),
+
+--- rust/crates/api/session-controller/src/units/u002/commands.rs:300-340
+300:             .or(request.cwd.clone())
+301:             .unwrap_or_else(|| self.default_cwd.clone());
+302:         let registry = self.workspaces.clone();
+303:         let workspace_for_reuse = workspace.clone();
+304:         let reusable = move |session_id: &str| {
+305:             !registry
+306:                 .archived_session_ids()
+307:                 .iter()
+308:                 .any(|id| id == session_id)
+309:                 && workspace_for_reuse.as_ref().is_none_or(|workspace| {
+310:                     workspace.session_ids().iter().any(|id| id == session_id)
+311:                 })
+312:         };
+313:         let created = self
+314:             .agents
+315:             .create_session(ApiSessionCreateRequest {
+316:                 session_id: request.session_id.clone(),
+317:                 cwd,
+318:                 agent_preset: request.agent_preset.clone(),
+319:                 reusable,
+320:             })
+321:             .await
+322:             .map_err(reject_creation)?;
+323:         let session_id = created.agent.id();
+324:         if let Some(workspace) = workspace {
+325:             workspace.attach_session(&session_id).await.map_err(|error| RemoteError::new(
+326:                 "session/workspace-attach-failed",
+327:                 format!(
+328:                     "session \"{session_id}\" was created but could not attach to workspace \"{}\": {error}",
+329:                     workspace.id()
+330:                 ),
+331:                 json!({ "sessionId": session_id, "workspaceId": workspace.id() }),
+332:             ))?;
+333:         }
+334:         Ok(SessionCreateValue {
+335:             session_id,
+336:             agent_preset: created.agent_preset,
+337:         })
+338:     }
+339: 
+340:     /// Validate and record one Session model selection; save the default in the background.
+--- rust/crates/api/session-controller/src/units/u002/commands.rs:390-415
+390:             }
+391:         });
+392:         Ok(SessionSelectModelValue { selected })
+393:     }
+394: 
+395:     /// Normalize and append a user-owned Session title.
+396:     pub async fn rename(&self, request: SessionRenameRequest) -> RemoteResult<SessionRenameValue> {
+397:         let agent = self.resolve_agent(&request.session_id).await?;
+398:         let Some(titles) = &self.titles else {
+399:             return Err(RemoteError::internal(
+400:                 "renaming is unavailable: this deployment mounts no session-title service",
+401:             ));
+402:         };
+403:         match titles.rename(&agent.id(), &request.title) {
+404:             Ok((title, seq)) => Ok(SessionRenameValue { title, seq }),
+405:             Err(TitleFailure::Invalid(message)) => Err(RemoteError::new(
+406:                 "session/title-invalid",
+407:                 message,
+408:                 json!({ "sessionId": request.session_id }),
+409:             )),
+410:             Err(TitleFailure::Internal(message)) => Err(RemoteError::internal(format!(
+411:                 "failed to rename session \"{}\": {message}",
+412:                 request.session_id
+413:             ))),
+414:         }
+415:     }
+
+--- rust/crates/api/session-controller/src/units/u002/composition.rs:90-140
+90:         if let Some(principal) = &source.principal {
+91:             object.insert("principal".into(), Value::String(principal.clone()));
+92:         }
+93:     }
+94:     value
+95: }
+96: 
+97: /// Host-facing command port over the production command controller. One
+98: /// adapter instance serves the generated `session` Remote namespace; all
+99: /// behavior lives in the controller.
+100: pub struct CommandPortAdapter {
+101:     controller: Arc<SessionCommandController>,
+102: }
+103: 
+104: impl CommandPortAdapter {
+105:     pub fn new(controller: Arc<SessionCommandController>) -> Self {
+106:         Self { controller }
+107:     }
+108: 
+109:     /// The assembled controller behind this port.
+110:     pub fn controller(&self) -> Arc<SessionCommandController> {
+111:         self.controller.clone()
+112:     }
+113: }
+114: 
+115: #[async_trait]
+116: impl SessionCommandPort for CommandPortAdapter {
+117:     async fn create(
+118:         &self,
+119:         request: u3::SessionCreateRequest,
+120:     ) -> Result<u3::SessionCreateValue, HostFailure> {
+121:         convert_out(self.controller.create(convert_in(&request)?).await)
+122:     }
+123: 
+124:     async fn select_model(
+125:         &self,
+126:         request: u3::SessionSelectModelRequest,
+127:     ) -> Result<u3::SessionSelectModelValue, HostFailure> {
+128:         convert_out(self.controller.select_model(convert_in(&request)?).await)
+129:     }
+130: 
+131:     async fn rename(
+132:         &self,
+133:         request: u3::SessionRenameRequest,
+134:     ) -> Result<u3::SessionRenameValue, HostFailure> {
+135:         convert_out(self.controller.rename(convert_in(&request)?).await)
+136:     }
+137: 
+138:     async fn fork(
+139:         &self,
+140:         request: u3::SessionForkRequest,
+--- rust/crates/api/session-controller/src/units/u002/composition.rs:176-210
+176:         convert_out(self.controller.cancel(convert_in(&request)?))
+177:     }
+178: }
+179: 
+180: /// Command-facade resolver that routes cold activation through the claiming
+181: /// `ApiSessionAgentController` — preserving its per-Session resume
+182: /// serialization — and then exposes the canonical identity-cached command
+183: /// facade for the same live object.
+184: pub struct ClaimingCommandResolver {
+185:     agents: Arc<ApiSessionAgentController>,
+186:     host: LiveAgentHost,
+187: }
+188: 
+189: #[async_trait]
+190: impl CommandAgentResolver for ClaimingCommandResolver {
+191:     fn live_agent(
+192:         &self,
+193:         session_id: &str,
+194:     ) -> Option<Arc<dyn crate::units::u002::commands::CommandAgentFacade>> {
+195:         CommandAgentResolver::live_agent(&self.host, session_id)
+196:     }
+197: 
+198:     async fn resolve_agent(
+199:         &self,
+200:         session_id: &str,
+201:     ) -> Result<Arc<dyn crate::units::u002::commands::CommandAgentFacade>, RemoteError> {
+202:         self.agents.resolve_agent(session_id).await?;
+203:         CommandAgentResolver::live_agent(&self.host, session_id)
+204:             .ok_or_else(|| RemoteError::session_not_found(session_id))
+205:     }
+206: }
+207: 
+208: /// Production services the composition root cannot own because neighboring
+209: /// migration lanes own their implementations. Every input is a real
+210: /// integration seam; this root assembles but never simulates them.
+
+--- rust/crates/api/session-controller/src/units/u002/live.rs:852-905
+852:     async fn activate_session(
+853:         &self,
+854:         session: LiveSession,
+855:         options: AgentOptions,
+856:         agent_preset: Option<&str>,
+857:     ) -> Result<Arc<LiveAgentFacade>, AgentServiceFailure> {
+858:         let id = session.id();
+859:         if self.registry.get(&id).is_some() {
+860:             return Err(writer_held(id.as_str()));
+861:         }
+862:         let inserted = self.attach_session(&session)?;
+863:         self.attach_projection_drive(&session);
+864:         let scope_key = ScopeKey::new();
+865:         let tool_scopes = self
+866:             .turn_composition
+867:             .as_ref()
+868:             .map(|services| services.tool_registry.scope_graph());
+869:         let preset_binding = match &self.presets {
+870:             Some(presets) => Some(
+871:                 presets
+872:                     .bind_unpublished_scope(agent_preset, scope_key, tool_scopes.as_ref())
+873:                     .await
+874:                     .map_err(|error| {
+875:                         self.detach_projection_drive(&session);
+876:                         if inserted {
+877:                             self.sessions.remove(&id);
+878:                         }
+879:                         AgentServiceFailure::Internal(error)
+880:                     })?,
+881:             ),
+882:             None => None,
+883:         };
+884:         match self
+885:             .registry
+886:             .activate_with_scope(session.clone(), options, scope_key)
+887:         {
+888:             Ok(agent) => {
+889:                 if let (Some(presets), Some((_, owner))) = (&self.presets, preset_binding) {
+890:                     presets.adopt_scope(id.as_str(), owner);
+891:                 }
+892:                 Ok(self.facade_for(agent))
+893:             }
+894:             Err(error) => {
+895:                 self.detach_projection_drive(&session);
+896:                 if inserted {
+897:                     self.sessions.remove(&id);
+898:                 }
+899:                 // Dropping the owner releases the temporary exact-revision
+900:                 // binding before the failure becomes visible.
+901:                 drop(preset_binding);
+902:                 Err(activation_error(id.as_str(), error))
+903:             }
+904:         }
+905:     }
+--- rust/crates/api/session-controller/src/units/u002/live.rs:1097-1122
+1097:     async fn resume_agent(
+1098:         &self,
+1099:         request: AgentCompositionRequest,
+1100:     ) -> Result<Arc<dyn AgentFacade>, AgentServiceFailure> {
+1101:         let id = CoreSessionId::from(request.session_id.as_str());
+1102:         if self.registry.get(&id).is_some() {
+1103:             return Err(writer_held(&request.session_id));
+1104:         }
+1105:         if let Some(persistence) = &self.persistence {
+1106:             let session = match persistence.materialized_session(&id) {
+1107:                 Some(session) => session,
+1108:                 None => persistence
+1109:                     .resume_session(&id)
+1110:                     .await
+1111:                     .map_err(|error| persistence_activation_error(&request.session_id, error))?,
+1112:             };
+1113:             let facade = self
+1114:                 .activate_session(
+1115:                     session,
+1116:                     options_from_model(&request.model),
+1117:                     request.agent_preset.as_deref(),
+1118:                 )
+1119:                 .await?;
+1120:             return Ok(facade as Arc<dyn AgentFacade>);
+1121:         }
+1122:         let Some(session) = self.materialized.materialized_session(&id) else {
+
+--- rust/crates/api/session-controller/src/units/u003/host.rs:1-60
+1: //! Host Session Remote owner facade.
+2: //!
+3: //! This module ports the externally visible endpoint behavior of `src/index.ts`
+4: //! that belongs directly to the Session Controller shell: authorization
+5: //! filtering, prompt admission validation, desktop-path verification/error
+6: //! mapping, migration preflight, and control-stream access filtering.  The
+7: //! business controllers themselves are narrow ports because their owning
+8: //! migration units (commands, history, state, web/follow, model catalog,
+9: //! native commands, filesystem, and remote access) are implemented separately.
+10: 
+11: use super::remote::CancelToken;
+12: use super::wire::*;
+13: use async_trait::async_trait;
+14: use serde_json::Value;
+15: use std::path::Path;
+16: use std::sync::Arc;
+17: 
+18: /// Normalized caller source produced by the prompt endpoint before command admission.
+19: #[derive(Clone, Debug, PartialEq, Eq)]
+20: pub struct PromptSource {
+21:     pub kind: PromptSourceKind,
+22:     pub rpc_id: SessionRequestId,
+23:     pub client_time_zone: Option<String>,
+24:     pub principal: Option<String>,
+25: }
+26: 
+27: #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+28: pub enum PromptSourceKind {
+29:     Retry,
+30:     User,
+31: }
+32: 
+33: /// Port implemented by the Session command-controller migration unit.
+34: #[async_trait]
+35: pub trait SessionCommandPort: Send + Sync {
+36:     async fn create(&self, request: SessionCreateRequest) -> RemoteResult<SessionCreateValue>;
+37:     async fn select_model(
+38:         &self,
+39:         request: SessionSelectModelRequest,
+40:     ) -> RemoteResult<SessionSelectModelValue>;
+41:     async fn rename(&self, request: SessionRenameRequest) -> RemoteResult<SessionRenameValue>;
+42:     async fn fork(&self, request: SessionForkRequest) -> RemoteResult<SessionForkValue>;
+43:     async fn prompt(
+44:         &self,
+45:         request: SessionPromptRequest,
+46:         source: PromptSource,
+47:     ) -> RemoteResult<SessionPromptValue>;
+48:     async fn attachment(
+49:         &self,
+50:         request: SessionAttachmentRequest,
+51:     ) -> RemoteResult<SessionAttachmentValue>;
+52:     async fn update_queue(
+53:         &self,
+54:         request: SessionUpdateQueueRequest,
+55:     ) -> RemoteResult<SessionUpdateQueueValue>;
+56:     fn cancel(&self, request: SessionCancelRequest) -> RemoteResult<SessionCancelValue>;
+57: }
+58: 
+59: /// Cold history read port owned by the history-controller migration unit.
+60: #[async_trait]
+
+--- rust/crates/session/session-persistence/src/runtime.rs:480-540
+480:     }
+481: 
+482:     fn detach_without_close(&self, attachment: &Attachment) {
+483:         if let Some(observer_id) = attachment.observer_id {
+484:             attachment.session.unobserve(observer_id);
+485:         }
+486:         self.inner
+487:             .attachments
+488:             .lock()
+489:             .expect("persistence attachments poisoned")
+490:             .remove(&attachment.session.id());
+491:     }
+492: 
+493:     /// Create and publish a fresh empty Session with write ownership.
+494:     pub async fn create_session(&self, header: SessionHeader) -> IoResult<LiveSession> {
+495:         self.create_session_with_seed(header, Vec::new(), None, None)
+496:             .await
+497:     }
+498: 
+499:     /// Create a Session whose constructor history is stored before publication.
+500:     /// Fork creation passes the complete child constructor log through
+501:     /// `parent_source`, matching the oracle backend transaction; ordinary seeds
+502:     /// are appended through the acquired handle before the session enters the store.
+503:     pub async fn create_session_with_seed(
+504:         &self,
+505:         header: SessionHeader,
+506:         seed_events: Vec<EventEnvelope>,
+507:         inherited_event_count: Option<dsh_core::ids::SessionLogOffset>,
+508:         parent_source: Option<ParentForkSource>,
+509:     ) -> IoResult<LiveSession> {
+510:         let id = header.id.clone();
+511:         if self.inner.sessions.get(&id).is_some() || self.inner.agents.get(&id).is_some() {
+512:             return Err(SessionPersistenceRuntimeError::AlreadyOwned(id));
+513:         }
+514:         let session = LiveSession::new(header.clone(), seed_events)?;
+515:         let initial_count = session.len();
+516:         let has_parent_source = parent_source.is_some();
+517:         let handle = self
+518:             .inner
+519:             .backend
+520:             .create(
+521:                 header,
+522:                 SessionPersistenceCreateOptions {
+523:                     inherited_event_count,
+524:                     parent_source,
+525:                 },
+526:             )
+527:             .await?;
+528:         if !has_parent_source && initial_count > 0 {
+529:             if let Err(error) = handle.append(&session.events()).await {
+530:                 let _ = handle.close().await;
+531:                 return Err(error.into());
+532:             }
+533:         }
+534:         self.attach_projections(&session);
+535:         let attachment = self.attach(session.clone(), handle);
+536:         if let Err(error) = self.inner.sessions.register(session.clone()) {
+537:             self.detach_projections(&session.id());
+538:             self.detach_without_close(&attachment);
+539:             return Err(error.into());
+540:         }
+--- rust/crates/session/session-persistence/src/runtime.rs:615-626
+615:                 let _ = handle.close().await;
+616:                 return Err(error.into());
+617:             }
+618:         };
+619:         self.attach_projections(&session);
+620:         let attachment = self.attach(session.clone(), handle);
+621:         if let Err(error) = self.inner.sessions.register(session.clone()) {
+622:             self.detach_projections(&session.id());
+623:             self.detach_without_close(&attachment);
+624:             return Err(error.into());
+625:         }
+626:         Ok(session)
+
+--- rust/crates/session/session-persistence-jsonl/src/units/u020c/storage.rs:674-731
+674:     async fn close_body(&self) -> Result<(), SessionPersistenceError> {
+675:         let mut drain_failure = None;
+676:         // Producers on other tasks may still publish while close waits for
+677:         // in-flight mutations, so drain until a full pass leaves the buffer empty.
+678:         loop {
+679:             match self.drain_live().await {
+680:                 Ok(()) => {
+681:                     if self
+682:                         .buffered
+683:                         .lock()
+684:                         .expect("jsonl live buffer poisoned")
+685:                         .is_empty()
+686:                     {
+687:                         break;
+688:                     }
+689:                 }
+690:                 Err(error) => {
+691:                     drain_failure = Some(error);
+692:                     break;
+693:                 }
+694:             }
+695:         }
+696: 
+697:         let materialized = self
+698:             .state
+699:             .lock()
+700:             .expect("jsonl handle state poisoned")
+701:             .materialized;
+702:         let release_result = {
+703:             let lease = self.lease.lock().await.take();
+704:             match lease {
+705:                 Some(lease) => lease.release().await,
+706:                 None => Ok(()),
+707:             }
+708:         };
+709:         // Free the in-process claim no matter how lock release fares.
+710:         self.storage.release_handle(self, materialized);
+711: 
+712:         match (drain_failure, release_result) {
+713:             (Some(drain), Err(release)) => Err(SessionPersistenceError::storage(
+714:                 "SESSION_STORAGE_CLOSE",
+715:                 format!(
+716:                     "session \"{}\": close failed to drain and to release its write lock: {drain}; {release}",
+717:                     self.id
+718:                 ),
+719:             )),
+720:             (Some(drain), Ok(())) => Err(drain),
+721:             (None, Err(release)) => Err(release),
+722:             (None, Ok(())) => Ok(()),
+723:         }
+724:     }
+725: 
+726:     /// Release the handle. Idempotent and uncancellable; write handles first
+727:     /// drain their routed live buffer through still-open storage.
+728:     pub async fn close_handle(&self) -> Result<(), SessionPersistenceError> {
+729:         match self.begin_close() {
+730:             CloseStart::Wait(rx) => {
+731:                 return match rx.await {
+--- rust/crates/session/session-persistence-jsonl/src/units/u020c/storage.rs:931-956
+931:     pub fn adopt(&self, handle: &Arc<JsonlSessionHandle>) -> Arc<JsonlSessionHandle> {
+932:         self.open_handles
+933:             .lock()
+934:             .expect("jsonl open handles poisoned")
+935:             .insert(Arc::as_ptr(handle) as usize, handle.clone());
+936:         if handle.access() == SessionAccess::Write {
+937:             self.writers
+938:                 .lock()
+939:                 .expect("jsonl writers poisoned")
+940:                 .insert(handle.id().as_str().to_owned(), Some(handle.clone()));
+941:         }
+942:         handle.clone()
+943:     }
+944: 
+945:     /// Release one handle's bookkeeping on close.
+946:     pub fn release(&self, handle: &JsonlSessionHandle, materialized: bool) {
+947:         self.open_handles
+948:             .lock()
+949:             .expect("jsonl open handles poisoned")
+950:             .remove(&(std::ptr::from_ref(handle) as usize));
+951:         if handle.access() != SessionAccess::Write {
+952:             return;
+953:         }
+954:         self.writers
+955:             .lock()
+956:             .expect("jsonl writers poisoned")
+
+--- rust/crates/session/session-projection/src/integration.rs:190-196
+190:         &self.registry
+191:     }
+192: 
+193:     /// Allocate a registry-wide identity for a live or cold projection facade.
+194:     pub fn allocate_facade_token(&self) -> u64 {
+195:         self.next_token.fetch_add(1, Ordering::Relaxed)
+196:     }
+--- rust/crates/session/session-projection/src/integration.rs:260-270
+260:     /// Attaching a session that already carries events — a resumed or forked
+261:     /// log — is correct without a separate path: `session_created` declines
+262:     /// non-empty logs and the first driven event lazily folds the backlog in
+263:     /// commit order before the live event, exactly the oracle's catch-up.
+264:     pub fn attach(self: &Arc<Self>, session: &LiveSession) -> AttachedSession {
+265:         let token = self.allocate_facade_token();
+266:         let facade = Arc::new(LiveProjectionSession {
+267:             token,
+268:             session: session.clone(),
+269:         });
+270:         self.sessions
+

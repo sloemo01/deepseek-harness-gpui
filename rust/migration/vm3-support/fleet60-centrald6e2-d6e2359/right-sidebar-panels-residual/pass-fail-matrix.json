@@ -1,0 +1,218 @@
+[
+  {
+    "check": "exact manifest binary freshness",
+    "evidence": [
+      "logs/binary-verification.json"
+    ],
+    "id": "BIN-001",
+    "notes": "sha256/size exact for dsh and dsh-gpui at candidate d6e23593; verified before launch",
+    "result": "pass"
+  },
+  {
+    "check": "runtime serialization and cleanup",
+    "evidence": [
+      "logs/outer-lock.jsonl",
+      "runtime-outer-summary.json",
+      "runtime-summary.json",
+      "runtime-quick-summary.json"
+    ],
+    "id": "LOCK-001",
+    "notes": "mandatory /tmp/dsh60-runtime-lock was held by the outer orchestrator across both probes and released after process cleanup; one dead/unowned lock remnant was logged before acquisition",
+    "result": "pass"
+  },
+  {
+    "check": "default right-sidebar geometry at 1280px",
+    "evidence": [
+      "screenshots/01a-start-guide-right576.png",
+      "screenshots/02a-more-menu-right576.png",
+      "runtime-observations.json",
+      "excerpts/ui-core-layout.txt",
+      "excerpts/oracle-numbered-excerpts.txt"
+    ],
+    "id": "GEO-001",
+    "notes": "1280px viewport produced exact 576px right track (45%); candidate/oracle constants and solver match",
+    "result": "pass"
+  },
+  {
+    "check": "guide capsule base geometry and trailing spacer",
+    "evidence": [
+      "screenshots/01a-start-guide-right576.png",
+      "excerpts/main-browser-guide-keys-layout.txt",
+      "excerpts/oracle-numbered-excerpts.txt"
+    ],
+    "id": "GUIDE-GEOM-001",
+    "notes": "cards use oracle-like 380px/max width, 56px minimum height, 14px gap/padding; trailing 10% shrink spacer exists; unsafe overflow centering remains RSP60-007",
+    "result": "pass"
+  },
+  {
+    "check": "shell chooser default/login shell ordering",
+    "evidence": [
+      "screenshots/03a-shell-menu-right576.png",
+      "excerpts/terminal-shell-discovery.txt",
+      "excerpts/oracle-numbered-excerpts.txt"
+    ],
+    "id": "SHELL-ORDER-001",
+    "notes": "zsh is first/checked before bash on this macOS host, matching the oracle default-shell-first contract; this is fixed/changed since fleet58 showed bash first",
+    "result": "pass"
+  },
+  {
+    "check": "native Browser carrier loads real HTTPS content",
+    "evidence": [
+      "screenshots/04-browser-open-initial.png",
+      "screenshots/04b-browser-example-after-5s.png",
+      "runtime-observations.json",
+      "excerpts/webkit.txt"
+    ],
+    "id": "BROWSER-CARRIER-001",
+    "notes": "example.com rendered real web content in the native sidebar at exact candidate",
+    "result": "pass"
+  },
+  {
+    "check": "workspace-scoped process-local Browser storage and session-owned views",
+    "evidence": [
+      "excerpts/webkit.txt",
+      "excerpts/main-browser-guide-keys-layout.txt",
+      "static-analysis.json"
+    ],
+    "id": "BROWSER-STORAGE-001",
+    "notes": "exact source shares nonpersistent WKWebsiteDataStore by canonical cwd key, isolates ungrouped sessions, keys stores/views by session, and has unit tests; readiness behavior is defective under RSP60-011",
+    "result": "pass with RSP60-011 readiness exception"
+  },
+  {
+    "check": "terminal transient connecting status can render",
+    "evidence": [
+      "screenshots/12a-quick-first-terminal-right576.png",
+      "runtime-observations.json"
+    ],
+    "id": "TERMINAL-STATUS-001",
+    "notes": "quick first terminal showed Connecting... at 1.5s; persistent blank/baseline failures remain RSP60-009",
+    "result": "partial/pass"
+  },
+  {
+    "check": "Browser is guide-accessible but still has no browser.new command or Cmd-T shortcut",
+    "classification": "residual, narrowed/changed from fleet45",
+    "evidence": [
+      "screenshots/01a-start-guide-right576.png",
+      "screenshots/04-browser-open-initial.png",
+      "screenshots/08a-cmd-t-readonly-right576.png",
+      "screenshots/13a-quick-cmd-t-blank-right576.png",
+      "excerpts/main-browser-guide-keys-layout.txt"
+    ],
+    "id": "RSP60-001",
+    "result": "fail",
+    "severity": "major"
+  },
+  {
+    "check": "More tools menu still has no tool entries or pin customization rows",
+    "classification": "residual",
+    "evidence": [
+      "screenshots/02a-more-menu-right576.png",
+      "screenshots/11a-quick-more-menu-right576.png",
+      "excerpts/main-browser-guide-keys-layout.txt",
+      "excerpts/oracle-numbered-excerpts.txt"
+    ],
+    "id": "RSP60-003",
+    "result": "fail",
+    "severity": "major"
+  },
+  {
+    "check": "Missing-terminal recovery state remains implemented but not integrated",
+    "classification": "residual",
+    "evidence": [
+      "excerpts/terminal-view.txt",
+      "excerpts/main-terminal-render.txt",
+      "static-analysis.json"
+    ],
+    "id": "RSP60-004",
+    "result": "fail",
+    "severity": "major"
+  },
+  {
+    "check": "Unknown sidebar tab kinds still fall through to the Start guide instead of tab.unavailable",
+    "classification": "residual",
+    "evidence": [
+      "excerpts/main-browser-guide-keys-layout.txt",
+      "excerpts/oracle-numbered-excerpts.txt",
+      "static-analysis.json"
+    ],
+    "id": "RSP60-005",
+    "result": "fail",
+    "severity": "major"
+  },
+  {
+    "check": "Workspace-files/Browser shortcut semantics and visible chips still diverge from the oracle",
+    "classification": "residual",
+    "evidence": [
+      "screenshots/01a-start-guide-right576.png",
+      "screenshots/08a-cmd-t-readonly-right576.png",
+      "excerpts/main-browser-guide-keys-layout.txt",
+      "excerpts/oracle-numbered-excerpts.txt"
+    ],
+    "id": "RSP60-006",
+    "result": "fail",
+    "severity": "major"
+  },
+  {
+    "check": "Guide vertical overflow still does not implement safe centering",
+    "classification": "residual",
+    "evidence": [
+      "excerpts/main-browser-guide-keys-layout.txt",
+      "excerpts/oracle-numbered-excerpts.txt",
+      "static-analysis.json"
+    ],
+    "id": "RSP60-007",
+    "result": "fail",
+    "severity": "medium"
+  },
+  {
+    "check": "Revealing an existing Files page from the guide still leaves the source guide open and deduplicates across panes",
+    "classification": "residual",
+    "evidence": [
+      "excerpts/main-terminal-render.txt",
+      "excerpts/oracle-numbered-excerpts.txt",
+      "static-analysis.json"
+    ],
+    "id": "RSP60-008",
+    "result": "fail",
+    "severity": "medium"
+  },
+  {
+    "check": "Terminal baseline/startup rendering and input history remain wrong: primary and Cmd-T terminals are blank and typed input is lost",
+    "classification": "residual, changed/narrowed from fleet58",
+    "evidence": [
+      "screenshots/05-terminal-shortcut.png",
+      "screenshots/06a-terminal-blank-right576.png",
+      "screenshots/07a-shell-echo-right576.png",
+      "screenshots/12a-quick-first-terminal-right576.png",
+      "screenshots/13a-quick-cmd-t-blank-right576.png"
+    ],
+    "id": "RSP60-009",
+    "result": "fail",
+    "severity": "major"
+  },
+  {
+    "check": "Multiple Browser pages are structurally possible but still not oracle-accessible as independent pages",
+    "classification": "residual, narrowed/changed from fleet45",
+    "evidence": [
+      "screenshots/04-browser-open-initial.png",
+      "screenshots/08a-cmd-t-readonly-right576.png",
+      "excerpts/main-browser-guide-keys-layout.txt",
+      "static-analysis.json"
+    ],
+    "id": "RSP60-010",
+    "result": "fail",
+    "severity": "medium"
+  },
+  {
+    "check": "Browser workspace readiness is synchronous: a pending Workspace list renders tab.unavailable instead of the oracle loading/start state",
+    "classification": "new at candidate Browser-storage implementation",
+    "evidence": [
+      "excerpts/main-browser-guide-keys-layout.txt",
+      "excerpts/oracle-numbered-excerpts.txt",
+      "static-analysis.json"
+    ],
+    "id": "RSP60-011",
+    "result": "fail",
+    "severity": "minor"
+  }
+]

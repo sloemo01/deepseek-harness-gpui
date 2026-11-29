@@ -1,0 +1,83 @@
+{
+  "source_result": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet58-central725e-725e33f/memory-payload-node-attribution/result.json",
+  "note": "fleet58 is prior evidence only, not current proof; used for numeric comparison",
+  "central_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "binary_built_at": "2026-11-29T14:26:27.184922+00:00",
+  "launch_at": "2026-11-29T14:38:38.266862Z",
+  "measure_end_at": "2026-11-29T14:40:24.009043Z",
+  "defect_count": 3,
+  "key_numbers": {
+    "tree_peak_kib": 998448,
+    "tree_peak_mib": 975.0,
+    "tree_peak_at": "2026-11-29T14:38:47.639621Z",
+    "tree_steady_kib": 376880,
+    "tree_steady_mib": 368.0,
+    "steady_multiple_of_150_mib_budget": 2.45,
+    "dsh_gpui_steady_kib": 96800,
+    "dsh_gpui_steady_mib": 94.5,
+    "dsh_host_steady_kib": 72352,
+    "dsh_host_steady_mib": 70.7,
+    "node_worker_steady_kib": 207728,
+    "node_worker_steady_mib": 202.9,
+    "node_worker_share_steady_percent": 55.1,
+    "node_materializer_peak_kib": 489296,
+    "node_materializer_peak_mib": 477.8,
+    "npm_install_peak_kib": 688800,
+    "npm_install_peak_mib": 672.7,
+    "requested_materializer_entries": 171,
+    "fleet57_requested_materializer_entries": 171,
+    "payload_report": {
+      "key": "d1d6fde956ba7769e3b77646",
+      "packages": 614,
+      "scannedFiles": 1306,
+      "compiledFiles": 2612,
+      "externals": 59,
+      "missing": 0
+    },
+    "remote_connection_still_materialized_despite_admission_removal": true,
+    "node_worker_pids": [
+      53148
+    ],
+    "simultaneous_node_worker_peak_count": 1,
+    "final45_growth_kb": 16,
+    "dsh_home_logical_bytes": 664345410,
+    "legacy_payload_logical_bytes": 664160917,
+    "generated_payload_generation_key": "d1d6fde956ba7769e3b77646",
+    "generated_payload_generation_bytes": 639786267,
+    "generated_payload_generation_files": 32625,
+    "isolated_root_logical_bytes": 955935965,
+    "npm_cache_logical_bytes": 291590555,
+    "disk_measurement_note": "logical lstat st_size bytes, not du allocated blocks",
+    "fleet57_comparison": {
+      "tree_peak_delta_mib": 6.8,
+      "tree_steady_delta_mib": -3.0,
+      "node_worker_steady_delta_mib": -2.3,
+      "generated_payload_generation_bytes_delta": 0,
+      "payload_report_shape_identical": true,
+      "payload_report_generation_key_identical": true,
+      "lane_relevant_source_files_identical": true,
+      "lane_relevant_source_delta": "materializer, profile_resolution, and inventory byte-identical to fleet57; runtime_boot/node_worker changed only for deepseekAuth, file-intent capture, and tool presentation metadata; no memory lifecycle remediation",
+      "explicit_legacy_admissions_exact_extraction": {
+        "fleet45": 134,
+        "fleet53": 177,
+        "fleet57": 176,
+        "candidate": 176
+      }
+    }
+  },
+  "pass_fail": {
+    "binary_freshness": "pass",
+    "runtime_lock_serialization": "pass",
+    "exact_source_static_inspection": "pass",
+    "first_launch_payload_memory_spike": "fail",
+    "first_launch_payload_disk": "fail",
+    "oracle_prepared_runtime_parity": "fail",
+    "payload_scoped_to_live_gpui_rows": "fail",
+    "steady_node_memory_attribution": "fail",
+    "payload_report_stdout_transport": "fail_residual_from_fleet57_new_in_fleet53_vs_fleet45",
+    "accidental_worker_restart_loop": "pass_none_observed",
+    "idle_leak_final45": "pass_no_meaningful_growth",
+    "process_tree_cleanup": "pass",
+    "second_launch_cached_payload": "not_run"
+  }
+}

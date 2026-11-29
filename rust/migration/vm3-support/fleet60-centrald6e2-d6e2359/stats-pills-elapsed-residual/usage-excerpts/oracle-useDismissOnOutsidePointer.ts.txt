@@ -1,0 +1,19 @@
+   16	export function useDismissOnOutsidePointer(
+   17	  root: RefObject<HTMLElement | null>,
+   18	  open: boolean,
+   19	  setOpen: (open: boolean) => void,
+   20	  portal?: RefObject<HTMLElement | null>,
+   21	): void {
+   22	  useEffect(() => {
+   23	    if (!open) return
+   24	    const closeOutside = (event: PointerEvent): void => {
+   25	      if (event.target instanceof Node
+   26	        && root.current?.contains(event.target) !== true
+   27	        && portal?.current?.contains(event.target) !== true) {
+   28	        setOpen(false)
+   29	      }
+   30	    }
+   31	    document.addEventListener('pointerdown', closeOutside)
+   32	    return () => { document.removeEventListener('pointerdown', closeOutside) }
+   33	  }, [root, open, setOpen, portal])
+   34	}

@@ -1,0 +1,9 @@
+{"type": "binary_facts", "at": "2026-11-29T15:32:11.073220Z", "path": "/Users/devin/dsh-fleet60-runtime/dsh", "manifest_path": "/Users/devin/dsh-fleet60-runtime/build-manifest.json", "manifest_candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200", "manifest_built_at": "2026-11-29T15:20:18.665153+00:00", "manifest_dsh_sha256": "39d7ac0d09629d5f2720aa41f64630f1223db53579f93c904d6fe260a940b35a", "actual_sha256": "39d7ac0d09629d5f2720aa41f64630f1223db53579f93c904d6fe260a940b35a", "actual_size": 62089168, "actual_mtime_epoch": 1795965618.5155318, "verified_exact_manifest_match": true}
+{"type": "runtime_lock_wait", "at": "2026-11-29T15:32:41.087333Z", "waited_seconds": 30.014}
+{"type": "runtime_lock_wait", "at": "2026-11-29T15:33:11.079914Z", "waited_seconds": 60.006}
+{"type": "runtime_lock_wait", "at": "2026-11-29T15:33:41.097139Z", "waited_seconds": 90.024}
+{"type": "runtime_lock_wait", "at": "2026-11-29T15:34:11.089708Z", "waited_seconds": 120.016}
+{"type": "runtime_lock_wait", "at": "2026-11-29T15:34:41.077437Z", "waited_seconds": 150.004}
+{"type": "runtime_lock_wait", "at": "2026-11-29T15:35:11.093262Z", "waited_seconds": 180.02}
+{"type": "runtime_lock_wait", "at": "2026-11-29T15:35:41.092979Z", "waited_seconds": 210.019}
+{"type": "runtime_lock_wait", "at": "2026-11-29T15:36:11.093708Z", "waited_seconds": 240.02}

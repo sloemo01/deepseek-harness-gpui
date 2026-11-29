@@ -1,0 +1,91 @@
+{
+  "generated_at": "2026-11-29T15:25:26.494435Z",
+  "checks": [
+    {
+      "check": "client contributions /file and /model",
+      "status": "fail",
+      "defect": "SLASH-CATALOG-001",
+      "evidence": "defects.json; static-checks.json; candidate-main-excerpts.txt"
+    },
+    {
+      "check": "popupSelect dispatch/controller integration",
+      "status": "fail",
+      "defect": "SLASH-CATALOG-002",
+      "evidence": "defects.json; gpui-popup-grep.txt"
+    },
+    {
+      "check": "canonical built-in identity and presentation",
+      "status": "fail",
+      "defect": "SLASH-CATALOG-003",
+      "evidence": "defects.json; exact-source-grep.txt"
+    },
+    {
+      "check": "catalog freshness and stale failure semantics",
+      "status": "fail",
+      "defect": "SLASH-CATALOG-004",
+      "evidence": "defects.json; candidate-main-excerpts.txt"
+    },
+    {
+      "check": "skill grouping and duplicate semantics",
+      "status": "fail",
+      "defect": "SLASH-CATALOG-005",
+      "evidence": "defects.json; candidate-main-excerpts.txt"
+    },
+    {
+      "check": "typed-query fuzzy filtering/ranking",
+      "status": "fail",
+      "defect": "SLASH-CATALOG-006",
+      "evidence": "textsearch-comparison.json"
+    },
+    {
+      "check": "icons/artwork",
+      "status": "fail",
+      "defect": "SLASH-CATALOG-007",
+      "evidence": "defects.json; candidate-main-excerpts.txt"
+    },
+    {
+      "check": "blocked/frozen composer state handling",
+      "status": "fail",
+      "defect": "SLASH-CATALOG-008",
+      "evidence": "defects.json; candidate-main-excerpts.txt"
+    },
+    {
+      "check": "plus/command-menu launcher behavior",
+      "status": "fail",
+      "defect": "SLASH-CATALOG-009",
+      "evidence": "defects.json; candidate-main-excerpts.txt"
+    },
+    {
+      "check": "independent loading/empty generations",
+      "status": "fail",
+      "defect": "SLASH-CATALOG-010",
+      "evidence": "defects.json; candidate-main-excerpts.txt"
+    },
+    {
+      "check": "exact immutable candidate source used",
+      "status": "pass",
+      "evidence": "static-checks.json candidate_commit and blob hashes"
+    },
+    {
+      "check": "post-fleet58 lane delta inspected",
+      "status": "pass",
+      "evidence": "fleet58-to-candidate-lane.diffstat.txt; fleet58-exact-comparison.json all product slash functions byte-identical"
+    },
+    {
+      "check": "backend commands/list reads live registry and wire descriptor carries definitionId",
+      "status": "pass",
+      "evidence": "rust/apps/web/src/backend.rs:5812-5824; rust/crates/interaction/commands/src/units/u007c/types.rs:179-190"
+    },
+    {
+      "check": "ported u144b popup/filter core exists",
+      "status": "pass-library-only",
+      "evidence": "candidate-u144b-unwired-excerpts.txt; product integration fails as SLASH-CATALOG-002"
+    },
+    {
+      "check": "oracle fuzzysort ordering parity",
+      "status": "fail",
+      "defect": "SLASH-CATALOG-006",
+      "evidence": "textsearch-comparison.json mismatchCount=1"
+    }
+  ]
+}

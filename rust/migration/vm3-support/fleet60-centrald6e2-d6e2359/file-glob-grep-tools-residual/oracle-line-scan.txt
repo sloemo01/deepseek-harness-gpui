@@ -1,0 +1,264 @@
+===== packages/fs/tool-fs-search/src/glob.ts
+--- isConcurrencySafe (1 hits)
+338: isConcurrencySafe: () => true,
+--- presentCall (1 hits)
+368: presentCall: presentGlobCall,
+--- presentResult (1 hits)
+369: presentResult: presentGlobResult,
+--- presentationMeta (3 hits)
+45: /** Max bytes of serialized `presentationMeta`; trailing paths drop past it. */
+288: * `presentationMeta` (the discovered path list, with the truncation signal). A UI
+349: presentationMeta: (_args, value) => {
+--- sampleAcrossTopLevel (3 hits)
+185: export function sampleAcrossTopLevel(paths: readonly string[], maxItems: number, root = '.'): GlobSample {
+254: return formatGlobOutput(sampleAcrossTopLevel(paths, caps.maxResults, root), paths.length, spillRef)
+272: return { items: sampleAcrossTopLevel(paths, caps.maxResults, root).items, truncated: true }
+--- buildGlobCommand (3 hits)
+31: * {@link buildGlobCommand}): an any-depth directory glob that matches — and
+93: export function buildGlobCommand(input: GlobInput): string[] {
+356: const run = await runRipgrep(ctx, exec, 'glob', buildGlobCommand(input), caps.rawOutputMaxBytes, caps.graceMs, caps.stderrMaxBytes)
+--- tools/post-execute (1 hits)
+373: ctx.on('tools/post-execute', async (exec, result, next) => {
+===== packages/fs/tool-fs-search/src/grep.ts
+--- presentCall (1 hits)
+342: presentCall: presentGrepCall,
+--- presentResult (1 hits)
+343: presentResult: presentGrepResult,
+--- presentationMeta (3 hits)
+43: /** Max bytes of serialized `presentationMeta`; trailing file groups drop past it. */
+250: * `presentationMeta` (matches grouped by file, with the truncation signal). A UI
+323: presentationMeta: (_args, value) =>
+--- parseGrepMatches (2 hits)
+171: export function parseGrepMatches(stdout: string): GrepMatch[] {
+332: for (const raw of parseGrepMatches(run.stdout)) {
+--- tools/post-execute (1 hits)
+347: ctx.on('tools/post-execute', async (exec, result, next) => {
+===== packages/fs/tool-fs-search/src/index.ts
+--- subprocess (5 hits)
+10: * execute through `ctx.subprocess.spawn()` with fixed ripgrep argv templates —
+15: * retention, formatted-result spill, and timeout declaration; the subprocess
+18: * `subprocess` — deliberately NOT `fs`, and `ctx.spillStore` is read
+71: export const inject = ['tools', 'systemPrompt', 'subprocess', 'workingDirectory']
+87: /** Terminate-escalation grace (ms), handed to the subprocess seam and bounded by `MAX_TIMER_DELAY_MS`. */
+--- register (1 hits)
+3: * packaged ripgrep binary (`@vscode/ripgrep`). This single plugin registers
+--- glob (13 hits)
+2: * The model-facing filesystem discovery tool suite (`glob`, `grep`) over the
+13: * ({@link module:@deepseek-ai/dsh-tool-fs-search/glob} /
+33: import { GLOB_MAX_RESULTS, applyGlobTool } from './glob.ts'
+37: export { GLOB_MAX_RESULTS, GLOB_VCS_EXCLUDES, applyGlobTool, buildGlobCommand, formatGlobOutput, parseGlobArgs, presentGlobCall, presentGlobResult, sampleAcrossTopLevel } from './glob.ts'
+38: export type { GlobInput, GlobSample, GlobToolCaps } from './glob.ts'
+73: /** Plugin config; over-cap glob sampling is an explicit deployment choice and the remaining fields have defaults. */
+75: /** Whether an over-cap `glob` page is sampled across top-level entries instead of taking the modification-time head. */
+77: /** Max paths one `glob` call retains inline; later paths go to the formatted spill file. */
+78: globMaxResults?: number
+100: globMaxResults: z.number().default(GLOB_MAX_RESULTS),
+121: * Register the `glob`/`grep` filesystem discovery tool suite. The packaged
+132: assertPositiveInteger('globMaxResults', resolved.globMaxResults)
+145: maxResults: resolved.globMaxResults,
+--- grep (20 hits)
+2: * The model-facing filesystem discovery tool suite (`glob`, `grep`) over the
+3: * packaged ripgrep binary (`@vscode/ripgrep`). This single plugin registers
+10: * execute through `ctx.subprocess.spawn()` with fixed ripgrep argv templates —
+14: * {@link module:@deepseek-ai/dsh-tool-fs-search/grep}), result parsing,
+34: import { GREP_MAX_LINE_BYTES, GREP_MAX_MATCHES, applyGrepTool } from './grep.ts'
+50: } from './grep.ts'
+51: export type { GrepInput, GrepToolCaps } from './grep.ts'
+61: runRipgrep,
+65: export type { GrepMatch, RipgrepRun, SearchErrorCode } from './search-core.ts'
+79: /** Max flat matches one `grep` call retains inline; later matches go to the formatted spill file. */
+80: grepMaxMatches?: number
+82: grepMaxLineBytes?: number
+101: grepMaxMatches: z.number().default(GREP_MAX_MATCHES),
+102: grepMaxLineBytes: z.number().default(GREP_MAX_LINE_BYTES),
+121: * Register the `glob`/`grep` filesystem discovery tool suite. The packaged
+122: * ripgrep binary is always available (an npm dependency), so registration is
+133: assertPositiveInteger('grepMaxMatches', resolved.grepMaxMatches)
+134: assertPositiveInteger('grepMaxLineBytes', resolved.grepMaxLineBytes)
+153: maxMatches: resolved.grepMaxMatches,
+154: maxLineBytes: resolved.grepMaxLineBytes,
+===== packages/fs/tool-fs-search/src/search-core.ts
+--- spawn (10 hits)
+3: * package-owned `SEARCH_*` error vocabulary, one spawn helper that runs the
+8: * Both tools execute as ordinary foreground spawns through `ctx.subprocess` —
+24: import { spawnRipgrep } from '@deepseek-ai/dsh-util-ripgrep'
+70: * `FsErrorCode`) because these tools are spawn-backed discovery, not `ctx.fs`
+123: * occur — a launch failure rejects at spawn (see {@link runRipgrep}).
+166: * The spawn is unconfined (a plain `ctx.subprocess` call), so `--no-config`
+178: * classified: a synchronous throw at spawn CREATION (a NUL in argv, an abort
+211: handle = await spawnRipgrep(ctx.subprocess, {
+223: // Node's spawn() throws synchronously for a NUL in argv, and the local
+245: // The signal can abort while the spawn is awaited; the static narrowing that
+--- graceMs (3 hits)
+190: * @param graceMs - the seam's terminate-escalation grace period.
+200: graceMs: number,
+219: graceMs,
+--- signal (13 hits)
+42: * `@deepseek-ai/dsh-tool-call-timeout-policy` to enforce through `exec.signal`.
+73: * parsed (a failed `rg` launch, inaccessible target, signal kill, malformed
+162: * `process.cwd()`. `exec.signal` is forwarded so the cooperative tool timeout
+186: * @param exec - the tool-execution context; supplies the owning Agent and the abort signal.
+203: if (exec.signal.aborted) {
+208: : await ctx.workingDirectory.ensure(exec.agent, exec.signal)
+220: signal: exec.signal,
+224: // impl can throw synchronously when the signal aborts between the check
+229: if (exec.signal.aborted) {
+245: // The signal can abort while the spawn is awaited; the static narrowing that
+248: if (exec.signal.aborted) {
+251: if (outcome.signal !== null || outcome.exitCode === null) {
+252: throw new SearchError(`${toolName} search command was killed by signal ${outcome.signal ?? '(unknown)'}`, 'SEARCH_FAILED')
+--- SEARCH_ABORTED (7 hits)
+76: * `SEARCH_ABORTED` — the cooperative tool timeout or caller cancellation cut
+83: | 'SEARCH_ABORTED'
+175: * {@link SearchError} (abort/timeout → `SEARCH_ABORTED`, invalid pattern →
+183: * creation time becomes `SEARCH_ABORTED` instead.
+204: throw new SearchError(`${toolName} was aborted before completion (tool timeout or caller cancellation)`, 'SEARCH_ABORTED')
+230: throw new SearchError(`${toolName} was aborted before completion (tool timeout or caller cancellation)`, 'SEARCH_ABORTED')
+249: throw new SearchError(`${toolName} was aborted before completion (tool timeout or caller cancellation)`, 'SEARCH_ABORTED')
+--- ripgrep (16 hits)
+4: * PACKAGED ripgrep binary (`@vscode/ripgrep`) with a plain argv vector and
+10: * task. The ripgrep binary ships inside the npm package, so no system `rg`
+12: * ripgrep, so no shell quoting is involved. Raw `rg` stdout is an internal
+24: import { spawnRipgrep } from '@deepseek-ai/dsh-util-ripgrep'
+25: export { resolveRgPath } from '@deepseek-ai/dsh-util-ripgrep'
+35: * `rawOutputMaxBytes` config), matching Claude Code's ripgrep raw buffer.
+71: * provider operations: `SEARCH_INVALID_PATTERN` — ripgrep rejected the regex or
+104: /** True when ripgrep exited 1: a successful search with zero results. */
+128: return new SearchError(`${toolName} pattern rejected by ripgrep: ${stderr}`, 'SEARCH_INVALID_PATTERN')
+159: * Run the packaged ripgrep binary with a plain argv vector and return its
+168: * binary) can otherwise inject `--pre` and make ripgrep execute an arbitrary
+179: * racing the pre-check, a rejected `@vscode/ripgrep` resolution) reports that
+188: * @param argv - the ripgrep arguments (every model value an unquoted argv element; no shell layer exists).
+232: throw new SearchError(`${toolName} could not start its search command (ripgrep launch failed)`, 'SEARCH_FAILED', { cause: error })
+238: throw new SearchError(`${toolName} subprocess failed before reporting an outcome (ripgrep provider failure)`, 'SEARCH_FAILED', { cause: error })
+269: * @param path - one path as ripgrep printed it.
+===== packages/util/ripgrep/src/index.ts
+--- ripgrep (5 hits)
+1: /** Packaged ripgrep resolution and subprocess execution, independent of tool or Remote consumers. */
+21: const dependency = (await import('@vscode/ripgrep')).rgPath
+30: * Start packaged ripgrep with explicit subprocess settings. `spec.argv` contains
+54: * @param handle - an owned ripgrep process spawned with piped stdout.
+70: throw new Error('ripgrep requires piped stdout')
+--- sidecar (1 hits)
+10: * `-rg` sidecar; Electron uses the unpacked ASAR path. Resolution failures reject
+--- rgPath (4 hits)
+6: let rgPathPromise: Promise<string> | undefined
+15: rgPathPromise ??= Promise.resolve().then(async () => {
+21: const dependency = (await import('@vscode/ripgrep')).rgPath
+26: return rgPathPromise
+===== packages/core/tools/src/pipeline.ts
+--- post-execute (11 hits)
+27: /** Prepared invocation; immediate results carry their post-execute requirement. */
+32: /** A `post-result` receives post-execute; a `final-result` bypasses it. */
+96: /** Execution-prepared content installed before post-execute policy. */
+297: * receive post-execute; pipeline failures are already final. Started bodies
+304: * @returns whether the result still needs post-execute.
+348: * Run post-execute when required, apply definition-owned content finalization,
+497: * Run the `tools/post-execute` waterfall over a dispatched `result` and apply
+509: scopeTarget(this.tools, exec.agent), 'tools/post-execute', exec, result,
+523: throw new TypeError('tools/post-execute accept decision cannot replace both value and content')
+531: throw new TypeError('tools/post-execute cannot replace the value of a failed result')
+690: return text.length > 0 ? text : 'tool result blocked by post-execute policy'
+--- presentationMeta (6 hits)
+571: if (tool.output.presentationMeta !== undefined) {
+574: projected = tool.output.presentationMeta(exec.arguments, value)
+576: throw projectionError(tool.name, 'presentationMeta', error)
+578: meta = snapshotProjection(tool.name, 'presentationMeta', projected)
+631: function projectionError(toolName: string, projector: 'render' | 'presentationMeta', error: unknown): ToolOutputError {
+636: function snapshotProjection<T>(toolName: string, projector: 'render' | 'presentationMeta', candidate: T): T {
+--- isConcurrencySafe (2 hits)
+108: if (!tool?.isConcurrencySafe) return { kind: 'exclusive' }
+110: const concurrencySafe: unknown = tool.isConcurrencySafe(exec.arguments)
+--- presentCall (0 hits)
+--- presentResult (0 hits)
+===== packages/client/ui-primitives/src/SearchBlock.tsx
+--- copy (8 hits)
+4: import { useClipboardCopy } from './use-clipboard-copy.ts'
+53: copy: string
+92: * The plain-text form the copy control writes: the whole structured result
+96: * @returns the copyable text, or the empty string for an empty result.
+98: function copyText(props: SearchBlockProps): string {
+187: const { copied, onCopy } = useClipboardCopy(copyText(props))
+248: <button type="button" className={css.copyButton} onClick={onCopy}>
+249: {copied ? props.labels.copied : props.labels.copy}
+--- collapsed (10 hits)
+87: | { type: 'file'; path: string; count: number; index: number; collapsed: boolean }
+93: * regardless of the height cap or which groups are collapsed, so the clipboard
+137: * Flatten a card's shape into its render rows, dropping a collapsed file
+140: * @param collapsed - the set of collapsed file-group indices (matches only).
+143: function toRows(props: SearchBlockProps, collapsed: ReadonlySet<number>): SearchRow[] {
+147: const isCollapsed = collapsed.has(index)
+148: rows.push({ type: 'file', path: file.path, count: file.matches.length, index, collapsed: isCollapsed })
+180: const [collapsed, setCollapsed] = useState<ReadonlySet<number>>(() => new Set())
+184: const rows = toRows(props, collapsed)
+234: aria-expanded={!row.collapsed}
+--- expanded (7 hits)
+82: * expanded; a paths card produces one `path` row per path. The height cap
+179: const [expanded, setExpanded] = useState(false)
+200: const { hidden, capped, headLines, tailLines } = headTailCap(rows.length, maxLines, expanded)
+234: aria-expanded={!row.collapsed}
+264: aria-expanded={expanded}
+265: aria-label={expanded ? props.labels.collapseAria : props.labels.expandAria(hidden)}
+268: {expanded ? props.labels.collapse : props.labels.expand(hidden)}
+--- shown (11 hits)
+8: * Result rows shown before the height cap collapses the middle. Matches
+51: pathsSummary: (shown: number, total: number, truncated: boolean) => string
+52: matchesSummary: (shown: number, total: number, files: number, truncated: boolean) => string
+112: function shownCount(props: SearchBlockProps): number {
+125: * @param shown - the retained result count from {@link shownCount}.
+130: function summaryText(props: SearchBlockProps, shown: number, truncated: boolean, total: number): string {
+132: ? props.labels.pathsSummary(shown, total, truncated)
+133: : props.labels.matchesSummary(shown, total, props.files.length, truncated)
+185: const shown = shownCount(props)
+204: // above the cut and is not shown, so those rows could not be attributed to a
+246: <span className={css.summary}>{summaryText(props, shown, truncated, total)}</span>
+--- total (12 hits)
+37: * folds the pre-cap `total` in (`显示 X / 共 N …`) so the card never presents a
+42: total: number
+51: pathsSummary: (shown: number, total: number, truncated: boolean) => string
+52: matchesSummary: (shown: number, total: number, files: number, truncated: boolean) => string
+108: * the banner summary reports against `total` when the result was capped.
+120: * the retained count and the pre-cap total sit in one clause (mirroring the read
+127: * @param total - the pre-cap total the truncation clause reports.
+130: function summaryText(props: SearchBlockProps, shown: number, truncated: boolean, total: number): string {
+132: ? props.labels.pathsSummary(shown, total, truncated)
+133: : props.labels.matchesSummary(shown, total, props.files.length, truncated)
+178: const { truncated, total, maxLines = DEFAULT_SEARCH_MAX_LINES, className } = props
+246: <span className={css.summary}>{summaryText(props, shown, truncated, total)}</span>
+--- hidden (9 hits)
+57: expandAria: (hidden: number) => string
+59: expand: (hidden: number) => string
+200: const { hidden, capped, headLines, tailLines } = headTailCap(rows.length, maxLines, expanded)
+214: // maxLines + 1 and overstate `hidden` by one, so it consumes a tail slot: drop
+216: // hold at maxLines and `hidden` stays exact; the dropped match joins the
+217: // hidden middle.
+260: {hidden > 0 && (
+265: aria-label={expanded ? props.labels.collapseAria : props.labels.expandAria(hidden)}
+268: {expanded ? props.labels.collapse : props.labels.expand(hidden)}
+===== packages/session/working-directory/src/index.ts
+--- working-directory/access (5 hits)
+33: 'working-directory/access'(
+166: *   unavailable or the service is disposed, or the rejection of a `working-directory/access` listener.
+169: return this.serialize(agent, signal, control => this.ctx.waterfall('working-directory/access', { agent, path: null, signal: control }, async () => {
+202: *   `working-directory/access` listener.
+205: return this.serialize(agent, signal, control => this.ctx.waterfall('working-directory/access', { agent, path, signal: control }, async () => {
+--- onAccess (0 hits)
+--- ensure (3 hits)
+85: * or the recovery of {@link ensure}. The `working-directory/change` events of a log written while the
+130: await this.ensure(context.agent, context.signal)
+168: ensure(agent: Agent, signal?: AbortSignal): Promise<string> {
+--- set (7 hits)
+59: * @deprecated No writer records this event. `WorkingDirectoryService.set` records
+84: * the write boundary, file views, and discovery follow. Only Host operations move it, through {@link set}
+204: set(agent: Agent, path: string, signal?: AbortSignal): Promise<string> {
+265: const settled = operation.finally(() => this.operations.delete(settled))
+266: this.operations.add(settled)
+267: this.pending.set(session, settled.then(() => {}, () => {}))
+268: return settled
+===== packages/experimental/worktree/src/archive.ts
+--- exclusiveCheckout (3 hits)
+34: exclusiveCheckout<T>(path: string, body: () => Promise<T>): Promise<T>
+89: return this.host.exclusiveCheckout(blocked, async () => {
+178: const operation = this.host.exclusiveCheckout(worktree.path, async () => {
+--- working-directory/access (1 hits)
+85: ctx.on('working-directory/access', ({ agent, path, signal }, next) => {

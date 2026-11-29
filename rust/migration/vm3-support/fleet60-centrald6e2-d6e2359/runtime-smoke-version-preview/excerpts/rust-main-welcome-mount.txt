@@ -1,0 +1,42 @@
+8686:     fn mount_settings_onboarding(
+8687:         &mut self,
+8688:         id: &str,
+8689:         explicit: bool,
+8690:         window: &mut Window,
+8691:         cx: &mut Context<Self>,
+8692:     ) -> Option<SettingsOnboardingMount> {
+8693:         match id {
+8694:             "welcome-notice" => {
+8695:                 let controller = WelcomeNoticeStore::new(NativeWelcomeSettingsScope::new(
+8696:                     self.host_bridge.clone(),
+8697:                     self.host_events.clone(),
+8698:                 ));
+8699:                 let platform = Platform::current();
+8700:                 let fullscreen = window.is_fullscreen();
+8701:                 let shell = cx.weak_entity();
+8702:                 let entity = cx.new(|cx| {
+8703:                     WelcomeNotice::new(
+8704:                         controller,
+8705:                         WelcomeOverlay {
+8706:                             frame_overlay_top: px(desktop_shell::views::frame_overlay_top(
+8707:                                 platform, fullscreen,
+8708:                             )),
+8709:                             frame_chrome_top: px(desktop_shell::views::frame_chrome_top(
+8710:                                 platform, fullscreen,
+8711:                             )),
+8712:                             reduce_motion: false,
+8713:                         },
+8714:                         move |_, cx| {
+8715:                             let _ = shell.update(cx, |this, cx| {
+8716:                                 this.complete_settings_onboarding("welcome-notice", cx);
+8717:                             });
+8718:                         },
+8719:                         |error| {
+8720:                             eprintln!("dsh-gpui: preview notice acknowledgement failed: {error}")
+8721:                         },
+8722:                         window,
+8723:                         cx,
+8724:                     )
+8725:                 });
+8726:                 Some(SettingsOnboardingMount::Welcome { entity })
+8727:             }

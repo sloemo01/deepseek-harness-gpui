@@ -1,0 +1,101 @@
+{
+  "generated_at": "2026-11-29T15:29:26.615697Z",
+  "candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "content_timing_activation_features_equal": true,
+  "features": [
+    {
+      "feature": "detail row order model/cache-hit/input/cache-read/cache-write/output",
+      "oracle": true,
+      "rust": true,
+      "oracle_ref": "TurnUsagePanel.tsx:68-104",
+      "rust_ref": "usage.rs:40-111"
+    },
+    {
+      "feature": "route row conditional on nonempty routes",
+      "oracle": true,
+      "rust": true,
+      "oracle_ref": "TurnUsagePanel.tsx:69-73",
+      "rust_ref": "usage.rs:53-60"
+    },
+    {
+      "feature": "cache-hit row conditional and one-decimal percent",
+      "oracle": true,
+      "rust": true,
+      "oracle_ref": "TurnUsagePanel.tsx:33-35,75-80",
+      "rust_ref": "usage.rs:61-70"
+    },
+    {
+      "feature": "cache read/write rows conditional on optional buckets",
+      "oracle": true,
+      "rust": true,
+      "oracle_ref": "TurnUsagePanel.tsx:83-94",
+      "rust_ref": "usage.rs:78-93"
+    },
+    {
+      "feature": "output reasoning suffix nested with exact token count",
+      "oracle": true,
+      "rust": true,
+      "oracle_ref": "TurnUsagePanel.tsx:95-103",
+      "rust_ref": "usage.rs:94-109"
+    },
+    {
+      "feature": "title exact total plus compact trigger total",
+      "oracle": true,
+      "rust": true,
+      "oracle_ref": "TurnUsagePanel.tsx:36,65",
+      "rust_ref": "usage.rs:146,207"
+    },
+    {
+      "feature": "usage action hidden until turn closing data exists",
+      "oracle": true,
+      "rust": true,
+      "oracle_ref": "TurnTailNodeView.tsx:49,74-76",
+      "rust_ref": "turn_tail.rs:157-174"
+    },
+    {
+      "feature": "usage action gated to detailed performance mode",
+      "oracle": true,
+      "rust": true,
+      "oracle_ref": "TurnTailNodeView.tsx:31,74-76",
+      "rust_ref": "turn_tail.rs:161-174; main.rs:20205-20210"
+    },
+    {
+      "feature": "trigger activation is click completion not mouse down",
+      "oracle": true,
+      "rust": true,
+      "oracle_ref": "TurnUsagePanel.tsx:42-48",
+      "rust_ref": "controls.rs:29"
+    },
+    {
+      "feature": "keyboard Enter/Space activate once without held repeats",
+      "oracle": true,
+      "rust": true,
+      "oracle_ref": "TurnUsagePanel.tsx:42-48 native button",
+      "rust_ref": "controls.rs:30-35"
+    },
+    {
+      "feature": "oracle document outside/Escape dismissal machinery exists",
+      "oracle": true,
+      "rust": "see counted dismissal defects: candidate shell lacks usage_open_turns outside/Escape paths",
+      "oracle_ref": "useDismissOnOutsidePointer.ts:24-32; stat-dialog.ts:34-47",
+      "rust_ref": "usage-mechanical_compare.json behavior_facts"
+    },
+    {
+      "feature": "oracle panel viewport clamp/flip/scroll machinery exists",
+      "oracle": true,
+      "rust": "candidate panel fixed at bottom 36px/left 0 only; no max_h/overflow/flip/clamp",
+      "oracle_ref": "stat-dialog.module.css:24-34,106-149",
+      "rust_ref": "usage.rs:243-252"
+    }
+  ],
+  "line_refs": {
+    "usage_detail_rows": 40,
+    "usage_render_panel": 198,
+    "usage_panel_bottom": 247,
+    "turn_tail_closing_gate": 157,
+    "controls_click": 29,
+    "main_usage_toggle_insert": 20371,
+    "main_escape_key_down": 9623
+  }
+}

@@ -1,0 +1,128 @@
+# exact candidate d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-user-questions/src/units/u123c/contract.rs
+
+# lines 342-435
+   342	pub struct QuestionWaterfallChannel {
+   343	    shared: Arc<WaterfallShared>,
+   344	    pub deadline: Option<u64>,
+   345	}
+   346	
+   347	impl QuestionWaterfallChannel {
+   348	    fn finish(&self, outcome: WaterfallOutcome) {
+   349	        let (sender, registration) = {
+   350	            let mut state = self.shared.state.lock().expect("waterfall poisoned");
+   351	            if state.settled {
+   352	                return;
+   353	            }
+   354	            state.settled = true;
+   355	            (state.sender.take(), state.abort_registration.take())
+   356	        };
+   357	        drop(registration);
+   358	        if let Some(sender) = sender {
+   359	            let _ = sender.send(outcome);
+   360	        }
+   361	        (self.shared.on_settle)(self.clone());
+   362	    }
+   363	
+   364	    /// Resolve the Host waterfall with the whole answer batch.
+   365	    pub fn resolve(&self, answer: QuestionAnswer) {
+   366	        self.finish(Ok(answer));
+   367	    }
+   368	
+   369	    /// Reject the Host waterfall with a user-driven wire-preserved code.
+   370	    pub fn reject(&self, code: QuestionRejectionCode) {
+   371	        debug_assert_ne!(code, QuestionRejectionCode::AskAborted);
+   372	        self.finish(Err(Arc::new(QuestionWaterfallRejection::UserQuestion(
+   373	            UserQuestionError::new(code),
+   374	        ))));
+   375	    }
+   376	
+   377	    fn reject_aborted(&self) {
+   378	        self.finish(Err(Arc::new(QuestionWaterfallRejection::UserQuestion(
+   379	            UserQuestionError::new(QuestionRejectionCode::AskAborted),
+   380	        ))));
+   381	    }
+   382	
+   383	    /// Hand the request to the next waterfall listener.
+   384	    pub fn delegate(&self) {
+   385	        self.finish(Err(Arc::new(QuestionWaterfallRejection::Delegated)));
+   386	    }
+   387	
+   388	    pub fn is_settled(&self) -> bool {
+   389	        self.shared
+   390	            .state
+   391	            .lock()
+   392	            .expect("waterfall poisoned")
+   393	            .settled
+   394	    }
+   395	}
+   396	
+   397	/// One waterfall request as the Remote Event listener awaits it.
+   398	pub struct QuestionWaterfallRequest {
+   399	    pub channel: QuestionWaterfallChannel,
+   400	    /// Outcome returned to the Host: the answer, a wire-preserved rejection, or delegation.
+   401	    pub result: WaterfallResult,
+   402	}
+   403	
+   404	impl QuestionWaterfallRequest {
+   405	    /// Test whether a rejection asks the listener to call `next()`.
+   406	    pub fn is_delegation(reason: &QuestionWaterfallRejection) -> bool {
+   407	        matches!(reason, QuestionWaterfallRejection::Delegated)
+   408	    }
+   409	}
+   410	
+   411	/// Create the deferred one Remote Event listener settles through a card. The
+   412	/// signal ends the channel with `ASK_ABORTED`; settlement is exactly once and
+   413	/// `on_settle` runs after the outcome is published.
+   414	pub fn create_waterfall_request(
+   415	    deadline: Option<u64>,
+   416	    signal: Option<&AbortSignal>,
+   417	    on_settle: impl Fn(QuestionWaterfallChannel) + Send + Sync + 'static,
+   418	) -> QuestionWaterfallRequest {
+   419	    let (sender, receiver) = tokio::sync::oneshot::channel();
+   420	    let shared = Arc::new(WaterfallShared {
+   421	        state: Mutex::new(WaterfallState {
+   422	            sender: Some(sender),
+   423	            settled: false,
+   424	            abort_registration: None,
+   425	        }),
+   426	        on_settle: Arc::new(on_settle),
+   427	    });
+   428	    let channel = QuestionWaterfallChannel {
+   429	        shared: shared.clone(),
+   430	        deadline,
+   431	    };
+   432	    if let Some(signal) = signal {
+   433	        let abort_channel = channel.clone();
+   434	        let registration = signal.on_abort(move || abort_channel.reject_aborted());
+   435	        let mut state = shared.state.lock().expect("waterfall poisoned");
+
+# lines 821-849
+   821	    /// Attach the live waterfall of a forwarded request.
+   822	    pub fn attach_waterfall(&self, channel: QuestionWaterfallChannel) {
+   823	        {
+   824	            let mut inner = self.inner.lock().expect("pending question poisoned");
+   825	            inner.timed_wait = channel.deadline.is_some();
+   826	            if !inner.held && !inner.engaged {
+   827	                inner.deadline = channel.deadline;
+   828	                if inner.focused && channel.deadline.is_some() {
+   829	                    inner.remaining_ms = channel
+   830	                        .deadline
+   831	                        .map(|deadline| deadline.saturating_sub(epoch_ms_now()));
+   832	                    inner.deadline = None;
+   833	                }
+   834	            }
+   835	            inner.waterfall = Some(channel);
+   836	        }
+   837	        self.publish();
+   838	    }
+   839	
+   840	    /// Drop a waterfall channel that settled or was cancelled; the card stays.
+   841	    pub fn detach_waterfall(&self, channel: &QuestionWaterfallChannel) {
+   842	        let detached = {
+   843	            let mut inner = self.inner.lock().expect("pending question poisoned");
+   844	            let matches = inner
+   845	                .waterfall
+   846	                .as_ref()
+   847	                .is_some_and(|current| Arc::ptr_eq(&current.shared, &channel.shared));
+   848	            if matches {
+   849	                inner.waterfall = None;

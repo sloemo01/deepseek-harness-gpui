@@ -1,0 +1,54 @@
+{
+  "endpoint": "pluginManager/installBundle",
+  "request_body": {
+    "type": "client-request",
+    "rpcId": "a-install-disabled",
+    "method": "pluginManager/installBundle",
+    "payload": {
+      "args": {
+        "spec": "/tmp/dsh60-plugin-runtime-i8y4mi89/fixture-bundle",
+        "options": {
+          "enabled": false,
+          "saveExact": true,
+          "requestId": "fleet60-install-disabled"
+        }
+      }
+    }
+  },
+  "started_at": "2026-11-29T15:28:47.865416Z",
+  "finished_at": "2026-11-29T15:28:48.022694Z",
+  "http_status": 200,
+  "http_reason": "OK",
+  "headers": {
+    "content-type": "application/json",
+    "content-length": "825",
+    "date": "Sun, 29 Nov 2026 15:28:48 GMT"
+  },
+  "body_text": "{\"type\":\"server-response\",\"rpcId\":\"a-install-disabled\",\"result\":{\"ok\":true,\"value\":{\"changed\":true,\"application\":\"restart-required\",\"restartReason\":\"no-hmr\",\"stage\":\"enable\",\"target\":\"@fleet60-validation/empty-bundle\",\"enabled\":false,\"packageResult\":{\"exitCode\":0,\"output\":\"Already up to date\\n\\ndependencies:\\n+ @fleet60-validation/empty-bundle link:../../../../tmp/dsh60-plugin-runtime-i8y4mi89/fixture-bundle\\n\\nUpdate available! 12.8.1 → 12.23.0.\\nChangelog: https://pnpm.io/v/12.23.0\\nTo update, run: curl -fsSL https://get.pnpm.io/install.sh | sh -\\nDone in 139ms using pnpm v12.8.1\\n\",\"truncated\":false,\"logPath\":\"/tmp/dsh60-plugin-runtime-i8y4mi89/project/.plugin-manager/logs/operation-9fff70a12fe141eb9b8dc8949b107c94/pnpm.log\"},\"bundle\":\"@fleet60-validation/empty-bundle\",\"version\":\"0.0.1\",\"registries\":[null]}}}",
+  "body_json": {
+    "type": "server-response",
+    "rpcId": "a-install-disabled",
+    "result": {
+      "ok": true,
+      "value": {
+        "changed": true,
+        "application": "restart-required",
+        "restartReason": "no-hmr",
+        "stage": "enable",
+        "target": "@fleet60-validation/empty-bundle",
+        "enabled": false,
+        "packageResult": {
+          "exitCode": 0,
+          "output": "Already up to date\n\ndependencies:\n+ @fleet60-validation/empty-bundle link:../../../../tmp/dsh60-plugin-runtime-i8y4mi89/fixture-bundle\n\nUpdate available! 12.8.1 → 12.23.0.\nChangelog: https://pnpm.io/v/12.23.0\nTo update, run: curl -fsSL https://get.pnpm.io/install.sh | sh -\nDone in 139ms using pnpm v12.8.1\n",
+          "truncated": false,
+          "logPath": "/tmp/dsh60-plugin-runtime-i8y4mi89/project/.plugin-manager/logs/operation-9fff70a12fe141eb9b8dc8949b107c94/pnpm.log"
+        },
+        "bundle": "@fleet60-validation/empty-bundle",
+        "version": "0.0.1",
+        "registries": [
+          null
+        ]
+      }
+    }
+  }
+}

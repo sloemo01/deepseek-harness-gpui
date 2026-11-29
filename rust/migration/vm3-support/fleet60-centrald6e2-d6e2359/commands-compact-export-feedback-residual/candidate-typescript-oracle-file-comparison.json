@@ -1,0 +1,90 @@
+[
+  {
+    "path": "packages/interaction/commands/src/index.ts",
+    "candidate_present": true,
+    "oracle_present": true,
+    "candidate_sha256": "8d61a004286427b8e91e0b3a01a8e703205ee759151635d4d23cf29eb4233381",
+    "oracle_sha256": "8d61a004286427b8e91e0b3a01a8e703205ee759151635d4d23cf29eb4233381",
+    "byte_identical": true
+  },
+  {
+    "path": "packages/api/session-controller/src/client/sessions/session.ts",
+    "candidate_present": true,
+    "oracle_present": true,
+    "candidate_sha256": "2ead090570c0e5d41e27fdca8792a9d1c2c1b8fbb84280804776117f230136de",
+    "oracle_sha256": "2ead090570c0e5d41e27fdca8792a9d1c2c1b8fbb84280804776117f230136de",
+    "byte_identical": true
+  },
+  {
+    "path": "packages/client/ui-commands/src/client/service.ts",
+    "candidate_present": true,
+    "oracle_present": true,
+    "candidate_sha256": "9ac016bff14781252421071054356e16c01a44fcadd09a6a6f45a01beaf6e2ac",
+    "oracle_sha256": "9ac016bff14781252421071054356e16c01a44fcadd09a6a6f45a01beaf6e2ac",
+    "byte_identical": true
+  },
+  {
+    "path": "packages/compaction/command-compact/src/index.ts",
+    "candidate_present": true,
+    "oracle_present": true,
+    "candidate_sha256": "62a90a84b6bb2499307426ebc0d54cb53c8792f99ea56bb027c0f3c5d55fd8bd",
+    "oracle_sha256": "62a90a84b6bb2499307426ebc0d54cb53c8792f99ea56bb027c0f3c5d55fd8bd",
+    "byte_identical": true
+  },
+  {
+    "path": "packages/feedback/command-feedback/src/index.ts",
+    "candidate_present": true,
+    "oracle_present": true,
+    "candidate_sha256": "aa4342eaafcd7ba6cbbc93de1654855d615ea53883a8e30d8776de2aa376ff40",
+    "oracle_sha256": "aa4342eaafcd7ba6cbbc93de1654855d615ea53883a8e30d8776de2aa376ff40",
+    "byte_identical": true
+  },
+  {
+    "path": "packages/session-query/session-log-export/src/index.ts",
+    "candidate_present": true,
+    "oracle_present": true,
+    "candidate_sha256": "a5123ad9800e903902e5e6057562ab25f44fe8adbba418efc610bf549588c674",
+    "oracle_sha256": "a5123ad9800e903902e5e6057562ab25f44fe8adbba418efc610bf549588c674",
+    "byte_identical": true
+  },
+  {
+    "path": "packages/session-query/session-log-export/src/client/index.ts",
+    "candidate_present": true,
+    "oracle_present": true,
+    "candidate_sha256": "667da5ec691f587b2ccc1b5f838d5f7a0809b33427269936312d6c2bead13240",
+    "oracle_sha256": "667da5ec691f587b2ccc1b5f838d5f7a0809b33427269936312d6c2bead13240",
+    "byte_identical": true
+  },
+  {
+    "path": "packages/session-query/session-log-export/src/client/controller.ts",
+    "candidate_present": true,
+    "oracle_present": true,
+    "candidate_sha256": "d1b8937ca1fbdd91cb426f8734a629f45149b24171f406915576fdfbf6659e16",
+    "oracle_sha256": "d1b8937ca1fbdd91cb426f8734a629f45149b24171f406915576fdfbf6659e16",
+    "byte_identical": true
+  },
+  {
+    "path": "packages/session-query/session-log-export/src/archive.ts",
+    "candidate_present": true,
+    "oracle_present": true,
+    "candidate_sha256": "bc6d96b8ac8dffe730cb1c363f99cdb2648104817757c3307976d3a6ef0e0d10",
+    "oracle_sha256": "bc6d96b8ac8dffe730cb1c363f99cdb2648104817757c3307976d3a6ef0e0d10",
+    "byte_identical": true
+  },
+  {
+    "path": "apps/desktop-host/src/index.ts",
+    "candidate_present": true,
+    "oracle_present": true,
+    "candidate_sha256": "ce547588f1c635692aecb20c0fb7c1ef3801b34cd27c732147e12e7dee646404",
+    "oracle_sha256": "ce547588f1c635692aecb20c0fb7c1ef3801b34cd27c732147e12e7dee646404",
+    "byte_identical": true
+  },
+  {
+    "path": "packages/host/authentication-desktop/src/index.ts",
+    "candidate_present": true,
+    "oracle_present": true,
+    "candidate_sha256": "297872098b0146a9d73a932b658125c8e0134f84958876351f4d9b69415101ef",
+    "oracle_sha256": "297872098b0146a9d73a932b658125c8e0134f84958876351f4d9b69415101ef",
+    "byte_identical": true
+  }
+]

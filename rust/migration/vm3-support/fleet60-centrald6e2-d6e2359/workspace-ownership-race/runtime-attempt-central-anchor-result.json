@@ -1,0 +1,33 @@
+{
+  "artifacts": {},
+  "binary_verification": {
+    "binary": "dsh",
+    "built_at": "2026-11-29T15:20:18.665153+00:00",
+    "candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+    "commit_matches": true,
+    "manifest_path": "/Users/devin/dsh-fleet60-runtime/build-manifest.json",
+    "manifest_sha256": "39d7ac0d09629d5f2720aa41f64630f1223db53579f93c904d6fe260a940b35a",
+    "manifest_size": 62089168,
+    "mtime_epoch": 1795965618.5155318,
+    "sha256": "39d7ac0d09629d5f2720aa41f64630f1223db53579f93c904d6fe260a940b35a",
+    "sha256_matches": true,
+    "size": 62089168,
+    "size_matches": true,
+    "verified_at": "2026-11-29T15:39:41Z"
+  },
+  "calls": [],
+  "checks": {},
+  "errors": [
+    "TimeoutError('timed out')"
+  ],
+  "finished_at": "2026-11-29T15:43:30Z",
+  "runtime_lock": {
+    "acquired": true,
+    "checked_at": "2026-11-29T15:41:40Z",
+    "owner_observed_or_written": "lane=workspace-ownership-race\npid=56374\nacquired=2026-11-29T15:41:40Z\n",
+    "path": "/tmp/dsh60-runtime-lock",
+    "waited_seconds": 118.56597304344177
+  },
+  "started_at": "2026-11-29T15:39:41Z",
+  "status": "exception"
+}

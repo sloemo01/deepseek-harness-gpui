@@ -1,0 +1,323 @@
+rust/apps/dsh-gpui/src/main.rs:13044-13365 @ d6e23593aa48c69ef4e823a842eaddb61d2ad200
+ 13044	    fn reconcile_composer_attachment_session(&mut self, cx: &mut Context<Self>) {
+ 13045	        let session = self
+ 13046	            .runtime
+ 13047	            .read(cx)
+ 13048	            .active_session_id
+ 13049	            .as_ref()
+ 13050	            .map(|session| session.as_str().to_owned());
+ 13051	        if self.composer_attachment_session == session {
+ 13052	            return;
+ 13053	        }
+ 13054	        self.composer_attachment_session = session;
+ 13055	        if !self.composer_attachments.is_empty() {
+ 13056	            self.composer_attachments.clear();
+ 13057	            self.sync_composer_attachment_view(cx);
+ 13058	        }
+ 13059	    }
+ 13060	
+ 13061	    fn sync_composer_attachment_view(&mut self, cx: &mut Context<Self>) {
+ 13062	        let locale = cx.global::<Catalog>().locale();
+ 13063	        let accepting =
+ 13064	            self.runtime.read(cx).active_session_id.is_some() && self.host_bridge.backend.is_some();
+ 13065	        let items = self
+ 13066	            .composer_attachments
+ 13067	            .iter()
+ 13068	            .map(|attachment| {
+ 13069	                let upload = attachment.upload_state();
+ 13070	                if attachment.image {
+ 13071	                    let source = gpui::ImageSource::from(attachment.path.clone());
+ 13072	                    let mut projection = ComposerAttachmentProjection::image(
+ 13073	                        attachment.id.clone(),
+ 13074	                        attachment.name.clone(),
+ 13075	                        source.clone(),
+ 13076	                        source,
+ 13077	                        upload,
+ 13078	                    );
+ 13079	                    projection.bytes = Some(attachment.bytes as f64);
+ 13080	                    projection.refusal = None;
+ 13081	                    projection
+ 13082	                } else {
+ 13083	                    ComposerAttachmentProjection::file(
+ 13084	                        attachment.id.clone(),
+ 13085	                        attachment.name.clone(),
+ 13086	                        attachment.bytes as f64,
+ 13087	                        upload,
+ 13088	                    )
+ 13089	                }
+ 13090	            })
+ 13091	            .collect();
+ 13092	        self.composer_attachment_view.update(cx, |view, cx| {
+ 13093	            view.replace_projection(items, locale, accepting, None, cx);
+ 13094	        });
+ 13095	    }
+ 13096	
+ 13097	    fn composer_image_limits(
+ 13098	        &self,
+ 13099	        cx: &App,
+ 13100	    ) -> Option<dsh_client_ui_conversation::units::u119c::ImageAttachmentLimits> {
+ 13101	        let projection = self
+ 13102	            .runtime
+ 13103	            .read(cx)
+ 13104	            .session
+ 13105	            .as_ref()?
+ 13106	            .projections
+ 13107	            .get("imageLimits")?;
+ 13108	        if projection
+ 13109	            .get("mediaTypes")
+ 13110	            .and_then(Value::as_array)
+ 13111	            .is_none()
+ 13112	        {
+ 13113	            return None;
+ 13114	        }
+ 13115	        Some(
+ 13116	            dsh_client_ui_conversation::units::u119c::ImageAttachmentLimits {
+ 13117	                media_types: &["image/png", "image/jpeg", "image/webp", "image/gif"],
+ 13118	                max_images_per_message: projection.get("maxImagesPerMessage")?.as_u64()? as usize,
+ 13119	                max_image_bytes: projection.get("maxImageBytes")?.as_u64()?,
+ 13120	                max_message_image_bytes: projection.get("maxMessageImageBytes")?.as_u64()?,
+ 13121	                max_image_dimension: projection.get("maxImageDimension")?.as_u64()? as u32,
+ 13122	            },
+ 13123	        )
+ 13124	    }
+ 13125	
+ 13126	    fn intake_composer_paths(&mut self, paths: &[std::path::PathBuf], cx: &mut Context<Self>) {
+ 13127	        self.reconcile_composer_attachment_session(cx);
+ 13128	        let Some(session_id) = self
+ 13129	            .runtime
+ 13130	            .read(cx)
+ 13131	            .active_session_id
+ 13132	            .as_ref()
+ 13133	            .map(|session| session.as_str().to_owned())
+ 13134	        else {
+ 13135	            self.runtime.update(cx, |runtime, cx| {
+ 13136	                runtime.error = Some("File upload requires a connected session".to_owned());
+ 13137	                cx.notify();
+ 13138	            });
+ 13139	            return;
+ 13140	        };
+ 13141	        let Some(backend) = self.host_bridge.backend.clone() else {
+ 13142	            self.runtime.update(cx, |runtime, cx| {
+ 13143	                runtime.error = Some("File upload requires a connected Host".to_owned());
+ 13144	                cx.notify();
+ 13145	            });
+ 13146	            return;
+ 13147	        };
+ 13148	        let noncontinuable_child = self
+ 13149	            .runtime
+ 13150	            .read(cx)
+ 13151	            .session
+ 13152	            .as_ref()
+ 13153	            .and_then(|session| session.snapshot().subagent)
+ 13154	            .is_some_and(|address| address.mode != api::SubagentMode::Continuable);
+ 13155	        if noncontinuable_child {
+ 13156	            let text = cx.t(ns::CONVERSATION, "attachment.dropBlocked").to_string();
+ 13157	            self.runtime.update(cx, |runtime, cx| {
+ 13158	                runtime.error = Some(text);
+ 13159	                cx.notify();
+ 13160	            });
+ 13161	            return;
+ 13162	        }
+ 13163	        let files = paths
+ 13164	            .iter()
+ 13165	            .map(|path| {
+ 13166	                let media = composer_image_media_type(path);
+ 13167	                IntakeFile {
+ 13168	                    media_type: media
+ 13169	                        .map(|media| media.as_str().to_owned())
+ 13170	                        .unwrap_or_else(|| "application/octet-stream".to_owned()),
+ 13171	                    bytes: std::fs::metadata(path).map(|meta| meta.len()).unwrap_or(0),
+ 13172	                    directory: path.is_dir(),
+ 13173	                }
+ 13174	            })
+ 13175	            .collect::<Vec<_>>();
+ 13176	        let continuable_child = self
+ 13177	            .runtime
+ 13178	            .read(cx)
+ 13179	            .session
+ 13180	            .as_ref()
+ 13181	            .and_then(|session| session.snapshot().subagent)
+ 13182	            .is_some_and(|address| address.mode == api::SubagentMode::Continuable);
+ 13183	        let existing_images = self
+ 13184	            .composer_attachments
+ 13185	            .iter()
+ 13186	            .filter(|attachment| attachment.image)
+ 13187	            .collect::<Vec<_>>();
+ 13188	        if let Some(rejection) = intake_rejection(
+ 13189	            cx.global::<Catalog>().locale().code(),
+ 13190	            &files,
+ 13191	            existing_images.len(),
+ 13192	            existing_images
+ 13193	                .iter()
+ 13194	                .map(|attachment| attachment.bytes)
+ 13195	                .sum(),
+ 13196	            continuable_child,
+ 13197	            self.composer_image_limits(cx),
+ 13198	        ) {
+ 13199	            self.runtime.update(cx, |runtime, cx| {
+ 13200	                runtime.error = Some(rejection);
+ 13201	                cx.notify();
+ 13202	            });
+ 13203	            return;
+ 13204	        }
+ 13205	        let ordinary_session = self
+ 13206	            .runtime
+ 13207	            .read(cx)
+ 13208	            .session
+ 13209	            .as_ref()
+ 13210	            .is_some_and(|session| session.snapshot().subagent.is_none());
+ 13211	        for path in paths {
+ 13212	            if path.is_dir() {
+ 13213	                continue;
+ 13214	            }
+ 13215	            let name = path
+ 13216	                .file_name()
+ 13217	                .and_then(|name| name.to_str())
+ 13218	                .unwrap_or("file")
+ 13219	                .to_owned();
+ 13220	            let bytes = std::fs::metadata(path).map(|meta| meta.len()).unwrap_or(0);
+ 13221	            let media = composer_image_media_type(path);
+ 13222	            let id = uuid::Uuid::new_v4().to_string();
+ 13223	            let inline = media.is_some() && !ordinary_session;
+ 13224	            self.composer_attachments.push(NativeComposerAttachment {
+ 13225	                id: id.clone(),
+ 13226	                path: path.clone(),
+ 13227	                name: name.clone(),
+ 13228	                bytes,
+ 13229	                media_type: media.map(|media| media.as_str().to_owned()),
+ 13230	                image: media.is_some(),
+ 13231	                receipt_id: None,
+ 13232	                inline,
+ 13233	                uploading: !inline,
+ 13234	                progress: (!inline).then_some(0.0),
+ 13235	                failure: None,
+ 13236	            });
+ 13237	            if !inline {
+ 13238	                self.start_composer_attachment_upload(
+ 13239	                    id,
+ 13240	                    path.clone(),
+ 13241	                    name,
+ 13242	                    media,
+ 13243	                    session_id.clone(),
+ 13244	                    backend.clone(),
+ 13245	                );
+ 13246	            }
+ 13247	        }
+ 13248	        self.sync_composer_attachment_view(cx);
+ 13249	        cx.notify();
+ 13250	    }
+ 13251	
+ 13252	    fn start_composer_attachment_upload(
+ 13253	        &self,
+ 13254	        id: String,
+ 13255	        path: std::path::PathBuf,
+ 13256	        name: String,
+ 13257	        media: Option<UploadImageMediaType>,
+ 13258	        session_id: String,
+ 13259	        backend: Arc<BackendController<ProcessBackend>>,
+ 13260	    ) {
+ 13261	        let events = self.host_events.clone();
+ 13262	        let progress_id = id.clone();
+ 13263	        let progress_events = events.clone();
+ 13264	        let progress: dsh_client_file_upload::units::u167a::client::ProgressCallback =
+ 13265	            Arc::new(move |progress| {
+ 13266	                let value = json!({
+ 13267	                    "id": progress_id,
+ 13268	                    "loaded": progress.loaded,
+ 13269	                    "total": progress.total,
+ 13270	                });
+ 13271	                let _ = progress_events.send(HostEvent {
+ 13272	                    method: "composer-attachment/progress",
+ 13273	                    result: Ok(value),
+ 13274	                });
+ 13275	            });
+ 13276	        self.host_bridge.runtime.spawn(async move {
+ 13277	            let result =
+ 13278	                upload_composer_path(backend, session_id, path, name, media, progress).await;
+ 13279	            let value = match result {
+ 13280	                Ok(receipt) => json!({
+ 13281	                    "id": id,
+ 13282	                    "receiptId": receipt.get("receiptId").cloned().unwrap_or(Value::Null),
+ 13283	                    "receipt": receipt,
+ 13284	                }),
+ 13285	                Err(error) => json!({ "id": id, "error": error }),
+ 13286	            };
+ 13287	            let _ = events.send(HostEvent {
+ 13288	                method: "composer-attachment/settled",
+ 13289	                result: Ok(value),
+ 13290	            });
+ 13291	        });
+ 13292	    }
+ 13293	
+ 13294	    fn remove_composer_attachment(&mut self, id: &str, cx: &mut Context<Self>) {
+ 13295	        self.composer_attachments
+ 13296	            .retain(|attachment| attachment.id != id);
+ 13297	        self.sync_composer_attachment_view(cx);
+ 13298	        cx.notify();
+ 13299	    }
+ 13300	
+ 13301	    fn retry_composer_attachment(&mut self, id: &str, cx: &mut Context<Self>) {
+ 13302	        self.reconcile_composer_attachment_session(cx);
+ 13303	        let Some(session_id) = self
+ 13304	            .runtime
+ 13305	            .read(cx)
+ 13306	            .active_session_id
+ 13307	            .as_ref()
+ 13308	            .map(|session| session.as_str().to_owned())
+ 13309	        else {
+ 13310	            return;
+ 13311	        };
+ 13312	        let Some(backend) = self.host_bridge.backend.clone() else {
+ 13313	            return;
+ 13314	        };
+ 13315	        let Some(index) = self
+ 13316	            .composer_attachments
+ 13317	            .iter()
+ 13318	            .position(|attachment| attachment.id == id)
+ 13319	        else {
+ 13320	            return;
+ 13321	        };
+ 13322	        let attachment = self.composer_attachments[index].clone();
+ 13323	        self.composer_attachments[index].uploading = true;
+ 13324	        self.composer_attachments[index].failure = None;
+ 13325	        self.composer_attachments[index].progress = Some(0.0);
+ 13326	        self.start_composer_attachment_upload(
+ 13327	            id.to_owned(),
+ 13328	            attachment.path,
+ 13329	            attachment.name,
+ 13330	            attachment
+ 13331	                .media_type
+ 13332	                .as_deref()
+ 13333	                .and_then(UploadImageMediaType::parse),
+ 13334	            session_id,
+ 13335	            backend,
+ 13336	        );
+ 13337	        self.sync_composer_attachment_view(cx);
+ 13338	        cx.notify();
+ 13339	    }
+ 13340	
+ 13341	    fn clear_ready_composer_attachments(&mut self, cx: &mut Context<Self>) {
+ 13342	        let before = self.composer_attachments.len();
+ 13343	        self.composer_attachments
+ 13344	            .retain(|attachment| !attachment.ready());
+ 13345	        if self.composer_attachments.len() != before {
+ 13346	            self.sync_composer_attachment_view(cx);
+ 13347	        }
+ 13348	    }
+ 13349	
+ 13350	    fn composer_uploads_pending(&self) -> bool {
+ 13351	        self.composer_attachments.iter().any(|attachment| {
+ 13352	            attachment.uploading
+ 13353	                || (!attachment.inline
+ 13354	                    && attachment.receipt_id.is_none()
+ 13355	                    && attachment.failure.is_some())
+ 13356	        })
+ 13357	    }
+ 13358	
+ 13359	    fn composer_prompt_attachment_parts(&self) -> Vec<NativePromptAttachmentPart> {
+ 13360	        self.composer_attachments
+ 13361	            .iter()
+ 13362	            .filter(|attachment| attachment.ready())
+ 13363	            .map(|attachment| {
+ 13364	                if attachment.inline {
+ 13365	                    NativePromptAttachmentPart::InlineImage {

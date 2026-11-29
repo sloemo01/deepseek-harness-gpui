@@ -1,0 +1,12 @@
+{
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet60-centrald6e2-d6e2359/upload-gates-retry-residual",
+  "binary_built_at": "2026-11-29T15:20:18.665153+00:00",
+  "central_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "defect_count": 10,
+  "generated_at": "2026-11-29T15:36:48.102752Z",
+  "lane": "upload-gates-retry-residual",
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "runtime_outcome": "blocked-lock-contention",
+  "status": "fail",
+  "summary": "10 oracle-visible upload/retry/prompt-acceptance defects remain residual at exact candidate d6e23593; owner-local GPUI permission classification remains stale/pass. Post-fleet58 permission/runtime-context, Browser, provider, terminal/settings, time-context, Account/Appearance, workspace-review, login-shell, and docs changes do not touch the decisive upload lifecycle. Runtime GUI probe blocked by externally owned fleet lock across five probes; no process launched."
+}

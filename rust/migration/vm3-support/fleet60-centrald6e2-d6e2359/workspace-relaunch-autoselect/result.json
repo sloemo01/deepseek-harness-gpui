@@ -1,0 +1,9 @@
+{
+  "binary_built_at": "2026-11-29T15:20:18.665153+00:00",
+  "candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "defect_count": 10,
+  "generated_at": "2026-11-29T15:26:17.994047Z",
+  "lane": "workspace-relaunch-autoselect",
+  "status": "fail",
+  "verdict": "fail: persisted selection neither written nor consumed on relaunch (residual critical, runtime re-proven at exact d6e23593); visible hydration after manual selection fixed/passing (re-proven); 8 residual static oracle mismatches unchanged; no new lane defects in post-fleet58 range"
+}

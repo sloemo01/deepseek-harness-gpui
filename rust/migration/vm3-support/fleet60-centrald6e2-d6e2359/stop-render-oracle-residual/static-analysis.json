@@ -1,0 +1,173 @@
+{
+  "generated_at": "2026-11-29T15:35:03.487612Z",
+  "candidate_commit": "d6e23593aa48c69ef4e823a842eaddb61d2ad200",
+  "candidate_commit_object_type": "commit",
+  "candidate_subject": "docs: readme progress \u2014 fusion wave-2 (ask-question, permissions, think rows)",
+  "fleet58_baseline_commit": "725e33f29b3c3e336fa9aade145c7de68d95701b",
+  "fleet58_is_ancestor": true,
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "oracle_relevant_status_output": "",
+  "blob_hashes": {
+    "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs": {
+      "fleet58": "d67826f2835d1f931b8c7fb269f8bd44b3f5a34f",
+      "candidate": "d67826f2835d1f931b8c7fb269f8bd44b3f5a34f",
+      "unchanged_from_fleet58": true
+    },
+    "rust/crates/ui-prelude/src/generated/icons.rs": {
+      "fleet58": "7b83d0d96ea9e7baafdaedbd9a3b2ff760326b5d",
+      "candidate": "7b83d0d96ea9e7baafdaedbd9a3b2ff760326b5d",
+      "unchanged_from_fleet58": true
+    },
+    "rust/apps/dsh-gpui/src/main.rs": {
+      "fleet58": "fd8296071068865400081060cf29e35ec0fa032a",
+      "candidate": "28e4899c3a7a670bc664805cc5ee2156334159bd",
+      "unchanged_from_fleet58": false
+    },
+    "rust/apps/dsh-gpui/src/shortcuts.rs": {
+      "fleet58": "2200c465c9bb2e0d2963474e21233bb202f05846",
+      "candidate": "2200c465c9bb2e0d2963474e21233bb202f05846",
+      "unchanged_from_fleet58": true
+    },
+    "rust/crates/client/ui-conversation/src/units/u121a/apply.rs": {
+      "fleet58": "d767caee7ea06b8b19dc7bc1cae1fb119c7b230e",
+      "candidate": "d767caee7ea06b8b19dc7bc1cae1fb119c7b230e",
+      "unchanged_from_fleet58": true
+    },
+    "rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs": {
+      "fleet58": "480d28d3ffc2fcef4ad9abc635f6c869016dd613",
+      "candidate": "480d28d3ffc2fcef4ad9abc635f6c869016dd613",
+      "unchanged_from_fleet58": true
+    },
+    "rust/crates/client/ui-conversation/src/units/u121c/mod.rs": {
+      "fleet58": "5f47b8913ff55c7815759afc2b836d6f3d37fdf2",
+      "candidate": "5f47b8913ff55c7815759afc2b836d6f3d37fdf2",
+      "unchanged_from_fleet58": true
+    },
+    "rust/crates/client/ui-shortcuts/src/units/u142c/fixed.rs": {
+      "fleet58": "51e26b1e0c35df23a39aa596af458d489095f899",
+      "candidate": "51e26b1e0c35df23a39aa596af458d489095f899",
+      "unchanged_from_fleet58": true
+    }
+  },
+  "input_bar": {
+    "stop_fill_lines": [
+      1110,
+      1117
+    ],
+    "composer_stop_exact_occurrences": 0,
+    "composer_tooltip_struct_lines": [
+      520
+    ],
+    "composer_tooltip_keylike_terms": [],
+    "circular_button_lines": [
+      654
+    ],
+    "circular_button_focus_key_aria_terms": [],
+    "hidden_label_lines": [
+      703
+    ],
+    "primary_stops_lines": [
+      175
+    ],
+    "primary_disabled_lines": [
+      187
+    ],
+    "interruptible_lines": [
+      192
+    ],
+    "show_primary_lines": [
+      123,
+      237
+    ],
+    "independent_stop_click_lines": [
+      641,
+      1111
+    ],
+    "primary_click_lines": [
+      1156
+    ],
+    "on_mouse_down_lines": [
+      930
+    ]
+  },
+  "icons": {
+    "stop_fill_lines": [
+      337
+    ],
+    "stop_fill_exact_rect": false,
+    "stop_fill_geometry": "path spans x/y 2.5..13.5 with product rounded-square outline geometry",
+    "composer_stop_exact_lines": [
+      785
+    ],
+    "composer_stop_exact_svg_exact": true
+  },
+  "main": {
+    "facts_constructor_lines": [
+      19131
+    ],
+    "blocked_false_lines": [
+      19149
+    ],
+    "retry_available_false_lines": [
+      19153
+    ],
+    "prompt_denied_false_lines": [
+      19166
+    ],
+    "cancel_denied_false_lines": [
+      19167
+    ],
+    "escape_key_down_lines": [
+      9623
+    ],
+    "escape_close_drawer_lines": [
+      9630
+    ],
+    "escape_registration_lines": [
+      20950
+    ],
+    "input_bar_stop_event_lines": [
+      5133
+    ],
+    "stop_composer_lines": [
+      13604
+    ],
+    "workspace_session_access_projection_lines": [
+      2162,
+      2230
+    ]
+  },
+  "integration_negative": {
+    "escape_shortcut_production_refs": {
+      "count": 3,
+      "output": "d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:75:pub struct EscapeShortcut {\nd6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:80:impl EscapeShortcut {\nd6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:162:        let mut shortcut = EscapeShortcut::new(Duration::from_millis(800), Arc::new(Binding));",
+      "exit": 0
+    },
+    "fixed_stop_shortcut_production_refs": {
+      "count": 1,
+      "output": "d6e23593aa48c69ef4e823a842eaddb61d2ad200:rust/crates/client/ui-conversation/src/units/u121a/apply.rs:395:pub fn fixed_stop_shortcut() -> FixedShortcutSpec {",
+      "exit": 0
+    },
+    "response_stop_in_gpui": {
+      "count": 0,
+      "output": "",
+      "exit": 1
+    },
+    "composer_stop_exact_in_composer": {
+      "count": 0,
+      "output": "",
+      "exit": 1
+    }
+  },
+  "u121a_fixed_stop_lines": [
+    395
+  ],
+  "u121c_mod_lines": [
+    "//! `u121c` \u2014 context-meter projection wire contracts and selectors.",
+    "",
+    "pub mod contracts;",
+    "",
+    "pub use contracts::*;"
+  ],
+  "lane_keyword_diff_scan": "no blocked/prompt_denied/cancel_denied/Escape/response.stop/fixed_stop/stop_composer/InputBarFacts/composer-stop/stop-fill hunks in fleet58..candidate main.rs diff"
+}
