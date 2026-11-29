@@ -216,6 +216,9 @@ fn inspect_icon(size: u32) -> impl IntoView {
 fn info_context_icon(size: u32) -> impl IntoView {
     view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="6.7"></circle><circle cx="8" cy="5.5" r=".85" fill="currentColor" stroke="none"></circle><path d="M8 7.75v3.4" stroke-width="1.8"></path></svg> }
 }
+fn context_injection_icon(size: u32) -> impl IntoView {
+    view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M5 2.5H3.5C2.94772 2.5 2.5 2.94772 2.5 3.5V13.5C2.5 14.05228 2.94772 14.5 3.5 14.5H12.5C13.05228 14.5 13.5 14.05228 13.5 13.5V3.5C13.5 2.94772 13.05228 2.5 12.5 2.5H11M8 .5V7.5M5.5 5L8 7.5L10.5 5M5.5 11H10.5"/></svg> }
+}
 /// Exact oracle `branch-outline` regular artwork (ui-primitives icons/artwork.ts).
 fn fork_icon(size: u32) -> impl IntoView {
     view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M1.01503 8.0001L5.6964 8.0001C6.41913 8.0001 6.78049 8.0001 7.12115 7.91951C7.4232 7.84804 7.71233 7.73014 7.97821 7.57C8.27809 7.38939 8.5364 7.13669 9.05303 6.63129L11.3281 4.40564" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M1.01221 7.9999L5.6964 7.9999C6.41913 7.9999 6.78049 7.9999 7.12115 8.08049C7.4232 8.15196 7.71233 8.26986 7.97821 8.43C8.27809 8.61061 8.5364 8.86331 9.05303 9.36871L11.3281 11.5944" stroke="currentColor"></path><circle vector-effect="non-scaling-stroke" cx="12.4502" cy="3.3079" r="1.56962" stroke="currentColor"></circle><circle vector-effect="non-scaling-stroke" cx="12.4502" cy="12.6921" r="1.56962" stroke="currentColor"></circle></svg> }
@@ -7068,7 +7071,7 @@ fn process_activity_icon(kind: ProcessActivity) -> AnyView {
         ProcessActivity::Subagents => agent_preset_icon(14).into_any(),
         ProcessActivity::Plan => plan_file_icon(14).into_any(),
         ProcessActivity::Questions => info_context_icon(14).into_any(),
-        ProcessActivity::Context => info_context_icon(14).into_any(),
+        ProcessActivity::Context => context_injection_icon(14).into_any(),
         ProcessActivity::Tools => api_variant_icon(14).into_any(),
     }
 }
@@ -7852,6 +7855,30 @@ fn BrowserChatRowView(
             }.into_any()
         }
         BrowserChatRow::Surface(row) => match row.kind.as_str() {
+            "context" => {
+                let source = row.data.get("message").unwrap_or(&row.data).get("source");
+                let producer = source
+                    .and_then(|source| source.get("kind"))
+                    .and_then(Value::as_str)
+                    .filter(|kind| !kind.is_empty())
+                    .map(str::to_owned);
+                view! {
+                    <details class="tm-contextInjection" data-key=row.key data-event-kind=row.kind>
+                        <summary>
+                            <span class="tm-contextLeading">
+                                {context_injection_icon(14)}
+                                {chevron_down_icon(14)}
+                            </span>
+                            <span>{chat_t(locale, "message.contextInjection")}</span>
+                            {producer.map(|label| view! {
+                                <span class="tm-contextSeparator" aria-hidden="true"></span>
+                                <span class="tm-contextSource" data-context-source>{label}</span>
+                            })}
+                        </summary>
+                        <pre data-context-injection-body>{row.text}</pre>
+                    </details>
+                }.into_any()
+            }
             "system" => view! {
                 <details class="tm-surfaceRow tm-systemPrompt" data-key=row.key data-event-kind=row.kind>
                     <summary>

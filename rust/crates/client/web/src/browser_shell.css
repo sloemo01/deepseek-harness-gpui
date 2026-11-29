@@ -8173,6 +8173,39 @@ body[data-ds-dark-theme] .st-themeCube.st-selected { border-color: var(--dsw-sta
 .tm-systemPrompt summary::-webkit-details-marker { display: none; }
 .tm-systemPrompt[open] summary > svg:last-child { transform: rotate(90deg); }
 .tm-systemPrompt pre { max-height: 141px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+.tm-contextInjection {
+  min-width: 0;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: var(--dsh-content-font-size-secondary, 13px);
+}
+.tm-contextInjection summary {
+  display: flex;
+  align-items: center;
+  min-height: calc(24px + var(--dsh-content-font-delta, 0px));
+  list-style: none;
+  cursor: pointer;
+}
+.tm-contextInjection summary::-webkit-details-marker { display: none; }
+.tm-contextLeading { position: relative; display: grid; place-items: center; flex: none; width: 16px; margin-right: 6px; }
+.tm-contextLeading svg:last-child { position: absolute; opacity: 0; }
+.tm-contextInjection summary:is(:hover, :focus-visible) .tm-contextLeading svg:first-child,
+.tm-contextInjection[open] .tm-contextLeading svg:first-child { opacity: 0; }
+.tm-contextInjection summary:is(:hover, :focus-visible) .tm-contextLeading svg:last-child,
+.tm-contextInjection[open] .tm-contextLeading svg:last-child { opacity: 1; }
+.tm-contextInjection[open] .tm-contextLeading svg:last-child { transform: rotate(180deg); }
+.tm-contextSeparator { flex: none; width: 2px; height: 2px; margin: 0 8px; border-radius: 1px; background: var(--dsw-alias-label-caption); }
+.tm-contextSource { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tm-contextInjection pre {
+  max-height: 141px;
+  margin: 4px 0 4px 22px;
+  padding: 10px 16px 12px 12px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  border-radius: var(--dsw-radius-md);
+  background: var(--dsw-alias-markdown-code-block);
+  font: 400 11px/16px var(--ds-font-family-code, monospace);
+}
 /* Oracle Menu/PreferenceRow measurements for the settings selectors. */
 .st-prefRow { gap: 8px; }
 .st-shortcutOverlay { position:fixed; inset:0; z-index:1101; display:grid; place-items:center; padding:16px; }
