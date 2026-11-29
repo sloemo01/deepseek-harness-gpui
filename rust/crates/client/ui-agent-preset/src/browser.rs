@@ -241,6 +241,7 @@ pub fn AgentPresetSettingsCards(
                         <section class="dsh-ap-dialog" role="dialog" aria-modal="true" aria-label=format!("{} · {}", message(&locale.get(), "view"), title) on:click=move |event| event.stop_propagation()>
                             <header class="dsh-ap-dialog-header"><h2>{format!("{} · {}", message(&locale.get(), "view"), title)}</h2><button type="button" class="dsh-ap-dialog-close" aria-label=move || message(&locale.get(), "close") on:click=close_view>{close_icon(16)}</button></header>
                             <pre class="dsh-ap-viewer-code">{document.content.clone()}</pre>
+                            <footer class="dsh-ap-viewer-footer"><button type="button" autofocus on:click=close_view>{move || message(&locale.get(), "close")}</button></footer>
                         </section>
                     </div></Portal>
                 }

@@ -5143,7 +5143,7 @@ fn native_models_settings(
         crate::profile_settings::PROFILE_MODELS_SETTINGS,
     )?;
     let owner = settings_controller::SettingsFormsAdapter::new(settings.forms.clone());
-    Some((vec![settings.namespace.clone()], Arc::new(owner)))
+    Some((settings.namespaces.clone(), Arc::new(owner)))
 }
 
 struct ProfileSettingsRouter {
@@ -7545,10 +7545,12 @@ mod tests {
     #[tokio::test]
     async fn profile_settings_add_and_rename_model_in_live_registry_and_after_restart() {
         use dsh_boot_app_boot::units::u093a::{
-            Composition, ProfileLayer, register_core_factories,
+            Composition, LoaderPresetMounter, ProfileLayer, register_core_factories,
+            register_presets,
         };
         use dsh_boot_plugin_manager::units::u094b::manager::PluginManagerProfileContext;
         use dsh_cordis::js_bridge::{DisabledJsBridge, EvalScope};
+        use dsh_preset_agent_preset_registry::units::u103b::AgentPresetRegistry;
         use dsh_vendor_include::units::u102a::{compose, read_patch};
         use dsh_vendor_loader::units::u101b::{Registry, activate};
 
@@ -7560,6 +7562,9 @@ mod tests {
         let bundle = vec![json!({"insert":[
             json!({"id":"llm","name":"@deepseek-ai/dsh-llm"}),
             json!({"id":"llm-pi-ai","name":"@deepseek-ai/dsh-llm-pi-ai"}),
+            json!({"id":"agent-preset-registry","name":"@deepseek-ai/dsh-agent-preset-registry","config":{"default":"standard"}}),
+            json!({"id":"standard","name":"@deepseek-ai/dsh-agent-preset","config":{"id":"standard","plugins":[]}}),
+            json!({"id":"minimal","name":"@deepseek-ai/dsh-agent-preset","config":{"id":"minimal","plugins":[]}}),
         ]})];
         let boot = || async {
             let composition = Composition {
@@ -7582,16 +7587,32 @@ mod tests {
             );
             let mut registry = Registry::default();
             register_core_factories(&mut registry);
+            let bridge = Arc::new(DisabledJsBridge::default());
+            let scope = EvalScope::default();
+            register_presets(&mut registry, Arc::new(LoaderPresetMounter::new(
+                Registry::default(), bridge.clone(), scope.clone(),
+            ))).unwrap();
             let mut booted = activate(
-                composition.tree.entries, &registry, Arc::new(DisabledJsBridge::default()),
-                EvalScope::default(), &["llm".into(), "llm-pi-ai".into()],
+                composition.tree.entries, &registry, bridge, scope,
+                &["llm".into(), "llm-pi-ai".into(), "standard".into(), "minimal".into()],
             ).await.unwrap();
             source.mount(&mut booted).await.unwrap();
             booted
         };
         let booted = boot().await;
         let llm = booted.runtime.get::<LlmRuntime>("llm").unwrap();
-        let backend = BrowserBackend::open(&root.join("browser")).await.unwrap();
+        let open_backend = |presets, directory: PathBuf| async move {
+            BrowserBackend::open_with_options(&directory, BrowserBackendOptions {
+                profile_tooling: Some(ProfileTooling {
+                    tools: Arc::new(ToolRegistry::new()),
+                    presets,
+                    agents: dsh_core_agent::LiveAgentRegistry::new(),
+                }),
+                ..BrowserBackendOptions::default()
+            }).await.unwrap()
+        };
+        let presets = booted.runtime.get::<AgentPresetRegistry>("agentPresets").unwrap();
+        let backend = open_backend(presets.clone(), root.join("browser")).await;
         let (namespaces, live) = native_models_settings(&booted.runtime).unwrap();
         let controller = SettingsController::new(Arc::new(StaticServiceLocator {
             settings: Some(Arc::new(ProfileSettingsRouter {
@@ -7639,6 +7660,15 @@ mod tests {
         ])).unwrap(), Some(expanded.revision)).await.unwrap();
         assert!(reduced.revision > expanded.revision);
         assert_eq!(llm.configured_models("local-custom").unwrap().len(), 2);
+        let original = controller.describe().unwrap().namespaces.into_iter()
+            .find(|row| row.ns == "agent-preset-registry").unwrap();
+        assert_eq!(presets.default_id(), "standard");
+        let select = |id| serde_json::from_value(json!({"selectedDefault":id})).unwrap();
+        assert!(controller.update("agent-preset-registry".into(), select("unknown"), Some(original.revision)).await.is_err());
+        let selected = controller.update("agent-preset-registry".into(), select("minimal"), Some(original.revision)).await.unwrap();
+        assert!(selected.revision > original.revision);
+        assert!(presets.remote_export_list().await.presets.iter().any(|row| row.id == "minimal" && row.is_default));
+        assert_eq!(backend.session_create(SessionCreateRequest::default()).await.unwrap()["agentPreset"], "minimal");
         drop(controller);
         drop(backend);
         booted.runtime.shutdown().await;
@@ -7649,6 +7679,11 @@ mod tests {
         assert_eq!(models[0].name, "Second");
         assert_eq!(models[1].name, "After");
         assert_eq!(models.len(), 2);
+        let presets = restarted.runtime.get::<AgentPresetRegistry>("agentPresets").unwrap();
+        assert_eq!(presets.default_id(), "minimal");
+        let backend = open_backend(presets, root.join("restarted-browser")).await;
+        assert_eq!(backend.session_create(SessionCreateRequest::default()).await.unwrap()["agentPreset"], "minimal");
+        drop(backend);
         restarted.runtime.shutdown().await;
         std::fs::remove_dir_all(root).unwrap();
     }

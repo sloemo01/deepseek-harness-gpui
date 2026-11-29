@@ -1,11 +1,12 @@
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::{Arc, RwLock};
 
 use async_trait::async_trait;
 use dsh_boot_app_boot::units::u093a::{Composition, PATCH_FILENAME, load_overlay_patches};
 use dsh_boot_config_editor::units::u099a::{Config, Editor, Entry, LiveProfile, ProfileLayers};
 use dsh_boot_plugin_manager::units::u094b::manager::PluginManagerProfileContext;
 use dsh_prelude::anyhow::{Result, anyhow, ensure};
+use dsh_preset_agent_preset_registry::units::u103b::AgentPresetRegistry;
 use dsh_settings_settings::units::u041a::{
     NullSettingsEventSink, PresentationOwner, SettingsForms, SettingsProfileContext,
     SettingsRuntimeCatalog, SettingsRuntimeEntry, SettingsSchema, TracingSettingsLogger,
@@ -19,9 +20,10 @@ use serde_json::{Value, json};
 
 pub const PROFILE_MODELS_SETTINGS: &str = "settings.native-models";
 const PI_AI_PACKAGE: &str = "@deepseek-ai/dsh-llm-pi-ai";
+const PRESET_REGISTRY_PACKAGE: &str = "@deepseek-ai/dsh-agent-preset-registry";
 
 pub(crate) struct ProfileModelsSettings {
-    pub namespace: String,
+    pub namespaces: Vec<String>,
     pub forms: Arc<SettingsForms>,
 }
 
@@ -51,22 +53,31 @@ impl ProfileModelsSource {
     }
 
     pub async fn mount(self, booted: &mut Booted) -> Result<()> {
-        let Some(row) = booted
-            .activations
-            .iter()
-            .find(|row| row.kind == ActivationKind::Native && row.name == PI_AI_PACKAGE)
-        else {
+        let loader = booted.runtime.get::<LoaderService>("loader");
+        let mut entries = Vec::new();
+        for row in booted.activations.iter().filter(|row| row.kind == ActivationKind::Native) {
+            let entry = || {
+                loader.as_ref().and_then(|loader| loader.live_native_entry(&row.id))
+                    .ok_or_else(|| anyhow!("mounted {} has no live Loader entry", row.name))
+            };
+            let owner = match row.name.as_str() {
+                PI_AI_PACKAGE => NativeSettingsOwner::Models(entry()?),
+                PRESET_REGISTRY_PACKAGE => NativeSettingsOwner::Presets {
+                    registry: booted.runtime.get::<AgentPresetRegistry>("agentPresets")
+                        .ok_or_else(|| anyhow!("mounted preset registry has no service"))?,
+                    config: RwLock::new(entry()?.config()
+                        .ok_or_else(|| anyhow!("preset registry has no active configuration"))?),
+                },
+                _ => continue,
+            };
+            entries.push(NativeSettingsEntry { id: row.id.clone(), owner });
+        }
+        if entries.is_empty() {
             return Ok(());
-        };
-        let provider = booted
-            .runtime
-            .get::<LoaderService>("loader")
-            .and_then(|loader| loader.live_native_entry(&row.id))
-            .ok_or_else(|| anyhow!("mounted pi-ai provider has no live Loader entry"))?;
-        let namespace = row.id.clone();
+        }
+        let namespaces = entries.iter().map(|entry| entry.id.clone()).collect();
         let profile = Arc::new(NativeModelsProfile {
-            id: namespace.clone(),
-            provider,
+            entries,
             bundle_patches: self.bundle_patches,
             home_patch: self.profile.home.join(PATCH_FILENAME),
             overlay_paths: self.profile.overlay_paths,
@@ -88,13 +99,13 @@ impl ProfileModelsSource {
         );
         booted
             .runtime
-            .mount(&ModelsSettingsPlugin { namespace, forms })
+            .mount(&ModelsSettingsPlugin { namespaces, forms })
             .await
     }
 }
 
 struct ModelsSettingsPlugin {
-    namespace: String,
+    namespaces: Vec<String>,
     forms: Arc<SettingsForms>,
 }
 
@@ -109,7 +120,7 @@ impl dsh_cordis::Plugin for ModelsSettingsPlugin {
         ctx.provide(
             PROFILE_MODELS_SETTINGS,
             Arc::new(ProfileModelsSettings {
-                namespace: self.namespace.clone(),
+                namespaces: self.namespaces.clone(),
                 forms: self.forms.clone(),
             }),
         )?;
@@ -118,11 +129,60 @@ impl dsh_cordis::Plugin for ModelsSettingsPlugin {
 }
 
 struct NativeModelsProfile {
-    id: String,
-    provider: Arc<LiveNativeEntry>,
+    entries: Vec<NativeSettingsEntry>,
     bundle_patches: Vec<Value>,
     home_patch: PathBuf,
     overlay_paths: Vec<PathBuf>,
+}
+
+struct NativeSettingsEntry {
+    id: String,
+    owner: NativeSettingsOwner,
+}
+
+enum NativeSettingsOwner {
+    Models(Arc<LiveNativeEntry>),
+    Presets {
+        registry: Arc<AgentPresetRegistry>,
+        config: RwLock<LiveNativeConfig>,
+    },
+}
+
+impl NativeSettingsEntry {
+    fn name(&self) -> &str {
+        match &self.owner {
+            NativeSettingsOwner::Models(provider) => provider.name(),
+            NativeSettingsOwner::Presets { .. } => PRESET_REGISTRY_PACKAGE,
+        }
+    }
+
+    fn config(&self) -> Option<LiveNativeConfig> {
+        match &self.owner {
+            NativeSettingsOwner::Models(provider) => provider.config(),
+            NativeSettingsOwner::Presets { config, .. } => Some(config.read().unwrap().clone()),
+        }
+    }
+
+    async fn preset_selection(
+        registry: &AgentPresetRegistry,
+        current: &LiveNativeConfig,
+        next: &Config,
+    ) -> Result<Option<String>> {
+        let mut previous = current.raw.as_object().cloned().unwrap_or_default();
+        previous.remove("selectedDefault");
+        let mut next = next.clone();
+        let selected = next.remove("selectedDefault");
+        ensure!(previous == next, "only the selected default preset can change live");
+        match selected {
+            None | Some(Value::Null) => Ok(None),
+            Some(Value::String(id)) => {
+                let row = registry.resolve(Some(&id)).await?;
+                ensure!(row.broken.is_none(), "agent preset {id} is unavailable");
+                Ok(Some(id))
+            }
+            _ => Err(anyhow!("selectedDefault must be a preset id")),
+        }
+    }
 }
 
 fn row_config(rows: &[Value], entry: &Entry) -> Result<Config> {
@@ -143,12 +203,13 @@ fn row_config(rows: &[Value], entry: &Entry) -> Result<Config> {
 }
 
 impl NativeModelsProfile {
+    fn live_entry(&self, entry: &Entry) -> Result<&NativeSettingsEntry> {
+        self.entries.iter().find(|live| live.id == entry.id && live.name() == entry.name)
+            .ok_or_else(|| anyhow!("configuration entry was replaced"))
+    }
+
     fn config(&self, entry: &Entry) -> Result<LiveNativeConfig> {
-        ensure!(
-            entry.id == self.id && entry.name == self.provider.name(),
-            "configuration entry was replaced"
-        );
-        self.provider
+        self.live_entry(entry)?
             .config()
             .filter(|config| config.revision == entry.revision)
             .ok_or_else(|| anyhow!("configuration entry changed or is inactive"))
@@ -175,14 +236,12 @@ impl LiveProfile for NativeModelsProfile {
     }
 
     fn entries(&self) -> Vec<Entry> {
-        self.provider
-            .config()
-            .map(|config| Entry {
-                id: self.id.clone(),
-                name: self.provider.name().to_owned(),
-                revision: config.revision,
-            })
-            .into_iter()
+        self.entries.iter()
+            .filter_map(|entry| Some(Entry {
+                id: entry.id.clone(),
+                name: entry.name().to_owned(),
+                revision: entry.config()?.revision,
+            }))
             .collect()
     }
 
@@ -196,24 +255,46 @@ impl LiveProfile for NativeModelsProfile {
     }
 
     async fn validate(&self, entry: &Entry, config: &Config) -> Result<()> {
-        self.config(entry)?;
-        self.provider
-            .validate(entry.revision, &Value::Object(config.clone()))
-            .await
+        let current = self.config(entry)?;
+        match &self.live_entry(entry)?.owner {
+            NativeSettingsOwner::Models(provider) => provider.validate(entry.revision, &Value::Object(config.clone())).await,
+            NativeSettingsOwner::Presets { registry, .. } => {
+                NativeSettingsEntry::preset_selection(registry, &current, config).await?;
+                Ok(())
+            }
+        }
     }
 
     async fn reconcile(&self, tree: ComposedEntries, required: Option<&str>) -> Result<()> {
         ensure!(
-            required.is_none_or(|id| id == self.id),
+            required.is_none_or(|id| self.entries.iter().any(|entry| entry.id == id)),
             "unsupported configuration entry"
         );
-        let entry = self
-            .entries()
-            .pop()
-            .ok_or_else(|| anyhow!("configuration entry is inactive"))?;
-        let raw = row_config(&tree.entries, &entry)?;
-        if raw != self.current_config(&entry)? {
-            self.provider.replace(Value::Object(raw)).await?;
+        for entry in self.entries() {
+            let raw = row_config(&tree.entries, &entry)?;
+            let current = self.config(&entry)?;
+            if current.raw.as_object() == Some(&raw) || (current.raw.is_null() && raw.is_empty()) {
+                continue;
+            }
+            match &self.live_entry(&entry)?.owner {
+                NativeSettingsOwner::Models(provider) => provider.replace(Value::Object(raw)).await?,
+                NativeSettingsOwner::Presets { registry, config } => {
+                    let selected = NativeSettingsEntry::preset_selection(registry, &current, &raw).await?;
+                    let mut effective = current.effective.as_object().cloned().unwrap_or_default();
+                    if let Some(id) = &selected {
+                        effective.insert("selectedDefault".into(), json!(id));
+                    } else {
+                        effective.remove("selectedDefault");
+                    }
+                    let mut config = config.write().unwrap();
+                    registry.set_default(selected);
+                    *config = LiveNativeConfig {
+                        revision: current.revision + 1,
+                        raw: Value::Object(raw),
+                        effective: Value::Object(effective),
+                    };
+                }
+            }
         }
         Ok(())
     }
@@ -223,14 +304,16 @@ impl LiveProfile for NativeModelsProfile {
 impl SettingsRuntimeCatalog for NativeModelsProfile {
     fn entry(&self, entry: &Entry) -> Option<SettingsRuntimeEntry> {
         let config = self.config(entry).ok()?;
-        let schema = serde_json::from_value(json!({"type":"object","dict":{
+        let schema = serde_json::from_value(if entry.name == PRESET_REGISTRY_PACKAGE {
+            json!({"type":"object","dict":{"selectedDefault":{"type":"string","meta":{"volatile":true}}}})
+        } else { json!({"type":"object","dict":{
             "providers":{"type":"dict","meta":{"volatile":true},"inner":{"type":"object","dict":{
                 "apiKeyEnv":{"type":"string","meta":{"role":"credential-ref"}},
                 "apiKey":{"type":"string","meta":{"role":"secret"}},
                 "headers":{"type":"dict","meta":{"role":"secret"}}
             }}}
-        }}))
-        .expect("provider settings schema");
+        }}) })
+        .expect("native settings schema");
         Some(SettingsRuntimeEntry::active(
             entry.revision,
             SettingsSchema::Serialized(schema),
