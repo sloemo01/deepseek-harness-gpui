@@ -1127,6 +1127,31 @@ struct BrowserModelSelection {
     effort: Option<String>,
 }
 
+/// Wire view of the token-meter `contextPressure` projection. The occupancy
+/// numerator is oracle-exact: `projectedTokens ?? pressureTokens`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+struct BrowserContextPressure {
+    pressure_tokens: Option<u64>,
+    projected_tokens: Option<u64>,
+    context_window: Option<u64>,
+}
+
+impl BrowserContextPressure {
+    fn from_value(value: &Value) -> Option<Self> {
+        value.is_object().then(|| Self {
+            pressure_tokens: value.get("pressureTokens").and_then(Value::as_u64),
+            projected_tokens: value.get("projectedTokens").and_then(Value::as_u64),
+            context_window: value.get("contextWindow").and_then(Value::as_u64),
+        })
+    }
+
+    fn occupancy(self) -> Option<(u64, u64)> {
+        let used = self.projected_tokens.or(self.pressure_tokens)?;
+        let context_window = self.context_window?;
+        (context_window > 0).then_some((used, context_window))
+    }
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 struct BrowserSessionStats {
     turns: u64,
@@ -2539,6 +2564,10 @@ struct ShellState {
     session_panel_overlay: RwSignal<bool>,
     session_stats_baseline: RwSignal<Option<(i64, BrowserSessionStats)>>,
     session_token_baseline: RwSignal<Option<(i64, BrowserTurnUsage)>>,
+    /// Host-folded `contextPressure` wire views by Session, seeded from follow
+    /// snapshots and advanced by `session/control` projection frames.
+    context_pressure_projections: RwSignal<Vec<(String, i64, BrowserContextPressure)>>,
+    session_control_generation: RwSignal<u64>,
     session_model_baseline: RwSignal<Option<(i64, BrowserModelSelection)>>,
     optimistic_model_selection: RwSignal<Option<BrowserModelSelection>>,
     session_working_directory: RwSignal<Option<(i64, String)>>,
@@ -3783,20 +3812,137 @@ fn browser_event_usage(event: &SessionWireEvent) -> Option<BrowserTurnUsage> {
         .or_else(|| browser_stream_usage(event.data.get("stream").unwrap_or(&Value::Null)))
 }
 
+fn upsert_browser_context_pressure(state: ShellState, session_id: &str, seq: i64, value: &Value) {
+    let Some(pressure) = BrowserContextPressure::from_value(value) else {
+        return;
+    };
+    state.context_pressure_projections.update(|rows| {
+        if let Some(row) = rows.iter_mut().find(|(owner, _, _)| owner == session_id) {
+            if seq >= row.1 {
+                row.1 = seq;
+                row.2 = pressure;
+            }
+        } else {
+            rows.push((session_id.to_owned(), seq, pressure));
+            while rows.len() > MAX_SESSION_ROWS {
+                rows.remove(0);
+            }
+        }
+    });
+}
+
+/// Apply one host-wide Session-control frame. Baselines seed complete wire
+/// views; projection frames advance the same key event-by-event, so the meter
+/// consumes the host fold rather than reconstructing billing semantics locally.
+fn apply_session_control_frame(state: ShellState, frame: &Value) {
+    match frame.get("type").and_then(Value::as_str) {
+        Some("baseline") => {
+            let Some(projections) = frame
+                .get("value")
+                .and_then(|value| value.get("projections"))
+                .and_then(Value::as_object)
+            else {
+                return;
+            };
+            for (session_id, block) in projections {
+                let seq = block
+                    .get("asOfSeq")
+                    .and_then(Value::as_i64)
+                    .unwrap_or(i64::MIN);
+                if let Some(pressure) = block
+                    .get("values")
+                    .and_then(|values| values.get("contextPressure"))
+                {
+                    upsert_browser_context_pressure(state, session_id, seq, pressure);
+                }
+            }
+        }
+        Some("projection") => {
+            let Some(session_id) = frame.get("sessionId").and_then(Value::as_str) else {
+                return;
+            };
+            let seq = frame.get("seq").and_then(Value::as_i64).unwrap_or(i64::MIN);
+            if let Some(pressure) = frame
+                .get("changes")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .filter(|change| {
+                    change.get("key").and_then(Value::as_str) == Some("contextPressure")
+                })
+                .filter_map(|change| change.get("val"))
+                .last()
+            {
+                upsert_browser_context_pressure(state, session_id, seq, pressure);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Follow the host-wide projection stream with the oracle's baseline-then-
+/// per-event shape. Reconnection resubscribes because closed followers lose
+/// queued frames; the next baseline realigns every retained Session view.
+fn spawn_session_control_follow(state: ShellState) {
+    state
+        .session_control_generation
+        .update(|generation| *generation += 1);
+    let generation = state.session_control_generation.get_untracked();
+    wasm_bindgen_futures::spawn_local(async move {
+        let mut retry_ms = 500_u32;
+        loop {
+            if state.session_control_generation.get_untracked() != generation {
+                break;
+            }
+            let mux = match BrowserWebSocketMux::current_origin(true) {
+                Ok(mux) => mux,
+                Err(_) => {
+                    gloo_timers::future::TimeoutFuture::new(500).await;
+                    continue;
+                }
+            };
+            let mut stream = match mux.open("session/control", json!({"args":{}})).await {
+                Ok(stream) => stream,
+                Err(error) => {
+                    if error.is_carrier_loss() {
+                        mux.reconnect();
+                    }
+                    gloo_timers::future::TimeoutFuture::new(retry_ms).await;
+                    retry_ms = (retry_ms.saturating_mul(2)).min(5_000);
+                    continue;
+                }
+            };
+            loop {
+                if state.session_control_generation.get_untracked() != generation {
+                    break;
+                }
+                let item = match stream.next().await {
+                    Ok(Some(item)) => item.unwrap_or(Value::Null),
+                    Ok(None) | Err(_) => break,
+                };
+                if item.get("type").and_then(Value::as_str) == Some("baseline") {
+                    retry_ms = 500;
+                }
+                apply_session_control_frame(state, &item);
+            }
+            stream.cancel();
+            if state.session_control_generation.get_untracked() != generation {
+                break;
+            }
+            gloo_timers::future::TimeoutFuture::new(retry_ms).await;
+            retry_ms = (retry_ms.saturating_mul(2)).min(5_000);
+        }
+    });
+}
+
 fn current_browser_context_pressure(state: ShellState) -> Option<(u64, u64)> {
-    let events = state.transcript_events.get();
-    let context_window = events
-        .iter()
-        .rev()
-        .find(|event| event.event_type == "request/context")
-        .and_then(|event| event.data.get("contextWindow"))
-        .and_then(Value::as_u64)?;
-    let usage = events.iter().rev().find_map(browser_event_usage)?;
-    let pressure = usage
-        .input_tokens
-        .saturating_add(usage.cache_read_tokens.unwrap_or(0))
-        .saturating_add(usage.cache_write_tokens.unwrap_or(0));
-    (pressure > 0 && context_window > 0).then_some((pressure, context_window))
+    let session_id = state.session_id.get()?;
+    state
+        .context_pressure_projections
+        .get()
+        .into_iter()
+        .find(|(owner, _, _)| owner == &session_id)
+        .and_then(|(_, _, pressure)| pressure.occupancy())
 }
 
 fn parse_browser_model_selection(value: &Value) -> Option<BrowserModelSelection> {
@@ -3894,6 +4040,15 @@ fn capture_snapshot_chrome_projection(state: ShellState, frame: &SessionFollowFr
             .and_then(Value::as_i64)
             .unwrap_or(i64::MIN);
         state.session_token_baseline.set(Some((as_of, usage)));
+    }
+    if let Some(pressure) = values.get("contextPressure")
+        && let Some(session_id) = state.session_id.get_untracked()
+    {
+        let as_of = projections
+            .get("asOfSeq")
+            .and_then(Value::as_i64)
+            .unwrap_or(i64::MIN);
+        upsert_browser_context_pressure(state, &session_id, as_of, pressure);
     }
     if let Some(working_directory) = values
         .get("workingDirectory")
@@ -19833,6 +19988,8 @@ fn BrowserApp() -> impl IntoView {
         session_panel_overlay: RwSignal::new(false),
         session_stats_baseline: RwSignal::new(None),
         session_token_baseline: RwSignal::new(None),
+        context_pressure_projections: RwSignal::new(Vec::new()),
+        session_control_generation: RwSignal::new(0),
         session_model_baseline: RwSignal::new(None),
         optimistic_model_selection: RwSignal::new(None),
         session_working_directory: RwSignal::new(None),
@@ -19946,6 +20103,7 @@ fn BrowserApp() -> impl IntoView {
     });
     install_menu_lifecycle(state);
     spawn_remote_event_listener(state);
+    spawn_session_control_follow(state);
     spawn_reading_follow(state);
     wasm_bindgen_futures::spawn_local(async move {
         if let Some(window) = web_sys::window() {
