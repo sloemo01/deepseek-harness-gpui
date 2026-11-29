@@ -175,7 +175,10 @@ pub fn bash_integration_script(state: &str, guards: &str) -> String {
 pub fn zsh_integration_script(state: &str, guards: &str, original_zdotdir: Option<&str>) -> String {
     let state = quote(state);
     let guards = quote(guards);
-    let zdotdir = original_zdotdir.map_or_else(|| "unset ZDOTDIR".to_owned(), quote);
+    let zdotdir = original_zdotdir.map_or_else(
+        || "unset ZDOTDIR".to_owned(),
+        |original| format!("ZDOTDIR={}", quote(original)),
+    );
     format!(
         concat!(
             "{zdotdir}\n",
@@ -266,6 +269,20 @@ pub fn prepare_shell_activity(
 mod tests {
     use super::*;
     use std::io::Write;
+
+    #[test]
+    fn zsh_integration_restores_explicit_zdotdir_before_sourcing_original_chain() {
+        let script = zsh_integration_script("/state", "/guards", Some("/Users/devin"));
+        assert_eq!(script.lines().next(), Some("ZDOTDIR='/Users/devin'"));
+        assert!(
+            script
+                .lines()
+                .nth(1)
+                .is_some_and(|line| line.contains("${ZDOTDIR:-$HOME}/.zshenv"))
+        );
+        let unset = zsh_integration_script("/state", "/guards", None);
+        assert_eq!(unset.lines().next(), Some("unset ZDOTDIR"));
+    }
 
     #[test]
     fn activity_record_shape_is_strict() {
