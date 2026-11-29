@@ -1,0 +1,14 @@
+{
+  "result": "written",
+  "defect_count": 5,
+  "valid_runtime": true,
+  "failed_rows": [
+    "cross-process rename writer ownership error",
+    "production create command-plane wiring",
+    "production rename command-plane wiring",
+    "write-handle rollback",
+    "blankness veto ordering",
+    "resume failure winner recheck"
+  ],
+  "blocked_rows": []
+}

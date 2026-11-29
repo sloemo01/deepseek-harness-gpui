@@ -1,0 +1,61 @@
+{
+  "lane": "bash-foreground-env-cwd",
+  "status": "fail",
+  "central_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "generated_at": "2026-11-29T11:45:49.805288Z",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/bash-foreground-env-cwd",
+  "defect_count": 5,
+  "binary_built_at": "2026-11-29T11:33:17.537254+00:00",
+  "summary": "FAIL: all five foreground-bash lane defects remain residual at exact candidate 4e9cc501. Exact-source reinspection shows no workingDirectory ensure/current projection integration, missing profile/install/Node managed env facts, no production complete-output spill path, timeout/run_in_background/output schema oracle text mismatches, and null exitCode rendered as 0. The decisive sandbox_factories.rs blob is byte-identical to fleet53; post-fleet53 agent-plane/header work does not alter immutable agent.header() semantics or connect the missing seams. Runtime was blocked before launch by serialized lock contention, so the verdict rests on decisive exact-source static evidence.",
+  "fleet45_classification": {
+    "BASH-CWD-PROJECTION": "residual",
+    "BASH-ENV-BUILTINS": "residual",
+    "BASH-SPILL-LOSS": "residual",
+    "BASH-TIMEOUT-SCHEMA-TEXT": "residual-with-narrowed-subitem-fixed",
+    "BASH-NULL-EXIT-TEXT": "residual"
+  },
+  "fixed_or_changed_subitems": [
+    "disabled run_in_background rejection text remains oracle-matching at sandbox_factories.rs:1878-1882",
+    "command/description whitespace validation remains present before the execution path",
+    "tool registration remains scope-aware at sandbox_factories.rs:2237-2277, but this does not close any lane defect",
+    "runtime_boot.rs changed for the post-fleet53 native agent-plane bridge, but profile context is still not passed into shell ExecutionFacts"
+  ],
+  "runtime": {
+    "status": "blocked-runtime-lock-before-launch",
+    "manifest": "/Users/devin/dsh-fleet54-runtime/build-manifest.json",
+    "binary": "/Users/devin/dsh-fleet54-runtime/dsh",
+    "binary_sha256": "694fafc98efc8008d6109e12cfacbee27c808d8d3ca8ed21ce19aa149c188c58",
+    "binary_mtime_utc": "2026-11-29T11:33:17.313430Z",
+    "binary_size": 59126688,
+    "verification_at": "2026-11-29T11:39:29.395833Z",
+    "lock_wait_started_at": "2026-11-29T11:39:29Z",
+    "lock_wait_finished_at": "2026-11-29T11:45:20.370214Z",
+    "waited_seconds": 324,
+    "launched": false,
+    "tool_call_count": 0,
+    "bash_call_count": 0,
+    "tool_result_count": 0,
+    "result": "no dsh process launched because /tmp/dsh54-runtime-lock remained owned by other fleet54 lanes; no foreign lock stolen",
+    "details": "runtime-logs/runtime-result.json"
+  },
+  "primary_files": {
+    "evidence": "evidence.md",
+    "defects": "defects.json",
+    "matrix": "matrix.json",
+    "static_analysis": "static-analysis.json",
+    "commands": "commands.log",
+    "timestamps": "timestamps.txt",
+    "runtime_result": "runtime-logs/runtime-result.json"
+  },
+  "validation_constraints_observed": [
+    "no product-source edits",
+    "no commits/pushes/PRs",
+    "no branch switches",
+    "no cargo builds",
+    "no broad test suites",
+    "no dependency installs",
+    "no extra worktrees",
+    "artifact contains no binaries,node_modules,payload caches,target dirs,or large runtime state"
+  ]
+}

@@ -1,0 +1,5 @@
+post-cleanup verification at 2026-11-29T11:38:27.566078Z
+observed_pids=1190,92878,92887,92894,92901,92985
+live_after_measurement=none
+isolated_root_exists=False
+note: measurement script initially reports shell pid in remaining_after_cleanup because SIGTERM/zombie probing is immediate; explicit post-release kill(pid,0) verification here finds no observed process alive.

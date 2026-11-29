@@ -1,0 +1,76 @@
+245:    Text {
+246:        text: String,
+247:    },
+248:    File {
+249:        #[serde(rename = "receiptId")]
+250:        receipt_id: String,
+251:    },
+252:    Image {
+253:        #[serde(rename = "mediaType")]
+254:        media_type: ImageMediaType,
+255:        data: String,
+256:        #[serde(default, skip_serializing_if = "Option::is_none")]
+257:        name: Option<String>,
+258:    },
+259:}
+260:
+261:/// Queue or steer delivery selected by composer policy.
+262:#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+263:#[serde(rename_all = "lowercase")]
+264:pub enum InputSubmitMode {
+265:    Queue,
+266:    Steer,
+267:}
+268:
+269:/// Host admission outcome exposed to composer choreography.
+270:#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+271:#[serde(tag = "kind", rename_all = "lowercase")]
+272:pub enum SubmitOutcome {
+273:    Success,
+274:    Error,
+275:}
+276:
+277:/// Structured remote operation failure.
+278:#[derive(Clone, Debug, PartialEq, Eq)]
+279:pub struct RemoteFailure {
+280:    pub code: String,
+281:    pub message: String,
+282:}
+283:
+284:impl fmt::Display for RemoteFailure {
+285:    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+286:        write!(f, "{}: {}", self.code, self.message)
+287:    }
+288:}
+289:
+290:impl std::error::Error for RemoteFailure {}
+291:
+292:/// Session operations consumed by the conversation service.
+293:#[async_trait]
+294:pub trait ConversationSessionFace: Send + Sync {
+295:    async fn prompt(
+296:        &self,
+297:        content: Vec<PromptContent>,
+298:        mode: InputSubmitMode,
+299:        request_id: Option<String>,
+300:    ) -> Result<(), RemoteFailure>;
+301:    async fn update_queue(&self, item_id: &str, action: &QueueAction) -> Result<(), RemoteFailure>;
+302:    async fn cancel(&self) -> Result<(), RemoteFailure>;
+303:    async fn load_older(&self) -> Result<(), RemoteFailure>;
+304:}
+305:
+306:/// Queue operation applied to one pending inbox occurrence.
+307:#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+308:#[serde(tag = "kind", rename_all = "lowercase")]
+309:pub enum QueueAction {
+310:    Remove,
+311:    Edit { text: String },
+312:    Steer,
+313:}
+314:
+315:/// Serialized ordered draft attachments without sending or releasing them.
+316:#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+317:pub struct DraftAttachmentSerializationResult {
+318:    pub attachments: Vec<PromptContent>,
+319:}
+320:

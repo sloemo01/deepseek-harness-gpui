@@ -1,0 +1,26 @@
+{
+  "baseline": "fleet45-central028-94dca89 composer-submit-draft-paste D1-D3, with fleet53 immediate baseline revalidated mechanically at exact candidate",
+  "changed_lane_files_since_fleet53": [
+    "rust/apps/dsh-gpui/src/main.rs"
+  ],
+  "classification": {
+    "D1_in_flight_mutable": "residual",
+    "D2_accepted_clear_exact_equality": "residual for ordinary messages; command-side mechanism stale/changed into D4",
+    "D3_paste_placeholder_sanitization": "residual",
+    "D4_command_premature_clear": "stale/changed replacement of fleet45 command aspect; residual at exact candidate",
+    "D5_clipboard_file_image_drop": "new relative to fleet45 evidence; residual at exact candidate",
+    "D6_per_session_draft_persistence_absent": "newly classified after fleet45; residual at exact candidate"
+  },
+  "fixed_fleet45_defects": [],
+  "generated_utc": "2026-11-29T12:03:45.193537Z",
+  "mechanical_basis": "Between fleet53 central 6839679c8d6163bd9a392e397c242a1b385b661f and exact candidate 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057, 18 files changed. Every lane file except rust/apps/dsh-gpui/src/main.rs is byte-identical. The main.rs diff contains no composer submit, ordinary admission, command execution, paste, draft-store, InputPhase, or draft_rev hunk; its composer submit/editing logic is unchanged aside from line shifts (the actual hunks are model-catalog/project-row/test changes). The one lane-similar backend file, u002/composer.rs, changed only delegation-depth/tool-availability agent-plane wiring, not UI draft submission/paste semantics.",
+  "unchanged_lane_files_since_fleet53": [
+    "rust/crates/api/session-controller/src/units/u003/session.rs",
+    "rust/crates/client/ui-conversation/src/units/u119b/input_facade.rs",
+    "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs",
+    "rust/crates/client/ui-conversation/src/units/u121b/runtime.rs",
+    "rust/crates/client/ui-conversation/src/units/u125a/stores.rs",
+    "rust/crates/client/ui-core/src/composer/draft_state.rs",
+    "rust/crates/ui-prelude/src/composer_view.rs"
+  ]
+}

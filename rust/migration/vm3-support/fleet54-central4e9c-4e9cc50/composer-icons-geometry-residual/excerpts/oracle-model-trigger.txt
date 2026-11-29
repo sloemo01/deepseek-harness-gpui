@@ -1,0 +1,10 @@
+--- lines 521-528 ---
+  521	        <IconDataOutlineRegular className={css.triggerIcon} size={16} />
+  522	        <span className={css.triggerLabel}>
+  523	          {currentChoice === undefined ? modelLabel : renderModelLabel(currentChoice.group.provider, currentChoice.model, 'trigger', true)}
+  524	        </span>
+  525	        {effortLabel !== undefined && <span className={css.triggerEffort}>{effortLabel}</span>}
+  526	        {busy
+  527	          ? <StateDot state="ongoing" />
+  528	          : <IconChevronDownOutlineRegular className={clsx(css.chevron, open && css.chevronOpen)} />}
+

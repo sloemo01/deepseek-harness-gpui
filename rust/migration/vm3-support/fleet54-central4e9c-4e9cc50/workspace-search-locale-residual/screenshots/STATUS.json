@@ -1,0 +1,5 @@
+{
+  "status": "blocked_before_launch",
+  "reason": "serialized /tmp/dsh54-runtime-lock remained owned by another fleet54 lane; this lane never acquired it and never launched dsh/dsh-gpui",
+  "screenshots": []
+}

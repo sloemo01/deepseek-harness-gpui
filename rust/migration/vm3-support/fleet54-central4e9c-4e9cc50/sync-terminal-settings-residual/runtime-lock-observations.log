@@ -1,0 +1,6 @@
+2026-11-29T11:35:xxZ mkdir /tmp/dsh54-runtime-lock attempt: occupied
+owner file contents:
+lane=memory-payload-node-attribution
+pid=92867
+acquired=2026-11-29T11:33:59Z
+The lock was not stolen and no dsh/dsh-gpui process was launched by this lane.

@@ -1,0 +1,73 @@
+{
+  "lane": "bash-foreground-env-cwd",
+  "started_at": "2026-11-29T11:39:29Z",
+  "finished_at": "2026-11-29T11:45:20.370214Z",
+  "runtime_status": "blocked-runtime-lock-before-launch",
+  "binary_verification": {
+    "binary": "/Users/devin/dsh-fleet54-runtime/dsh",
+    "manifest": "/Users/devin/dsh-fleet54-runtime/build-manifest.json",
+    "verified_at": "2026-11-29T11:39:29.395833Z",
+    "candidate_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+    "commit_matches": true,
+    "built_at": "2026-11-29T11:33:17.537254+00:00",
+    "mtime_epoch": 1795951997.31343,
+    "mtime_utc": "2026-11-29T11:33:17.313430Z",
+    "size": 59126688,
+    "manifest_size": 59126688,
+    "size_matches": true,
+    "sha256": "694fafc98efc8008d6109e12cfacbee27c808d8d3ca8ed21ce19aa149c188c58",
+    "manifest_sha256": "694fafc98efc8008d6109e12cfacbee27c808d8d3ca8ed21ce19aa149c188c58",
+    "sha256_matches": true
+  },
+  "runtime_lock": {
+    "path": "/tmp/dsh54-runtime-lock",
+    "acquired": false,
+    "waited_seconds": 324,
+    "owner_observations": [
+      {
+        "at": "2026-11-29T11:39:29Z",
+        "owner": "lane=memory-base-light pid=15281 acquired=2026-11-29T11:39:09Z"
+      },
+      {
+        "at": "2026-11-29T11:40:50Z",
+        "owner": "lane=runtime-smoke-version-preview pid=33910 acquired=2026-11-29T11:40:50Z"
+      },
+      {
+        "at": "2026-11-29T11:41:27Z",
+        "owner": "lane=commands-catalog-residual pid=36870 acquired=2026-11-29T11:41:27Z"
+      },
+      {
+        "at": "2026-11-29T11:42:15Z",
+        "owner": "lane=bash-jobs-lifecycle-residual pid=29721 acquired=2026-11-29T11:42:15Z"
+      },
+      {
+        "at": "2026-11-29T11:44:53Z",
+        "owner": "still lane=bash-jobs-lifecycle-residual pid=29721"
+      }
+    ],
+    "note": "probe never created the lock and never stole or removed another lane's lock; terminated after 5.4 minutes because the 40-lane serialized queue remained occupied"
+  },
+  "process": {
+    "launched": false,
+    "pid": null,
+    "returncode": null
+  },
+  "tool_events": {
+    "tool_call_count": 0,
+    "bash_call_count": 0,
+    "tool_result_count": 0
+  },
+  "checks": {},
+  "defect_evidence": {
+    "BASH-CWD-PROJECTION": "static-decisive-runtime-not-run",
+    "BASH-ENV-BUILTINS": "static-decisive-runtime-not-run",
+    "BASH-SPILL-LOSS": "static-decisive-runtime-not-run",
+    "BASH-TIMEOUT-SCHEMA-TEXT": "static-decisive-runtime-not-run",
+    "BASH-NULL-EXIT-TEXT": "static-decisive-runtime-not-run"
+  },
+  "errors": [
+    "runtime lock remained continuously occupied by other fleet54 lanes; no dsh product process was launched"
+  ],
+  "driver_exitcode": 143,
+  "temp_cleanup": "no lane temporary runtime tree was created; nothing to remove"
+}

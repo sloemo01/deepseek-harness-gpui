@@ -1,0 +1,98 @@
+{
+  "candidate_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+  "candidate_refs": {
+    "browser": [
+      "rust/apps/dsh-gpui/src/main.rs:13979-13980 open_browser_page delegates to open_dock_page",
+      "rust/apps/dsh-gpui/src/main.rs:13940-13973 open_dock_page deduplicates by kind across primary/secondary/floating panes before creating content",
+      "rust/apps/dsh-gpui/src/main.rs:13983-13998 ensure_browser_view constructs BrowserController/BrowserTabView",
+      "rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:64-69 MemoryBrowserFrame deliberately does not render web content",
+      "rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:121-123 and 214-222 pending render requests are only stored",
+      "rust/crates/client/ui-sidebar-browser/src/units/u169b/controller.rs:46/67 controller concretely owns MemoryBrowserFrame",
+      "rust/crates/client/ui-sidebar-browser/src/units/u169b/view.rs:297-303 browser-native-viewport renders only loading text or an empty string"
+    ],
+    "guide": [
+      "rust/apps/dsh-gpui/src/main.rs:16203-16216 browser branch exists but all non-browser/non-files/non-terminal kinds fall to the Start guide",
+      "rust/apps/dsh-gpui/src/main.rs:16218-16229 guide uses plain justify_center, not safe center",
+      "rust/apps/dsh-gpui/src/main.rs:16419-16427 hardcoded macOS files glyph run is option+command+P",
+      "rust/apps/dsh-gpui/src/main.rs:16436-16494 fixed Workspace files card",
+      "rust/apps/dsh-gpui/src/main.rs:16495-16526 New terminal card",
+      "rust/apps/dsh-gpui/src/main.rs:16527-16649 More tools card/menu",
+      "rust/apps/dsh-gpui/src/main.rs:16579 menu_entries is a zero-length array",
+      "rust/apps/dsh-gpui/src/main.rs:16647-16649 collapsible 10% trailing spacer is implemented"
+    ],
+    "keys_and_layout": [
+      "rust/apps/dsh-gpui/src/main.rs:21222 secondary-t is NewTerminal",
+      "rust/apps/dsh-gpui/src/main.rs:21223 and 21280 secondary-shift-f is ToggleFiles",
+      "rust/apps/dsh-gpui/src/main.rs:21279 ctrl-backquote is NewTerminal",
+      "rust/apps/dsh-gpui/src/main.rs:20618 right default width uses RIGHTBAR_MIN.max(viewport*RIGHTBAR_DEFAULT_RATIO)",
+      "rust/crates/client/ui-core/src/layout/mod.rs:12-21 constants match oracle center/sidebar/rightbar values",
+      "rust/crates/client/ui-core/src/layout/mod.rs:37-66 compute_columns matches oracle clamping algorithm",
+      "rust/crates/client/ui-shortcuts/src/units/u142c/mod.rs:35-56 browser.new exists only in core shortcut row ordering, not as a GPUI command binding"
+    ],
+    "terminal": [
+      "rust/crates/client/ui-sidebar-terminal/src/units/u168c/view.rs:239-327 TerminalBodyView implements missingTerminal artwork/copy/action",
+      "rust/apps/dsh-gpui/src/main.rs:16042-16056 integrated path appends bottom error text for failed terminal state instead of using TerminalBodyView",
+      "rust/apps/dsh-gpui/src/main.rs:16216 unknown/missing active terminal can fall into the guide else branch",
+      "rust/apps/dsh-gpui/src/main.rs:16231-16382 shell chooser implements error/retry, loading, empty, 34px rows, selected check, and outside dismissal"
+    ]
+  },
+  "exact_block_identity": {
+    "browser_fallback_through_guide": "byte-identical to fleet53 central 6839679c",
+    "browser_frame_controller_view": "byte-identical to fleet53 central 6839679c",
+    "keybinding_tail": "byte-identical to fleet53 central 6839679c",
+    "layout_solver": "byte-identical to fleet53 central 6839679c",
+    "open_dock_through_open_browser": "byte-identical to fleet53 central 6839679c",
+    "terminal_client_model_and_terminal_view": "byte-identical to fleet53 central 6839679c"
+  },
+  "fleet53_relevant_block_compare": "logs/fleet53-to-4e9c-relevant-block-compare.json",
+  "generated_at": "2026-11-29T11:40:25Z",
+  "lane": "right-sidebar-panels-residual",
+  "mechanical_negative_checks": {
+    "NewBrowser_action_in_integrated_keybindings": "not found",
+    "TerminalBodyView_reference_in_integrated_main_rs": "not found",
+    "browser_guide_row_symbols_in_integrated_main_rs": "not found: guide-entry-browser/browser:new/sidebarBrowser/GuideArtworkBrowser",
+    "browser_new_in_integrated_keybindings": "not found",
+    "cmd_t_newterminal": true,
+    "files_secondary_shift_f": true,
+    "guide_plain_justify_center": true,
+    "guide_safe_center_present": false,
+    "integrated_more_menu_entries_zero": true,
+    "open_browser_page_callers": "definition at 13979; only caller dead More-menu action at 16590",
+    "production_consumer_of_browser_pending_requests": "not found outside ui-sidebar-browser/tests",
+    "unknown_kind_falls_to_guide_else": true
+  },
+  "method": "exact-candidate git-show static inspection compared mechanically with the TypeScript/React oracle; no mutable parent-branch source was used. Relevant GPUI blocks and support crates were also hash-compared with fleet53 central 6839679c.",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "oracle_refs": {
+    "browser_registration": [
+      "packages/client/ui-sidebar-browser/src/client/definition.tsx:19 multiple=true",
+      "packages/client/ui-sidebar-browser/src/client/definition.tsx:22-25 Browser guide entry command browser.new",
+      "packages/client/ui-sidebar-browser/src/client/index.ts:47-63 browser.new desktop primary+KeyT opens sidebar kind browser"
+    ],
+    "browser_rendering": [
+      "packages/client/ui-sidebar-browser/src/client/view/BrowserBody.tsx:116-129 live viewport, restore card, and loading/start placeholders",
+      "packages/client/ui-sidebar-browser/src/client/browser/IframeImpl.ts:84-89 every navigation request is shown through the presentation carrier",
+      "packages/client/ui-sidebar-browser/src/client/electron/ElectronWebViewImpl.ts:52-86 desktop webview attach/load implementation"
+    ],
+    "files_shortcut": [
+      "packages/client/ui-sidebar-files/src/client/index.ts:130-139 workspace.files desktop primary+KeyP; web primary+alt+KeyP"
+    ],
+    "guide_behavior": [
+      "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.tsx:138-142 opening a guide entry replaces the guide and then closes the guide",
+      "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.tsx:143-170 visible entries and More menu entry list",
+      "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.module.css:4-28 guide uses 14px gap, safe center, 14px/24px padding, and 10% collapsible trailing spacer"
+    ],
+    "layout": [
+      "packages/client/ui-layout/src/client/columns.ts:11-31 center/sidebar/rightbar constants; columns.ts:55-63 computeColumns; stores.ts:134 first-open rightbar preference",
+      "packages/client/ui-layout/src/client/AppFrame.tsx:184 rightbar preference projection; AppFrame.tsx:296 right column maximum track projection"
+    ],
+    "terminal_lifecycle": [
+      "packages/api/terminal-controller/src/client/model.ts:124-152 refresh shares creation/loading and uses shell inventory/preferred shell",
+      "packages/api/terminal-controller/src/terminal.ts:85-121 attach creates per-view attachments and broadcasts control state"
+    ],
+    "terminal_missing_state": [
+      "packages/client/ui-sidebar-terminal/src/client/terminal.tsx:31-45 missingTerminal renders centered 36px artwork, alert copy, and a New terminal action"
+    ]
+  },
+  "post_fleet53_scope_note": "rust/crates/client/web/src/browser_app.rs gained a Browser guide row in the separate Rust web shell, and ui-shortcuts already lists browser.new in core ordering, but the GPUI integrated shell (rust/apps/dsh-gpui/src/main.rs) still has no browser.new registration/keybinding and its Browser/guide/dock blocks are byte-identical to fleet53."
+}

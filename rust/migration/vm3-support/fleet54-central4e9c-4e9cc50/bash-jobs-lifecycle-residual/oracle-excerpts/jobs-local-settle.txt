@@ -1,0 +1,32 @@
+   619	  private settle(job: TrackedJob, outcome: JobOutcome, cause: JobSettleCause, producerReported: boolean): void {
+   620	    if (isTerminal(job.status)) return
+   621	    job.status = outcome.status
+   622	    // A killed settlement carries the recorded kill reason in its detail:
+   623	    // producer facts first (`signal: SIGTERM; cancelled by the user`). A job
+   624	    // that outran its kill request (settled `completed`/`failed`) keeps the
+   625	    // producer detail alone — the reason describes a kill that never landed.
+   626	    if (outcome.status === 'killed' && job.killReason !== undefined) {
+   627	      job.detail = outcome.detail !== undefined
+   628	        ? `${outcome.detail}; ${job.killReason}`
+   629	        : job.killReason
+   630	    } else if (outcome.detail !== undefined) {
+   631	      job.detail = outcome.detail
+   632	    }
+   633	    job.state.progress = undefined
+   634	    job.exitCode = outcome.exitCode
+   635	    job.result = outcome.result
+   636	    job.finishedAt = Date.now()
+   637	    this.recordSessionEvent(job, {
+   638	      finishedAt: job.finishedAt, status: outcome.status, cause, producerReported,
+   639	      ...job.detail !== undefined ? { detail: job.detail } : {},
+   640	    })
+   641	    // Settlement ends the stream: trim to the settled cap before any observer
+   642	    // reads the terminal projection, but never below the bytes the model
+   643	    // cursor has not consumed. A job that finishes before its first model
+   644	    // read keeps everything the live cap retained until that read.
+   645	    job.ring.trim(Math.max(this.settledRetainBytes, job.ring.total - job.modelCursor))
+   646	    const waitResolvers = [...job.waitResolvers]
+   647	    job.waitResolvers.clear()
+   648	    for (const resolveWait of waitResolvers) resolveWait()
+   649	    job.markSettled()
+   650	    this.emit({ type: 'settled', job: this.view(job), cause, awaited: waitResolvers.length > 0 }, job.owner)

@@ -1,0 +1,23 @@
+$ git grep -n -E "prompt_error|promptError|PromptError" 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- rust/apps
+exit=1
+
+$ git grep -n -E "prompt_error_text|PromptErrorSurface" 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- rust
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-conversation/src/units/u119c/mod.rs:22:pub use prompt_error::{PromptErrorSurface, PromptOperation, prompt_error_text};
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:20:pub struct PromptErrorSurface {
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:28:impl PromptErrorSurface {
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:55:pub fn prompt_error_text(
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:57:    error: &PromptErrorSurface,
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:82:        let error = PromptErrorSurface::send("session/writer-held", "held", None);
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:84:            prompt_error_text("en", &error, None),
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:91:        let error = PromptErrorSurface::send(
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:97:            prompt_error_text("en", &error, None),
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:104:        let error = PromptErrorSurface::send("session/internal", "boom", None);
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:106:            prompt_error_text("en", &error, None),
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:109:        let stop = PromptErrorSurface::stop("session/not-running", "nothing running");
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:111:            prompt_error_text("en", &stop, None),
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/migration/ts2rust/V7-composer-input-crates/evidence/2026-03-05-composer-chip-enter-prompt-error.md:109:neutral `PromptErrorSurface`/`PromptOperation` model and `prompt_error_text`.
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/migration/ts2rust/V7-composer-input-crates/evidence/2026-03-05-composer-chip-enter-prompt-error.md:165:- `prompt_error_text` is the reusable exact copy mapper. App/session wiring that
+
+$ git diff --stat fleet53..fleet54 focused files
+ rust/apps/dsh-gpui/src/main.rs | 306 ++++++++++++++++++++++-------------------
+ 1 file changed, 166 insertions(+), 140 deletions(-)

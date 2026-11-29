@@ -1,0 +1,1 @@
+first attempt used empty synthetic runtime root; session/create failed before terminal probes because central 4e9cc501 requires product-plugin resolution. Harness setup corrected to exact read-only runtime source root plus symlinked payload; see host_supervisor.py.

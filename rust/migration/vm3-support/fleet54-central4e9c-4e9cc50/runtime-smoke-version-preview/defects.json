@@ -1,0 +1,90 @@
+[
+  {
+    "id": "RSVP-001",
+    "severity": "high",
+    "fleet45_overlap": "residual",
+    "title": "Preview notice initially clips the second paragraph and Continue button at the oracle default 1280x820 geometry",
+    "actual": "Fresh exact-candidate settled capture has no detectable primary Continue button; the action/copy become detectable only after scrolling. Exact oracle literals are present in Rust, so this is a layout completeness defect rather than missing copy.",
+    "expected": "Oracle renders both newline-separated welcomeBody paragraphs and the primary Continue button inside a width min(600px,100%) card; at 1280x820 the complete notice is initially visible.",
+    "reproduction": [
+      "Verify fresh manifest binary, acquire /tmp/dsh54-runtime-lock, seed ui-settings-general without welcomeNoticeVersion, launch dsh-gpui at the default 1280x820 geometry.",
+      "Observe screenshots/04-settled-preview-modal.png before keyboard or scroll interaction."
+    ],
+    "evidence": [
+      "screenshots/04-settled-preview-modal.png",
+      "screenshots/09-after-modal-scroll.png",
+      "modal-button-detection.json",
+      "runtime-capture-analysis.json",
+      "static-analysis.json"
+    ],
+    "oracle_refs": [
+      "packages/client/ui-settings-models/src/client/WelcomeNotice.tsx:57-75",
+      "packages/client/ui-settings-models/src/client/locales.ts:168-171",
+      "packages/client/ui-settings-models/src/client/OnboardingModal.module.css:1-14",
+      "packages/client/ui-settings-models/src/client/WelcomeNotice.module.css:22-35"
+    ],
+    "rust_refs": [
+      "rust/crates/client/ui-settings-models/src/units/u155c/welcome_view.rs:241-293",
+      "rust/crates/client/ui-settings-models/src/units/u155c/copy.rs:316-325"
+    ]
+  },
+  {
+    "id": "RSVP-002",
+    "severity": "high",
+    "fleet45_overlap": "residual",
+    "title": "Blocking preview modal does not hold keyboard focus/inert the underlay; Enter activates shell UI instead of completing Continue",
+    "actual": "Fresh exact-candidate runtime: after Tab/Enter the preview modal remains mounted. Enter changes shell chrome/underlay rather than acknowledgement; static exact source still has zero shell use of WelcomeNotice.is_visible(), and shortcut_modal omits the welcome notice.",
+    "expected": "Oracle OnboardingModal marks the application root inert and the modal layer owns Tab/Escape focus traversal, so keyboard interaction stays inside the blocking dialog and Enter/Space can activate Continue.",
+    "reproduction": [
+      "With the Preview Notice visible, press Tab and capture the result.",
+      "Press Enter and capture the result; observe whether the modal remains and whether shell sidebar/underlay state changes."
+    ],
+    "evidence": [
+      "screenshots/07-after-tab.png",
+      "screenshots/08-after-enter.png",
+      "runtime-capture-analysis.json",
+      "modal-button-detection.json",
+      "rust-refs.txt",
+      "static-analysis.json"
+    ],
+    "oracle_refs": [
+      "packages/client/ui-settings-models/src/client/OnboardingModal.tsx:26-50",
+      "packages/client/ui-primitives/src/useModalLayer.ts:73-95",
+      "packages/client/ui-settings-models/src/client/WelcomeNotice.tsx:59-75"
+    ],
+    "rust_refs": [
+      "rust/crates/client/ui-settings-models/src/units/u155c/README.md:10",
+      "rust/crates/client/ui-settings-models/src/units/u155c/welcome_view.rs:95-101",
+      "rust/crates/client/ui-settings-models/src/units/u155c/welcome_view.rs:150-190",
+      "rust/apps/dsh-gpui/src/main.rs:9389-9394",
+      "rust/apps/dsh-gpui/src/main.rs:20957-20966"
+    ]
+  },
+  {
+    "id": "RSVP-003",
+    "severity": "medium",
+    "fleet45_overlap": "residual",
+    "title": "Reduced-motion users still get the preview notice opacity animation because the shell hardcodes reduce_motion=false",
+    "actual": "Exact candidate rust/apps/dsh-gpui/src/main.rs:8705 constructs WelcomeOverlay with reduce_motion: false unconditionally; welcome_view.rs:300-314 therefore always takes the opacity animation path.",
+    "expected": "Oracle ui-primitives Modal.module.css:55-57 removes mask/dialog animation under prefers-reduced-motion: reduce. The Rust unit integration contract requires the system reduced-motion setting.",
+    "reproduction": [
+      "Enable the operating-system Reduce Motion preference.",
+      "Launch an unacknowledged first-run profile and open the Preview Notice."
+    ],
+    "evidence": [
+      "rust-refs.txt",
+      "excerpts/rust-main-welcome-mount.txt",
+      "excerpts/rust-welcome-view-130-330.txt",
+      "excerpts/oracle-Modal-reduced-motion.css.txt",
+      "static-analysis.json"
+    ],
+    "oracle_refs": [
+      "packages/client/ui-primitives/src/Modal.module.css:55-57"
+    ],
+    "rust_refs": [
+      "rust/apps/dsh-gpui/src/main.rs:8705",
+      "rust/crates/client/ui-settings-models/src/units/u155c/welcome_view.rs:300-314",
+      "rust/crates/client/ui-settings-models/src/units/u155c/README.md:10"
+    ]
+  }
+]

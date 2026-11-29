@@ -1,0 +1,95 @@
+# Exact command/evidence chronology (times UTC)
+
+2026-11-29T11:33:28Z
+mkdir -p "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/upload-gates-retry-residual"
+ls -la "/Users/devin/dsh-fleet54-runtime/build-manifest.json" "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679"
+
+2026-11-29T11:33:35Z
+cat "/Users/devin/dsh-fleet54-runtime/build-manifest.json"
+
+2026-11-29T11:34:00Z
+git -C /Users/devin/repos/deepseek-harness-gpui rev-parse HEAD
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+ls -l /tmp/dshcentralrel-target/release/dsh /tmp/dshcentralrel-target/release/dsh-gpui
+shasum -a 256 /tmp/dshcentralrel-target/release/dsh /tmp/dshcentralrel-target/release/dsh-gpui
+
+2026-11-29T11:37:44Z
+cp "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/upload-gates-retry-residual/driver/find-window.swift" driver/
+cp "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/upload-gates-retry-residual/driver/macgui.py" driver/
+cp "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/upload-gates-retry-residual/driver/seed-settings.json" driver/
+python3 <inline adaptation script>
+# adapted runtime_smoke.py solely for fleet54 paths, exact candidate, fresh runtime directory, and /tmp/dsh54-runtime-lock
+chmod +x driver/runtime_smoke.py
+
+2026-11-29T11:37:52Z
+python3 <inline binary verification script>
+# read /Users/devin/dsh-fleet54-runtime/build-manifest.json;
+# sha256/size/mtime-verified /Users/devin/dsh-fleet54-runtime/dsh and dsh-gpui;
+# wrote binary-verification.json and binary-verification.txt
+
+2026-11-29T11:38:00Z
+python3 <inline hash comparison script>
+# compared git-show blobs at 6839679c8d6163bd9a392e397c242a1b385b661f and
+# 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 for main.rs, ui-conversation service/input/apply/hub,
+# file-upload host/http, desktop_remote, launch, remote-access, attachment view
+
+2026-11-29T11:39:00Z
+git -C /Users/devin/repos/deepseek-harness-gpui diff --unified=4 6839679c8d6163bd9a392e397c242a1b385b661f 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- rust/apps/dsh-gpui/src/main.rs
+git -C /Users/devin/repos/deepseek-harness-gpui diff --unified=2 6839679c8d6163bd9a392e397c242a1b385b661f 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- rust/apps/dsh-gpui/src/main.rs | grep -E '^[+-].*(upload|attachment|composer|prompt|drop|retire|abandon|Concurrent|picker|intake|session.command|commands/list)'
+
+2026-11-29T11:40:00Z
+python3 /tmp/gen_upload_gates_static.py
+# The transient exact-probe script used only git show at the pinned candidate/baseline and oracle HEAD.
+# It wrote static-mechanical-checks.json, oracle-mechanical-checks.json, and exact excerpts; the temp script was removed after execution.
+
+2026-11-29T11:40:33Z
+if [ -d /tmp/dsh54-runtime-lock ]; then ls -la /tmp/dsh54-runtime-lock; cat /tmp/dsh54-runtime-lock/owner /tmp/dsh54-runtime-lock/pid; fi
+ps -p 92867 -o pid,etime,command
+
+2026-11-29T11:40:55Z
+python3 <inline lock-waiter adaptation script>
+chmod +x driver/lock_waiter.py
+(cd . && python3 driver/lock_waiter.py >/dev/null 2>&1 & echo $! > lock-waiter.pid)
+
+2026-11-29T11:43:46Z
+python3 <inline u003 comparison/excerpt script>
+# added exact u003 session.rs/mod.rs/wire.rs fleet53/candidate byte comparisons and excerpts;
+# recorded that the only session-controller delta is u002/composer.rs tool readiness/preset routing
+
+2026-11-29T11:44:00Z
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 6839679c8d6163bd9a392e397c242a1b385b661f 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- rust/crates/api/session-controller rust/crates/client/file-upload rust/crates/client/ui-conversation
+git -C /Users/devin/repos/deepseek-harness-gpui diff --unified=8 6839679c8d6163bd9a392e397c242a1b385b661f 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- rust/crates/api/session-controller/src/units/u002/composer.rs
+
+2026-11-29T11:47:30Z
+python3 <inline lock-script owner/pid patch script>
+# patched waiting scripts before any acquisition so an acquired lock contains both owner and pid files and release removes both
+kill $(cat lock-waiter.pid) 2>/dev/null || true
+(cd . && python3 driver/lock_waiter.py >/dev/null 2>&1 & echo $! > lock-waiter.pid)
+# Only the lane-local waiter was restarted while another lane owned the lock; no product process existed.
+
+2026-11-29T11:48:53Z
+cd /Users/devin/repos/deepseek-harness-gpui && git grep -n -E 'prompt_for_paths|pick_files|pickFiles|bind_file_picker|FilePickerFace' 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- 'rust/apps/dsh-gpui/src' 'rust/crates/client/ui-conversation/src' 'rust/crates/client/ui-attachment/src' > logs/file-picker-search.txt
+
+2026-11-29T11:51:39Z
+git -C /Users/devin/repos/deepseek-harness-gpui diff --unified=4 6839679c8d6163bd9a392e397c242a1b385b661f 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- rust/apps/dsh-gpui/src/main.rs > "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/upload-gates-retry-residual/main-diff-fleet53-to-candidate.patch"
+
+2026-11-29T11:52:00Z
+kill $(cat lock-waiter.pid) 2>/dev/null || true
+cat /tmp/dsh54-runtime-lock/owner
+python3 <inline lock-summary writer>
+# wrote lock-contention-summary.json and runtime-summary.json; atomic mkdir had never succeeded and no dsh/dsh-gpui process was launched
+
+2026-11-29T11:53:54Z corrective residue cleanup
+# A malformed nested here-doc while rewriting this commands log caused the shell to interpret the log text.
+# That accidental interpretation reran only read-only git inspection plus one output redirection lacking the artifact path,
+# creating untracked /Users/devin/repos/deepseek-harness-gpui/main-diff-fleet53-to-candidate.patch.
+rm -f /Users/devin/repos/deepseek-harness-gpui/main-diff-fleet53-to-candidate.patch
+git -C /Users/devin/repos/deepseek-harness-gpui status --short | head -10
+# Removal was immediate because the file was created by this lane seconds earlier; final git status output was empty.
+# No tracked product source was edited.
+
+Notes:
+- No cargo build, test suite, dependency installation, worktree creation, product-source edit, commit, push, or PR operation was run.
+- All Rust static source extraction used exact `git show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:<path>`.
+- Oracle extraction used clean oracle HEAD `4b399c39a6d1479cd84ca591b4d7c88e24d38a96` through `git show <head>:<path>`.

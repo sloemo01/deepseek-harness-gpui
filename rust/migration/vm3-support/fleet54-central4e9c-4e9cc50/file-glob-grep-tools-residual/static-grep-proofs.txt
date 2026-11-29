@@ -1,0 +1,92 @@
+# targeted exact-candidate git grep proofs
+## execute_glob/execute_grep production refs
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/fs/tool-fs-search/src/units/u110a/mod.rs:660:pub fn execute_glob(
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/fs/tool-fs-search/src/units/u110a/mod.rs:692:pub fn execute_grep(
+## subprocess in js bridge/mirror/boot
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/boot/app-boot/src/units/u093a/mod.rs:361:            json!({"id":"subprocess", "name":"@deepseek-ai/dsh-subprocess-local"}),
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:3://! The plugins in this module mirror the base-bundle rows `subprocess`,
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:71:use dsh_subprocess_subprocess::{CancellationToken, OutputStream};
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:72:use dsh_subprocess_subprocess_local::LocalExecutionProvider;
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:119:    let mut env = dsh_subprocess_subprocess::units::u111c::scrubbed_parent_env()
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:205:        "subprocess-local"
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:209:        ctx.provide("subprocess", Arc::new(LocalExecutionProvider))?;
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:585:        let subprocess = ctx
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:586:            .get::<LocalExecutionProvider>("subprocess")
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:587:            .ok_or_else(|| anyhow!("bash-sandbox: missing required service subprocess"))?;
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:603:            subprocess,
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:634:        let subprocess = ctx
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:635:            .get::<LocalExecutionProvider>("subprocess")
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:636:            .ok_or_else(|| anyhow!("pwsh-sandbox: missing required service subprocess"))?;
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:652:            subprocess,
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:661:        "@deepseek-ai/dsh-subprocess-local",
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:679:            "subprocess".into(),
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:687:            "subprocess".into(),
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/cordis/src/js_bridge/node_worker.rs:1://! Isolated Node.js subprocess backend for [`JsBridge`].
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/cordis/src/js_bridge/node_worker.rs:609:        "node-subprocess-v1"
+## post-execute / spillStore / worktree access in production rust
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/dsh-gpui/src/main.rs:2151:    let session_access = session_list
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/dsh-gpui/src/main.rs:2199:        session_access,
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-workspace/src/units/u165c/view.rs:107:    pub session_access: HashMap<SessionId, HashMap<String, bool>>,
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-workspace/src/units/u165c/view.rs:1438:                &self.snapshot.session_access,
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-workspace/src/units/u165c/view.rs:1491:                    &self.snapshot.session_access,
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-workspace/src/units/u165c/view.rs:1546:                && access_allowed(&this.snapshot.session_access, &id, "session/rename")
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-workspace/src/units/u165c/view.rs:2478:            .session_access
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/web/src/webclient/app.rs:429:pub fn navigation_accessibility(localizer: &BrowserLocalizer) -> AccessibilityNode {
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/web/src/webclient/app.rs:658:        let node = navigation_accessibility(&localizer);
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/core/tools/src/units/u022b/contracts.rs:663:/// Post-dispatch decision produced by the `tools/post-execute` waterfall.
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/core/tools/src/units/u022b/pipeline.rs:689:                        "tools/post-execute accept decision cannot replace both value and content",
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/core/tools/src/units/u022b/pipeline.rs:697:                            "tools/post-execute cannot replace the value of a failed result",
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/experimental/cua/src/units/u045d/approval.rs:191:    fn warning_only_attaches_to_application_access() {
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/experimental/liveshare/src/units/u059b/source_access.rs:844:    pub fn reconcile_session_access(&self, session_id: &str) {
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/experimental/liveshare/src/units/u059b/source_access.rs:1030:        self.reconcile_session_access(session_id)
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/experimental/liveshare/src/units/u065b/fork_enforcement.rs:1157:pub fn install_source_session_access(
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/experimental/liveshare/src/units/u065b/fork_enforcement.rs:1965:        let installation = install_source_session_access(target);
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/experimental/liveshare/src/units/u065b/fork_enforcement.rs:1981:        let installation = install_source_session_access(target);
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/experimental/liveshare/src/units/u065b/fork_enforcement.rs:1997:        install_source_session_access(target);
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/extensions/tool-cordis/src/units/u091/data/api-catalog.json:8809:      "key": "spillStore",
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/extensions/tool-cordis/src/units/u091/data/api-catalog.json:8811:      "description": "Abstract spill storage service. Subclass, implement saveText, and load the subclass as a plugin — it registers as `ctx.spillStore` (one implementation per context; loading a second throws, cordis' standard duplicate-service behavior).\n\nSemantics every implementation must honor:\n\n- saveText persists the FULL `content` verbatim and returns an opaque locator, exact byte length, and model-facing retrieval guidance.\n- Storage is scoped by the request's SaveTextSpill.owner session; the backend chooses a private (not world-readable) location and a collision-free name derived from — never equal to — the caller's `suggestedName`.\n- `saveText` REJECTS on a real storage failure (permissions, ENOSPC, backend unavailable); the caller decides how to degrade (the spill policy treats a rejection as best-effort and keeps the inline result).",
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/extensions/tool-cordis/src/units/u091/data/api-catalog.json:10631:            "{@link WorkingDirectoryError} `WORKING_DIRECTORY_UNAVAILABLE` when the original project is also unavailable or the service is disposed, or the rejection of a `working-directory/access` listener."
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/extensions/tool-cordis/src/units/u091/data/api-catalog.json:10653:            "{@link WorkingDirectoryError} `WORKING_DIRECTORY_INVALID` for an empty path and `WORKING_DIRECTORY_NOT_FOUND` when the path is not an existing directory, or the rejection of a `working-directory/access` listener."
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/extensions/tool-cordis/src/units/u091/data/api-catalog.json:12260:      "name": "tools/post-execute",
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/extensions/tool-cordis/src/units/u091/data/api-catalog.json:12262:      "signature": "'tools/post-execute'(this: Scoped<ToolsService>, exec: ToolExecution, result: Readonly<ToolExecutionResult>, next: () => Promise<PostToolDecision>): Promise<PostToolDecision>",
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/extensions/tool-cordis/src/units/u091/data/api-catalog.json:12540:      "name": "working-directory/access",
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/extensions/tool-cordis/src/units/u091/data/api-catalog.json:12542:      "signature": "'working-directory/access'( request: { agent: Agent; path: string | null; signal: AbortSignal }, next: () => Promise<string>, ): Promise<string>",
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/guard/repeat-tool-reminder/src/units/u040a/mod.rs:371:/// Facade input for the `tools/post-execute` waterfall event. The oracle
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/session/working-directory/src/units/u030c/facades.rs:160:/// Waterfall request of `working-directory/access`, exactly as the oracle:
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/session/working-directory/src/units/u030c/mod.rs:11://!   serialization, the `working-directory/access` waterfall, disposal drain,
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/session/working-directory/src/units/u030c/service.rs:36:/// Terminal validation/commit step of a `working-directory/access` waterfall.
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/session/working-directory/src/units/u030c/service.rs:39:/// One registered `working-directory/access` waterfall listener.
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/session/working-directory/src/units/u030c/service.rs:52:/// The remaining `working-directory/access` waterfall chain handed to each
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/session/working-directory/src/units/u030c/service.rs:70:                .expect("working-directory/access terminal invoked once");
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/session/working-directory/src/units/u030c/service.rs:227:    /// Register a `working-directory/access` waterfall listener; the returned
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/session/working-directory/src/units/u030c/service.rs:229:    pub fn on_access(self: &Arc<Self>, listener: AccessListener) -> impl FnOnce() + Send + 'static {
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/session/working-directory/src/units/u030c/service.rs:295:    /// rejection of a `working-directory/access` listener.
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/session/working-directory/src/units/u030c/service.rs:330:    /// `working-directory/access` listener.
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/session/working-directory/src/units/u030c/service.rs:486:    /// Run the `working-directory/access` waterfall: listeners in registration
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/session/working-directory/src/units/u030c/tests.rs:832:    let _dispose = fixture.service.on_access(std::sync::Arc::new(
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/session/working-directory/src/units/u030c/tests.rs:862:        let _dispose = fixture.service.on_access(std::sync::Arc::new(
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/session/working-directory/src/units/u030c/tests.rs:900:    let dispose = fixture.service.on_access(std::sync::Arc::new(
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/spill/spill/src/units/u029b/mod.rs:5://! `ctx.spillStore` service, while concrete backends decide how artifacts are
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/spill/spill/src/units/u029b/mod.rs:21:pub const SERVICE_KEY: &str = "spillStore";
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/spill/spill/src/units/u029b/mod.rs:172:/// Register a backend under the `spillStore` service key, mirroring the
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/spill/spill/src/units/u029b/mod.rs:182:/// Read the registered backend, mirroring `ctx.spillStore` for declared consumers.
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/spill/spill/src/units/u029b/mod.rs:355:            let store = locate(&ctx).expect("spillStore registered");
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/spill/spill/src/units/u029b/mod.rs:396:                .expect_err("duplicate spillStore must reject");
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/test-support/client-runtime/src/units/u070b/access.rs:15:    pub use_session_access: Arc<dyn Fn(&str, &str) -> bool + Send + Sync>,
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/test-support/client-runtime/src/units/u070b/access.rs:24:        use_session_access: Arc::new(|_, _| true),
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/test-support/tool-testkit/src/units/u072b/pipeline.rs:67:    /// `tools/post-execute` policy. The default is the TypeScript waterfall fallback.
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/test-support/tool-testkit/src/units/u072b/pipeline.rs:770:                        "tools/post-execute accept decision cannot replace both value and content",
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/test-support/tool-testkit/src/units/u072b/pipeline.rs:778:                            "tools/post-execute cannot replace the value of a failed result",
+## mirrored event handler refs
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/dsh/src/desktop_remote.rs:858:    const QUESTION_EVENT: &str = "user-questions/request";
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/dsh/src/desktop_remote.rs:861:    tools.install_mirrored_event_handler(Arc::new(move |agent, signal, event, request| {
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/dsh/src/desktop_remote.rs:1840:        let event = "user-questions/request";
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/cordis/src/js_bridge/node_worker.rs:2373:    if (name === 'user-questions/request' && invocation?.invocationId
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/cordis/src/js_bridge/node_worker.rs:7988:    if (service !== 'waterfall' || name !== 'user-questions/request'
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/cordis/src/js_bridge/node_worker.rs:7995:  const remove = registerEventListener('user-questions/request', (_request, next) => {
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/cordis/src/js_bridge/node_worker.rs:8001:      return await workerEvents.waterfall({}, 'user-questions/request', {
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/core/tools/src/units/u022a/js_mirror.rs:149:        let event_handler = self.registry.mirrored_event_handler.clone();
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/core/tools/src/units/u022a/mod.rs:271:    mirrored_event_handler: Arc<RwLock<Option<js_mirror::ToolEventHandler>>>,
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/core/tools/src/units/u022a/mod.rs:306:            mirrored_event_handler: Arc::new(RwLock::new(None)),
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/core/tools/src/units/u022a/mod.rs:316:    pub fn install_mirrored_event_handler(&self, handler: js_mirror::ToolEventHandler) {
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/core/tools/src/units/u022a/mod.rs:317:        *self.mirrored_event_handler.write().expect("tool event handler lock poisoned") =

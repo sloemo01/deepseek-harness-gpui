@@ -1,0 +1,75 @@
+{
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/workspace-relaunch-autoselect",
+  "artifacts": {
+    "binary_verification": "binary-verification.txt",
+    "commands": "commands.txt",
+    "evidence": "evidence.md",
+    "key_screenshots": [
+      "screenshots/11-round1-unseeded-settled.png",
+      "screenshots/15-round2-seeded-settled.png",
+      "screenshots/16-round2-manual-nonblank-hydration.png"
+    ],
+    "matrix": "pass-fail-matrix.json",
+    "runtime_actions": "logs/runtime-rpc-actions.jsonl",
+    "runtime_key_events": "logs/runtime-rpc-key-events.json",
+    "runtime_observations": "runtime-observations.json",
+    "runtime_summary": "runtime-rpc-summary.json",
+    "stale_lock_cleanup": "logs/stale-lock-cleanup.txt",
+    "static_analysis": "static-analysis.json"
+  },
+  "binary_built_at": "2026-11-29T11:33:17.537254+00:00",
+  "binary_verified": true,
+  "candidate_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+  "central_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+  "classifications": {
+    "cancellation_retry_subagent_affinity_projection_default_failure": "residual-static-oracle-mismatches",
+    "forced_blank_loading_phase": "residual-latent-static-fail",
+    "persisted_selection_restore": "residual-critical-regression-fail",
+    "persisted_selection_write": "residual-critical-regression-fail",
+    "ungrouped_history_unrequested_create": "residual-static-oracle-mismatch",
+    "visible_hydration": "residual-critical-fail",
+    "workspace_blank_reuse": "changed-partial-nondefect"
+  },
+  "created_blank_session": "session-564fe15b-c4aa-4665-9a3d-8a8f0636c489",
+  "defect_count": 11,
+  "generated_at": "2026-11-29T11:57:51.890956Z",
+  "key_findings": [
+    "Exact oracle-shaped dsh.sessions.current selecting session-3891d2c7-752d-4faa-a7ea-1a454fda8c97 existed before round2, but screenshots 14/15 at +1.734s/+9.008s are byte-identical sha256 66c2167ca9969d02f05f9ef2a85acc00fba538c09c03b6d2a4038f4797e389f0 and show hero New Session rather than the saved row.",
+    "Round1 ended with selection.exists=false; exact production grep confirms no dsh.sessions.current/client-local-storage write path exists under rust/apps or rust/crates.",
+    "Target log had 12 events, contains_probe=true, sha256 b8af09c6c00c8da426536677a13e65db7649478be65cf43f5b0406f4a3d8a188; screenshot 16 at +7.877s after the correct click shows correct chrome but an empty transcript.",
+    "Round1 produced one-event blank session-564fe15b-c4aa-4665-9a3d-8a8f0636c489; round2 reused it (session count stayed 2), confirming blank reuse but not selection restoration.",
+    "Exact static inspection found no production use of dsh.sessions.current/client-local-storage and no shipped caller of ui-core restoration_plan/UiWorkspaceNavigator; relevant navigation/startup/install functions are byte-identical to fleet53.",
+    "Fleet53 interpretation corrected: workspace-local blank creation with a workspace target is oracle fallback, while the residual creation defect is the narrower ungrouped-history/no-target path; forced workspace-hint blankness is unchanged and counted as latent residual."
+  ],
+  "lane": "workspace-relaunch-autoselect",
+  "notes": [
+    "One abandoned cross-lane lock sentinel was removed only after confirming the owning lane measurements had ended and no measurement process remained; see logs/stale-lock-cleanup.txt. No active measurement was stolen.",
+    "Round1 click did not select the nonblank row and is not used as proof of a nonblank selection write; write absence is proven statically and corroborated by selection.exists=false.",
+    "Runtime state was removed and no product source was modified."
+  ],
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "runtime_state_removed": true,
+  "runtime_status": "runtime-complete",
+  "runtime_timestamps": {
+    "finished_at": "2026-11-29T11:52:44.455974Z",
+    "lock_acquired_at": "2026-11-29T11:51:51.552035Z",
+    "lock_released_at": "2026-11-29T11:52:44.457547Z",
+    "round1_backend_ready_at": "2026-11-29T11:52:14.817933Z",
+    "round1_launched_at": "2026-11-29T11:52:12.895166Z",
+    "round2_backend_ready_at": "2026-11-29T11:52:23.611953Z",
+    "round2_launched_at": "2026-11-29T11:52:21.631544Z",
+    "screenshots": {
+      "screenshots/10-round1-unseeded-ready.png": "2026-11-29T11:52:15.091023Z",
+      "screenshots/11-round1-unseeded-settled.png": "2026-11-29T11:52:17.379001Z",
+      "screenshots/12-round1-manual-nonblank-hydration.png": "2026-11-29T11:52:21.213964Z",
+      "screenshots/13-round2-seeded-at-ready.png": "2026-11-29T11:52:23.866582Z",
+      "screenshots/14-round2-seeded-early.png": "2026-11-29T11:52:25.345740Z",
+      "screenshots/15-round2-seeded-settled.png": "2026-11-29T11:52:32.620434Z",
+      "screenshots/16-round2-manual-nonblank-hydration.png": "2026-11-29T11:52:41.118627Z"
+    }
+  },
+  "status": "fail",
+  "summary": "FAIL at exact central 4e9cc501. Fresh hash-matched runtime proves the exact oracle-shaped dsh.sessions.current file is ignored on relaunch: screenshots at backend-ready +1.734s/+9.008s are byte-identical hero New Session frames with the saved nonblank row unselected. No production Rust selection persistence exists and no client-local-storage.json existed after round1. The target log had 12 events and contained fleet54 relaunch hydration probe alpha, yet 7.877s after manually selecting the correct row the UI showed the right session chrome with a completely empty transcript. Exact mechanical source comparison shows install_session_runtime, recent_workspace_id, connect_workspace_session, the startup selection block, and ui-core navigation are byte-identical to fleet53; no shipped caller uses restoration_plan/UiWorkspaceNavigator. 11 counted defects, including a corrected narrower fleet45 ungrouped-history creation defect and the still-latent forced-blankness mismatch. Round2 reused the round1 blank, a partial non-fix.",
+  "target_session": "session-3891d2c7-752d-4faa-a7ea-1a454fda8c97",
+  "workspace": "dd7e2c15-0750-4fba-9a0b-49ba4310974a"
+}

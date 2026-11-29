@@ -1,0 +1,202 @@
+[
+  {
+    "case": "PIM-001",
+    "surface": "Discover tab composition after enabling Custom plugin indexes",
+    "status": "fail",
+    "classification": "residual",
+    "fleet45_overlap": "stale",
+    "oracle_ref": "packages/experimental/plugin-market-bundle/cordis.patch.yml:5-10; packages/client/ui-plugin-market/src/client/index.ts:55-57; packages/experimental/plugin-market-bundle/README.md:27,37",
+    "candidate_ref": "rust/apps/dsh-gpui/Cargo.toml:41; rust/apps/dsh-gpui/src/plugin_manager.rs:486,2170; rust/crates/client/ui-plugin-manager/src/units/u153c/slots.rs:6-16",
+    "evidence": "Exact grep: no dsh-client-ui-plugin-market dependency/import in dsh-gpui; tabs: Vec::new() at line 486, only read at line 2170, no self.tabs mutation. The slots crate defines plugins.tab architecturally but no contribution reaches the GPUI shell."
+  },
+  {
+    "case": "PIM-002",
+    "surface": "Install log stream and oracle-shaped registry attempt/progress events",
+    "status": "fail",
+    "classification": "residual",
+    "fleet45_overlap": "stale",
+    "oracle_ref": "packages/boot/plugin-manager/src/index.ts:1039-1046,1223-1238",
+    "candidate_ref": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:211-220,1088-1091,1130-1141,1906",
+    "evidence": "PLUGIN_MANAGER_INSTALL_LOG_EVENT occurs only at declaration; operation_options leaves on_output unset (manager contains no on_output mention)."
+  },
+  {
+    "case": "PIM-003",
+    "surface": "Cancellation state machine",
+    "status": "fail",
+    "classification": "residual",
+    "fleet45_overlap": "stale",
+    "oracle_ref": "packages/boot/plugin-manager/src/index.ts:1104-1105,1133-1147",
+    "candidate_ref": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1092-1099,1317-1334",
+    "evidence": "applying initialized false at line 1097 and no true assignment exists; cancel_install synchronously calls cancellation.cancel() and returns Cancelled."
+  },
+  {
+    "case": "PIM-004",
+    "surface": "Git/tarball install target resolution",
+    "status": "fail",
+    "classification": "residual",
+    "fleet45_overlap": "stale",
+    "oracle_ref": "packages/boot/plugin-manager/src/index.ts:1081-1090",
+    "candidate_ref": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1175-1205; rust/crates/boot/plugin-manager/src/units/u094c/operations.rs:927-1034",
+    "evidence": "manager uses options.expected or registry/path parsed name, then dependencies.keys().last() at line 1200; operations validates exact target only when caller supplied expected (lines 945,1026)."
+  },
+  {
+    "case": "PIM-005",
+    "surface": "Registry inspection classification",
+    "status": "fail",
+    "classification": "residual",
+    "fleet45_overlap": "stale",
+    "oracle_ref": "packages/boot/plugin-manager/src/index.ts:663-674,897-925",
+    "candidate_ref": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:913-978",
+    "evidence": "Transport errors are dropped by continue at line 929; terminal result collapses to NotFound/no-registry-names at line 976 without oracle network classification."
+  },
+  {
+    "case": "PIM-006",
+    "surface": "Removal lifecycle guards and post-remove reload/publication",
+    "status": "fail",
+    "classification": "residual",
+    "fleet45_overlap": "changed",
+    "oracle_ref": "packages/boot/plugin-manager/src/index.ts:1156-1187,1326-1349",
+    "candidate_ref": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:352-379,1359-1480",
+    "evidence": "Partial fix remains present: StopProfile guard lines 1401-1414, BundleInUse guard lines 1427-1435, second apply_reload. Residual gap: apply_reload lacks refreshPackages/pluginPackages.refresh."
+  },
+  {
+    "case": "PIM-007",
+    "surface": "listVersions registry selection/classification",
+    "status": "fail",
+    "classification": "residual",
+    "fleet45_overlap": "stale",
+    "oracle_ref": "packages/boot/plugin-manager/src/index.ts:692-724,883-925",
+    "candidate_ref": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1523-1644",
+    "evidence": "installed_from is written but never consulted in list_versions; detail lookup errors break at line 1603 and still return Listed."
+  },
+  {
+    "case": "PIM-008",
+    "surface": "Registry update target precheck",
+    "status": "fail",
+    "classification": "residual",
+    "fleet45_overlap": "stale",
+    "oracle_ref": "packages/boot/plugin-manager/src/index.ts:763-766,853-875",
+    "candidate_ref": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1686-1788",
+    "evidence": "Only semver/Git-pin shape is validated before mutation; no registry existence, bundle declaration, or compatibility check occurs before remove_bundle at line 1788."
+  },
+  {
+    "case": "PIM-009",
+    "surface": "Update progress/recovery semantics",
+    "status": "fail",
+    "classification": "residual",
+    "fleet45_overlap": "stale",
+    "oracle_ref": "packages/boot/plugin-manager/src/index.ts:746-807",
+    "candidate_ref": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1646-1863,1908",
+    "evidence": "PLUGIN_MANAGER_UPDATE_STATE_EVENT occurs only at declaration line 1908; restore-on-failure exists but progress events and Git reachability precheck remain absent."
+  },
+  {
+    "case": "PIM-010",
+    "surface": "Git spec-host preflight",
+    "status": "fail",
+    "classification": "residual",
+    "fleet45_overlap": "stale",
+    "oracle_ref": "packages/boot/plugin-manager/src/index.ts:1000-1046",
+    "candidate_ref": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1070-1171; rust/crates/boot/plugin-manager/src/units/u094a/git_transport.rs:1-95",
+    "evidence": "git_transport exists but neither manager nor operations invokes choose_git_transport/checks before pnpm add."
+  },
+  {
+    "case": "PIM-011",
+    "surface": "Install enabled=false is ignored by service-layer autoactivation",
+    "status": "fail",
+    "classification": "residual",
+    "fleet45_overlap": "latent-new-in-fleet53",
+    "oracle_ref": "packages/boot/plugin-manager/src/index.ts:1110-1117,1223-1238",
+    "candidate_ref": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:211-220,1115-1118,1208-1218; rust/crates/boot/plugin-manager/src/units/u094c/operations.rs:717-785,1079-1096",
+    "evidence": "Install path never sets activate_new_bundles=false (line 1442 is removal-only); operations default None and line 1079 autoactivates unless Some(false)."
+  },
+  {
+    "case": "PAM-D1",
+    "surface": "Live HMR activation",
+    "status": "fail",
+    "classification": "residual",
+    "fleet45_overlap": "stale",
+    "oracle_ref": "packages/bundle/base/cordis.patch.yml:27-30; packages/boot/plugin-manager/src/index.ts:1357-1366",
+    "candidate_ref": "rust/crates/boot/app-boot/src/units/u093a/inventory.rs:434-437; rust/crates/boot/app-boot/src/units/u093a/mod.rs:96-105; rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:2286-2302",
+    "evidence": "inventory legacy-admits @deepseek-ai/dsh-hmr at line 435; builtin factories omit HMR; manager requires concrete dsh_boot_hmr::Hmr at line 2287."
+  },
+  {
+    "case": "PAM-D2",
+    "surface": "Truthful overridden row result",
+    "status": "fail",
+    "classification": "residual",
+    "fleet45_overlap": "stale",
+    "oracle_ref": "packages/boot/plugin-manager/src/index.ts:937-946",
+    "candidate_ref": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1010-1068",
+    "evidence": "set_plugin_enabled writes/reloads/emits/returns without rereading row state; no ChangeApplication::Overridden assignment in manager."
+  },
+  {
+    "case": "PAM-D3",
+    "surface": "Management bundle protection",
+    "status": "fail",
+    "classification": "residual",
+    "fleet45_overlap": "stale",
+    "oracle_ref": "packages/boot/plugin-manager/src/index.ts:1291-1317",
+    "candidate_ref": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:983-1008",
+    "evidence": "set_bundle_enabled has no management-required refusal and directly persists bundle removal; protected_plugins is used only for row read-only/listing and set_plugin_enabled."
+  },
+  {
+    "case": "PAM-D4",
+    "surface": "Enable-time platform/compatibility/bundle-patch validation",
+    "status": "fail",
+    "classification": "residual",
+    "fleet45_overlap": "stale",
+    "oracle_ref": "packages/boot/plugin-manager/src/index.ts:1278-1289",
+    "candidate_ref": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:223-270,983-1008",
+    "evidence": "persist_bundle_selection checks only readability/presence of dsh.bundle.patch before writing selection; no pre-write platform/compatibility/composed-row validation."
+  },
+  {
+    "case": "PAM-D5",
+    "surface": "Plugin-contributed settings/configuration visibility",
+    "status": "fail",
+    "classification": "residual",
+    "fleet45_overlap": "stale",
+    "oracle_ref": "packages/client/ui-plugin-manager/src/client/config-ledger.ts:52-95",
+    "candidate_ref": "rust/apps/dsh-gpui/src/plugin_manager.rs:485,777-827,1406-1510",
+    "evidence": "GPUI starts ConfigLedger::default at line 485 and hard-codes four official item/card mappings; generic ConfigLedgerSource exists in the crate but is not used by dsh-gpui."
+  },
+  {
+    "case": "PAM-D6",
+    "surface": "Startup-only/no-HMR package-resolution publication",
+    "status": "fail",
+    "classification": "residual",
+    "fleet45_overlap": "stale",
+    "oracle_ref": "packages/boot/plugin-manager/src/index.ts:1326-1349",
+    "candidate_ref": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:352-379,1976-2015,2303-2313",
+    "evidence": "apply_reload either invokes HMR or validates composed rows; pluginPackages is used for inventory metadata but no refresh_packages/publishAndReload equivalent exists."
+  },
+  {
+    "case": "STATIC-BUNDLE-PERSISTENCE-WRITE",
+    "surface": "bundle activation selection durable write",
+    "status": "pass-static",
+    "evidence": "write_profile_bundles writes the updated manifest before returning (profile_plugins.rs:107-115); set_bundle_enabled persists selection before reload (manager.rs:983-1008)"
+  },
+  {
+    "case": "STATIC-ROW-PERSISTENCE-WRITE",
+    "surface": "plugin row enablement durable patch write",
+    "status": "pass-static",
+    "evidence": "write_plugin_enabled validates then atomically writes cordis.patch.yml with mode 0600 (patch.rs:422-439); set_plugin_enabled writes before reload (manager.rs:1010-1068)"
+  },
+  {
+    "case": "STATIC-EXACT-COMMIT",
+    "surface": "candidate/oracle exact-source comparison",
+    "status": "pass",
+    "evidence": "git object IDs and excerpts in static-analysis.json/file-drift.json; mutable checkout not used for candidate inspection"
+  },
+  {
+    "case": "RUNTIME-FRESHNESS",
+    "surface": "binary manifest/hash/source-worktree freshness",
+    "status": "pass",
+    "evidence": "{\"actual_mtime_epoch\": 1795951997.31343, \"actual_sha256\": \"694fafc98efc8008d6109e12cfacbee27c808d8d3ca8ed21ce19aa149c188c58\", \"actual_size\": 59126688, \"binaries\": {\"dsh\": {\"actual_mtime_epoch\": 1795951997.31343, \"actual_sha256\": \"694fafc98efc8008d6109e12cfacbee27c808d8d3ca8ed21ce19aa149c188c58\", \"actual_size\": 59126688, \"manifest\": {\"mtime\": \"2026-11-29T11:33:17.313430+00:00\", \"sha256\": \"694fafc98efc8008d6109e12cfacbee27c808d8d3ca8ed21ce19aa149c188c58\", \"size\": 59126688}, \"manifest_match\": true, \"path\": \"/Users/devin/dsh-fleet54-runtime/dsh\"}, \"dsh-gpui\": {\"actual_mtime_epoch\": 1795951997.4095821, \"actual_sha256\": \"571c520073f6e8bc1aaa1321e83364e8793bad1cee06ce11ac979b7c0ac911c0\", \"actual_size\": 59442784, \"manifest\": {\"mtime\": \"2026-11-29T11:33:17.409582+00:00\", \"sha256\": \"571c520073f6e8bc1aaa1321e83364e8793bad1cee06ce11ac979b7c0ac911c0\", \"size\": 59442784}, \"manifest_match\": true, \"path\": \"/Users/devin/dsh-fleet54-runtime/dsh-gpui\"}}, \"build_exit\": 0, \"exact_candidate\": true, \"exact_ma"
+  },
+  {
+    "case": "RUNTIME-SERIALIZATION",
+    "surface": "mkdir lock acquisition and process cleanup",
+    "status": "blocked",
+    "evidence": "blocked-lock-contention; runtime-lock-acquisition-stopped-at-2026-11-29T11:51Z; lock continuously occupied by other fleet54 lanes; last observed owner: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z ; lock never stolen and no host process launched"
+  }
+]

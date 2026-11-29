@@ -1,0 +1,63 @@
+1: //! Host route decisions for session-log export.
+2: use crate::units::u030b::archive::{SessionLogZipEntry, session_log_zip_filename, write_zip};
+3: #[derive(Clone, Debug, PartialEq, Eq)]
+4: pub struct ExportHttpResponse {
+5:     pub status: u16,
+6:     pub content_type: &'static str,
+7:     pub content_disposition: Option<String>,
+8:     pub body: Vec<u8>,
+9: }
+10: pub fn markdown_route_response(markdown: Option<String>) -> ExportHttpResponse {
+11:     match markdown {
+12:         Some(markdown) => ExportHttpResponse {
+13:             status: 200,
+14:             content_type: "text/markdown; charset=utf-8",
+15:             content_disposition: None,
+16:             body: markdown.into_bytes(),
+17:         },
+18:         None => ExportHttpResponse {
+19:             status: 404,
+20:             content_type: "application/json; charset=utf-8",
+21:             content_disposition: None,
+22:             body: br#"{"error":"session not found"}"#.to_vec(),
+23:         },
+24:     }
+25: }
+26: pub fn zip_route_response(
+27:     session_id: &str,
+28:     entries: Option<Vec<SessionLogZipEntry>>,
+29: ) -> ExportHttpResponse {
+30:     let Some(entries) = entries else {
+31:         return ExportHttpResponse {
+32:             status: 404,
+33:             content_type: "application/json; charset=utf-8",
+34:             content_disposition: None,
+35:             body: br#"{"error":"session not found"}"#.to_vec(),
+36:         };
+37:     };
+38:     match write_zip(&entries) {
+39:         Ok(body) => ExportHttpResponse {
+40:             status: 200,
+41:             content_type: "application/zip",
+42:             content_disposition: Some(format!(
+43:                 "attachment; filename=\"{}\"",
+44:                 session_log_zip_filename(session_id)
+45:             )),
+46:             body,
+47:         },
+48:         Err(error) => ExportHttpResponse {
+49:             status: 500,
+50:             content_type: "application/json; charset=utf-8",
+51:             content_disposition: None,
+52:             body: format!("{{\"error\":{}}}", serde_json::to_string(&error).unwrap()).into_bytes(),
+53:         },
+54:     }
+55: }
+56: pub fn dependencies_unavailable_response() -> ExportHttpResponse {
+57:     ExportHttpResponse {
+58:         status: 500,
+59:         content_type: "application/json; charset=utf-8",
+60:         content_disposition: None,
+61:         body: br#"{"error":"session log export is unavailable"}"#.to_vec(),
+62:     }
+63: }

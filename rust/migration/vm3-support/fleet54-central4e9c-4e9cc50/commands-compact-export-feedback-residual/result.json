@@ -1,0 +1,26 @@
+{
+  "lane": "commands-compact-export-feedback-residual",
+  "generated_at": "2026-11-29T11:53:51.952552Z",
+  "status": "blocked",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/commands-compact-export-feedback-residual",
+  "defect_count": 8,
+  "binary_built_at": "",
+  "runtime": {
+    "performed": false,
+    "blocked": true,
+    "blocker": "fleet runtime mkdir lock held continuously by bash-jobs-lifecycle-residual; this lane did not steal it and launched no product process",
+    "details": "runtime-blocked.json"
+  },
+  "binary_verification": {
+    "performed_before_wait": true,
+    "manifest_candidate_match": true,
+    "details": "binary-verification.json"
+  },
+  "headline": "Static exact-candidate validation confirms 8 residual compact/export/feedback defects, including the candidate-documented missing commands/execute endpoint; runtime archive/status probes were blocked by the serialized fleet lock, so this lane is reported blocked rather than pretending runtime coverage.",
+  "defects_file": "defects.json",
+  "pass_fail_matrix_file": "pass-fail-matrix.json",
+  "evidence_file": "evidence.md",
+  "central_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+  "summary": "Runtime probes blocked by continuously held fleet serialization lock; exact-candidate static validation still confirms 8 residual compact/export/feedback defects, led by the candidate-documented missing commands/execute endpoint."
+}

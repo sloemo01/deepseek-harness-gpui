@@ -1,0 +1,94 @@
+--- lines 1636-1656 ---
+ 1636	/// Icon artwork keys used by this surface (`ui-primitives` product-icon keys).
+ 1637	pub mod model_select_icons {
+ 1638	    /// Trigger and `/model` command glyph (`IconDataOutlineRegular`).
+ 1639	    pub const DATA_OUTLINE: &str = "data-outline/regular";
+ 1640	    /// Collapsed trigger chevron (`IconChevronDownOutlineRegular`).
+ 1641	    pub const CHEVRON_DOWN_OUTLINE: &str = "chevron-down-outline/regular";
+ 1642	    /// Root-cell drill chevron (`IconChevronRightOutlineRegular`).
+ 1643	    pub const CHEVRON_RIGHT_OUTLINE: &str = "chevron-right-outline/regular";
+ 1644	    /// Selected row check (`IconCheckOutlineRegular`).
+ 1645	    pub const CHECK_OUTLINE: &str = "check-outline/regular";
+ 1646	    /// Clear-search glyph (`IconCloseFillRegular`).
+ 1647	    pub const CLOSE_FILL: &str = "close-fill/regular";
+ 1648	    /// Selection-failure toast glyph (`IconWarningOutlineRegular`).
+ 1649	    pub const WARNING_OUTLINE: &str = "warning-outline/regular";
+ 1650	}
+ 1651	
+ 1652	/// `/model` command name in the oracle command registry.
+ 1653	pub const MODEL_COMMAND_NAME: &str = "model";
+ 1654	/// `/model` command and composer trigger glyph (`IconDataOutlineRegular`).
+ 1655	pub const MODEL_COMMAND_ICON_GLYPH: &str = "data-outline";
+ 1656	/// Composer model locale namespace.
+
+--- lines 2148-2216 ---
+ 2148	    pub disabled: bool,
+ 2149	    /// Open state for `aria-expanded` and the 180° chevron rotation.
+ 2150	    pub open: bool,
+ 2151	    /// Trigger glyph name for the regular-weight icon.
+ 2152	    pub icon: &'static str,
+ 2153	}
+ 2154	
+ 2155	fn locale_value(dictionary: &[(&str, &str)], key: &str) -> String {
+ 2156	    model_locale_copy(dictionary, key)
+ 2157	        .unwrap_or(key)
+ 2158	        .to_string()
+ 2159	}
+ 2160	
+ 2161	/// Derive the trigger exactly as `ModelSelect` does. `dictionary` is the `model`
+ 2162	/// namespace dictionary selected by the shell locale owner.
+ 2163	pub fn trigger_view(
+ 2164	    state: &ModelDirectoryState,
+ 2165	    current_choice: Option<&ModelChoice>,
+ 2166	    locked: bool,
+ 2167	    open: bool,
+ 2168	    dictionary: &[(&str, &str)],
+ 2169	) -> ModelTriggerView {
+ 2170	    let busy = state.pending.is_some();
+ 2171	    let waiting = current_choice.is_none() && state.status == DirectoryStatus::Loading;
+ 2172	    let model_label = if waiting {
+ 2173	        locale_value(dictionary, "trigger.loading")
+ 2174	    } else {
+ 2175	        current_choice.map_or_else(
+ 2176	            || locale_value(dictionary, "trigger.fallback"),
+ 2177	            |choice| choice.model.name.clone(),
+ 2178	        )
+ 2179	    };
+ 2180	    let provider_default = locale_value(dictionary, "effort.providerDefault");
+ 2181	    let effort_label = effort_label(
+ 2182	        current_choice,
+ 2183	        state.current.as_ref(),
+ 2184	        state.retained_effort.as_deref(),
+ 2185	        &provider_default,
+ 2186	    );
+ 2187	    let title = effort_label.as_ref().map_or_else(
+ 2188	        || model_label.clone(),
+ 2189	        |effort| format!("{model_label} · {effort}"),
+ 2190	    );
+ 2191	    let aria_label = if waiting {
+ 2192	        locale_value(dictionary, "trigger.loading")
+ 2193	    } else if current_choice.is_none() {
+ 2194	        locale_value(dictionary, "trigger.selectAria")
+ 2195	    } else if let Some(effort) = effort_label.as_ref() {
+ 2196	        interpolate_model_copy(
+ 2197	            model_locale_copy(dictionary, "trigger.ariaEffort").unwrap_or(""),
+ 2198	            &[("model", &model_label), ("effort", effort)],
+ 2199	        )
+ 2200	    } else {
+ 2201	        interpolate_model_copy(
+ 2202	            model_locale_copy(dictionary, "trigger.aria").unwrap_or(""),
+ 2203	            &[("model", &model_label)],
+ 2204	        )
+ 2205	    };
+ 2206	    ModelTriggerView {
+ 2207	        model_label,
+ 2208	        effort_label,
+ 2209	        title,
+ 2210	        aria_label,
+ 2211	        busy,
+ 2212	        disabled: locked,
+ 2213	        open,
+ 2214	        icon: MODEL_COMMAND_ICON_GLYPH,
+ 2215	    }
+ 2216	}
+

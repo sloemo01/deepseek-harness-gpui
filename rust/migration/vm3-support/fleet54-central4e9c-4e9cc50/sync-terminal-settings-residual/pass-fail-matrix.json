@@ -1,0 +1,87 @@
+{
+  "lane": "sync-terminal-settings-residual",
+  "central_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+  "matrix_generated_at": "2026-11-29T11:40:13.257166+00:00",
+  "rows": [
+    {
+      "id": "STS-001",
+      "surface": "session event synchronization / stale client",
+      "result": "fail",
+      "classification": "residual-confirmed-static",
+      "severity": "critical",
+      "decisive_evidence": "Per-session session/follow remains exactly one physical websocket generation. Carrier disconnect/end completes startup/error state and exits the task; the stored StreamFailureListener is never invoked (exact negative grep), no reconnect chain is installed, dispose aborts without awaiting quiescence, and session/control handle_connected refreshes list/projection state without resynchronizing already-open per-session streams."
+    },
+    {
+      "id": "STS-002R",
+      "surface": "session follow restart/rebaseline generation",
+      "result": "fail",
+      "classification": "residual-confirmed-static",
+      "severity": "critical",
+      "decisive_evidence": "restart() writes true into the original immutable stop watch, creates a fresh false channel and discards it, does not directly abort the old task, and passes self.stop.subscribe()\u2014already true\u2014to the replacement. The replacement drops its first websocket message before parsing, so the Rebaseline repair path can never install its snapshot."
+    },
+    {
+      "id": "STS-003",
+      "surface": "session journal ordering, transport repair, assistant stream",
+      "result": "fail",
+      "classification": "residual-confirmed-static",
+      "severity": "critical",
+      "decisive_evidence": "The native transport still publishes snapshot/event/assistant frames directly without oracle-equivalent durable duplicate/overlap/gap/cursor validation, bounded page repair, or assistant-revision fencing. wire.rs decodes revision but assistant_stream.rs has no revision use; buffer_older remains a no-op while the object layer now forwards older entries into it. STS-002R makes the partial Rebaseline escape ineffective."
+    },
+    {
+      "id": "STS-004",
+      "surface": "forwarded remote events / multi-client waterfall behavior",
+      "result": "fail",
+      "classification": "residual-confirmed-static",
+      "severity": "critical",
+      "decisive_evidence": "GPUI owner $events streams still process ready/emit frames only. waterfall and cancel frames are ignored, and exact grep finds no waterfall, $events/result, RemoteEventDownlink, or parse_remote_event implementation. Scoped Host waterfalls delivered to this owner client can remain unanswered and first-result/delegation semantics diverge."
+    },
+    {
+      "id": "STS-005",
+      "surface": "terminal close/create ordering",
+      "result": "pass",
+      "classification": "fixed-still-passing",
+      "severity": "high",
+      "decisive_evidence": "u004c/model.rs is byte-identical to fleet53 fixed implementation and joins operation_lock before remote.close."
+    },
+    {
+      "id": "STS-006",
+      "surface": "terminal stale-client cleanup",
+      "result": "fail",
+      "classification": "residual-confirmed-static",
+      "severity": "high",
+      "decisive_evidence": "dispose() aborts lifetime/connector/attachment work and returns without awaiting connector, stream iterator, detached stream cleanup, or input-pump quiescence. detach() cancels pieces but does not track or join cleanup, unlike the oracle\u2019s active plus previously detached cleanup await."
+    },
+    {
+      "id": "STS-007",
+      "surface": "terminal input-control broadcast on attachment drop",
+      "result": "fail",
+      "classification": "residual-confirmed-static",
+      "severity": "medium",
+      "decisive_evidence": "Explicit async detach() broadcasts state when controlling input is removed, but TerminalAttachment Drop clears controller without broadcast_state(). Other clients can retain stale writable/controller state because dropping the attachment is part of the public Rust contract."
+    },
+    {
+      "id": "STS-101",
+      "surface": "model catalog/settings synchronization and reconnect generation",
+      "result": "fail",
+      "classification": "residual-narrowed-confirmed-static",
+      "severity": "medium",
+      "decisive_evidence": "Fleet54 fixes much of the fleet53 invalidation defect: refresh_model_catalog now clears the picker catalog, resets status, increments model_catalog_generation through request_model_catalog, eagerly reloads, drops pre-invalidation responses by generation, and projects the picker on settlement. However connection/reset still only notifies the goal activation bus; it does not resetGeneration the shared catalog or resetConnected/invalidate in-flight selection generations. Exact grep finds no resetConnected/resetGeneration equivalent. The separate ModelsSettingsStore invalidation predicate still omits llm/models-updated even though the oracle refreshes on it."
+    },
+    {
+      "id": "STS-102",
+      "surface": "session/selectModel reasoningEffort wire shape / model selection synchronization",
+      "result": "fail",
+      "classification": "residual-confirmed-static",
+      "severity": "high",
+      "decisive_evidence": "select_model still emits \"reasoningEffort\": selection.reasoning_effort through serde_json::json!. None therefore serializes as null, while both the oracle and Rust SelectModelRequest contract omit the property when absent. Host reasoning validation treats null as an explicit unsupported effort for non-reasoning models, so provider-default/non-reasoning selection can be rejected or lose dynamic-default semantics."
+    },
+    {
+      "id": "POS-SETTINGS-RESYNC",
+      "surface": "settings document multi-client resync",
+      "result": "pass-with-scope-note",
+      "classification": "improved/still-present",
+      "severity": "informational",
+      "decisive_evidence": "permission/settings listener coalesces settings/document-updated at main.rs:3505-3528; apply_host_event requests a fresh settings/describe at main.rs:7317-7321. Effect-row optimistic write behavior is outside this lane."
+    }
+  ]
+}

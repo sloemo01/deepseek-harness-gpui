@@ -1,0 +1,15 @@
+2026-11-29T11:33-11:37Z inspected /Users/devin/dsh-fleet54-runtime/build-manifest.json and fleet53 baseline artifacts (read-only)
+2026-11-29T11:37-11:44Z read-only exact-candidate git show/git grep/git diff/git log inspections in /Users/devin/repos/deepseek-harness-gpui and exact-oracle inspections in /Users/devin/repos/deepseek-harness
+2026-11-29T11:40:13Z initial python3 driver/generate_static_evidence.py run (superseded by final regeneration)
+2026-11-29T11:44:15Z initial python3 driver/supplement_static_evidence.py run (superseded by final regeneration)
+2026-11-29T11:48:34.735579Z python3 driver/generate_static_evidence.py
+2026-11-29T11:48:35.748957Z python3 driver/supplement_static_evidence.py
+2026-11-29T11:48:34-36Z extractor ran exact git show/git grep at candidate 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 and exact oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96; exact invocations are recorded in mechanical-grep.txt
+2026-11-29T11:48:34-36Z sha256/stat verification of /tmp/dshcentralrel-target/release/dsh and dsh-gpui inside extractor; both exact manifest matches
+2026-11-29T11:49:34.837531Z generated standard-patch-oracle.diff with Python difflib from exact oracle/candidate git-show bytes
+2026-11-29T11:49:44.779381Z final mkdir attempt on /tmp/dsh54-runtime-lock; not acquired, owner lane=bash-jobs-lifecycle-residual fleet54 pid=29721; no lock theft and no app process launched
+2026-11-29T11:49:48.991575Z finalized pass-fail-matrix.json runtime disposition labels
+2026-11-29T11:52:36Z wrote evidence.md
+2026-11-29T11:52-11:54Z assembled result.json and final artifact validation
+
+No dsh/dsh-gpui/app process was launched by this lane. No cargo build, broad test suite, dependency install, extra worktree, branch switch, product-source edit, commit, push, or PR occurred.

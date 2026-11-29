@@ -1,0 +1,36 @@
+{
+  "blank_reused_on_round2": true,
+  "durable_target_log": {
+    "contains_probe": true,
+    "event_lines": 12,
+    "sha256": "b8af09c6c00c8da426536677a13e65db7649478be65cf43f5b0406f4a3d8a188",
+    "size": 12943
+  },
+  "generated_at": "2026-11-29T11:54:38.992063Z",
+  "lock_released": true,
+  "manual_nonblank_selection": {
+    "click_utc": "2026-11-29T11:52:33.241611Z",
+    "screenshot_sha256": "eca29ddd18bce2d53b4130ac51674b93d519939d7bd12adddb6bb17e6cec8db7",
+    "screenshot_utc": "2026-11-29T11:52:41.118627Z",
+    "seconds_after_click": 7.877,
+    "visual_observation": "session chrome/title fleet54 relaunch probe row, Standard mode, Chat/Trajectory tabs and docked composer are visible; transcript body is empty with no user message row"
+  },
+  "round1_blank_session": "session-564fe15b-c4aa-4665-9a3d-8a8f0636c489",
+  "round1_selection_file_exists_after_gui_round": false,
+  "round1_session_count": 2,
+  "round2_seeded": {
+    "byte_identical": true,
+    "early_seconds_after_backend_ready": 1.734,
+    "early_sha256": "66c2167ca9969d02f05f9ef2a85acc00fba538c09c03b6d2a4038f4797e389f0",
+    "settled_seconds_after_backend_ready": 9.008,
+    "settled_sha256": "66c2167ca9969d02f05f9ef2a85acc00fba538c09c03b6d2a4038f4797e389f0",
+    "visual_observation": "both frames show the hero New Session composer; the saved fleet54 relaunch probe row remains unselected in the sidebar"
+  },
+  "round2_session_count": 2,
+  "runtime_state_removed": true,
+  "seeded_selection_exact_oracle_shape": {
+    "dsh.sessions.current": "{\"sessionId\":\"session-3891d2c7-752d-4faa-a7ea-1a454fda8c97\"}"
+  },
+  "target_session": "session-3891d2c7-752d-4faa-a7ea-1a454fda8c97",
+  "workspace": "dd7e2c15-0750-4fba-9a0b-49ba4310974a"
+}

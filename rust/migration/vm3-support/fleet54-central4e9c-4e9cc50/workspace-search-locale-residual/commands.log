@@ -1,0 +1,72 @@
+# Exact command families used (fleet54 workspace-search-locale-residual)
+
+All product-source inspection used exact commit `4e9cc5011a648ce53bcf7f3de5bf58f6454b7057`; no branch was switched and no product file was edited.
+
+## Artifact and manifest setup
+
+```sh
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/workspace-search-locale-residual
+cat /Users/devin/dsh-fleet54-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet54-runtime/dsh /Users/devin/dsh-fleet54-runtime/dsh-gpui
+stat -f '%N size=%z mtime=%Sm' /Users/devin/dsh-fleet54-runtime/dsh /Users/devin/dsh-fleet54-runtime/dsh-gpui
+```
+
+## Exact-source extraction (read-only; temp only)
+
+```sh
+rm -rf /tmp/dsh54-wsl-src
+mkdir -p /tmp/dsh54-wsl-src/candidate/...
+cd /Users/devin/repos/deepseek-harness-gpui
+git show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/dsh-gpui/src/main.rs > /tmp/dsh54-wsl-src/candidate/rust/apps/dsh-gpui/src/main.rs
+git show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/dsh-gpui/src/workspace_files.rs > /tmp/dsh54-wsl-src/candidate/rust/apps/dsh-gpui/src/workspace_files.rs
+git show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-sidebar-files/src/units/u162a/controller.rs > /tmp/dsh54-wsl-src/candidate/rust/crates/client/ui-sidebar-files/src/units/u162a/controller.rs
+git show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-sidebar-files/src/units/u162a/locales.rs > /tmp/dsh54-wsl-src/candidate/rust/crates/client/ui-sidebar-files/src/units/u162a/locales.rs
+git show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-sidebar-files/src/units/u162a/model.rs > /tmp/dsh54-wsl-src/candidate/rust/crates/client/ui-sidebar-files/src/units/u162a/model.rs
+git show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs > /tmp/dsh54-wsl-src/candidate/rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs
+git show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/api/workspace-files/src/units/u008b/mod.rs > /tmp/dsh54-wsl-src/candidate/rust/crates/api/workspace-files/src/units/u008b/mod.rs
+```
+
+## Mechanical scans/probes
+
+```sh
+python3 scan_integration.py > integration-wiring-scan.json
+python3 scan_rendered_keys.py > rendered-key-scan.json
+python3 probe_unicode_order_highlight.py > unicode-order-highlight-probe.json
+node compare_locale_dictionaries.cjs > sidebar-files-locale-diff.json
+# rg probe: create temporary real.txt plus link.txt symlink, run `rg --files --sort=path`, delete temp tree
+```
+
+The scanner scripts were copied from the lane's fleet53 artifacts and mechanically retargeted only for `/tmp/dsh54-wsl-src` and the fleet54 commit; outputs were regenerated fresh against exact candidate source. The locale comparator is new for fleet54 and evaluates the TypeScript oracle module through the repository's existing TypeScript compiler package.
+
+## Exact source identity/diff checks
+
+```sh
+git -C /Users/devin/repos/deepseek-harness-gpui show 6839679c8d6163bd9a392e397c242a1b385b661f:<path>
+git -C /Users/devin/repos/deepseek-harness-gpui show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:<path>
+# sha256 comparison recorded in source-identity.json
+# function-body extraction/comparison recorded in relevant-main-function-identity.json
+```
+
+## Oracle provenance
+
+```sh
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+# 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+nl -ba packages/client/ui-sidebar-files/src/client/FileNavigator.tsx
+nl -ba packages/client/ui-sidebar-files/src/client/FileTree.tsx
+nl -ba packages/client/ui-sidebar-files/src/client/face.ts
+nl -ba packages/api/workspace-files/src/search.ts
+nl -ba packages/client/locale/src/client/index.ts
+```
+
+## Runtime serialization attempt
+
+```sh
+python3 runtime_workspace_files.py
+```
+
+The script verifies the manifest and hashes before attempting `mkdir /tmp/dsh54-runtime-lock`, writes lane owner/pid only if acquired, seeds only a temporary isolated host/workspace, launches only `/Users/devin/dsh-fleet54-runtime/dsh*` after lock acquisition, and removes `/tmp/dsh54-workspace-search-locale-residual-runtime` in `finally`. At the time of this log it was a serialized lock waiter; observed owners are in `logs/runtime-actions.jsonl`.
+
+## Runtime finalization
+
+Continuous serialized observation 2026-11-29T11:43:58Z through 11:49:16Z found `/tmp/dsh54-runtime-lock` owned by `bash-jobs-lifecycle-residual fleet54` pid 29721. The watcher was stopped without acquiring the lock; no `dsh`/`dsh-gpui` process launched, no temp runtime tree existed, and `screenshots/STATUS.json` records blocked-before-launch.

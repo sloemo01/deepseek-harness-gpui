@@ -1,0 +1,4 @@
+{
+  "reason": "This lane's decisive evidence is exact static control-flow plus a serialized desktop-host unary probe. No GUI screenshot was taken; the runtime probe does not drive dsh-gpui because commands/execute composition is absent and catalog contents are backend-ownership confounded.",
+  "screenshot_utc": ""
+}

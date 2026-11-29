@@ -1,0 +1,7 @@
+32: ### Commands and interaction
+33: 
+34: - `commands/list` `{agentId}` is composed and has runtime evidence in `desktop_remote_commands_list_serves_the_session_command_catalog`.
+35: - `commands/execute` `{agentId,line,submittedAttachments}` is consumed by the shell but is **not composed**; residual gap GPUI-BC-004. The command runtime exists, but no production `CommandAgent` adapter is composed, so registering it would have been a stub.
+36: - `permissionPresets/catalog` `{}` is composed when a permission-preset profile contribution exists.
+37: - `permissionPresets/set` `{request:{sessionId,preset}}` is consumed but **not composed**; residual gap GPUI-BC-005. Oracle behavior resolves the live `ctx.sessions` object and appends durable knob events; Rust currently has only `CatalogLiveSessions` that resolves no live session, so exposing it without the live-session adapter would violate the oracle.
+38: - `productAnalytics/report` `{event}` is composed.

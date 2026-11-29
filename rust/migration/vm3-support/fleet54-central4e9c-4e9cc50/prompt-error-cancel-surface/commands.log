@@ -1,0 +1,19 @@
+# Exact validation commands (run from read-only repos; no checkout switch or product edit)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/prompt-error-cancel-surface
+cat /Users/devin/dsh-fleet54-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet54-runtime/dsh /Users/devin/dsh-fleet54-runtime/dsh-gpui
+git -C /Users/devin/repos/deepseek-harness-gpui show -s --format='%H%n%cI' 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'prompt_error|promptError|PromptError' 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- rust/apps
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'prompt_error_text|PromptErrorSurface' 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- rust
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 6839679c8d6163bd9a392e397c242a1b385b661f 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- rust/apps/dsh-gpui/src/main.rs rust/crates/api/session-controller/src/units/u003/session.rs rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs rust/crates/client/ui-core/src/states.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/api/session-controller/src/units/u003/session.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/dsh-gpui/src/main.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-core/src/states.rs
+nl -ba /Users/devin/repos/deepseek-harness/packages/api/session-controller/src/client/sessions/session.ts
+nl -ba /Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/skeleton/InputBar.tsx
+nl -ba /Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/apply.ts
+nl -ba /Users/devin/repos/deepseek-harness/packages/client/ui-primitives/src/Toast.tsx
+NVIDIA_NIM_API_KEY=<secret-bound-at-runtime> python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/prompt-error-cancel-surface/run-runtime.py

@@ -1,0 +1,35 @@
+# Exact commands / command equivalents used by composer-icons-geometry-residual fleet54
+# All candidate source reads used exact git object 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057.
+# No product source was edited; no branch was switched; no dependency/build/test suite was run.
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/composer-icons-geometry-residual
+cat /Users/devin/dsh-fleet54-runtime/build-manifest.json
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+shasum -a 256 /Users/devin/dsh-fleet54-runtime/dsh-gpui
+
+# Relevant exact-object diff and source stability evidence:
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 6839679c8d6163bd9a392e397c242a1b385b661f 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs rust/apps/dsh-gpui/src/main.rs rust/apps/dsh-gpui/src/model_picker.rs rust/crates/client/ui-model-selection/src/units/u142b/mod.rs rust/crates/client/ui-permission-presets/src/units/u147b/view.rs rust/crates/client/ui-conversation/src/units/u125b/skeleton_model.rs rust/crates/client/ui-conversation/src/units/u119c/layout.rs rust/crates/client/ui-conversation/src/units/u117c/width.rs rust/crates/ui-prelude/src/generated/icons.rs rust/crates/ui-prelude/src/icons.rs
+git -C /Users/devin/repos/deepseek-harness-gpui diff --unified=6 6839679c8d6163bd9a392e397c242a1b385b661f 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- rust/apps/dsh-gpui/src/model_picker.rs rust/apps/dsh-gpui/src/main.rs > fleet53-to-candidate-relevant-diff.txt
+python3 validate_static.py > static-validate.log 2>&1
+# validate_static.py internally runs git show <exact-rev>:<path> for every candidate/oracle source object.
+
+# Focused exact-object inspections whose line-number output is preserved in excerpts/:
+git -C /Users/devin/repos/deepseek-harness-gpui show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/dsh-gpui/src/main.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/dsh-gpui/src/model_picker.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-model-selection/src/units/u142b/mod.rs
+git -C /Users/devin/repos/deepseek-harness show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-conversation/src/client/skeleton/InputBar.tsx
+git -C /Users/devin/repos/deepseek-harness show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-conversation/src/client/skeleton/InputBar.module.css
+git -C /Users/devin/repos/deepseek-harness show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-model-selection/src/client/ModelSelect.tsx
+git -C /Users/devin/repos/deepseek-harness show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-model-selection/src/client/ModelSelect.module.css
+
+# Corroborating exact-candidate runtime crop commands (source screenshot was produced by fleet54 memory-payload-node-attribution with the same manifest binary):
+ffmpeg -y -loglevel error -i ../memory-payload-node-attribution/screenshot-boot.png -vf crop=260:90:1060:650 corroborating-crops/exact-candidate-hero-model-trigger-memory-boot-crop.png
+ffmpeg -y -loglevel error -i ../memory-payload-node-attribution/screenshot-boot.png -vf crop=850:280:470:430 corroborating-crops/exact-candidate-hero-composer-memory-boot-crop.png
+ffmpeg -y -loglevel error -i ../memory-payload-node-attribution/screenshot-boot.png -vf crop=850:170:470:400 corroborating-crops/exact-candidate-hero-workspace-modal-context-crop.png
+shasum -a 256 oracle-hero-composer-4b399c39.png oracle-crops/*.png corroborating-crops/*.png
+
+# Serialized own runtime probe command (waits for /tmp/dsh54-runtime-lock; see runtime-results.json/logs):
+cd /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/composer-icons-geometry-residual && python3 runtime_probe.py > runtime-probe.stdout 2> runtime-probe.stderr
+ffmpeg -y -loglevel error -i oracle-crops/oracle-hero-control-row-crop.png -vf crop=260:90:520:20 oracle-crops/oracle-model-trigger-normal-width-crop.png

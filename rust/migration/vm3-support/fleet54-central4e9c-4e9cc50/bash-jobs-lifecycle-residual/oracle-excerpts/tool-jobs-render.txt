@@ -1,0 +1,34 @@
+    51	/**
+    52	 * Render generic status with optional detail.
+    53	 * @param snapshot - job state to render.
+    54	 * @returns a bracketed status line.
+    55	 */
+    56	export function statusLine(snapshot: Pick<PublicJobSnapshot, 'status' | 'detail'>): string {
+    57	  return snapshot.detail !== undefined
+    58	    ? `[status: ${snapshot.status}, ${snapshot.detail}]`
+    59	    : `[status: ${snapshot.status}]`
+    60	}
+    61	
+    62	/**
+    63	 * Render one consuming read for the model: stdout and unlabeled chunks in
+    64	 * order, then every stderr chunk in one `[stderr]` section, exactly as the
+    65	 * shell tools render a foreground result. `log` chunks are producer
+    66	 * narration for observers and never reach the model. Lost bytes — the cursor
+    67	 * fell behind the ring's retention, or a model-visible chunk carries a
+    68	 * producer-side gap — end the read with the shell tools' dropped-output
+    69	 * notice, naming the spill files the job's sources keep.
+    70	 * @param chunks - the chunks since the model cursor, in offset order.
+    71	 * @param lossy - whether bytes before `chunks` were evicted unread.
+    72	 * @param spillPaths - the complete-stream files the job currently advertises (`JobView.output.spillPaths`).
+    73	 * @returns the delta text, possibly empty.
+    74	 */
+    75	export function renderModelDelta(chunks: readonly JobChunk[], lossy: boolean, spillPaths: readonly string[]): string {
+    76	  const visible = chunks.filter(chunk => chunk.channel !== 'log')
+    77	  const out = visible.filter(chunk => chunk.channel !== 'stderr').map(chunk => chunk.text).join('')
+    78	  const err = visible.filter(chunk => chunk.channel === 'stderr').map(chunk => chunk.text).join('')
+    79	  const separator = out.length > 0 && !out.endsWith('\n') ? '\n' : ''
+    80	  const body = out + (err.length > 0 ? `${separator}[stderr]\n${err}` : '')
+    81	  if (!lossy && !visible.some(chunk => chunk.gapBefore === true)) return body
+    82	  const notice = `[some output was dropped from memory; full output: ${spillPaths.length > 0 ? spillPaths.join(', ') : '(unavailable)'}]`
+    83	  return `${body}${body.length > 0 && !body.endsWith('\n') ? '\n' : ''}${notice}`
+    84	}

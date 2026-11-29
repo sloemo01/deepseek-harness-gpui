@@ -1,0 +1,20 @@
+2026-11-29T11:33:40Z mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/stats-pills-elapsed-residual
+2026-11-29T11:33:41Z cat /Users/devin/dsh-fleet54-runtime/build-manifest.json
+2026-11-29T11:33:45Z shasum -a 256 /tmp/dshcentralrel-target/release/dsh-gpui /tmp/dshcentralrel-target/release/dsh
+2026-11-29T11:33:50Z stat -f '%N mtime %Sm size %z' /tmp/dshcentralrel-target/release/dsh-gpui /tmp/dshcentralrel-target/release/dsh
+2026-11-29T11:34:00Z inspect fleet53 baseline result/evidence for prior-candidate overlap only
+2026-11-29T11:34:10Z compare exact blob hashes: git -C /Users/devin/repos/deepseek-harness-gpui show 6839679c8d6163bd9a392e397c242a1b385b661f:<path> vs 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:<path>
+2026-11-29T11:34:20Z copy/adapt lane-local mechanical and runtime probes; no product source mutation
+2026-11-29T11:34:40Z cd /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/stats-pills-elapsed-residual && python3 mechanical_compare.py > mechanical_compare.stdout.json 2> mechanical_compare.stderr.log
+2026-11-29T11:35:00Z cd /Users/devin/repos/deepseek-harness && ./node_modules/.bin/tsx /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/stats-pills-elapsed-residual/oracle_probe.ts > /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/stats-pills-elapsed-residual/oracle-probe.json
+2026-11-29T11:35:00Z cd /Users/devin/repos/deepseek-harness && ./node_modules/.bin/tsx /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/stats-pills-elapsed-residual/oracle_projection_probe.ts > /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/stats-pills-elapsed-residual/oracle-projection-probe.json
+2026-11-29T11:35:05Z cd /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/stats-pills-elapsed-residual && python3 projection_compare.py > projection_compare.stdout.json 2> projection_compare.stderr.log
+2026-11-29T11:35:20Z generate rust-candidate-excerpts.txt with git show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:<path>; generate oracle-excerpts.txt from /Users/devin/repos/deepseek-harness
+2026-11-29T11:36:44Z first runtime_validate.py attempt seeded exact binary but clicked before asynchronous workspace row render; preserved under runtime-attempt1-selection-miss/
+2026-11-29T11:40:58Z patch lane-local driver fallback click coordinate only; python3 -m py_compile driver/runtime_validate.py driver/seed_runtime.py
+2026-11-29T11:40:58Z cd /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/stats-pills-elapsed-residual && python3 driver/runtime_validate.py 900 > runtime-driver.stdout.json 2> runtime-driver.stderr.log
+2026-11-29T11:41:37Z runtime lock /tmp/dsh54-runtime-lock acquired; exact dsh-gpui pid 47946 launched
+2026-11-29T11:42:11Z runtime interaction complete, process exit 0, temp state removed, lock released
+2026-11-29T11:42:25Z cd /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/stats-pills-elapsed-residual && python3 analyze_runtime_popovers.py > runtime-popover-ocr-analysis.stdout.json 2> runtime-popover-ocr-analysis.stderr.log
+2026-11-29T11:43:00Z generate pass-fail-matrix.json, defects.json, fleet45-to-candidate-regression-diff.txt, fleet53-to-candidate-blob-comparison.json
+2026-11-29T11:44:25.746321Z write evidence.md and result.json; validate JSON artifacts and temp cleanup

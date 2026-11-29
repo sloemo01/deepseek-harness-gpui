@@ -1,0 +1,70 @@
+README replacement contract:
+    44	`ctx.contextMenus.resolve(target)` gives a separate occurrence for another renderer. Subscribe to its immutable action views, select a published ID, and dispose it when its owner closes. Views contain presentation fields only. Callbacks remain in the registry and execute at most once. Dismissal and replacement cancel metadata, but an action already selected owns its own execution and cancellation. Rejected providers and actions produce a persistent overlay toast; an action’s localized `failureLabel` supplies operation-specific recovery guidance.
+    45	
+    46	`ctx.contextMenus.notify(text, success, action?)` can attach a localized text action through the shared Toast. The action provides `label`, `run`, and `failureLabel`; clicking dismisses the toast before execution, and rejection reports its failure label. A dismissed or replaced toast cannot execute its action again.
+    47	
+    48	Shared popups wait for every contribution to settle or time out before appearing. A repeated gesture within four CSS pixels closes the same target; a farther gesture replaces it with a separate fade. `ready` gives custom renderers the same preparation point. Structured action icons align within each divider group; component contributions retain their own layout. Normal dismissal retains the popup for 80ms, replacement for 10ms; opening waits at least 20ms and fades in over 40ms. Reduced motion suppresses the fade.
+    49	
+
+index.ts outside/context/escape listeners:
+   147	  ctx.effect(() => {
+   148	    const outside = (event: PointerEvent): void => {
+   149	      if (event.button === 2 || (event.target instanceof Node && isContextMenuTrigger(event.target))
+   150	        || (event.target instanceof Element && event.target.closest('[role="menu"]'))) return
+   151	      close()
+   152	    }
+   153	    const context = (event: MouseEvent): void => { if (!event.defaultPrevented) close() }
+   154	    const escape = (event: KeyboardEvent): void => {
+   155	      if (active !== undefined && instance.getSnapshot().target === null && event.key === 'Escape') {
+   156	        event.preventDefault(); event.stopImmediatePropagation(); close()
+   157	      }
+   158	    }
+   159	    document.addEventListener('pointerdown', outside)
+   160	    document.addEventListener('contextmenu', context)
+   161	    window.addEventListener('keydown', escape, true)
+   162	    return () => {
+   163	      disposed = true; cancelOpening(); clearTimeout(closeTimer); registry.dispose(); instance.actions.close()
+   164	      document.removeEventListener('pointerdown', outside)
+   165	      document.removeEventListener('contextmenu', context)
+   166	      window.removeEventListener('keydown', escape, true)
+   167	    }
+   168	  }, 'context menu: lifetime')
+
+Menu.tsx Escape contract/code:
+   104	
+   105	/**
+   106	 * Render an anchored dropdown menu. While the list is open its keys mirror the
+   107	 * composer's: Tab settles the focused row — from the trigger, Tab enters the
+   108	 * list instead — and Escape or Shift+Tab close it and return focus to the
+   109	 * anchor's first button, and selecting a row does the same — the rows unmount
+   110	 * with the list. Only a keyboard on the trigger or inside the list is
+   111	 * intercepted; Tab presses elsewhere on the page stay the browser's. Escape
+   112	 * first returns from a visible child, while ArrowRight enters and ArrowLeft returns.
+
+   405	      if (inSearch && e.key === 'Enter' && !e.shiftKey) {
+   406	        e.preventDefault()
+   407	        if (!e.repeat) menuButtons(viewportRef.current).find(button =>
+   408	          button.getAttribute('role') === 'menuitem' && button.getAttribute('aria-disabled') !== 'true')?.click()
+   409	        return
+   410	      }
+   411	      if (e.key === 'Escape' && !e.shiftKey) {
+   412	        e.preventDefault()
+   413	        if (e.repeat) return
+   414	        if (submenuEvents.current.returnToParent()) return
+   415	        // Closing hands the keyboard back when the menu had it — and, as this
+   416	        // primitive always did for autoFocus menus, when it held the keyboard
+   417	        // and lost it again (a row that unmounted under it).
+   418	        onClose()
+
+   507	    const onEscape = (event: KeyboardEvent): void => { if (event.key === 'Escape') onKeyDown(event) }
+   508	    const onOtherKey = (event: KeyboardEvent): void => { if (event.key !== 'Escape') onKeyDown(event) }
+   509	    document.addEventListener('keydown', onOtherKey)
+   510	    document.addEventListener('keydown', onEscape, true)
+   511	    window.addEventListener('blur', onWindowBlur)
+   512	    return () => {
+   513	      composition.dispose()
+   514	      document.removeEventListener('pointerdown', onPointerDown)
+   515	      document.removeEventListener('click', onOtherTrigger, true)
+   516	      document.removeEventListener('keydown', onOtherKey)
+   517	      document.removeEventListener('keydown', onEscape, true)
+

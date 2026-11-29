@@ -1,0 +1,27 @@
+{
+  "backend_ready_detected_at": null,
+  "binary_built_at": "2026-11-29T11:33:17.537254+00:00",
+  "cli_probe_at": "2026-11-29T12:02:26.255511Z",
+  "final_screenshot_at": "2026-11-29T12:03:01.034686Z",
+  "finished_at": "2026-11-29T12:03:05.113333Z",
+  "gui_launched_at": "2026-11-29T12:02:26.277377Z",
+  "lock_acquired_at": "2026-11-29T12:02:26.202955Z",
+  "relative_seconds": {
+    "screenshots/00-paint-early-a.png": 0.280579,
+    "screenshots/00a-paint-early-aa.png": 0.493912,
+    "screenshots/00b-paint-early-ab.png": 0.696657,
+    "screenshots/00c-paint-early-ac.png": 0.923853,
+    "screenshots/01-paint-early-b.png": 1.165105,
+    "screenshots/02-paint-early-c.png": 1.44862,
+    "screenshots/03-paint-early-d.png": 1.88011,
+    "screenshots/04w-03s-waiting-preview-modal.png": 23.199863,
+    "screenshots/05-after-escape.png": 24.734545,
+    "screenshots/06-after-backdrop-click.png": 25.809612,
+    "screenshots/07-after-tab.png": 26.595989,
+    "screenshots/08-after-enter.png": 28.586627,
+    "screenshots/09-after-modal-scroll.png": 30.672861,
+    "screenshots/10-after-continue-click.png": 33.186599,
+    "screenshots/11-after-composer-probe.png": 34.757309
+  },
+  "settled_modal_screenshot_at": "2026-11-29T12:02:49.983683Z"
+}

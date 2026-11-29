@@ -1,0 +1,67 @@
+{
+  "candidate_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+  "candidate_refs": {
+    "forced_workspace_hint_blankness": "rust/apps/dsh-gpui/src/main.rs:1826-1834",
+    "hydration_snapshot_subscription": "rust/apps/dsh-gpui/src/main.rs:1853-1950",
+    "install_session_runtime_forced_blank_and_hydration": "rust/apps/dsh-gpui/src/main.rs:1784-1955",
+    "no_declined_blank_projection_reload": "rust/apps/dsh-gpui/src/main.rs:2286-2338",
+    "selection_struct_memory_only": "rust/crates/client/ui-core/src/workspace/navigation.rs:19-26",
+    "shell_phase_uses_forced_blankness": "rust/apps/dsh-gpui/src/main.rs:989-1021,19290-19353",
+    "startup_install_terminal_error": "rust/apps/dsh-gpui/src/main.rs:21509-21525",
+    "startup_no_saved_selection": "rust/apps/dsh-gpui/src/main.rs:21378-21435",
+    "unwired_restoration_plan": "rust/crates/client/ui-core/src/workspace/navigation.rs:326-370"
+  },
+  "exact_source_checkout": "/Users/devin/dsh-central-baea",
+  "exact_source_head": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+  "generated_at": "2026-11-29T11:37:30.710858Z",
+  "mechanical_identity_vs_fleet53": {
+    "connect_workspace_session": {
+      "candidate_lines": 54,
+      "identical_to_fleet53": true,
+      "sha256_candidate": "6005d089b93f940940c7920e54a9fb0f18d606c6e5e9fadf89c73ec477311c94",
+      "sha256_fleet53": "6005d089b93f940940c7920e54a9fb0f18d606c6e5e9fadf89c73ec477311c94"
+    },
+    "install_session_runtime": {
+      "candidate_lines": 194,
+      "identical_to_fleet53": true,
+      "sha256_candidate": "1e2e960f51b5a66dbcb150ab1da619b2dca10dd412b84273b4fc536154eed810",
+      "sha256_fleet53": "1e2e960f51b5a66dbcb150ab1da619b2dca10dd412b84273b4fc536154eed810"
+    },
+    "recent_workspace_id": {
+      "candidate_lines": 27,
+      "identical_to_fleet53": true,
+      "sha256_candidate": "76fbfd241e0892d3f2f15512d6f312624d58db9916acba4aff15eb918a64d66e",
+      "sha256_fleet53": "76fbfd241e0892d3f2f15512d6f312624d58db9916acba4aff15eb918a64d66e"
+    },
+    "startup_ready_recent_initialize_block": {
+      "candidate_lines": 49,
+      "identical_to_fleet53": true,
+      "sha256_candidate": "a15f016711a277ea37c66dba77c23056fd597ac6a39fb5b8b665d07c247d4c4f",
+      "sha256_fleet53": "a15f016711a277ea37c66dba77c23056fd597ac6a39fb5b8b665d07c247d4c4f"
+    }
+  },
+  "navigation_rs_diff_exit_code_0_means_identical": 0,
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "oracle_refs": {
+    "conversation_rendering": "packages/client/ui-conversation/src/client/skeleton/ConversationContent.tsx:203-224",
+    "declined_blank_projection_reload": "packages/client/ui-workspace/src/client/navigation.ts:261-279",
+    "default_failure": "packages/client/ui-workspace/src/client/navigation.ts:506-512",
+    "hero_settling_blankness": "packages/client/ui-conversation/src/client/skeleton/ConversationMainPanel.tsx:23-35",
+    "replace_main_write": "packages/client/ui-workspace/src/client/navigation.ts:533-554",
+    "restore_selection": "packages/client/ui-workspace/src/client/navigation.ts:474-503",
+    "selection_persistence": "packages/client/ui-workspace/src/client/navigation.ts:175-176",
+    "snapshot_store_localstorage_contract": "packages/client/store/src/index.ts:146-162",
+    "startup_history_no_create_test": "packages/client/ui-workspace/tests/workspaces-service.client.spec.ts:359-364",
+    "startup_watcher_retry": "packages/client/ui-workspace/src/client/navigation.ts:440-461"
+  },
+  "production_navigator_or_restoration_references_outside_definition": [],
+  "production_persistence_matches": [],
+  "runtime_confirmation": {
+    "confirmed_at": "2026-11-29T11:52:44.455974Z",
+    "details": "runtime-observations.json",
+    "persisted_selection_ignored": "screenshots/14-round2-seeded-early.png and screenshots/15-round2-seeded-settled.png byte-identical hero frames despite exact seeded selection",
+    "visible_hydration_residual": "screenshots/16-round2-manual-nonblank-hydration.png shows correct session chrome but empty transcript 7.877s after correct row click"
+  },
+  "static_conclusion": "Exact relevant functions are byte-identical to fleet53; no production Rust code reads or writes dsh.sessions.current/client-local-storage; ui-core restoration_plan remains unused by shipped GPUI. Fresh runtime confirmed the two runtime-visible consequences: exact seeded selection is ignored and persisted transcript hydration remains absent after correct manual row selection.",
+  "updated_after_runtime_at": "2026-11-29T11:59:45.761457Z"
+}

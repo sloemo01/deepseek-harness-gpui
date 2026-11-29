@@ -1,0 +1,130 @@
+Exact candidate 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 excerpt: rust/crates/api/session-controller/src/units/u002/commands.rs
+
+### prompt admission and receipt binding lines 584-669
+584:         let admission = resolve_prompt_file_receipts(&request.content, |receipt_id| {
+585:             self.file_uploads.resolve(&agent.id(), receipt_id)
+586:         })?;
+587:         let has_image = admission
+588:             .content
+589:             .iter()
+590:             .any(|part| part.get("type").and_then(Value::as_str) == Some("image"));
+591:         let admit = || async {
+592:             if self.has_prompt_request(&*agent, &request.request_id) {
+593:                 return Ok(SessionPromptValue { accepted: true });
+594:             }
+595:             if has_image {
+596:                 if let Some(current) = agent.current_model() {
+597:                     let model = self
+598:                         .llm
+599:                         .resolve_model_info(&current.provider, &current.model)
+600:                         .await
+601:                         .map_err(|message| {
+602:                             RemoteError::new(
+603:                                 "session/agent-busy",
+604:                                 "prompt rejected",
+605:                                 json!({ "reason": message }),
+606:                             )
+607:                         })?;
+608:                     if model.input_modalities.as_ref().is_some_and(|modalities| {
+609:                         !modalities.iter().any(|modality| modality == "image")
+610:                     }) {
+611:                         return Err(RemoteError::new(
+612:                             "session/attachment-invalid",
+613:                             format!("Model \"{}\" does not support image input.", current.model),
+614:                             json!({ "reason": "MODEL_DOES_NOT_SUPPORT_IMAGES" }),
+615:                         ));
+616:                     }
+617:                 }
+618:             }
+619:             let content = self
+620:                 .attachments
+621:                 .admit_prompt_content(admission.content.clone())
+622:                 .await
+623:                 .map_err(|error| {
+624:                     RemoteError::new(
+625:                         "session/attachment-invalid",
+626:                         error.message,
+627:                         json!({ "reason": error.code }),
+628:                     )
+629:                 })?;
+630:             if self.has_prompt_request(&*agent, &request.request_id) {
+631:                 return Ok(SessionPromptValue { accepted: true });
+632:             }
+633:             if self.resolver.live_agent(&agent.id()).is_none() {
+634:                 return Err(RemoteError::new(
+635:                     "session/not-found",
+636:                     format!(
+637:                         "session \"{}\" was disposed during prompt admission",
+638:                         agent.id()
+639:                     ),
+640:                     json!({ "sessionId": agent.id() }),
+641:                 ));
+642:             }
+643:             let message = create_user_message(content, source.clone());
+644:             let binding = self.file_uploads.bind_prompt(
+645:                 &agent.id(),
+646:                 admission.receipt_ids.clone(),
+647:                 &request.request_id,
+648:             );
+649:             let delivery = if request.mode == PromptMode::Steer {
+650:                 agent.steer(message)
+651:             } else {
+652:                 agent.followup(message)
+653:             };
+654:             match delivery {
+655:                 Ok(()) => {
+656:                     binding.commit();
+657:                     Ok(SessionPromptValue { accepted: true })
+658:                 }
+659:                 Err(reason) => {
+660:                     drop(binding);
+661:                     if self.has_prompt_request(&*agent, &request.request_id) {
+662:                         Ok(SessionPromptValue { accepted: true })
+663:                     } else {
+664:                         Err(RemoteError::new(
+665:                             "session/agent-busy",
+666:                             "prompt rejected",
+667:                             json!({ "reason": reason }),
+668:                         ))
+669:                     }
+
+### receipt resolution FILE_NOT_STAGED lines 919-957
+919: /// Resolved prompt content and unique receipt identities in first-use order.
+920: pub struct PromptReceiptAdmission {
+921:     pub content: Vec<Value>,
+922:     pub receipt_ids: Vec<String>,
+923: }
+924: 
+925: /// Replace each file part with the file or image its staged receipt names.
+926: pub fn resolve_prompt_file_receipts(
+927:     content: &[PromptContentPart],
+928:     staged: impl Fn(&str) -> Option<Value>,
+929: ) -> RemoteResult<PromptReceiptAdmission> {
+930:     let mut seen = HashSet::new();
+931:     let mut receipt_ids = Vec::new();
+932:     let mut resolved = Vec::with_capacity(content.len());
+933:     for part in content {
+934:         match part {
+935:             PromptContentPart::File { receipt_id } => {
+936:                 let Some(attachment) = staged(receipt_id) else {
+937:                     return Err(RemoteError::new(
+938:                         "session/attachment-invalid",
+939:                         "File was not uploaded for this session.",
+940:                         json!({ "reason": "FILE_NOT_STAGED" }),
+941:                     ));
+942:                 };
+943:                 if seen.insert(receipt_id.clone()) {
+944:                     receipt_ids.push(receipt_id.clone());
+945:                 }
+946:                 resolved.push(attachment);
+947:             }
+948:             other => resolved.push(dsh_prelude::serde_json::to_value(other).map_err(|error| {
+949:                 RemoteError::internal(format!("prompt content was not JSON serializable: {error}"))
+950:             })?),
+951:         }
+952:     }
+953:     Ok(PromptReceiptAdmission {
+954:         content: resolved,
+955:         receipt_ids,
+956:     })
+957: }

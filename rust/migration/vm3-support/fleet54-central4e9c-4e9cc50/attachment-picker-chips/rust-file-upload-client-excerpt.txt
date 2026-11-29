@@ -1,0 +1,244 @@
+Exact candidate 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 excerpt: rust/crates/client/file-upload/src/units/u167a/client.rs
+
+### upload APIs accept cancellation but GPUI passes none lines 145-209
+145:     /// Store one file for a Session.  Owned opaque bytes and streams use the
+146:     /// raw background route; exact bytes use the base64 Remote fallback.
+147:     pub async fn upload(
+148:         &self,
+149:         session_id: SessionId,
+150:         data: UploadData,
+151:         name: Option<String>,
+152:         signal: Option<CancellationToken>,
+153:         on_progress: Option<ProgressCallback>,
+154:     ) -> ClientUploadResult<FileUploadValue> {
+155:         let body = match data {
+156:             UploadData::ExactBytes(bytes) => {
+157:                 let result = self
+158:                     .remote
+159:                     .upload(
+160:                         session_id,
+161:                         EncodedFileUploadRequest {
+162:                             data: BASE64.encode(bytes),
+163:                             name,
+164:                         },
+165:                         signal,
+166:                     )
+167:                     .await;
+168:                 return Ok(result);
+169:             }
+170:             UploadData::Blob(bytes) => FileUploadBody::Blob(bytes),
+171:             UploadData::Stream(stream) => FileUploadBody::Stream(stream),
+172:         };
+173:         let mut query = vec![("sessionId".to_owned(), session_id.to_string())];
+174:         if let Some(name) = name {
+175:             query.push(("name".to_owned(), name));
+176:         }
+177:         let body = self
+178:             .post_raw(&encode_query(&query), body, signal, on_progress)
+179:             .await?;
+180:         parse_upload_result::<FileUploadValue>(&body)
+181:     }
+182: 
+183:     /// Store one prompt image for a Session through the raw background carrier.
+184:     pub async fn upload_image(
+185:         &self,
+186:         session_id: SessionId,
+187:         data: Bytes,
+188:         media_type: ImageMediaType,
+189:         name: Option<String>,
+190:         signal: Option<CancellationToken>,
+191:         on_progress: Option<ProgressCallback>,
+192:     ) -> ClientUploadResult<ImageUploadValue> {
+193:         let mut query = vec![
+194:             ("sessionId".to_owned(), session_id.to_string()),
+195:             ("mediaType".to_owned(), media_type.as_str().to_owned()),
+196:         ];
+197:         if let Some(name) = name {
+198:             query.push(("name".to_owned(), name));
+199:         }
+200:         let body = self
+201:             .post_raw(
+202:                 &encode_query(&query),
+203:                 FileUploadBody::Blob(data),
+204:                 signal,
+205:                 on_progress,
+206:             )
+207:             .await?;
+208:         parse_upload_result::<ImageUploadValue>(&body)
+209:     }
+
+### post_raw signal behavior lines 211-286
+211:     /// Post one raw body; a non-200 status is a transport failure.
+212:     async fn post_raw(
+213:         &self,
+214:         query: &str,
+215:         body: FileUploadBody,
+216:         signal: Option<CancellationToken>,
+217:         on_progress: Option<ProgressCallback>,
+218:     ) -> Result<String, FileUploadClientError> {
+219:         let mut headers = BTreeMap::new();
+220:         headers.insert(
+221:             "content-type".to_owned(),
+222:             "application/octet-stream".to_owned(),
+223:         );
+224:         let response = self
+225:             .post(FileUploadRequest {
+226:                 path: format!("{FILE_UPLOAD_ROUTE}?{query}"),
+227:                 body,
+228:                 headers,
+229:                 signal,
+230:                 on_progress,
+231:             })
+232:             .await?;
+233:         if response.status != 200 {
+234:             return Err(FileUploadClientError::Transport(format!(
+235:                 "file upload transport failed with HTTP {}",
+236:                 response.status
+237:             )));
+238:         }
+239:         Ok(response.body)
+240:     }
+241: }
+242: 
+243: /// Native Reqwest carrier.  `base_url` plays the role of `document.baseURI`;
+244: /// integration must supply the application base when routes remain relative.
+245: /// Cookie and authentication state are owned by the injected client in native
+246: /// integration, matching the browser oracle's credentials carrier role rather
+247: /// than recreating browser cookie policy inside this package.
+248: pub struct ReqwestUploadTransport {
+249:     client: reqwest::Client,
+250:     base_url: reqwest::Url,
+251: }
+252: 
+253: impl ReqwestUploadTransport {
+254:     pub fn new(base_url: reqwest::Url) -> Self {
+255:         Self {
+256:             client: reqwest::Client::new(),
+257:             base_url,
+258:         }
+259:     }
+260: 
+261:     pub fn from_client(client: reqwest::Client, base_url: reqwest::Url) -> Self {
+262:         Self { client, base_url }
+263:     }
+264: }
+265: 
+266: #[async_trait]
+267: impl FileUploadTransport for ReqwestUploadTransport {
+268:     async fn post(
+269:         &self,
+270:         request: FileUploadRequest,
+271:     ) -> Result<FileUploadResponse, FileUploadClientError> {
+272:         if request
+273:             .signal
+274:             .as_ref()
+275:             .is_some_and(CancellationToken::is_cancelled)
+276:         {
+277:             return Err(FileUploadClientError::abort());
+278:         }
+279:         let url = self
+280:             .base_url
+281:             .join(&request.path)
+282:             .map_err(FileUploadClientError::transport)?;
+283:         let mut headers = reqwest::header::HeaderMap::new();
+284:         for (name, value) in &request.headers {
+285:             let name = reqwest::header::HeaderName::from_bytes(name.as_bytes())
+286:                 .map_err(FileUploadClientError::transport)?;
+
+### result parser preserves remote error/reason shape lines 360-455
+360:         .join("&")
+361: }
+362: 
+363: fn parse_upload_result<T>(body: &str) -> Result<RemoteResult<T>, FileUploadClientError>
+364: where
+365:     T: UploadValueParse,
+366: {
+367:     let value: Value = serde_json::from_str(body)
+368:         .map_err(|error| FileUploadClientError::Transport(error.to_string()))?;
+369:     let Some(object) = value.as_object() else {
+370:         return Err(invalid("file upload transport returned an invalid result"));
+371:     };
+372:     let Some(ok) = object.get("ok").and_then(Value::as_bool) else {
+373:         return Err(invalid("file upload transport returned an invalid result"));
+374:     };
+375:     if !ok {
+376:         let error = object
+377:             .get("error")
+378:             .and_then(Value::as_object)
+379:             .ok_or_else(|| invalid("file upload transport returned an invalid failure"))?;
+380:         let code = error
+381:             .get("code")
+382:             .and_then(Value::as_str)
+383:             .ok_or_else(|| invalid("file upload transport returned an invalid failure"))?;
+384:         let message = error
+385:             .get("message")
+386:             .and_then(Value::as_str)
+387:             .ok_or_else(|| invalid("file upload transport returned an invalid failure"))?;
+388:         let details = error
+389:             .get("details")
+390:             .and_then(Value::as_object)
+391:             .ok_or_else(|| invalid("file upload transport returned an invalid failure"))?;
+392:         return Ok(Err(RemoteError::new(code, message, details.clone())));
+393:     }
+394:     let value = object
+395:         .get("value")
+396:         .ok_or_else(|| invalid(T::INVALID_MESSAGE))?;
+397:     T::parse(value).map(Ok)
+398: }
+399: 
+400: fn invalid(message: &'static str) -> FileUploadClientError {
+401:     FileUploadClientError::InvalidResult(message)
+402: }
+403: 
+404: trait UploadValueParse: Sized {
+405:     const INVALID_MESSAGE: &'static str;
+406:     fn parse(value: &Value) -> Result<Self, FileUploadClientError>;
+407: }
+408: 
+409: impl UploadValueParse for FileUploadValue {
+410:     const INVALID_MESSAGE: &'static str = "file upload transport returned an invalid receipt";
+411: 
+412:     fn parse(value: &Value) -> Result<Self, FileUploadClientError> {
+413:         let object = value
+414:             .as_object()
+415:             .ok_or_else(|| invalid(Self::INVALID_MESSAGE))?;
+416:         let receipt_id = string_field(object, "receiptId", Self::INVALID_MESSAGE)?;
+417:         let file = object
+418:             .get("file")
+419:             .and_then(Value::as_object)
+420:             .ok_or_else(|| invalid(Self::INVALID_MESSAGE))?;
+421:         let attachment_id = string_field(file, "attachmentId", Self::INVALID_MESSAGE)?;
+422:         let name = string_field(file, "name", Self::INVALID_MESSAGE)?;
+423:         let bytes = nonnegative_integer_field(file, "bytes", Self::INVALID_MESSAGE)?;
+424:         Ok(Self {
+425:             receipt_id: FileUploadReceiptId::new(receipt_id),
+426:             file: FileAttachmentRef {
+427:                 attachment_id: AttachmentId::new(attachment_id),
+428:                 name,
+429:                 bytes,
+430:             },
+431:         })
+432:     }
+433: }
+434: 
+435: impl UploadValueParse for ImageUploadValue {
+436:     const INVALID_MESSAGE: &'static str = "file upload transport returned an invalid image receipt";
+437: 
+438:     fn parse(value: &Value) -> Result<Self, FileUploadClientError> {
+439:         let object = value
+440:             .as_object()
+441:             .ok_or_else(|| invalid(Self::INVALID_MESSAGE))?;
+442:         let receipt_id = string_field(object, "receiptId", Self::INVALID_MESSAGE)?;
+443:         let image = object
+444:             .get("image")
+445:             .and_then(Value::as_object)
+446:             .ok_or_else(|| invalid(Self::INVALID_MESSAGE))?;
+447:         let attachment_id = string_field(image, "attachmentId", Self::INVALID_MESSAGE)?;
+448:         let media_type = image
+449:             .get("mediaType")
+450:             .and_then(Value::as_str)
+451:             .and_then(ImageMediaType::parse)
+452:             .ok_or_else(|| invalid(Self::INVALID_MESSAGE))?;
+453:         let bytes = nonnegative_integer_field(image, "bytes", Self::INVALID_MESSAGE)?;
+454:         let width = nonnegative_integer_field(image, "width", Self::INVALID_MESSAGE)?;
+455:         let height = nonnegative_integer_field(image, "height", Self::INVALID_MESSAGE)?;

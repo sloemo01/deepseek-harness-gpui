@@ -1,0 +1,829 @@
+### packages/client/ui-workspace/src/client/WorkspacePicker.tsx @ 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+--- busy rows titles search indexing lines 80-153
+80:  // Without an owner-provided anchor, the menu remains hidden.
+81:  const absentAnchor = useRef<HTMLElement>(null)
+82:  const workspaceSnapshot = useWorkspaces(state => state)
+83:  const workspaces = workspaceSnapshot.items
+84:  const showSearch = !addOnly && workspaces.length > 1
+85:  const [query, setQuery] = useState('')
+86:  if ((!open || !showSearch) && query !== '') setQuery('')
+87:  const [errorOpen, setErrorOpen] = useState(false)
+88:  const [modalError, setModalError] = useState<string | null>(null)
+89:  const [flowOpen, setFlowOpen] = useState(false)
+90:  const [pickingFolder, setPickingFolder] = useState(false)
+91:  // One picking interaction at a time: while the flow is open (native chooser
+92:  // pending, browse dialog up) or its pick is being adopted, every other
+93:  // menu action stays disabled — a late outcome must not race a concurrent
+94:  // selection or adoption.
+95:  const flowBusy = flowOpen || pickingFolder
+96:  useEffect(() => { onBusyChange?.(flowBusy) }, [flowBusy, onBusyChange])
+97:
+98:  // The occupied hole gates the picking affordance: with no composed flow the
+99:  // entry simply is not there (the seam's documented no-flow default). The
+100:  // framework-bound hook keeps occupancy live: flow plugins activate (and
+101:  // HMR-reload) independently of this menu's renders.
+102:  const flowAvailable = useDirectoryFlow(occupied => occupied)
+103:  // An occupant that unloads mid-interaction leaves nobody to cancel: an
+104:  // open flow over an empty hole withdraws so the menu actions come back.
+105:  // flowOpen is a dependency because the flow can also OPEN over an already
+106:  // empty hole (Choose again after the occupant unloaded with the error
+107:  // dialog up) — that transition must snap back too, not just occupancy loss.
+108:  useEffect(() => {
+109:    if (flowOpen && !flowAvailable) setFlowOpen(false)
+110:  }, [flowOpen, flowAvailable])
+111:  const addEntries: MenuEntry[] = flowAvailable
+112:    ? [{ id: ADD_WORKSPACE, label: t('menu.addWorkspace'), icon: <IconPlusOutlineRegular size={16} />, disabled: flowBusy }]
+113:    : []
+114:  // With workspaces listed, the add action pins below the scroll region
+115:  // (divider + always visible); otherwise it IS the menu.
+116:  const pinAdd = !addOnly && workspaces.length > 0
+117:  // The resolved name, not `t`, is the memo dependency: the bound seat keeps
+118:  // its identity across a language switch.
+119:  const defaultWorkspaceName = t('workspace.defaultName')
+120:  const listed = useMemo(() => {
+121:    if (!pinAdd) return []
+122:    const rows = workspaces.map(workspace => ({
+123:      id: workspace.workspaceId,
+124:      title: workspaceDisplayTitle(workspace.title, defaultWorkspaceName),
+125:      path: workspace.path,
+126:    }))
+127:    const suffixes = distinguishingPathSuffixes(rows)
+128:    return rows.map(row => ({ ...row, suffix: suffixes.get(row.id) }))
+129:  }, [pinAdd, workspaces, defaultWorkspaceName])
+130:  const searchIndex = useMemo(() => open && showSearch
+131:    ? new TextSearchIndex(listed, ({ title, path }) => ({ fuzzy: [title], substring: [path] }))
+132:    : undefined, [open, showSearch, listed])
+133:  const matching = searchIndex?.search(query) ?? listed
+134:  const items: MenuEntry[] = pinAdd
+135:    ? matching.map(({ id, title, path, suffix }) => ({
+136:      id,
+137:      // The title gives way first, so the suffix that tells the rows apart
+138:      // stays visible; the native tooltip carries the full path.
+139:      label: suffix === undefined
+140:        ? title
+141:        : (
+142:          <span className={css.disambiguated} title={path}>
+143:            <span className={css.title}>{title}</span>
+144:            {' '}
+145:            <span className={css.pathSuffix}>{suffix}</span>
+146:          </span>
+147:        ),
+148:      icon: <IconFolderCloseRegular size={16} />,
+149:      disabled: flowBusy,
+150:    }))
+151:    : addEntries
+152:  // Nothing listed and nothing to add with (a composition that mounts this
+153:  // package without any directory-picker): an empty popover would claim a
+--- adoption error and auto-add lines 162-194
+162:  /** Adopt a picked directory; failures land in the folder-error dialog (Choose again reopens the flow). */
+163:  const adoptDirectory = (path: string): Promise<void> =>
+164:    createWorkspace({ path }).then((workspace) => {
+165:      setFlowOpen(false)
+166:      onPick(workspace.workspaceId)
+167:    }).catch((reason: unknown) => {
+168:      setModalError(reason instanceof Error ? reason.message : String(reason))
+169:      setFlowOpen(false)
+170:      setErrorOpen(true)
+171:    })
+172:
+173:  const openDirectoryFlow = useCallback((): void => {
+174:    onClose()
+175:    setErrorOpen(false)
+176:    setModalError(null)
+177:    setFlowOpen(true)
+178:  }, [onClose])
+179:
+180:  // A menu exists to disambiguate between targets. With no workspaces listed
+181:  // and the add action the only entry left, the anchor gesture IS that action:
+182:  // a one-row popover would cost a click and offer nothing to choose between.
+183:  // The owner's open request is consumed the same way selecting the entry
+184:  // would consume it (close the popover, raise the flow). An empty list is
+185:  // only final once the baseline lands — until then the menu stays up with its
+186:  // loading status instead of jumping into a flow the arriving list would have
+187:  // made unnecessary; the add-only surface lists nothing and never waits.
+188:  const listSettled = addOnly || workspaceSnapshot.phase === 'ready'
+189:  const addIsTheOnlyEntry = !pinAdd && listSettled && addEntries.length === 1
+190:  // `flowBusy` gates this exactly as it disables the equivalent menu entry: a
+191:  // pick still being adopted owns the surface until it settles.
+192:  useEffect(() => {
+193:    if (open && addIsTheOnlyEntry && !flowBusy) openDirectoryFlow()
+194:  }, [open, addIsTheOnlyEntry, flowBusy, openDirectoryFlow])
+--- flow owner picker render loading modal lines 197-259
+197:  const flowOwner: DirectoryFlowOwnerProps = {
+198:    open: flowOpen,
+199:    busy: pickingFolder,
+200:    onPicked: (path) => {
+201:      setPickingFolder(true)
+202:      void adoptDirectory(path).finally(() => { setPickingFolder(false) })
+203:    },
+204:    onCancel: () => { setFlowOpen(false) },
+205:    onError: (message) => {
+206:      setFlowOpen(false)
+207:      setModalError(message)
+208:      setErrorOpen(true)
+209:    },
+210:  }
+211:
+212:  const handleSelect = (id: string): void => {
+213:    if (id === ADD_WORKSPACE) {
+214:      openDirectoryFlow()
+215:      return
+216:    }
+217:    onPick(id as WorkspaceId)
+218:  }
+219:
+220:  return (
+221:    <>
+222:      <Menu
+223:        open={open && !addIsTheOnlyEntry && !menuIsEmpty}
+224:        anchor={null}
+225:        items={items}
+226:        {...pinAdd ? { footer: addEntries } : {}}
+227:        search={showSearch ? {
+228:          label: t('picker.search'),
+229:          value: query,
+230:          onChange: setQuery,
+231:          emptyMessage: t('picker.noResults'),
+232:          skipAutoFocusOnTouch: true,
+233:        } : undefined}
+234:        maxVisibleRows={pinAdd ? VISIBLE_WORKSPACE_ROWS : undefined}
+235:        selectedId={selectedId}
+236:        onSelect={handleSelect}
+237:        onClose={onClose}
+238:        side={side}
+239:        portal
+240:        anchorRef={anchorRef ?? absentAnchor}
+241:      />
+242:      {open && !addIsTheOnlyEntry && !menuIsEmpty && workspaceSnapshot.phase === 'pending' && <div className={css.menuStatus} role="status">{t('picker.loading')}</div>}
+243:      {renderDirectoryFlow(flowOwner)}
+244:      <Modal
+245:        open={errorOpen}
+246:        onClose={closeModal}
+247:        closeLabel={t('close')}
+248:        title={t('folderError.title')}
+249:        footer={(
+250:          <>
+251:            <Button variant="outline" className={css.modalAction} onClick={closeModal}>{t('cancel')}</Button>
+252:            {/* Retrying needs an occupant to serve the flow; without one the
+253:              * button would open a flow nobody can answer or cancel. */}
+254:            <Button variant="primary" className={css.modalAction} disabled={!flowAvailable} onClick={openDirectoryFlow}>{t('folderError.retry')}</Button>
+255:          </>
+256:        )}
+257:      >
+258:        <div className={css.modalError} role="alert">{modalError}</div>
+259:      </Modal>
+
+### packages/client/ui-primitives/src/Menu.tsx @ 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+--- menu button enumeration lines 100-103
+100:/** Buttons reachable by keyboard within a menu row group. */
+101:function menuButtons(container: HTMLElement | null): HTMLButtonElement[] {
+102:  return Array.from(container?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)') ?? [])
+103:}
+--- focus capture autofocus outside close escape lines 340-420
+340:  // Opening remembers where the keyboard was, so closing can hand it back to
+341:  // that control — an anchor wrapping several (a split button) cannot be asked
+342:  // for it by position. Declared before the autoFocus effect so the capture
+343:  // sees the trigger, not the row autoFocus is about to focus.
+344:  useEffect(() => {
+345:    if (!open) return
+346:    openedByTouch.current = touchModality()
+347:    const active = document.activeElement
+348:    triggerRef.current = active instanceof HTMLElement && active !== document.body
+349:      && (anchorRef !== undefined || anchorPoint !== undefined || rootRef.current?.contains(active) === true)
+350:      ? active : null
+351:  }, [open])
+352:
+353:  useEffect(() => {
+354:    if (open && positioned && exiting === undefined && hasSearch
+355:      && !(skipAutoFocusOnTouch && openedByTouch.current)
+356:      && !isBehindModal(triggerRef.current ?? rootRef.current)) {
+357:      searchRef.current?.focus({ preventScroll: true })
+358:    }
+359:  }, [open, positioned, exiting, hasSearch, skipAutoFocusOnTouch])
+360:
+361:  useEffect(() => {
+362:    if (!open || !positioned || exiting !== undefined || !autoFocus || hasSearch
+363:      || listRef.current?.contains(document.activeElement) || submenu.contains(document.activeElement)) return
+364:    const first = menuButtons(listRef.current)[0]
+365:    walkIndex.current = first === undefined ? null : 0
+366:    if (first !== undefined) focusWithoutRing(first)
+367:  }, [open, autoFocus, hasSearch, items.length, footer?.length, positioned, exiting])
+368:
+369:  useEffect(() => {
+370:    if (!open || exiting !== undefined) {
+371:      walkIndex.current = null
+372:      return
+373:    }
+374:    const composition = observeComposition(document)
+375:    const onPointerDown = (e: PointerEvent) => {
+376:      if (!(e.target instanceof Node) || (contextual && e.button === 2)) return
+377:      // The portaled list is outside the anchor subtree; check both.
+378:      if (rootRef.current?.contains(e.target) === true || anchorRef?.current?.contains(e.target) === true) return
+379:      if (isExternalTrigger?.(e.target) === true) return
+380:      if (listRef.current?.contains(e.target) === true || submenuEvents.current.contains(e.target)) return
+381:      onClose()
+382:    }
+383:    // Activating another popup trigger closes this menu even when that trigger
+384:    // isolates its presses from its owners, as the shared context-menu button
+385:    // does: its pointerdown never reaches the listener above, so the
+386:    // activating click is caught in the capture phase instead.
+387:    const onOtherTrigger = (e: MouseEvent) => {
+388:      const trigger = e.target instanceof Element ? e.target.closest('[aria-haspopup]') : null
+389:      if (trigger === null || rootRef.current?.contains(trigger) === true || anchorRef?.current?.contains(trigger) === true) return
+390:      if (isExternalTrigger?.(trigger) === true) return
+391:      if (listRef.current?.contains(trigger) === true || submenuEvents.current.contains(trigger)) return
+392:      onClose()
+393:    }
+394:    const onKeyDown = (e: KeyboardEvent) => {
+395:      if (composition.guards(e) || isBehindModal(triggerRef.current ?? rootRef.current)
+396:        || e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey) return
+397:      // Where the keyboard is, computed once: the menu owns it when it holds a
+398:      // row or sits on its anchor region.
+399:      const focused = document.activeElement
+400:      const inSearch = focused !== null && focused === searchRef.current
+401:      const onClearSearch = !inSearch && searchFieldRef.current?.contains(focused) === true
+402:      const insideList = listRef.current?.contains(focused) === true || submenuEvents.current.contains(focused)
+403:      const anchored = focused === returnFocus?.() || anchorRef?.current?.contains(focused) === true
+404:        || rootRef.current?.contains(focused) === true || insideList || (hasSearch && focused === triggerRef.current)
+405:      if (inSearch && e.key === 'Enter' && !e.shiftKey) {
+406:        e.preventDefault()
+407:        if (!e.repeat) menuButtons(viewportRef.current).find(button =>
+408:          button.getAttribute('role') === 'menuitem' && button.getAttribute('aria-disabled') !== 'true')?.click()
+409:        return
+410:      }
+411:      if (e.key === 'Escape' && !e.shiftKey) {
+412:        e.preventDefault()
+413:        if (e.repeat) return
+414:        if (submenuEvents.current.returnToParent()) return
+415:        // Closing hands the keyboard back when the menu had it — and, as this
+416:        // primitive always did for autoFocus menus, when it held the keyboard
+417:        // and lost it again (a row that unmounted under it).
+418:        onClose()
+419:        if (anchored || autoFocus) refocusAnchor()
+420:      }
+--- tab and search arrow keyboard contract lines 431-497
+431:      // Tab settles like Enter and Shift+Tab leaves like Escape, so a menu's
+432:      // keys mean what they mean in the composer. Only a keyboard already on
+433:      // the trigger or inside the list is intercepted: Tab elsewhere on the
+434:      // page keeps the browser's traversal even while a menu is open.
+435:      if (e.key === 'Tab') {
+436:        const list = submenuEvents.current.activeList(focused)
+437:        if (list === null || !anchored) return
+438:        if ((!e.shiftKey && inSearch && hasSearchClear) || (e.shiftKey && onClearSearch)) return
+439:        if (e.shiftKey) {
+440:          e.preventDefault()
+441:          onClose()
+442:          refocusAnchor(true)
+443:          return
+444:        }
+445:        // Tab settles a focused row. Other controls inside the list keep
+446:        // native traversal unless they belong to the search field.
+447:        if (insideList && !inSearch && !onClearSearch) {
+448:          if (focused instanceof Element && focused.getAttribute('role') === 'menuitem') {
+449:            e.preventDefault()
+450:            if (focused.getAttribute('aria-disabled') === 'true') {
+451:              onClose()
+452:              refocusAnchor(true)
+453:              return
+454:            }
+455:            selectingWithTab.current = true
+456:            try { (focused as HTMLElement).click() }
+457:            finally { selectingWithTab.current = false }
+458:          }
+459:          return
+460:        }
+461:        const row = menuButtons(list)[0]
+462:        if (row === undefined) {
+463:          if (inSearch || onClearSearch) {
+464:            e.preventDefault()
+465:            searchRef.current?.focus()
+466:          }
+467:          return
+468:        }
+469:        e.preventDefault()
+470:        row.focus()
+471:        walkIndex.current = 0
+472:        return
+473:      }
+474:      // Arrows walk the list whether or not the menu focused its first item on
+475:      // open, so `autoFocus` chooses only that entry behavior. A keyboard still
+476:      // on the anchor enters at the end the step comes from — unless it already
+477:      // walked, in which case the walk resumes where it left off. The walk resumes
+478:      // from where it last put focus, not from `document.activeElement`: a row
+479:      // that refused focus (a hidden portal frame, a detached node) would
+480:      // otherwise re-enter at the near end on every press and the walk would
+481:      // alternate between two rows.
+482:      if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return
+483:      if (inSearch && (e.key === 'Home' || e.key === 'End')) return
+484:      const list = submenuEvents.current.activeList(focused)
+485:      if (list === null || !anchored) return
+486:      const buttons = menuButtons(list)
+487:      if (buttons.length === 0) return
+488:      const index = buttons.indexOf(focused as HTMLButtonElement)
+489:      const from = index >= 0 ? index : inSearch || onClearSearch ? null : walkIndex.current
+490:      const next = e.key === 'Home' ? 0 : e.key === 'End' ? buttons.length - 1
+491:        : from === null
+492:          ? (e.key === 'ArrowDown' ? 0 : buttons.length - 1)
+493:          : (from + (e.key === 'ArrowDown' ? 1 : -1) + buttons.length) % buttons.length
+494:      e.preventDefault()
+495:      walkIndex.current = next
+496:      buttons[next]?.focus()
+497:    }
+--- rows footer search field render lines 559-631
+559:  const rows = <>
+560:    <div ref={viewportRef} className={css.viewport} role="presentation">
+561:      {items.map(entry => renderEntry(entry, itemColumns))}
+562:      {children}
+563:    </div>
+564:    {footer !== undefined && footer.length > 0 && (
+565:      <div className={css.footer} role="presentation">
+566:        {footer.map(entry => renderEntry(entry, footerColumns))}
+567:      </div>
+568:    )}
+569:  </>
+570:  const visible = exiting === undefined && !submenu.page
+571:  const cardStyle: CSSProperties & { '--dsh-menu-visible-rows'?: number } = {
+572:    positionAnchor: portal ? anchorName : undefined,
+573:    ...(maxVisibleRows === undefined ? {} : { '--dsh-menu-visible-rows': maxVisibleRows }),
+574:  }
+575:  const updateSearch = (value: string): void => {
+576:    if (viewportRef.current !== null) viewportRef.current.scrollTop = 0
+577:    search?.onChange(value)
+578:  }
+579:
+580:  const list = open && positioned && (
+581:    <MenuSurface compact={compact} id={contextual ? menuId : undefined}
+582:      ref={listRef}
+583:      className={clsx(css.list, listClassName, dense && css.denseList, compact && css.compactList, css.scrollable, submenu.page && css.parentPage, portal && css.portal, side === 'top' && !portal && css.sideTop, align === 'end' && !portal && css.alignEnd)}
+584:      style={cardStyle}
+585:      data-anchor-side={portal ? side : undefined}
+586:      data-anchor-align={portal ? align : undefined}
+587:      data-match-anchor-width={portal && minWidthFromAnchor ? '' : undefined}
+588:      data-menu-popup={visible && hasSearch ? '' : undefined}
+589:      role={visible && !hasSearch ? 'menu' : undefined}
+590:      aria-hidden={visible ? undefined : true}
+591:      data-context-menu={contextual ? '' : undefined}
+592:      phase={contextual ? exiting ?? 'enter' : undefined}
+593:      // React portals bubble synthetic events through the REACT tree: without
+594:      // this stop, an item click re-fires the anchor row's own onClick
+595:      // (open/toggle) after onSelect. The same bubble is where every row's
+596:      // activation lands — data rows and component rows alike — so the
+597:      // post-selection focus return is decided once here, after the row's
+598:      // own handler ran; a submenu parent only opened its card.
+599:      onClick={(e) => {
+600:        e.stopPropagation()
+601:        const row = e.target instanceof Element ? e.target.closest('button[role="menuitem"]') : null
+602:        if (row !== null && row.getAttribute('aria-haspopup') !== 'menu') refocusAfterSelection()
+603:      }}
+604:      onContextMenu={contextual ? (event) => {
+605:        event.preventDefault(); event.stopPropagation(); onClose()
+606:      } : undefined}
+607:      onPointerOver={(event) => { if (menuHoverAllowed(event)) submenu.collapseFrom(event) }}
+608:      onFocus={submenu.collapseFrom}
+609:    >
+610:      {/* Child cards anchor to this unscrolled box, which matches the card itself. */}
+611:      {submenu.entry !== undefined && <span aria-hidden="true" className={css.submenuAnchor} style={{ anchorName: submenu.parentAnchor }} />}
+612:      {search === undefined ? rows : <>
+613:        <SearchField
+614:          inputRef={searchRef}
+615:          rootRef={searchFieldRef}
+616:          className={css.search}
+617:          role="searchbox"
+618:          aria-label={search.label}
+619:          placeholder={search.label}
+620:          value={search.value}
+621:          onChange={updateSearch}
+622:          clearLabel={search.clearLabel}
+623:          onClear={() => {
+624:            updateSearch('')
+625:            searchRef.current?.focus({ preventScroll: true })
+626:          }}
+627:        />
+628:        {search.emptyMessage !== undefined && items.length === 0 && <div role="status" className={css.searchStatus}>{search.emptyMessage}</div>}
+629:        <div ref={searchRowsRef} className={css.searchRows}
+630:          role={visible && (items.length > 0 || children != null || !!footer?.length) ? 'menu' : undefined}>{rows}</div>
+631:      </>}
+
+### packages/client/ui-primitives/src/Menu.module.css @ 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+--- menu width anchoring viewport fallback lines 28-65
+28:/* Primary cards grow with their content between compact and readable bounds. */
+29:.list {
+30:  position: absolute;
+31:  top: calc(100% + 4px);
+32:  left: 0;
+33:  z-index: 100;
+34:  min-width: min(144px, calc(100vw - 24px));
+35:  max-width: min(360px, calc(100vw - 24px));
+36:}
+37:
+38:/* Legacy slots can render no rows; keep empty context popups out of layout. */
+39:.list[data-context-menu]:not([data-menu-popup]):not(:has([role='menuitem'])) {
+40:  display: none;
+41:}
+42:
+43:/* Every candidate reserves layout-window margins while browser zoom moves the page. */
+44:.portal {
+45:  --dsh-menu-window-top: max(12px, var(--dsh-frame-overlay-top, 12px));
+46:  position: fixed;
+47:  position-area: none;
+48:  top: max(var(--dsh-menu-window-top), calc(anchor(bottom) + 4px));
+49:  bottom: 12px;
+50:  left: max(12px, anchor(left));
+51:  right: 12px;
+52:  justify-self: start;
+53:  align-self: start;
+54:  margin: 0;
+55:  position-try-fallbacks: --dsh-menu-wide-below, --dsh-menu-above, --dsh-menu-wide-above, --dsh-menu-window, --dsh-menu-wide-window;
+56:  width: max-content;
+57:  height: fit-content;
+58:  z-index: 1100;
+59:}
+60:.portal[data-anchor-side='top'] {
+61:  top: var(--dsh-menu-window-top);
+62:  bottom: max(12px, calc(anchor(top) + 4px));
+63:  align-self: end;
+64:  position-try-fallbacks: --dsh-menu-wide-above, --dsh-menu-below, --dsh-menu-wide-below, --dsh-menu-window, --dsh-menu-wide-window;
+65:}
+--- viewport footer search status geometry lines 147-198
+147:.viewport {
+148:  display: flex;
+149:  flex-direction: column;
+150:  min-height: 0;
+151:  max-height: calc(var(--dsh-menu-visible-rows) * var(--dsh-menu-row-height));
+152:}
+153:
+154:.scrollable .viewport {
+155:  overflow-y: auto;
+156:}
+157:
+158:/* Pinned rows below the scroll region; l2 hairline (l1 is near-invisible on
+159: * the menu surface) mirrors the .separator spacing. */
+160:.footer {
+161:  flex: none;
+162:  display: flex;
+163:  flex-direction: column;
+164:  margin-top: 3px;
+165:  padding-top: 3px;
+166:  border-top: 0.5px solid var(--dsw-alias-border-l2);
+167:}
+168:
+169:.list[data-context-menu] .footer:has(> .separator:first-child) {
+170:  margin-top: 0;
+171:  padding-top: 0;
+172:  border-top: none;
+173:}
+174:
+175:.searchRows {
+176:  display: flex;
+177:  flex-direction: column;
+178:  min-height: 0;
+179:}
+180:
+181:.list:has(> .search) {
+182:  min-width: min(216px, calc(100vw - 24px));
+183:}
+184:
+185:.search {
+186:  --dsh-search-field-height: var(--dsh-menu-row-height);
+187:}
+188:
+189:.searchStatus {
+190:  box-sizing: border-box;
+191:  min-block-size: var(--dsh-menu-row-height);
+192:  display: flex;
+193:  align-items: center;
+194:  padding: 6px 8px;
+195:  font-size: 13px;
+196:  line-height: 20px;
+197:  color: var(--dsw-alias-label-secondary);
+198:}
+--- row geometry lines 204-225
+204:/* Menu cell: compact text, icon, and selection spacing. */
+205:.item {
+206:  display: flex;
+207:  align-items: center;
+208:  gap: 6px;
+209:  width: 100%;
+210:  min-height: var(--dsh-menu-row-height);
+211:  padding: 6px 8px;
+212:  border: none;
+213:  border-radius: var(--dsw-radius-md);
+214:  background: transparent;
+215:  cursor: pointer;
+216:  font-size: 13px;
+217:  line-height: 20px;
+218:  color: var(--dsw-alias-label-primary);
+219:  text-align: left;
+220:}
+221:
+222:@media (hover: hover) {
+223:  .item:hover:not(:disabled):not([aria-disabled='true']) {
+224:    background: var(--dsw-alias-interactive-bg-hover);
+225:  }
+--- icon check geometry lines 284-298
+284:.itemIcon {
+285:  display: inline-flex;
+286:  flex: none;
+287:  width: 14px;
+288:  height: 14px;
+289:  align-items: center;
+290:  justify-content: center;
+291:  color: var(--dsw-alias-menu-icon);
+292:}
+293:
+294:.itemIcon svg,
+295:.check {
+296:  width: 14px;
+297:  height: 14px;
+298:}
+
+### packages/client/ui-primitives/src/SearchField.module.css @ 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+--- search field geometry lines 1-17
+1:.field {
+2:  flex: none;
+3:  display: flex;
+4:  align-items: center;
+5:  gap: 6px;
+6:  width: 100%;
+7:  height: calc(var(--dsh-search-field-height, 32px) + 3px + 0.5px);
+8:  margin: 0;
+9:  margin-block-end: 3px;
+10:  padding: 0 8px 3px;
+11:  box-sizing: border-box;
+12:  border-block-end: 0.5px solid var(--dsw-alias-border-l2);
+13:  background: transparent;
+14:  cursor: text;
+15:  color: var(--dsw-alias-label-tertiary);
+16:  overflow: hidden;
+17:}
+
+### packages/client/ui-primitives/src/SearchField.tsx @ 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+--- oracle search input implementation lines 22-35
+22:  return (
+23:    <div ref={rootRef} data-search-field="" className={clsx(css.field, className)}>
+24:      <span className={css.leading} aria-hidden="true"><IconSearchOutlineRegular size={14} /></span>
+25:      <input {...input} ref={inputRef} className={css.input} type="text" placeholder={placeholder} value={value}
+26:        onChange={(event) => { onChange(event.currentTarget.value) }} />
+27:      {clearLabel !== undefined && (
+28:        <button type="button" className={css.clear} aria-label={clearLabel} onClick={(event) => {
+29:          event.stopPropagation()
+30:          onClear()
+31:        }}>
+32:          <IconCloseFillRegular />
+33:        </button>
+34:      )}
+35:    </div>
+
+### packages/client/ui-conversation/src/client/skeleton/ConversationContent.tsx @ 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+--- pending pick clearing and chip title resolution lines 82-121
+82:  const sessionWorkspace = sessionId === undefined
+83:    ? undefined
+84:    : workspaces.items.find(workspace => workspace.sessionIds.includes(sessionId))
+85:  const pendingWorkspace = workspaces.items.find(
+86:    workspace => workspace.workspaceId === pendingWorkspaceId,
+87:  )
+88:
+89:  // Clear the pending pick once the session lands in it, or when the picked
+90:  // workspace disappears from a ready list (deleted from the sidebar).
+91:  useEffect(() => {
+92:    if (pendingWorkspaceId === undefined) return
+93:    if (sessionWorkspace?.workspaceId === pendingWorkspaceId
+94:      || (workspaces.phase === 'ready' && pendingWorkspace === undefined)) {
+95:      setPendingWorkspaceId(undefined)
+96:    }
+97:  }, [pendingWorkspaceId, sessionWorkspace?.workspaceId, workspaces.phase, pendingWorkspace])
+98:
+99:  const zone: InputZone | undefined =
+100:    session === undefined || inputState === undefined ? undefined : { session, input: inputState }
+101:
+102:  // The chip is a selector; label resolution walks the flow top-down:
+103:  //   1. a just-picked workspace (pending) → its title;
+104:  //   2. cold start, no session yet → placeholder ("Choose workspace");
+105:  //   3. the blank session's workspace is in the list → its title;
+106:  //   4. list still loading → cwd folder name bridges so the title does not
+107:  //      flash on refresh (empty cwd → placeholder);
+108:  //   5. list ready but no owning workspace (deleted from the sidebar) →
+109:  //      placeholder, never the deleted folder's name via cwd.
+110:  // A title still automatic reads in the reader's language, matching the
+111:  // sidebar row the same Workspace has there.
+112:  const storedChipTitle = pendingWorkspace?.title
+113:    ?? (sessionId === undefined
+114:      ? undefined
+115:      : sessionWorkspace?.title
+116:        ?? (workspaces.phase === 'ready' || cwd === undefined || cwd === ''
+117:          ? undefined
+118:          : workspaceLabel(cwd)))
+119:  const chipTitle = storedChipTitle === undefined
+120:    ? undefined
+121:    : workspaceDisplayTitle(storedChipTitle, t('workspace.defaultName'))
+--- hero workspace row composition lines 123-147
+123:  const heroWorkspaceRow = (
+124:    <div className={css.heroWorkspaceRow}>
+125:      <WorkspaceChip
+126:        buttonRef={pickerAnchor}
+127:        label={chipTitle}
+128:        menuOpen={pickerOpen}
+129:        onClick={() => { setPickerOpen(open => !open) }}
+130:        t={t}
+131:      />
+132:      {renderSlot('conversation.hero.workspace', {
+133:        open: pickerOpen,
+134:        anchorRef: pickerAnchor,
+135:        selectedId: pendingWorkspaceId ?? sessionWorkspace?.workspaceId,
+136:        onPick: (workspaceId) => {
+137:          setPickerOpen(false)
+138:          setPendingWorkspaceId(workspaceId)
+139:          void props.onWorkspaceSelected(workspaceId, moveDraft).catch(() => {
+140:            setPendingWorkspaceId(current => current === workspaceId ? undefined : current)
+141:          })
+142:        },
+143:        onClose: () => { setPickerOpen(false) },
+144:      })}
+145:      {renderSlot('conversation.hero.agentPreset', {})}
+146:      {sessionId === undefined ? null : <div className={css.heroOptions}>{renderSlot('conversation.hero.options', {})}</div>}
+147:    </div>
+--- inert composer workspace trigger posture lines 150-176
+150:  // The placeholder chip ("Choose workspace") and the Workspace-trigger input travel
+151:  // together: no workspace picked yet (cold start, no session at all), or a
+152:  // blank session whose workspace vanished (deleted from the sidebar). The
+153:  // bar is ONE session-maybe slot rendered unconditionally — inert is a prop,
+154:  // not a different tree, so the textarea DOM survives the transition.
+155:  const inert = sessionId === undefined || (hero && chipTitle === undefined)
+156:  // A raised block is the same inert posture with the blocker's own reason:
+157:  // one disabled textarea, never a second tree. The no-workspace state wins
+158:  // when both hold — picking a workspace is the earlier prerequisite.
+159:  const blocked = !inert && composerBlock !== undefined
+160:  const inputBar = renderSlot('conversation.composer.bar', {
+161:    variant: hero ? 'hero' : 'composer',
+162:    occurrence: props.variant,
+163:    ...(inert
+164:      ? {
+165:        disabled: true,
+166:        placeholder: t('placeholder.workspace'),
+167:        workspacePickerOpen: pickerOpen,
+168:        onRequestWorkspace: () => { setPickerOpen(true) },
+169:      }
+170:      : blocked
+171:        // `blocked`, not `disabled`: the bar refuses input either way, but a
+172:        // block keeps the model seat live because choosing a model is how the
+173:        // user clears it.
+174:        ? { blocked: composerBlock, placeholder: composerBlock.reason }
+175:        : hero ? { placeholder: t('placeholder.hero') } : {}),
+176:  })
+
+### packages/client/ui-conversation/src/client/skeleton/HeroShell.module.css @ 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+--- workspace chip hover/open fill lines 148-177
+148:/* Folder + label + chevron — transparent at rest; fill only on hover / open.
+149:   Overflow-driven degradation, no breakpoint: the label shrinks with an
+150:   ellipsis down to nothing, so folder and chevron always sit snug against
+151:   whatever text remains — full text, ellipsized text, or none. */
+152:.workspace {
+153:  display: inline-flex;
+154:  align-items: center;
+155:  gap: 4px;
+156:  max-width: min(100%, 360px);
+157:  min-height: 28px;
+158:  padding: 0 8px;
+159:  border: none;
+160:  border-radius: var(--dsw-radius-sm);
+161:  background: transparent;
+162:  color: var(--dsw-alias-label-primary);
+163:  font-size: 13px;
+164:  line-height: 20px;
+165:  font-weight: 500;
+166:  cursor: pointer;
+167:}
+168:
+169:.workspace[aria-expanded='true'] {
+170:  background: var(--dsw-alias-interactive-bg-hover);
+171:}
+172:
+173:@media (hover: hover) {
+174:  .workspace:not(:disabled):hover {
+175:    background: var(--dsw-alias-interactive-bg-hover);
+176:  }
+177:}
+
+### packages/api/workspace-controller/src/default-workspace.ts @ 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+--- default workspace display title lines 16-30
+16:export const DEFAULT_WORKSPACE_DIRECTORY = 'default-workspace'
+17:
+18:/**
+19: * The text one Workspace is labeled with. A Workspace still carrying the
+20: * automatic first-use title reads as the caller's localized default name; every
+21: * other title reads verbatim in every language. A title the user typed as
+22: * exactly {@link DEFAULT_WORKSPACE_DIRECTORY} is labeled as the default too;
+23: * nothing else depends on the distinction.
+24: * @param title - stored Workspace title.
+25: * @param localizedDefault - the default Workspace name in the active language.
+26: * @returns the title to display.
+27: */
+28:export function workspaceDisplayTitle(title: string, localizedDefault: string): string {
+29:  return title === DEFAULT_WORKSPACE_DIRECTORY ? localizedDefault : title
+30:}
+
+### packages/client/ui-conversation/tests/input-bar.client.spec.tsx @ 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+--- workspace capsule repeat request and outside-close race expectation lines 1820-1837
+1820:    fireEvent.click(textarea)
+1821:    fireEvent.keyDown(textarea, { key: 'Enter' })
+1822:    fireEvent.keyDown(textarea, { key: ' ' })
+1823:    expect(onRequestWorkspace).toHaveBeenCalledTimes(3)
+1824:
+1825:    // The WHOLE capsule is the pick target, and its pointerdown never reaches
+1826:    // the document — the open picker's outside-close must not race the reopen.
+1827:    const card = view.container.querySelector('[data-composer-card]') as HTMLElement
+1828:    fireEvent.click(card)
+1829:    expect(onRequestWorkspace).toHaveBeenCalledTimes(4)
+1830:    const onDocumentPointerDown = vi.fn()
+1831:    document.addEventListener('pointerdown', onDocumentPointerDown)
+1832:    try {
+1833:      fireEvent.pointerDown(card)
+1834:    } finally {
+1835:      document.removeEventListener('pointerdown', onDocumentPointerDown)
+1836:    }
+1837:    expect(onDocumentPointerDown).not.toHaveBeenCalled()
+
+### packages/util/text-search/src/index.ts @ 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+--- word starts strip fold lines 71-101
+71: * Whether the code point at UTF-16 offset `index` of `text` starts a word: after a separator,
+72: * at a camel-case hump, or in an unspaced script.
+73: */
+74:function wordStart(text: string, index: number): boolean {
+75:  if (index === 0) return true
+76:  const char = codePointAt(text, index)
+77:  const previous = codePointBefore(text, index)
+78:  return !WORD_CHAR.test(previous) || UNSPACED.test(char) || (UPPER.test(char) && LOWER.test(previous))
+79:}
+80:
+81:const PRINTABLE_ASCII = /^[\x20-\x7e]*$/
+82:
+83:/** Combining diacritical marks; other scripts' combining marks, such as kana voicing or Indic vowel signs, change the letter and stay. */
+84:const DIACRITIC = /[\u0300-\u036f]/gu
+85:
+86:/** Letters with a built-in stroke that decomposition leaves intact, mapped to their base letter. */
+87:const STROKED: Readonly<Record<string, string>> = {
+88:  'ø': 'o', 'Ø': 'O', 'ł': 'l', 'Ł': 'L', 'đ': 'd', 'Đ': 'D', 'ð': 'd', 'Ð': 'D', 'ı': 'i', 'ħ': 'h', 'Ħ': 'H', 'ŧ': 't', 'Ŧ': 'T',
+89:}
+90:const STROKED_CHAR = /[øØłŁđĐðÐıħĦŧŦ]/gu
+91:
+92:/** Width- and diacritic-insensitive form that keeps case, so camel-case humps survive for word starts. */
+93:function strip(value: string): string {
+94:  // Printable ASCII has no width forms or combining marks, and most keys are ASCII.
+95:  if (PRINTABLE_ASCII.test(value)) return value
+96:  return value.normalize('NFKD').replace(DIACRITIC, '').normalize('NFKC').replace(STROKED_CHAR, char => STROKED[char] as string)
+97:}
+98:
+99:/** Case-, width-, and diacritic-insensitive form used for substring tests. */
+100:function fold(value: string): string {
+101:  return strip(value).toLowerCase()
+--- case-preserving fuzzy word-start search lines 183-210
+183:function fuzzyNameScore(term: Term, name: PreparedName): number | undefined {
+184:  if (!inOrder(term.folded, name.folded)) return undefined
+185:  if (name.starts === undefined) {
+186:    const starts: number[] = []
+187:    let index = 0
+188:    for (const char of name.stripped) {
+189:      if (wordStart(name.stripped, index)) starts.push(index)
+190:      index += char.length
+191:    }
+192:    name.starts = starts
+193:  }
+194:  const first = codePointAt(term.stripped, 0).toLowerCase()
+195:  let best: number | undefined
+196:  for (const start of name.starts) {
+197:    if (codePointAt(name.stripped, start).toLowerCase() !== first) continue
+198:    let tail = name.tails.get(start)
+199:    if (tail === undefined) {
+200:      // An uncached target: fuzzysort's own target cache would grow with every distinct name for the process lifetime.
+201:      tail = fuzzysort.prepare(name.stripped.slice(start))
+202:      name.tails.set(start, tail)
+203:    }
+204:    const result = fuzzysort.single(term.stripped, tail)
+205:    if (result !== null && wordStart(name.stripped, start + (result.indexes[0] as number))) {
+206:      best = best === undefined ? result.score : Math.max(best, result.score)
+207:    }
+208:  }
+209:  return best
+210:}
+
+### packages/client/ui-workspace/src/client/WorkspacePicker.module.css @ 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+--- title/path suffix geometry lines 23-41
+23:/* A same-titled Workspace row: the title shrinks first and the path suffix
+24: * keeps at least the leading segments that tell the rows apart. */
+25:.disambiguated {
+26:  display: flex;
+27:  gap: 4px;
+28:  min-width: 0;
+29:}
+30:
+31:.title,
+32:.pathSuffix {
+33:  min-width: 0;
+34:  overflow: hidden;
+35:  text-overflow: ellipsis;
+36:}
+37:
+38:.pathSuffix {
+39:  flex: none;
+40:  max-width: 75%;
+41:}

@@ -1,0 +1,244 @@
+[
+  {
+    "id": "F54-PIR-D1",
+    "severity": "blocker",
+    "status": "open",
+    "fleet53_overlap": "residual (F53-PIR-D1)",
+    "fleet45_overlap": "stale-pass; regression introduced in 6839679c wave and still present",
+    "title": "commands/execute production endpoint is still absent",
+    "reproduction": [
+      "Open a GPUI chat session.",
+      "Submit a registered slash command such as /goal.",
+      "Session.command() delegates to NativeCommandsNamespace.execute, which POSTs /api/commands/execute.",
+      "No production backend dispatcher/router registration exists, so the call fails before parsing, lifecycle logging, attachment admission, or handler invocation."
+    ],
+    "candidate_refs": [
+      "rust/apps/dsh-gpui/src/remote.rs:323-390",
+      "rust/apps/dsh-gpui/src/main.rs:12178-12198",
+      "rust/migration/validation/gpui-desktop-backend-contract.md:34-35,65",
+      "mechanical grep commands_execute_production_backend_exact exit=1/0 with no production implementation lines"
+    ],
+    "oracle_refs": [
+      "packages/interaction/commands/src/index.ts:360-430"
+    ],
+    "evidence": [
+      "excerpts/rust_gpui_command_client_and_live_wiring.txt",
+      "excerpts/rust_contract_command_gap.txt",
+      "excerpts/oracle_commands.txt",
+      "mechanical-grep.txt",
+      "static-analysis.json"
+    ]
+  },
+  {
+    "id": "F54-PIR-D2",
+    "severity": "blocker",
+    "status": "open",
+    "fleet53_overlap": "residual (F53-PIR-D2)",
+    "fleet45_overlap": "stale-pass; regression introduced in 6839679c wave and still present",
+    "title": "commands/list reads a detached empty registry rather than the booted profile command registry",
+    "reproduction": [
+      "Boot the standard profile; JS command captures mirror into the profile CommandRuntime.",
+      "Create a live session and query commands/list.",
+      "BrowserBackend reads its private CommandRuntime::new(), while no app code extracts the booted profile commands service.",
+      "The catalog is empty/missing profile commands even though registration mirroring occurred elsewhere."
+    ],
+    "candidate_refs": [
+      "rust/apps/web/src/backend.rs:2678",
+      "rust/apps/web/src/backend.rs:5426-5436",
+      "rust/crates/interaction/commands/src/units/u007c/runtime.rs:563-584",
+      "rust/crates/boot/app-boot/src/units/u093a/factories.rs:1196-1228",
+      "rust/apps/dsh/src/desktop.rs:186-206"
+    ],
+    "oracle_refs": [
+      "packages/interaction/commands/src/index.ts:285-291",
+      "packages/interaction/commands/src/index.ts:314-320",
+      "packages/bundle/web-app/presets/standard.patch.yml"
+    ],
+    "evidence": [
+      "excerpts/rust_backend_command_runtime_isolation.txt",
+      "excerpts/rust_command_runtime_constructor_empty.txt",
+      "excerpts/rust_profile_mirror_mounts.txt",
+      "excerpts/rust_command_list_test_hollow_assertion.txt",
+      "mechanical-grep.txt"
+    ]
+  },
+  {
+    "id": "F54-PIR-D3",
+    "severity": "blocker",
+    "status": "open",
+    "fleet53_overlap": "residual (F53-PIR-D3)",
+    "fleet45_overlap": "residual fleet45 PIR-D4, now unmasked",
+    "title": "plugin_manager authorization/approval adapter is absent",
+    "reproduction": [
+      "Invoke plugin_manager with {\"action\":\"list_plugins\"} in a profile where the tool is registered.",
+      "PluginManagerToolPlugin reads pluginManagerAuthorization and finds no service.",
+      "Execution returns APPROVAL_UNAVAILABLE before manager execution, including read-only list actions."
+    ],
+    "candidate_refs": [
+      "rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:382-407",
+      "rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:445-448",
+      "rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:513-516",
+      "rust/apps/dsh/src/runtime_boot.rs:449-452",
+      "rust/apps/web/src/bin/dsh-web.rs"
+    ],
+    "oracle_refs": [
+      "packages/boot/plugin-manager/src/tools.ts:105-112"
+    ],
+    "evidence": [
+      "excerpts/rust_plugin_manager_authorization.txt",
+      "excerpts/rust_plugin_manager_tool_registration.txt",
+      "excerpts/oracle_plugin_manager_tool.txt",
+      "mechanical-grep.txt"
+    ]
+  },
+  {
+    "id": "F54-PIR-D4",
+    "severity": "major",
+    "status": "open",
+    "fleet53_overlap": "residual (F53-PIR-D4)",
+    "fleet45_overlap": "residual fleet45 PIR-D5",
+    "title": "chat-visible multiline command bodies remain expanded without oracle disclosure/visual semantics",
+    "reproduction": [
+      "Execute a command producing multiline output, such as bare /goal with no goal set.",
+      "Observe the settled GPUI command row.",
+      "Live rendering uses u115a render_row_with_interactions/render_command_status_row, which appends the full body unconditionally; the oracle-shaped u126a renderer is still unreferenced."
+    ],
+    "candidate_refs": [
+      "rust/apps/dsh-gpui/src/main.rs:20193-20199",
+      "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1148-1199",
+      "rust/crates/client/ui-chat/src/units/u126a/commands.rs:71-165",
+      "rust/crates/client/ui-chat/src/units/u126a/commands.rs:372-389"
+    ],
+    "oracle_refs": [
+      "packages/client/ui-chat/src/client/chat/GenericCommandCard.tsx:17-27",
+      "packages/client/ui-chat/src/client/chat/CommandStatusRow.tsx:23-57",
+      "packages/client/ui-primitives/src/DisclosureRow.tsx:43-122"
+    ],
+    "evidence": [
+      "excerpts/rust_chat_command_live.txt",
+      "excerpts/rust_chat_command_correct_unused.txt",
+      "excerpts/rust_gpui_command_client_and_live_wiring.txt",
+      "excerpts/oracle_chat_command.txt",
+      "mechanical-grep.txt"
+    ]
+  },
+  {
+    "id": "F54-PIR-D5",
+    "severity": "blocker",
+    "status": "open",
+    "fleet53_overlap": "residual (F53-PIR-D5)",
+    "fleet45_overlap": "changed fleet45 PIR-D1; mirror exists but invocation authority remains incompatible",
+    "title": "mirrored command invocation still passes a plain identity object instead of the exact live Agent",
+    "reproduction": [
+      "Compose a legacy command plugin whose handler uses oracle live Agent behavior, such as /goal with attachments or goal-domain mutation.",
+      "After connecting the missing endpoint/registry, invoke through the mirror.",
+      "The JS handler receives only id/sessionId/session.id; agent.followup and live session/domain behavior are absent."
+    ],
+    "candidate_refs": [
+      "rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:71-99",
+      "rust/crates/cordis/src/js_bridge/node_worker.rs:6449-6475"
+    ],
+    "oracle_refs": [
+      "packages/interaction/commands/src/index.ts:41-57",
+      "packages/interaction/commands/src/index.ts:421",
+      "packages/goal/command-goal/src/index.ts:118-174"
+    ],
+    "evidence": [
+      "excerpts/rust_command_mirror_agent_projection.txt",
+      "excerpts/oracle_command_invocation_goal.txt",
+      "static-analysis.json"
+    ]
+  },
+  {
+    "id": "F54-PIR-D6",
+    "severity": "major",
+    "status": "open",
+    "fleet53_overlap": "residual (F53-PIR-D6)",
+    "fleet45_overlap": "newly identified in fleet53; still latent in 4e9cc501",
+    "title": "mirrored tool deferContext/concludeTurn effects are collected then discarded",
+    "reproduction": [
+      "Register a legacy JS tool whose execute calls exec.deferContext(...) or exec.concludeTurn().",
+      "Invoke it through the mirrored native ToolRegistry.",
+      "The worker returns deferredContexts/concludesTurn, but the native mirror returns only outcome.value; follow-up context and turn termination are silently dropped."
+    ],
+    "candidate_refs": [
+      "rust/crates/cordis/src/js_bridge/node_worker.rs:6385-6438",
+      "rust/crates/core/tools/src/units/u022a/js_mirror.rs:223-237",
+      "rust/crates/cordis/src/js_bridge/mod.rs:531-536"
+    ],
+    "oracle_refs": [
+      "packages/core/tools/src/pipeline.ts:141-146",
+      "packages/core/tools/src/pipeline.ts:570-581",
+      "packages/goal/tool-goal/src/index.ts:301-310"
+    ],
+    "evidence": [
+      "excerpts/rust_tool_worker_capture_invoke.txt",
+      "excerpts/rust_tool_mirror_invocation.txt",
+      "excerpts/oracle_tool_contract.txt",
+      "mechanical-grep.txt"
+    ]
+  },
+  {
+    "id": "F54-PIR-D7",
+    "severity": "major",
+    "status": "open",
+    "fleet53_overlap": "residual (F53-PIR-D7)",
+    "fleet45_overlap": "newly identified in fleet53; still latent in 4e9cc501",
+    "title": "mirrored tool registration drops options and function facets required for scheduling, metadata, post-processing, and chat cards",
+    "reproduction": [
+      "Boot a profile containing legacy web/filesystem tools.",
+      "Invoke web_search/web_fetch or read/edit through the mirrored registry.",
+      "Compare scheduling/result metadata/transcript cards with oracle: registration options.when is not captured; presentationMeta/projectContent/finalizeContent/isConcurrencySafe/presentCall/presentResult are hard-coded absent."
+    ],
+    "candidate_refs": [
+      "rust/crates/cordis/src/js_bridge/node_worker.rs:3108-3148",
+      "rust/crates/core/tools/src/units/u022a/js_mirror.rs:296-313"
+    ],
+    "oracle_refs": [
+      "packages/core/tools/src/contracts.ts:124",
+      "packages/core/tools/src/schema.ts:491-545",
+      "packages/core/tools/src/pipeline.ts:100-115",
+      "packages/core/tools/src/pipeline.ts:570-579",
+      "packages/web/tool-web/src/search.ts:402-419",
+      "packages/web/tool-web/src/fetch.ts:497-516"
+    ],
+    "evidence": [
+      "excerpts/rust_tool_worker_capture_invoke.txt",
+      "excerpts/rust_tool_mirror_invocation.txt",
+      "excerpts/oracle_tool_contract.txt",
+      "mechanical-grep.txt"
+    ]
+  },
+  {
+    "id": "F54-PIR-D8",
+    "severity": "major",
+    "status": "open",
+    "fleet53_overlap": "new at 4e9cc501 (fleet53 standard.patch.yml was oracle-identical)",
+    "fleet45_overlap": "new oracle-composition drift",
+    "title": "Standard preset now enables apply_patch unlike the oracle composition",
+    "reproduction": [
+      "Compare the exact candidate standard preset with the TypeScript oracle.",
+      "Candidate tool-fs config has applyPatch: true while oracle has applyPatch: false.",
+      "Oracle tool-fs registration logic calls applyApplyPatchTool only when resolved.applyPatch is true, so the Standard model-visible tool catalog gains apply_patch in the Rust composition although the oracle catalog excludes it."
+    ],
+    "candidate_refs": [
+      "rust/crates/bundle/web-app/oracle/presets/standard.patch.yml:27-30",
+      "rust/crates/bundle/web-app/src/units/u099c/mod.rs:24-42 embeds that patch into the executable",
+      "rust/crates/boot/app-boot/src/units/u093a/composition.rs:36-48 selects embedded bundle patches",
+      "rust/apps/dsh/src/runtime_boot.rs:220-238 parses embedded patches into the production composition",
+      "introducing commit 5578602a4924774a66994be31a5877b7b78dcb64 (Enable apply_patch in the Standard web preset)"
+    ],
+    "oracle_refs": [
+      "packages/bundle/web-app/presets/standard.patch.yml:27-31",
+      "packages/fs/tool-fs/src/index.ts:36-37",
+      "packages/fs/tool-fs/src/index.ts:53",
+      "packages/fs/tool-fs/src/index.ts:97-101"
+    ],
+    "evidence": [
+      "standard-patch-oracle.diff",
+      "excerpts/rust_standard_patch_apply_patch_drift.txt",
+      "excerpts/rust_embedded_standard_patch_use.txt",
+      "static-analysis.json"
+    ]
+  }
+]

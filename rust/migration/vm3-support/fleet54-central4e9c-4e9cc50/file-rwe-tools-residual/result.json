@@ -1,0 +1,128 @@
+{
+  "lane": "file-rwe-tools-residual",
+  "status": "fail",
+  "candidate_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "generated_at": "2026-11-29T11:57:16.895081Z",
+  "binary_built_at": "2026-11-29T11:33:17.537254+00:00",
+  "binary_sha256": "694fafc98efc8008d6109e12cfacbee27c808d8d3ca8ed21ce19aa149c188c58",
+  "defect_count": 4,
+  "defects": [
+    {
+      "id": "RWE-NEW-01",
+      "classification": "residual",
+      "severity": "major",
+      "surface": "write/edit sandbox escalation wire schema",
+      "oracle_refs": [
+        "packages/fs/tool-fs/src/write.ts:84",
+        "packages/fs/tool-fs/src/edit.ts:98",
+        "packages/fs/tool-fs/src/sandbox.ts:44-72"
+      ],
+      "candidate_evidence": [
+        "cross-lane-runtime-wire-extraction.json request_header: write/edit lack sandbox_permissions+justification while bash has both"
+      ],
+      "reproduction": [
+        "Launch exact candidate production desktop session.",
+        "Inspect first durable request/header.",
+        "Compare tools.write.properties and tools.edit.properties with tools.bash.properties."
+      ],
+      "expected": "write/edit include sandbox_permissions enum and justification when sandbox modes exist",
+      "actual": "both omit both fields"
+    },
+    {
+      "id": "RWE-04",
+      "classification": "residual",
+      "severity": "major",
+      "surface": "read/write/edit system prompt guidance",
+      "oracle_refs": [
+        "packages/fs/tool-fs/src/read.ts:69-76",
+        "packages/fs/tool-fs/src/write.ts:63-72",
+        "packages/fs/tool-fs/src/edit.ts:77-84"
+      ],
+      "candidate_evidence": [
+        "cross-lane-runtime-wire-extraction.json system_message seq 4: content_count 0, sections [], empty text",
+        "rust/crates/cordis/src/js_bridge/node_worker.rs:7191-7201",
+        "rust/crates/api/session-controller/src/units/u002/composer.rs:950,1045-1096"
+      ],
+      "reproduction": [
+        "Launch exact candidate production session.",
+        "Inspect first durable system/message.",
+        "Search for oracle read/write/edit guidance."
+      ],
+      "expected": "scope-aware guidance appears through worker/native prompt composition",
+      "actual": "first system message is empty; no RWE guidance reaches model-visible durable input"
+    },
+    {
+      "id": "RWE-03",
+      "classification": "residual",
+      "severity": "major",
+      "surface": "durable presentation metadata and presenters",
+      "oracle_refs": [
+        "packages/fs/tool-fs/src/read.ts:125-132",
+        "packages/fs/tool-fs/src/write.ts:104-110,136-151",
+        "packages/fs/tool-fs/src/edit.ts:114-118,153-167",
+        "packages/core/tools/src/schema.ts:590-594,614-629"
+      ],
+      "candidate_evidence": [
+        "rust/crates/cordis/src/js_bridge/node_worker.rs:3132-3142",
+        "rust/crates/cordis/src/js_bridge/mod.rs:421-442",
+        "rust/crates/core/tools/src/units/u022a/js_mirror.rs:296-313",
+        "rust/crates/core/tools/src/units/u022b/pipeline.rs:909-919"
+      ],
+      "reproduction": [
+        "Execute any production read/write/edit through the JS bridge.",
+        "Inspect native ToolDefinition reconstruction and durable tool/result meta."
+      ],
+      "expected": "presentationMeta produces persisted read lines/lang/path and write/edit diffs; presenters survive oracle wrapping semantics",
+      "actual": "capture/mirror mechanically drop presentationMeta/presentCall/presentResult; native mirror hardcodes None, so durable meta cannot exist"
+    },
+    {
+      "id": "RWE-NEW-02",
+      "classification": "residual",
+      "severity": "minor",
+      "surface": "read concurrency classification",
+      "oracle_refs": [
+        "packages/fs/tool-fs/src/read.ts:137",
+        "packages/core/tools/src/schema.ts:626-630"
+      ],
+      "candidate_evidence": [
+        "rust/crates/cordis/src/js_bridge/node_worker.rs:3132-3142",
+        "rust/crates/core/tools/src/units/u022a/js_mirror.rs:296-313"
+      ],
+      "reproduction": [
+        "Inspect captured read definition/native mirror."
+      ],
+      "expected": "read carries isConcurrencySafe true",
+      "actual": "callback omitted and native value is None"
+    }
+  ],
+  "fixed": [
+    "production read/write/edit request/header presence"
+  ],
+  "changed": [
+    "fleet45 RWE-06 owner-identity architecture: mirrorAgent memoized and observation-policy row remains disabled; no direct runtime proof"
+  ],
+  "stale_architecture_not_current_proof": [
+    "fleet45 RWE-01 cap drift",
+    "fleet45 RWE-02 astral truncation drift",
+    "fleet45 RWE-07 large-file streaming drift",
+    "fleet45 RWE-05 mutation serialization"
+  ],
+  "unproven_due_runtime_lock": [
+    "ordinary read/write/edit execution/filesystem effects",
+    "byte-cap continuation footer",
+    "10MiB streaming route",
+    "astral truncation behavior",
+    "actual sandbox denial/escalation behavior",
+    "owned GUI screenshot/card rendering"
+  ],
+  "runtime_evidence": {
+    "cross_lane_exact_candidate": "cross-lane-runtime-wire-extraction.json",
+    "owned_probe": "runtime_probe.py",
+    "owned_probe_status": "blocked-no-launch; lock continuously owned by other lanes during bounded wait",
+    "owned_probe_summary": "runtime-summary.json"
+  },
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/file-rwe-tools-residual",
+  "central_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+  "summary": "FAIL: read/write/edit wire presence remains fixed, but four residual defects are proven at 4e9cc501: write/edit omit sandbox escalation schema, RWE system-prompt guidance is absent from the first durable system message, presentationMeta/presenters are mechanically dropped by the JS capture/native mirror, and read isConcurrencySafe is dropped. Owned runtime effects probe did not launch because the serialized runtime lock stayed owned by other lanes; execution effects remain unproven rather than passed. Exact artifacts include oracle/candidate line refs, pass-fail matrix, binary verification, cross-lane runtime wire extraction, and blocked runtime summary."
+}

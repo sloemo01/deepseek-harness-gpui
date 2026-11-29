@@ -1,0 +1,72 @@
+   253	/* The trailing strip keeps a shared gap between its fixed-size control boxes. */
+   254	.rowActions {
+   255	  flex: none;
+   256	  display: none;
+   257	  align-items: center;
+   258	  gap: 12px;
+   259	}
+   260	
+   261	/* Keep 14px between the Session title and the first glyph, including its slot inset. */
+   262	.sessionRow .rowActions {
+   263	  margin-left: 1px;
+   264	}
+   265	
+   266	@media (hover: hover) {
+   267	  .projectRow:hover .rowActions,
+   268	  .searchResultRow:hover .rowActions {
+   269	    display: inline-flex;
+   270	  }
+   271	}
+   272	
+   273	.projectRow.menuOpen .rowActions {
+   274	  display: inline-flex;
+   275	}
+   276	
+   277	.rowQuickActions {
+   278	  display: contents;
+   279	}
+   280	
+   281	/* The search heading has no trailing time cell, so the unarchive action
+   282	   right-aligns itself. */
+   283	.searchResultHeading .rowActions {
+   284	  margin-left: auto;
+   285	}
+   286	
+   287	.rowResting {
+   288	  flex: none;
+   289	  display: inline-flex;
+   290	  align-items: center;
+   291	  gap: 6px;
+   292	  color: var(--dsw-alias-label-tertiary);
+   293	}
+   294	
+   295	.rowResting .pinIndicator {
+   296	  margin-left: 0;
+   297	}
+   298	
+   299	/* The unclipped hover state drops the ellipsis, which would otherwise cover
+   300	   the characters the marquee reached. Guarded because a touch tap
+   301	   latches `:hover` on the row after the title has already returned: an
+   302	   unguarded rule would strand that row without its ellipsis. */
+   303	@media (hover: hover) {
+   304	  .sessionRow:hover {
+   305	    background-color: var(--dsw-alias-interactive-bg-hover);
+   306	  }
+   307	
+   308	  .sessionRow:hover .rowActions,
+   309	  .sessionRow.menuOpen .rowActions,
+   310	  :global(html[data-input-modality='keyboard']) .sessionRow:focus-within .rowActions {
+   311	    display: inline-flex;
+   312	  }
+   313	
+   314	  .sessionRow:hover .rowResting,
+   315	  .sessionRow.menuOpen .rowResting,
+   316	  :global(html[data-input-modality='keyboard']) .sessionRow:focus-within .rowResting {
+   317	    display: none;
+   318	  }
+   319	
+   320	  .sessionRow:hover .title,
+   321	  .sessionRow.menuOpen .title {
+   322	    text-overflow: clip;
+   323	  }
+   324	}

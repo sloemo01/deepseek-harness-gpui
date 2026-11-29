@@ -1,0 +1,207 @@
+[
+  {
+    "id": "CEF54-01",
+    "title": "commands/execute unary endpoint is not composed",
+    "severity": "critical",
+    "classification": "residual",
+    "confidence": "high-static",
+    "oracle_refs": [
+      "oracle packages/interaction/commands/src/index.ts:333-430 (execute resolves commands, logs command/run and command/done, returns undefined for unmatched syntax/name)",
+      "oracle packages/client/ui-commands/src/client/service.ts:420-478 (remote transport calls commands/execute)"
+    ],
+    "candidate_refs": [
+      "rust/migration/validation/gpui-desktop-backend-contract.md:34-35 explicitly says commands/execute is consumed by the shell but not composed (GPUI-BC-004)",
+      "rust/apps/web/src/backend.rs:5423-5436 composes only commands/list for this surface",
+      "rust/apps/dsh/src/desktop_remote.rs:822-842 derives external unary routes only from dispatcher inventory",
+      "rust/apps/dsh/src/desktop_remote.rs:2544-2584 pinned unary inventory includes commands/list but not commands/execute"
+    ],
+    "expected_oracle_behavior": "POST /api/commands/execute reaches the command runtime and returns a result object for a resolved command or no result for an unknown/malformed command.",
+    "candidate_behavior": "The endpoint is absent from production dispatcher inventory, so the externally derived router cannot expose it; the candidate\u2019s own migration contract documents this residual gap.",
+    "reproduction_steps": [
+      "Use exact candidate 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057.",
+      "Launch a desktop-host for a project and create a session.",
+      "POST {\"agentId\":<session>,\"line\":\"/compact\",\"submittedAttachments\":[]} to /api/commands/execute using the unary envelope.",
+      "Because the endpoint is not composed, routing has no commands/execute target (expected 404/transport miss; exact runtime status unverified because the fleet lock never released)."
+    ],
+    "impact": "Every slash-command execution path depending on the remote endpoint, including compact/export/feedback, cannot satisfy the oracle contract.",
+    "runtime_verification": "not run \u2014 serialized runtime lock never became available"
+  },
+  {
+    "id": "CEF54-02",
+    "title": "/compact cannot execute through the migrated command path",
+    "severity": "critical",
+    "classification": "residual",
+    "confidence": "high-static",
+    "oracle_refs": [
+      "oracle packages/compaction/command-compact/src/index.ts:60-108 (/compact invokes compaction.compactNow and reports exact text including \u201cNo compactable history yet.\u201d)",
+      "oracle packages/interaction/commands/src/index.ts:333-430"
+    ],
+    "candidate_refs": [
+      "CEF54-01 transport refs",
+      "rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:71-89 mirrors only a hollow {id, sessionId, session:{id}} agent projection across migration lanes",
+      "rust/crates/cordis/src/js_bridge/node_worker.rs:6463-6470 passes that projection directly to legacy handlers"
+    ],
+    "expected_oracle_behavior": "Resolved /compact invokes compaction.compactNow(invocation.agent, ...) on the full scoped agent and surfaces the compaction result.",
+    "candidate_behavior": "The remote endpoint is absent; independently, legacy command handlers receive a deliberately hollow agent rather than the oracle CommandAgent surface.",
+    "reproduction_steps": [
+      "Register/execute /compact through commands/execute in a fresh session.",
+      "Observe transport miss before handler execution.",
+      "Even if the transport were manually bridged, ctx.compaction.compactNow would not receive the oracle-shaped agent surface."
+    ],
+    "impact": "The primary command under validation cannot perform or report compaction.",
+    "runtime_verification": "not run \u2014 serialized runtime lock never became available"
+  },
+  {
+    "id": "CEF54-03",
+    "title": "/feedback cannot durably record feedback through the migrated command path",
+    "severity": "critical",
+    "classification": "residual",
+    "confidence": "high-static",
+    "oracle_refs": [
+      "oracle packages/feedback/command-feedback/src/index.ts:55-128 (blank text emits \u201cFeedback text is required. Usage: /feedback <text>\u201d; nonempty text appends durable feedback/record)",
+      "oracle packages/interaction/commands/src/index.ts:333-430"
+    ],
+    "candidate_refs": [
+      "CEF54-01 transport refs",
+      "rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:71-89",
+      "rust/crates/cordis/src/js_bridge/node_worker.rs:6463-6470"
+    ],
+    "expected_oracle_behavior": "Nonempty /feedback text appends feedback/record with the exact text and command lifecycle events are emitted by the command runtime.",
+    "candidate_behavior": "The command cannot reach a production handler because commands/execute is not composed; no runtime evidence could confirm feedback/record persistence.",
+    "reproduction_steps": [
+      "POST /feedback fleet54 validation feedback through commands/execute.",
+      "Then query session/events for feedback/record.",
+      "Transport absence prevents admission; runtime event persistence remains unverified due lock blockage."
+    ],
+    "impact": "Human feedback submitted through the slash command is not durable.",
+    "runtime_verification": "not run \u2014 serialized runtime lock never became available"
+  },
+  {
+    "id": "CEF54-04",
+    "title": "unmatched or malformed command admission is dropped or uses wrong copy",
+    "severity": "major",
+    "classification": "residual",
+    "confidence": "high-static",
+    "oracle_refs": [
+      "oracle packages/interaction/commands/src/index.ts:333-430 returns undefined for syntax/name misses",
+      "oracle packages/client/ui-commands/src/client/service.ts:420-478 maps undefined to exact error \u201cunknown or malformed command: <line>\u201d and emits no admitted command result"
+    ],
+    "candidate_refs": [
+      "rust/crates/api/session-controller/src/units/u003/session.rs:650-670 maps execute result to value.is_some()",
+      "rust/apps/dsh-gpui/src/main.rs:12178-12199 discards the successful boolean/option result entirely",
+      "rust/crates/client/ui-commands/src/units/u144b/surface.rs:601-623 contains the correct admit_outcome mapper but it is not used by the GPUI submission path",
+      "rust/crates/client/web/src/browser_app.rs:4084-4131 uses \u201cUnknown or unavailable slash command\u201d instead of oracle exact copy"
+    ],
+    "expected_oracle_behavior": "An unmatched line visibly produces exactly \u201cunknown or malformed command: <line>\u201d; a matched command produces an admitted outcome.",
+    "candidate_behavior": "GPUI awaits the command only for errors and throws away the boolean/admission result; browser fallback copy is not oracle-identical.",
+    "reproduction_steps": [
+      "Open the candidate GPUI/native browser composer.",
+      "Submit /cef54-unmatched-command.",
+      "Expected oracle exact error; candidate GPUI has no code path that renders the unmatched outcome."
+    ],
+    "impact": "Users cannot distinguish unknown commands from silent success.",
+    "runtime_verification": "not run \u2014 serialized runtime lock never became available"
+  },
+  {
+    "id": "CEF54-05",
+    "title": "successful /export does not trigger the oracle browser download flow",
+    "severity": "critical",
+    "classification": "residual",
+    "confidence": "high-static",
+    "oracle_refs": [
+      "oracle packages/session-query/session-log-export/src/index.ts:70-101 (/export success says \u201cSession log download requested.\u201d and rejects path arguments)",
+      "oracle packages/session-query/session-log-export/src/client/index.ts:82-84 listens for command/executed and invokes controller.download",
+      "oracle packages/session-query/session-log-export/src/client/controller.ts HEAD-probes then uses browser download manager"
+    ],
+    "candidate_refs": [
+      "CEF54-01 transport refs",
+      "rust/apps/dsh-gpui/src/remote.rs:349-390 posts commands/execute but has no successful-export command/executed download hook",
+      "rust/crates/client/web/src/browser_app.rs:4084-4131 success path only clears/refreshes command state; no session.export download hook was found"
+    ],
+    "expected_oracle_behavior": "A successful /export emits command/executed; the client observes it, HEAD-probes the archive, and invokes the browser download manager for the ZIP.",
+    "candidate_behavior": "No candidate GPUI/native-browser hook observes a successful export command and starts that download flow.",
+    "reproduction_steps": [
+      "Submit /export in a session.",
+      "Observe whether the browser download manager receives dsh-session-<id>.zip.",
+      "Candidate has no production hook after command success."
+    ],
+    "impact": "Even a successful command would not deliver the archive to the user.",
+    "runtime_verification": "not run \u2014 serialized runtime lock never became available"
+  },
+  {
+    "id": "CEF54-06",
+    "title": "GPUI session menu writes one fixed overwritten JSON file instead of downloading the oracle ZIP",
+    "severity": "major",
+    "classification": "residual",
+    "confidence": "high-static",
+    "oracle_refs": [
+      "oracle packages/session-query/session-log-export/src/client/controller.ts and client/index.ts (HEAD probe and browser-managed ZIP download)",
+      "oracle packages/session-query/session-log-export/src/archive.ts:1-24,327-353,635-673 (ZIP archive export)"
+    ],
+    "candidate_refs": [
+      "rust/apps/dsh-gpui/src/main.rs:20354-20367 serializes a snapshot with serde_json::to_string_pretty and writes $HOME/Downloads/dsh-session-log.json",
+      "no filename includes session id; repeated exports overwrite the same path"
+    ],
+    "expected_oracle_behavior": "Session export downloads a per-session ZIP through browser/download-manager semantics.",
+    "candidate_behavior": "The GPUI menu path bypasses the archive route and writes pretty JSON to a fixed local path.",
+    "reproduction_steps": [
+      "Open GPUI session menu export/download action twice for different sessions.",
+      "Inspect ~/Downloads/dsh-session-log.json.",
+      "Candidate fixed filename is overwritten and is JSON, not the oracle ZIP."
+    ],
+    "impact": "Archive contents, naming, metadata, attachments, and download UX all diverge.",
+    "runtime_verification": "not run \u2014 serialized runtime lock never became available"
+  },
+  {
+    "id": "CEF54-07",
+    "title": "export archive transfer is fully buffered and native ZIP generation is uncompressed/in-memory",
+    "severity": "major",
+    "classification": "residual",
+    "confidence": "medium-static-runtime-unverified",
+    "oracle_refs": [
+      "oracle packages/session-query/session-log-export/src/archive.ts:1-24 and 496-673 (fflate streaming Zip/ZipDeflate, bounded chunks/backpressure)",
+      "oracle packages/session-query/session-log-export/src/routes.ts"
+    ],
+    "candidate_refs": [
+      "rust/crates/cordis/src/js_bridge/node_worker.rs:4663 buffers response.arrayBuffer() into one Buffer",
+      "rust/crates/cordis/src/js_bridge/node_worker.rs:6503-6513 base64-buffers every nonempty route response body",
+      "rust/crates/session-query/session-log-export/src/units/u030b/archive.rs:246-305 write_zip takes complete entries and returns Vec<u8>, explicitly storing entries uncompressed",
+      "rust/crates/session-query/session-log-export/src/units/u030b/routes.rs:26-54 response body is one Vec<u8>"
+    ],
+    "expected_oracle_behavior": "Large session exports stream compressed ZIP bytes with bounded memory and active backpressure, including streamed attachments/descendants.",
+    "candidate_behavior": "The active compatibility bridge materializes full response bodies in memory (and base64), while the native implementation is also whole-archive in memory and explicitly uncompressed.",
+    "reproduction_steps": [
+      "Export a session with large attachments.",
+      "Measure host memory/stream timing and inspect ZIP compression method.",
+      "Runtime measurement blocked; source proves no bounded streaming path equivalent to the oracle."
+    ],
+    "impact": "Large exports can consume unbounded memory and do not meet the oracle transfer contract.",
+    "runtime_verification": "not run \u2014 serialized runtime lock never became available"
+  },
+  {
+    "id": "CEF54-08",
+    "title": "desktop private session cookie is not composed into webserver authentication",
+    "severity": "critical",
+    "classification": "residual",
+    "confidence": "high-static",
+    "oracle_refs": [
+      "oracle apps/desktop-host/src/index.ts:150-170 composes DesktopAuthentication",
+      "oracle packages/host/authentication-desktop/src/index.ts registers verifier for dsh-desktop-session"
+    ],
+    "candidate_refs": [
+      "rust/apps/dsh/src/desktop.rs:167-168 constructs only DesktopAdmission for RPC admission",
+      "rust/crates/host/src/rpc.rs:182-212 named webserver routes such as /api/session.export are served before RPC admission",
+      "rust/crates/host/authentication-desktop/src/units/u007a/plugin.rs:192-203 implements an apply/registration helper, but exact-candidate grep finds no production composition outside that crate/tests",
+      "rust/crates/host/webserver/src/units/u007c/server.rs:1106-1139 applies webserver authorize hooks only if registered"
+    ],
+    "expected_oracle_behavior": "Requests carrying the private dsh-desktop-session cookie are authorized for private desktop routes such as session export, without exposing that cookie as an ordinary browser credential.",
+    "candidate_behavior": "The native desktop authentication provider exists as a unit but is not composed by the production desktop host; named webserver routes bypass RpcRouter admission.",
+    "reproduction_steps": [
+      "Launch desktop-host with a private secret.",
+      "GET /api/session.export?... with Cookie: dsh-desktop-session=<secret>.",
+      "Oracle accepts; candidate has no composed verifier (exact status unverified because runtime blocked; fleet53 observed 401)."
+    ],
+    "impact": "Desktop-private export/download authentication cannot meet oracle behavior.",
+    "runtime_verification": "not run \u2014 serialized runtime lock never became available"
+  }
+]

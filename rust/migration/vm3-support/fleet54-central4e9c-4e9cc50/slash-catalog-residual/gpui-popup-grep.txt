@@ -1,0 +1,2 @@
+--- Cargo
+22:dsh-client-ui-input-trigger = { path = "../../crates/client/ui-input-trigger" }

@@ -1,0 +1,21 @@
+{
+  "status": "blocked-lock",
+  "launched": false,
+  "checked_at": "2026-11-29T11:51:17.027131+00:00",
+  "lock_path": "/tmp/dsh54-runtime-lock",
+  "owner": "lane=bash-jobs-lifecycle-residual fleet54\npid=29721\nacquired=2026-11-29T11:42:15Z\n",
+  "owner_pid": "29721",
+  "owner_ps": "  PID ELAPSED COMMAND\n29721   11:27 /bin/bash /tmp/dsh54-lock-waiter-bash-jobs.sh\n",
+  "screenshot_count": 0,
+  "launch_time": "",
+  "screenshot_time": "",
+  "binary_built_at": "2026-11-29T11:33:17.537254+00:00",
+  "binary_hashes": {
+    "dsh": "694fafc98efc8008d6109e12cfacbee27c808d8d3ca8ed21ce19aa149c188c58",
+    "dsh-gpui": "571c520073f6e8bc1aaa1321e83364e8793bad1cee06ce11ac979b7c0ac911c0"
+  },
+  "binary_hash_verified": true,
+  "note": "Runtime lock remained owned by lane=bash-jobs-lifecycle-residual fleet54 (pid 29721), whose process tree was still a bash waiter with sleep 3600 after more than ten minutes. Per serialization rule this lane never stole the lock. The lane runtime driver was terminated before launching any dsh/dsh-gpui process; static exact-source comparison independently proves failure.",
+  "runtime_driver_exit": "143",
+  "temp_state": "/tmp/dsh54-choose-workspace-picker-runtime was never created by this lane"
+}

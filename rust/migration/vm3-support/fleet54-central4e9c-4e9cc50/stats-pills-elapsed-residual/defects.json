@@ -1,0 +1,135 @@
+{
+  "generated_at": "2026-11-29T11:41:28.675625Z",
+  "candidate_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+  "defect_count": 6,
+  "defects": [
+    {
+      "id": "defect.fallback-decode-missing-start",
+      "status": "fail",
+      "fleet45_classification": "residual",
+      "surface": "windowed stats fallback decode accounting when stepStartTime is absent",
+      "oracle_ref": "packages/client/ui-chat/src/client/contract/turn-metrics.ts:34-42; packages/client/ui-chat/src/client/chat/StatsPills.tsx:73-81",
+      "rust_ref": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:219; rust/apps/dsh-gpui/src/main.rs:18884",
+      "reproduction_steps": [
+        "Ensure durable sessionStats projection is absent so the composer falls back at rust/apps/dsh-gpui/src/main.rs:18884.",
+        "Use a settled assistant browser row with stepStartTime=null, firstTokenTime=1800, completedTime=4800, outputTokens=60.",
+        "Observe activity decode speed / statistics accounting."
+      ],
+      "expected": "Oracle assistantStepReading computes decodeMs=3000 and outputTokens=60 from firstTokenTime alone (confirmed by executable oracle probe).",
+      "actual": "Candidate nests decode accumulation inside the stepStartTime+firstTokenTime tuple, so decodeMs=0 and decodeTokens=0.",
+      "mechanical_expected": {
+        "ttftMs": null,
+        "decodeMs": 3000,
+        "outputTokens": 60
+      },
+      "mechanical_actual": {
+        "ttftMs": 0,
+        "decodeMs": 0,
+        "decodeTokens": 0
+      }
+    },
+    {
+      "id": "defect.fallback-recursive-tool-time",
+      "status": "fail",
+      "fleet45_classification": "residual",
+      "surface": "windowed stats fallback recursive nested tool time",
+      "oracle_ref": "packages/client/ui-chat/src/client/chat/StatsPills.tsx:62-65",
+      "rust_ref": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:202; rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:232",
+      "reproduction_steps": [
+        "Ensure durable sessionStats projection is absent.",
+        "Use one root browser tool row with callTime=4000/resultTime=7000 and a nested subcall with callTime=5000/resultTime=5500.",
+        "Observe tool time in the activity statistics popover."
+      ],
+      "expected": "Oracle counts only direct compatibility tool-result nodes: 3000 ms.",
+      "actual": "Candidate recursively adds nested subcalls through tool_wall_ms: 3500 ms.",
+      "mechanical_expected": {
+        "llm_ms": 3800,
+        "tool_ms": 3000,
+        "ttft_ms": 800,
+        "ttft_steps": 1,
+        "decode_ms": 3000,
+        "decode_tokens": 60
+      },
+      "mechanical_actual": {
+        "llm_ms": 3800,
+        "tool_ms": 3500,
+        "ttft_ms": 800,
+        "ttft_steps": 1,
+        "decode_ms": 3000,
+        "decode_tokens": 60
+      }
+    },
+    {
+      "id": "defect.stats-popover-trigger-toggle",
+      "status": "fail",
+      "fleet45_classification": "new-regression-after-fleet45-fix",
+      "surface": "StatsPills popover dismissal by its own trigger",
+      "oracle_ref": "packages/client/ui-primitives/src/useDismissOnOutsidePointer.ts:24-31; packages/client/ui-chat/src/client/chat/StatsPills.tsx:206-218",
+      "rust_ref": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:564; rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:703",
+      "reproduction_steps": [
+        "Open the activity or usage statistics popover by pressing its pill.",
+        "Press the same pill again without moving the pointer."
+      ],
+      "expected": "Oracle treats the trigger as inside the root and toggles the popover closed.",
+      "actual": "Candidate combines panel-only outside Close plus plain trigger Toggle. The outside pointerdown closes the popover, then the click toggles it open again; the fleet45 same-position suppression reducer is absent.",
+      "structural_evidence": "candidate again combines panel-only outside Close with a plain trigger Toggle; fleet45 suppression types/positions are absent, so pointerdown closes and the following click reopens",
+      "runtime_evidence": "runtime-popover-ocr-analysis.json: activity Session statistics popover visible after initial click and still visible after a second same-trigger click; screenshots/02 and /03 are byte-identical sha256 ad96f5a8239029df9b9370213a6c80f48c469203d111af41edd834a0198f3e56."
+    },
+    {
+      "id": "defect.context-popover-trigger-toggle",
+      "status": "fail",
+      "fleet45_classification": "residual",
+      "surface": "ContextMeter popover dismissal by its own trigger",
+      "oracle_ref": "packages/client/ui-primitives/src/useDismissOnOutsidePointer.ts:24-31; packages/client/ui-conversation/tests/context-meter.client.spec.tsx:65-67",
+      "rust_ref": "rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs:324; rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs:479",
+      "reproduction_steps": [
+        "Open the ContextMeter popover by pressing the context trigger.",
+        "Press the same context trigger again."
+      ],
+      "expected": "Oracle treats the trigger as inside the root, so the second trigger activation toggles the popover closed; this is explicitly tested.",
+      "actual": "Candidate uses plain Toggle on the trigger and panel-only on_mouse_down_out Close. The capture-phase outside close is followed by the trigger click toggle, reopening the popover.",
+      "structural_evidence": "ContextMeter still uses plain Toggle plus panel-only on_mouse_down_out Close; capture close is followed by click re-open.",
+      "runtime_evidence": "runtime-popover-ocr-analysis.json: ContextMeter popover visible after initial click and still visible after a second same-trigger click; screenshots/05 and /06 are byte-identical sha256 a37c0483acc2699df710e6b4033fffda40fab5498fdd6c98024e3ed801b11955."
+    },
+    {
+      "id": "defect.stats-popover-escape-scope",
+      "status": "fail",
+      "fleet45_classification": "new-regression-after-fleet45-fix",
+      "surface": "StatsPills popover Escape dismissal scope",
+      "oracle_ref": "packages/client/ui-chat/src/client/chat/stat-dialog.ts:34-51",
+      "rust_ref": "rust/apps/dsh-gpui/src/main.rs:7690; rust/apps/dsh-gpui/src/main.rs:9610; rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:788",
+      "reproduction_steps": [
+        "Open an interactive StatsPills dialog.",
+        "Move keyboard focus away from the pill without causing outside pointer dismissal (for example Tab).",
+        "Press Escape."
+      ],
+      "expected": "Oracle document-level keydown listener closes the dialog regardless of focus while open.",
+      "actual": "Candidate close_stats_popover_on_escape is a dead, unreferenced method. Root Escape handling only closes drawer surfaces, so once focus leaves the pill there is no document-level StatsPills close path.",
+      "structural_evidence": {
+        "close_stats_popover_on_escape_reference_lines": [
+          7690
+        ],
+        "trigger_local_escape_line": 788,
+        "root_escape_line": 9610
+      },
+      "runtime_evidence": "runtime-popover-ocr-analysis.json: activity Session statistics popover still visible after Tab then Escape; screenshots/02, /03, and /04 are byte-identical sha256 ad96f5a8239029df9b9370213a6c80f48c469203d111af41edd834a0198f3e56."
+    },
+    {
+      "id": "defect.context-popover-escape-scope",
+      "status": "fail",
+      "fleet45_classification": "residual",
+      "surface": "ContextMeter popover Escape dismissal scope",
+      "oracle_ref": "packages/client/ui-conversation/src/client/skeleton/ContextMeter.tsx:73-80",
+      "rust_ref": "rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs:326; rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1198",
+      "reproduction_steps": [
+        "Open the ContextMeter popover.",
+        "Move keyboard focus away from the context trigger without pointer dismissal.",
+        "Press Escape."
+      ],
+      "expected": "Oracle document-level keydown listener closes the popover regardless of focus while open.",
+      "actual": "Candidate Escape handler remains trigger-local; InputBar has no global close path, and the dead shell stats Escape method neither handles context_meter nor is invoked.",
+      "structural_evidence": "ContextMeter Escape handler remains trigger-local; InputBar dispatch has no global Escape path and shell close_stats_popover_on_escape neither closes context_meter nor is invoked.",
+      "runtime_evidence": "runtime-popover-ocr-analysis.json: ContextMeter popover still visible after Tab then Escape; screenshots/05, /06, and /07 are byte-identical sha256 a37c0483acc2699df710e6b4033fffda40fab5498fdd6c98024e3ed801b11955."
+    }
+  ]
+}

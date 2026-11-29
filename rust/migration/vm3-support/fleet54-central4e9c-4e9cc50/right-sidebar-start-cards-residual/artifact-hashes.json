@@ -1,0 +1,106 @@
+{
+  "files": {
+    "candidate-browser-locale.txt": {
+      "bytes": 500,
+      "sha256": "e213bfacf38d8b32fb80a94c08dd336da8cfdde8460d0c02d54c10ded2cb4d6f"
+    },
+    "candidate-files-shortcut-defaults.txt": {
+      "bytes": 1280,
+      "sha256": "f6da146536473720d371a6cf53c1c4835f9ab625d6349096c32fc41a765c7fd9"
+    },
+    "candidate-numbered-excerpts.txt": {
+      "bytes": 27856,
+      "sha256": "999aef2b67e5ef5a233d240af0acf24f37e3a90b08872de89d19de237a7f2b74"
+    },
+    "commands.txt": {
+      "bytes": 2311,
+      "sha256": "e2cea4f4c968293d7a2ce0dff0606e9f086b8a98bdd2b9c837dc757cfa8809ba"
+    },
+    "evidence.md": {
+      "bytes": 10443,
+      "sha256": "894159560e3ee5e5604157933e1041693064c4ea9834fe75dc44fa040a85c57d"
+    },
+    "guide-fleet45-diff.txt": {
+      "bytes": 2624,
+      "sha256": "47a983912be75f58ddf5e89fff179ed11d969c8632e2718dc6b4b285b2b3d03b"
+    },
+    "oracle-numbered-excerpts.txt": {
+      "bytes": 9758,
+      "sha256": "0f0c51d6b63a5ae5c7a82685866f5ed7d9440c3f3ba955b5c45842393d341190"
+    },
+    "pass-fail-matrix.json": {
+      "bytes": 7128,
+      "sha256": "1de064d007ebc1a777f0f918126104cf8d691d5aafcbfbc4aa4705f8f6f31b55"
+    },
+    "result.json": {
+      "bytes": 10119,
+      "sha256": "92cd3441b3ea720c61a7aff933e6527877430aa0a2abb3a411440a9c4365507d"
+    },
+    "runtime/10-pre-session.png": {
+      "bytes": 1502405,
+      "sha256": "3c1cea970cd034d6b3d7fa1b895ba440637e2d8427399e4b2763f6de7345c6fa"
+    },
+    "runtime/11-cards-zoom.png": {
+      "bytes": 93529,
+      "sha256": "ad724e8fa279588e1ce5ccddf63277017478cb18758bcdf0f9dc56469c474f73"
+    },
+    "runtime/11-files-chip-zoom.png": {
+      "bytes": 20924,
+      "sha256": "e7a953c9aa1944498948c8da291e86643539d26b4f6fcccfbc93790f62a62101"
+    },
+    "runtime/11-start-guide.png": {
+      "bytes": 1446416,
+      "sha256": "035104f957a8a9f958cd993713043b3bc3d7aab1df40dd810f82a45bbe53b3ca"
+    },
+    "runtime/12-more-click.png": {
+      "bytes": 1446018,
+      "sha256": "2d277a63850cbd7a63a0bcbffc2d07f575d9badc1183d74cb5a1a020e3d40b03"
+    },
+    "runtime/actions2.jsonl": {
+      "bytes": 3788,
+      "sha256": "54d82b5c69a50ae068f97a91747c0be13aa196acc7e6adb1af0ee1938b828b01"
+    },
+    "runtime/binary-verification.json": {
+      "bytes": 1322,
+      "sha256": "549e538f18c5cc4cebc9aa1c3aecfd31f71a1cd1a84a4841696ba5bac3af33ce"
+    },
+    "runtime/dsh-gpui.stderr2.log": {
+      "bytes": 213,
+      "sha256": "3764dab21f3161f791841f4d5b8de5eae7b18d9c4259a7809f6710e09f18dd92"
+    },
+    "runtime/dsh-gpui.stdout2.log": {
+      "bytes": 83,
+      "sha256": "c32d121d075918bfe46ae7a5c50cdc46354816065c7f4e8b777877e8141309fb"
+    },
+    "runtime/macgui.py": {
+      "bytes": 2702,
+      "sha256": "a5213cbe3275a83503840eb645aece24e14de8a2e32958e3267db8046465f65c"
+    },
+    "runtime/runner.err": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "runtime/runner.out": {
+      "bytes": 35,
+      "sha256": "c0eb3619d7f593be7f4d967c6588f3973828d1147b618c6c994c03256a7c47aa"
+    },
+    "runtime/runtime-summary.json": {
+      "bytes": 2118,
+      "sha256": "e13130827e5e61d99f0fc3df411481981a874b07dd17ae3641d7135c79d45af9"
+    },
+    "runtime_validate.py": {
+      "bytes": 6128,
+      "sha256": "2cdf9d0aafadc17c40e6a316ba3ec682e5d7571eabb2b00bbc6b5f04332168e1"
+    },
+    "static-analysis.json": {
+      "bytes": 5131,
+      "sha256": "faaef5245ef716045ff1b88fdb473abd5f56cd303a68259824d71d4554684a4f"
+    },
+    "static_validate.py": {
+      "bytes": 7666,
+      "sha256": "14e412452d31a3e2313563959d2e1e8743ce9886c8b4fb107ce30b31222dda2a"
+    }
+  },
+  "generated_at": "2026-11-29T11:42:08Z",
+  "note": "hashes cover all files except artifact-hashes.json itself"
+}

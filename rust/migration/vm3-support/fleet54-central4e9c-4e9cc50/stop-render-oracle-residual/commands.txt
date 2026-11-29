@@ -1,0 +1,46 @@
+git show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+git show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/ui-prelude/src/generated/icons.rs
+git show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/dsh-gpui/src/main.rs
+git show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-conversation/src/units/u121a/apply.rs
+git show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs
+git show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-conversation/src/units/u121c/mod.rs
+git show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-shortcuts/src/units/u142c/fixed.rs
+git show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-conversation/src/client/skeleton/InputBar.tsx
+git show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-conversation/src/client/apply.ts
+git show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-primitives/src/Tooltip.tsx
+git show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-conversation/tests/input-bar.client.spec.tsx
+git cat-file -t 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057
+git cat-file -t 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+git rev-parse 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+git rev-parse 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+git rev-parse 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+git rev-parse 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+git rev-parse 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/ui-prelude/src/generated/icons.rs
+git rev-parse 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/ui-prelude/src/generated/icons.rs
+git rev-parse 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/ui-prelude/src/generated/icons.rs
+git rev-parse 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/ui-prelude/src/generated/icons.rs
+git rev-parse 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/dsh-gpui/src/main.rs
+git rev-parse 6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs
+git rev-parse 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/dsh-gpui/src/main.rs
+git rev-parse 6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs
+git rev-parse 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-conversation/src/units/u121a/apply.rs
+git rev-parse 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-conversation/src/units/u121a/apply.rs
+git rev-parse 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-conversation/src/units/u121a/apply.rs
+git rev-parse 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-conversation/src/units/u121a/apply.rs
+git rev-parse 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs
+git rev-parse 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs
+git rev-parse 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs
+git rev-parse 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs
+git rev-parse 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-conversation/src/units/u121c/mod.rs
+git rev-parse 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-conversation/src/units/u121c/mod.rs
+git rev-parse 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-conversation/src/units/u121c/mod.rs
+git rev-parse 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-conversation/src/units/u121c/mod.rs
+git rev-parse 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-shortcuts/src/units/u142c/fixed.rs
+git rev-parse 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-shortcuts/src/units/u142c/fixed.rs
+git rev-parse 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-shortcuts/src/units/u142c/fixed.rs
+git rev-parse 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-shortcuts/src/units/u142c/fixed.rs
+git grep -n -E icon\("composer-stop-exact" 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- rust
+git grep -n -E fixed_stop_shortcut 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- rust
+git grep -n -E EscapeShortcut 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- rust/apps/dsh-gpui rust/crates/client/ui-conversation/src
+git grep -n -E InputBarEvent::Escape|ComposerInputEvent::Escape 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- rust/apps/dsh-gpui rust/crates/client/ui-conversation/src
+git grep -n -E ClientAccessState|AccessSource|fileUploads/upload|session/prompt.*access|session/cancel.*access 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- rust/apps/dsh-gpui/src/main.rs

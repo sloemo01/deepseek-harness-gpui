@@ -1,0 +1,19 @@
+ rust/apps/dsh-gpui/src/main.rs                     | 306 +++++++-------
+ rust/apps/dsh-gpui/src/model_picker.rs             |  60 ++-
+ rust/apps/dsh/src/runtime_boot.rs                  | 371 +----------------
+ rust/apps/web/src/backend.rs                       | 201 +++++++++-
+ rust/apps/web/src/bin/dsh-web.rs                   |  10 +-
+ .../session-controller/src/units/u002/composer.rs  |  29 +-
+ .../app-boot/src/units/u093a/agent_plane_bridge.rs | 377 ++++++++++++++++++
+ rust/crates/boot/app-boot/src/units/u093a/mod.rs   |   1 +
+ .../boot/app-boot/src/units/u093a/presets.rs       |  14 +-
+ .../app-boot/src/units/u093a/subagent_service.rs   |   2 +
+ .../web-app/oracle/presets/standard.patch.yml      |   3 +-
+ .../ui-session-panel/src/units/u126b/visibility.rs |  16 +
+ .../client/ui-tool/src/units/u127a/assembly.rs     |  69 +++-
+ rust/crates/client/web/src/browser_app.rs          | 442 ++++++++++++++++++---
+ rust/crates/client/web/src/browser_shell.css       |  33 +-
+ rust/crates/cordis/src/js_bridge/mod.rs            |  11 +
+ rust/crates/cordis/src/js_bridge/node_worker.rs    | 260 +++++++++++-
+ .../session/session-projection/src/integration.rs  |   7 +-
+ 18 files changed, 1583 insertions(+), 629 deletions(-)

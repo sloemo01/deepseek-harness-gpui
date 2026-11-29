@@ -1,0 +1,180 @@
+{
+  "binary_built_at": "2026-11-29T11:33:17.537254+00:00",
+  "binary_sha256": "571c520073f6e8bc1aaa1321e83364e8793bad1cee06ce11ac979b7c0ac911c0",
+  "binary_verified_at": "2026-11-29T11:38:17.747019Z",
+  "candidate_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+  "defect_count": 12,
+  "defects": [
+    {
+      "fleet45_overlap": "residual",
+      "id": "defect-sending-progress-cursor-residual",
+      "impact": "Sending still lacks the oracle progress affordance.",
+      "oracle_expected": "disabled sending primary keeps opacity 1 and uses cursor: progress",
+      "oracle_ref": "InputBar.module.css:421-431",
+      "reproduction": "Enter InputPhase::Sending and hover the primary button.",
+      "rust_observed": "opacity branch exists, but no cursor-progress branch exists; enabled controls only receive cursor_pointer",
+      "rust_ref": "input_bar.rs:683-698",
+      "status": "fail"
+    },
+    {
+      "fleet45_overlap": "residual",
+      "id": "defect-spinner-reduced-motion-residual",
+      "impact": "Reduced-motion users still receive full-speed spinner motion.",
+      "oracle_expected": "spinner duration 800ms normally and 2400ms under prefers-reduced-motion",
+      "oracle_ref": "InputBar.module.css:433-445",
+      "reproduction": "Enable reduced motion, enter InputPhase::Sending, and measure rotation cadence.",
+      "rust_observed": "duration remains fixed at 800ms; InputBarFacts and render code have no reduced-motion fact/branch (the fleet45 main.rs hardcoded-false citation is stale after refactor, but behavior is unchanged)",
+      "rust_ref": "input_bar.rs:1117-1133; InputBarFacts input_bar.rs:39-92",
+      "status": "fail"
+    },
+    {
+      "fleet45_overlap": "residual",
+      "id": "defect-compact-row-gap-container-residual",
+      "impact": "Narrow rows can retain 12px gaps where oracle switches to 8px.",
+      "oracle_expected": "actual row container compacts tools/modes/trailing gaps to 8px at inline width <=560px",
+      "oracle_ref": "InputBar.module.css:323-330",
+      "reproduction": "Resize so actual card row is <=560px while width resolution remains at the floor; compare gaps.",
+      "rust_observed": "candidate still bases the choice on axis.composer_card_max_width <=560, while adaptive content width floors at 680 and card max is content+32",
+      "rust_ref": "input_bar.rs:1030-1034; layout.rs:74-84; width.rs:51-57",
+      "status": "fail"
+    },
+    {
+      "fleet45_overlap": "residual",
+      "id": "defect-empty-hero-dock-height",
+      "impact": "Empty hero composers still keep an extra strip and vertical centering shifts.",
+      "oracle_expected": "hero dock is display:none when empty; docked row reserves 22px plus secondary font delta",
+      "oracle_ref": "InputBar.module.css:13-33",
+      "reproduction": "Open an empty hero composer with no dock/context-meter occupant and measure below-card space.",
+      "rust_observed": "dock_row is unconditional, always min_h(22px), has no hero-empty suppression/font-delta term, and uses axis.content_width rather than max-width:100%",
+      "rust_ref": "input_bar.rs:1174-1213",
+      "status": "fail"
+    },
+    {
+      "fleet45_overlap": "residual",
+      "id": "defect-claim-hint-placement",
+      "impact": "Ghost hints align as another block rather than inline after the command token.",
+      "oracle_expected": "claim hint is generated inline after the last draft paragraph and hidden while composing",
+      "oracle_ref": "InputBar.tsx:489-505; InputBar.module.css:210-220",
+      "reproduction": "Type a bare claiming command such as /goal and compare ghost-hint position.",
+      "rust_observed": "candidate still appends hint as a separate sibling div after the editor",
+      "rust_ref": "input_bar.rs:824-882",
+      "status": "fail"
+    },
+    {
+      "fleet45_overlap": "residual",
+      "id": "defect-plan-seat-unwired",
+      "impact": "Plan-mode control cannot appear in the composer mode row.",
+      "oracle_expected": "conversation.input.plan is rendered beside permission in modes when active",
+      "oracle_ref": "InputBar.tsx:530-533",
+      "reproduction": "Enable plan mode and inspect mode chips beside Workspace Write.",
+      "rust_observed": "InputBar requests Plan but production render_slot still has no Plan branch",
+      "rust_ref": "main.rs:19051-19085; input_bar.rs:985-999,1055-1057",
+      "status": "fail"
+    },
+    {
+      "fleet45_overlap": "residual",
+      "id": "defect-hero-agent-preset-row-split",
+      "impact": "Standard/agent preset drops to its own line, adding vertical space and shifting composer down.",
+      "oracle_expected": "workspace chip/menu, agent preset, and options are children of one flex row",
+      "oracle_ref": "ConversationContent.tsx:123-147; ConversationRoot.module.css:690-700; oracle hero screenshot",
+      "reproduction": "Open blank-session hero and compare workspace/Standard mode row with oracle screenshot.",
+      "rust_observed": "workspace row contains only workspace chip/menu; agent_preset_seat remains the next vertical flex-column sibling before composer",
+      "rust_ref": "main.rs:19733-19750",
+      "status": "fail"
+    },
+    {
+      "fleet45_overlap": "residual",
+      "id": "defect-control-row-model-compaction-not-driven",
+      "impact": "Long model names cannot collapse using oracle crowding rules and will crowd/wrap incorrectly.",
+      "oracle_expected": "expanded demand is measured synchronously and data-model-compact collapses model text to icon only when needed",
+      "oracle_ref": "InputBar.tsx:145-149; control-row-layout.ts:10-29; InputBar.module.css:288-291; ModelSelect.module.css:69-80",
+      "reproduction": "Use a long model name in a narrowing row and compare text-to-icon collapse point.",
+      "rust_observed": "observer exists but has no production caller in InputBar; InputBar exposes no compact fact and ModelPicker has no compact branch",
+      "rust_ref": "skeleton_model.rs:395-453; input_bar.rs:1160-1171; model_picker.rs:653-707",
+      "status": "fail"
+    },
+    {
+      "fleet45_overlap": "residual",
+      "id": "defect-permission-compact-hardcoded-off",
+      "impact": "Narrow composers keep long permission labels visible and consume row width.",
+      "oracle_expected": "permission label collapses to mode glyph in a narrow composer row",
+      "oracle_ref": "PermissionSelect.module.css:87-97",
+      "reproduction": "Narrow composer row below 460px with glyph-bearing mode and compare label visibility.",
+      "rust_observed": "production still passes compact:false in both initial construction and projection even though view implements compact branch",
+      "rust_ref": "main.rs:5987-5992,6803-6810; ui-permission-presets/view.rs:396",
+      "status": "fail"
+    },
+    {
+      "fleet45_defect_id": "defect-model-trigger-icon-seat-blank-always-present",
+      "fleet45_overlap": "residual-changed",
+      "id": "defect-model-trigger-icon-seat-visible-always-present",
+      "impact": "Normal-width model trigger still carries an extra leading icon the oracle hides, shifting text and changing row width/alignment; compact replacement logic remains absent.",
+      "oracle_expected": "data/model glyph is display:none in normal trigger and replaces text only when composer row compact variables are set",
+      "oracle_ref": "ModelSelect.tsx:521-528; ModelSelect.module.css:69-80",
+      "reproduction": "Open a session with a model selection and compare normal-width trigger with oracle; inspect the leading data glyph.",
+      "rust_observed": "candidate still always inserts trigger_icon before always-visible model/effort text and has no hidden/compact branch. The fleet45 invalid blank-key subdefect is fixed: trigger_view now uses MODEL_COMMAND_ICON_GLYPH data-outline, so this is now a visible extra glyph rather than a blank 16px seat.",
+      "rust_ref": "model_picker.rs:653-707; ui-model-selection/mod.rs:1655,2214; ui-prelude/icons.rs:90-132",
+      "status": "fail"
+    },
+    {
+      "fleet45_overlap": "residual",
+      "id": "defect-stop-glyph-wrong-asset",
+      "impact": "Stop artwork is larger and less rounded than oracle.",
+      "oracle_expected": "independent-stop and primary-stop use oracle rounded rectangle x/y=3,size=10,rx=3",
+      "oracle_ref": "InputBar.tsx:558-560,577-579 (rect x=3 y=3 width=10 height=10 rx=3)",
+      "reproduction": "Put composer in interruptible or primary-stop state and compare glyph bounding box/radius.",
+      "rust_observed": "InputBar still uses generic stop-fill (11x11 radius-1-style rounded square); exact composer-stop-exact asset exists but remains unused",
+      "rust_ref": "input_bar.rs:1100-1117; generated/icons.rs:337-342 versus unused exact asset generated/icons.rs:785-789",
+      "status": "fail"
+    },
+    {
+      "fleet45_defect_id": "(not defective at fleet45; introduced before fleet53 and still residual)",
+      "fleet45_overlap": "post-fleet45-regression-residual",
+      "id": "defect-stop-primary-keepfocus-regression",
+      "impact": "Stop/primary clicks can be swallowed or focus can jump compared with oracle when pressing composer buttons during a running session.",
+      "oracle_expected": "mouse down on stop/primary must not let the card focus grab replace the hit target before click",
+      "oracle_ref": "InputBar.tsx:550-579: both stop buttons and primary use onMouseDown={keepFocus}",
+      "reproduction": "Start an interruptible turn and click independent/primary stop once; compare whether Stop click emits without a second click.",
+      "rust_observed": "candidate has MouseButton::Left only for the card focus grab; the two stop/primary stop_propagation handlers present at fleet45 were removed",
+      "rust_ref": "input_bar.rs:1100-1157; fleet45-to-candidate diff shows removal of MouseButton::Left stop-propagation at old input_bar.rs:1208,1257",
+      "status": "fail"
+    }
+  ],
+  "fact_failures": [],
+  "fleet45_overlap_counts": {
+    "fixed_remains_pass": 10,
+    "post_fleet45_regression_residual": 1,
+    "residual": 10,
+    "residual_changed": 1,
+    "unchanged_pass": 3
+  },
+  "generated_at": "2026-11-29T11:41:06.159615Z",
+  "lane": "composer-icons-geometry-residual",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "pass_count": 13,
+  "passes": [
+    "pass-round-button-diameter",
+    "pass-plus-artwork",
+    "pass-send-and-spinner-artwork",
+    "fixed-primary-fill-token",
+    "fixed-disabled-opacity",
+    "fixed-continue-icon-scale",
+    "fixed-toolbar-layout-algorithm",
+    "fixed-input-scrollport-cap",
+    "fixed-accessory-row-renderer",
+    "fixed-activity-expanded-layout",
+    "fixed-notice-width-alignment",
+    "fixed-placeholder-clamp-and-color",
+    "fixed-model-seat-wiring"
+  ],
+  "runtime_evidence": {
+    "corroborating_lane": "memory-payload-node-attribution",
+    "crop": "corroborating-crops/exact-candidate-hero-model-trigger-memory-boot-crop.png",
+    "launch_at": "2026-11-29T11:33:59.847857Z",
+    "own_probe": "not-run-lock-contention-probe-terminated-before-acquisition; no app launched and no lock owned",
+    "own_probe_results": "runtime-results.json",
+    "screenshot_at": "2026-11-29T11:34:35.603927Z"
+  },
+  "status": "fail",
+  "summary": "FAIL: composer geometry/icons/model/mode row defects remain residual at exact candidate. Fresh exact-binary screenshot corroborates the visible extra leading model glyph; static exact-object comparison confirms 12 defects and 13 passes."
+}

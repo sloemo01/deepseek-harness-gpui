@@ -1,0 +1,59 @@
+{
+  "atomic_mkdir_acquired": false,
+  "final_owner_at_termination": "lane=workspace-relaunch-autoselect-rpc pid=61960 acquired=2026-11-29T11:51:51.552035Z",
+  "generated_at": "2026-11-29T11:52:13.435712Z",
+  "lock": "/tmp/dsh54-runtime-lock",
+  "lock_stolen": false,
+  "observation_ended": "2026-11-29T11:52:00Z",
+  "observation_started": "2026-11-29T11:40:55.567099Z",
+  "observed_owner_count": 7,
+  "observed_owners": [
+    {
+      "first_seen": "2026-11-29T11:40:55.567099Z",
+      "lane": "lane=runtime-smoke-version-preview",
+      "pid": 33910,
+      "raw": "lane=runtime-smoke-version-preview pid=33910 acquired=2026-11-29T11:40:50.323573Z "
+    },
+    {
+      "first_seen": "2026-11-29T11:41:05.699443Z",
+      "lane": "lane=tool-rows-residual",
+      "pid": 41982,
+      "raw": "lane=tool-rows-residual pid=41982 acquired=2026-11-29T11:41:05.280727Z "
+    },
+    {
+      "first_seen": "2026-11-29T11:41:28.080293Z",
+      "lane": "lane=commands-catalog-residual",
+      "pid": 36870,
+      "raw": "lane=commands-catalog-residual pid=36870 acquired=2026-11-29T11:41:27Z token=36870-commands-catalog "
+    },
+    {
+      "first_seen": "2026-11-29T11:41:38.188010Z",
+      "lane": "lane=stats-pills-elapsed-residual",
+      "pid": 41895,
+      "raw": "lane=stats-pills-elapsed-residual pid=41895 acquired=2026-11-29T11:41:37.565378Z "
+    },
+    {
+      "first_seen": "2026-11-29T11:42:12.609010Z",
+      "lane": "lane=workspace-ownership-race",
+      "pid": 92863,
+      "raw": "lane=workspace-ownership-race pid=92863 acquired=2026-11-29T11:42:11Z "
+    },
+    {
+      "first_seen": "2026-11-29T11:42:16.702182Z",
+      "lane": "lane=bash-jobs-lifecycle-residual fleet54",
+      "pid": 29721,
+      "raw": "lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z "
+    },
+    {
+      "first_seen": "2026-11-29T11:51:52.472764Z",
+      "lane": "lane=workspace-relaunch-autoselect-rpc",
+      "pid": 61960,
+      "raw": "lane=workspace-relaunch-autoselect-rpc pid=61960 acquired=2026-11-29T11:51:51.552035Z "
+    }
+  ],
+  "product_process_launched": false,
+  "raw_log": "lock-wait.log",
+  "status": "blocked-lock-contention",
+  "termination": "waiter killed by this lane after continuous ownership by other lanes; no mkdir acquisition and no runtime process tree existed",
+  "waiter_pid": 85593
+}

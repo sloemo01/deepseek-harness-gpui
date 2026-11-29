@@ -1,0 +1,11 @@
+artifact_dir_created=2026-11-29T11:33-11:36Z approximate (directory existed by 11:33Z; lane files first written 11:36Z)
+static_extraction_started=2026-11-29T11:36:03.436084Z
+static_extraction_generated=2026-11-29T11:36:04.467517Z
+binary_manifest_built_at=2026-11-29T11:33:17.537254+00:00
+dsh_binary_mtime=2026-11-29T11:33:17.313430+00:00
+dsh_gpui_binary_mtime=2026-11-29T11:33:17.409582+00:00
+binary_hash_verified_at=2026-11-29T11:39:29.395833Z
+runtime_probe_started_waiting_for_lock=2026-11-29T11:39:29Z
+screenshot_time=not-applicable-headless-lane
+runtime_lock_wait_finished=2026-11-29T11:45:20.370214Z
+runtime_product_launch_time=none-blocked-before-launch

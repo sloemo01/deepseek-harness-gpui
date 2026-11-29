@@ -1,0 +1,27 @@
+{
+  "runtime_result": "blocked-lock-busy",
+  "utc": "2026-11-29T11:40:03.338827Z",
+  "lock_wait_seconds": 180,
+  "lock_owner_observations": [
+    {
+      "at": "2026-11-29T11:37:03.309849Z",
+      "owner": "lane=stats-pills-elapsed-residual\npid=72296\nacquired=2026-11-29T11:36:58.835434Z\n"
+    },
+    {
+      "at": "2026-11-29T11:37:29.668761Z",
+      "owner": "lane=double-escape-cancel-residual\npid=20199\nacquired_at=2026-11-29T11:37:29.587598Z\n"
+    },
+    {
+      "at": "2026-11-29T11:38:02.083797Z",
+      "owner": "lane=stop-click-cancel-residual\npid=8681\nacquired_at=2026-11-29T11:38:02.008348Z\n"
+    },
+    {
+      "at": "2026-11-29T11:38:37.271303Z",
+      "owner": "lane=prompt-error-cancel-surface\npid=46174\nacquired_at=2026-11-29T11:38:37.249174Z\n"
+    },
+    {
+      "at": "2026-11-29T11:39:09.123512Z",
+      "owner": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n"
+    }
+  ]
+}

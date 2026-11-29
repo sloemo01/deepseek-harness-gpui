@@ -1,0 +1,17 @@
+executed_at=2026-11-29T11:40:44Z
+git -C /Users/devin/dsh-central-baea rev-parse HEAD
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057
+git diff --quiet 6839679c8d6163bd9a392e397c242a1b385b661f 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- rust/apps/cli/src/profile_resolution.rs rust/apps/cli/src/legacy-payload-materializer.mjs
+exit=0 byte-identical-in-diff-paths
+git log --oneline 6839679c8d6163bd9a392e397c242a1b385b661f..4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- rust/apps/cli rust/apps/gpui rust/crates | head -20
+4e9cc5011 Render the native model catalog in browser settings
+351bdc9a3 Edit active browser keyboard shortcuts
+e3d59fc63 Improve the browser Remote connection address card
+acdace196 Open the live plugin catalog from browser settings
+ad53bf4b4 Wire the native Environment project row and actions
+e6a63410e Project the initiating agent during bridged route checks
+973188bf4 Isolate live and stored session projection identities
+df2d1da6c Scope file reference prompts and evaluate bridged tool readiness
+9059ff0d5 Share the native agent plane with the standalone web host
+539db56c5 Show waiting on active Ask question rows
+5578602a4 Enable apply_patch in the Standard web preset

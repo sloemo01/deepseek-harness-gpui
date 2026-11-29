@@ -1,0 +1,329 @@
+{
+  "all_renderable_or_state_keys": [
+    "empty",
+    "emptyHidden",
+    "guide.description",
+    "guide.title",
+    "loading",
+    "noWorkspace",
+    "search.clear",
+    "search.empty",
+    "search.emptyHint.all",
+    "search.emptyHint.both",
+    "search.emptyHint.excluded",
+    "search.emptyHint.excludedIgnored",
+    "search.emptyHint.hidden",
+    "search.emptyHint.hiddenIgnored",
+    "search.emptyHint.ignored",
+    "search.failed",
+    "search.incomplete",
+    "search.placeholder",
+    "search.results",
+    "search.retry",
+    "search.settings",
+    "search.showHidden",
+    "search.truncated",
+    "settings.add",
+    "settings.close",
+    "settings.description",
+    "settings.invalid.absolute",
+    "settings.invalid.empty",
+    "settings.invalid.glob",
+    "settings.invalid.nul",
+    "settings.invalid.parent",
+    "settings.remove",
+    "settings.respectGitignore",
+    "settings.restore",
+    "settings.title",
+    "truncated"
+  ],
+  "copy_fallback": "locales.rs copy() returns the raw key when lookup misses; complete dictionaries mean no currently renderable file-search key falls back raw, but dead states remain unwired.",
+  "dictionary_keys_not_detected_as_renderable": [
+    "autoRefresh",
+    "autoRefresh.disable",
+    "autoRefresh.enable",
+    "entry.noViewer",
+    "entry.other",
+    "error.notDirectory",
+    "error.notFound",
+    "error.outsideWorkspace",
+    "error.unavailable",
+    "navigator.hide",
+    "navigator.resize",
+    "navigator.show",
+    "reload",
+    "search.emptyHint.label",
+    "settings.toggle",
+    "shortcut.noSession",
+    "type.label"
+  ],
+  "direct_literal_usage": [
+    {
+      "key": "search.settings",
+      "line": 149,
+      "present_in_dictionaries": true,
+      "source": "view.rs"
+    },
+    {
+      "key": "search.showHidden",
+      "line": 178,
+      "present_in_dictionaries": true,
+      "source": "view.rs"
+    },
+    {
+      "key": "search.placeholder",
+      "line": 264,
+      "present_in_dictionaries": true,
+      "source": "view.rs"
+    },
+    {
+      "key": "search.clear",
+      "line": 282,
+      "present_in_dictionaries": true,
+      "source": "view.rs"
+    },
+    {
+      "key": "settings.title",
+      "line": 356,
+      "present_in_dictionaries": true,
+      "source": "view.rs"
+    },
+    {
+      "key": "settings.restore",
+      "line": 359,
+      "present_in_dictionaries": true,
+      "source": "view.rs"
+    },
+    {
+      "key": "settings.close",
+      "line": 381,
+      "present_in_dictionaries": true,
+      "source": "view.rs"
+    },
+    {
+      "key": "settings.respectGitignore",
+      "line": 423,
+      "present_in_dictionaries": true,
+      "source": "view.rs"
+    },
+    {
+      "key": "settings.add",
+      "line": 444,
+      "present_in_dictionaries": true,
+      "source": "view.rs"
+    },
+    {
+      "key": "settings.remove",
+      "line": 531,
+      "present_in_dictionaries": true,
+      "source": "view.rs"
+    },
+    {
+      "key": "settings.description",
+      "line": 634,
+      "present_in_dictionaries": true,
+      "source": "view.rs"
+    },
+    {
+      "key": "search.results",
+      "line": 703,
+      "present_in_dictionaries": true,
+      "source": "view.rs"
+    },
+    {
+      "key": "loading",
+      "line": 742,
+      "present_in_dictionaries": true,
+      "source": "view.rs"
+    },
+    {
+      "key": "search.failed",
+      "line": 745,
+      "present_in_dictionaries": true,
+      "source": "view.rs"
+    },
+    {
+      "key": "search.retry",
+      "line": 768,
+      "present_in_dictionaries": true,
+      "source": "view.rs"
+    },
+    {
+      "key": "search.empty",
+      "line": 784,
+      "present_in_dictionaries": true,
+      "source": "view.rs"
+    },
+    {
+      "key": "truncated",
+      "line": 832,
+      "present_in_dictionaries": true,
+      "source": "view.rs"
+    },
+    {
+      "key": "loading",
+      "line": 949,
+      "present_in_dictionaries": true,
+      "source": "view.rs"
+    },
+    {
+      "key": "truncated",
+      "line": 988,
+      "present_in_dictionaries": true,
+      "source": "view.rs"
+    },
+    {
+      "key": "search.truncated",
+      "line": 999,
+      "present_in_dictionaries": true,
+      "source": "view.rs"
+    },
+    {
+      "key": "truncated",
+      "line": 1001,
+      "present_in_dictionaries": true,
+      "source": "view.rs"
+    },
+    {
+      "key": "search.incomplete",
+      "line": 1007,
+      "present_in_dictionaries": true,
+      "source": "view.rs"
+    },
+    {
+      "key": "guide.title",
+      "line": 16479,
+      "present_in_dictionaries": true,
+      "source": "main.rs"
+    },
+    {
+      "key": "guide.description",
+      "line": 16487,
+      "present_in_dictionaries": true,
+      "source": "main.rs"
+    }
+  ],
+  "dynamic_key_coverage": [
+    {
+      "family": "settings.invalid.*",
+      "key": "settings.invalid.empty",
+      "literally_referenced": true,
+      "present_in_dictionaries": true
+    },
+    {
+      "family": "settings.invalid.*",
+      "key": "settings.invalid.nul",
+      "literally_referenced": true,
+      "present_in_dictionaries": true
+    },
+    {
+      "family": "settings.invalid.*",
+      "key": "settings.invalid.absolute",
+      "literally_referenced": true,
+      "present_in_dictionaries": true
+    },
+    {
+      "family": "settings.invalid.*",
+      "key": "settings.invalid.parent",
+      "literally_referenced": true,
+      "present_in_dictionaries": true
+    },
+    {
+      "family": "settings.invalid.*",
+      "key": "settings.invalid.glob",
+      "literally_referenced": true,
+      "present_in_dictionaries": true
+    },
+    {
+      "family": "search.emptyHint.*",
+      "key": "search.emptyHint.all",
+      "literally_referenced": false,
+      "present_in_dictionaries": true
+    },
+    {
+      "family": "search.emptyHint.*",
+      "key": "search.emptyHint.both",
+      "literally_referenced": false,
+      "present_in_dictionaries": true
+    },
+    {
+      "family": "search.emptyHint.*",
+      "key": "search.emptyHint.excluded",
+      "literally_referenced": false,
+      "present_in_dictionaries": true
+    },
+    {
+      "family": "search.emptyHint.*",
+      "key": "search.emptyHint.excludedIgnored",
+      "literally_referenced": false,
+      "present_in_dictionaries": true
+    },
+    {
+      "family": "search.emptyHint.*",
+      "key": "search.emptyHint.hidden",
+      "literally_referenced": false,
+      "present_in_dictionaries": true
+    },
+    {
+      "family": "search.emptyHint.*",
+      "key": "search.emptyHint.hiddenIgnored",
+      "literally_referenced": false,
+      "present_in_dictionaries": true
+    },
+    {
+      "family": "search.emptyHint.*",
+      "key": "search.emptyHint.ignored",
+      "literally_referenced": false,
+      "present_in_dictionaries": true
+    },
+    {
+      "family": "empty/truncation/failure search state",
+      "key": "empty",
+      "literally_referenced": true,
+      "present_in_dictionaries": true
+    },
+    {
+      "family": "empty/truncation/failure search state",
+      "key": "emptyHidden",
+      "literally_referenced": true,
+      "present_in_dictionaries": true
+    },
+    {
+      "family": "empty/truncation/failure search state",
+      "key": "truncated",
+      "literally_referenced": true,
+      "present_in_dictionaries": true
+    },
+    {
+      "family": "empty/truncation/failure search state",
+      "key": "search.incomplete",
+      "literally_referenced": true,
+      "present_in_dictionaries": true
+    },
+    {
+      "family": "empty/truncation/failure search state",
+      "key": "search.failed",
+      "literally_referenced": true,
+      "present_in_dictionaries": true
+    },
+    {
+      "family": "empty/truncation/failure search state",
+      "key": "search.retry",
+      "literally_referenced": true,
+      "present_in_dictionaries": true
+    },
+    {
+      "family": "empty/truncation/failure search state",
+      "key": "noWorkspace",
+      "literally_referenced": false,
+      "present_in_dictionaries": true
+    },
+    {
+      "family": "empty/truncation/failure search state",
+      "key": "loading",
+      "literally_referenced": true,
+      "present_in_dictionaries": true
+    }
+  ],
+  "missing_dictionary_keys": []
+}

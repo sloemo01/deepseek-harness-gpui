@@ -1,0 +1,58 @@
+# exact source: 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/api/session-controller/src/units/u003/manager.rs
+   742	    /// Apply a complete control baseline or one later per-event projection frame.
+   743	    pub fn handle_control_frame(self: &Arc<Self>, frame: SessionControlFrame) {
+   744	        match frame {
+   745	            SessionControlFrame::Baseline { value } => {
+   746	                for (session_id, block) in value.projections {
+   747	                    self.projection_store(&session_id).seed(&block);
+   748	                }
+   749	            }
+   750	            SessionControlFrame::Projection {
+   751	                session_id,
+   752	                seq,
+   753	                changes,
+   754	            } => {
+   755	                let store = self.projection_store(&session_id);
+   756	                for change in changes {
+   757	                    store.apply(change.key, change.val, seq);
+   758	                }
+   759	            }
+   760	        }
+   761	        self.mark_dirty();
+   762	    }
+   763	
+   764	    /// Apply one Session-list addition forwarded by the Host event stream.
+   765	    pub fn handle_session_added(self: &Arc<Self>, summary: SessionSummary) {
+   766	        self.record_mutation(SessionListMutation::Upsert(summary.clone()));
+   767	        {
+   768	            let mut state = self.lock();
+   769	            if !state.disposed && summary.running {
+   770	                state.engaged_sessions.insert(summary.session_id.clone());
+   771	            }
+   772	        }
+   773	        if let Some(session) = self.lock().sessions.get(&summary.session_id).cloned() {
+   774	            let engaged = self.lock().engaged_sessions.contains(&summary.session_id);
+   775	            session.handle_blank(summary.blank && !engaged);
+   776	        }
+   777	        if let Some(block) = &summary.projections {
+   778	            self.apply_list_block(&summary.session_id, block);
+   779	        }
+   780	    }
+
+   846	    /// Apply one live Agent running-state change.
+   847	    pub fn handle_session_status(&self, session_id: &SessionId, running: bool) {
+   848	        {
+   849	            let mut state = self.lock();
+   850	            if !state.disposed && running {
+   851	                state.engaged_sessions.insert(session_id.clone());
+   852	            }
+   853	        }
+   854	        self.record_mutation(SessionListMutation::Status {
+   855	            session_id: session_id.clone(),
+   856	            running,
+   857	            agent_available: true,
+   858	        });
+   859	        if let Some(session) = self.lock().sessions.get(session_id).cloned() {
+   860	            session.handle_running(running);
+   861	        }
+   862	    }

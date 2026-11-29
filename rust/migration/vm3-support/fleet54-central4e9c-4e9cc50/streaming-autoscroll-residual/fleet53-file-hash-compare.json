@@ -1,0 +1,38 @@
+{
+  "generated_at": "2026-11-29T11:37:24.844863Z",
+  "candidate_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+  "fleet53_commit": "6839679c8d6163bd9a392e397c242a1b385b661f",
+  "files": {
+    "rust/apps/dsh-gpui/src/main.rs": {
+      "fleet53_sha256": "4b545e739bc3cf24a5788c5235c5997c3e61c9a3ad9ed107358d6da71fb35b31",
+      "candidate_sha256": "70f3a28b810165f33cfed46efe314c299cf9878a08771c2b6946bd0bc1d200a2",
+      "byte_identical": false
+    },
+    "rust/crates/client/ui-chat/src/units/u115a/transcript.rs": {
+      "fleet53_sha256": "6dd6ab318c1388083ec1d6ca171b3808ed39ab2e8d77ec4eb550c2a070f0760f",
+      "candidate_sha256": "6dd6ab318c1388083ec1d6ca171b3808ed39ab2e8d77ec4eb550c2a070f0760f",
+      "byte_identical": true
+    },
+    "rust/crates/client/ui-chat/src/units/u115a/markdown_view.rs": {
+      "fleet53_sha256": "af2bc34aefc282063e949cdb4ab29d3263d347012dd8a7b76d0e96f01c8b5aa4",
+      "candidate_sha256": "af2bc34aefc282063e949cdb4ab29d3263d347012dd8a7b76d0e96f01c8b5aa4",
+      "byte_identical": true
+    },
+    "rust/crates/client/ui-chat/src/units/u116b/reasoning.rs": {
+      "fleet53_sha256": "9d4eef0a629cc99c583f498e59c3ecc363ad2ba37af074aae24e8ab4a5b6d716",
+      "candidate_sha256": "9d4eef0a629cc99c583f498e59c3ecc363ad2ba37af074aae24e8ab4a5b6d716",
+      "byte_identical": true
+    },
+    "rust/crates/client/ui-chat/src/units/u115a/view.rs": {
+      "fleet53_sha256": "abba64ee0d2d2e036553fcf9bd6048a1e4e1ab401fb5cc69b576d37d1dce9c0f",
+      "candidate_sha256": "abba64ee0d2d2e036553fcf9bd6048a1e4e1ab401fb5cc69b576d37d1dce9c0f",
+      "byte_identical": true
+    },
+    "rust/crates/client/ui-primitives/src/units/u130c/markdown.rs": {
+      "fleet53_sha256": "0b6e20f8e7026e11df1f9d8f3c2481e69d2de1279b1c8fcb87d915144f1ed5fa",
+      "candidate_sha256": "0b6e20f8e7026e11df1f9d8f3c2481e69d2de1279b1c8fcb87d915144f1ed5fa",
+      "byte_identical": true
+    }
+  },
+  "interpretation": "main.rs changed elsewhere in the post-fleet53 merge, but every decisive scroll operation snippet is byte-identical in fleet53-to-candidate-relevant-compare.json; all ui-chat/ui-primitives lane files are byte-identical."
+}

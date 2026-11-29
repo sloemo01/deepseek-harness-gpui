@@ -1,0 +1,74 @@
+{
+  "candidate_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+  "conclusion": "No GPUI shell caller imports or invokes u115a/view.rs render_chat/render_chat_node; main.rs production transcript instead projects browser rows through transcript.rs and completed_process_rows. Policy/reset-capable migration unit code is not user-visible production wiring.",
+  "generated_at": "2026-11-29T11:46:38.256157Z",
+  "main_disclosure_reset_mentions": [],
+  "main_imports_u115a": [
+    {
+      "line": 89,
+      "text": "use dsh_client_ui_chat::units::u115a::compaction::{"
+    },
+    {
+      "line": 94,
+      "text": "use dsh_client_ui_chat::units::u115a::format::format_run_duration;"
+    },
+    {
+      "line": 95,
+      "text": "use dsh_client_ui_chat::units::u115a::locale::t as chat_t;"
+    },
+    {
+      "line": 96,
+      "text": "use dsh_client_ui_chat::units::u115a::model::ProcessActivity;"
+    },
+    {
+      "line": 97,
+      "text": "use dsh_client_ui_chat::units::u115a::settings::{"
+    },
+    {
+      "line": 100,
+      "text": "use dsh_client_ui_chat::units::u115a::stats_pills::{"
+    },
+    {
+      "line": 107,
+      "text": "use dsh_client_ui_chat::units::u115a::transcript::{"
+    },
+    {
+      "line": 7295,
+      "text": "                            dsh_client_ui_chat::units::u115a::stats_pills::StatsPillGesture::CloseAll,"
+    },
+    {
+      "line": 7446,
+      "text": "                            Some(dsh_client_ui_chat::units::u115a::locale::t("
+    },
+    {
+      "line": 7680,
+      "text": "                dsh_client_ui_chat::units::u115a::stats_pills::StatsPillGesture::CloseAll,"
+    }
+  ],
+  "main_presentation_policy_mentions": [],
+  "render_assistant_markdown_callers": {
+    "count": 1,
+    "exit": 0,
+    "matches": [
+      "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-chat/src/units/u115a/assistant.rs:272:pub fn render_assistant_markdown("
+    ],
+    "note": "rust/migration remediation snapshots excluded"
+  },
+  "render_chat_callers": {
+    "count": 1,
+    "exit": 0,
+    "matches": [
+      "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-chat/src/units/u115a/view.rs:1803:pub fn render_chat("
+    ],
+    "note": "rust/migration remediation snapshots excluded"
+  },
+  "render_chat_node_callers": {
+    "count": 1,
+    "exit": 0,
+    "matches": [
+      "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-chat/src/units/u115a/view.rs:1457:pub fn render_chat_node(node: &ChatNode, dispatch: &ChatDispatch, cx: &App) -> AnyElement {"
+    ],
+    "note": "rust/migration remediation snapshots excluded"
+  },
+  "why": "D3/D8 use production wiring, not mere existence of migration-unit implementations. The oracle-like u115a/view.rs implementation exists but has no production caller."
+}

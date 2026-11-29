@@ -1,0 +1,5 @@
+verification_utc=2026-11-29T11:35:48Z
+694fafc98efc8008d6109e12cfacbee27c808d8d3ca8ed21ce19aa149c188c58  /Users/devin/dsh-fleet54-runtime/dsh
+571c520073f6e8bc1aaa1321e83364e8793bad1cee06ce11ac979b7c0ac911c0  /Users/devin/dsh-fleet54-runtime/dsh-gpui
+/Users/devin/dsh-fleet54-runtime/dsh mtime_epoch=1795951997 mtime_local="Nov 29 03:33:17 2026" size=59126688
+/Users/devin/dsh-fleet54-runtime/dsh-gpui mtime_epoch=1795951997 mtime_local="Nov 29 03:33:17 2026" size=59442784

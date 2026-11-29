@@ -1,0 +1,126 @@
+[
+  {
+    "row": "BG-00",
+    "surface": "production desktop/GPUI composition seam",
+    "result": "pass-static",
+    "defect": null,
+    "note": "booted profile ToolRegistry/agents reach BrowserBackend at desktop.rs:187-205, desktop_remote.rs:767-781, backend.rs:2559-2574"
+  },
+  {
+    "row": "BG-00R",
+    "surface": "runtime tool admission (headless production profile)",
+    "result": "fail",
+    "defect": "HEADLESS-PROFILE-TOOLS-ABSENT",
+    "note": "fresh exact-binary Kimi probe: no tools key, no durable tool events"
+  },
+  {
+    "row": "BG-00D",
+    "surface": "runtime tool admission (controlled desktop-host production composition)",
+    "result": "pass-runtime",
+    "defect": null,
+    "note": "fresh exact-binary controlled desktop-host admitted 41 model-visible tools including bash, job_output, job_list, and job_kill; Nemotron executed foreground bash and returned desktop-bash-ok"
+  },
+  {
+    "row": "BG-01",
+    "surface": "run_in_background schema/output schema",
+    "result": "fail",
+    "defect": "BASH-SCHEMA-BACKGROUND"
+  },
+  {
+    "row": "BG-02",
+    "surface": "background start acknowledgement",
+    "result": "fail",
+    "defect": "BASH-BG-ACK-TEXT"
+  },
+  {
+    "row": "BG-03",
+    "surface": "registration/owner/output pump/durable records",
+    "result": "pass-static-with-residuals",
+    "defect": null,
+    "note": "basic registry/pump/session-event mechanics exist; runtime blocked by BG-00R"
+  },
+  {
+    "row": "BG-04",
+    "surface": "consuming cursor/result delivery mechanics",
+    "result": "pass-static-with-residuals",
+    "defect": null,
+    "note": "basic ring cursor mechanics present; concurrency/wait/error defects separate"
+  },
+  {
+    "row": "BG-05",
+    "surface": "job_output concurrency",
+    "result": "fail",
+    "defect": "JOBS-OUTPUT-CONCURRENCY"
+  },
+  {
+    "row": "BG-06",
+    "surface": "wait release/exactly-once settlement",
+    "result": "fail",
+    "defect": "JOBS-WAITER-LEAK"
+  },
+  {
+    "row": "BG-07",
+    "surface": "error identity/kill failure propagation",
+    "result": "fail",
+    "defect": "JOBS-ERROR-IDENTITY"
+  },
+  {
+    "row": "BG-08",
+    "surface": "completion notices/system prompt wiring",
+    "result": "fail",
+    "defect": "JOBS-COMPLETION-BUSY-CLASSIFICATION",
+    "note": "structural wiring exists, but busy/idle delivery classification is wrong"
+  },
+  {
+    "row": "BG-09",
+    "surface": "timeout promotion",
+    "result": "pass-static",
+    "defect": null,
+    "note": "foreground start is job-backed and timeout promotes at sandbox_factories.rs:2037-2072"
+  },
+  {
+    "row": "BG-10",
+    "surface": "kill reaches process",
+    "result": "pass-static",
+    "defect": null,
+    "note": "cancellation token/shared execution replaces fleet45 lockout mechanism"
+  },
+  {
+    "row": "BG-11",
+    "surface": "SIGTERM to SIGKILL escalation",
+    "result": "fail",
+    "defect": "PROC-KILL-ESCALATION"
+  },
+  {
+    "row": "BG-12",
+    "surface": "process-tree termination",
+    "result": "pass-static-with-residual",
+    "defect": null,
+    "note": "process group exists and is signaled; immediate SIGKILL defect counted in BG-11"
+  },
+  {
+    "row": "BG-13",
+    "surface": "terminal outcome detail",
+    "result": "pass-static",
+    "defect": null,
+    "note": "exit/signal detail present in bash_job_outcome"
+  },
+  {
+    "row": "BG-14",
+    "surface": "spill paths/truncation notices",
+    "result": "fail",
+    "defect": "BASH-SPILL-LOSS"
+  },
+  {
+    "row": "BG-15",
+    "surface": "cwd projection feeding jobs",
+    "result": "fail",
+    "defect": "BASH-CWD-PROJECTION"
+  },
+  {
+    "row": "BG-16",
+    "surface": "managed DSH_* environment",
+    "result": "fail",
+    "defect": "BASH-ENV-BUILTINS"
+  }
+]

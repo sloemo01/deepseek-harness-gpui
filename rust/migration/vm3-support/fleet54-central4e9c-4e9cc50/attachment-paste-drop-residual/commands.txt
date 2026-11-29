@@ -1,0 +1,11 @@
+# exact commands represented by generated artifacts
+mkdir -p artifact_dir
+cat /Users/devin/dsh-fleet54-runtime/build-manifest.json
+shasum -a 256 /tmp/dshcentralrel-target/release/dsh /tmp/dshcentralrel-target/release/dsh-gpui
+mkdir /tmp/dsh54-runtime-lock  # failed twice; owners memory-payload-node-attribution pid=92867, then right-sidebar-start-cards-residual fleet54 pid=24432
+git cat-file -e 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057^{commit}
+git diff --stat 6839679c8d6163bd9a392e397c242a1b385b661f 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- <relevant rust paths>
+git diff --unified=2 6839679c8d6163bd9a392e397c242a1b385b661f 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- rust/apps/dsh-gpui/src/main.rs
+git show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:<path> | sed -n <ranges>  # exact ranges in candidate-line-scan.txt
+git grep -n <patterns> 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- rust/apps/dsh-gpui rust/crates/client rust/crates/ui-prelude
+sed -n <ranges> <oracle paths>  # exact ranges in oracle-line-scan.txt

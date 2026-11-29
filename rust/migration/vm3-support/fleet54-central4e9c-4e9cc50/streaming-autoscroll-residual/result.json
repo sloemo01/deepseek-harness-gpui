@@ -1,0 +1,156 @@
+{
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/streaming-autoscroll-residual",
+  "binary_built_at": "2026-11-29T11:33:17.537254+00:00",
+  "candidate_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+  "central_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+  "classification_summary": {
+    "SA-1": "residual",
+    "SA-2": "residual",
+    "SA-3": "residual",
+    "SA-4": "fixed-in-presence-only",
+    "SA-5": "residual",
+    "SA-6": "residual",
+    "SA-7": "residual"
+  },
+  "defect_count": 6,
+  "defects": [
+    {
+      "candidate_refs": [
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:92-96",
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:555-560",
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1629",
+        "rust/crates/client/ui-chat/src/units/u116b/reasoning.rs:108-124"
+      ],
+      "candidate_status": "residual",
+      "fleet45_classification": "residual",
+      "id": "SA-1",
+      "oracle_refs": [
+        "packages/client/ui-chat/src/client/chat/AssistantMarkdown.tsx:106-107",
+        "packages/client/ui-chat/src/client/chat/ReasoningRow.tsx:64-72"
+      ],
+      "reproduction": "Start a turn whose assistant emits reasoning while row.status is running. The browser projection creates Row::Reasoning without status; the production adapter hard-codes running=false; the summary uses settled first-line chrome instead of the running latest-completed-paragraph/shimmer behavior.",
+      "severity": "major",
+      "title": "streaming reasoning running state is dropped"
+    },
+    {
+      "candidate_refs": [
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:87-91",
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:549-553",
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1918-1927",
+        "rust/crates/client/ui-chat/src/units/u115a/markdown_view.rs:392-411",
+        "rust/crates/client/ui-primitives/src/units/u130c/markdown.rs:1221-1265"
+      ],
+      "candidate_status": "residual",
+      "fleet45_classification": "residual",
+      "id": "SA-2",
+      "oracle_refs": [
+        "packages/client/ui-chat/src/client/chat/AssistantMarkdown.tsx:86-90,149",
+        "packages/client/ui-primitives/src/markdown/MarkdownText.tsx:63-90,189-217"
+      ],
+      "reproduction": "Stream Markdown text. Row::Assistant carries streaming=true, but render_row_impl discards it and reparses the complete source through markdown_document; no production consumer uses StreamingMarkdownRenderer, so incremental frozen-block cache and streaming chrome differ from oracle.",
+      "severity": "major",
+      "title": "assistant streaming state is ignored in production rendering"
+    },
+    {
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:19968-19975",
+        "rust/apps/dsh-gpui/src/main.rs:6286",
+        "gpui-0.2.2/src/elements/list.rs:241-255,539-550"
+      ],
+      "candidate_status": "residual",
+      "fleet45_classification": "residual",
+      "id": "SA-3",
+      "oracle_refs": [
+        "packages/client/ui-chat/src/client/chat/use-chat-scroll.ts:100-108",
+        "apps/web/tests/chat-scroll-contract.e2e.ts:1702-1726"
+      ],
+      "reproduction": "Scroll up during streaming, then wait for a reasoning-to-text transition, tool/result row, or running-status row. The shell calls ListState::reset; gpui clears logical_scroll_top to None, which bottom-aligned lists interpret as bottom pinned.",
+      "severity": "major",
+      "title": "row-count reset destroys released reader anchor and re-pins bottom"
+    },
+    {
+      "candidate_refs": [
+        "gpui-0.2.2/src/elements/list.rs:502-520",
+        "rust/apps/dsh-gpui/src/main.rs:19998-20007"
+      ],
+      "candidate_status": "residual",
+      "fleet45_classification": "residual",
+      "id": "SA-5",
+      "oracle_refs": [
+        "packages/client/ui-chat/src/client/chat/use-chat-reading.ts:7,277",
+        "packages/client/ui-chat/src/client/chat/use-scroll-follow.ts:63-67"
+      ],
+      "reproduction": "From exact bottom, scroll upward by less than or equal to the oracle tolerance (25 px including the +1 conversion) but not exactly zero. Oracle remains followingTail; gpui writes Some(ListOffset) because new_scroll_top != scroll_max, permanently releasing bottom ownership.",
+      "severity": "major",
+      "title": "pin release lacks oracle 25 px tolerance"
+    },
+    {
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:19998-20007",
+        "rust/apps/dsh-gpui/src/main.rs:20247-20278"
+      ],
+      "candidate_status": "residual",
+      "fleet45_classification": "residual",
+      "id": "SA-6",
+      "oracle_refs": [
+        "packages/client/ui-chat/src/client/chat/ChatView.tsx:306-317"
+      ],
+      "reproduction": "Scroll beyond the oracle release threshold while the final row remains partly visible. Tail ownership is released in gpui, but visible_range.end still equals count, so transcript_scrolled_up stays false and no affordance appears; oracle shows it for every !followingTail.",
+      "severity": "major",
+      "title": "Back-to-bottom visibility underreports release"
+    },
+    {
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:20263-20270",
+        "gpui-0.2.2/src/elements/list.rs:359-389"
+      ],
+      "candidate_status": "residual",
+      "fleet45_classification": "residual",
+      "id": "SA-7",
+      "oracle_refs": [
+        "packages/client/ui-chat/src/client/chat/use-chat-scroll.ts:193-197",
+        "packages/client/ui-chat/src/client/chat/use-chat-reading.ts:83-88",
+        "apps/web/tests/chat-scroll-contract.e2e.ts:1958-1989"
+      ],
+      "reproduction": "Click the affordance during streaming, then allow the same row to grow. The click calls scroll_to_reveal_item, which always stores Some(offset), then hides the button; it never restores gpui\u2019s bottom-pin sentinel None, so continued growth can strand the reader again.",
+      "severity": "major",
+      "title": "Back-to-bottom click does not restore bottom-owned following"
+    }
+  ],
+  "generated_at": "2026-11-29T11:35:02.039081Z",
+  "lane": "streaming-autoscroll-residual",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "runtime": {
+    "binary_hashes_match_manifest": true,
+    "launch_time": null,
+    "lock_owner": "contended by other lanes; observed owners include memory-payload-node-attribution pid 92867 and stats-pills-elapsed-residual pid 72296",
+    "lock_present": true,
+    "screenshot_time": null,
+    "screenshots": [],
+    "status": "not-launched-static-decisive-lock-contended"
+  },
+  "static_passes": [
+    {
+      "id": "SA-4",
+      "status": "fixed-presence-only",
+      "summary": "A circular chevron Back-to-bottom control exists in the production shell at main.rs:20247-20278, but SA-6/SA-7 mean its state semantics are not oracle parity."
+    },
+    {
+      "id": "P1",
+      "status": "pass-negative-space",
+      "summary": "Exact production-shell grep finds no integration of the richer ChatReading/ScrollFollow/render_chat architecture; main.rs still uses transcript_scrolled_up plus raw gpui ListState."
+    }
+  ],
+  "status": "fail",
+  "summary": "Fail by exact-candidate static oracle comparison at 4e9cc501: six fleet45 streaming/scroll defects remain residual. Production still drops reasoning running state, discards assistant streaming state in rendering, resets row-count changes into bottom pin, lacks the oracle 25 px tolerance, underreports Back-to-bottom visibility, and does not restore bottom-owned following on click. Fresh fleet54 binary hashes match the exact-candidate manifest; no runtime process was launched because static evidence is decisive and the serialized runtime lock was owned by another lane.",
+  "supporting_machine_evidence": {
+    "binary_verification": "binary-verification.txt",
+    "fleet45_snippet_compare": "fleet45-relevant-snippet-compare.json",
+    "fleet53_file_hash_compare": "fleet53-file-hash-compare.json",
+    "fleet53_main_diff_relevance": "fleet53-main-diff-relevance.txt",
+    "fleet53_to_candidate_relevant_compare": "fleet53-to-candidate-relevant-compare.json",
+    "oracle_mechanical_comparison": "oracle-mechanical-comparison.json",
+    "runtime_lock_observations": "runtime-lock-observations.txt",
+    "static_grep_log": "static-checks.log"
+  }
+}

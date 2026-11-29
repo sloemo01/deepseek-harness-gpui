@@ -1,0 +1,9 @@
+# Relevant exact-source diff fleet53 -> fleet54 candidate
+git diff --stat 6839679c8d6163bd9a392e397c242a1b385b661f 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- relevant paths
+ rust/apps/dsh-gpui/src/main.rs | 306 ++++++++++++++++++++++-------------------
+ 1 file changed, 166 insertions(+), 140 deletions(-)
+
+# Name-status
+M	rust/apps/dsh-gpui/src/main.rs
+
+# Relevant keyword hits in diff

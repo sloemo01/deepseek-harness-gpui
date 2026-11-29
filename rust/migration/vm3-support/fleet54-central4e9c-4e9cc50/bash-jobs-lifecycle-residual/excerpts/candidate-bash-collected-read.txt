@@ -1,0 +1,26 @@
+  1290	            }),
+  1291	        })
+  1292	    }
+  1293	}
+  1294	
+  1295	fn collected(read: OutputRead) -> CollectedOutput {
+  1296	    CollectedOutput {
+  1297	        text: String::from_utf8_lossy(&read.bytes).into_owned(),
+  1298	        truncated: read.lossy,
+  1299	    }
+  1300	}
+  1301	
+  1302	fn parse_mode(mode: &str) -> Option<SandboxMode> {
+  1303	    match mode {
+  1304	        "read-only" => Some(SandboxMode::ReadOnly),
+  1305	        "workspace-write" => Some(SandboxMode::WorkspaceWrite),
+  1306	        "danger-full-access" => Some(SandboxMode::DangerFullAccess),
+  1307	        _ => None,
+  1308	    }
+  1309	}
+  1310	
+  1311	struct ConfinedShell {
+  1312	    policy: Policy,
+  1313	    sandbox: Arc<dyn BashSandboxProvider>,
+  1314	    subprocess: Arc<dyn ExecutionProvider>,
+  1315	}

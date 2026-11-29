@@ -1,0 +1,88 @@
+1388:struct UnusableUploadRemote;
+1389:
+1390:#[async_trait]
+1391:impl FileUploadRemoteFacade for UnusableUploadRemote {
+1392:    async fn upload(
+1393:        &self,
+1394:        _: UploadSessionId,
+1395:        _: EncodedFileUploadRequest,
+1396:        _: Option<UploadCancellationToken>,
+1397:    ) -> UploadRemoteResult<UploadFileReceipt> {
+1398:        Err(UploadRemoteError::internal(
+1399:            "exact-byte upload fallback is not used by the native composer",
+1400:        ))
+1401:    }
+1402:}
+1403:
+1404:fn composer_image_media_type(path: &std::path::Path) -> Option<UploadImageMediaType> {
+1405:    match path
+1406:        .extension()
+1407:        .and_then(|extension| extension.to_str())
+1408:        .map(|extension| extension.to_ascii_lowercase())
+1409:        .as_deref()
+1410:    {
+1411:        Some("png") => Some(UploadImageMediaType::Png),
+1412:        Some("jpg" | "jpeg") => Some(UploadImageMediaType::Jpeg),
+1413:        Some("webp") => Some(UploadImageMediaType::Webp),
+1414:        Some("gif") => Some(UploadImageMediaType::Gif),
+1415:        _ => None,
+1416:    }
+1417:}
+1418:
+1419:/// Upload through the migrated file-upload client and its Reqwest transport,
+1420:/// authenticating the native client with the supervised Host's loopback cookie.
+1421:async fn upload_composer_path(
+1422:    backend: Arc<BackendController<ProcessBackend>>,
+1423:    session_id: String,
+1424:    path: std::path::PathBuf,
+1425:    name: String,
+1426:    image: Option<UploadImageMediaType>,
+1427:    progress: dsh_client_file_upload::units::u167a::client::ProgressCallback,
+1428:) -> Result<Value, String> {
+1429:    let (base_url, cookie) = host_ready_metadata(&backend)
+1430:        .await
+1431:        .map_err(|error| error.describe())?;
+1432:    let base_url = reqwest::Url::parse(&format!("{}/", base_url.trim_end_matches('/')))
+1433:        .map_err(|error| format!("invalid Host URL: {error}"))?;
+1434:    let mut headers = reqwest::header::HeaderMap::new();
+1435:    headers.insert(
+1436:        reqwest::header::COOKIE,
+1437:        reqwest::header::HeaderValue::from_str(&cookie)
+1438:            .map_err(|error| format!("invalid Host authentication cookie: {error}"))?,
+1439:    );
+1440:    let client = reqwest::Client::builder()
+1441:        .default_headers(headers)
+1442:        .build()
+1443:        .map_err(|error| format!("file upload client construction failed: {error}"))?;
+1444:    let runtime = FileUploadRuntime::new(
+1445:        Arc::new(UnusableUploadRemote),
+1446:        Arc::new(ReqwestUploadTransport::from_client(client, base_url)),
+1447:    );
+1448:    let bytes = tokio::fs::read(&path)
+1449:        .await
+1450:        .map_err(|error| format!("File read failed: {error}"))?;
+1451:    let session_id = UploadSessionId::new(session_id);
+1452:    let result = if let Some(media_type) = image {
+1453:        runtime
+1454:            .upload_image(
+1455:                session_id,
+1456:                bytes::Bytes::from(bytes),
+1457:                media_type,
+1458:                Some(name),
+1459:                None,
+1460:                Some(progress),
+1461:            )
+1462:            .await
+1463:            .map(|receipt| receipt.map(|value| serde_json::to_value(value).unwrap_or(Value::Null)))
+1464:    } else {
+1465:        runtime
+1466:            .upload(
+1467:                session_id,
+1468:                UploadData::Blob(bytes::Bytes::from(bytes)),
+1469:                Some(name),
+1470:                None,
+1471:                Some(progress),
+1472:            )
+1473:            .await
+1474:            .map(|receipt| receipt.map(|value| serde_json::to_value(value).unwrap_or(Value::Null)))
+1475:    };

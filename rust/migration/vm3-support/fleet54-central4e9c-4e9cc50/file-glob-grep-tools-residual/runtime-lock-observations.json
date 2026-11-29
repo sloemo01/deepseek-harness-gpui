@@ -1,0 +1,32 @@
+[
+  {
+    "at": "2026-11-29T11:33Z",
+    "held": true,
+    "owner": "lane=memory-payload-node-attribution pid=92867 acquired=2026-11-29T11:33:59Z",
+    "note": "initial inspection before static comparison"
+  },
+  {
+    "at": "2026-11-29T11:38:31.713501Z",
+    "held": true,
+    "owner": "lane=stop-click-cancel-residual pid=8681 acquired=2026-11-29T11:38:02.008348Z",
+    "note": "runtime_probe.py exit 3 before launch"
+  },
+  {
+    "at": "2026-11-29T11:41:01Z",
+    "held": true,
+    "owner": "lane=runtime-smoke-version-preview pid=33910 acquired=2026-11-29T11:40:50.323573Z",
+    "note": "manual serialized-lock inspection"
+  },
+  {
+    "at": "2026-11-29T11:43:11Z",
+    "held": true,
+    "owner": "lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z",
+    "note": "manual serialized-lock inspection; continuous contention"
+  },
+  {
+    "at": "2026-11-29T11:46:18Z",
+    "held": true,
+    "owner": "lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z",
+    "note": "final manual serialized-lock inspection before reporting; still held"
+  }
+]

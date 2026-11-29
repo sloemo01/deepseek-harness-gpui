@@ -1,0 +1,178 @@
+  1628	        format!("{out}{separator}[stderr]\n{err}")
+  1629	    }
+  1630	}
+  1631	
+  1632	fn render_bash_job_read(
+  1633	    delta: String,
+  1634	    lossy: bool,
+  1635	    spill_paths: &[String],
+  1636	    sandbox: Option<&dsh_shell_bash_sandbox::units::u112b::ShellSandboxInfo>,
+  1637	) -> String {
+  1638	    let mut notices = Vec::new();
+  1639	    if lossy {
+  1640	        notices.push(format!(
+  1641	            "[some output was dropped from memory; full output: {}]",
+  1642	            if spill_paths.is_empty() {
+  1643	                "(unavailable)".to_owned()
+  1644	            } else {
+  1645	                spill_paths.join(", ")
+  1646	            }
+  1647	        ));
+  1648	    }
+  1649	    if let Some(sandbox) = sandbox {
+  1650	        if sandbox.runner_failed {
+  1651	            notices.push(format!(
+  1652	                "[sandbox: the sandbox runner itself failed under {} mode — the command did not run; this is a sandbox problem, not a command failure]",
+  1653	                sandbox.mode.as_str()
+  1654	            ));
+  1655	        } else if sandbox.denied {
+  1656	            notices.push(sandbox_denial_marker(sandbox.mode));
+  1657	            notices.push(dsh_sandbox_sandbox::units::u110b::escalation_hint_marker(
+  1658	                "command",
+  1659	            ));
+  1660	        }
+  1661	    }
+  1662	    if notices.is_empty() {
+  1663	        return delta;
+  1664	    }
+  1665	    format!(
+  1666	        "{}{}{}",
+  1667	        delta,
+  1668	        if !delta.is_empty() && !delta.ends_with('\n') {
+  1669	            "\n"
+  1670	        } else {
+  1671	            ""
+  1672	        },
+  1673	        notices.join("\n")
+  1674	    )
+  1675	}
+  1676	
+  1677	async fn stop_bash_job(
+  1678	    jobs: &JobsService,
+  1679	    id: &LocalJobId,
+  1680	    owner: Option<&JobSessionId>,
+  1681	    timeout_ms: f64,
+  1682	    reason: &str,
+  1683	) -> Result<LocalJobView, HarnessError> {
+  1684	    jobs.registry()
+  1685	        .kill(id, owner, Some(reason.to_owned()))
+  1686	        .map_err(job_error_harness)?;
+  1687	    let settled = jobs
+  1688	        .registry()
+  1689	        .wait(id, timeout_ms, owner)
+  1690	        .await
+  1691	        .map_err(job_error_harness)?;
+  1692	    if settled.status.is_terminal() {
+  1693	        let _ = jobs.registry().remove(id, owner);
+  1694	    }
+  1695	    Ok(settled)
+  1696	}
+  1697	
+  1698	fn timeout_milliseconds(timeout: Duration) -> f64 {
+  1699	    timeout.as_secs_f64() * 1000.0
+  1700	}
+  1701	
+  1702	async fn wait_on_bash_job(
+  1703	    jobs: Arc<JobsService>,
+  1704	    attached: StartedBashJob,
+  1705	    exec: &ToolRunContext,
+  1706	    cwd: PathBuf,
+  1707	    timeout: Duration,
+  1708	    sandbox_mode: SandboxMode,
+  1709	) -> Result<Value, HarnessError> {
+  1710	    let owner = bash_job_owner(exec);
+  1711	    let timeout_ms = timeout_milliseconds(timeout);
+  1712	    let signal = exec.signal();
+  1713	    let wait_cancellation = async move {
+  1714	        signal.wait().await;
+  1715	    };
+  1716	    let view = match jobs
+  1717	        .registry()
+  1718	        .wait_with_cancellation(&attached.id, timeout_ms, owner.as_ref(), wait_cancellation)
+  1719	        .await
+  1720	    {
+  1721	        Ok(view) => view,
+  1722	        Err(error) => {
+  1723	            if error.name == "AbortError" {
+  1724	                let _ = stop_bash_job(
+  1725	                    &jobs,
+  1726	                    &attached.id,
+  1727	                    owner.as_ref(),
+  1728	                    timeout_ms,
+  1729	                    "tool call aborted",
+  1730	                )
+  1731	                .await;
+  1732	                return Err(HarnessError::abort(
+  1733	                    "tool call aborted",
+  1734	                    dsh_core_tools::units::u022b::TOOL_ABORTED,
+  1735	                ));
+  1736	            }
+  1737	            return Err(job_error_harness(error));
+  1738	        }
+  1739	    };
+  1740	    let process = attached
+  1741	        .shared
+  1742	        .process
+  1743	        .lock()
+  1744	        .expect("bash job process poisoned")
+  1745	        .clone();
+  1746	    if matches!(
+  1747	        view.status,
+  1748	        LocalJobStatus::Running | LocalJobStatus::Stopping
+  1749	    ) {
+  1750	        if process.is_none() {
+  1751	            let _ = stop_bash_job(
+  1752	                &jobs,
+  1753	                &attached.id,
+  1754	                owner.as_ref(),
+  1755	                timeout_ms,
+  1756	                "timed out during preparation",
+  1757	            )
+  1758	            .await;
+  1759	            return Ok(json!({
+  1760	                "kind":"foreground",
+  1761	                "cwd":cwd.to_string_lossy(),
+  1762	                "exitCode":Value::Null,
+  1763	                "signal":Value::Null,
+  1764	                "timedOut":true,
+  1765	                "aborted":false,
+  1766	                "timeoutMs":timeout_ms,
+  1767	                "stdout":{"text":"","truncated":false},
+  1768	                "stderr":{"text":"","truncated":false},
+  1769	                "sandbox":{"mode":sandbox_mode.as_str(),"denied":false}
+  1770	            }));
+  1771	        }
+  1772	        let read = jobs
+  1773	            .registry()
+  1774	            .read(&attached.id, owner.as_ref())
+  1775	            .map_err(job_error_harness)?;
+  1776	        let output = render_bash_job_read(
+  1777	            ring_delta(&read.chunks),
+  1778	            read.lossy,
+  1779	            read.job.output.spill_paths.as_deref().unwrap_or(&[]),
+  1780	            process
+  1781	                .as_ref()
+  1782	                .and_then(|process| process.sandbox())
+  1783	                .as_ref(),
+  1784	        );
+  1785	        return Ok(json!({
+  1786	            "kind":"promoted",
+  1787	            "cwd":cwd.to_string_lossy(),
+  1788	            "jobId":attached.id.as_str(),
+  1789	            "timeoutMs":timeout_ms,
+  1790	            "output":output,
+  1791	        }));
+  1792	    }
+  1793	    let _ = jobs.registry().remove(&attached.id, owner.as_ref());
+  1794	    let result = attached
+  1795	        .shared
+  1796	        .result
+  1797	        .lock()
+  1798	        .expect("bash job result poisoned")
+  1799	        .clone();
+  1800	    let result = match result {
+  1801	        Some(result) => result?,
+  1802	        None => {
+  1803	            if let Some(error) = attached
+  1804	                .shared
+  1805	                .failure

@@ -1,0 +1,17 @@
+{
+  "type": "runtime_blocked",
+  "generated_at": "2026-11-29T11:51:15.439917Z",
+  "reason": "/tmp/dsh54-runtime-lock remained owned by another fleet54 lane throughout this lane's observation window and through the point at which remaining freshness was insufficient for a reliable launch/probe cycle; the owner process was still alive with a child `sleep 3600` after its own gpui measurement artifacts recorded completion. Per instructions this lane did not steal the lock and launched no dsh/dsh-gui/app process.",
+  "lock_path": "/tmp/dsh54-runtime-lock",
+  "lock_owner_observed": "lane=bash-jobs-lifecycle-residual fleet54\npid=29721\nacquired=2026-11-29T11:42:15Z\n",
+  "owner_process_observed": [
+    "  PID STAT ELAPSED COMMAND\n29721 SN     11:25 /bin/bash /tmp/dsh54-lock-waiter-bash-jobs.sh\n",
+    "49854 sleep 3600\n"
+  ],
+  "waiter_pid": "53332",
+  "runner_started_before_lock_free": true,
+  "freshness_deadline_basis": "manifest built_at 2026-11-29T11:33:17.537254+00:00; task permits at most 25 minutes of waiting for runtime freshness",
+  "no_product_process_launched": true,
+  "static_validation_continued": true,
+  "runner_terminated_by_lane": "2026-11-29T11:55Z"
+}

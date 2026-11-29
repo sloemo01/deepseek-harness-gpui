@@ -1,0 +1,35 @@
+{
+  "artifacts": {},
+  "binary_verification": {
+    "binary": "dsh",
+    "built_at": "2026-11-29T11:33:17.537254+00:00",
+    "candidate_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+    "commit_matches": true,
+    "manifest_path": "/Users/devin/dsh-fleet54-runtime/build-manifest.json",
+    "manifest_sha256": "694fafc98efc8008d6109e12cfacbee27c808d8d3ca8ed21ce19aa149c188c58",
+    "manifest_size": 59126688,
+    "mtime_epoch": 1795951997.31343,
+    "sha256": "694fafc98efc8008d6109e12cfacbee27c808d8d3ca8ed21ce19aa149c188c58",
+    "sha256_matches": true,
+    "size": 59126688,
+    "size_matches": true,
+    "verified_at": "2026-11-29T11:33:59Z"
+  },
+  "blocker_file": "runtime-lock-blocker.json",
+  "calls": [],
+  "checks": {},
+  "errors": [
+    "second runtime attempt blocked: /tmp/dsh54-runtime-lock remained owned by lane=bash-jobs-lifecycle-residual fleet54 pid=29721; lane lock was never stolen",
+    "first runtime attempt reached the exact binary but is invalid behavioral evidence because shared legacy payload cache metadata pointed at a deleted fleet50 temp home; preserved separately"
+  ],
+  "finished_at": "2026-11-29T11:51:40Z",
+  "runtime_lock": {
+    "acquired": false,
+    "checked_at": "2026-11-29T11:51:40Z",
+    "owner_observed_or_written": "lane=bash-jobs-lifecycle-residual fleet54\npid=29721\nacquired=2026-11-29T11:42:15Z\n",
+    "path": "/tmp/dsh54-runtime-lock",
+    "waited_seconds": "stopped manually after orphan evidence; no product process launched in second attempt"
+  },
+  "started_at": "2026-11-29T11:43:39Z",
+  "status": "blocked"
+}

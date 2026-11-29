@@ -1,0 +1,139 @@
+{
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/runtime-smoke-version-preview",
+  "binary_built_at": "2026-11-29T11:33:17.537254+00:00",
+  "candidate_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+  "central_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+  "defect_count": 3,
+  "defects": [
+    {
+      "actual": "Fresh exact-candidate settled capture has no detectable primary Continue button; the action/copy become detectable only after scrolling. Exact oracle literals are present in Rust, so this is a layout completeness defect rather than missing copy.",
+      "evidence": [
+        "screenshots/04-settled-preview-modal.png",
+        "screenshots/09-after-modal-scroll.png",
+        "modal-button-detection.json",
+        "runtime-capture-analysis.json",
+        "static-analysis.json"
+      ],
+      "expected": "Oracle renders both newline-separated welcomeBody paragraphs and the primary Continue button inside a width min(600px,100%) card; at 1280x820 the complete notice is initially visible.",
+      "fleet45_overlap": "residual",
+      "id": "RSVP-001",
+      "oracle_refs": [
+        "packages/client/ui-settings-models/src/client/WelcomeNotice.tsx:57-75",
+        "packages/client/ui-settings-models/src/client/locales.ts:168-171",
+        "packages/client/ui-settings-models/src/client/OnboardingModal.module.css:1-14",
+        "packages/client/ui-settings-models/src/client/WelcomeNotice.module.css:22-35"
+      ],
+      "reproduction": [
+        "Verify fresh manifest binary, acquire /tmp/dsh54-runtime-lock, seed ui-settings-general without welcomeNoticeVersion, launch dsh-gpui at the default 1280x820 geometry.",
+        "Observe screenshots/04-settled-preview-modal.png before keyboard or scroll interaction."
+      ],
+      "rust_refs": [
+        "rust/crates/client/ui-settings-models/src/units/u155c/welcome_view.rs:241-293",
+        "rust/crates/client/ui-settings-models/src/units/u155c/copy.rs:316-325"
+      ],
+      "severity": "high",
+      "title": "Preview notice initially clips the second paragraph and Continue button at the oracle default 1280x820 geometry"
+    },
+    {
+      "actual": "Fresh exact-candidate runtime: after Tab/Enter the preview modal remains mounted. Enter changes shell chrome/underlay rather than acknowledgement; static exact source still has zero shell use of WelcomeNotice.is_visible(), and shortcut_modal omits the welcome notice.",
+      "evidence": [
+        "screenshots/07-after-tab.png",
+        "screenshots/08-after-enter.png",
+        "runtime-capture-analysis.json",
+        "modal-button-detection.json",
+        "rust-refs.txt",
+        "static-analysis.json"
+      ],
+      "expected": "Oracle OnboardingModal marks the application root inert and the modal layer owns Tab/Escape focus traversal, so keyboard interaction stays inside the blocking dialog and Enter/Space can activate Continue.",
+      "fleet45_overlap": "residual",
+      "id": "RSVP-002",
+      "oracle_refs": [
+        "packages/client/ui-settings-models/src/client/OnboardingModal.tsx:26-50",
+        "packages/client/ui-primitives/src/useModalLayer.ts:73-95",
+        "packages/client/ui-settings-models/src/client/WelcomeNotice.tsx:59-75"
+      ],
+      "reproduction": [
+        "With the Preview Notice visible, press Tab and capture the result.",
+        "Press Enter and capture the result; observe whether the modal remains and whether shell sidebar/underlay state changes."
+      ],
+      "rust_refs": [
+        "rust/crates/client/ui-settings-models/src/units/u155c/README.md:10",
+        "rust/crates/client/ui-settings-models/src/units/u155c/welcome_view.rs:95-101",
+        "rust/crates/client/ui-settings-models/src/units/u155c/welcome_view.rs:150-190",
+        "rust/apps/dsh-gpui/src/main.rs:9389-9394",
+        "rust/apps/dsh-gpui/src/main.rs:20957-20966"
+      ],
+      "severity": "high",
+      "title": "Blocking preview modal does not hold keyboard focus/inert the underlay; Enter activates shell UI instead of completing Continue"
+    },
+    {
+      "actual": "Exact candidate rust/apps/dsh-gpui/src/main.rs:8705 constructs WelcomeOverlay with reduce_motion: false unconditionally; welcome_view.rs:300-314 therefore always takes the opacity animation path.",
+      "evidence": [
+        "rust-refs.txt",
+        "excerpts/rust-main-welcome-mount.txt",
+        "excerpts/rust-welcome-view-130-330.txt",
+        "excerpts/oracle-Modal-reduced-motion.css.txt",
+        "static-analysis.json"
+      ],
+      "expected": "Oracle ui-primitives Modal.module.css:55-57 removes mask/dialog animation under prefers-reduced-motion: reduce. The Rust unit integration contract requires the system reduced-motion setting.",
+      "fleet45_overlap": "residual",
+      "id": "RSVP-003",
+      "oracle_refs": [
+        "packages/client/ui-primitives/src/Modal.module.css:55-57"
+      ],
+      "reproduction": [
+        "Enable the operating-system Reduce Motion preference.",
+        "Launch an unacknowledged first-run profile and open the Preview Notice."
+      ],
+      "rust_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:8705",
+        "rust/crates/client/ui-settings-models/src/units/u155c/welcome_view.rs:300-314",
+        "rust/crates/client/ui-settings-models/src/units/u155c/README.md:10"
+      ],
+      "severity": "medium",
+      "title": "Reduced-motion users still get the preview notice opacity animation because the shell hardcodes reduce_motion=false"
+    }
+  ],
+  "fleet45_disposition": {
+    "RSVP-001": "residual",
+    "RSVP-002": "residual",
+    "RSVP-003": "residual",
+    "RSVP-004": "fixed",
+    "fixed_defects": [
+      "RSVP-004"
+    ],
+    "new_defects": []
+  },
+  "lane": "runtime-smoke-version-preview",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "pass_fail_matrix": "pass-fail-matrix.json",
+  "runtime": {
+    "backend_ready_detected_at": null,
+    "binary_built_at": "2026-11-29T11:33:17.537254+00:00",
+    "cli_probe_at": "2026-11-29T12:02:26.255511Z",
+    "final_screenshot_at": "2026-11-29T12:03:01.034686Z",
+    "finished_at": "2026-11-29T12:03:05.113333Z",
+    "gui_launched_at": "2026-11-29T12:02:26.277377Z",
+    "lock_acquired_at": "2026-11-29T12:02:26.202955Z",
+    "relative_seconds": {
+      "screenshots/00-paint-early-a.png": 0.280579,
+      "screenshots/00a-paint-early-aa.png": 0.493912,
+      "screenshots/00b-paint-early-ab.png": 0.696657,
+      "screenshots/00c-paint-early-ac.png": 0.923853,
+      "screenshots/01-paint-early-b.png": 1.165105,
+      "screenshots/02-paint-early-c.png": 1.44862,
+      "screenshots/03-paint-early-d.png": 1.88011,
+      "screenshots/04w-03s-waiting-preview-modal.png": 23.199863,
+      "screenshots/05-after-escape.png": 24.734545,
+      "screenshots/06-after-backdrop-click.png": 25.809612,
+      "screenshots/07-after-tab.png": 26.595989,
+      "screenshots/08-after-enter.png": 28.586627,
+      "screenshots/09-after-modal-scroll.png": 30.672861,
+      "screenshots/10-after-continue-click.png": 33.186599,
+      "screenshots/11-after-composer-probe.png": 34.757309
+    },
+    "settled_modal_screenshot_at": "2026-11-29T12:02:49.983683Z"
+  },
+  "status": "fail",
+  "summary": "FAIL: fresh exact-candidate runtime validated boot/paint, preview modal behavior/dismissal, and byte-exact dsh --version probes. Defects: 3; all fleet45/fleet53 overlapping defects are classified in fleet45_disposition. See pass-fail-matrix.json and evidence.md."
+}

@@ -1,0 +1,50 @@
+Commands and exact-source inspections used by this lane (artifact scripts contain the complete reproducible probes):
+
+# artifact setup and manifest/binary freshness
+ls -la "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support"
+mkdir -p "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/sync-session-multiclient-residual"
+ls -la "/Users/devin/dsh-fleet54-runtime"
+cat "/Users/devin/dsh-fleet54-runtime/build-manifest.json"
+shasum -a 256 "/Users/devin/dsh-fleet54-runtime/dsh" "/Users/devin/dsh-fleet54-runtime/dsh-gpui"
+stat -f '%N %m %Sm %z' "/Users/devin/dsh-fleet54-runtime/dsh" "/Users/devin/dsh-fleet54-runtime/dsh-gpui"
+cp "/Users/devin/dsh-fleet54-runtime/build-manifest.json" "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/sync-session-multiclient-residual/build-manifest.json"
+
+# exact candidate/oracle identity
+git -C "/Users/devin/repos/deepseek-harness-gpui" cat-file -t 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057
+git -C "/Users/devin/repos/deepseek-harness-gpui" log -1 --format='%H %cI %s' 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057
+git -C "/Users/devin/repos/deepseek-harness" rev-parse HEAD
+git -C "/Users/devin/repos/deepseek-harness" log -1 --format='%H %cI %s'
+
+# exact candidate mechanical comparison; no mutable parent source used for candidate facts
+git -C "/Users/devin/repos/deepseek-harness-gpui" diff --stat 6839679c8d6163bd9a392e397c242a1b385b661f 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- rust/apps/web/src/backend.rs rust/apps/web/src/title_plane.rs rust/apps/dsh-gpui/src/remote.rs rust/crates/api/session-controller/src/units/u003/manager.rs rust/crates/api/session-controller/src/units/u003/projections.rs rust/crates/session/session-projection/src/integration.rs rust/crates/session/session-projection/src/units/u038a/mod.rs rust/crates/session/session-persistence/src/runtime.rs rust/crates/session/session-title/src/units/u037c/mod.rs rust/crates/api/session-controller/src/units/u002/commands.rs rust/crates/api/session-controller/src/units/u003/service.rs
+git -C "/Users/devin/repos/deepseek-harness-gpui" diff --unified=35 6839679c8d6163bd9a392e397c242a1b385b661f 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- rust/crates/session/session-projection/src/integration.rs rust/apps/web/src/backend.rs
+python3 "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/sync-session-multiclient-residual/static_validate.py"
+
+# targeted exact-source grep/show inspections (all at commit 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057)
+git -C "/Users/devin/repos/deepseek-harness-gpui" grep -n -E 'allocate_facade_token|next_projection_token|AtomicU64::new\(1\)|fetch_add\(1, Ordering::Relaxed\)|token\(\)\.to_string\(\)' 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- rust/apps/web/src/backend.rs rust/crates/session/session-projection/src/integration.rs rust/crates/session/session-projection/src/units/u038a/mod.rs
+git -C "/Users/devin/repos/deepseek-harness-gpui" grep -n -F '(self.failed)' 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- rust/apps/dsh-gpui/src/remote.rs
+git -C "/Users/devin/repos/deepseek-harness-gpui" grep -n -E 'NativeSessionEventStream|NativeSessionEventStreamFactory|NativeSessionControl' 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- rust/apps/dsh-gpui/src
+git -C "/Users/devin/repos/deepseek-harness-gpui" grep -n -E 'install_title_plane|ServiceTitleFacade|title_plane' 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- rust/apps/web/src
+git -C "/Users/devin/repos/deepseek-harness-gpui" grep -n -E 'titles|SessionTitleFacade' 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- rust/apps/web/src/command_plane.rs rust/crates/api/session-controller/src/units/u002/commands.rs
+git -C "/Users/devin/repos/deepseek-harness-gpui" show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/web/src/backend.rs
+git -C "/Users/devin/repos/deepseek-harness-gpui" show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/dsh-gpui/src/remote.rs
+git -C "/Users/devin/repos/deepseek-harness-gpui" show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/dsh-gpui/src/main.rs
+git -C "/Users/devin/repos/deepseek-harness-gpui" show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/api/session-controller/src/units/u003/manager.rs
+git -C "/Users/devin/repos/deepseek-harness-gpui" show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/api/session-controller/src/units/u003/projections.rs
+git -C "/Users/devin/repos/deepseek-harness-gpui" show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/session/session-title/src/units/u037c/mod.rs
+
+# runtime serialization attempt and termination before acquisition
+python3 "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/sync-session-multiclient-residual/run_runtime_locked.py"
+# The probe was backgrounded as shell fleet54-sync-runtime. While it waited, /tmp/dsh54-runtime-lock/owner was read only.
+# At 2026-11-29T11:41:41Z the still-unacquired probe pid 97886 was terminated with:
+kill 97886
+# Verification afterward:
+ps ax -o pid,command | grep -F 'sync-session-multiclient-residual/run_runtime_locked.py' | grep -v grep
+test -d /tmp/dsh54-sync-session-multiclient-residual-runtime
+
+# result assembly
+python3 "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/sync-session-multiclient-residual/build_result.py"
+
+Notes:
+- Several line-excerpt generations were performed by artifact-local Python snippets that invoke only `git -C /Users/devin/repos/deepseek-harness-gpui show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:<path>`; their output is preserved in candidate-static-excerpts.txt.
+- No cargo builds, broad test suites, dependency installs, product-source edits, commits, pushes, branch switches, or PR operations were run.

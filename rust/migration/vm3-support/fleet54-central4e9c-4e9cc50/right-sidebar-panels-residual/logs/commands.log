@@ -1,0 +1,11 @@
+
+commands
+2026-11-29T11:34Z shasum -a 256 /Users/devin/dsh-fleet54-runtime/dsh /Users/devin/dsh-fleet54-runtime/dsh-gpui
+2026-11-29T11:34Z python3 driver/runtime_validate.py (serialized by /tmp/dsh54-runtime-lock)
+2026-11-29T11:35Z git -C /Users/devin/repos/deepseek-harness-gpui show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:<path> for exact-candidate excerpts
+2026-11-29T11:35Z git -C /Users/devin/repos/deepseek-harness-gpui grep -nE 'pending_requests|handle_loaded|handle_load_failed' 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- 'rust/**'
+2026-11-29T11:36Z python3 exact-block hash comparison: git show 6839679c...:<path> vs git show 4e9cc501...:<path> (no checkout mutation)
+2026-11-29T11:44Z sed/nl inspection of read-only cargo registry sources gpui-0.2.2/src/styled.rs and taffy-0.9.0/src/compute/flexbox.rs; no builds run
+2026-11-29T11:54Z python3 driver/postprocess_crops.py (ffmpeg right-sidebar crops; exact coordinates x=864..1440 for 1280px window)
+2026-11-29T11:55Z python3 driver/generate_report.py
+2026-11-29T11:56Z python3 runtime observation enrichment; python3 driver/write_artifact_manifest.py

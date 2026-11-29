@@ -1,0 +1,26 @@
+  426	    LegacyAdmission {
+  427	        name: "@deepseek-ai/dsh-headless",
+  428	        reason: "first-party product compatibility admission pending native factory implementation",
+  429	    },
+  430	    LegacyAdmission {
+  431	        name: "@deepseek-ai/dsh-headless/startup",
+  432	        reason: "first-party product compatibility admission pending native factory implementation",
+  433	    },
+  434	    LegacyAdmission {
+  435	        name: "@deepseek-ai/dsh-hmr",
+  436	        reason: "first-party product compatibility admission pending native factory implementation",
+  437	    },
+  438	    LegacyAdmission {
+
+   94	/// Register every factory shipped by the composition root. Registrations are
+   95	/// defaults so an embedding launcher can install a narrower test double first.
+   96	pub fn register_builtin_factories(registry: &mut Registry) {
+   97	    register_preset_declarations(registry);
+   98	    register_persistence_backends(registry);
+   99	    register_core_factories(registry);
+  100	    jobs_factories::register_jobs_factories(registry);
+  101	    register_host_factories(registry);
+  102	    dsh_bundle_acp_app::units::u103a::register_acp_startup(registry);
+  103	    dsh_bundle_sdk_app::units::u100b::register_sdk_app_startup(registry);
+  104	    dsh_bundle_web_app::units::u099c::register_web_startup(registry);
+  105	}

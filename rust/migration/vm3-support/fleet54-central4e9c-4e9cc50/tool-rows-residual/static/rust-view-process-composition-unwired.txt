@@ -1,0 +1,241 @@
+   974	fn process_group_row(
+   975	    group: &GroupSnapshot,
+   976	    open: bool,
+   977	    live_detail: bool,
+   978	    dispatch: &ChatDispatch,
+   979	    cx: &App,
+   980	) -> AnyElement {
+   981	    let locale = Locale::detect();
+   982	    let live =
+   983	        crate::units::u116b::process_group::LiveProcessTitle::from_summary(&group.data.summary);
+   984	    let activity = if group.data.closed {
+   985	        group
+   986	            .data
+   987	            .summary
+   988	            .counts
+   989	            .first()
+   990	            .map(|count| {
+   991	                crate::units::u116b::process_group::ProcessTitleActivity::Activity(count.kind)
+   992	            })
+   993	            .unwrap_or(crate::units::u116b::process_group::ProcessTitleActivity::Thinking)
+   994	    } else {
+   995	        live.activity
+   996	    };
+   997	    let title = crate::units::u116b::process_group::process_group_header_text(
+   998	        &group.data,
+   999	        &live,
+  1000	        live_detail,
+  1001	        locale,
+  1002	    );
+  1003	    let toggle_dispatch = dispatch.clone();
+  1004	    let key = group.key.clone();
+  1005	    crate::units::u116b::process_group::render_process_group_header(
+  1006	        &group.key,
+  1007	        &title,
+  1008	        activity,
+  1009	        !group.data.closed,
+  1010	        open,
+  1011	        Rc::new(move |window, cx| {
+  1012	            toggle_dispatch(ChatGesture::ToggleProcessGroup(key.clone()), window, cx)
+  1013	        }),
+  1014	        cx.theme().typography.delta(),
+  1015	        cx,
+  1016	    )
+  1017	}
+  1018	
+  1019	fn turn_process_input<'a>(
+  1020	    data: &'a crate::units::u115a::model::TurnProcessChatData,
+  1021	    location_turn: Option<&TurnContext>,
+  1022	    presentation: Option<&ChatTurnProcessPresentation>,
+  1023	    policy: &ChatPresentationPolicy,
+  1024	    store: &ChatStoreState,
+  1025	) -> (
+  1026	    crate::units::u126a::turn_process_view::TurnProcessPresentation<'a>,
+  1027	    bool,
+  1028	) {
+  1029	    let turn_status = presentation
+  1030	        .and_then(|presentation| presentation.turn_status)
+  1031	        .or_else(|| location_turn.map(|turn| turn.status));
+  1032	    let end_reason = presentation
+  1033	        .and_then(|presentation| presentation.end_reason)
+  1034	        .or_else(|| location_turn.and_then(|turn| turn.end_reason));
+  1035	    let start_time_ms = presentation
+  1036	        .and_then(|presentation| presentation.start_time_ms)
+  1037	        .or_else(|| location_turn.and_then(|turn| turn.start_time_ms))
+  1038	        .and_then(|time| i64::try_from(time).ok());
+  1039	    let end_time_ms = presentation
+  1040	        .and_then(|presentation| presentation.end_time_ms)
+  1041	        .or_else(|| location_turn.and_then(|turn| turn.end_time_ms))
+  1042	        .and_then(|time| i64::try_from(time).ok());
+  1043	    let process_window_ready = presentation.is_some_and(|presentation| {
+  1044	        policy.fold_completed_turns
+  1045	            && presentation.turn == data.turn
+  1046	            && (presentation.turn_started || presentation.turn_closed)
+  1047	    });
+  1048	    // The control node owns its disclosure in the oracle (`ownsDisclosure`), so a
+  1049	    // ready process window is sufficient here; member visibility is decided row by row.
+  1050	    let foldable = process_window_ready;
+  1051	    let has_content = presentation.is_some_and(|presentation| {
+  1052	        !presentation.has_interleaved_input
+  1053	            && (data.inline_reasoning
+  1054	                || if policy.folded_replies == FoldedReplies::All {
+  1055	                    presentation.has_non_reply_process
+  1056	                } else {
+  1057	                    presentation.has_external_process
+  1058	                })
+  1059	    });
+  1060	    let contract_always_open = turn_status == Some(crate::units::u115a::model::TurnStatus::Open)
+  1061	        || matches!(
+  1062	            end_reason,
+  1063	            Some(
+  1064	                crate::units::u115a::model::TurnEndReason::Aborted
+  1065	                    | crate::units::u115a::model::TurnEndReason::Interrupted
+  1066	                    | crate::units::u115a::model::TurnEndReason::Error
+  1067	            )
+  1068	        );
+  1069	    let effective_always_open = contract_always_open
+  1070	        || presentation.is_some_and(|presentation| {
+  1071	            !presentation.turn_closed || presentation.has_interleaved_input
+  1072	        });
+  1073	    let stored_open = crate::units::u115a::store::turn_process_open(store, data, false);
+  1074	    let open = !foldable || effective_always_open || stored_open;
+  1075	    (
+  1076	        crate::units::u126a::turn_process_view::TurnProcessPresentation {
+  1077	            data,
+  1078	            turn_status,
+  1079	            end_reason,
+  1080	            start_time_ms,
+  1081	            end_time_ms,
+  1082	            foldable,
+  1083	            has_content,
+  1084	            always_open: contract_always_open,
+  1085	        },
+  1086	        open,
+  1087	    )
+  1088	}
+  1089	
+  1090	fn turn_process_row(
+  1091	    node: &ChatNode,
+  1092	    presentation: Option<&ChatTurnProcessPresentation>,
+  1093	    policy: &ChatPresentationPolicy,
+  1094	    store: &ChatStoreState,
+  1095	    dispatch: &ChatDispatch,
+  1096	    cx: &App,
+  1097	) -> AnyElement {
+  1098	    let ChatNodeData::TurnProcess(data) = &node.data else {
+  1099	        unreachable!()
+  1100	    };
+  1101	    let locale = Locale::detect();
+  1102	    let (input, open) = turn_process_input(
+  1103	        data,
+  1104	        node.location.turn_context(),
+  1105	        presentation,
+  1106	        policy,
+  1107	        store,
+  1108	    );
+  1109	    if crate::units::u126a::turn_process_view::turn_process_footer_content(&input, locale).is_none()
+  1110	    {
+  1111	        return div().into_any_element();
+  1112	    }
+  1113	    let toggle = dispatch.clone();
+  1114	    let turn_id = data.turn;
+  1115	    let action: crate::units::u126a::commands::UiAction = Rc::new(move |window, cx| {
+  1116	        toggle(ChatGesture::ToggleTurnProcess(turn_id), window, cx);
+  1117	    });
+  1118	    crate::units::u126a::turn_process_view::render_turn_process_footer(
+  1119	        &input,
+  1120	        open,
+  1121	        Some(action),
+  1122	        locale,
+  1123	        cx,
+  1124	    )
+  1125	}
+
+  1803	pub fn render_chat(
+  1804	    projection: &ChatProjection,
+  1805	    chrome: &ChatChrome,
+  1806	    dispatch: &ChatDispatch,
+  1807	    cx: &App,
+  1808	) -> AnyElement {
+  1809	    let mut flow = div().flex().flex_col().gap(px(4.0)).min_w_0();
+  1810	    flow = flow.child(history_control(chrome.history_state, dispatch, cx));
+  1811	    for entry in &projection.entries {
+  1812	        match entry {
+  1813	            RenderEntry::Node { key, group_part } => {
+  1814	                if let Some(node) = projection.nodes.get(key) {
+  1815	                    flow = flow.child(
+  1816	                        div()
+  1817	                            .id(dsh_ui_prelude::gpui::ElementId::Name(
+  1818	                                format!("chat-row-{key}").into(),
+  1819	                            ))
+  1820	                            .min_w_0()
+  1821	                            .children(render_visible_node(
+  1822	                                projection,
+  1823	                                chrome,
+  1824	                                node,
+  1825	                                group_part.as_deref(),
+  1826	                                dispatch,
+  1827	                                cx,
+  1828	                            )),
+  1829	                    );
+  1830	                }
+  1831	            }
+  1832	            RenderEntry::Group { key } => {
+  1833	                if let Some(group) = projection.groups.get(key) {
+  1834	                    let open = chrome.store.process_group_open(&group.key);
+  1835	                    if group.members.first().and_then(|member| {
+  1836	                        projection.nodes.get(&member.key).map(|node| {
+  1837	                            process_member_hidden(
+  1838	                                projection,
+  1839	                                chrome,
+  1840	                                node,
+  1841	                                member.group_part.as_deref(),
+  1842	                            )
+  1843	                        })
+  1844	                    }) == Some(true)
+  1845	                    {
+  1846	                        continue;
+  1847	                    }
+  1848	                    let turn_closed = projection
+  1849	                        .process
+  1850	                        .get(&group.data.turn)
+  1851	                        .map(|presentation| presentation.turn_closed)
+  1852	                        .unwrap_or(group.data.closed);
+  1853	                    let grouped = match chrome.presentation.step_grouping {
+  1854	                        StepGrouping::Collapsed => true,
+  1855	                        StepGrouping::History => turn_closed,
+  1856	                        StepGrouping::None => false,
+  1857	                    };
+  1858	                    let mut seat = div()
+  1859	                        .id(dsh_ui_prelude::gpui::ElementId::Name(
+  1860	                            format!("chat-group-{key}").into(),
+  1861	                        ))
+  1862	                        .min_w_0();
+  1863	                    if grouped {
+  1864	                        seat = seat.child(process_group_row(
+  1865	                            group,
+  1866	                            open,
+  1867	                            chrome.presentation.live_process_detail,
+  1868	                            dispatch,
+  1869	                            cx,
+  1870	                        ));
+  1871	                    }
+  1872	                    if !grouped || open {
+  1873	                        seat = seat.child(div().flex().flex_col().gap(px(4.0)).children(
+  1874	                            group.members.iter().filter_map(|member| {
+  1875	                                projection.nodes.get(&member.key).and_then(|node| {
+  1876	                                    render_visible_node(
+  1877	                                        projection,
+  1878	                                        chrome,
+  1879	                                        node,
+  1880	                                        member.group_part.as_deref(),
+  1881	                                        dispatch,
+  1882	                                        cx,
+  1883	                                    )
+  1884	                                })
+  1885	                            }),
+  1886	                        ));
+  1887	                    }
+  1888	                    flow = flow.child(seat);
+  1889	                }
+  1890	            }

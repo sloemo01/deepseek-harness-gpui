@@ -1,0 +1,26 @@
+   759	    state_root: &Path,
+   760	    llm_runtime: Option<Arc<LlmRuntime>>,
+   761	    default_model: Option<Arc<AgentDefaultModelConfig>>,
+   762	    agent_presets: Option<Arc<AgentPresetRegistry>>,
+   763	    permission_presets: Option<PermissionPresetComposition>,
+   764	    plugin_manager: Option<Arc<PluginManager>>,
+   765	    profile_tools: Option<(Arc<ToolRegistry>, LiveAgentRegistry)>,
+   766	) -> anyhow::Result<Arc<TypertGatewayRuntime>> {
+   767	    let profile_tooling = profile_tools
+   768	        .map(|(tools, agents)| {
+   769	            let presets = agent_presets.clone().ok_or_else(|| {
+   770	                anyhow::anyhow!("booted desktop profile does not provide agentPresets")
+   771	            })?;
+   772	            Ok::<_, anyhow::Error>(dsh_app_web::backend::ProfileTooling { tools, presets, agents })
+   773	        })
+   774	        .transpose()?;
+   775	    let backend = dsh_app_web::backend::BrowserBackend::open_with_options(
+   776	        state_root,
+   777	        dsh_app_web::backend::BrowserBackendOptions {
+   778	            compose_plugin_manager: false,
+   779	            profile_tooling,
+   780	            ..dsh_app_web::backend::BrowserBackendOptions::default()
+   781	        },
+   782	    )
+   783	    .await
+   784	    .map_err(|error| anyhow::anyhow!("desktop host backend failed to open: {error}"))?;

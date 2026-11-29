@@ -1,0 +1,341 @@
+ 1359	    pub async fn remove_bundle(&self, name: &str) -> Result<ChangeResult, String> {
+ 1360	        self.locked(|| async {
+ 1361	            let before = match self.disk_state() {
+ 1362	                Ok(before) => before,
+ 1363	                Err(error) => {
+ 1364	                    return Ok(self.failed_result(
+ 1365	                        ChangeStage::Remove,
+ 1366	                        name,
+ 1367	                        ManagementError::operation(error),
+ 1368	                    ));
+ 1369	                }
+ 1370	            };
+ 1371	            let bundle = match self.list_bundles() {
+ 1372	                Ok(bundles) => bundles.into_iter().find(|bundle| bundle.name == name),
+ 1373	                Err(error) => {
+ 1374	                    return Ok(self.remove_failure(
+ 1375	                        before,
+ 1376	                        name,
+ 1377	                        ManagementError::operation(error),
+ 1378	                    ));
+ 1379	                }
+ 1380	            };
+ 1381	            let Some(bundle) = bundle else {
+ 1382	                return Ok(self.remove_failure(
+ 1383	                    before,
+ 1384	                    name,
+ 1385	                    ManagementError::new(ManagementErrorCode::NotRemovable),
+ 1386	                ));
+ 1387	            };
+ 1388	            if !bundle.removable {
+ 1389	                return Ok(self.remove_failure(
+ 1390	                    before,
+ 1391	                    name,
+ 1392	                    ManagementError::new(ManagementErrorCode::NotRemovable),
+ 1393	                ));
+ 1394	            }
+ 1395	
+ 1396	            let contributions = if bundle.error.is_none() {
+ 1397	                bundle.rows.clone()
+ 1398	            } else {
+ 1399	                Vec::new()
+ 1400	            };
+ 1401	            if !self.config.hmr
+ 1402	                && (self
+ 1403	                    .config
+ 1404	                    .started_bundles
+ 1405	                    .iter()
+ 1406	                    .any(|bundle| bundle == name)
+ 1407	                    || self.contributions_in_use(&contributions))
+ 1408	            {
+ 1409	                return Ok(self.remove_failure(
+ 1410	                    before,
+ 1411	                    name,
+ 1412	                    ManagementError::new(ManagementErrorCode::StopProfile),
+ 1413	                ));
+ 1414	            }
+ 1415	
+ 1416	            let mut result = ChangeResult::initial(ChangeStage::Remove, name, self.config.hmr);
+ 1417	            if bundle.enabled {
+ 1418	                if let Err(error) = self.persist_bundle_selection(name, false) {
+ 1419	                    return Ok(self.remove_failure(before, name, error));
+ 1420	                }
+ 1421	                self.apply_reload(&mut result, &[]).await;
+ 1422	                if result.application == ChangeApplication::Failed {
+ 1423	                    return Ok(self.finish_remove_result(before, result));
+ 1424	                }
+ 1425	            }
+ 1426	
+ 1427	            // A higher-priority overlay can retain the same row after the
+ 1428	            // bundle layer is gone. Its fiber still owns services and routes,
+ 1429	            // so deleting the package payload would strand the running code.
+ 1430	            if self.contributions_in_use(&contributions) {
+ 1431	                return Ok(self.remove_failure(
+ 1432	                    before,
+ 1433	                    name,
+ 1434	                    ManagementError::new(ManagementErrorCode::BundleInUse),
+ 1435	                ));
+ 1436	            }
+ 1437	            if !bundle.installed {
+ 1438	                return Ok(self.finish_remove_result(before, result));
+ 1439	            }
+ 1440	
+ 1441	            let mut package_options = self.operation_options();
+ 1442	            package_options.activate_new_bundles = Some(false);
+ 1443	            let registry = self
+ 1444	                .installed_from
+ 1445	                .lock()
+ 1446	                .ok()
+ 1447	                .and_then(|installed| installed.get(name).cloned())
+ 1448	                .unwrap_or_else(|| self.config.registry.clone());
+ 1449	            let mut args = vec!["remove".into(), name.to_owned()];
+ 1450	            if let Some(registry) = registry {
+ 1451	                args.push(format!("--config.registry={registry}"));
+ 1452	            }
+ 1453	            match run_profile_pnpm(&self.operation_context(), &args, &package_options).await {
+ 1454	                Ok(package) if package.exit_code == 0 && package.timed_out != Some(true) => {
+ 1455	                    if let Ok(mut installed) = self.installed_from.lock() {
+ 1456	                        installed.remove(name);
+ 1457	                    }
+ 1458	                    result.package_result = Some(package);
+ 1459	                    // Dependency removal changes package resolution even when
+ 1460	                    // no patch row remains. Reconcile again so the successor
+ 1461	                    // generation revokes the removed package routes and the
+ 1462	                    // retired generation can be collected by its owner.
+ 1463	                    self.apply_reload(&mut result, &[]).await;
+ 1464	                    Ok(self.finish_remove_result(before, result))
+ 1465	                }
+ 1466	                Ok(package) => {
+ 1467	                    let mut error = ManagementError::new(ManagementErrorCode::OperationError);
+ 1468	                    error.diagnostic = Some(package.output.clone());
+ 1469	                    result.application = ChangeApplication::Failed;
+ 1470	                    result.restart_reason = None;
+ 1471	                    result.error = Some(error);
+ 1472	                    result.package_result = Some(package);
+ 1473	                    Ok(self.finish_remove_result(before, result))
+ 1474	                }
+ 1475	                Err(error) => {
+ 1476	                    result.application = ChangeApplication::Failed;
+ 1477	                    result.restart_reason = None;
+ 1478	                    result.error = Some(ManagementError::operation(error));
+ 1479	                    Ok(self.finish_remove_result(before, result))
+ 1480	                }
+
+ 1646	    /// Replace an installed bundle with a newer version. Registry targets are
+ 1647	    /// checked before installation; Git targets must pin the same repository
+ 1648	    /// directory as the installed copy. HMR-capable hosts remove first so the
+ 1649	    /// old plugins stop, then restore the previous copy on failure.
+ 1650	    pub async fn update_bundle(
+ 1651	        &self,
+ 1652	        name: &str,
+ 1653	        version: &str,
+ 1654	        options: Option<UpdateBundleOptions>,
+ 1655	    ) -> PluginUpdateResult {
+ 1656	        let failed = |step: PluginUpdateResultStep, error: ManagementError, from: String| {
+ 1657	            let mut result = ChangeResult::initial(ChangeStage::Install, name, self.config.hmr);
+ 1658	            result.application = ChangeApplication::Failed;
+ 1659	            result.restart_reason = None;
+ 1660	            result.error = Some(error);
+ 1661	            PluginUpdateResult {
+ 1662	                from,
+ 1663	                to: version.to_owned(),
+ 1664	                step,
+ 1665	                result,
+ 1666	                restore: None,
+ 1667	            }
+ 1668	        };
+ 1669	        let bundles = match self.list_bundles() {
+ 1670	            Ok(bundles) => bundles,
+ 1671	            Err(error) => {
+ 1672	                return failed(
+ 1673	                    PluginUpdateResultStep::Check,
+ 1674	                    ManagementError::operation(error),
+ 1675	                    String::new(),
+ 1676	                );
+ 1677	            }
+ 1678	        };
+ 1679	        let Some(bundle) = bundles.into_iter().find(|bundle| bundle.name == name) else {
+ 1680	            return failed(
+ 1681	                PluginUpdateResultStep::Check,
+ 1682	                ManagementError::new(ManagementErrorCode::InvalidSpec),
+ 1683	                String::new(),
+ 1684	            );
+ 1685	        };
+ 1686	        let from = bundle.version.clone().unwrap_or_default();
+ 1687	        let valid = semver::Version::parse(version).ok();
+ 1688	        let installed = semver::Version::parse(&from).ok();
+ 1689	        if valid.is_none() || installed.is_none() || valid.as_ref() <= installed.as_ref() {
+ 1690	            return failed(
+ 1691	                PluginUpdateResultStep::Check,
+ 1692	                ManagementError {
+ 1693	                    code: ManagementErrorCode::InvalidSpec,
+ 1694	                    diagnostic: Some(format!(
+ 1695	                        "{version} is not a version newer than the installed {from}"
+ 1696	                    )),
+ 1697	                    incompatible: None,
+ 1698	                },
+ 1699	                from,
+ 1700	            );
+ 1701	        }
+ 1702	        let options = options.unwrap_or_default();
+ 1703	        let (spec, save_exact) = if bundle.update == Some(BundleUpdateKind::Git) {
+ 1704	            let origin = bundle
+ 1705	                .source
+ 1706	                .as_deref()
+ 1707	                .and_then(crate::units::u094b::install_spec::pinned_git_origin);
+ 1708	            let pinned = options
+ 1709	                .spec
+ 1710	                .as_deref()
+ 1711	                .and_then(crate::units::u094b::install_spec::pinned_git_origin);
+ 1712	            let Some(spec) = options.spec.clone() else {
+ 1713	                return failed(
+ 1714	                    PluginUpdateResultStep::Check,
+ 1715	                    ManagementError {
+ 1716	                        code: ManagementErrorCode::InvalidSpec,
+ 1717	                        diagnostic: Some(format!(
+ 1718	                            "{name} is installed from Git and updates only to a Git spec pinned to a full commit"
+ 1719	                        )),
+ 1720	                        incompatible: None,
+ 1721	                    },
+ 1722	                    from,
+ 1723	                );
+ 1724	            };
+ 1725	            if pinned.is_none() || origin.as_deref() != pinned.as_deref() {
+ 1726	                return failed(
+ 1727	                    PluginUpdateResultStep::Check,
+ 1728	                    ManagementError {
+ 1729	                        code: ManagementErrorCode::InvalidSpec,
+ 1730	                        diagnostic: Some(format!(
+ 1731	                            "{spec} is not in the repository directory {name} is installed from, {}",
+ 1732	                            origin.unwrap_or_default()
+ 1733	                        )),
+ 1734	                        incompatible: None,
+ 1735	                    },
+ 1736	                    from,
+ 1737	                );
+ 1738	            }
+ 1739	            (spec, false)
+ 1740	        } else {
+ 1741	            if options.spec.is_some() {
+ 1742	                return failed(
+ 1743	                    PluginUpdateResultStep::Check,
+ 1744	                    ManagementError {
+ 1745	                        code: ManagementErrorCode::InvalidSpec,
+ 1746	                        diagnostic: Some(format!(
+ 1747	                            "{name} is installed from a registry and updates only to {name}@{version}"
+ 1748	                        )),
+ 1749	                        incompatible: None,
+ 1750	                    },
+ 1751	                    from,
+ 1752	                );
+ 1753	            }
+ 1754	            (format!("{name}@{version}"), true)
+ 1755	        };
+ 1756	        let install_target = || {
+ 1757	            self.install_bundle(
+ 1758	                &spec,
+ 1759	                Some(InstallBundleOptions {
+ 1760	                    enabled: Some(bundle.enabled),
+ 1761	                    save_exact: Some(save_exact),
+ 1762	                    request_id: options.request_id.clone(),
+ 1763	                    approved_builds: None,
+ 1764	                    registry: options.registry.clone(),
+ 1765	                    expected: Some(ExpectedPackage {
+ 1766	                        name: name.to_owned(),
+ 1767	                        version: version.to_owned(),
+ 1768	                    }),
+ 1769	                }),
+ 1770	            )
+ 1771	        };
+ 1772	        if !self.config.hmr {
+ 1773	            return match install_target().await {
+ 1774	                Ok(result) => PluginUpdateResult {
+ 1775	                    from,
+ 1776	                    to: version.to_owned(),
+ 1777	                    step: PluginUpdateResultStep::Install,
+ 1778	                    result,
+ 1779	                    restore: None,
+ 1780	                },
+ 1781	                Err(error) => failed(
+ 1782	                    PluginUpdateResultStep::Install,
+ 1783	                    ManagementError::operation(error),
+ 1784	                    from,
+ 1785	                ),
+ 1786	            };
+ 1787	        }
+ 1788	        let removal = match self.remove_bundle(name).await {
+ 1789	            Ok(result) => result,
+ 1790	            Err(error) => {
+ 1791	                return failed(
+ 1792	                    PluginUpdateResultStep::Remove,
+ 1793	                    ManagementError::operation(error),
+ 1794	                    from,
+ 1795	                );
+ 1796	            }
+ 1797	        };
+ 1798	        if matches!(
+ 1799	            removal.application,
+ 1800	            ChangeApplication::Failed | ChangeApplication::Cancelled
+ 1801	        ) {
+ 1802	            return PluginUpdateResult {
+ 1803	                from,
+ 1804	                to: version.to_owned(),
+ 1805	                step: PluginUpdateResultStep::Remove,
+ 1806	                result: removal,
+ 1807	                restore: None,
+ 1808	            };
+ 1809	        }
+ 1810	        let result = match install_target().await {
+ 1811	            Ok(result) => result,
+ 1812	            Err(error) => {
+ 1813	                return failed(
+ 1814	                    PluginUpdateResultStep::Install,
+ 1815	                    ManagementError::operation(error),
+ 1816	                    from,
+ 1817	                );
+ 1818	            }
+ 1819	        };
+ 1820	        if !matches!(
+ 1821	            result.application,
+ 1822	            ChangeApplication::Failed | ChangeApplication::Cancelled
+ 1823	        ) {
+ 1824	            return PluginUpdateResult {
+ 1825	                from,
+ 1826	                to: version.to_owned(),
+ 1827	                step: PluginUpdateResultStep::Install,
+ 1828	                result,
+ 1829	                restore: None,
+ 1830	            };
+ 1831	        }
+ 1832	        let previous = bundle
+ 1833	            .source
+ 1834	            .clone()
+ 1835	            .unwrap_or_else(|| format!("{name}@{from}"));
+ 1836	        let restore = self
+ 1837	            .install_bundle(
+ 1838	                &previous,
+ 1839	                Some(InstallBundleOptions {
+ 1840	                    enabled: Some(bundle.enabled),
+ 1841	                    save_exact: Some(save_exact),
+ 1842	                    request_id: None,
+ 1843	                    approved_builds: None,
+ 1844	                    registry: options.registry.clone(),
+ 1845	                    expected: None,
+ 1846	                }),
+ 1847	            )
+ 1848	            .await
+ 1849	            .unwrap_or_else(|error| {
+ 1850	                self.failed_result(
+ 1851	                    ChangeStage::Install,
+ 1852	                    previous.clone(),
+ 1853	                    ManagementError::operation(error),
+ 1854	                )
+ 1855	            });
+ 1856	        PluginUpdateResult {
+ 1857	            from,
+ 1858	            to: version.to_owned(),
+ 1859	            step: PluginUpdateResultStep::Install,
+ 1860	            result,
+ 1861	            restore: Some(Box::new(restore)),
+ 1862	        }
+ 1863	    }

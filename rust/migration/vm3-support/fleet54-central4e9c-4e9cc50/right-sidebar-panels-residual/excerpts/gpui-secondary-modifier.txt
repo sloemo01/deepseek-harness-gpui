@@ -1,0 +1,38 @@
+GPUI secondary modifier semantics
+   112	        target.inner.modifiers == self.modifiers && target.inner.key == self.key
+   113	    }
+   114	
+   115	    /// key syntax is:
+   116	    /// [secondary-][ctrl-][alt-][shift-][cmd-][fn-]key[->key_char]
+   117	    /// key_char syntax is only used for generating test events,
+   118	    /// secondary means "cmd" on macOS and "ctrl" on other platforms
+   119	    /// when matching a key with an key_char set will be matched without it.
+   120	    pub fn parse(source: &str) -> std::result::Result<Self, InvalidKeystrokeError> {
+   121	        let mut modifiers = Modifiers::none();
+   122	        let mut key = None;
+   123	        let mut key_char = None;
+   124	
+   125	        let mut components = source.split('-').peekable();
+   126	        while let Some(component) = components.next() {
+   127	            if component.eq_ignore_ascii_case("ctrl") {
+   128	                modifiers.control = true;
+   129	                continue;
+   130	            }
+   131	            if component.eq_ignore_ascii_case("alt") {
+   132	                modifiers.alt = true;
+   133	                continue;
+   134	            }
+   135	            if component.eq_ignore_ascii_case("shift") {
+   136	                modifiers.shift = true;
+   137	                continue;
+   138	            }
+   139	            if component.eq_ignore_ascii_case("fn") {
+   140	                modifiers.function = true;
+   141	                continue;
+   142	            }
+   143	            if component.eq_ignore_ascii_case("secondary") {
+   144	                if cfg!(target_os = "macos") {
+   145	                    modifiers.platform = true;
+   146	                } else {
+   147	                    modifiers.control = true;
+   148	                };

@@ -1,0 +1,68 @@
+exact candidate 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/api/terminal-controller/src/units/u004c/client.rs
+--- lines 110-175 ---
+   110	            }
+   111	        });
+   112	        for request in service.requests.pending() {
+   113	            service.cleanup(request, None);
+   114	        }
+   115	        service
+   116	    }
+   117	
+   118	    /// Return the stable model for one sidebar occurrence.
+   119	    pub fn view(
+   120	        self: &Arc<Self>,
+   121	        session: &SessionId,
+   122	        key: &str,
+   123	        content_id: &str,
+   124	        terminal_id: Option<WebTerminalId>,
+   125	        shell_path: Option<String>,
+   126	    ) -> Arc<TerminalView> {
+   127	        let mut views = self.views.lock().expect("client terminal views poisoned");
+   128	        let session_views = views.entry(session.clone()).or_default();
+   129	        if let Some(view) = session_views.get(key) {
+   130	            return Arc::clone(view);
+   131	        }
+   132	        let saved = terminal_id.or_else(|| self.bindings.get(session, content_id));
+   133	        let id = saved
+   134	            .clone()
+   135	            .unwrap_or_else(|| dsh_prelude::uuid::Uuid::new_v4().to_string());
+   136	        self.bindings.set(session, content_id, &id);
+   137	        let retain_service = Arc::clone(self);
+   138	        let retain_session = session.clone();
+   139	        let retain_id = id.clone();
+   140	        let retain: TerminalRetain = Arc::new(move |cancellation| {
+   141	            let hold = retain_service.hold(&retain_session, &retain_id);
+   142	            Box::pin(async move { hold.ready(&cancellation).await })
+   143	        });
+   144	        let view = TerminalView::new(
+   145	            session.clone(),
+   146	            Arc::clone(&self.remote),
+   147	            self.inventory(session),
+   148	            Arc::clone(&self.storage),
+   149	            id.clone(),
+   150	            saved.is_none(),
+   151	            shell_path,
+   152	            retain,
+   153	        );
+   154	        session_views.insert(key.into(), Arc::clone(&view));
+   155	        drop(views);
+   156	        self.reconcile_holds();
+   157	        let refresh = Arc::clone(&view);
+   158	        self.runtime.spawn(async move {
+   159	            let _ = refresh.refresh().await;
+   160	        });
+   161	        view
+   162	    }
+   163	
+   164	    /// Watch one Session's retained terminals; every watcher in this window shares one Host stream.
+   165	    pub fn watch(
+   166	        self: &Arc<Self>,
+   167	        session: &SessionId,
+   168	        listener: TerminalRosterListener,
+   169	    ) -> TerminalRosterWatch {
+   170	        self.rosters.watch(session, listener)
+   171	    }
+   172	
+   173	    /// Read the Host terminal a tab's content is bound to in this window.
+   174	    pub fn bound_terminal(&self, session: &SessionId, content_id: &str) -> Option<WebTerminalId> {
+   175	        self.bindings.get(session, content_id)

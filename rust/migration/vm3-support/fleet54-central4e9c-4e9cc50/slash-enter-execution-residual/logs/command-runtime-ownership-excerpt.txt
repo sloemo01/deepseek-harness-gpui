@@ -1,0 +1,89 @@
+# exact candidate backend command runtime ownership scan
+$ git grep -n command_runtime 4e9cc501 -- rust/apps/web/src/backend.rs
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/web/src/backend.rs:2282:    command_runtime: Arc<CommandRuntime>,
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/web/src/backend.rs:2678:            command_runtime: Arc::new(CommandRuntime::new()),
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/web/src/backend.rs:2779:    pub fn command_runtime(&self) -> Arc<CommandRuntime> {
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/web/src/backend.rs:2780:        self.command_runtime.clone()
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/web/src/backend.rs:5433:                encode(backend.command_runtime().list(Some(&scope)))
+
+# construction/accessor/list excerpt
+    projection_tokens: SyncMutex<HashMap<String, u64>>,
+    projection_session_ids: Arc<SyncMutex<HashMap<u64, String>>>,
+    session_create_lock: AsyncMutex<()>,
+    command_serving: SyncMutex<Option<Arc<SessionCommandServing>>>,
+    /// Canonical slash-command registry owning the `commands/list` Remote
+    /// surface. Command plugins register into this one runtime as their
+    /// migration units land; the endpoint reads the live registry, so the
+    /// catalog is never a second handwritten copy.
+    command_runtime: Arc<CommandRuntime>,
+    skills: crate::skills::BrowserSkills,
+    /// Late-bound profile manager. One Arc cell only; inventory is read live on
+    /// every Remote call, never cached into a second growing authority.
+    plugin_manager: SyncMutex<Option<Arc<PluginManager>>>,
+    agent_host: LiveAgentHost,
+    agent_presets: Option<Arc<dsh_preset_agent_preset_registry::units::u103b::AgentPresetRegistry>>,
+            projections,
+            projection_tokens: SyncMutex::new(HashMap::new()),
+            projection_session_ids,
+            session_create_lock: AsyncMutex::new(()),
+            command_serving: SyncMutex::new(None),
+            skills: crate::skills::BrowserSkills::new()?,
+            command_runtime: Arc::new(CommandRuntime::new()),
+            plugin_manager: SyncMutex::new(plugin_manager),
+            agent_host,
+            agent_presets: live_presets,
+            default_model,
+            default_model_service,
+            model_registry,
+        self.command_serving.lock().expect("poisoned").clone()
+    }
+
+    /// The backend-owned slash-command registry. Mirrors the oracle
+    /// `commands` service: one runtime every command plugin registers into.
+    pub fn command_runtime(&self) -> Arc<CommandRuntime> {
+        self.command_runtime.clone()
+    }
+
+    /// Stable runtime token for one session id. Tokens are never reused across
+    /// distinct sessions, so watermark cells of different sessions cannot
+    // name-sorted effective descriptors of the receiving agent's scope after
+    // scoped shadowing, read live from the one backend-owned registry.
+    register_unary(&mut dispatcher, "commands", "list", vec!["agentId"], {
+        let backend = backend.clone();
+        Arc::new(move |args, _invocation| {
+            let backend = backend.clone();
+            Box::pin(async move {
+                let agent_id: String = decode(&args, 0, "commands/list agentId")?;
+                let scope = ScopeKey::new(agent_id);
+                encode(backend.command_runtime().list(Some(&scope)))
+            })
+        })
+    });
+    register_unary(&mut dispatcher, "session", "create", vec!["request"], {
+        let backend = backend.clone();
+
+# CommandsPlugin separate-runtime ownership reference
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/web/src/backend.rs:2678:            command_runtime: Arc::new(CommandRuntime::new()),
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/boot/app-boot/src/units/u093a/factories.rs:1196:struct CommandsPlugin {
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/boot/app-boot/src/units/u093a/factories.rs:1201:impl Plugin for CommandsPlugin {
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/boot/app-boot/src/units/u093a/factories.rs:1226:        Ok(Arc::new(CommandsPlugin {
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/boot/app-boot/src/units/u093a/factories.rs:1227:            runtime: Arc::new(CommandRuntime::new()),
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:164:        let runtime = Arc::new(CommandRuntime::new());
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:315:        let command_runtime = Arc::new(CommandRuntime::new());
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/interaction/commands/src/units/u007c/tests.rs:150:    let runtime = Arc::new(CommandRuntime::new());
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/interaction/commands/src/units/u007c/tests.rs:173:    let runtime = Arc::new(CommandRuntime::new());
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/interaction/commands/src/units/u007c/tests.rs:202:    let runtime = Arc::new(CommandRuntime::new());
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/interaction/commands/src/units/u007c/tests.rs:237:    let runtime = Arc::new(CommandRuntime::new());
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/interaction/commands/src/units/u007c/tests.rs:256:    let runtime = Arc::new(CommandRuntime::new());
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/interaction/commands/src/units/u007c/tests.rs:279:    let runtime = Arc::new(CommandRuntime::new());
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/interaction/commands/src/units/u007c/tests.rs:318:    let runtime = Arc::new(CommandRuntime::new());
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/interaction/commands/src/units/u007c/tests.rs:339:    let runtime = Arc::new(CommandRuntime::new());
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/interaction/commands/src/units/u007c/tests.rs:357:    let runtime = Arc::new(CommandRuntime::new());
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/interaction/commands/src/units/u007c/tests.rs:377:    let runtime = Arc::new(CommandRuntime::new());
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/interaction/commands/src/units/u007c/tests.rs:399:    let runtime = Arc::new(CommandRuntime::new());
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/interaction/commands/src/units/u007c/tests.rs:428:    let runtime = Arc::new(CommandRuntime::new());
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/interaction/commands/src/units/u007c/tests.rs:485:    let runtime = Arc::new(CommandRuntime::new());
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/interaction/commands/src/units/u007c/tests.rs:532:    let runtime = Arc::new(CommandRuntime::new());
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/interaction/commands/src/units/u007c/tests.rs:566:    let runtime = Arc::new(CommandRuntime::new());
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/interaction/commands/src/units/u007c/tests.rs:602:    let runtime = Arc::new(CommandRuntime::new());
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/interaction/commands/src/units/u007c/tests.rs:632:    let runtime = Arc::new(CommandRuntime::new());

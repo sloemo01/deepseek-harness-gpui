@@ -1,0 +1,13 @@
+{
+  "checked_at": "2026-11-29T11:42:31.436433Z",
+  "decision": "runtime GUI/app probe not launched; lock is owned by another lane and this lane never steals it",
+  "entries": [
+    "owner",
+    "pid"
+  ],
+  "owner_raw_utf8": "lane=bash-jobs-lifecycle-residual fleet54\npid=29721\nacquired=2026-11-29T11:42:15Z\n",
+  "path": "/tmp/dsh54-runtime-lock",
+  "pid_process_alive": true,
+  "pid_raw_utf8": "29721\n",
+  "present": true
+}

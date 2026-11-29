@@ -1,0 +1,92 @@
+[
+  {
+    "check": "manifest candidate exact",
+    "result": "pass",
+    "evidence": "candidate_match=True built_at=2026-11-29T11:33:17.537254+00:00"
+  },
+  {
+    "check": "binary sha256/size freshness",
+    "result": "pass",
+    "evidence": "binary-verification.json"
+  },
+  {
+    "check": "runtime serialization lock discipline",
+    "result": "pass",
+    "evidence": "logs/lock-owner.txt"
+  },
+  {
+    "check": "dsh --version exact oracle output",
+    "result": "pass",
+    "evidence": "exit=0 stdout='0.2.3-alpha.2\\n' stderr=''"
+  },
+  {
+    "check": "dsh -V exact oracle output",
+    "result": "pass",
+    "evidence": "exit=0 stdout='0.2.3-alpha.2\\n' stderr=''"
+  },
+  {
+    "check": "profile-shorthand launcher-position --version",
+    "result": "pass",
+    "evidence": "exit=0 stdout='0.2.3-alpha.2\\n' stderr=''"
+  },
+  {
+    "check": "--version does not load project .env",
+    "result": "pass",
+    "evidence": "exit=0 stdout='0.2.3-alpha.2\\n' stderr=''"
+  },
+  {
+    "check": "GPUI launch/no crash/backend ready",
+    "result": "pass",
+    "evidence": "backend_ready_within_initial_window=False backend_ready_eventually_in_stderr=True alive=True panic=False"
+  },
+  {
+    "check": "window geometry",
+    "result": "pass",
+    "evidence": "window_metrics={'h': 820, 'w': 1280, 'x': 160, 'y': 190}"
+  },
+  {
+    "check": "clean boot/first observable paint",
+    "result": "pass",
+    "evidence": "runtime-capture-analysis.json and screenshots/00*; visual inspection recorded in evidence.md"
+  },
+  {
+    "check": "preview modal atomicity/compositing",
+    "result": "pass",
+    "evidence": "stable capture groups in runtime-capture-analysis.json; visual inspection recorded in evidence.md"
+  },
+  {
+    "check": "preview copy exactness in source",
+    "result": "pass-static",
+    "evidence": "static-analysis.json copy_compare"
+  },
+  {
+    "check": "preview modal initial content completeness",
+    "result": "fail (RSVP-001)",
+    "evidence": "settled_button_detected=False after_scroll=True"
+  },
+  {
+    "check": "implicit dismissal blocked (Escape/backdrop)",
+    "result": "pass",
+    "evidence": "05/06 modal presence=True,True byte-identical=False,False"
+  },
+  {
+    "check": "keyboard containment/inert underlay",
+    "result": "fail (RSVP-002)",
+    "evidence": "modal_present_after_enter=True; hashes 04==07:False 04==08:False"
+  },
+  {
+    "check": "positive acknowledgement/dismissal path",
+    "result": "pass-only-after-scroll-with-mouse",
+    "evidence": "after_scroll_button=True modal_present_after_click=False"
+  },
+  {
+    "check": "reduced-motion modal behavior",
+    "result": "fail (RSVP-003)",
+    "evidence": "static exact oracle mismatch"
+  },
+  {
+    "check": "runtime cleanup",
+    "result": "pass",
+    "evidence": "runtime_state_removed=True"
+  }
+]

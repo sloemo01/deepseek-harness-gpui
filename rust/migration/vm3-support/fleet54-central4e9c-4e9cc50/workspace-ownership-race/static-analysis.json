@@ -1,0 +1,161 @@
+{
+  "blankness_ordering": {
+    "agent_file_unchanged_from_fleet53": true,
+    "host_resume_call_lines": [
+      484,
+      584
+    ],
+    "live_activate_before_return_lines": [
+      1077,
+      1088,
+      1114,
+      1136
+    ],
+    "oracle_prepublication_setup": "oracle reuseSetup checks blankness inside agent resume setup before publication",
+    "post_activation_is_blank_lines": [
+      597
+    ],
+    "residual": true
+  },
+  "candidate_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+  "comparison_baseline_commit": "6839679c8d6163bd9a392e397c242a1b385b661f",
+  "create_plane": {
+    "assembled_command_serving_lines": [
+      2698,
+      2715,
+      8499,
+      8537
+    ],
+    "command_controller_delegates_to_agents_create_session_lines": [
+      315
+    ],
+    "direct_runtime_create_session_lines": [
+      4306
+    ],
+    "oracle_mechanical_expectation": "commands.ts create delegates to agents.createSession; production unary registration does not",
+    "registration_calls_backend_session_create_lines": [
+      5443,
+      9667
+    ],
+    "residual": true
+  },
+  "file_hashes": {
+    "rust/apps/web/src/backend.rs": {
+      "candidate_sha256": "6bc8cf5942dbdc944e6f3ea6b9cdae5236e04d3e75b3c19f82d1302c160bd0d9",
+      "fleet53_sha256": "ed4913e3decca7eb5d9c360032937ffeccd54a132afa2321957a7ebe5f64f899",
+      "unchanged_from_fleet53": false
+    },
+    "rust/crates/api/session-controller/src/units/u002/agent.rs": {
+      "candidate_sha256": "ba48e65b334ff3f21f8ff6e2f42a6edc83d186131671049a3ac2e4e6c4e887c5",
+      "fleet53_sha256": "ba48e65b334ff3f21f8ff6e2f42a6edc83d186131671049a3ac2e4e6c4e887c5",
+      "unchanged_from_fleet53": true
+    },
+    "rust/crates/api/session-controller/src/units/u002/commands.rs": {
+      "candidate_sha256": "d2901a16417cd9bb83c6982b6a05fd1ad986d07034b638cfe42b6efdc3639a0a",
+      "fleet53_sha256": "d2901a16417cd9bb83c6982b6a05fd1ad986d07034b638cfe42b6efdc3639a0a",
+      "unchanged_from_fleet53": true
+    },
+    "rust/crates/api/session-controller/src/units/u002/composition.rs": {
+      "candidate_sha256": "ad57d6fbfe83169e89b40b209879fd5f930249c1268ab1fad707b0205c16397b",
+      "fleet53_sha256": "ad57d6fbfe83169e89b40b209879fd5f930249c1268ab1fad707b0205c16397b",
+      "unchanged_from_fleet53": true
+    },
+    "rust/crates/api/session-controller/src/units/u002/live.rs": {
+      "candidate_sha256": "6b172a56d661c8221db51a32bfb4ccc6edde811b5536c9bff6b6e809235ef6fb",
+      "fleet53_sha256": "6b172a56d661c8221db51a32bfb4ccc6edde811b5536c9bff6b6e809235ef6fb",
+      "unchanged_from_fleet53": true
+    },
+    "rust/crates/session/session-persistence/src/runtime.rs": {
+      "candidate_sha256": "360e2d58913ddd84e8fd42efc18551e4a710e9116b8247a5ffa54df8261e0913",
+      "fleet53_sha256": "360e2d58913ddd84e8fd42efc18551e4a710e9116b8247a5ffa54df8261e0913",
+      "unchanged_from_fleet53": true
+    },
+    "rust/crates/session/session-projection/src/integration.rs": {
+      "candidate_sha256": "a4187e3f44c93d0cb203b657d6c048050b512b9c74bc74b0ed3c2c15c172aeb4",
+      "fleet53_sha256": "c1bffda23550d43f14f6de9973c09833bba6ca897de80aac078924d7e2e30693",
+      "unchanged_from_fleet53": false
+    },
+    "rust/crates/session/session-projection/src/units/u038a/mod.rs": {
+      "candidate_sha256": "ade4ddb05a179c894a1c4d2f11721a04d468e128ed649776dce20c1a24f682ca",
+      "fleet53_sha256": "ade4ddb05a179c894a1c4d2f11721a04d468e128ed649776dce20c1a24f682ca",
+      "unchanged_from_fleet53": true
+    }
+  },
+  "generated_at": "2026-11-29T11:36:55Z",
+  "projection_identity": {
+    "attach_allocates_central_token_lines": [
+      265
+    ],
+    "backend_reverse_identity_map_lines": [
+      2275,
+      2468,
+      2472,
+      2674,
+      2794
+    ],
+    "backend_stable_token_lines": [
+      2787
+    ],
+    "backend_uses_runtime_allocator_lines": [
+      2792
+    ],
+    "fixed_by_static_mechanism": true,
+    "integration_changed_from_fleet53": true,
+    "oracle_title_init_null": "packages/session/session-title/src/index.ts:267-279 init null",
+    "runtime_allocate_token_lines": [
+      194
+    ]
+  },
+  "rename_plane": {
+    "append_resume_error_mapped_session_unavailable_lines": [
+      3178
+    ],
+    "command_controller_rename_resolves_agent_lines": [
+      345,
+      397,
+      544
+    ],
+    "direct_append_events_lines": [
+      4366
+    ],
+    "oracle_expected_error": "session/writer-held with sessionId when a foreign writer holds the session",
+    "registration_calls_backend_session_rename_lines": [
+      5469
+    ],
+    "residual": true
+  },
+  "resume_error_recheck": {
+    "error_path_direct_map_lines": [
+      302
+    ],
+    "map_resume_error_alreadyowned_lines": [
+      758
+    ],
+    "map_resume_error_contains_live_agent_recheck": false,
+    "oracle_lines": "packages/api/session-controller/src/agent.ts:194-201 re-reads liveAgent before writer-held",
+    "residual": true,
+    "resolve_success_live_reread_lines": [
+      279,
+      291,
+      296
+    ]
+  },
+  "rollback": {
+    "detach_without_close_lines": [
+      482
+    ],
+    "direct_create_flush_failure_no_cleanup_lines": [
+      3078,
+      3196,
+      4310,
+      6262
+    ],
+    "persist_runtime_unchanged_from_fleet53": true,
+    "registration_failure_detach_lines": [
+      538,
+      582,
+      623
+    ],
+    "residual": true
+  }
+}

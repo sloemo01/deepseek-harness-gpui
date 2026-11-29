@@ -1,0 +1,731 @@
+{
+  "stats_open_visible": true,
+  "stats_after_same_trigger_visible": true,
+  "stats_after_tab_escape_visible": true,
+  "context_open_visible": true,
+  "context_after_same_trigger_visible": true,
+  "context_after_tab_escape_visible": true,
+  "screenshots": {
+    "00-backend-ready.png": {
+      "sha256": "63a30bebc8c93a1ce2e3e93d2a22ce15fc13162764954192654626de0ab0cbea",
+      "bytes": 71576,
+      "ocr_text": [
+        "Ш",
+        "@ DSH Local Build",
+        "+ New Session",
+        "• Plugins",
+        "© Automation tasks",
+        "00 More",
+        "Workspaces Q - C",
+        "No sessions yet",
+        "•• More",
+        "a Into the Unknown",
+        "Preview",
+        "E Choose workspace ~",
+        "6o Standard mode v",
+        "Describe what you want to build, / commands, @ files or sessions",
+        "+"
+      ],
+      "stats_popover_visible": false,
+      "stats_hits": [],
+      "context_popover_visible": false,
+      "context_hits": []
+    },
+    "01-seeded-session.png": {
+      "sha256": "c355a2a137a3566723a1e60cb7a3a45a76257f827416fdb1dd2ea57d8e871d2e",
+      "bytes": 177901,
+      "ocr_text": [
+        "Use one run_code program to 9 PTC mode",
+        "Chat",
+        "Trajectory",
+        "r . = . D",
+        "@ DSH Local Build",
+        "+ New Session",
+        "• Plugins",
+        "© Automation tasks",
+        "00 More",
+        "Use one run_code program to do the following in order. Call present for",
+        "missing.txt and catch its error without creating that file. Use bash to run",
+        "exactly 'printf \"DELIVERED_REPORT\\n\" > report.txt; printf",
+        "\"DELIVERED_NOTE\\n\"> iši].txt*. Call present for report.txt and itii.txt.",
+        "After present succeeds, deliberately throw the string \"AFTER_PRESENT\"",
+        "(not an Error object) from that same run_code program. Do not retry the",
+        "program or create any other files. Finish by mentioning report.txt\" andi",
+        "BJ.txt' in inline code, and put PRESENT_DONE in a separate paragraph.",
+        "Use one run_code program to",
+        "/private/tmp",
+        "/dsh54-stats-pills-runtime",
+        "/workspace",
+        "20d ago",
+        "• Idle",
+        "v Context injection • runtime-context",
+        "v Context injection • skill-catalog",
+        "v Context injection • time-context",
+        "Completed in 1s v",
+        "The single program ran exactly as ordered: present for missing.txt failed and was caught (no file created",
+        "), bash ran the exact command successfully, then present succeeded for report.txt and i*if.txt, after",
+        "which the program deliberately threw the string AFTER_PRESENT - no retries, no extra files.",
+        "PRESENT_DONE",
+        "g Usage 19K tok 11/819:53",
+        "+",
+        "Eo Select model v",
+        "•.. More",
+        "• 1 turns 2 steps • 5581 tok/s @ 19K tok • Cache hit 94%",
+        "• 8%"
+      ],
+      "stats_popover_visible": false,
+      "stats_hits": [],
+      "context_popover_visible": false,
+      "context_hits": []
+    },
+    "02-activity-open.png": {
+      "sha256": "ad96f5a8239029df9b9370213a6c80f48c469203d111af41edd834a0198f3e56",
+      "bytes": 189331,
+      "ocr_text": [
+        "Use one run_code program to 9 PTC mode",
+        "Chat",
+        "Trajectory |",
+        "» . = . D",
+        "@ DSH Local Build",
+        "+ New Session",
+        "• Plugins",
+        "© Automation tasks",
+        "00 More",
+        "Use one run_code program to do the following in order. Call present for",
+        "missing.txt and catch its error without creating that file. Use bash to run",
+        "exactly 'printf \"DELIVERED_REPORT\\n\" > report.txt; printf",
+        "\"DELIVERED_NOTE\\n\"> iši].txt*. Call present for report.txt and itii.txt.",
+        "After present succeeds, deliberately throw the string \"AFTER_PRESENT\"",
+        "(not an Error object) from that same run_code program. Do not retry the",
+        "program or create any other files. Finish by mentioning report.txt\" andi",
+        "BJ.txt' in inline code, and put PRESENT_DONE in a separate paragraph.",
+        "Workspaces Q- C",
+        "• stats-pills-isolated-workspace",
+        "Use one run_code program to",
+        "21",
+        "v Context injection • runtime-context",
+        "v Context injection • skill-catalog",
+        "v Context injection • time-context",
+        "Completed in 1s v",
+        "The single program ran exactly as ordered: present for missing.txt failed and was caught (no file created",
+        "), bash ran the exact command successfully, then present succeeded for report.txt and i*if.txt, after",
+        "which the program deliberately threw the string AFTER_PRESENT — no retries, no extra files.",
+        "PRESENT_DONE",
+        "e Us",
+        "P) Session statistics",
+        "LLM time",
+        "Tool time",
+        "Avg time to first token (TTFT)",
+        "Tokens per second (TPS)",
+        "1 turns 2 steps",
+        "0.3s",
+        "0.1s",
+        "0.1s",
+        "5581 tok/s",
+        "+",
+        "Eo Select model v",
+        "•.. More",
+        "P 1 turns 2 steps • 5581 tok/s",
+        "9 19K tok • Cache hit 94%",
+        "• 8%"
+      ],
+      "stats_popover_visible": true,
+      "stats_hits": [
+        {
+          "term": "llm time",
+          "count": 1,
+          "first": {
+            "text": "LLM time",
+            "lower": "llm time",
+            "x": 569.99999946,
+            "y": 678.0000000800001,
+            "w": 53.999999999999986,
+            "h": 12.00000000000001
+          }
+        },
+        {
+          "term": "tool time",
+          "count": 1,
+          "first": {
+            "text": "Tool time",
+            "lower": "tool time",
+            "x": 569.9816767763739,
+            "y": 701.9169978074706,
+            "w": 54.03664779663082,
+            "h": 12.166004180908235
+          }
+        },
+        {
+          "term": "tokens per second",
+          "count": 1,
+          "first": {
+            "text": "Tokens per second (TPS)",
+            "lower": "tokens per second (tps)",
+            "x": 570.0000018,
+            "y": 749.9999999,
+            "w": 144.0,
+            "h": 12.00000000000001
+          }
+        },
+        {
+          "term": "session statistics",
+          "count": 1,
+          "first": {
+            "text": "P) Session statistics",
+            "lower": "p) session statistics",
+            "x": 569.9999985000001,
+            "y": 638.0000001,
+            "w": 120.0,
+            "h": 12.00000000000001
+          }
+        },
+        {
+          "term": "avg time to first token",
+          "count": 1,
+          "first": {
+            "text": "Avg time to first token (TTFT)",
+            "lower": "avg time to first token (ttft)",
+            "x": 570.0000021,
+            "y": 725.9999999,
+            "w": 167.99999999999997,
+            "h": 12.00000000000001
+          }
+        }
+      ],
+      "context_popover_visible": false,
+      "context_hits": []
+    },
+    "03-activity-after-same-trigger.png": {
+      "sha256": "ad96f5a8239029df9b9370213a6c80f48c469203d111af41edd834a0198f3e56",
+      "bytes": 189331,
+      "ocr_text": [
+        "Use one run_code program to 9 PTC mode",
+        "Chat",
+        "Trajectory |",
+        "» . = . D",
+        "@ DSH Local Build",
+        "+ New Session",
+        "• Plugins",
+        "© Automation tasks",
+        "00 More",
+        "Use one run_code program to do the following in order. Call present for",
+        "missing.txt and catch its error without creating that file. Use bash to run",
+        "exactly 'printf \"DELIVERED_REPORT\\n\" > report.txt; printf",
+        "\"DELIVERED_NOTE\\n\"> iši].txt*. Call present for report.txt and itii.txt.",
+        "After present succeeds, deliberately throw the string \"AFTER_PRESENT\"",
+        "(not an Error object) from that same run_code program. Do not retry the",
+        "program or create any other files. Finish by mentioning report.txt\" andi",
+        "BJ.txt' in inline code, and put PRESENT_DONE in a separate paragraph.",
+        "Workspaces Q- C",
+        "• stats-pills-isolated-workspace",
+        "Use one run_code program to",
+        "21",
+        "v Context injection • runtime-context",
+        "v Context injection • skill-catalog",
+        "v Context injection • time-context",
+        "Completed in 1s v",
+        "The single program ran exactly as ordered: present for missing.txt failed and was caught (no file created",
+        "), bash ran the exact command successfully, then present succeeded for report.txt and i*if.txt, after",
+        "which the program deliberately threw the string AFTER_PRESENT — no retries, no extra files.",
+        "PRESENT_DONE",
+        "e Us",
+        "P) Session statistics",
+        "LLM time",
+        "Tool time",
+        "Avg time to first token (TTFT)",
+        "Tokens per second (TPS)",
+        "1 turns 2 steps",
+        "0.3s",
+        "0.1s",
+        "0.1s",
+        "5581 tok/s",
+        "+",
+        "Eo Select model v",
+        "•.. More",
+        "P 1 turns 2 steps • 5581 tok/s",
+        "9 19K tok • Cache hit 94%",
+        "• 8%"
+      ],
+      "stats_popover_visible": true,
+      "stats_hits": [
+        {
+          "term": "llm time",
+          "count": 1,
+          "first": {
+            "text": "LLM time",
+            "lower": "llm time",
+            "x": 569.99999946,
+            "y": 678.0000000800001,
+            "w": 53.999999999999986,
+            "h": 12.00000000000001
+          }
+        },
+        {
+          "term": "tool time",
+          "count": 1,
+          "first": {
+            "text": "Tool time",
+            "lower": "tool time",
+            "x": 569.9816767763739,
+            "y": 701.9169978074706,
+            "w": 54.03664779663082,
+            "h": 12.166004180908235
+          }
+        },
+        {
+          "term": "tokens per second",
+          "count": 1,
+          "first": {
+            "text": "Tokens per second (TPS)",
+            "lower": "tokens per second (tps)",
+            "x": 570.0000018,
+            "y": 749.9999999,
+            "w": 144.0,
+            "h": 12.00000000000001
+          }
+        },
+        {
+          "term": "session statistics",
+          "count": 1,
+          "first": {
+            "text": "P) Session statistics",
+            "lower": "p) session statistics",
+            "x": 569.9999985000001,
+            "y": 638.0000001,
+            "w": 120.0,
+            "h": 12.00000000000001
+          }
+        },
+        {
+          "term": "avg time to first token",
+          "count": 1,
+          "first": {
+            "text": "Avg time to first token (TTFT)",
+            "lower": "avg time to first token (ttft)",
+            "x": 570.0000021,
+            "y": 725.9999999,
+            "w": 167.99999999999997,
+            "h": 12.00000000000001
+          }
+        }
+      ],
+      "context_popover_visible": false,
+      "context_hits": []
+    },
+    "04-activity-after-tab-escape.png": {
+      "sha256": "ad96f5a8239029df9b9370213a6c80f48c469203d111af41edd834a0198f3e56",
+      "bytes": 189331,
+      "ocr_text": [
+        "Use one run_code program to 9 PTC mode",
+        "Chat",
+        "Trajectory |",
+        "» . = . D",
+        "@ DSH Local Build",
+        "+ New Session",
+        "• Plugins",
+        "© Automation tasks",
+        "00 More",
+        "Use one run_code program to do the following in order. Call present for",
+        "missing.txt and catch its error without creating that file. Use bash to run",
+        "exactly 'printf \"DELIVERED_REPORT\\n\" > report.txt; printf",
+        "\"DELIVERED_NOTE\\n\"> iši].txt*. Call present for report.txt and itii.txt.",
+        "After present succeeds, deliberately throw the string \"AFTER_PRESENT\"",
+        "(not an Error object) from that same run_code program. Do not retry the",
+        "program or create any other files. Finish by mentioning report.txt\" andi",
+        "BJ.txt' in inline code, and put PRESENT_DONE in a separate paragraph.",
+        "Workspaces Q- C",
+        "• stats-pills-isolated-workspace",
+        "Use one run_code program to",
+        "21",
+        "v Context injection • runtime-context",
+        "v Context injection • skill-catalog",
+        "v Context injection • time-context",
+        "Completed in 1s v",
+        "The single program ran exactly as ordered: present for missing.txt failed and was caught (no file created",
+        "), bash ran the exact command successfully, then present succeeded for report.txt and i*if.txt, after",
+        "which the program deliberately threw the string AFTER_PRESENT — no retries, no extra files.",
+        "PRESENT_DONE",
+        "e Us",
+        "P) Session statistics",
+        "LLM time",
+        "Tool time",
+        "Avg time to first token (TTFT)",
+        "Tokens per second (TPS)",
+        "1 turns 2 steps",
+        "0.3s",
+        "0.1s",
+        "0.1s",
+        "5581 tok/s",
+        "+",
+        "Eo Select model v",
+        "•.. More",
+        "P 1 turns 2 steps • 5581 tok/s",
+        "9 19K tok • Cache hit 94%",
+        "• 8%"
+      ],
+      "stats_popover_visible": true,
+      "stats_hits": [
+        {
+          "term": "llm time",
+          "count": 1,
+          "first": {
+            "text": "LLM time",
+            "lower": "llm time",
+            "x": 569.99999946,
+            "y": 678.0000000800001,
+            "w": 53.999999999999986,
+            "h": 12.00000000000001
+          }
+        },
+        {
+          "term": "tool time",
+          "count": 1,
+          "first": {
+            "text": "Tool time",
+            "lower": "tool time",
+            "x": 569.9816767763739,
+            "y": 701.9169978074706,
+            "w": 54.03664779663082,
+            "h": 12.166004180908235
+          }
+        },
+        {
+          "term": "tokens per second",
+          "count": 1,
+          "first": {
+            "text": "Tokens per second (TPS)",
+            "lower": "tokens per second (tps)",
+            "x": 570.0000018,
+            "y": 749.9999999,
+            "w": 144.0,
+            "h": 12.00000000000001
+          }
+        },
+        {
+          "term": "session statistics",
+          "count": 1,
+          "first": {
+            "text": "P) Session statistics",
+            "lower": "p) session statistics",
+            "x": 569.9999985000001,
+            "y": 638.0000001,
+            "w": 120.0,
+            "h": 12.00000000000001
+          }
+        },
+        {
+          "term": "avg time to first token",
+          "count": 1,
+          "first": {
+            "text": "Avg time to first token (TTFT)",
+            "lower": "avg time to first token (ttft)",
+            "x": 570.0000021,
+            "y": 725.9999999,
+            "w": 167.99999999999997,
+            "h": 12.00000000000001
+          }
+        }
+      ],
+      "context_popover_visible": false,
+      "context_hits": []
+    },
+    "05-context-open.png": {
+      "sha256": "a37c0483acc2699df710e6b4033fffda40fab5498fdd6c98024e3ed801b11955",
+      "bytes": 181011,
+      "ocr_text": [
+        "Use one run_code program to 9 PTC mode",
+        "Chat",
+        "Trajectory |",
+        "r . D",
+        "@ DSH Local Build",
+        "+ New Session",
+        "• Plugins",
+        "© Automation tasks",
+        "00 More",
+        "Use one run_code program to do the following in order. Call present for",
+        "missing.txt and catch its error without creating that file. Use bash to run",
+        "exactly 'printf \"DELIVERED_REPORT\\n\" > report.txt; printf",
+        "\"DELIVERED_NOTE\\n\"> iši].txt*. Call present for report.txt and itii.txt.",
+        "After present succeeds, deliberately throw the string \"AFTER_PRESENT\"",
+        "(not an Error object) from that same run_code program. Do not retry the",
+        "program or create any other files. Finish by mentioning report.txt\" andi",
+        "BJ.txt' in inline code, and put PRESENT_DONE in a separate paragraph.",
+        "Workspaces Q* C",
+        "• stats-pills-isolated-workspace",
+        "Use one run_code program to",
+        "21",
+        "v Context injection • runtime-context",
+        "v Context injection • skill-catalog",
+        "v Context injection • time-context",
+        "Completed in 1s v",
+        "The single program ran exactly as ordered: present for missing.txt failed and was caught (no file created",
+        "), bash ran the exact command successfully, then present succeeded for report.txt and i*il.txt, after",
+        "which the program deliberately threw the string AFTER_PRESENT - no retries, no extra files.",
+        "PRESENT_DONE",
+        "g Usage 19K tok 11/819:53",
+        "8%of context used",
+        "~9.7K/*",
+        "+",
+        "• System prompt",
+        "• Tool definitions",
+        "Eo Select model v • Messages",
+        "•.. More",
+        "• 1 turns 2 steps • 5581 tok/s @ 19K tok • Cache hit 94%",
+        "8%"
+      ],
+      "stats_popover_visible": false,
+      "stats_hits": [],
+      "context_popover_visible": true,
+      "context_hits": [
+        {
+          "term": "of context used",
+          "count": 1,
+          "first": {
+            "text": "8%of context used",
+            "lower": "8%of context used",
+            "x": 1078.0000013499998,
+            "y": 657.9999999,
+            "w": 108.00000000000011,
+            "h": 12.00000000000001
+          }
+        },
+        {
+          "term": "system prompt",
+          "count": 1,
+          "first": {
+            "text": "• System prompt",
+            "lower": "• system prompt",
+            "x": 1078.0000010333333,
+            "y": 705.9999997666666,
+            "w": 102.00000000000003,
+            "h": 13.999999999999922
+          }
+        },
+        {
+          "term": "tool definitions",
+          "count": 1,
+          "first": {
+            "text": "• Tool definitions",
+            "lower": "• tool definitions",
+            "x": 1078.0000010200001,
+            "y": 729.9999999199999,
+            "w": 102.00000000000003,
+            "h": 12.00000000000001
+          }
+        },
+        {
+          "term": "messages",
+          "count": 1,
+          "first": {
+            "text": "Eo Select model v • Messages",
+            "lower": "eo select model v • messages",
+            "x": 950.0000024999999,
+            "y": 753.999999925,
+            "w": 200.0,
+            "h": 14.000000000000012
+          }
+        }
+      ]
+    },
+    "06-context-after-same-trigger.png": {
+      "sha256": "a37c0483acc2699df710e6b4033fffda40fab5498fdd6c98024e3ed801b11955",
+      "bytes": 181011,
+      "ocr_text": [
+        "Use one run_code program to 9 PTC mode",
+        "Chat",
+        "Trajectory |",
+        "r . D",
+        "@ DSH Local Build",
+        "+ New Session",
+        "• Plugins",
+        "© Automation tasks",
+        "00 More",
+        "Use one run_code program to do the following in order. Call present for",
+        "missing.txt and catch its error without creating that file. Use bash to run",
+        "exactly 'printf \"DELIVERED_REPORT\\n\" > report.txt; printf",
+        "\"DELIVERED_NOTE\\n\"> iši].txt*. Call present for report.txt and itii.txt.",
+        "After present succeeds, deliberately throw the string \"AFTER_PRESENT\"",
+        "(not an Error object) from that same run_code program. Do not retry the",
+        "program or create any other files. Finish by mentioning report.txt\" andi",
+        "BJ.txt' in inline code, and put PRESENT_DONE in a separate paragraph.",
+        "Workspaces Q* C",
+        "• stats-pills-isolated-workspace",
+        "Use one run_code program to",
+        "21",
+        "v Context injection • runtime-context",
+        "v Context injection • skill-catalog",
+        "v Context injection • time-context",
+        "Completed in 1s v",
+        "The single program ran exactly as ordered: present for missing.txt failed and was caught (no file created",
+        "), bash ran the exact command successfully, then present succeeded for report.txt and i*il.txt, after",
+        "which the program deliberately threw the string AFTER_PRESENT - no retries, no extra files.",
+        "PRESENT_DONE",
+        "g Usage 19K tok 11/819:53",
+        "8%of context used",
+        "~9.7K/*",
+        "+",
+        "• System prompt",
+        "• Tool definitions",
+        "Eo Select model v • Messages",
+        "•.. More",
+        "• 1 turns 2 steps • 5581 tok/s @ 19K tok • Cache hit 94%",
+        "8%"
+      ],
+      "stats_popover_visible": false,
+      "stats_hits": [],
+      "context_popover_visible": true,
+      "context_hits": [
+        {
+          "term": "of context used",
+          "count": 1,
+          "first": {
+            "text": "8%of context used",
+            "lower": "8%of context used",
+            "x": 1078.0000013499998,
+            "y": 657.9999999,
+            "w": 108.00000000000011,
+            "h": 12.00000000000001
+          }
+        },
+        {
+          "term": "system prompt",
+          "count": 1,
+          "first": {
+            "text": "• System prompt",
+            "lower": "• system prompt",
+            "x": 1078.0000010333333,
+            "y": 705.9999997666666,
+            "w": 102.00000000000003,
+            "h": 13.999999999999922
+          }
+        },
+        {
+          "term": "tool definitions",
+          "count": 1,
+          "first": {
+            "text": "• Tool definitions",
+            "lower": "• tool definitions",
+            "x": 1078.0000010200001,
+            "y": 729.9999999199999,
+            "w": 102.00000000000003,
+            "h": 12.00000000000001
+          }
+        },
+        {
+          "term": "messages",
+          "count": 1,
+          "first": {
+            "text": "Eo Select model v • Messages",
+            "lower": "eo select model v • messages",
+            "x": 950.0000024999999,
+            "y": 753.999999925,
+            "w": 200.0,
+            "h": 14.000000000000012
+          }
+        }
+      ]
+    },
+    "07-context-after-tab-escape.png": {
+      "sha256": "a37c0483acc2699df710e6b4033fffda40fab5498fdd6c98024e3ed801b11955",
+      "bytes": 181011,
+      "ocr_text": [
+        "Use one run_code program to 9 PTC mode",
+        "Chat",
+        "Trajectory |",
+        "r . D",
+        "@ DSH Local Build",
+        "+ New Session",
+        "• Plugins",
+        "© Automation tasks",
+        "00 More",
+        "Use one run_code program to do the following in order. Call present for",
+        "missing.txt and catch its error without creating that file. Use bash to run",
+        "exactly 'printf \"DELIVERED_REPORT\\n\" > report.txt; printf",
+        "\"DELIVERED_NOTE\\n\"> iši].txt*. Call present for report.txt and itii.txt.",
+        "After present succeeds, deliberately throw the string \"AFTER_PRESENT\"",
+        "(not an Error object) from that same run_code program. Do not retry the",
+        "program or create any other files. Finish by mentioning report.txt\" andi",
+        "BJ.txt' in inline code, and put PRESENT_DONE in a separate paragraph.",
+        "Workspaces Q* C",
+        "• stats-pills-isolated-workspace",
+        "Use one run_code program to",
+        "21",
+        "v Context injection • runtime-context",
+        "v Context injection • skill-catalog",
+        "v Context injection • time-context",
+        "Completed in 1s v",
+        "The single program ran exactly as ordered: present for missing.txt failed and was caught (no file created",
+        "), bash ran the exact command successfully, then present succeeded for report.txt and i*il.txt, after",
+        "which the program deliberately threw the string AFTER_PRESENT - no retries, no extra files.",
+        "PRESENT_DONE",
+        "g Usage 19K tok 11/819:53",
+        "8%of context used",
+        "~9.7K/*",
+        "+",
+        "• System prompt",
+        "• Tool definitions",
+        "Eo Select model v • Messages",
+        "•.. More",
+        "• 1 turns 2 steps • 5581 tok/s @ 19K tok • Cache hit 94%",
+        "8%"
+      ],
+      "stats_popover_visible": false,
+      "stats_hits": [],
+      "context_popover_visible": true,
+      "context_hits": [
+        {
+          "term": "of context used",
+          "count": 1,
+          "first": {
+            "text": "8%of context used",
+            "lower": "8%of context used",
+            "x": 1078.0000013499998,
+            "y": 657.9999999,
+            "w": 108.00000000000011,
+            "h": 12.00000000000001
+          }
+        },
+        {
+          "term": "system prompt",
+          "count": 1,
+          "first": {
+            "text": "• System prompt",
+            "lower": "• system prompt",
+            "x": 1078.0000010333333,
+            "y": 705.9999997666666,
+            "w": 102.00000000000003,
+            "h": 13.999999999999922
+          }
+        },
+        {
+          "term": "tool definitions",
+          "count": 1,
+          "first": {
+            "text": "• Tool definitions",
+            "lower": "• tool definitions",
+            "x": 1078.0000010200001,
+            "y": 729.9999999199999,
+            "w": 102.00000000000003,
+            "h": 12.00000000000001
+          }
+        },
+        {
+          "term": "messages",
+          "count": 1,
+          "first": {
+            "text": "Eo Select model v • Messages",
+            "lower": "eo select model v • messages",
+            "x": 950.0000024999999,
+            "y": 753.999999925,
+            "w": 200.0,
+            "h": 14.000000000000012
+          }
+        }
+      ]
+    }
+  },
+  "stats_same_trigger_runtime_classification": "confirms-reopen-or-never-closed-after-own-trigger-click",
+  "stats_escape_runtime_classification": "confirms-no-document-level-escape-close-after-tab-focus-away",
+  "context_same_trigger_runtime_classification": "confirms-reopen-or-never-closed-after-own-trigger-click",
+  "context_escape_runtime_classification": "confirms-no-document-level-escape-close-after-tab-focus-away"
+}

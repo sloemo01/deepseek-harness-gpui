@@ -1,0 +1,19 @@
+{
+  "lock": "/tmp/dsh54-runtime-lock",
+  "acquired": false,
+  "attempts": [
+    {
+      "before": "2026-11-29T11:36:30Z",
+      "owner": "memory-payload-node-attribution",
+      "pid": 92867,
+      "owner_acquired": "2026-11-29T11:33:59Z"
+    },
+    {
+      "at": "2026-11-29T11:37:37Z",
+      "owner": "right-sidebar-start-cards-residual fleet54",
+      "pid": 24432,
+      "owner_acquired": "2026-11-29T11:36:04Z"
+    }
+  ],
+  "action": "no product process launched; no lock stolen"
+}

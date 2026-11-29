@@ -1,0 +1,94 @@
+# gpui desktop backend contract exact-candidate excerpt
+$ git show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/migration/validation/gpui-desktop-backend-contract.md
+### Commands and interaction
+
+- `commands/list` `{agentId}` is composed and has runtime evidence in `desktop_remote_commands_list_serves_the_session_command_catalog`.
+- `commands/execute` `{agentId,line,submittedAttachments}` is consumed by the shell but is **not composed**; residual gap GPUI-BC-004. The command runtime exists, but no production `CommandAgent` adapter is composed, so registering it would have been a stub.
+- `permissionPresets/catalog` `{}` is composed when a permission-preset profile contribution exists.
+- `permissionPresets/set` `{request:{sessionId,preset}}` is consumed but **not composed**; residual gap GPUI-BC-005. Oracle behavior resolves the live `ctx.sessions` object and appends durable knob events; Rust currently has only `CatalogLiveSessions` that resolves no live session, so exposing it without the live-session adapter would violate the oracle.
+- `productAnalytics/report` `{event}` is composed.
+- Authorization endpoints (`authorization/notice`, `authorization/prompt`, `authorization/answer`, `authorization/commit`, `authorization/cancel`) are installed only for profiles carrying an authorization service.
+
+### Settings, credentials, LLM, account, plugins
+
+- Settings: `settings/describe` `{}`, `settings/update` `{ns,patch,expectedRevision}`, `settings/replace` `{ns,section,expectedRevision}`, `settings/mutate` `{ns,ops,expectedRevision}`, `settings/openSettingsDocument` `{}`. Committed changes publish `settings/document-updated` `[ns,revision]`.
+- Credentials: `credentials/describe` `{refs}`, `credentials/set` `{ref,value}`, `credentials/unset` `{ref}`. This lane fixed `$events` projection for committed local writes: `credentials/reference-updated` `[ref]` and `credentials/record-updated` `[key]` now publish through the desktop `RemoteEventBroker` rather than stopping inside the provider.
+- LLM: `llm/listProviders` `{}`, `llm/listConfigurableProviders` `{}`, `llm/discoverModels` `{settingsNs,request}`. `llm/adapters-updated` and `llm/models-updated` are reserved/forwarded event names; `llm/models-updated` publication remains composition-dependent.
+- Account core: `account/getState`, `account/startSignIn`, `account/cancelSignIn`, `account/signOut` with `{}`; `account/getProfile`, `account/getBalance`, `account/hasRunningAccountTasks` are composed by the account backend surface.
+- Plugin/inventory surfaces: `pluginManager/listBundles` `{}` plus the plugin-manager install/update/uninstall endpoints are composed when a plugin manager exists; `pluginInventory/describe` is exposed by the inventory host surface. `plugin-manager/plugins-changed` and related events are forwarded through the API-remotes plugin.
+- Directory picker: `directoryPicker/pick`, `directoryPicker/list`, `directoryPicker/createDirectory` are composed by the desktop host.
+
+### Agent presets
+
+- `agentPresets/list` `{}` is composed when the profile supplies an `AgentPresetRegistry`.
+- `agentPresets/read` `{agentPreset}` is consumed by the shell. This lane composed the production registry implementation on the desktop router; failures preserve oracle structured codes such as `agent-preset/not-found` with `details.agentPreset` and `details.available`.
+- `agentPresets/select` `{agent,agentPreset}` is consumed but remains **not composed**; residual gap GPUI-BC-006. It requires the live agent lookup (`InvocationParameterSource::Lookup`, lookup `agents`) and the exact session-start locking semantics. The production registry remote implementation exists in `rust/crates/preset/agent-preset-registry/src/units/u103b/remote.rs`, but the desktop composition does not yet have a correct `LiveAgentHost` integration point to expose it honestly.
+
+## Shell-consumed unary surfaces with no desktop implementation
+
+These are real consumption gaps, not wire-shape defects:
+
+| ID | Endpoint(s) | shell call shape | vm5 implementation requirement |
+|---|---|---|---|
+| GPUI-BC-001 | `account/getNotifications`, `account/getNotificationContent`, `account/reportNotificationEvent` | `{client}` or `{id,client}` / `{id,event,client}` | Implement oracle DeepSeek-account notification validation, polling/content cache lifecycle, locale/client metadata, unauthorized behavior, and reporting semantics. This is substantial, not a route alias. |
+| GPUI-BC-002 | `subagents/prompt` | `{request}` | Implement a live subagent controller and preserve child-session/task event ownership. |
+| GPUI-BC-003 | `subagents/interruptByUser` | `{childSessionId}` | Same live subagent controller. |
+| GPUI-BC-004 | `commands/execute` | `{agentId,line,submittedAttachments}` | Compose a production `CommandAgent` adapter over a live session/agent; do not register a placeholder. |
+| GPUI-BC-005 | `permissionPresets/set` | `{request}` | Bridge real `LiveSession` objects to `PermissionSession` and compose `PermissionPresetService::set_preset` so durable `permission/preset`, sandbox, and approval events are appended exactly once. |
+| GPUI-BC-006 | `agentPresets/select` | `{agent,agentPreset}` | Compose the live-agent lookup resolver and session projection integration documented in `session-controller/src/units/u002/presets.rs`. |
+| GPUI-BC-007 | `skills/list` | `{sessionId}` | Compose `SessionSkillCatalog` with the real skill service/provider. The catalog implementation exists, but backend composition does not wire it. |
+
+# gpui commands/execute client consumption exact-candidate excerpt
+            #[serde(rename = "agentId")]
+            agent_id: SessionId,
+            line: String,
+            #[serde(rename = "submittedAttachments")]
+            submitted_attachments: Vec<Value>,
+        }
+        // The generated positional wire object names each argument directly; it
+        // is not nested beneath a `request` key.  A tiny local wrapper keeps the
+        // generic unary helper object-shaped without changing the wire contract.
+        let rpc_id = uuid::Uuid::new_v4().to_string();
+        let endpoint = "commands/execute";
+        let body = json!({
+            "type": "client-request",
+            "rpcId": rpc_id,
+            "method": endpoint,
+            "payload": { "args": {
+                "agentId": session_id,
+                "line": line,
+                "submittedAttachments": args,
+            } },
+        });
+        let url = format!(
+            "{}/api/{endpoint}",
+            self.client.base_url().trim_end_matches('/')
+        );
+        let response = self
+            .client
+            .client
+            .post(url)
+            .header(reqwest::header::COOKIE, self.client.cookie())
+            .header(reqwest::header::CONTENT_TYPE, "application/json")
+            .json(&body)
+            .send()
+            .await
+            .map_err(transport_error)?;
+        let envelope: Value = response.json().await.map_err(transport_error)?;
+        let result = envelope.get("result").cloned().unwrap_or(Value::Null);
+        match result.get("ok").and_then(Value::as_bool) {
+            Some(true) => Ok(result
+                .get("value")
+                .cloned()
+                .filter(|value| !value.is_null())),
+            Some(false) => {
+                let server_failure: RemoteFailure =
+                    serde_json::from_value(result.get("error").cloned().unwrap_or(Value::Null))
+                        .map_err(|error| failure("gateway/internal", error.to_string()))?;
+                Err(server_failure)
+            }
+            _ => Err(failure(
+                "gateway/internal",
+                "commands/execute returned an invalid result",
+            )),
+        }

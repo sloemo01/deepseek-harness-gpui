@@ -1,0 +1,38 @@
+diff stat fleet53..fleet54 lane-relevant files
+ rust/apps/web/src/backend.rs | 201 ++++++++++++++++++++++++++++++++++++++++---
+ 1 file changed, 188 insertions(+), 13 deletions(-)
+
+name-status
+M	rust/apps/web/src/backend.rs
+
+exact candidate grep: production execute/set registration evidence
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/web/src/backend.rs:5426:    register_unary(&mut dispatcher, "commands", "list", vec!["agentId"], {
+
+exact candidate all commands/execute occurrences in production apps/crates (excluding migration/test-support noise)
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/dsh-gpui/src/remote.rs:350:        let endpoint = "commands/execute";
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/dsh-gpui/src/remote.rs:390:                "commands/execute returned an invalid result",
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/web/src/browser_app.rs:4084:/// Execute one Host command through the same `commands/execute` admission
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/web/src/browser_app.rs:4093:        "commands/execute",
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/experimental/liveshare/src/units/u049d/endpoint_classification.rs:108:        "commands/execute" => ViewerEndpointClass::OwnerOnly,
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/experimental/liveshare/src/units/u049d/endpoint_classification.rs:385:    ("commands/execute", ViewerEndpointClass::OwnerOnly),
+
+exact candidate permissionPresets/set occurrences in production apps/crates
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/dsh-gpui/src/main.rs:3751:        "permissionPresets/set" => named(method, args, &["request"]),
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/experimental/liveshare/src/units/u049d/endpoint_classification.rs:217:        "permissionPresets/set" => ViewerEndpointClass::OwnerOnly,
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/experimental/liveshare/src/units/u049d/endpoint_classification.rs:586:    ("permissionPresets/set", ViewerEndpointClass::OwnerOnly),
+
+exact candidate production implementations/adapters of interaction CommandAgent (test-only result proves none)
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/api/session-controller/src/units/u002/commands.rs:83:    fn live_agent(&self, session_id: &str) -> Option<Arc<dyn CommandAgentFacade>>;
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/api/session-controller/src/units/u002/commands.rs:87:    ) -> Result<Arc<dyn CommandAgentFacade>, RemoteError>;
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/api/session-controller/src/units/u002/commands.rs:223:    resolver: Arc<dyn CommandAgentResolver>,
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/api/session-controller/src/units/u002/commands.rs:246:        resolver: Arc<dyn CommandAgentResolver>,
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/api/session-controller/src/units/u002/commands.rs:862:    async fn resolve_agent(&self, session_id: &str) -> RemoteResult<Arc<dyn CommandAgentFacade>> {
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/api/session-controller/src/units/u002/composition.rs:190:impl CommandAgentResolver for ClaimingCommandResolver {
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/api/session-controller/src/units/u002/live.rs:141:impl CommandAgentFacade for LiveAgentFacade {
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/api/session-controller/src/units/u002/live.rs:1179:impl CommandAgentResolver for LiveAgentHost {
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/api/session-controller/src/units/u002/live.rs:1180:    fn live_agent(&self, session_id: &str) -> Option<Arc<dyn CommandAgentFacade>> {
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/api/session-controller/src/units/u002/live.rs:1184:            .map(|agent| self.facade_for(agent) as Arc<dyn CommandAgentFacade>)
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/api/session-controller/src/units/u002/live.rs:1190:    ) -> Result<Arc<dyn CommandAgentFacade>, RemoteError> {
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:234:    impl super::super::CommandAgent for TestAgent {
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/interaction/commands/src/units/u007c/runtime.rs:338:    pub agent: Arc<dyn CommandAgent>,
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/interaction/commands/src/units/u007c/runtime.rs:744:        agent: Arc<dyn CommandAgent>,

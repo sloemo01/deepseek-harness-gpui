@@ -1,0 +1,12 @@
+2026-11-29T11:36Z observed /tmp/dsh54-runtime-lock already owned; no mkdir acquisition attempted while occupied and no GUI process launched:
+lane=right-sidebar-start-cards-residual fleet54
+pid=24432
+acquired=2026-11-29T11:36:04Z
+2026-11-29T11:39Z second observation before result write; lock remained owned by another lane:
+lane=memory-base-light
+pid=15281
+acquired=2026-11-29T11:39:09Z
+2026-11-29T11:43Z post-write observation; lock still owned by another lane:
+lane=bash-jobs-lifecycle-residual fleet54
+pid=29721
+acquired=2026-11-29T11:42:15Z

@@ -1,0 +1,12 @@
+{
+  "generated_at": "2026-11-29T11:48:43.257280Z",
+  "runtime_status": "blocked_not_launched",
+  "reason": "/tmp/dsh54-runtime-lock is owned by a live foreign fleet54 lane whose owner script enters `while true; do sleep 3600; done` immediately after acquisition and never removes the lock. The lane did not steal the lock, so no dsh/dsh-gui/app process was launched.",
+  "foreign_lock_owner_file": "lane=bash-jobs-lifecycle-residual fleet54\npid=29721\nacquired=2026-11-29T11:42:15Z\n",
+  "foreign_lock_pid": 29721,
+  "foreign_lock_process": "PID ELAPSED COMMAND\n29721   08:53 /bin/bash /tmp/dsh54-lock-waiter-bash-jobs.sh",
+  "prepared_probe_script": "logs/desktop_probe.py",
+  "binary_hashes_verified_before_blocked_launch": true,
+  "runtime_evidence_used_for_current_verdict": false,
+  "static_independence_note": "The fail verdict does not depend on runtime: exact candidate source proves route absence, registry disconnection, shallow mirrored invocation, missing live-session adapter, and parser divergence. fleet53 runtime outputs are cited only as prior-candidate context, never as current proof."
+}

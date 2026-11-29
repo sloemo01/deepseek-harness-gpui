@@ -1,0 +1,566 @@
+{"action": "runtime_lock_observed", "owner": "lane=tool-rows-residual; pid=41982; acquired=2026-11-29T11:41:05.280727Z", "utc": "2026-11-29T11:41:15.019442Z"}
+{"action": "runtime_lock_observed", "owner": "lane=tool-rows-residual; pid=41982; acquired=2026-11-29T11:41:05.280727Z", "utc": "2026-11-29T11:41:15.045019Z"}
+{"action": "runtime_lock_observed", "owner": "lane=tool-rows-residual; pid=41982; acquired=2026-11-29T11:41:05.280727Z", "utc": "2026-11-29T11:41:15.073230Z"}
+{"action": "runtime_lock_observed", "owner": "lane=tool-rows-residual; pid=41982; acquired=2026-11-29T11:41:05.280727Z", "utc": "2026-11-29T11:41:15.100101Z"}
+{"action": "runtime_lock_observed", "owner": "lane=tool-rows-residual; pid=41982; acquired=2026-11-29T11:41:05.280727Z", "utc": "2026-11-29T11:41:20.011954Z"}
+{"action": "runtime_lock_observed", "owner": "lane=tool-rows-residual; pid=41982; acquired=2026-11-29T11:41:05.280727Z", "utc": "2026-11-29T11:41:20.034501Z"}
+{"action": "runtime_lock_observed", "owner": "lane=tool-rows-residual; pid=41982; acquired=2026-11-29T11:41:05.280727Z", "utc": "2026-11-29T11:41:20.057397Z"}
+{"action": "runtime_lock_observed", "owner": "lane=tool-rows-residual; pid=41982; acquired=2026-11-29T11:41:05.280727Z", "utc": "2026-11-29T11:41:20.083641Z"}
+{"action": "runtime_lock_observed", "owner": "lane=tool-rows-residual; pid=41982; acquired=2026-11-29T11:41:05.280727Z", "utc": "2026-11-29T11:41:25.007900Z"}
+{"action": "runtime_lock_observed", "owner": "lane=tool-rows-residual; pid=41982; acquired=2026-11-29T11:41:05.280727Z", "utc": "2026-11-29T11:41:25.033699Z"}
+{"action": "runtime_lock_observed", "owner": "lane=tool-rows-residual; pid=41982; acquired=2026-11-29T11:41:05.280727Z", "utc": "2026-11-29T11:41:25.062237Z"}
+{"action": "runtime_lock_observed", "owner": "lane=tool-rows-residual; pid=41982; acquired=2026-11-29T11:41:05.280727Z", "utc": "2026-11-29T11:41:25.093217Z"}
+{"action": "runtime_lock_observed", "owner": "lane=commands-catalog-residual; pid=36870; acquired=2026-11-29T11:41:27Z; token=36870-commands-catalog", "utc": "2026-11-29T11:41:30.003469Z"}
+{"action": "runtime_lock_observed", "owner": "lane=commands-catalog-residual; pid=36870; acquired=2026-11-29T11:41:27Z; token=36870-commands-catalog", "utc": "2026-11-29T11:41:30.025024Z"}
+{"action": "runtime_lock_observed", "owner": "lane=commands-catalog-residual; pid=36870; acquired=2026-11-29T11:41:27Z; token=36870-commands-catalog", "utc": "2026-11-29T11:41:30.050312Z"}
+{"action": "runtime_lock_observed", "owner": "lane=commands-catalog-residual; pid=36870; acquired=2026-11-29T11:41:27Z; token=36870-commands-catalog", "utc": "2026-11-29T11:41:30.072383Z"}
+{"action": "runtime_lock_observed", "owner": "lane=commands-catalog-residual; pid=36870; acquired=2026-11-29T11:41:27Z; token=36870-commands-catalog", "utc": "2026-11-29T11:41:30.097770Z"}
+{"action": "runtime_lock_observed", "owner": "lane=commands-catalog-residual; pid=36870; acquired=2026-11-29T11:41:27Z; token=36870-commands-catalog", "utc": "2026-11-29T11:41:35.012433Z"}
+{"action": "runtime_lock_observed", "owner": "lane=commands-catalog-residual; pid=36870; acquired=2026-11-29T11:41:27Z; token=36870-commands-catalog", "utc": "2026-11-29T11:41:35.043973Z"}
+{"action": "runtime_lock_observed", "owner": "lane=commands-catalog-residual; pid=36870; acquired=2026-11-29T11:41:27Z; token=36870-commands-catalog", "utc": "2026-11-29T11:41:35.071441Z"}
+{"action": "runtime_lock_observed", "owner": "lane=commands-catalog-residual; pid=36870; acquired=2026-11-29T11:41:27Z; token=36870-commands-catalog", "utc": "2026-11-29T11:41:35.095343Z"}
+{"action": "runtime_lock_observed", "owner": "lane=stats-pills-elapsed-residual; pid=41895; acquired=2026-11-29T11:41:37.565378Z", "utc": "2026-11-29T11:41:40.003226Z"}
+{"action": "runtime_lock_observed", "owner": "lane=stats-pills-elapsed-residual; pid=41895; acquired=2026-11-29T11:41:37.565378Z", "utc": "2026-11-29T11:41:40.027766Z"}
+{"action": "runtime_lock_observed", "owner": "lane=stats-pills-elapsed-residual; pid=41895; acquired=2026-11-29T11:41:37.565378Z", "utc": "2026-11-29T11:41:40.051631Z"}
+{"action": "runtime_lock_observed", "owner": "lane=stats-pills-elapsed-residual; pid=41895; acquired=2026-11-29T11:41:37.565378Z", "utc": "2026-11-29T11:41:40.072917Z"}
+{"action": "runtime_lock_observed", "owner": "lane=stats-pills-elapsed-residual; pid=41895; acquired=2026-11-29T11:41:37.565378Z", "utc": "2026-11-29T11:41:40.098295Z"}
+{"action": "runtime_lock_observed", "owner": "lane=stats-pills-elapsed-residual; pid=41895; acquired=2026-11-29T11:41:37.565378Z", "utc": "2026-11-29T11:41:45.019628Z"}
+{"action": "runtime_lock_observed", "owner": "lane=stats-pills-elapsed-residual; pid=41895; acquired=2026-11-29T11:41:37.565378Z", "utc": "2026-11-29T11:41:45.044905Z"}
+{"action": "runtime_lock_observed", "owner": "lane=stats-pills-elapsed-residual; pid=41895; acquired=2026-11-29T11:41:37.565378Z", "utc": "2026-11-29T11:41:45.070558Z"}
+{"action": "runtime_lock_observed", "owner": "lane=stats-pills-elapsed-residual; pid=41895; acquired=2026-11-29T11:41:37.565378Z", "utc": "2026-11-29T11:41:45.095922Z"}
+{"action": "runtime_lock_observed", "owner": "lane=stats-pills-elapsed-residual; pid=41895; acquired=2026-11-29T11:41:37.565378Z", "utc": "2026-11-29T11:41:50.005268Z"}
+{"action": "runtime_lock_observed", "owner": "lane=stats-pills-elapsed-residual; pid=41895; acquired=2026-11-29T11:41:37.565378Z", "utc": "2026-11-29T11:41:50.025806Z"}
+{"action": "runtime_lock_observed", "owner": "lane=stats-pills-elapsed-residual; pid=41895; acquired=2026-11-29T11:41:37.565378Z", "utc": "2026-11-29T11:41:50.051157Z"}
+{"action": "runtime_lock_observed", "owner": "lane=stats-pills-elapsed-residual; pid=41895; acquired=2026-11-29T11:41:37.565378Z", "utc": "2026-11-29T11:41:50.072708Z"}
+{"action": "runtime_lock_observed", "owner": "lane=stats-pills-elapsed-residual; pid=41895; acquired=2026-11-29T11:41:37.565378Z", "utc": "2026-11-29T11:41:50.098550Z"}
+{"action": "runtime_lock_observed", "owner": "lane=stats-pills-elapsed-residual; pid=41895; acquired=2026-11-29T11:41:37.565378Z", "utc": "2026-11-29T11:41:55.003515Z"}
+{"action": "runtime_lock_observed", "owner": "lane=stats-pills-elapsed-residual; pid=41895; acquired=2026-11-29T11:41:37.565378Z", "utc": "2026-11-29T11:41:55.025334Z"}
+{"action": "runtime_lock_observed", "owner": "lane=stats-pills-elapsed-residual; pid=41895; acquired=2026-11-29T11:41:37.565378Z", "utc": "2026-11-29T11:41:55.051295Z"}
+{"action": "runtime_lock_observed", "owner": "lane=stats-pills-elapsed-residual; pid=41895; acquired=2026-11-29T11:41:37.565378Z", "utc": "2026-11-29T11:41:55.075157Z"}
+{"action": "runtime_lock_observed", "owner": "lane=stats-pills-elapsed-residual; pid=41895; acquired=2026-11-29T11:41:37.565378Z", "utc": "2026-11-29T11:41:55.098283Z"}
+{"action": "runtime_lock_observed", "owner": "lane=stats-pills-elapsed-residual; pid=41895; acquired=2026-11-29T11:41:37.565378Z", "utc": "2026-11-29T11:42:00.006571Z"}
+{"action": "runtime_lock_observed", "owner": "lane=stats-pills-elapsed-residual; pid=41895; acquired=2026-11-29T11:41:37.565378Z", "utc": "2026-11-29T11:42:00.032083Z"}
+{"action": "runtime_lock_observed", "owner": "lane=stats-pills-elapsed-residual; pid=41895; acquired=2026-11-29T11:41:37.565378Z", "utc": "2026-11-29T11:42:00.060134Z"}
+{"action": "runtime_lock_observed", "owner": "lane=stats-pills-elapsed-residual; pid=41895; acquired=2026-11-29T11:41:37.565378Z", "utc": "2026-11-29T11:42:00.085565Z"}
+{"action": "runtime_lock_observed", "owner": "lane=stats-pills-elapsed-residual; pid=41895; acquired=2026-11-29T11:41:37.565378Z", "utc": "2026-11-29T11:42:05.017529Z"}
+{"action": "runtime_lock_observed", "owner": "lane=stats-pills-elapsed-residual; pid=41895; acquired=2026-11-29T11:41:37.565378Z", "utc": "2026-11-29T11:42:05.043836Z"}
+{"action": "runtime_lock_observed", "owner": "lane=stats-pills-elapsed-residual; pid=41895; acquired=2026-11-29T11:41:37.565378Z", "utc": "2026-11-29T11:42:05.069417Z"}
+{"action": "runtime_lock_observed", "owner": "lane=stats-pills-elapsed-residual; pid=41895; acquired=2026-11-29T11:41:37.565378Z", "utc": "2026-11-29T11:42:05.093046Z"}
+{"action": "runtime_lock_observed", "owner": "lane=stats-pills-elapsed-residual; pid=41895; acquired=2026-11-29T11:41:37.565378Z", "utc": "2026-11-29T11:42:10.024091Z"}
+{"action": "runtime_lock_observed", "owner": "lane=stats-pills-elapsed-residual; pid=41895; acquired=2026-11-29T11:41:37.565378Z", "utc": "2026-11-29T11:42:10.049669Z"}
+{"action": "runtime_lock_observed", "owner": "lane=stats-pills-elapsed-residual; pid=41895; acquired=2026-11-29T11:41:37.565378Z", "utc": "2026-11-29T11:42:10.073680Z"}
+{"action": "runtime_lock_observed", "owner": "lane=workspace-ownership-race; pid=92863; acquired=2026-11-29T11:42:11Z", "utc": "2026-11-29T11:42:15.008841Z"}
+{"action": "runtime_lock_observed", "owner": "lane=workspace-ownership-race; pid=92863; acquired=2026-11-29T11:42:11Z", "utc": "2026-11-29T11:42:15.038319Z"}
+{"action": "runtime_lock_observed", "owner": "lane=workspace-ownership-race; pid=92863; acquired=2026-11-29T11:42:11Z", "utc": "2026-11-29T11:42:15.067571Z"}
+{"action": "runtime_lock_observed", "owner": "lane=workspace-ownership-race; pid=92863; acquired=2026-11-29T11:42:11Z", "utc": "2026-11-29T11:42:15.096010Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:42:20.021752Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:42:20.045821Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:42:20.080177Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:42:25.021635Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:42:25.054006Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:42:25.086096Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:42:30.013403Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:42:30.040705Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:42:30.072435Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:42:35.012067Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:42:35.035594Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:42:35.066507Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:42:35.098279Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:42:40.025386Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:42:40.055128Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:42:40.081256Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:42:45.010430Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:42:45.036521Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:42:45.064281Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:42:45.090802Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:42:50.010867Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:42:50.036231Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:42:50.061851Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:42:50.083358Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:42:55.009386Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:42:55.029940Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:42:55.056015Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:42:55.082913Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:43:00.024723Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:43:00.052410Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:43:00.080765Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:43:05.022415Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:43:05.052197Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:43:05.077936Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:43:05.099080Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:43:10.017882Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:43:10.048715Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:43:10.080993Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:43:15.014147Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:43:15.043063Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:43:15.074732Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:43:20.018725Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:43:20.048802Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:43:20.074863Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:43:25.029249Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:43:25.055496Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:43:25.079945Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:43:30.024031Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:43:30.054588Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:43:30.082021Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:43:35.011333Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:43:35.042545Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:43:35.074607Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:43:40.014087Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:43:40.040610Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:43:40.069166Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:43:40.093957Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:43:45.028729Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:43:45.054087Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:43:45.079675Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:43:50.005907Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:43:50.028965Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:43:50.053215Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:43:50.079026Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:43:55.019741Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:43:55.050382Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:43:55.076457Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:43:55.097450Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:44:00.029041Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:44:00.056614Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:44:00.092138Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:44:05.001610Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:44:05.033751Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:44:05.058427Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:44:05.082676Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:44:10.013436Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:44:10.041598Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:44:10.063259Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:44:10.089488Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:44:15.017658Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:44:15.043760Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:44:15.064842Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:44:15.088760Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:44:20.025724Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:44:20.049729Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:44:20.072347Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:44:20.096577Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:44:25.010585Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:44:25.035825Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:44:25.061333Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:44:25.086592Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:44:30.010871Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:44:30.035016Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:44:30.060269Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:44:30.083582Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:44:35.016078Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:44:35.041609Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:44:35.067156Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:44:35.092690Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:44:40.019627Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:44:40.044922Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:44:40.068411Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:44:40.090514Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:44:45.013328Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:44:45.035276Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:44:45.057807Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:44:45.083847Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:44:50.016067Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:44:50.039995Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:44:50.071755Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:44:50.094129Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:44:55.002858Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:44:55.025919Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:44:55.050317Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:44:55.078492Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:45:00.009230Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:45:00.031488Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:45:00.053538Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:45:00.080241Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:45:05.042036Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:45:05.068744Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:45:10.012709Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:45:10.038868Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:45:10.066391Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:45:10.094395Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:45:15.005676Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:45:15.027840Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:45:15.051815Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:45:15.083036Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:45:20.021486Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:45:20.048678Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:45:20.071730Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:45:20.097862Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:45:25.003953Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:45:25.026304Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:45:25.047279Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:45:25.067879Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:45:25.096214Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:45:30.005165Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:45:30.025797Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:45:30.051064Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:45:30.076709Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:45:35.012138Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:45:35.033019Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:45:35.054959Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:45:35.082519Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:45:40.009740Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:45:40.034719Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:45:40.055249Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:45:40.077950Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:45:45.010825Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:45:45.032715Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:45:45.054475Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:45:45.076212Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:45:45.096615Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:45:50.016134Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:45:50.040546Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:45:50.067803Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:45:50.092627Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:45:55.013558Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:45:55.038939Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:45:55.066239Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:45:55.092899Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:46:00.004392Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:46:00.031443Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:46:00.057883Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:46:00.078733Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:46:05.003083Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:46:05.035172Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:46:05.060868Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:46:05.085250Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:46:10.007204Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:46:10.032318Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:46:10.058487Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:46:10.079653Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:46:15.003852Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:46:15.032910Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:46:15.059320Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:46:15.084639Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:46:20.002145Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:46:20.023706Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:46:20.044466Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:46:20.070412Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:46:20.099705Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:46:25.002210Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:46:25.025859Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:46:25.046831Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:46:25.067892Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:46:25.091067Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:46:30.000322Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:46:30.027485Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:46:30.053198Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:46:30.075050Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:46:30.098072Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:46:35.022635Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:46:35.050308Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:46:35.076028Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:46:40.012765Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:46:40.038130Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:46:40.065198Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:46:40.091443Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:46:45.012612Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:46:45.035911Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:46:45.061428Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:46:45.085828Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:46:50.002648Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:46:50.028670Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:46:50.050924Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:46:50.076712Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:46:55.014455Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:46:55.043213Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:46:55.066199Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:46:55.093120Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:47:00.015704Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:47:00.043496Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:47:00.063834Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:47:00.085687Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:47:05.017718Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:47:05.045873Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:47:05.072015Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:47:05.092914Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:47:10.010365Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:47:10.042786Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:47:10.076834Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:47:15.005583Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:47:15.028536Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:47:15.053396Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:47:15.076444Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:47:20.003265Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:47:20.033675Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:47:20.059469Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:47:20.081576Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:47:25.016282Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:47:25.040296Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:47:25.076822Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:47:30.024078Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:47:30.051128Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:47:30.083865Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:47:35.011875Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:47:35.042970Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:47:35.067146Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:47:35.097816Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:47:40.020643Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:47:40.051813Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:47:40.077146Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:47:45.001384Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:47:45.025908Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:47:45.061506Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:47:45.085176Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:47:50.003949Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:47:50.034511Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:47:50.056608Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:47:50.087689Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:47:55.005488Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:47:55.032399Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:47:55.057314Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:47:55.084425Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:48:00.014035Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:48:00.036411Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:48:00.061741Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:48:00.093157Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:48:05.010628Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:48:05.034082Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:48:05.058380Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:48:05.083701Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:48:10.006264Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:48:10.028640Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:48:10.057976Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:48:10.085555Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:48:15.014367Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:48:15.037744Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:48:15.065848Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:48:15.093433Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:48:20.023767Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:48:20.051692Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:48:20.073311Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:48:25.001172Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:48:25.030698Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:48:25.060638Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:48:25.087617Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:48:30.008750Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:48:30.040260Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:48:30.067880Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:48:30.095468Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:48:35.021602Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:48:35.043775Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:48:35.066038Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:48:35.094819Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:48:40.023036Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:48:40.055789Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:48:40.076907Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:48:45.002982Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:48:45.023894Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:48:45.047534Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:48:45.072743Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:48:45.099684Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:48:50.010061Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:48:50.041526Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:48:50.074564Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:48:55.009221Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:48:55.039636Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:48:55.073583Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:49:00.013813Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:49:00.048758Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:49:00.077744Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:49:05.009673Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:49:05.039699Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:49:05.070543Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:49:05.091833Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:49:10.021698Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:49:10.042234Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:49:10.072572Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:49:15.023612Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:49:15.048823Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:49:15.075904Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:49:20.002598Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:49:20.033925Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:49:20.068480Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:49:20.092153Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:49:25.022860Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:49:25.055042Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:49:25.091849Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:49:30.002931Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:49:30.033843Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:49:30.071326Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:49:30.092896Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:49:35.012372Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:49:35.042946Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:49:35.063316Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:49:35.093735Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:49:40.011535Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:49:40.033655Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:49:40.056568Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:49:40.086954Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:49:45.017037Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:49:45.038628Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:49:45.069177Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:49:45.093687Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:49:50.010721Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:49:50.041068Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:49:50.067362Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:49:50.098176Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:49:55.032566Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:49:55.061953Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:49:55.093780Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:50:00.002496Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:50:00.036336Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:50:00.067377Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:50:00.097180Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:50:05.012704Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:50:05.037379Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:50:05.060772Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:50:05.081861Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:50:10.007992Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:50:10.038304Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:50:10.063332Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:50:10.084479Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:50:15.019023Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:50:15.047112Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:50:15.073109Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:50:20.019624Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:50:20.051768Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:50:20.076036Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:50:25.010519Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:50:25.041512Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:50:25.062498Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:50:25.093571Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:50:30.013099Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:50:30.042454Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:50:30.063516Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:50:30.092508Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:50:35.028955Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:50:35.062912Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:50:35.095269Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:50:40.032177Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:50:40.060655Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:50:40.098413Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:50:45.005350Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:50:45.038149Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:50:45.072846Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:50:50.018913Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:50:50.050653Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:50:50.083165Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:50:55.014390Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:50:55.045342Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:50:55.068143Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:50:55.095241Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:51:00.027361Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:51:00.048572Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:51:00.084890Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:51:05.004655Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:51:05.028514Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:51:05.059634Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:51:05.084391Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:51:10.032038Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:51:10.062600Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:51:10.083578Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:51:15.015036Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:51:15.045515Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:51:15.076589Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:51:20.004150Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:51:20.026944Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:51:20.048108Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:51:20.078734Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:51:25.019326Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:51:25.050588Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:51:25.079643Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:51:30.014613Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:51:30.036824Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:51:30.068708Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:51:30.098538Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:51:35.013201Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:51:35.035717Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:51:35.063123Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:51:35.097132Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:51:40.013725Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:51:40.035394Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:51:40.063362Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:51:40.095052Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:51:45.003305Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:51:45.024268Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:51:45.051720Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:51:45.083142Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:51:50.013422Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:51:50.046326Z"}
+{"action": "runtime_lock_observed", "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z", "utc": "2026-11-29T11:51:50.080207Z"}
+{"action": "runtime_lock_observed", "owner": "lane=workspace-relaunch-autoselect-rpc; pid=61960; acquired=2026-11-29T11:51:51.552035Z", "utc": "2026-11-29T11:51:55.021084Z"}
+{"action": "runtime_lock_observed", "owner": "lane=workspace-relaunch-autoselect-rpc; pid=61960; acquired=2026-11-29T11:51:51.552035Z", "utc": "2026-11-29T11:51:55.047697Z"}
+{"action": "runtime_lock_observed", "owner": "lane=workspace-relaunch-autoselect-rpc; pid=61960; acquired=2026-11-29T11:51:51.552035Z", "utc": "2026-11-29T11:51:55.075027Z"}
+{"action": "runtime_lock_observed", "owner": "lane=workspace-relaunch-autoselect-rpc; pid=61960; acquired=2026-11-29T11:51:51.552035Z", "utc": "2026-11-29T11:51:55.096029Z"}
+{"action": "runtime_lock_observed", "owner": "lane=workspace-relaunch-autoselect-rpc; pid=61960; acquired=2026-11-29T11:51:51.552035Z", "utc": "2026-11-29T11:52:00.005911Z"}
+{"action": "runtime_lock_observed", "owner": "lane=workspace-relaunch-autoselect-rpc; pid=61960; acquired=2026-11-29T11:51:51.552035Z", "utc": "2026-11-29T11:52:00.036678Z"}
+{"action": "runtime_lock_observed", "owner": "lane=workspace-relaunch-autoselect-rpc; pid=61960; acquired=2026-11-29T11:51:51.552035Z", "utc": "2026-11-29T11:52:00.059377Z"}
+{"action": "runtime_lock_observed", "owner": "lane=workspace-relaunch-autoselect-rpc; pid=61960; acquired=2026-11-29T11:51:51.552035Z", "utc": "2026-11-29T11:52:00.091335Z"}
+{"action": "runtime_lock_observed", "owner": "lane=workspace-relaunch-autoselect-rpc; pid=61960; acquired=2026-11-29T11:51:51.552035Z", "utc": "2026-11-29T11:52:05.022644Z"}
+{"action": "runtime_lock_observed", "owner": "lane=workspace-relaunch-autoselect-rpc; pid=61960; acquired=2026-11-29T11:51:51.552035Z", "utc": "2026-11-29T11:52:05.052934Z"}
+{"action": "runtime_lock_observed", "owner": "lane=workspace-relaunch-autoselect-rpc; pid=61960; acquired=2026-11-29T11:51:51.552035Z", "utc": "2026-11-29T11:52:05.083946Z"}
+{"action": "runtime_lock_observed", "owner": "lane=workspace-relaunch-autoselect-rpc; pid=61960; acquired=2026-11-29T11:51:51.552035Z", "utc": "2026-11-29T11:52:10.022912Z"}
+{"action": "runtime_lock_observed", "owner": "lane=workspace-relaunch-autoselect-rpc; pid=61960; acquired=2026-11-29T11:51:51.552035Z", "utc": "2026-11-29T11:52:10.051712Z"}
+{"action": "runtime_lock_observed", "owner": "lane=workspace-relaunch-autoselect-rpc; pid=61960; acquired=2026-11-29T11:51:51.552035Z", "utc": "2026-11-29T11:52:10.082269Z"}
+{"action": "runtime_lock_observed", "owner": "lane=workspace-relaunch-autoselect-rpc; pid=61960; acquired=2026-11-29T11:51:51.552035Z", "utc": "2026-11-29T11:52:15.026855Z"}
+{"action": "runtime_lock_observed", "owner": "lane=workspace-relaunch-autoselect-rpc; pid=61960; acquired=2026-11-29T11:51:51.552035Z", "utc": "2026-11-29T11:52:15.054342Z"}
+{"action": "runtime_lock_observed", "owner": "lane=workspace-relaunch-autoselect-rpc; pid=61960; acquired=2026-11-29T11:51:51.552035Z", "utc": "2026-11-29T11:52:15.083969Z"}
+{"action": "runtime_lock_observed", "owner": "lane=workspace-relaunch-autoselect-rpc; pid=61960; acquired=2026-11-29T11:51:51.552035Z", "utc": "2026-11-29T11:52:20.010615Z"}
+{"action": "runtime_lock_observed", "owner": "lane=workspace-relaunch-autoselect-rpc; pid=61960; acquired=2026-11-29T11:51:51.552035Z", "utc": "2026-11-29T11:52:20.036106Z"}
+{"action": "runtime_lock_observed", "owner": "lane=workspace-relaunch-autoselect-rpc; pid=61960; acquired=2026-11-29T11:51:51.552035Z", "utc": "2026-11-29T11:52:20.061423Z"}
+{"action": "runtime_lock_observed", "owner": "lane=workspace-relaunch-autoselect-rpc; pid=61960; acquired=2026-11-29T11:51:51.552035Z", "utc": "2026-11-29T11:52:20.083263Z"}
+{"action": "runtime_lock_observed", "owner": "lane=workspace-relaunch-autoselect-rpc; pid=61960; acquired=2026-11-29T11:51:51.552035Z", "utc": "2026-11-29T11:52:25.010759Z"}
+{"action": "runtime_lock_observed", "owner": "lane=workspace-relaunch-autoselect-rpc; pid=61960; acquired=2026-11-29T11:51:51.552035Z", "utc": "2026-11-29T11:52:25.035018Z"}
+{"action": "runtime_lock_observed", "owner": "lane=workspace-relaunch-autoselect-rpc; pid=61960; acquired=2026-11-29T11:51:51.552035Z", "utc": "2026-11-29T11:52:25.060047Z"}
+{"action": "runtime_lock_observed", "owner": "lane=workspace-relaunch-autoselect-rpc; pid=61960; acquired=2026-11-29T11:51:51.552035Z", "utc": "2026-11-29T11:52:25.086547Z"}
+{"action": "runtime_lock_observed", "owner": "lane=workspace-relaunch-autoselect-rpc; pid=61960; acquired=2026-11-29T11:51:51.552035Z", "utc": "2026-11-29T11:52:30.011858Z"}
+{"action": "runtime_lock_observed", "owner": "lane=workspace-relaunch-autoselect-rpc; pid=61960; acquired=2026-11-29T11:51:51.552035Z", "utc": "2026-11-29T11:52:30.037183Z"}
+{"action": "runtime_lock_observed", "owner": "lane=workspace-relaunch-autoselect-rpc; pid=61960; acquired=2026-11-29T11:51:51.552035Z", "utc": "2026-11-29T11:52:30.060717Z"}
+{"action": "runtime_lock_observed", "owner": "lane=workspace-relaunch-autoselect-rpc; pid=61960; acquired=2026-11-29T11:51:51.552035Z", "utc": "2026-11-29T11:52:30.084567Z"}
+{"action": "runtime_lock_observed", "owner": "lane=workspace-relaunch-autoselect-rpc; pid=61960; acquired=2026-11-29T11:51:51.552035Z", "utc": "2026-11-29T11:52:35.003542Z"}
+{"action": "runtime_lock_observed", "owner": "lane=workspace-relaunch-autoselect-rpc; pid=61960; acquired=2026-11-29T11:51:51.552035Z", "utc": "2026-11-29T11:52:35.026521Z"}
+{"action": "runtime_lock_observed", "owner": "lane=workspace-relaunch-autoselect-rpc; pid=61960; acquired=2026-11-29T11:51:51.552035Z", "utc": "2026-11-29T11:52:35.047651Z"}
+{"action": "runtime_lock_observed", "owner": "lane=workspace-relaunch-autoselect-rpc; pid=61960; acquired=2026-11-29T11:51:51.552035Z", "utc": "2026-11-29T11:52:35.073029Z"}
+{"action": "runtime_lock_observed", "owner": "lane=workspace-relaunch-autoselect-rpc; pid=61960; acquired=2026-11-29T11:51:51.552035Z", "utc": "2026-11-29T11:52:35.098791Z"}
+{"action": "runtime_lock_observed", "owner": "lane=workspace-relaunch-autoselect-rpc; pid=61960; acquired=2026-11-29T11:51:51.552035Z", "utc": "2026-11-29T11:52:40.003253Z"}
+{"action": "runtime_lock_observed", "owner": "lane=workspace-relaunch-autoselect-rpc; pid=61960; acquired=2026-11-29T11:51:51.552035Z", "utc": "2026-11-29T11:52:40.027855Z"}
+{"action": "runtime_lock_observed", "owner": "lane=workspace-relaunch-autoselect-rpc; pid=61960; acquired=2026-11-29T11:51:51.552035Z", "utc": "2026-11-29T11:52:40.049696Z"}
+{"action": "runtime_lock_observed", "owner": "lane=workspace-relaunch-autoselect-rpc; pid=61960; acquired=2026-11-29T11:51:51.552035Z", "utc": "2026-11-29T11:52:40.075688Z"}
+{"action": "runtime_lock_observed", "owner": "lane=workspace-relaunch-autoselect-rpc; pid=61960; acquired=2026-11-29T11:51:51.552035Z", "utc": "2026-11-29T11:52:40.097956Z"}
+{"action": "runtime_lock_observed", "owner": "lane=commands-catalog-residual; pid=58993; acquired=2026-11-29T11:52:44Z; token=58993-commands-catalog", "utc": "2026-11-29T11:52:45.000804Z"}
+{"action": "runtime_lock_observed", "owner": "lane=commands-catalog-residual; pid=58993; acquired=2026-11-29T11:52:44Z; token=58993-commands-catalog", "utc": "2026-11-29T11:52:45.026075Z"}
+{"action": "runtime_lock_observed", "owner": "lane=commands-catalog-residual; pid=58993; acquired=2026-11-29T11:52:44Z; token=58993-commands-catalog", "utc": "2026-11-29T11:52:45.051351Z"}
+{"action": "runtime_lock_observed", "owner": "lane=commands-catalog-residual; pid=58993; acquired=2026-11-29T11:52:44Z; token=58993-commands-catalog", "utc": "2026-11-29T11:52:45.077076Z"}
+{"action": "runtime_lock_observed", "owner": "lane=workspace-ownership-race; pid=21820; acquired=2026-11-29T11:52:48Z", "utc": "2026-11-29T11:52:50.023785Z"}
+{"action": "runtime_lock_observed", "owner": "lane=workspace-ownership-race; pid=21820; acquired=2026-11-29T11:52:48Z", "utc": "2026-11-29T11:52:50.046141Z"}
+{"action": "runtime_lock_observed", "owner": "lane=workspace-ownership-race; pid=21820; acquired=2026-11-29T11:52:48Z", "utc": "2026-11-29T11:52:50.076893Z"}
+{"action": "runtime_lock_observed", "owner": "lane=runtime-smoke-version-preview; pid=14604; acquired=2026-11-29T11:52:54.037517Z", "utc": "2026-11-29T11:52:55.010020Z"}
+{"action": "runtime_lock_observed", "owner": "lane=runtime-smoke-version-preview; pid=14604; acquired=2026-11-29T11:52:54.037517Z", "utc": "2026-11-29T11:52:55.034935Z"}
+{"action": "runtime_lock_observed", "owner": "lane=runtime-smoke-version-preview; pid=14604; acquired=2026-11-29T11:52:54.037517Z", "utc": "2026-11-29T11:52:55.060101Z"}
+{"action": "runtime_lock_observed", "owner": "lane=runtime-smoke-version-preview; pid=14604; acquired=2026-11-29T11:52:54.037517Z", "utc": "2026-11-29T11:52:55.086440Z"}
+{"action": "runtime_lock_observed", "owner": "lane=runtime-smoke-version-preview; pid=14604; acquired=2026-11-29T11:52:54.037517Z", "utc": "2026-11-29T11:53:00.012786Z"}
+{"action": "runtime_lock_observed", "owner": "lane=runtime-smoke-version-preview; pid=14604; acquired=2026-11-29T11:52:54.037517Z", "utc": "2026-11-29T11:53:00.038258Z"}
+{"action": "runtime_lock_observed", "owner": "lane=runtime-smoke-version-preview; pid=14604; acquired=2026-11-29T11:52:54.037517Z", "utc": "2026-11-29T11:53:00.061150Z"}
+{"action": "runtime_lock_observed", "owner": "lane=runtime-smoke-version-preview; pid=14604; acquired=2026-11-29T11:52:54.037517Z", "utc": "2026-11-29T11:53:00.088149Z"}
+{"action": "runtime_lock_observed", "owner": "lane=runtime-smoke-version-preview; pid=14604; acquired=2026-11-29T11:52:54.037517Z", "utc": "2026-11-29T11:53:05.005615Z"}
+{"action": "runtime_lock_observed", "owner": "lane=runtime-smoke-version-preview; pid=14604; acquired=2026-11-29T11:52:54.037517Z", "utc": "2026-11-29T11:53:05.030937Z"}
+{"action": "runtime_lock_observed", "owner": "lane=runtime-smoke-version-preview; pid=14604; acquired=2026-11-29T11:52:54.037517Z", "utc": "2026-11-29T11:53:05.055256Z"}
+{"action": "runtime_lock_observed", "owner": "lane=runtime-smoke-version-preview; pid=14604; acquired=2026-11-29T11:52:54.037517Z", "utc": "2026-11-29T11:53:05.076881Z"}
+{"action": "runtime_lock_observed", "owner": "lane=runtime-smoke-version-preview; pid=14604; acquired=2026-11-29T11:52:54.037517Z", "utc": "2026-11-29T11:53:10.022013Z"}
+{"action": "runtime_lock_observed", "owner": "lane=runtime-smoke-version-preview; pid=14604; acquired=2026-11-29T11:52:54.037517Z", "utc": "2026-11-29T11:53:10.050629Z"}
+{"action": "runtime_lock_observed", "owner": "lane=runtime-smoke-version-preview; pid=14604; acquired=2026-11-29T11:52:54.037517Z", "utc": "2026-11-29T11:53:10.076049Z"}
+{"action": "runtime_lock_acquired", "utc": "2026-11-29T11:53:11.207228Z"}
+{"action": "seed_start", "utc": "2026-11-29T11:53:11.207353Z"}
+{"action": "seed_done", "utc": "2026-11-29T11:53:16.521850Z"}
+{"action": "launch", "binary": "/Users/devin/dsh-fleet54-runtime/dsh-gpui", "binary_built_at": "2026-11-29T11:33:17.537254+00:00", "launch_timestamp": "2026-11-29T11:53:16.522394Z", "pid": 26989, "utc": "2026-11-29T11:53:16.524714Z"}
+{"action": "screenshot", "bytes": 1501831, "file": "01-full-initial-hero.png", "region": null, "sha256": "c1f548efd3fe4d0d61bc39d1d223557837b539f4e676abd3b5e67628c82effee", "taken_at": "2026-11-29T11:53:28.225999Z", "utc": "2026-11-29T11:53:28.226136Z"}
+{"action": "screenshot", "bytes": 33538, "file": "01z-hero-center.png", "region": [0.23, 0.22, 0.58, 0.55], "sha256": "91127eaf2a5d7c9ea97d9b80e7841ea5e739200612e51b7136173ce67a22659c", "taken_at": "2026-11-29T11:53:28.932376Z", "utc": "2026-11-29T11:53:28.932462Z"}
+{"action": "screenshot", "bytes": 75332, "file": "01z-sidebar-resting.png", "region": [0, 0.08, 0.24, 0.68], "sha256": "194b957ad37c199047f764a64730b6228c810df43316b6d96aef77da12f37388", "taken_at": "2026-11-29T11:53:29.625883Z", "utc": "2026-11-29T11:53:29.625985Z"}
+{"action": "move", "label": "workspace-row-hover", "rx": 0.105, "ry": 0.375, "utc": "2026-11-29T11:53:30.231861Z", "x": 294, "y": 498}
+{"action": "screenshot", "bytes": 76618, "file": "02-sidebar-hover-workspace-row.png", "region": [0, 0.08, 0.28, 0.68], "sha256": "5ad80b499e1252cb5881a035a1962a1d6faa3c2d3062c365f08b860dcc2bbcb5", "taken_at": "2026-11-29T11:53:31.028932Z", "utc": "2026-11-29T11:53:31.029040Z"}
+{"action": "move", "label": "pinned-nonblank-session-row-hover", "rx": 0.105, "ry": 0.455, "utc": "2026-11-29T11:53:31.644815Z", "x": 294, "y": 563}
+{"action": "screenshot", "bytes": 76671, "file": "03-sidebar-hover-pinned-row.png", "region": [0, 0.08, 0.28, 0.68], "sha256": "bc22d09a407b4925d74cb5edc4f3576305f900633b34ad58838baf464c28b2ab", "taken_at": "2026-11-29T11:53:32.444868Z", "utc": "2026-11-29T11:53:32.444970Z"}
+{"action": "screenshot", "bytes": 1502024, "file": "03-full-hover-pinned-row.png", "region": null, "sha256": "ef06b9dfbda2984e6c97e77eb33c35198086e34d843cfeab68cef4e5294aa026", "taken_at": "2026-11-29T11:53:32.575792Z", "utc": "2026-11-29T11:53:32.575888Z"}
+{"action": "click", "label": "open-pinned-nonblank-row", "rx": 0.105, "ry": 0.455, "utc": "2026-11-29T11:53:33.175905Z", "x": 294, "y": 563}
+{"action": "screenshot", "bytes": 77434, "file": "04-sidebar-selected-row.png", "region": [0, 0.08, 0.28, 0.68], "sha256": "5b07af4382b30a78864546029d8be40c69befd8fa8809f1490a7e32306d1a3b2", "taken_at": "2026-11-29T11:53:34.322359Z", "utc": "2026-11-29T11:53:34.322493Z"}
+{"action": "move", "label": "away-from-sidebar", "rx": 0.65, "ry": 0.55, "utc": "2026-11-29T11:53:34.909450Z", "x": 992, "y": 641}
+{"action": "screenshot", "bytes": 76641, "file": "05-sidebar-resting-after-selection.png", "region": [0, 0.08, 0.28, 0.68], "sha256": "75d0ff7b305d129bc2d6400cca14e59c588b522e6686784974849e80da848bde", "taken_at": "2026-11-29T11:53:36.386644Z", "utc": "2026-11-29T11:53:36.386761Z"}
+{"action": "rightclick", "label": "pinned-nonblank-session-row-context", "rx": 0.105, "ry": 0.455, "utc": "2026-11-29T11:53:36.992818Z", "x": 294, "y": 563}
+{"action": "screenshot", "bytes": 94566, "file": "06-sidebar-session-context-menu.png", "region": [0, 0.08, 0.48, 0.68], "sha256": "1a32eded97f8dc2900ecb722113123927c81a78701d7ad26ea31dbe41888c2df", "taken_at": "2026-11-29T11:53:38.124918Z", "utc": "2026-11-29T11:53:38.125004Z"}
+{"action": "key", "code": 53, "label": "escape-close-session-menu", "mods": [], "utc": "2026-11-29T11:53:38.125155Z"}
+{"action": "rightclick", "label": "workspace-row-context", "rx": 0.105, "ry": 0.375, "utc": "2026-11-29T11:53:38.561112Z", "x": 294, "y": 498}
+{"action": "screenshot", "bytes": 97068, "file": "07-sidebar-workspace-context-menu.png", "region": [0, 0.08, 0.48, 0.68], "sha256": "62c9028496abb0c0dfff6f1b231e75fb661cf6bafd938d5347b65b346541652c", "taken_at": "2026-11-29T11:53:39.196729Z", "utc": "2026-11-29T11:53:39.196817Z"}
+{"action": "key", "code": 53, "label": "escape-close-workspace-menu", "mods": [], "utc": "2026-11-29T11:53:39.196967Z"}
+{"action": "key", "code": 12, "label": "quit", "mods": ["command down"], "utc": "2026-11-29T11:53:39.386017Z"}
+{"action": "runtime_lock_released", "utc": "2026-11-29T11:53:39.752875Z"}

@@ -1,0 +1,9 @@
+verified_at=2026-11-29T11:33:39Z
+dsh path=/Users/devin/dsh-fleet54-runtime/dsh
+-rwxr-xr-x  1 devin  staff  59126688 Nov 29 03:33 /Users/devin/dsh-fleet54-runtime/dsh
+694fafc98efc8008d6109e12cfacbee27c808d8d3ca8ed21ce19aa149c188c58  /Users/devin/dsh-fleet54-runtime/dsh
+mtime=2026-11-29T03:33:17-0800 size=59126688
+dsh-gpui path=/Users/devin/dsh-fleet54-runtime/dsh-gpui
+-rwxr-xr-x  1 devin  staff  59442784 Nov 29 03:33 /Users/devin/dsh-fleet54-runtime/dsh-gpui
+571c520073f6e8bc1aaa1321e83364e8793bad1cee06ce11ac979b7c0ac911c0  /Users/devin/dsh-fleet54-runtime/dsh-gpui
+mtime=2026-11-29T03:33:17-0800 size=59442784

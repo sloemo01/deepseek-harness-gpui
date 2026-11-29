@@ -1,0 +1,126 @@
+--- rust/apps/dsh-gpui/src/launch.rs:162-207 GPUI host launch passes discovered runtime dir and project dir
+162: fn host_launch(instance_dir: &std::path::Path) -> Result<HostLaunch, String> {
+163:     let program = std::env::var_os("DSH_DESKTOP_HOST")
+164:         .map(PathBuf::from)
+165:         .or_else(|| {
+166:             let sibling = std::env::current_exe().ok()?.with_file_name("dsh");
+167:             sibling.is_file().then_some(sibling)
+168:         })
+169:         .ok_or_else(|| {
+170:             "desktop backend executable is unavailable: set DSH_DESKTOP_HOST or place a dsh binary beside dsh-gpui".to_owned()
+171:         })?;
+172:     let layout = desktop_runtime::layout(instance_dir);
+173:     if let Err(error) = desktop_runtime::ensure_project_profile(&layout.project_dir) {
+174:         return Err(format!(
+175:             "desktop project profile initialization failed at {}: {error}",
+176:             layout.project_dir.display()
+177:         ));
+178:     }
+179:     let primary_runtime = std::env::var_os("DSH_PRIMARY_RUNTIME")
+180:         .map(PathBuf::from)
+181:         .unwrap_or_else(|| layout.runtime_dir.join("runtime/primary-runtime"));
+182:     let mut env = vec![
+183:         (
+184:             "DSH_DESKTOP_RUNTIME_DIR".into(),
+185:             layout.runtime_dir.clone().into(),
+186:         ),
+187:         (
+188:             "DSH_DESKTOP_PROJECT_DIR".into(),
+189:             layout.project_dir.clone().into(),
+190:         ),
+191:         ("DSH_PRIMARY_RUNTIME".into(), primary_runtime.into()),
+192:     ];
+193:     for key in ["DSH_INSTALL_DIR", "DSH_RUNTIME_DIR", "DSH_HOME"] {
+194:         if let Some(value) = std::env::var_os(key).filter(|value| !value.is_empty()) {
+195:             env.push((key.into(), value));
+196:         }
+197:     }
+198:     Ok(HostLaunch {
+199:         program,
+200:         args: vec![
+201:             "desktop-host".into(),
+202:             layout.runtime_dir.clone().into_os_string(),
+203:             layout.project_dir.clone().into_os_string(),
+204:         ],
+205:         env,
+206:         cwd: Some(layout.project_dir),
+207:     })
+
+--- rust/crates/host/src/desktop_runtime.rs:34-75 runtime discovery requires package/install or source checkout shape
+34: fn looks_like_install(anchor: &Path) -> bool {
+35:     anchor
+36:         .join("node_modules/@deepseek-ai/dsh/package.json")
+37:         .is_file()
+38:         || anchor.join("apps/cli/package.json").is_file()
+39:         || anchor
+40:             .join("node_modules/@deepseek-ai/dsh-base/package.json")
+41:             .is_file()
+42: }
+43: 
+44: /// Discover the immutable package runtime. Explicit environment wins; source
+45: /// launches then inspect executable/current-directory ancestors. The final
+46: /// compile-time fallback is development-only and never used when a packaged
+47: /// launcher supplies `DSH_DESKTOP_RUNTIME_DIR`.
+48: pub fn discover_runtime_dir() -> PathBuf {
+49:     if let Some(path) =
+50:         non_empty_env("DSH_DESKTOP_RUNTIME_DIR").or_else(|| non_empty_env("DSH_RUNTIME_DIR"))
+51:     {
+52:         return path;
+53:     }
+54:     for seed in [
+55:         std::env::current_exe()
+56:             .ok()
+57:             .and_then(|path| path.parent().map(Path::to_path_buf)),
+58:         std::env::current_dir().ok(),
+59:     ]
+60:     .into_iter()
+61:     .flatten()
+62:     {
+63:         if let Some(found) = seed
+64:             .ancestors()
+65:             .find(|ancestor| looks_like_install(ancestor))
+66:         {
+67:             return found.to_path_buf();
+68:         }
+69:     }
+70:     Path::new(env!("CARGO_MANIFEST_DIR"))
+71:         .ancestors()
+72:         .nth(3)
+73:         .unwrap_or_else(|| Path::new("."))
+74:         .to_path_buf()
+75: }
+
+--- rust/crates/host/src/desktop_runtime.rs:90-99 layout resolution
+90: /// Resolve runtime/project locations for one shell-owned Desktop instance.
+91: /// The project argument is the shared mutable `profiles/desktop` directory,
+92: /// not the single-instance control directory.
+93: pub fn layout(_instance_dir: &Path) -> DesktopRuntimeLayout {
+94:     let project_dir = non_empty_env("DSH_DESKTOP_PROJECT_DIR")
+95:         .unwrap_or_else(|| dsh_home().join("profiles").join("desktop"));
+96:     DesktopRuntimeLayout {
+97:         runtime_dir: discover_runtime_dir(),
+98:         project_dir,
+99:     }
+
+--- rust/apps/cli/src/profile_resolution.rs:266-285 legacy payload materializes only for source checkout packages+vendor
+266: /// Materialize the admitted legacy workspace payload selected by the composed
+267: /// inventory. Packaged installations already carry compiled packages; source
+268: /// checkouts do not, so the compatibility boundary builds the same ESM package
+269: /// shape once per immutable source fingerprint below the Harness home.
+270: struct MaterializedPayload {
+271:     root: PathBuf,
+272:     packages: Vec<(String, PathBuf, Option<String>)>,
+273: }
+274: 
+275: fn materialize_legacy_payload(
+276:     install_directory: &Path,
+277:     home: &Path,
+278:     entries: &[String],
+279: ) -> Result<Option<MaterializedPayload>> {
+280:     if entries.is_empty()
+281:         || !install_directory.join("packages").is_dir()
+282:         || !install_directory.join("vendor").is_dir()
+283:     {
+284:         return Ok(None);
+285:     }
+

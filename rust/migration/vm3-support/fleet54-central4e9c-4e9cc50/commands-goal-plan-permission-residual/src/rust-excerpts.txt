@@ -1,0 +1,808 @@
+### rust/migration/validation/gpui-desktop-backend-contract.md lines 30-40,60-68,80-100
+    30	Logical streams: `terminal/attach` `{agentId,id}` bidirectional; `terminal/retain` `{sessionId,id}` downstream; `terminal/watch` `{sessionId}` downstream.
+    31	
+    32	### Commands and interaction
+    33	
+    34	- `commands/list` `{agentId}` is composed and has runtime evidence in `desktop_remote_commands_list_serves_the_session_command_catalog`.
+    35	- `commands/execute` `{agentId,line,submittedAttachments}` is consumed by the shell but is **not composed**; residual gap GPUI-BC-004. The command runtime exists, but no production `CommandAgent` adapter is composed, so registering it would have been a stub.
+    36	- `permissionPresets/catalog` `{}` is composed when a permission-preset profile contribution exists.
+    37	- `permissionPresets/set` `{request:{sessionId,preset}}` is consumed but **not composed**; residual gap GPUI-BC-005. Oracle behavior resolves the live `ctx.sessions` object and appends durable knob events; Rust currently has only `CatalogLiveSessions` that resolves no live session, so exposing it without the live-session adapter would violate the oracle.
+    38	- `productAnalytics/report` `{event}` is composed.
+    39	- Authorization endpoints (`authorization/notice`, `authorization/prompt`, `authorization/answer`, `authorization/commit`, `authorization/cancel`) are installed only for profiles carrying an authorization service.
+    40	
+    60	| ID | Endpoint(s) | shell call shape | vm5 implementation requirement |
+    61	|---|---|---|---|
+    62	| GPUI-BC-001 | `account/getNotifications`, `account/getNotificationContent`, `account/reportNotificationEvent` | `{client}` or `{id,client}` / `{id,event,client}` | Implement oracle DeepSeek-account notification validation, polling/content cache lifecycle, locale/client metadata, unauthorized behavior, and reporting semantics. This is substantial, not a route alias. |
+    63	| GPUI-BC-002 | `subagents/prompt` | `{request}` | Implement a live subagent controller and preserve child-session/task event ownership. |
+    64	| GPUI-BC-003 | `subagents/interruptByUser` | `{childSessionId}` | Same live subagent controller. |
+    65	| GPUI-BC-004 | `commands/execute` | `{agentId,line,submittedAttachments}` | Compose a production `CommandAgent` adapter over a live session/agent; do not register a placeholder. |
+    66	| GPUI-BC-005 | `permissionPresets/set` | `{request}` | Bridge real `LiveSession` objects to `PermissionSession` and compose `PermissionPresetService::set_preset` so durable `permission/preset`, sandbox, and approval events are appended exactly once. |
+    67	| GPUI-BC-006 | `agentPresets/select` | `{agent,agentPreset}` | Compose the live-agent lookup resolver and session projection integration documented in `session-controller/src/units/u002/presets.rs`. |
+    68	| GPUI-BC-007 | `skills/list` | `{sessionId}` | Compose `SessionSkillCatalog` with the real skill service/provider. The catalog implementation exists, but backend composition does not wire it. |
+    80	| `credentials/reference-updated` args `[ref]` | refresh credentials/model settings | fixed in this lane for writes routed through desktop `credentials/set`/`unset`. |
+    81	| `credentials/record-updated` args `[key]` | refresh credentials/model settings | fixed in this lane for committed credential-record changes routed through the local provider write edge. |
+    82	| `llm/adapters-updated` args `[]` | refresh model/provider views | forwarded when the owning LLM composition publishes it; shell transport behavior is correct. |
+    83	| `permission-presets/catalog-changed` args `[]` | refresh `permissionPresets/catalog` | event name is forwarded by API-remotes, but a direct desktop permission-service publisher is not yet composed; residual with GPUI-BC-005. |
+    84	| `agent-preset/selected` args `[agentPreset]` or session-resource form | refresh preset/projections | forwarded event family exists; no direct desktop `agentPresets/select` writer exists yet (GPUI-BC-006). |
+    85	| account sign-in/session events including `deepseek-account/session-expired` | account state invalidation | forwarded when the account service is composed; notification-specific watch surfaces are GPUI-BC-001. |
+    86	| plugin-manager events such as `plugin-manager/plugins-changed` | refresh plugin inventory/bundles | forwarded through the API-remotes plugin when the manager is composed. |
+    87	
+    88	## Memory and backpressure decisions
+    89	
+    90	- No long-lived credential watcher task or unbounded cache was added. Credential writes subscribe immediately before their serialized mutation, forward the committed provider broadcast on the same call edge, and drop the receiver when the call returns. Serialization prevents two concurrent writers from re-forwarding each other's process-wide broadcast as duplicate client invalidations.
+    91	- `RemoteEventBroker` remains the bounded fan-out owner. A lagging event receiver is lossy by design; the write itself is durable and the subscriber reconnect/reset boundary is `ready`. No event replay is fabricated.
+    92	- The shell already imposes bounded text/payload budgets for preset and permission catalogs (`models_host.rs`, `settings_integrations.rs`, `main.rs`); preserve those limits in vm5 rather than buffering unbounded remote payloads.
+    93	
+    94	## Validation evidence in this lane
+    95	
+    96	- Runtime regression added in `desktop_remote_serves_settings_and_session_unary_endpoints`: a real `credentials/set` through HTTP unary must emit `credentials/reference-updated` on `$events` before the following settings event.
+    97	- Runtime regression added in `desktop_remote_serves_agent_and_permission_preset_catalogs`: `agentPresets/read` routes through the desktop unary endpoint and returns the production registry's structured `agent-preset/not-found` failure for an unknown preset.
+    98	- Existing runtime evidence continues to pin `commands/list`, settings revision conflict behavior, terminal unary/stream behavior, router coverage, and `/api/remote.mux` acceptance.
+### rust/apps/dsh/src/desktop_remote.rs lines 693-752
+   693	struct CatalogLiveSessions;
+   694	
+   695	impl LiveSessions for CatalogLiveSessions {
+   696	    fn get(&self, _id: &dsh_core::ids::SessionId) -> Option<Arc<dyn PermissionSession>> {
+   697	        None
+   698	    }
+   699	}
+   700	
+   701	struct PermissionCatalogEndpoint {
+   702	    service: Arc<PermissionPresetService>,
+   703	}
+   704	
+   705	#[async_trait]
+   706	impl RemoteEndpoint for PermissionCatalogEndpoint {
+   707	    async fn call(&self, _invocation: Invocation, payload: Option<Value>) -> RemoteResult {
+   708	        empty_arguments("permissionPresets/catalog", &payload)?;
+   709	        let catalog = self.service.catalog().map_err(|error| RemoteFailure {
+   710	            code: "gateway/bad-request".into(),
+   711	            message: error.to_string(),
+   712	            details: Default::default(),
+   713	        })?;
+   714	        serde_json::to_value(catalog)
+   715	            .map(Some)
+   716	            .map_err(|error| RemoteFailure {
+   717	                code: "gateway/internal".into(),
+   718	                message: error.to_string(),
+   719	                details: Default::default(),
+   720	            })
+   721	    }
+   722	}
+   723	
+   724	fn permission_service(
+   725	    composition: PermissionPresetComposition,
+   726	    backend: Arc<dsh_app_web::backend::BrowserBackend>,
+   727	) -> anyhow::Result<Arc<PermissionPresetService>> {
+   728	    let file: PermissionPresetsConfigFile = serde_json::from_value(composition.config)?;
+   729	    let configured_default = file.default_preset.clone();
+   730	    let config =
+   731	        PermissionPresetsConfig::from_file(file).with_volatile_default(Arc::new(move || {
+   732	            backend
+   733	                .permission_default_preset()
+   734	                .or_else(|| configured_default.clone())
+   735	        }));
+   736	    let sandbox = match composition.shell_sandbox_mode.as_deref() {
+   737	        Some("read-only") => Some(SandboxMode::ReadOnly),
+   738	        Some("workspace-write") => Some(SandboxMode::WorkspaceWrite),
+   739	        Some("danger-full-access") => Some(SandboxMode::DangerFullAccess),
+   740	        Some(value) => anyhow::bail!("unknown composed sandbox mode: {value}"),
+   741	        None => None,
+   742	    };
+   743	    let approval = match composition.approval_default_policy.as_deref() {
+   744	        Some("ask") => Some(ApprovalPolicy::Ask),
+   745	        Some("never") => Some(ApprovalPolicy::Never),
+   746	        Some(value) => anyhow::bail!("unknown composed approval policy: {value}"),
+   747	        None => None,
+   748	    };
+   749	    PermissionPresetService::new(config, sandbox, approval, Arc::new(CatalogLiveSessions))
+   750	        .map(Arc::new)
+   751	        .map_err(|error| anyhow::anyhow!("{error}"))
+   752	}
+### rust/apps/dsh/src/desktop_remote.rs lines 754-850
+   754	/// Compose the native browser/desktop command plane and register its unary
+   755	/// Remote endpoints on the desktop Host router. The returned gateway is also
+   756	/// installed as the `/api/remote.mux` stream owner.
+   757	pub async fn install_desktop_remote(
+   758	    router: &mut RpcRouter,
+   759	    state_root: &Path,
+   760	    llm_runtime: Option<Arc<LlmRuntime>>,
+   761	    default_model: Option<Arc<AgentDefaultModelConfig>>,
+   762	    agent_presets: Option<Arc<AgentPresetRegistry>>,
+   763	    permission_presets: Option<PermissionPresetComposition>,
+   764	    plugin_manager: Option<Arc<PluginManager>>,
+   765	    profile_tools: Option<(Arc<ToolRegistry>, LiveAgentRegistry)>,
+   766	) -> anyhow::Result<Arc<TypertGatewayRuntime>> {
+   767	    let profile_tooling = profile_tools
+   768	        .map(|(tools, agents)| {
+   769	            let presets = agent_presets.clone().ok_or_else(|| {
+   770	                anyhow::anyhow!("booted desktop profile does not provide agentPresets")
+   771	            })?;
+   772	            Ok::<_, anyhow::Error>(dsh_app_web::backend::ProfileTooling { tools, presets, agents })
+   773	        })
+   774	        .transpose()?;
+   775	    let backend = dsh_app_web::backend::BrowserBackend::open_with_options(
+   776	        state_root,
+   777	        dsh_app_web::backend::BrowserBackendOptions {
+   778	            compose_plugin_manager: false,
+   779	            profile_tooling,
+   780	            ..dsh_app_web::backend::BrowserBackendOptions::default()
+   781	        },
+   782	    )
+   783	    .await
+   784	    .map_err(|error| anyhow::anyhow!("desktop host backend failed to open: {error}"))?;
+   785	    if let Some(manager) = plugin_manager {
+   786	        backend.install_plugin_manager(manager);
+   787	    }
+   788	    let events = RemoteEventBroker::new(None);
+   789	    backend.install_settings_event_broker(events.clone());
+   790	    let dispatcher = dsh_app_web::backend::compose_dispatcher_with_backend_and_llm(
+   791	        backend.clone(),
+   792	        llm_runtime,
+   793	        default_model,
+   794	    );
+   795	    let dispatcher_unary_endpoints = dispatcher.unary_endpoints();
+   796	    let gateway = Arc::new(TypertGatewayRuntime::new(dispatcher, events));
+   797	
+   798	    if let Some(registry) = agent_presets {
+   799	        register(
+   800	            router,
+   801	            "agentPresets/list",
+   802	            Arc::new(AgentPresetListEndpoint {
+   803	                registry: registry.clone(),
+   804	            }),
+   805	        )?;
+   806	        register(
+   807	            router,
+   808	            "agentPresets/read",
+   809	            Arc::new(AgentPresetReadEndpoint { registry }),
+   810	        )?;
+   811	    }
+   812	    if let Some(composition) = permission_presets {
+   813	        register(
+   814	            router,
+   815	            "permissionPresets/catalog",
+   816	            Arc::new(PermissionCatalogEndpoint {
+   817	                service: permission_service(composition, backend)?,
+   818	            }),
+   819	        )?;
+   820	    }
+   821	
+   822	    // The desktop owner client may name every unary endpoint the composed
+   823	    // dispatcher implements, exactly as the oracle desktop Host exposes its
+   824	    // full gateway surface to the owner. Deriving the route set from the
+   825	    // dispatcher inventory — instead of a second handwritten copy — is the
+   826	    // durable fix for the missing-route defect class (`commands/list`,
+   827	    // `terminal/create` 404s): an implemented endpoint can never again be
+   828	    // left unregistered. The inventory is bounded by the dispatcher's
+   829	    // registered method set, and each registration is an Arc-owned endpoint
+   830	    // dropped with the router.
+   831	    for endpoint in dispatcher_unary_endpoints
+   832	        .into_iter()
+   833	        .chain(std::iter::once(REMOTE_EVENT_RESULT_ENDPOINT.to_owned()))
+   834	    {
+   835	        let target: Arc<dyn RemoteEndpoint> = Arc::new(GatewayEndpoint {
+   836	            endpoint: endpoint.clone(),
+   837	            gateway: gateway.clone(),
+   838	        });
+   839	        register(router, &endpoint, target)?;
+   840	    }
+   841	
+   842	    Ok(gateway)
+   843	}
+   844	
+   845	struct ToolEventLifetime(CancelToken);
+   846	
+   847	impl Drop for ToolEventLifetime {
+   848	    fn drop(&mut self) {
+   849	        self.0.cancel("tool is no longer waiting for the Client");
+   850	    }
+### rust/apps/web/src/backend.rs lines 2277-2282,2672-2699,2773-2781,5423-5436
+  2277	    command_serving: SyncMutex<Option<Arc<SessionCommandServing>>>,
+  2278	    /// Canonical slash-command registry owning the `commands/list` Remote
+  2279	    /// surface. Command plugins register into this one runtime as their
+  2280	    /// migration units land; the endpoint reads the live registry, so the
+  2281	    /// catalog is never a second handwritten copy.
+  2282	    command_runtime: Arc<CommandRuntime>,
+  2672	            projections,
+  2673	            projection_tokens: SyncMutex::new(HashMap::new()),
+  2674	            projection_session_ids,
+  2675	            session_create_lock: AsyncMutex::new(()),
+  2676	            command_serving: SyncMutex::new(None),
+  2677	            skills: crate::skills::BrowserSkills::new()?,
+  2678	            command_runtime: Arc::new(CommandRuntime::new()),
+  2679	            plugin_manager: SyncMutex::new(plugin_manager),
+  2680	            agent_host,
+  2681	            agent_presets: live_presets,
+  2682	            default_model,
+  2683	            default_model_service,
+  2684	            model_registry,
+  2685	            session_event_objects: SyncMutex::new(HashMap::new()),
+  2686	            reading: SessionStatusService::new(),
+  2687	            feedback_mutations: AsyncMutex::new(()),
+  2688	            account,
+  2689	            settings,
+  2690	            shortcuts,
+  2691	            credentials,
+  2692	            home,
+  2693	            cwd,
+  2694	            _builtin_tool_registrations: builtin_tool_registrations,
+  2695	            _legacy_runtime: legacy_runtime,
+  2696	            _title_plane: title_plane,
+  2697	        });
+  2698	        backend.install_command_serving(Arc::new(SessionCommandServing::new(command_port)));
+  2699	        let weak = Arc::downgrade(&backend);
+  2773	    fn command_serving(&self) -> Option<Arc<SessionCommandServing>> {
+  2774	        self.command_serving.lock().expect("poisoned").clone()
+  2775	    }
+  2776	
+  2777	    /// The backend-owned slash-command registry. Mirrors the oracle
+  2778	    /// `commands` service: one runtime every command plugin registers into.
+  2779	    pub fn command_runtime(&self) -> Arc<CommandRuntime> {
+  2780	        self.command_runtime.clone()
+  2781	    }
+  5423	    // Oracle anchor: `packages/interaction/commands/src/index.ts` `list` —
+  5424	    // name-sorted effective descriptors of the receiving agent's scope after
+  5425	    // scoped shadowing, read live from the one backend-owned registry.
+  5426	    register_unary(&mut dispatcher, "commands", "list", vec!["agentId"], {
+  5427	        let backend = backend.clone();
+  5428	        Arc::new(move |args, _invocation| {
+  5429	            let backend = backend.clone();
+  5430	            Box::pin(async move {
+  5431	                let agent_id: String = decode(&args, 0, "commands/list agentId")?;
+  5432	                let scope = ScopeKey::new(agent_id);
+  5433	                encode(backend.command_runtime().list(Some(&scope)))
+  5434	            })
+  5435	        })
+  5436	    });
+### rust/crates/boot/app-boot/src/units/u093a/factories.rs lines 1196-1230
+  1196	struct CommandsPlugin {
+  1197	    runtime: Arc<CommandRuntime>,
+  1198	}
+  1199	
+  1200	#[async_trait]
+  1201	impl Plugin for CommandsPlugin {
+  1202	    fn name(&self) -> &'static str {
+  1203	        "commands"
+  1204	    }
+  1205	
+  1206	    async fn apply(&self, ctx: &Context) -> Result<()> {
+  1207	        ctx.provide("commands", self.runtime.clone())?;
+  1208	        let mirror: Arc<dyn dsh_cordis::js_bridge::JsCommandMirror> =
+  1209	            CommandRuntimeMirror::new(self.runtime.clone());
+  1210	        ctx.provide(
+  1211	            dsh_cordis::js_bridge::JS_COMMAND_MIRROR_SERVICE_KEY,
+  1212	            Arc::new(dsh_cordis::js_bridge::JsCommandMirrorService(mirror)),
+  1213	        )?;
+  1214	        Ok(())
+  1215	    }
+  1216	}
+  1217	
+  1218	struct CommandsFactory;
+  1219	
+  1220	impl NativeFactory for CommandsFactory {
+  1221	    fn required_services(&self) -> &[String] {
+  1222	        &[]
+  1223	    }
+  1224	
+  1225	    fn create(&self, _: Value) -> Result<Arc<dyn Plugin>> {
+  1226	        Ok(Arc::new(CommandsPlugin {
+  1227	            runtime: Arc::new(CommandRuntime::new()),
+  1228	        }))
+  1229	    }
+  1230	}
+### rust/crates/interaction/commands/src/units/u007c/js_mirror.rs lines 1-25,136-155
+     1	//! Mirror of captured legacy-JS command registrations into the canonical
+     2	//! native [`CommandRuntime`].
+     3	//!
+     4	//! In the TypeScript oracle a command plugin registers its handler against the
+     5	//! live `commands` service inside `apply`. Hybrid execution keeps that handler
+     6	//! closure inside the Node compatibility worker; this module is the native
+     7	//! half of the seam. Registration metadata commits to the one canonical
+     8	//! registry, while execution dispatches back to the exact JavaScript closure.
+     9	//!
+    10	//! Memory/lifetime: one registration handle is retained per captured command
+    11	//! for the activating fiber's lifetime. No per-invocation state is retained after the
+    12	//! invocation settles; cancellation only sends the worker the invocation
+    13	//! correlation id. The bounded registration set is therefore the set of
+    14	//! commands the composed profile actually registers.
+    15	
+    16	use std::error::Error;
+    17	use std::fmt;
+    18	use std::sync::Arc;
+    19	
+    20	use dsh_cordis::js_bridge::{
+    21	    JsBridge, JsCommandCapture, JsCommandInvocationFacts, JsCommandMirror,
+    22	};
+    23	use dsh_prelude::async_trait;
+    24	use dsh_prelude::serde_json::{self, Value};
+    25	
+   136	        let definition = CommandDefinition {
+   137	            definition_id: capture.definition_id.clone().map(CommandDefinitionId::new),
+   138	            name: capture.name.clone(),
+   139	            description: capture.description.clone(),
+   140	            input,
+   141	            record_input: capture.record_input,
+   142	            handler: Arc::new(MirroredCommandHandler {
+   143	                callback_id: capture.callback_id.clone(),
+   144	                bridge,
+   145	            }),
+   146	        };
+   147	        let registration = self
+   148	            .runtime
+   149	            .register(definition, capture.routing_key.map(ScopeKey::preset))
+   150	            .map_err(|error| error.to_string())?;
+   151	        Ok(Box::new(move || drop(registration)))
+   152	    }
+   153	}
+   154	
+   155	#[cfg(test)]
+### rust/crates/goal/command-goal/src/units/u035b/mod.rs lines 264-310
+   264	/// ASCII `edit` and a whitespace character follows. Returns the untrimmed rest.
+   265	fn edit_rest(input: &str) -> Option<&str> {
+   266	    let mut chars = input.char_indices();
+   267	    let mut folded = String::new();
+   268	    for _ in 0..4 {
+   269	        match chars.next() {
+   270	            Some((_, c)) => folded.push(c.to_ascii_lowercase()),
+   271	            None => return None,
+   272	        }
+   273	    }
+   274	    if folded != "edit" {
+   275	        return None;
+   276	    }
+   277	    match chars.next() {
+   278	        Some((_, c)) if c.is_whitespace() => {
+   279	            // The first four characters are ASCII, so the rest starts at byte 4.
+   280	            Some(&input[4..])
+   281	        }
+   282	        _ => None,
+   283	    }
+   284	}
+   285	
+   286	/// Parse only the grammar owned by `/goal`; arbitrary other input is an objective.
+   287	///
+   288	/// `raw_input` is the verbatim text after the command name, exactly as the
+   289	/// command runtime's `parseCommand` split provides it.
+   290	pub fn parse_goal_command(raw_input: &str) -> GoalCommand {
+   291	    let input = raw_input.trim();
+   292	    if input.is_empty() {
+   293	        return GoalCommand::Show;
+   294	    }
+   295	    if is_control(input, "clear") {
+   296	        return GoalCommand::Clear;
+   297	    }
+   298	    if is_control(input, "pause") {
+   299	        return GoalCommand::Pause;
+   300	    }
+   301	    if is_control(input, "resume") {
+   302	        return GoalCommand::Resume;
+   303	    }
+   304	    if is_control(input, "edit") {
+   305	        return GoalCommand::InvalidEdit;
+   306	    }
+   307	    if let Some(rest) = edit_rest(input) {
+   308	        return GoalCommand::Edit {
+   309	            objective: rest.trim().to_owned(),
+   310	        };
+### rust/crates/interaction/permission-presets/src/units/u006b/service.rs lines 630-705
+   630	    /// command name; the approval writer is caller-owned because the command
+   631	    /// path routes the knob through the approval service so its model-visible
+   632	    /// policy notice survives (a Remote parameter cannot carry an Agent).
+   633	    pub fn handle_permission_command(
+   634	        &self,
+   635	        session: &dyn PermissionSession,
+   636	        raw_input: &str,
+   637	        set_approval: impl FnMut(ApprovalPolicy),
+   638	    ) -> Result<CommandOutcome, PermissionError> {
+   639	        let name = raw_input.trim();
+   640	        let names = self.names();
+   641	        if name.is_empty() {
+   642	            return Ok(CommandOutcome::Success(format!(
+   643	                "current preset {} (available: {})",
+   644	                self.current(session)?,
+   645	                names.join(", ")
+   646	            )));
+   647	        }
+   648	        if !names.iter().any(|candidate| candidate == name) {
+   649	            return Ok(CommandOutcome::Error(format!(
+   650	                "unknown preset \"{name}\" (available: {})",
+   651	                names.join(", ")
+   652	            )));
+   653	        }
+   654	        self.apply(session, name, set_approval)?;
+   655	        Ok(CommandOutcome::Success(format!("preset {name}")))
+   656	    }
+   657	
+   658	    /// Apply one preset switch, letting the caller own the approval write.
+   659	    fn apply(
+   660	        &self,
+   661	        session: &dyn PermissionSession,
+   662	        name: &str,
+   663	        mut set_approval: impl FnMut(ApprovalPolicy),
+   664	    ) -> Result<(), PermissionError> {
+   665	        let spec = self.resolve(name)?;
+   666	        if name == AUTO_PRESET {
+   667	            let admit = self.auto_admit.read().expect("auto admit poisoned").clone();
+   668	            if let Some(admit) = admit {
+   669	                // The oracle's admission gate is synchronous and its throw
+   670	                // refuses the selection before any write; the Result-returning
+   671	                // facade closure is the exact Rust analog.
+   672	                admit().map_err(permission_error)?;
+   673	            }
+   674	        }
+   675	        let current = self.current(session)?;
+   676	        let knobs = self.permission_state(session)?.knobs();
+   677	        if current != name {
+   678	            session.append(PERMISSION_PRESET_EVENT, json!({ "preset": name }));
+   679	        }
+   680	        if spec.sandbox != knobs.sandbox.unwrap_or(self.shell_sandbox_mode) {
+   681	            set_sandbox_mode(session, spec.sandbox);
+   682	        }
+   683	        let effective_approval = knobs
+   684	            .approval
+   685	            .or(self.approval_default_policy)
+   686	            .unwrap_or(ApprovalPolicy::Ask);
+   687	        if spec.approval != effective_approval {
+   688	            set_approval(spec.approval);
+   689	        }
+   690	        Ok(())
+   691	    }
+   692	
+   693	    /// Switch one live Session to another preset — the `set` Remote. The
+   694	    /// call's `session` resource is the Session named by `request.sessionId`;
+   695	    /// access is decided before any preset is resolved or any knob written.
+   696	    /// Persisted-only Sessions are refused: they have no live log to append to.
+   697	    pub fn set_preset(
+   698	        &self,
+   699	        request: &PermissionPresetSetRequest,
+   700	    ) -> Result<PermissionSelection, RemoteError> {
+   701	        let session = self.sessions.get(&request.session_id).ok_or_else(|| {
+   702	            remote_error(format!(
+   703	                "permission: no live session \"{}\"",
+   704	                request.session_id
+   705	            ))
+### rust/crates/boot/app-boot/src/units/u093a/inventory.rs lines 343-357,474-485
+   343	        name: "@deepseek-ai/dsh-command-compact",
+   344	        reason: "first-party product compatibility admission pending native factory implementation",
+   345	    },
+   346	    LegacyAdmission {
+   347	        name: "@deepseek-ai/dsh-command-feedback",
+   348	        reason: "first-party product compatibility admission pending native factory implementation",
+   349	    },
+   350	    LegacyAdmission {
+   351	        name: "@deepseek-ai/dsh-command-goal",
+   352	        reason: "first-party product compatibility admission pending native factory implementation",
+   353	    },
+   354	    LegacyAdmission {
+   355	        name: "@deepseek-ai/dsh-commands",
+   356	        reason: "first-party product compatibility admission pending native factory implementation",
+   357	    },
+   474	    LegacyAdmission {
+   475	        name: "@deepseek-ai/dsh-office-kit",
+   476	        reason: "first-party product compatibility admission pending native factory implementation",
+   477	    },
+   478	    LegacyAdmission {
+   479	        name: "@deepseek-ai/dsh-permission-presets",
+   480	        reason: "first-party product compatibility admission pending native factory implementation",
+   481	    },
+   482	    LegacyAdmission {
+   483	        name: "@deepseek-ai/dsh-plan-mode",
+   484	        reason: "first-party product compatibility admission pending native factory implementation",
+   485	    },
+### rust/apps/dsh-gpui/src/remote.rs lines 340-395
+   340	            #[serde(rename = "agentId")]
+   341	            agent_id: SessionId,
+   342	            line: String,
+   343	            #[serde(rename = "submittedAttachments")]
+   344	            submitted_attachments: Vec<Value>,
+   345	        }
+   346	        // The generated positional wire object names each argument directly; it
+   347	        // is not nested beneath a `request` key.  A tiny local wrapper keeps the
+   348	        // generic unary helper object-shaped without changing the wire contract.
+   349	        let rpc_id = uuid::Uuid::new_v4().to_string();
+   350	        let endpoint = "commands/execute";
+   351	        let body = json!({
+   352	            "type": "client-request",
+   353	            "rpcId": rpc_id,
+   354	            "method": endpoint,
+   355	            "payload": { "args": {
+   356	                "agentId": session_id,
+   357	                "line": line,
+   358	                "submittedAttachments": args,
+   359	            } },
+   360	        });
+   361	        let url = format!(
+   362	            "{}/api/{endpoint}",
+   363	            self.client.base_url().trim_end_matches('/')
+   364	        );
+   365	        let response = self
+   366	            .client
+   367	            .client
+   368	            .post(url)
+   369	            .header(reqwest::header::COOKIE, self.client.cookie())
+   370	            .header(reqwest::header::CONTENT_TYPE, "application/json")
+   371	            .json(&body)
+   372	            .send()
+   373	            .await
+   374	            .map_err(transport_error)?;
+   375	        let envelope: Value = response.json().await.map_err(transport_error)?;
+   376	        let result = envelope.get("result").cloned().unwrap_or(Value::Null);
+   377	        match result.get("ok").and_then(Value::as_bool) {
+   378	            Some(true) => Ok(result
+   379	                .get("value")
+   380	                .cloned()
+   381	                .filter(|value| !value.is_null())),
+   382	            Some(false) => {
+   383	                let server_failure: RemoteFailure =
+   384	                    serde_json::from_value(result.get("error").cloned().unwrap_or(Value::Null))
+   385	                        .map_err(|error| failure("gateway/internal", error.to_string()))?;
+   386	                Err(server_failure)
+   387	            }
+   388	            _ => Err(failure(
+   389	                "gateway/internal",
+   390	                "commands/execute returned an invalid result",
+   391	            )),
+   392	        }
+   393	    }
+   394	}
+   395	
+### rust/crates/interaction/commands/src/units/u007c/runtime.rs lines 562-584,667-699,731-790
+   562	impl CommandRuntime {
+   563	    pub fn new() -> Self {
+   564	        // First 8 characters of a randomUUID, mirroring the TypeScript token.
+   565	        let instance_token = dsh_prelude::uuid::Uuid::new_v4()
+   566	            .to_string()
+   567	            .chars()
+   568	            .take(8)
+   569	            .collect();
+   570	        Self {
+   571	            state: Arc::new(RwLock::new(RegistryState {
+   572	                global: Layer {
+   573	                    commands: HashMap::new(),
+   574	                },
+   575	                scoped: HashMap::new(),
+   576	                file_receipt_resolver: None,
+   577	                attachment_store: None,
+   578	            })),
+   579	            command_seq: AtomicU64::new(0),
+   580	            instance_token,
+   581	            listeners: Arc::new(Mutex::new(Vec::new())),
+   582	            next_listener_id: AtomicU64::new(0),
+   583	        }
+   584	    }
+   667	    /// List the effective immutable command descriptors for one agent scope,
+   668	    /// name-sorted after scoped shadowing. Mirrors the `list` Remote.
+   669	    pub fn list(&self, scope: Option<&ScopeKey>) -> Vec<CommandDescriptor> {
+   670	        let view = self.view(scope);
+   671	        let mut descriptors: Vec<CommandDescriptor> = view
+   672	            .values()
+   673	            .map(|command| command.descriptor.clone())
+   674	            .collect();
+   675	        // Names are unique in the effective view, so equality is impossible.
+   676	        descriptors.sort_by(|left, right| left.name.cmp(&right.name));
+   677	        descriptors
+   678	    }
+   679	
+   680	    /// Resolve one effective command definition's handler-free descriptor and
+   681	    /// registration by exact name. Mirrors `find`.
+   682	    pub fn find(&self, scope: Option<&ScopeKey>, name: &str) -> Option<CommandDescriptor> {
+   683	        self.view(scope).get(name).map(|c| c.descriptor.clone())
+   684	    }
+   685	
+   686	    /// Effective name-keyed view: global definitions overlaid by exact scoped
+   687	    /// shadows. Mirrors `ScopedLayers.merge`.
+   688	    fn view(&self, scope: Option<&ScopeKey>) -> HashMap<String, Arc<RegisteredCommand>> {
+   689	        let state = self.state.read().expect("commands registry poisoned");
+   690	        let mut view = state.global.commands.clone();
+   691	        if let Some(key) = scope
+   692	            && let Some(layer) = state.scoped.get(key)
+   693	        {
+   694	            for (name, command) in &layer.commands {
+   695	                view.insert(name.clone(), command.clone());
+   696	            }
+   697	        }
+   698	        view
+   699	    }
+   731	    /// Parse and execute a known command without sending it to the model.
+   732	    ///
+   733	    /// A resolved command's lifecycle is logged: `command/run` is appended
+   734	    /// before the handler is invoked and `command/done` after settlement (a
+   735	    /// thrown or aborted handler settles as `kind: 'error'`). Admission
+   736	    /// misses (syntax or unknown name) log nothing. A `command/run` append
+   737	    /// failure fails the execution loud; a `command/done` append failure on
+   738	    /// the handler-failure path is contained so the handler's own error stays
+   739	    /// the reported failure.
+   740	    ///
+   741	    /// Returns `Ok(None)` when syntax or name does not resolve.
+   742	    pub async fn execute(
+   743	        &self,
+   744	        agent: Arc<dyn CommandAgent>,
+   745	        line: &str,
+   746	        submitted_attachments: &[CommandSubmitAttachment],
+   747	        signal: &AbortSignal,
+   748	    ) -> Result<Option<CommandExecution>, CommandExecuteError> {
+   749	        let Some(parsed) = parse_command(line) else {
+   750	            return Ok(None);
+   751	        };
+   752	        let scope = agent.scope_key();
+   753	        let Some(command) = self.view(Some(&scope)).get(&parsed.name).cloned() else {
+   754	            return Ok(None);
+   755	        };
+   756	        if let Some(message) = signal.cancellation() {
+   757	            return Err(CommandExecuteError::aborted(message));
+   758	        }
+   759	        let command_id = self.mint_command_id();
+   760	        let log = agent.session_log();
+   761	        log.append_command_run(CommandRunEvent {
+   762	            command_id: command_id.clone(),
+   763	            name: parsed.name.clone(),
+   764	            args: match command.record_input {
+   765	                Some(false) => None,
+   766	                _ => Some(parsed.raw_input.clone()),
+   767	            },
+   768	            source: CommandSource::User,
+   769	        })
+   770	        .map_err(CommandExecuteError::log)?;
+   771	        let settle = |result: CommandResult| -> Result<CommandExecution, CommandExecuteError> {
+   772	            let (kind, text, source_event_seq) = match &result {
+   773	                CommandResult::Success {
+   774	                    text,
+   775	                    source_event_seq,
+   776	                } => (CommandDoneKind::Success, text.clone(), *source_event_seq),
+   777	                CommandResult::Error { text } => (CommandDoneKind::Error, Some(text.clone()), None),
+   778	            };
+   779	            log.append_command_done(CommandDoneEvent {
+   780	                command_id: command_id.clone(),
+   781	                kind,
+   782	                text,
+   783	                source_event_seq: match kind {
+   784	                    CommandDoneKind::Success => source_event_seq,
+   785	                    CommandDoneKind::Error => None,
+   786	                },
+   787	            })
+   788	            .map_err(CommandExecuteError::log)?;
+   789	            Ok(CommandExecution {
+   790	                command_id: command_id.clone(),
+### rust/crates/interaction/commands/src/units/u007c/js_mirror.rs lines 62-119 (shallow command agent projection)
+    62	#[async_trait]
+    63	impl CommandHandler for MirroredCommandHandler {
+    64	    async fn invoke(
+    65	        &self,
+    66	        invocation: CommandInvocation,
+    67	    ) -> Result<CommandResult, Box<dyn Error + Send + Sync>> {
+    68	        if let Some(message) = invocation.signal.cancellation() {
+    69	            return Err(command_error(message));
+    70	        }
+    71	        let scope_identity = invocation.agent.scope_key().as_str().to_owned();
+    72	        // `CommandAgent` deliberately exposes only scoped identity and the log
+    73	        // sink across migration lanes. The identity string is the session-scoped
+    74	        // identity used by production adapters, so project it in every oracle
+    75	        // position legacy plugins read (`agent.sessionId` and `agent.session.id`).
+    76	        let agent = Value::Object(serde_json::Map::from_iter([
+    77	            ("id".to_owned(), Value::String(scope_identity.clone())),
+    78	            (
+    79	                "sessionId".to_owned(),
+    80	                Value::String(scope_identity.clone()),
+    81	            ),
+    82	            (
+    83	                "session".to_owned(),
+    84	                Value::Object(serde_json::Map::from_iter([(
+    85	                    "id".to_owned(),
+    86	                    Value::String(scope_identity),
+    87	                )])),
+    88	            ),
+    89	        ]));
+    90	        let attachments = serde_json::to_value(&invocation.attachments).map_err(|error| {
+    91	            command_error(format!("command attachments cannot serialize: {error}"))
+    92	        })?;
+    93	        let facts = JsCommandInvocationFacts {
+    94	            command_id: invocation.command_id.as_str().to_owned(),
+    95	            raw_input: invocation.raw_input.clone(),
+    96	            attachments,
+    97	            agent,
+    98	        };
+    99	        let invocation_id = dsh_prelude::uuid::Uuid::new_v4().to_string();
+   100	        let invoke = self
+   101	            .bridge
+   102	            .invoke_command(&self.callback_id, &invocation_id, facts);
+   103	        let outcome = tokio::select! {
+   104	            outcome = invoke => outcome.map_err(|error| command_error(error.to_string()))?,
+   105	            _ = invocation.signal.wait() => {
+   106	                let bridge = self.bridge.clone();
+   107	                let invocation_id = invocation_id.clone();
+   108	                tokio::spawn(async move {
+   109	                    let _ = bridge.abort_invocation(&invocation_id, None).await;
+   110	                });
+   111	                return Err(command_error(
+   112	                    invocation.signal.cancellation().unwrap_or_else(|| "command aborted".to_owned()),
+   113	                ));
+   114	            }
+   115	        };
+   116	        serde_json::from_value::<CommandResult>(outcome)
+   117	            .map_err(|error| command_error(format!("malformed command result: {error}")))
+   118	    }
+   119	}
+### rust/crates/cordis/src/js_bridge/node_worker.rs lines 2592-2645 (mirrorAgent real-ish session projection)
+  2592	function mirrorAgent(id) {
+  2593	  const existing = agentMirror.get(id);
+  2594	  if (existing !== undefined) return existing;
+  2595	  const facts = agentFactsById.get(id) ?? {};
+  2596	  const disposers = new Set();
+  2597	  const listeners = new Map();
+  2598	  const agent = {
+  2599	    id,
+  2600	    options: {},
+  2601	    session: {
+  2602	      id,
+  2603	      header: {
+  2604	        parentSession: facts.parentSessionId,
+  2605	        delegationDepth: facts.delegationDepth,
+  2606	        cwd: facts.cwd,
+  2607	        origin: facts.isSubagent ? 'subagent' : undefined,
+  2608	      },
+  2609	      inheritedEventCount: 0,
+  2610	      seq: 0,
+  2611	      events: [],
+  2612	      surface: { nodes: [] },
+  2613	      eventAt(seq) {
+  2614	        return this.events[seq];
+  2615	      },
+  2616	      snapshotEvents(from = 0, to = this.seq) {
+  2617	        return this.events.slice(from, to);
+  2618	      },
+  2619	      requestContext() {
+  2620	        const invocation = invocationContext.getStore();
+  2621	        if (invocation?.agentId === id && invocation.requestContext !== undefined) {
+  2622	          return invocation.requestContext;
+  2623	        }
+  2624	        return this.events.findLast((event) => event?.type === 'request/context')?.data;
+  2625	      },
+  2626	      append(kind, data) {
+  2627	        const invocation = invocationContext.getStore();
+  2628	        if (invocation?.agentId !== id || !invocation.appendSessionEvent) {
+  2629	          throw new Error('session append is only available during its mirrored pre-step');
+  2630	        }
+  2631	        invocation.appendSessionEvent(kind, data);
+  2632	      },
+  2633	    },
+  2634	    followup(message) {
+  2635	      return hostServiceCall('agents/message', { agentId: id, kind: 'followup', message });
+  2636	    },
+  2637	    steer(message) {
+  2638	      return hostServiceCall('agents/message', { agentId: id, kind: 'steer', message });
+  2639	    },
+  2640	    inject(message) {
+  2641	      return hostServiceCall('agents/message', { agentId: id, kind: 'inject', message });
+  2642	    },
+  2643	    whenIdle() {
+  2644	      return hostServiceCall('agents/whenIdle', { agentId: id }).then(() => undefined);
+  2645	    },
+### rust/crates/cordis/src/js_bridge/node_worker.rs lines 6449-6475 (invokeCommand uses facts.agent directly)
+  6449	async function handleInvokeCommand(params) {
+  6450	  const { callbackId, invocationId, facts } = params;
+  6451	  const record = commandCallbacks.get(callbackId);
+  6452	  if (!record || record.activation?.active === false) {
+  6453	    throw new Error(`unknown command callback ${callbackId}: the registering plugin has been disposed or never mirrored`);
+  6454	  }
+  6455	  const { definition } = record;
+  6456	  if (typeof definition.handler !== 'function') {
+  6457	    throw new Error(`command callback ${callbackId} has no handler`);
+  6458	  }
+  6459	  const controller = new AbortController();
+  6460	  if (invocationId) activeInvocations.set(invocationId, controller);
+  6461	  try {
+  6462	    const commandFacts = facts ?? {};
+  6463	    const invocation = {
+  6464	      commandId: commandFacts.commandId,
+  6465	      agent: commandFacts.agent,
+  6466	      rawInput: commandFacts.rawInput ?? '',
+  6467	      attachments: Object.freeze(Array.isArray(commandFacts.attachments) ? commandFacts.attachments : []),
+  6468	      signal: controller.signal,
+  6469	    };
+  6470	    const result = await activationContext.run(record.activation, () => definition.handler(invocation));
+  6471	    return sanitizeJson(result);
+  6472	  } finally {
+  6473	    if (invocationId) activeInvocations.delete(invocationId);
+  6474	  }
+  6475	}

@@ -1,0 +1,100 @@
+[
+  {
+    "surface": "booted-profile JS ctx.tools.register mirroring into production model registry",
+    "result": "pass",
+    "classification": "fixed/still-passing fleet45 PIR-D2",
+    "evidence": "ToolsPlugin mounts JS_TOOL_MIRROR; desktop extracts booted tools; backend profile tooling flows into TurnCompositionServices",
+    "runtime": "not-run: exact-candidate static evidence decisive; runtime lock unavailable and never stolen"
+  },
+  {
+    "surface": "mirrored tool live Agent projection",
+    "result": "pass-improved",
+    "classification": "improved at 4e9cc501",
+    "evidence": "native facts include scopeKey/session facts and worker resolves agents/resolveToolAgent through the bridge projection",
+    "runtime": "not-run: exact-candidate static evidence decisive; runtime lock unavailable and never stolen"
+  },
+  {
+    "surface": "mirrored tool deferContext/concludeTurn effects",
+    "result": "fail",
+    "classification": "residual F53-PIR-D6",
+    "evidence": "worker returns effects; native mirror returns only outcome.value",
+    "runtime": "not-run: exact-candidate static evidence decisive; runtime lock unavailable and never stolen"
+  },
+  {
+    "surface": "mirrored tool registration options/function facets",
+    "result": "fail",
+    "classification": "residual F53-PIR-D7",
+    "evidence": "worker capture omits options/presentation/project/finalize/concurrency/presenters and native mirror hard-codes None",
+    "runtime": "not-run: exact-candidate static evidence decisive; runtime lock unavailable and never stolen"
+  },
+  {
+    "surface": "booted-profile JS ctx.commands.register capture/mirror machinery",
+    "result": "pass-internal",
+    "classification": "fixed-in-profile but production-masked",
+    "evidence": "JsCommandCapture/JsCommandMirror/invoke_command exist and CommandsPlugin mounts mirror",
+    "runtime": "not-run: exact-candidate static evidence decisive; runtime lock unavailable and never stolen"
+  },
+  {
+    "surface": "commands/list production catalog reflects booted registry",
+    "result": "fail",
+    "classification": "residual F53-PIR-D2",
+    "evidence": "BrowserBackend constructs a fresh empty runtime and no production extraction exists",
+    "runtime": "not-run: exact-candidate static evidence decisive; runtime lock unavailable and never stolen"
+  },
+  {
+    "surface": "commands/execute production endpoint",
+    "result": "fail",
+    "classification": "residual F53-PIR-D1",
+    "evidence": "GPUI posts commands/execute; exact candidate contract and grep show no production composition",
+    "runtime": "not-run: exact-candidate static evidence decisive; runtime lock unavailable and never stolen"
+  },
+  {
+    "surface": "mirrored command live Agent authority",
+    "result": "fail",
+    "classification": "residual F53-PIR-D5",
+    "evidence": "command mirror still projects only plain id/sessionId/session.id and worker passes it directly",
+    "runtime": "not-run: exact-candidate static evidence decisive; runtime lock unavailable and never stolen"
+  },
+  {
+    "surface": "plugin_manager model tool registration",
+    "result": "pass-registration",
+    "classification": "fixed/still-passing fleet45 PIR-D3 registration half",
+    "evidence": "desktop and web boot register PluginManagerToolNativeFactory",
+    "runtime": "not-run: exact-candidate static evidence decisive; runtime lock unavailable and never stolen"
+  },
+  {
+    "surface": "plugin_manager authorization/approval behavior",
+    "result": "fail",
+    "classification": "residual F53-PIR-D3 / fleet45 PIR-D4",
+    "evidence": "authorization trait has no implementation outside u094c/tools.rs; absent service returns APPROVAL_UNAVAILABLE",
+    "runtime": "not-run: exact-candidate static evidence decisive; runtime lock unavailable and never stolen"
+  },
+  {
+    "surface": "pluginManager/* UI remote namespace",
+    "result": "pass",
+    "classification": "still-passing",
+    "evidence": "15 Rust METHODS exactly match oracle @Remote order",
+    "runtime": "not-runtime-required"
+  },
+  {
+    "surface": "standard profile command/plugin composition source",
+    "result": "fail-input-source",
+    "classification": "new F54-PIR-D8 oracle drift",
+    "evidence": "candidate standard.patch.yml sha256 differs: tool-fs applyPatch true versus oracle false; exact six command rows otherwise remain in the patch",
+    "runtime": "not-runtime-required"
+  },
+  {
+    "surface": "chat command lifecycle state mapping",
+    "result": "partial-pass",
+    "classification": "still-passing state mapping only",
+    "evidence": "u115a maps absent/success/failure to running/ok/error and extracts multiline body",
+    "runtime": "not-run: exact-candidate static evidence decisive; runtime lock unavailable and never stolen"
+  },
+  {
+    "surface": "chat command multiline body disclosure/visual parity",
+    "result": "fail",
+    "classification": "residual F53-PIR-D4 / fleet45 PIR-D5",
+    "evidence": "correct u126a renderer remains unreferenced; live u115a row always appends body",
+    "runtime": "not-run: exact-candidate static evidence decisive; runtime lock unavailable and never stolen"
+  }
+]

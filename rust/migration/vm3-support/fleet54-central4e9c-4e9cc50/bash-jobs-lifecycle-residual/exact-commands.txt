@@ -1,0 +1,11 @@
+# exact commands (secret values were bound through the host secret mechanism and never written)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/bash-jobs-lifecycle-residual
+shasum -a 256 /Users/devin/dsh-fleet54-runtime/dsh /Users/devin/dsh-fleet54-runtime/dsh-gpui
+stat -f '%N %Sm %z' /Users/devin/dsh-fleet54-runtime/dsh /Users/devin/dsh-fleet54-runtime/dsh-gpui
+# static extraction used: git show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:<path>
+# runtime serialization used atomic mkdir /tmp/dsh54-runtime-lock with lane/pid owner metadata; no other lane's lock was removed
+NVIDIA_NIM_API_KEY=<secret> /Users/devin/dsh-fleet54-runtime/dsh --profile headless --patch /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/bash-jobs-lifecycle-residual/nvidia-model-kimi.patch.yml --json --approval-policy never 'Use the bash tool exactly once to run exactly this command: printf runtime-bash-ok. Do not answer from memory. Then report the tool result exactly.'
+zstd -dc /Users/devin/.dsh/sessions/--Users-devin--/session-1cd3843a-e96d-49bd-8897-027092d5f128/session.v4.jsonl.zstd > /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/bash-jobs-lifecycle-residual/runtime-session-1cd3843a-decompressed.jsonl
+/Users/devin/dsh-fleet54-runtime/dsh-gpui > /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/bash-jobs-lifecycle-residual/gpui-launch.log 2>&1 &
+NVIDIA_NIM_API_KEY=<secret> python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/bash-jobs-lifecycle-residual/desktop_admission_probe.py
+NVIDIA_NIM_API_KEY=<secret> python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/bash-jobs-lifecycle-residual/desktop_lifecycle_probe.py

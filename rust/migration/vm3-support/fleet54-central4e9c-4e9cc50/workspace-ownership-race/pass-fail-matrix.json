@@ -1,0 +1,147 @@
+[
+  {
+    "candidate_observed": {
+      "binary": "dsh",
+      "built_at": "2026-11-29T11:33:17.537254+00:00",
+      "candidate_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+      "commit_matches": true,
+      "manifest_path": "/Users/devin/dsh-fleet54-runtime/build-manifest.json",
+      "manifest_sha256": "694fafc98efc8008d6109e12cfacbee27c808d8d3ca8ed21ce19aa149c188c58",
+      "manifest_size": 59126688,
+      "mtime_epoch": 1795951997.31343,
+      "sha256": "694fafc98efc8008d6109e12cfacbee27c808d8d3ca8ed21ce19aa149c188c58",
+      "sha256_matches": true,
+      "size": 59126688,
+      "size_matches": true,
+      "verified_at": "2026-11-29T11:52:17Z"
+    },
+    "check": "binary freshness",
+    "evidence": "binary-verification.txt; build-manifest-copy.json",
+    "oracle_expected": "manifest candidate 4e9cc501 and sha256/size match",
+    "result": "pass"
+  },
+  {
+    "candidate_observed": {
+      "all_initial_id": true,
+      "distinct_ids": [
+        "wo-held-1795953168"
+      ],
+      "errors": [],
+      "ids": [
+        "wo-held-1795953168",
+        "wo-held-1795953168",
+        "wo-held-1795953168",
+        "wo-held-1795953168",
+        "wo-held-1795953168",
+        "wo-held-1795953168",
+        "wo-held-1795953168",
+        "wo-held-1795953168"
+      ],
+      "response_count": 8
+    },
+    "check": "same-process concurrent duplicate prevention",
+    "evidence": "runtime-result.json",
+    "oracle_expected": "8 concurrent same-name creates resolve to one reused identity without errors",
+    "result": "pass"
+  },
+  {
+    "candidate_observed": {
+      "returned_session_id": "session-d1232628-15a4-4884-afe2-6adce2515861"
+    },
+    "check": "cross-process create while writer held",
+    "evidence": "runtime-result.json",
+    "oracle_expected": "foreign create leaves held session unchanged and mints a replacement",
+    "result": "pass"
+  },
+  {
+    "candidate_observed": "session/unavailable",
+    "check": "cross-process rename writer ownership error",
+    "evidence": "runtime-result.json; backend.rs:3163-3179",
+    "oracle_expected": "session/writer-held with sessionId; no foreign commit",
+    "result": "fail"
+  },
+  {
+    "candidate_observed": null,
+    "check": "owner rename commit",
+    "evidence": "runtime-result.json",
+    "oracle_expected": "holding owner rename commits exactly once",
+    "result": "pass"
+  },
+  {
+    "candidate_observed": null,
+    "check": "abrupt relaunch recovery",
+    "evidence": "runtime-result.json",
+    "oracle_expected": "kernel lock release permits blank reclaim without a duplicate",
+    "result": "pass"
+  },
+  {
+    "candidate_observed": {
+      "cross_process_rename_occurrences": 0,
+      "owner_rename_occurrences": 1,
+      "turn_start_occurrences": 0
+    },
+    "check": "event log recovery",
+    "evidence": "runtime-result.json",
+    "oracle_expected": "owner rename present once; rejected foreign rename absent",
+    "result": "pass"
+  },
+  {
+    "candidate_observed": 1,
+    "check": "post-relaunch list duplicate prevention",
+    "evidence": "runtime-result.json",
+    "oracle_expected": "held session occurs once",
+    "result": "pass"
+  },
+  {
+    "candidate_observed": {
+      "asOfSeq": -1,
+      "title": null
+    },
+    "check": "projection identity isolation",
+    "evidence": "runtime-result.json; backend.rs:2783-2831",
+    "oracle_expected": "eventless replacement title is null or absent, never the held session title",
+    "result": "pass"
+  },
+  {
+    "candidate_observed": "direct backend.session_create registration",
+    "check": "production create command-plane wiring",
+    "evidence": "backend.rs:5437-5445 vs commands.ts:120-158",
+    "oracle_expected": "session/create delegates to ownership-aware command controller",
+    "result": "fail"
+  },
+  {
+    "candidate_observed": "direct backend.session_rename/append_events registration",
+    "check": "production rename command-plane wiring",
+    "evidence": "backend.rs:5463-5471 and 3163-3179 vs commands.ts:202-210",
+    "oracle_expected": "session/rename resolves through ownership-aware command controller",
+    "result": "fail"
+  },
+  {
+    "candidate_observed": "central allocate_facade_token plus stable cold tokens and live preference",
+    "check": "projection facade identity mechanism",
+    "evidence": "backend.rs:2783-2831; integration.rs:193-195,264-270",
+    "oracle_expected": "cold and live facades use one collision-free token space and live facades are preferred",
+    "result": "pass"
+  },
+  {
+    "candidate_observed": "detach_without_close and direct post-publication flush propagation remain",
+    "check": "write-handle rollback",
+    "evidence": "runtime.rs:482-490,534-540,619-624; backend.rs:4304-4312",
+    "oracle_expected": "all post-acquisition failures close/release/unregister before error visibility",
+    "result": "fail"
+  },
+  {
+    "candidate_observed": "post-publication is_blank check remains",
+    "check": "blankness veto ordering",
+    "evidence": "agent.rs:582-602; live.rs:1097-1120",
+    "oracle_expected": "blankness rechecked inside pre-publication setup",
+    "result": "fail"
+  },
+  {
+    "candidate_observed": "direct map_resume_error",
+    "check": "resume failure winner recheck",
+    "evidence": "agent.rs:275-303,751-762",
+    "oracle_expected": "error path re-reads liveAgent before writer-held",
+    "result": "fail"
+  }
+]

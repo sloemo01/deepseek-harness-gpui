@@ -1,0 +1,327 @@
+2026-11-29T11:40:55.567099Z locked: lane=runtime-smoke-version-preview pid=33910 acquired=2026-11-29T11:40:50.323573Z 
+2026-11-29T11:40:57.587001Z locked: lane=runtime-smoke-version-preview pid=33910 acquired=2026-11-29T11:40:50.323573Z 
+2026-11-29T11:40:59.589532Z locked: lane=runtime-smoke-version-preview pid=33910 acquired=2026-11-29T11:40:50.323573Z 
+2026-11-29T11:41:01.630358Z locked: lane=runtime-smoke-version-preview pid=33910 acquired=2026-11-29T11:40:50.323573Z 
+2026-11-29T11:41:03.665782Z locked: lane=runtime-smoke-version-preview pid=33910 acquired=2026-11-29T11:40:50.323573Z 
+2026-11-29T11:41:05.699443Z locked: lane=tool-rows-residual pid=41982 acquired=2026-11-29T11:41:05.280727Z 
+2026-11-29T11:41:07.721327Z locked: lane=tool-rows-residual pid=41982 acquired=2026-11-29T11:41:05.280727Z 
+2026-11-29T11:41:09.770144Z locked: lane=tool-rows-residual pid=41982 acquired=2026-11-29T11:41:05.280727Z 
+2026-11-29T11:41:11.814075Z locked: lane=tool-rows-residual pid=41982 acquired=2026-11-29T11:41:05.280727Z 
+2026-11-29T11:41:13.865947Z locked: lane=tool-rows-residual pid=41982 acquired=2026-11-29T11:41:05.280727Z 
+2026-11-29T11:41:15.915466Z locked: lane=tool-rows-residual pid=41982 acquired=2026-11-29T11:41:05.280727Z 
+2026-11-29T11:41:17.941243Z locked: lane=tool-rows-residual pid=41982 acquired=2026-11-29T11:41:05.280727Z 
+2026-11-29T11:41:19.956687Z locked: lane=tool-rows-residual pid=41982 acquired=2026-11-29T11:41:05.280727Z 
+2026-11-29T11:41:21.972404Z locked: lane=tool-rows-residual pid=41982 acquired=2026-11-29T11:41:05.280727Z 
+2026-11-29T11:41:23.993090Z locked: lane=tool-rows-residual pid=41982 acquired=2026-11-29T11:41:05.280727Z 
+2026-11-29T11:41:26.026867Z locked: lane=tool-rows-residual pid=41982 acquired=2026-11-29T11:41:05.280727Z 
+2026-11-29T11:41:28.080293Z locked: lane=commands-catalog-residual pid=36870 acquired=2026-11-29T11:41:27Z token=36870-commands-catalog 
+2026-11-29T11:41:30.096399Z locked: lane=commands-catalog-residual pid=36870 acquired=2026-11-29T11:41:27Z token=36870-commands-catalog 
+2026-11-29T11:41:32.116800Z locked: lane=commands-catalog-residual pid=36870 acquired=2026-11-29T11:41:27Z token=36870-commands-catalog 
+2026-11-29T11:41:34.136553Z locked: lane=commands-catalog-residual pid=36870 acquired=2026-11-29T11:41:27Z token=36870-commands-catalog 
+2026-11-29T11:41:36.175097Z locked: lane=commands-catalog-residual pid=36870 acquired=2026-11-29T11:41:27Z token=36870-commands-catalog 
+2026-11-29T11:41:38.188010Z locked: lane=stats-pills-elapsed-residual pid=41895 acquired=2026-11-29T11:41:37.565378Z 
+2026-11-29T11:41:40.196298Z locked: lane=stats-pills-elapsed-residual pid=41895 acquired=2026-11-29T11:41:37.565378Z 
+2026-11-29T11:41:42.223039Z locked: lane=stats-pills-elapsed-residual pid=41895 acquired=2026-11-29T11:41:37.565378Z 
+2026-11-29T11:41:44.232169Z locked: lane=stats-pills-elapsed-residual pid=41895 acquired=2026-11-29T11:41:37.565378Z 
+2026-11-29T11:41:46.237462Z locked: lane=stats-pills-elapsed-residual pid=41895 acquired=2026-11-29T11:41:37.565378Z 
+2026-11-29T11:41:48.291050Z locked: lane=stats-pills-elapsed-residual pid=41895 acquired=2026-11-29T11:41:37.565378Z 
+2026-11-29T11:41:50.330022Z locked: lane=stats-pills-elapsed-residual pid=41895 acquired=2026-11-29T11:41:37.565378Z 
+2026-11-29T11:41:52.349880Z locked: lane=stats-pills-elapsed-residual pid=41895 acquired=2026-11-29T11:41:37.565378Z 
+2026-11-29T11:41:54.404248Z locked: lane=stats-pills-elapsed-residual pid=41895 acquired=2026-11-29T11:41:37.565378Z 
+2026-11-29T11:41:56.419304Z locked: lane=stats-pills-elapsed-residual pid=41895 acquired=2026-11-29T11:41:37.565378Z 
+2026-11-29T11:41:58.440781Z locked: lane=stats-pills-elapsed-residual pid=41895 acquired=2026-11-29T11:41:37.565378Z 
+2026-11-29T11:42:00.466590Z locked: lane=stats-pills-elapsed-residual pid=41895 acquired=2026-11-29T11:41:37.565378Z 
+2026-11-29T11:42:02.521251Z locked: lane=stats-pills-elapsed-residual pid=41895 acquired=2026-11-29T11:41:37.565378Z 
+2026-11-29T11:42:04.551156Z locked: lane=stats-pills-elapsed-residual pid=41895 acquired=2026-11-29T11:41:37.565378Z 
+2026-11-29T11:42:06.569902Z locked: lane=stats-pills-elapsed-residual pid=41895 acquired=2026-11-29T11:41:37.565378Z 
+2026-11-29T11:42:08.587196Z locked: lane=stats-pills-elapsed-residual pid=41895 acquired=2026-11-29T11:41:37.565378Z 
+2026-11-29T11:42:10.589525Z locked: lane=stats-pills-elapsed-residual pid=41895 acquired=2026-11-29T11:41:37.565378Z 
+2026-11-29T11:42:12.609010Z locked: lane=workspace-ownership-race pid=92863 acquired=2026-11-29T11:42:11Z 
+2026-11-29T11:42:14.653493Z locked: lane=workspace-ownership-race pid=92863 acquired=2026-11-29T11:42:11Z 
+2026-11-29T11:42:16.702182Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:42:18.755119Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:42:20.797346Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:42:22.844317Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:42:24.861047Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:42:26.883572Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:42:28.904707Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:42:30.924768Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:42:32.970833Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:42:34.986849Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:42:36.987625Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:42:38.999702Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:42:41.018317Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:42:43.051140Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:42:45.076966Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:42:47.106190Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:42:49.145054Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:42:51.185865Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:42:53.201532Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:42:55.235482Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:42:57.236336Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:42:59.238124Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:43:01.289630Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:43:03.346106Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:43:05.388054Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:43:07.414121Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:43:09.419720Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:43:11.456750Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:43:13.501088Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:43:15.513453Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:43:17.549070Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:43:19.597453Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:43:21.617188Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:43:23.634209Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:43:25.687225Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:43:27.717736Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:43:29.765279Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:43:31.822651Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:43:33.868846Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:43:35.911556Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:43:37.932904Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:43:39.986463Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:43:42.036678Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:43:44.065391Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:43:46.066544Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:43:48.088519Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:43:50.134192Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:43:52.172584Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:43:54.189179Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:43:56.247302Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:43:58.274984Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:44:00.283434Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:44:02.332737Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:44:04.365374Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:44:06.379557Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:44:08.395493Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:44:10.443035Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:44:12.492053Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:44:14.532368Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:44:16.554653Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:44:18.598595Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:44:20.617370Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:44:22.630320Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:44:24.647512Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:44:26.687831Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:44:28.705486Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:44:30.723099Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:44:32.761556Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:44:34.806094Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:44:36.850191Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:44:38.853948Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:44:40.870163Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:44:42.896054Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:44:44.923278Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:44:46.956897Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:44:49.004869Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:44:51.016818Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:44:53.041639Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:44:55.052394Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:44:57.109361Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:44:59.112029Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:45:01.143054Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:45:03.151245Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:45:05.171155Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:45:07.226595Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:45:09.257493Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:45:11.299475Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:45:13.347384Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:45:15.398299Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:45:17.446547Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:45:19.479213Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:45:21.508270Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:45:23.539110Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:45:25.560972Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:45:27.564319Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:45:29.606817Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:45:31.622423Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:45:33.665741Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:45:35.707495Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:45:37.730279Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:45:39.778144Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:45:41.828310Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:45:43.881295Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:45:45.915924Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:45:47.923862Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:45:49.975381Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:45:52.000948Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:45:54.029773Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:45:56.071135Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:45:58.078763Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:46:00.084279Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:46:02.118257Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:46:04.168074Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:46:06.194396Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:46:08.228886Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:46:10.255958Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:46:12.272488Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:46:14.275984Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:46:16.303898Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:46:18.310639Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:46:20.348573Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:46:22.358774Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:46:24.368176Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:46:26.421817Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:46:28.456148Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:46:30.507884Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:46:32.517811Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:46:34.533483Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:46:36.583945Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:46:38.636696Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:46:40.653849Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:46:42.657260Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:46:44.661479Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:46:46.702357Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:46:48.709152Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:46:50.736722Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:46:52.749450Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:46:54.781261Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:46:56.801230Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:46:58.841508Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:47:00.848145Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:47:02.887934Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:47:04.892898Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:47:06.928842Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:47:08.934624Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:47:10.939434Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:47:12.955199Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:47:15.005589Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:47:17.018844Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:47:19.045548Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:47:21.105658Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:47:23.130329Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:47:25.173563Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:47:27.216615Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:47:29.274656Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:47:31.321019Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:47:33.359057Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:47:35.394826Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:47:36.583583Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:47:38.640236Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:47:40.643116Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:47:42.649878Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:47:44.672430Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:47:46.709050Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:47:48.753824Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:47:50.755730Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:47:52.796164Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:47:54.806607Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:47:56.827819Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:47:58.846749Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:48:00.864762Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:48:02.886988Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:48:04.942178Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:48:06.966261Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:48:08.999153Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:48:11.015843Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:48:13.024070Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:48:15.065770Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:48:17.121948Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:48:19.123640Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:48:21.176620Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:48:23.229396Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:48:25.255180Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:48:27.300515Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:48:29.351500Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:48:31.377523Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:48:33.399143Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:48:35.435313Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:48:37.447606Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:48:39.498788Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:48:41.511672Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:48:43.548282Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:48:45.561987Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:48:47.584261Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:48:49.637645Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:48:51.684211Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:48:53.720709Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:48:55.728675Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:48:57.732759Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:48:59.790989Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:49:01.798231Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:49:03.827129Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:49:05.866371Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:49:07.877760Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:49:09.901890Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:49:11.941833Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:49:13.987572Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:49:16.029725Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:49:18.051440Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:49:20.090842Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:49:22.140080Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:49:24.143404Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:49:26.169613Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:49:28.179245Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:49:30.188114Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:49:32.204468Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:49:34.252526Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:49:36.283689Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:49:38.295547Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:49:40.317810Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:49:42.362206Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:49:44.362729Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:49:46.387269Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:49:48.425101Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:49:50.480873Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:49:52.492386Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:49:54.538512Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:49:56.602062Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:49:58.647635Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:50:00.678798Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:50:02.704707Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:50:04.715714Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:50:06.738031Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:50:08.795689Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:50:10.818424Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:50:12.847980Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:50:14.862509Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:50:16.867254Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:50:18.916462Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:50:20.953899Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:50:22.966310Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:50:25.015648Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:50:27.073611Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:50:29.091828Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:50:31.117550Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:50:33.157888Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:50:35.185089Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:50:37.201362Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:50:39.252795Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:50:41.257866Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:50:43.309579Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:50:45.369470Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:50:47.427786Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:50:49.451573Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:50:51.509345Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:50:53.570662Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:50:55.584522Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:50:57.601450Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:50:59.611384Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:51:01.659371Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:51:03.720501Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:51:05.740732Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:51:07.791204Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:51:09.814028Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:51:11.849464Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:51:13.902989Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:51:15.949614Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:51:17.955876Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:51:19.962369Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:51:21.993078Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:51:24.044832Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:51:26.088096Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:51:28.093914Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:51:30.132091Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:51:32.157249Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:51:34.196279Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:51:36.246786Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:51:38.270990Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:51:40.316019Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:51:42.343290Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:51:44.357904Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:51:46.372436Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:51:48.420889Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:51:50.453707Z locked: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z 
+2026-11-29T11:51:52.472764Z locked: lane=workspace-relaunch-autoselect-rpc pid=61960 acquired=2026-11-29T11:51:51.552035Z 
+2026-11-29T11:51:54.497442Z locked: lane=workspace-relaunch-autoselect-rpc pid=61960 acquired=2026-11-29T11:51:51.552035Z 
+2026-11-29T11:51:56.525498Z locked: lane=workspace-relaunch-autoselect-rpc pid=61960 acquired=2026-11-29T11:51:51.552035Z 

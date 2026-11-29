@@ -1,0 +1,482 @@
+{
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/right-sidebar-panels-residual",
+  "binary_built_at": "2026-11-29T11:33:17.537254+00:00",
+  "binary_verified_at": "2026-11-29T11:50:47Z",
+  "central_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+  "cleanup": {
+    "artifact_large_runtime_state_copied": false,
+    "commits_or_pushes": false,
+    "product_source_modified": false,
+    "runtime_process_tree_killed": true,
+    "temporary_runtime_state_removed": true
+  },
+  "defect_count": 10,
+  "defects": [
+    {
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:16436-16526",
+        "rust/apps/dsh-gpui/src/main.rs:16527-16649",
+        "rust/apps/dsh-gpui/src/main.rs:21222",
+        "rust/apps/dsh-gpui/src/main.rs:16590"
+      ],
+      "classification": "residual",
+      "evidence": [
+        "screenshots/01a-start-guide-right576.png",
+        "screenshots/01b-guide-cards-zoom.png",
+        "excerpts/main-guide.txt",
+        "excerpts/main-keys-layout.txt",
+        "excerpts/ui-shortcuts-browser-order.txt"
+      ],
+      "id": "RSP54-001",
+      "notes": "Exact-candidate GPUI main.rs has no browser.new or NewBrowser binding. The only open_browser_page caller is the dead More-menu action branch. browser.new appears in ui-shortcuts only as ordering metadata, not as a registered GPUI command. The separate Rust web shell gained a Browser row post-fleet53, but that does not alter the GPUI shell.",
+      "oracle_refs": [
+        "packages/client/ui-sidebar-browser/src/client/definition.tsx:19-25",
+        "packages/client/ui-sidebar-browser/src/client/index.ts:47-63"
+      ],
+      "reproduction": [
+        "Launch exact candidate with a session workspace.",
+        "Open the right-sidebar Start guide with Cmd-J.",
+        "Observe only Workspace files, New terminal, and More tools; no Browser card exists.",
+        "Press Cmd-T; a bash terminal tab is created instead of a Browser page."
+      ],
+      "severity": "critical",
+      "title": "Browser remains inaccessible from the integrated right-sidebar guide and shortcuts"
+    },
+    {
+      "candidate_refs": [
+        "rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:64-69",
+        "rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:121-123",
+        "rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:214-222",
+        "rust/crates/client/ui-sidebar-browser/src/units/u169b/controller.rs:43-67",
+        "rust/crates/client/ui-sidebar-browser/src/units/u169b/view.rs:280-303"
+      ],
+      "classification": "residual",
+      "evidence": [
+        "excerpts/browser-frame.txt",
+        "excerpts/browser-controller.txt",
+        "excerpts/browser-view.txt",
+        "logs/static-mechanical-checks.log"
+      ],
+      "id": "RSP54-002",
+      "notes": "Exact-candidate git grep found no production consumer of pending_requests or handle_loaded/handle_load_failed outside this in-memory browser unit/tests.",
+      "oracle_refs": [
+        "packages/client/ui-sidebar-browser/src/client/view/BrowserBody.tsx:116-129",
+        "packages/client/ui-sidebar-browser/src/client/browser/IframeImpl.ts:84-89",
+        "packages/client/ui-sidebar-browser/src/client/electron/ElectronWebViewImpl.ts:52-86"
+      ],
+      "reproduction": [
+        "Inspect exact candidate source or expose a Browser tab through any future access path.",
+        "Load any URL.",
+        "MemoryBrowserFrame only stores pending_requests; no production carrier consumes them or reports load completion.",
+        "The viewport remains either loading text or an empty string rather than web content."
+      ],
+      "severity": "critical",
+      "title": "Rust Browser has no real native web-content carrier or load-completion path"
+    },
+    {
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:16527-16649",
+        "rust/apps/dsh-gpui/src/main.rs:16579"
+      ],
+      "classification": "residual",
+      "evidence": [
+        "screenshots/02-more-tools-menu.png",
+        "screenshots/02a-more-menu-right576.png",
+        "excerpts/main-guide.txt"
+      ],
+      "id": "RSP54-003",
+      "notes": "The candidate contains dead terminal/browser menu action branches, but no entry can generate those actions because the array length is zero.",
+      "oracle_refs": [
+        "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.tsx:161-170",
+        "packages/client/ui-sidebar-right/src/client/tabs/guide/guide-pins.ts:6"
+      ],
+      "reproduction": [
+        "Open the Start guide.",
+        "Click More tools.",
+        "Observe only Browse other plugins and Create your plugin; there are no terminal/browser/custom entries and no pin controls.",
+        "Inspect exact source: menu_entries is a zero-length array."
+      ],
+      "severity": "major",
+      "title": "More tools menu has no tool entries or pin customization rows"
+    },
+    {
+      "candidate_refs": [
+        "rust/crates/client/ui-sidebar-terminal/src/units/u168c/view.rs:239-327",
+        "rust/apps/dsh-gpui/src/main.rs:16042-16056",
+        "rust/apps/dsh-gpui/src/main.rs:16216"
+      ],
+      "classification": "residual",
+      "evidence": [
+        "excerpts/terminal-view.txt",
+        "excerpts/main-terminal-render.txt",
+        "logs/static-mechanical-checks.log"
+      ],
+      "id": "RSP54-004",
+      "notes": "Mechanical exact-candidate grep found no TerminalBodyView reference in integrated main.rs.",
+      "oracle_refs": [
+        "packages/client/ui-sidebar-terminal/src/client/terminal.tsx:31-45"
+      ],
+      "reproduction": [
+        "Open or restore a terminal identity that no longer exists.",
+        "The integrated path never constructs TerminalBodyView.",
+        "Instead of centered missing-terminal artwork, alert copy, and a New terminal action, it falls through to generic bottom failed/error text or the guide when no active terminal view exists."
+      ],
+      "severity": "major",
+      "title": "Missing terminal recovery state is implemented but not integrated"
+    },
+    {
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:16203-16216",
+        "rust/apps/dsh-gpui/src/main.rs:16218-16649"
+      ],
+      "classification": "residual",
+      "evidence": [
+        "excerpts/main-guide.txt"
+      ],
+      "id": "RSP54-005",
+      "notes": "The browser branch has a narrow tab.unavailable fallback only when browser view construction fails; it is not a generic unknown-kind fallback.",
+      "oracle_refs": [],
+      "reproduction": [
+        "Create or restore a right-sidebar tab whose kind is not files, terminal, browser, or guide.",
+        "Render the right sidebar.",
+        "The final else branch renders the Start guide for that unknown kind rather than tab.unavailable."
+      ],
+      "severity": "major",
+      "title": "Unknown sidebar tab kinds fall through to the Start guide instead of tab.unavailable"
+    },
+    {
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:16419-16427",
+        "rust/apps/dsh-gpui/src/main.rs:21222-21223",
+        "rust/apps/dsh-gpui/src/main.rs:21279-21280"
+      ],
+      "classification": "residual",
+      "evidence": [
+        "screenshots/01a-start-guide-right576.png",
+        "screenshots/08-cmd-t-effect.png",
+        "screenshots/08a-cmd-t-readonly-right576.png",
+        "excerpts/main-keys-layout.txt",
+        "excerpts/gpui-secondary-modifier.txt"
+      ],
+      "id": "RSP54-006",
+      "notes": "GPUI secondary means Cmd on macOS. This combines an incorrect visible label, a mismatched actual Files binding, and a Browser shortcut conflict.",
+      "oracle_refs": [
+        "packages/client/ui-sidebar-files/src/client/index.ts:130-139",
+        "packages/client/ui-sidebar-browser/src/client/index.ts:47-63"
+      ],
+      "reproduction": [
+        "Open Start guide; Workspace files shows option+command+P.",
+        "Inspect integrated bindings: files are command+shift+F, while oracle desktop files are command+P.",
+        "Press Cmd-T at runtime; observe a new bash terminal tab rather than Browser."
+      ],
+      "severity": "major",
+      "title": "Workspace-files/Browser shortcut semantics diverge from the oracle and visible shortcut chip"
+    },
+    {
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:16218-16229"
+      ],
+      "classification": "residual",
+      "evidence": [
+        "excerpts/main-guide.txt",
+        "excerpts/gpui-taffy-unsafe-center.txt"
+      ],
+      "id": "RSP54-007",
+      "notes": "This is now mechanically stronger than fleet53: GPUI justify_center maps to taffy JustifyContent::Center, and taffy 0.9.0 explicitly sets is_safe=false with TODO safe alignment.",
+      "oracle_refs": [
+        "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.module.css:4-19"
+      ],
+      "reproduction": [
+        "Populate enough guide entries or shrink the right-sidebar height so the guide overflows.",
+        "Scroll to the top.",
+        "Plain centering can keep leading content clipped/unreachable; the oracle uses justify-content: safe center so overflow starts at the top."
+      ],
+      "severity": "medium",
+      "title": "Guide vertical overflow does not implement safe centering"
+    },
+    {
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:13940-13973",
+        "rust/apps/dsh-gpui/src/main.rs:13975-13980"
+      ],
+      "classification": "residual",
+      "evidence": [
+        "excerpts/main-browser-actions.txt"
+      ],
+      "id": "RSP54-008",
+      "notes": "The same early return also treats any same-kind tab in secondary/floating panes as globally unique, which is occurrence semantics rather than oracle pane semantics.",
+      "oracle_refs": [
+        "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.tsx:138-142"
+      ],
+      "reproduction": [
+        "Open Files in one right-sidebar pane and leave/restore a Start guide in another pane.",
+        "Use the guide's Workspace files card.",
+        "open_dock_page finds the existing files kind, selects it, expands/unhides the sidebar, and returns before the guide-close block."
+      ],
+      "severity": "medium",
+      "title": "Revealing an existing Files page from the guide leaves the source guide open and deduplicates across panes"
+    },
+    {
+      "candidate_refs": [
+        "rust/crates/api/terminal-controller/src/units/u004c/client.rs:118-161",
+        "rust/crates/api/terminal-controller/src/units/u004c/model.rs:164-200",
+        "rust/crates/api/terminal-controller/src/units/u004c/model.rs:303-335",
+        "rust/apps/dsh-gpui/src/main.rs:integrated_terminal_render_through_before_files byte-identical to fleet53"
+      ],
+      "classification": "residual (changed scope: read-only banner not reproduced)",
+      "evidence": [
+        "screenshots/06a-terminal-blank-right576.png",
+        "screenshots/07a-shell-echo-right576.png",
+        "screenshots/08a-cmd-t-readonly-right576.png",
+        "logs/runtime-actions.jsonl",
+        "excerpts/terminal-client.txt",
+        "excerpts/terminal-model.txt"
+      ],
+      "id": "RSP54-009",
+      "notes": "Exact-candidate runtime confirms the blank/missing-input portion. The fleet53 read-only ownership banner did not reproduce within the one-second Cmd-T capture, so that portion is changed/not proven rather than copied forward. The GPUI terminal render block and terminal-controller client/model files are byte-identical to fleet53.",
+      "oracle_refs": [
+        "packages/api/terminal-controller/src/client/model.ts:124-152",
+        "packages/api/terminal-controller/src/terminal.ts:85-121"
+      ],
+      "reproduction": [
+        "Open a terminal through the shell chooser, then press Ctrl-backquote to create another terminal.",
+        "Wait five seconds. The fresh terminal surface remains blank in the right-crop screenshot.",
+        "Focus/type echo RSP54_SHELL_OK; output appears but the echoed command line/initial prompt history is absent.",
+        "Press Cmd-T. A third fresh bash tab appears; its surface is blank at capture. The fleet53 read-only banner does not appear in this exact-candidate run."
+      ],
+      "severity": "major",
+      "title": "Fresh terminal startup remains unstable: blank initial terminal screens and missing echoed input history"
+    },
+    {
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:13940-13973",
+        "rust/apps/dsh-gpui/src/main.rs:13979-13980"
+      ],
+      "classification": "residual",
+      "evidence": [
+        "excerpts/main-browser-actions.txt"
+      ],
+      "id": "RSP54-010",
+      "notes": "This was latent/inaccessible at runtime because Browser access is missing, but it is a direct static mismatch with the oracle contract.",
+      "oracle_refs": [
+        "packages/client/ui-sidebar-browser/src/client/definition.tsx:19"
+      ],
+      "reproduction": [
+        "Create one Browser page.",
+        "Invoke Browser creation again.",
+        "open_browser_page delegates to open_dock_page, which searches every primary/secondary/floating pane for tab.id == browser and returns that existing tab instead of constructing another BrowserController."
+      ],
+      "severity": "medium",
+      "title": "Browser cannot support multiple simultaneous pages despite oracle multiple=true"
+    }
+  ],
+  "evidence": "evidence.md",
+  "lane": "right-sidebar-panels-residual",
+  "machine_readable_logs": [
+    "logs/runtime-actions.jsonl",
+    "logs/binary-verification.json",
+    "logs/runtime-crops.json",
+    "logs/static-mechanical-checks.log",
+    "logs/fleet53-to-4e9c-relevant-block-compare.json",
+    "runtime-observations.json"
+  ],
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "pass_fail_matrix": "pass-fail-matrix.json",
+  "positive_findings": [
+    "Exact binaries matched the fleet54 manifest before launch.",
+    "Default right-sidebar geometry is mechanically 576px for a 1280px window and the layout solver matches the oracle.",
+    "Core guide capsule geometry, trailing 10% spacer, shell chooser implementation geometry, and compass/copy/chips are present in exact source.",
+    "Runtime was serialized and cleaned; shell chooser and echo interaction completed."
+  ],
+  "runtime": {
+    "backend_ready": true,
+    "backend_ready_at": "2026-11-29T11:53:54Z",
+    "binary": "/Users/devin/dsh-fleet54-runtime/dsh-gpui",
+    "binary_built_at": "2026-11-29T11:33:17.537254+00:00",
+    "binary_verification": {
+      "binaries": {
+        "dsh": {
+          "manifest": {
+            "mtime": "2026-11-29T11:33:17.313430+00:00",
+            "sha256": "694fafc98efc8008d6109e12cfacbee27c808d8d3ca8ed21ce19aa149c188c58",
+            "size": 59126688
+          },
+          "mtime_utc": "2026-11-29T11:33:17Z",
+          "path": "/Users/devin/dsh-fleet54-runtime/dsh",
+          "sha256": "694fafc98efc8008d6109e12cfacbee27c808d8d3ca8ed21ce19aa149c188c58",
+          "size": 59126688
+        },
+        "dsh-gpui": {
+          "manifest": {
+            "mtime": "2026-11-29T11:33:17.409582+00:00",
+            "sha256": "571c520073f6e8bc1aaa1321e83364e8793bad1cee06ce11ac979b7c0ac911c0",
+            "size": 59442784
+          },
+          "mtime_utc": "2026-11-29T11:33:17Z",
+          "path": "/Users/devin/dsh-fleet54-runtime/dsh-gpui",
+          "sha256": "571c520073f6e8bc1aaa1321e83364e8793bad1cee06ce11ac979b7c0ac911c0",
+          "size": 59442784
+        }
+      },
+      "fresh": true,
+      "manifest": "/Users/devin/dsh-fleet54-runtime/build-manifest.json",
+      "manifest_built_at": "2026-11-29T11:33:17.537254+00:00",
+      "manifest_candidate_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+      "mismatches": [],
+      "verified_at": "2026-11-29T11:50:47Z"
+    },
+    "central_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+    "expected_right_sidebar_width_css_px": 576,
+    "finished_at": "2026-11-29T11:54:35Z",
+    "lane": "right-sidebar-panels-residual",
+    "launched_at": "2026-11-29T11:53:39Z",
+    "lock": {
+      "acquired_at": "2026-11-29T11:53:39Z",
+      "owner_pid": 11163,
+      "path": "/tmp/dsh54-runtime-lock"
+    },
+    "lock_released_at": "2026-11-29T11:54:35Z",
+    "observed_right_sidebar_track": "x=864..1440 in the 1600x1200 screenshot coordinate system for the 1280px window",
+    "observed_right_sidebar_width_css_px": 576,
+    "pid": 27760,
+    "process_exit": 0,
+    "runtime_state_removed": true,
+    "screenshots": [
+      {
+        "attempt": 1,
+        "bytes": 1428243,
+        "captured_at": "2026-11-29T11:54:12Z",
+        "file": "screenshots/01-start-guide.png",
+        "sha256": "7957614b1fe958e027774c2372778dbf413f97d1ed46f8028ab3a264a6d6cc28"
+      },
+      {
+        "bytes": 36574,
+        "captured_at": "2026-11-29T11:54:12Z",
+        "crop": [
+          864,
+          190,
+          1440,
+          1010
+        ],
+        "file": "screenshots/01a-start-guide-right576.png",
+        "sha256": "b63c9928774320992c6cbd873f91f0cd0f22b9369357f73c04bc2ea2da4ddc73"
+      },
+      {
+        "bytes": 21362,
+        "captured_at": "2026-11-29T11:54:12Z",
+        "crop": [
+          940,
+          469,
+          1420,
+          846
+        ],
+        "file": "screenshots/01b-guide-cards-zoom.png",
+        "sha256": "241d62b5638edabcc54a22dedbec42f27db8dfd793dd2578141e6ca7003fd61f"
+      }
+    ],
+    "session_opened": true,
+    "shared_legacy_payload_cache_symlinked": true,
+    "terminal_opened": true,
+    "visual_inspection": {
+      "cmd_t": "08a shows a third bash tab after Cmd-T and a blank surface; no read-only Take control banner is visible in this run",
+      "inspected_at": "2026-11-29T11:56:30Z",
+      "method": "human visual inspection of exact-candidate screenshots embedded in validation context",
+      "more_menu": "02a shows only Browse other plugins and Create your plugin; no tool entries or pin rows",
+      "shell_echo": "07a shows RSP54_SHELL_OK and bash-5.3 prompt, but not the typed echo command line/initial prompt history",
+      "shell_menu": "03a shows bash and zsh rows with bash checked",
+      "start_guide": "01a shows exactly Workspace files, New terminal, More tools; no Browser card; Workspace files chip visibly shows option+command+P",
+      "terminal_blank": "06a shows two bash tabs and an empty terminal surface after five seconds"
+    },
+    "window_metrics_after_open": {
+      "height": 820,
+      "width": 1280,
+      "x": 160,
+      "y": 190
+    }
+  },
+  "screenshots": [
+    {
+      "bytes": 1507691,
+      "file": "screenshots/00-backend-ready.png",
+      "sha256": "646345ba2d1231154ed1b28da20581a7042ec99c547f73d1391fda7cf704f3e4"
+    },
+    {
+      "bytes": 1428243,
+      "file": "screenshots/01-start-guide.png",
+      "sha256": "7957614b1fe958e027774c2372778dbf413f97d1ed46f8028ab3a264a6d6cc28"
+    },
+    {
+      "bytes": 36574,
+      "file": "screenshots/01a-start-guide-right576.png",
+      "sha256": "b63c9928774320992c6cbd873f91f0cd0f22b9369357f73c04bc2ea2da4ddc73"
+    },
+    {
+      "bytes": 21362,
+      "file": "screenshots/01b-guide-cards-zoom.png",
+      "sha256": "241d62b5638edabcc54a22dedbec42f27db8dfd793dd2578141e6ca7003fd61f"
+    },
+    {
+      "bytes": 1440485,
+      "file": "screenshots/02-more-tools-menu.png",
+      "sha256": "1f8f3b8e4e2f354400ada2deacca611c8bb5a4b26a0ab4b017f2432b9692daea"
+    },
+    {
+      "bytes": 45152,
+      "file": "screenshots/02a-more-menu-right576.png",
+      "sha256": "1991f4895d4c820ce58b15b816f8262edc3f4921d2bbde717ab6a5d8681796f4"
+    },
+    {
+      "bytes": 1434564,
+      "file": "screenshots/03-shell-menu.png",
+      "sha256": "a1365dca7edc2ae38cb1fa7976b81367d92b89153ccc6557451fae051efb1bcc"
+    },
+    {
+      "bytes": 41110,
+      "file": "screenshots/03a-shell-menu-right576.png",
+      "sha256": "4ed8ef7bebf775b22332a2455013d8808a94dcc36c0bab51bf75550f764dd10d"
+    },
+    {
+      "bytes": 1411311,
+      "file": "screenshots/04-terminal-after-shell-row.png",
+      "sha256": "da644b4058002c172b9ee9533c1f4ee95e9824f29c3e7d6782ab4c1353da6c79"
+    },
+    {
+      "bytes": 1412631,
+      "file": "screenshots/05-terminal-shortcut.png",
+      "sha256": "7f1fa39199e6c1436965680b6dce56efbee1a0df7e5733a5733c17fe6da1da4b"
+    },
+    {
+      "bytes": 1412560,
+      "file": "screenshots/06-terminal-after-owner-wait.png",
+      "sha256": "690554315ec40a9f5837f349aa083ea0507f10633d95feb9cd3af692a0a9f9b6"
+    },
+    {
+      "bytes": 19272,
+      "file": "screenshots/06a-terminal-blank-right576.png",
+      "sha256": "8a64b8fd0fdd135c5dae063522855eca9ff5f12ea2db714520a03a7930fa6918"
+    },
+    {
+      "bytes": 1417875,
+      "file": "screenshots/07-shell-prompt-echo.png",
+      "sha256": "e74c550a6d31366acd1dd5690e14f4a487f81ed26ccc04070493310659ff994d"
+    },
+    {
+      "bytes": 23391,
+      "file": "screenshots/07a-shell-echo-right576.png",
+      "sha256": "78340b70fc5d61368e2b8b89f6e75e81010419f90a3fbdf64107da05abe3dad9"
+    },
+    {
+      "bytes": 1412524,
+      "file": "screenshots/08-cmd-t-effect.png",
+      "sha256": "9229d7ddd4df5d4aa1b81c4f9ad899856ded61ee1e1731e21846a992111905b5"
+    },
+    {
+      "bytes": 19566,
+      "file": "screenshots/08a-cmd-t-readonly-right576.png",
+      "sha256": "18358a9ae6980b8bcb6946ad18c85ae5c079b837fe08c81c0beb133e9e933e57"
+    }
+  ],
+  "static_analysis": "static-analysis.json",
+  "status": "fail",
+  "summary": "FAIL: exact-candidate static validation found 10 residual defects. Browser remains inaccessible in GPUI (Cmd-T opens terminal), has no real web carrier, and cannot satisfy multiple=true; More tools is empty; missing-terminal and unknown-kind recovery remain unintegrated; shortcuts mismatch oracle; guide overflow uses unsafe centering; existing-page guide-close semantics remain wrong; fresh-terminal blank/missing-input symptoms are runtime-confirmed, while the fleet53 read-only banner did not reproduce in this run. Post-fleet53 Browser improvements in the separate Rust web shell do not reach rust/apps/dsh-gpui."
+}

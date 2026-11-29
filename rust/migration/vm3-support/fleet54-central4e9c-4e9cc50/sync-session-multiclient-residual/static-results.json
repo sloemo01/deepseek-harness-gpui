@@ -1,0 +1,283 @@
+{
+  "assessment_note": "verdicts corrected for exact 4e9cc501 after mechanical diff; the original fleet53 script template hardcoded the old SMC-002 residual verdict and was not copied blindly",
+  "blob_comparison_to_fleet53": {
+    "rust/apps/dsh-gpui/src/remote.rs": {
+      "candidate_lines": 1818,
+      "candidate_sha256": "228669a9eda7456caee63f969319809677e76e28ded5c278052bbd099df2e6b8",
+      "fleet53_sha256": "228669a9eda7456caee63f969319809677e76e28ded5c278052bbd099df2e6b8",
+      "present_in_fleet53": true,
+      "same_as_fleet53": true
+    },
+    "rust/apps/web/src/backend.rs": {
+      "candidate_lines": 10181,
+      "candidate_sha256": "6bc8cf5942dbdc944e6f3ea6b9cdae5236e04d3e75b3c19f82d1302c160bd0d9",
+      "fleet53_sha256": "ed4913e3decca7eb5d9c360032937ffeccd54a132afa2321957a7ebe5f64f899",
+      "present_in_fleet53": true,
+      "same_as_fleet53": false
+    },
+    "rust/apps/web/src/title_plane.rs": {
+      "candidate_lines": 868,
+      "candidate_sha256": "ebf736efdc550c27100ac525a466df8cec227d466855033b8d6fe7f616b6b801",
+      "fleet53_sha256": "ebf736efdc550c27100ac525a466df8cec227d466855033b8d6fe7f616b6b801",
+      "present_in_fleet53": true,
+      "same_as_fleet53": true
+    },
+    "rust/crates/api/session-controller/src/units/u002/commands.rs": {
+      "candidate_lines": 1045,
+      "candidate_sha256": "d2901a16417cd9bb83c6982b6a05fd1ad986d07034b638cfe42b6efdc3639a0a",
+      "fleet53_sha256": "d2901a16417cd9bb83c6982b6a05fd1ad986d07034b638cfe42b6efdc3639a0a",
+      "present_in_fleet53": true,
+      "same_as_fleet53": true
+    },
+    "rust/crates/api/session-controller/src/units/u003/manager.rs": {
+      "candidate_lines": 1226,
+      "candidate_sha256": "1d8a43446eba10eabcef2dc46f8b8cf5a174d8664e7d2370362a42b458d1a97a",
+      "fleet53_sha256": "1d8a43446eba10eabcef2dc46f8b8cf5a174d8664e7d2370362a42b458d1a97a",
+      "present_in_fleet53": true,
+      "same_as_fleet53": true
+    },
+    "rust/crates/api/session-controller/src/units/u003/projections.rs": {
+      "candidate_lines": 246,
+      "candidate_sha256": "7aff42f80af1febb3536f29620c2c130ecd3b6f23d3ee0e175de1f9c0ef2976c",
+      "fleet53_sha256": "7aff42f80af1febb3536f29620c2c130ecd3b6f23d3ee0e175de1f9c0ef2976c",
+      "present_in_fleet53": true,
+      "same_as_fleet53": true
+    },
+    "rust/crates/session/session-persistence/src/runtime.rs": {
+      "candidate_lines": 853,
+      "candidate_sha256": "360e2d58913ddd84e8fd42efc18551e4a710e9116b8247a5ffa54df8261e0913",
+      "fleet53_sha256": "360e2d58913ddd84e8fd42efc18551e4a710e9116b8247a5ffa54df8261e0913",
+      "present_in_fleet53": true,
+      "same_as_fleet53": true
+    },
+    "rust/crates/session/session-projection/src/integration.rs": {
+      "candidate_lines": 1345,
+      "candidate_sha256": "a4187e3f44c93d0cb203b657d6c048050b512b9c74bc74b0ed3c2c15c172aeb4",
+      "fleet53_sha256": "c1bffda23550d43f14f6de9973c09833bba6ca897de80aac078924d7e2e30693",
+      "present_in_fleet53": true,
+      "same_as_fleet53": false
+    },
+    "rust/crates/session/session-projection/src/units/u038a/mod.rs": {
+      "candidate_lines": 1574,
+      "candidate_sha256": "ade4ddb05a179c894a1c4d2f11721a04d468e128ed649776dce20c1a24f682ca",
+      "fleet53_sha256": "ade4ddb05a179c894a1c4d2f11721a04d468e128ed649776dce20c1a24f682ca",
+      "present_in_fleet53": true,
+      "same_as_fleet53": true
+    },
+    "rust/crates/session/session-title/src/units/u037c/mod.rs": {
+      "candidate_lines": 1164,
+      "candidate_sha256": "50ccb2b6e2b7c179905107bc99a2c445ef8a5a9cede5ad38c82a20da0ed6f6a3",
+      "fleet53_sha256": "50ccb2b6e2b7c179905107bc99a2c445ef8a5a9cede5ad38c82a20da0ed6f6a3",
+      "present_in_fleet53": true,
+      "same_as_fleet53": true
+    }
+  },
+  "candidate_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+  "created_at": "2026-11-29T11:34:21Z",
+  "derived": {
+    "failed_listener_never_invoked": true,
+    "fleet53_independent_backend_counter_removed": true,
+    "follow_has_no_outer_reconnect_loop": true,
+    "host_rename_never_calls_service": true,
+    "independent_token_allocators_both_start_one": false,
+    "restart_reuses_poisoned_stop": true,
+    "shared_token_allocator_for_live_and_cold": true,
+    "title_input_registered_in_host": true,
+    "token_string_registry_key": true
+  },
+  "facts": {
+    "control_reconnect": {
+      "handle_connected_before_baseline": [
+        1736
+      ],
+      "list_snapshot_reenters_state": [
+        909
+      ],
+      "manager_clear_under_state_guard": [
+        883
+      ],
+      "mark_dirty_invokes_listeners": [
+        160
+      ],
+      "reconnect_loop": [
+        1697
+      ],
+      "service_project_list_reads_snapshot": [
+        769
+      ],
+      "service_subscribes_project_list": [
+        312
+      ],
+      "store_clear_listeners_after_rows_removed": [
+        222
+      ]
+    },
+    "follow_single_publication": {
+      "cursor_filter": [
+        4675,
+        4702
+      ],
+      "lagged_error": [
+        4721,
+        4738
+      ],
+      "no_manual_echo_comment": [
+        3225
+      ],
+      "object_guard": [
+        2944
+      ],
+      "observe_fn": [
+        2932
+      ],
+      "observer_send": [
+        2950
+      ],
+      "subscription_before_read": [
+        4570
+      ]
+    },
+    "native_follow": {
+      "carrier_disconnect_terminal": [
+        857
+      ],
+      "failed_field": [
+        687,
+        698,
+        953
+      ],
+      "failed_invocations": [],
+      "restart_reuses_same_stop": [
+        880,
+        916
+      ],
+      "restart_sets_stop_true": [
+        561,
+        903,
+        930,
+        1404,
+        1710
+      ],
+      "single_follow_task": [
+        875,
+        911
+      ]
+    },
+    "projection_tokens": {
+      "backend_allocate_through_shared_runtime": [
+        2792
+      ],
+      "backend_next_token_one": [],
+      "backend_stable_token_allocate": [
+        2787
+      ],
+      "baseline_prefers_live_facade": [
+        2827,
+        2855
+      ],
+      "control_reverse_lookup_prefers_live": [
+        2478
+      ],
+      "live_attach_allocate_through_shared_runtime": [
+        265
+      ],
+      "live_reverse_lookup": [
+        341
+      ],
+      "registry_key_token_string": [
+        1302
+      ],
+      "runtime_next_token_one": [
+        181
+      ],
+      "shared_allocate_facade_token_definition": [
+        194,
+        195
+      ]
+    },
+    "rename": {
+      "command_plane_delegates_service": [
+        403
+      ],
+      "dispatcher_binds_direct_backend": [
+        5469
+      ],
+      "host_append_events": [],
+      "host_direct_method": [
+        4343,
+        6425
+      ],
+      "host_uses_normalize_only": [
+        4348
+      ],
+      "service_liveness_check": [
+        438,
+        690,
+        753
+      ],
+      "service_supersede": [
+        450,
+        815,
+        862
+      ]
+    },
+    "title_projections": {
+      "ready_units_title": [
+        248
+      ],
+      "title_input_key": [
+        133
+      ],
+      "title_key": [
+        107
+      ],
+      "title_plane_registers_title": [
+        504
+      ],
+      "title_plane_registers_title_input": [
+        507
+      ]
+    }
+  },
+  "lane": "sync-session-multiclient-residual",
+  "method": "git show exact candidate blobs; no mutable parent source inspected",
+  "oracle": {
+    "client_manager": "packages/api/session-controller/src/client/sessions/manager.ts:731-766",
+    "commands": "packages/api/session-controller/src/commands.ts:197-221",
+    "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+    "control": "packages/api/session-controller/src/control.ts:22-29,55-79",
+    "history_listener": "packages/api/session-controller/src/history/listener.ts:64-78,106-115",
+    "normalize": "packages/session/session-title/src/normalize.ts:21-31,53-61",
+    "remote_stream": "packages/api/gateway/src/client/remote-stream.ts:34-69",
+    "session_title": "packages/session/session-title/src/index.ts:266-279,369-380,410-429",
+    "web_controller": "packages/api/session-controller/src/web/controller.ts:47-76"
+  },
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "updated_at": "2026-11-29T11:36:44Z",
+  "verdicts": {
+    "SMC-001": {
+      "verdict": "fixed-static",
+      "why": "single object-guarded live observer publishes authoritative committed envelopes; manual input echo remains removed; broadcast lag yields terminal error"
+    },
+    "SMC-002": {
+      "verdict": "fixed-static-changed-at-4e9cc501",
+      "why": "fleet53 independent BrowserBackend counter is removed; both live attachments (integration.rs:265) and cold backend facades (backend.rs:2792) allocate through the same SessionProjectionRuntime monotonic allocate_facade_token owner (integration.rs:194-195), so decimal registry keys cannot alias within the registry lifetime"
+    },
+    "SMC-003": {
+      "verdict": "residual-static",
+      "why": "remote.rs is byte-identical to fleet53; session/follow remains one task with terminal carrier disconnect and no failed-listener invocation; restart still reuses the same stop channel after setting it true"
+    },
+    "SMC-004": {
+      "verdict": "residual-static",
+      "why": "manager/projections/service files are byte-identical to fleet53; handle_connected still holds the non-reentrant manager state mutex across store.clear and the synchronous listener chain reenters it through project_list/list_snapshot/build_list_snapshot"
+    },
+    "SMC-007": {
+      "verdict": "fixed-static",
+      "why": "host composition registers title and titleInput in install_title_plane; title is also included in ready units"
+    },
+    "SMC-008": {
+      "verdict": "residual-static",
+      "why": "normalization remains present, but shipped session/rename still bypasses SessionTitleService/SessionTitleFacade, so exact live ownership and supersede of automatic generation are not enforced"
+    }
+  }
+}

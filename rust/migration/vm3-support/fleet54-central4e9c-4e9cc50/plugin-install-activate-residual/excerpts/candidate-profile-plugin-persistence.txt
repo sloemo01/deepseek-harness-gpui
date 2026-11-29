@@ -1,0 +1,10 @@
+  106	/// Write a bundle list while preserving the supplied profile's other metadata.
+  107	pub fn write_profile_bundles(
+  108	    profile_dir: &std::path::Path,
+  109	    manifest: &ProfileManifest,
+  110	    bundles: &[String],
+  111	) -> Result<ProfileManifest, String> {
+  112	    let updated = manifest.with_bundles(bundles);
+  113	    write_profile_manifest(profile_dir, &updated).map_err(|error| error.to_string())?;
+  114	    Ok(updated)
+  115	}

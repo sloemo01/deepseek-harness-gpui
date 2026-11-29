@@ -1,0 +1,13 @@
+fleet45 production persistence references (regression baseline only; not current proof)
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:1660:/// `dsh.sessions.current` snapshot. Subagent identity is retained in the
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:1678:            name: "dsh.sessions.current".to_owned(),
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:2643:fn startup_saved_selection(
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:21187:        launch::instance_directory().join("client-local-storage.json"),
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:21351:                                        let saved_selection = startup_saved_selection(
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:21922:            startup_saved_selection(&saved_selection("prior"), &workspaces, &sessions),
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:21936:            startup_saved_selection(&saved_selection("blank"), &workspaces, &sessions),
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:21952:            startup_saved_selection(&saved_selection("ungrouped-blank"), &workspaces, &sessions),
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:21967:            startup_saved_selection(&saved_selection("blank"), &workspaces, &sessions),
+94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs:21977:            startup_saved_selection(&saved_selection("blank"), &workspaces, &sessions),
+
+current production references

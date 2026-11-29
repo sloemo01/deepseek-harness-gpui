@@ -1,0 +1,18 @@
+{
+  "utc": "2026-11-29T11:35:59Z",
+  "checks": {
+    "browser_new_in_integrated_keybindings": "not found",
+    "NewBrowser_action_in_integrated_keybindings": "not found",
+    "TerminalBodyView_reference_in_integrated_main_rs": "not found",
+    "production_consumer_of_browser_pending_requests": "not found outside ui-sidebar-browser/tests",
+    "integrated_more_menu_entries_zero": true,
+    "guide_plain_justify_center": true,
+    "unknown_kind_falls_to_guide_else": true,
+    "cmd_t_newterminal": true,
+    "files_secondary_shift_f": true,
+    "guide_safe_center_present": false,
+    "browser_guide_row_symbols_in_integrated_main_rs": "not found: guide-entry-browser/browser:new/sidebarBrowser/GuideArtworkBrowser",
+    "open_browser_page_callers": "definition at 13979; only caller dead More-menu action at 16590"
+  },
+  "utc_corrected": "2026-11-29T11:36:06Z"
+}

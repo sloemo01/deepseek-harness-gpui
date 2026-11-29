@@ -1,0 +1,23 @@
+# commands-catalog-residual exact validation commands (no product source edits; no builds)
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/commands-catalog-residual
+cat /Users/devin/dsh-fleet54-runtime/build-manifest.json
+python3 - <<'PY'
+# binary-verification.json generator: sha256/size/mtime comparison for dsh and dsh-gpui
+PY
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n 'command_runtime\|CommandRuntime\|commands/list\|commands_service' 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- rust/apps/web/src/backend.rs rust/apps/dsh/src/desktop.rs rust/apps/dsh/src/desktop_remote.rs rust/crates/boot/app-boot/src/units/u093a/factories.rs rust/crates/interaction/commands/src/units/u007c/runtime.rs
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/commands-catalog-residual/static_validate.py
+python3 -m py_compile /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/commands-catalog-residual/static_validate.py /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/commands-catalog-residual/validate_runtime.py
+python3 - <<'PY'
+# candidate-oracle-file-comparison.json generator: byte compare 9 exact candidate files with TypeScript oracle
+PY
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/commands-catalog-residual/run_when_locked.sh
+
+# static exact-commit inspection used git show/grep forms including:
+git -C /Users/devin/repos/deepseek-harness-gpui show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/web/src/backend.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/dsh/src/desktop.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/dsh/src/desktop_remote.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/interaction/commands/src/units/u007c/runtime.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/interaction/commands/src/units/u007c/js_mirror.rs
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n command_runtime() 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- rust

@@ -1,0 +1,79 @@
+{
+  "blocks": {
+    "browser_fallback_through_guide": {
+      "identical_exact_text": true,
+      "new_len": 19789,
+      "new_sha256": "abdfcf630cdd6c8256fa9b823d6a7d91cb1e58c3e39193541ee49bf0a4ef99c2",
+      "old_len": 19789,
+      "old_sha256": "abdfcf630cdd6c8256fa9b823d6a7d91cb1e58c3e39193541ee49bf0a4ef99c2"
+    },
+    "integrated_terminal_render_through_before_files": {
+      "identical_exact_text": true,
+      "new_len": 10711,
+      "new_sha256": "c7603f45730a203b6ce48c8d7c9024310421e048935851f9ebf3f6e427d85907",
+      "old_len": 10711,
+      "old_sha256": "c7603f45730a203b6ce48c8d7c9024310421e048935851f9ebf3f6e427d85907"
+    },
+    "keybinding_tail": {
+      "identical_exact_text": true,
+      "new_len": 206,
+      "new_sha256": "51bc27a5d3d538d8fbd48d6529df61cff80bc21951995842843df7c633aa32df",
+      "old_len": 206,
+      "old_sha256": "51bc27a5d3d538d8fbd48d6529df61cff80bc21951995842843df7c633aa32df"
+    },
+    "open_dock_through_open_browser": {
+      "identical_exact_text": true,
+      "new_len": 2204,
+      "new_sha256": "08df865062177efdd95f662a7ecfdaf88e63e25f084bee7bd791481beb029bdc",
+      "old_len": 2204,
+      "old_sha256": "08df865062177efdd95f662a7ecfdaf88e63e25f084bee7bd791481beb029bdc"
+    },
+    "right_default_width": {
+      "identical_exact_text": true,
+      "new_len": 283,
+      "new_sha256": "c93bfb10a703b6315274f1943dcf116081b3e11802a3584ba64cffcfd1a1f6f2",
+      "old_len": 283,
+      "old_sha256": "c93bfb10a703b6315274f1943dcf116081b3e11802a3584ba64cffcfd1a1f6f2"
+    },
+    "rust/crates/api/terminal-controller/src/units/u004c/client.rs": {
+      "identical_exact_text": true,
+      "new_sha256": "4039c3fa395b9040ade2327dec7a7546bc27f8f555802a6a2fa5ada386f32ae1",
+      "old_sha256": "4039c3fa395b9040ade2327dec7a7546bc27f8f555802a6a2fa5ada386f32ae1"
+    },
+    "rust/crates/api/terminal-controller/src/units/u004c/model.rs": {
+      "identical_exact_text": true,
+      "new_sha256": "80771a0fe376d53b419234d6a787132dd0eaa0105eafccf7fa517a4e1a77d2e3",
+      "old_sha256": "80771a0fe376d53b419234d6a787132dd0eaa0105eafccf7fa517a4e1a77d2e3"
+    },
+    "rust/crates/client/ui-core/src/layout/mod.rs": {
+      "identical_exact_text": true,
+      "new_sha256": "606ec3ce301845e3bf605a4dd0825baa85fcf15b83f0e5335061227af3c47cd5",
+      "old_sha256": "606ec3ce301845e3bf605a4dd0825baa85fcf15b83f0e5335061227af3c47cd5"
+    },
+    "rust/crates/client/ui-sidebar-browser/src/units/u169b/controller.rs": {
+      "identical_exact_text": true,
+      "new_sha256": "4aa08114232dd3eae7952b443eab2dab5233be6be56f15cde8a1368169c9c887",
+      "old_sha256": "4aa08114232dd3eae7952b443eab2dab5233be6be56f15cde8a1368169c9c887"
+    },
+    "rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs": {
+      "identical_exact_text": true,
+      "new_sha256": "f1b96535f5ff2fa83a19b75f12af97b6e9c75cd5e8ca63de674e183b1c0c1bf7",
+      "old_sha256": "f1b96535f5ff2fa83a19b75f12af97b6e9c75cd5e8ca63de674e183b1c0c1bf7"
+    },
+    "rust/crates/client/ui-sidebar-browser/src/units/u169b/view.rs": {
+      "identical_exact_text": true,
+      "new_sha256": "add8156ff4b0dec985d800e0b56a9b62b25011ef981c3ff0629e044406dc2c08",
+      "old_sha256": "add8156ff4b0dec985d800e0b56a9b62b25011ef981c3ff0629e044406dc2c08"
+    },
+    "rust/crates/client/ui-sidebar-terminal/src/units/u168c/view.rs": {
+      "identical_exact_text": true,
+      "new_sha256": "cba11da47b5c7eb1904dd3c37a168cb1a72f6b9548a4cfa81bda9923ba1945dd",
+      "old_sha256": "cba11da47b5c7eb1904dd3c37a168cb1a72f6b9548a4cfa81bda9923ba1945dd"
+    }
+  },
+  "new": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+  "note": "browser_fallback_through_guide includes the shell chooser, all guide cards, More-tools menu, and trailing spacer; it is byte-identical.",
+  "old": "6839679c8d6163bd9a392e397c242a1b385b661f",
+  "utc": "2026-11-29T11:36:36Z",
+  "utc_additional": "2026-11-29T11:43:37Z"
+}

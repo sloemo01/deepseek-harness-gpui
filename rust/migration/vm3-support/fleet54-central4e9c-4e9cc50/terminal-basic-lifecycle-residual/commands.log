@@ -1,0 +1,21 @@
+mkdir artifact dir; copied fleet53 probe scripts and mechanically rewrote fleet53->fleet54 paths/lock/binary timestamp
+shasum -a 256 /Users/devin/dsh-fleet54-runtime/dsh /Users/devin/dsh-fleet54-runtime/dsh-gpui; stat; python binary verification against build-manifest.json
+bash run-runtime-validation.sh (background; waits for mkdir /tmp/dsh54-runtime-lock)
+git show 4e9cc501... exact source extracts for terminal controller/client/GPUI/backend/gateway -> static-source-extracts.txt
+nl/sed exact TypeScript oracle extracts appended to static-source-extracts.txt (oracle HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96)
+git show/grep exact-candidate absence checks -> static-grep-checks.txt; git diff/hash comparison 6839679..4e9cc501 terminal-scope files
+python generated static-analysis.json from exact candidate reinspection plus mechanical hash/block comparison
+wrote generate-results.py artifact summarizer (does not affect product source)
+python generated oracle-mechanical.json: oracle file hashes and exact behavioral pattern line hits
+git diff --name-only 6839679..4e9cc501 -- rust -> relevant-diff-from-fleet53.txt
+stopped pre-acquisition runner pid=48070
+edited artifact copy run-runtime-validation.sh lock poll sleep 0.1 -> 0.01 before any lock acquisition; restarted runner
+wrote run-corrected-runtime-validation.sh after first harness setup failure; uses same owned lock epoch, exact runtime source root, symlinked legacy payload
+bash run-corrected-runtime-validation.sh
+cp /tmp/dsh54-terminal-basic-lifecycle-host/host-stderr.log logs/host2-stderr.log; cp host-stdout.log logs/host2-stdout.log
+wrote exact-commands.txt
+python generated evidence.md from result/runtime/static artifacts
+rm -rf /tmp/dsh54-terminal-basic-lifecycle-host (lane temp runtime state, including payload symlinks only)
+git show exact launch/runtime-resolution source excerpts -> runtime-launch-shape.txt
+python added runtime_setup_note to result.json
+git status --porcelain=v1 in /Users/devin/dsh-central-baea (0 lines after runtime) and parent checkout (0 lines); no product source edited

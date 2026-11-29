@@ -1,0 +1,48 @@
+--- lines 19720-19765 ---
+19720	                                                .border_color(p.alias_interactive_bg_hover)
+19721	                                                .rounded(px(radius::PILL))
+19722	                                                .bg(p.alias_state_business_tertiary)
+19723	                                                .text_color(p.alias_label_primary_bluish)
+19724	                                                .font_family(typography.code_family.clone())
+19725	                                                .text_size(px(12.0))
+19726	                                                .line_height(px(18.0))
+19727	                                                .font_weight(FontWeight::MEDIUM)
+19728	                                                .whitespace_nowrap()
+19729	                                                .child(cx.t(ns::CONVERSATION, "hero.preview")),
+19730	                                        ),
+19731	                                ),
+19732	                        )
+19733	                        .child(
+19734	                            div()
+19735	                                .relative()
+19736	                                .flex()
+19737	                                .items_center()
+19738	                                .gap(px(2.0))
+19739	                                .w_full()
+19740	                                .mt(px(4.0))
+19741	                                .pl(px(20.0))
+19742	                                .pr(px(16.0))
+19743	                                .child(workspace_chip)
+19744	                                .when_some(self.workspace_picker.clone(), |row, picker| {
+19745	                                    row.child(
+19746	                                        div().absolute().top(px(30.0)).left(px(20.0)).child(picker),
+19747	                                    )
+19748	                                }),
+19749	                        )
+19750	                        .child(self.agent_preset_seat.clone())
+19751	                        .child({
+19752	                            let shell = cx.weak_entity();
+19753	                            div()
+19754	                                .size_full()
+19755	                                .drag_over::<gpui::ExternalPaths>(|style, _, _, _| {
+19756	                                    style.bg(gpui::blue().opacity(0.08))
+19757	                                })
+19758	                                .on_drop::<gpui::ExternalPaths>(move |paths, _, cx| {
+19759	                                    let paths = paths.paths().to_vec();
+19760	                                    let _ = shell.update(cx, |this, cx| {
+19761	                                        this.intake_composer_paths(&paths, cx);
+19762	                                    });
+19763	                                })
+19764	                                .child(self.composer(true, column, &snapshot, window, cx))
+19765	                        }),
+

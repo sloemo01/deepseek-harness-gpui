@@ -1,0 +1,108 @@
+{
+  "candidate_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+  "generated_at": "2026-11-29T11:52:21.265930Z",
+  "matrix": [
+    {
+      "candidate_4e9cc501": "pass-owner-semantics; fleet45 defect classification remains stale",
+      "evidence": "launch.rs:159-207 still launches local sibling dsh desktop-host; desktop_remote.rs:112-118 constructs PrincipalKind::Owner; remote-access u009a/mod.rs:269/309 allows owner. New Remote connection card at main.rs:17058-17094 uses same local host_bridge and does not create a non-owner GPUI path.",
+      "fleet45": "fail-residual D1 / upload access pass",
+      "surface": "owner/principal access: session/prompt + session/cancel + fileUploads/upload"
+    },
+    {
+      "candidate_4e9cc501": "pass-static-for-noncontinuable/image-limit half; fail-residual UPG54-01 for locked/machineBusy",
+      "evidence": "main.rs:13118-13132 refuses non-continuable child; intake_rejection at 13158-13174 mirrors oracle batch rules; outer drops at 19758-19763/20293-20299 always intake and never consult locked/machineBusy. input_bar.rs:242-246 derives the correct can_accept_drop gate, but the outer native drop path never consults it.",
+      "fleet45": "fail-residual D7",
+      "surface": "composer drop intake, image limits, non-continuable subagent refusal"
+    },
+    {
+      "candidate_4e9cc501": "pass-fixed in native drop path",
+      "evidence": "main.rs:13175-13193 computes ordinary_session and inline=image&&!ordinary; oracle apply.ts:527-528.",
+      "fleet45": "fail-residual D6",
+      "surface": "continuable subagent image inline semantics"
+    },
+    {
+      "candidate_4e9cc501": "fail-residual-new-native-regression UPG54-02",
+      "evidence": "commands/list at main.rs:12099 and session.command(line) at 12191; pick_command_candidate at 12271-12291 either rewrites input or sends command; zero prompt_for_paths/bindFilePicker in main.rs; oracle apply.ts:309 and facade.ts:738-760.",
+      "fleet45": "fail-residual D7 (picker existed but bypassed gates)",
+      "surface": "/file picker action and picker intake gates"
+    },
+    {
+      "candidate_4e9cc501": "fail-residual-native-bypass UPG54-03",
+      "evidence": "main.rs:13181-13216 starts every upload immediately and 13222-13261 spawns one task per path; zero concurrency markers in main.rs; reusable service.rs:771-798 and oracle service.ts:448-460 pump a bounded FIFO queue.",
+      "fleet45": "pass-static-through-controller",
+      "surface": "maxConcurrentFileUploads/FIFO queue"
+    },
+    {
+      "candidate_4e9cc501": "fail-residual-library UPG54-10; native shell click path remains mitigated",
+      "evidence": "service.rs:483-494 ready_receipt else encode_image, consumed through u121b hub 496-520; oracle service.ts:252-264 throws; native main.rs:13329-13350 filters ready only.",
+      "fleet45": "fail-residual D2",
+      "surface": "non-ready image upload service rejection"
+    },
+    {
+      "candidate_4e9cc501": "fail-residual-expanded UPG54-04",
+      "evidence": "native progress/settled id-only main.rs:7210-7252; retry same id without cancellation/error-state guard 13271-13309; cancellation None 1459/1470; oracle controller identity service.ts:395/408/414/430.",
+      "fleet45": "fail-residual D3",
+      "surface": "retry/stale progress isolation and supersession"
+    },
+    {
+      "candidate_4e9cc501": "fail-residual-expanded UPG54-05",
+      "evidence": "remove only retain main.rs:13264-13268; session switch clears 13014-13029; upload calls pass cancellation None 1459/1470; reusable dispose service.rs:687-702 no await vs oracle service.ts:197.",
+      "fleet45": "fail-residual D5",
+      "surface": "upload removal/session-switch cancellation and disposal quiescence"
+    },
+    {
+      "candidate_4e9cc501": "pass-static-still-present",
+      "evidence": "main.rs:13508-13544 races on_accept channel against prompt completion; generation guard 13549-13559. submit_composer_admission is byte-identical to fleet53.",
+      "fleet45": "pass-static-still-fixed",
+      "surface": "prompt acceptance race"
+    },
+    {
+      "candidate_4e9cc501": "fail-residual UPG54-06",
+      "evidence": "main.rs:1674 on_retire None and 13556-13567 clear_ready after admission; oracle service.ts:297-318; u003 session.rs exposes the same retirement/abandonment machinery and is unchanged.",
+      "fleet45": "fail-residual D4",
+      "surface": "echo-retirement attachment ownership"
+    },
+    {
+      "candidate_4e9cc501": "fail-residual-new-native UPG54-07",
+      "evidence": "main.rs:1726-1728 serialization/read error returns before prompt; no submission abandon in this path; oracle service.ts:303-310 calls submission.abandon().",
+      "fleet45": "not observed",
+      "surface": "inline-image serialization failure echo abandonment"
+    },
+    {
+      "candidate_4e9cc501": "fail-residual-new-native UPG54-08",
+      "evidence": "main.rs:13311-13318 clears every ready attachment and 13559-13560 invokes it after admission, not only captured submitted ids; oracle service.ts:285-319/536-538 releases only submitted attachments.",
+      "fleet45": "pass/fixed in controller path",
+      "surface": "prompt acceptance attachment capture/supersession"
+    },
+    {
+      "candidate_4e9cc501": "fail-residual-new-native-regression UPG54-09",
+      "evidence": "active native shell main.rs:13014-13029 clears attachments on session switch; oracle apply.ts:367-389 moves ids and rebinds; reusable apply.rs:464-510 remains correct but unused here.",
+      "fleet45": "pass-static in reusable apply",
+      "surface": "cross-session draft movement/rebind"
+    },
+    {
+      "candidate_4e9cc501": "pass-static-still-present",
+      "evidence": "main.rs:13320-13327 composer_uploads_pending and 13443-13453 blocks admission with file.stillUploading.",
+      "fleet45": "pass-static-still-fixed",
+      "surface": "upload-held send gate"
+    },
+    {
+      "candidate_4e9cc501": "pass-static-unchanged",
+      "evidence": "host.rs byte-identical to fleet53 sha256 fcf5f778be93...; SessionKey/exact-key tables/rollback, byte limit, and subagent refusal excerpts match oracle mechanical needles in packages/client/file-upload/src/index.ts.",
+      "fleet45": "pass-static",
+      "surface": "file-upload host exact-Session/rollback/subagent/byte-limit gates"
+    },
+    {
+      "candidate_4e9cc501": "pass-static-unchanged",
+      "evidence": "http.rs byte-identical sha256 5ef08533c6...; gates 75-110 and no-store 160-170 match oracle http-route.ts needles POST/405, content-type/415, sessionId/400, cache-control no-store.",
+      "fleet45": "pass-static",
+      "surface": "raw upload HTTP POST/content-type/sessionId/no-store gates"
+    },
+    {
+      "candidate_4e9cc501": "blocked-lock-contention",
+      "evidence": "No dsh/dsh-gpui process was launched: /tmp/dsh54-runtime-lock remained owned by other fleet54 lanes throughout this lane's observation; atomic mkdir never succeeded and no lock was stolen. Binary sha256/size/mtime matched exact fleet54 manifest before the wait. Owner chronology: lock-contention-summary.json.",
+      "fleet45": "blocked-lock-contention",
+      "surface": "runtime GUI probe"
+    }
+  ]
+}

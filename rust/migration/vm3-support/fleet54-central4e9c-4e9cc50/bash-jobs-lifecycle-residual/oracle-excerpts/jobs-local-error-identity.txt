@@ -1,0 +1,18 @@
+   412	  /** Look up a job and enforce caller access. */
+   413	  private expect(id: JobId, caller?: SessionId): TrackedJob {
+   414	    const job = this.store.get(id)
+   415	    if (job === undefined) throw new JobError(`unknown job ${id}`, 'JOB_NOT_FOUND')
+   416	    this.assertAccess(job, caller)
+   417	    return job
+   418	  }
+   419	
+   420	  /**
+   421	   * The isolation fence: a job with an owner is reachable only by callers
+   422	   * whose session id matches (`!== undefined` semantics — an unowned job is
+   423	   * open, and a caller-less view can never match an owned one).
+   424	   */
+   425	  private assertAccess(job: TrackedJob, caller: SessionId | undefined): void {
+   426	    if (job.owner !== undefined && job.owner.id !== caller) {
+   427	      throw new JobError(`job ${job.id} belongs to another session`, 'JOB_FOREIGN_SESSION')
+   428	    }
+   429	  }

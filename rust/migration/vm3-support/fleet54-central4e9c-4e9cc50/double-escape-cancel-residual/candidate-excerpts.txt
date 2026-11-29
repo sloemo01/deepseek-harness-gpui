@@ -1,0 +1,414 @@
+===== rust/apps/dsh-gpui/src/main.rs:9608-9621 Escape handling =====
+ 9608:     }
+ 9609: 
+ 9610:     fn escape_key_down(
+ 9611:         &mut self,
+ 9612:         event: &KeyDownEvent,
+ 9613:         window: &mut Window,
+ 9614:         cx: &mut Context<Self>,
+ 9615:     ) {
+ 9616:         if gpui_key_identity(&event.keystroke).code == "Escape" {
+ 9617:             self.close_drawer_surface(window, cx);
+ 9618:             cx.stop_propagation();
+ 9619:         }
+ 9620:     }
+ 9621: 
+
+===== rust/apps/dsh-gpui/src/main.rs:10705-10736 close_drawer_surface =====
+10705:     }
+10706: 
+10707:     fn close_drawer(&mut self, _: &CloseDrawer, window: &mut Window, cx: &mut Context<Self>) {
+10708:         self.close_drawer_surface(window, cx);
+10709:     }
+10710: 
+10711:     fn close_drawer_surface(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+10712:         if self.terminal_shell_menu_open {
+10713:             self.close_terminal_shell_menu();
+10714:             cx.notify();
+10715:             return;
+10716:         }
+10717:         if self.settings_state.open {
+10718:             self.settings_state.close();
+10719:             cx.notify();
+10720:             return;
+10721:         }
+10722:         if self.sidebar_state.more_open {
+10723:             self.sidebar_state.more_open = false;
+10724:             window.focus(&self.sidebar_more_focus.anchor);
+10725:             cx.notify();
+10726:             return;
+10727:         }
+10728:         if SidebarPresentation::for_viewport(f32::from(window.viewport_size().width))
+10729:             == SidebarPresentation::Drawer
+10730:         {
+10731:             self.sidebar_open = false;
+10732:             self.sidebar_state.collapsed = true;
+10733:             cx.notify();
+10734:         }
+10735:     }
+10736: 
+
+===== rust/apps/dsh-gpui/src/main.rs:13574-13588 stop_composer =====
+13574:     fn stop_composer(&mut self, cx: &mut Context<Self>) {
+13575:         let Some(session) = self.runtime.read(cx).session.clone() else {
+13576:             return;
+13577:         };
+13578:         let runtime_entity = self.runtime.clone();
+13579:         cx.spawn(async move |_, cx| {
+13580:             if let Err(error) = session.cancel().await {
+13581:                 let _ = runtime_entity.update(cx, |runtime, cx| {
+13582:                     runtime.error = Some(error.to_string());
+13583:                     cx.notify();
+13584:                 });
+13585:             }
+13586:         })
+13587:         .detach();
+13588:     }
+
+===== rust/apps/dsh-gpui/src/main.rs:18955-18976 InputBarFacts toast None =====
+18955:             enter_claimed: slash_trigger_open || reference_trigger_open,
+18956:             busy_enter: busy_enter_preference(self.setting("ui-conversation", "busyEnter")),
+18957:             workspace_trigger_available: true,
+18958:             workspace_picker_open: self.workspace_picker_open,
+18959:             prompt_denied: false,
+18960:             cancel_denied: false,
+18961:             upload_denied: !session_present || (subagent.is_some() && !continuable_subagent),
+18962:             file_intake_available: session_present && (!subagent.is_some() || continuable_subagent),
+18963:             uploads_pending: composer_uploads_pending,
+18964:             uploads_held_text: cx.t(ns::CONVERSATION, "file.stillUploading"),
+18965:             notice: None,
+18966:             toast: None,
+18967:             owner_placeholder: Some(cx.t(ns::CONVERSATION, placeholder_key)),
+18968:             session_present,
+18969:             column_width: column,
+18970:             user_width: None,
+18971:             activity_expanded: false,
+18972:             context_pressure: projections.context_pressure,
+18973:             context_breakdown: projections.context_breakdown,
+18974:         };
+18975:         let permission_current = self.permission_session_current(cx);
+18976:         self.project_permission_session_picker(derive_input_bar(&facts).locked, cx);
+
+===== rust/apps/dsh-gpui/src/main.rs:20688-20700 root key/mouse registrations =====
+20688:                 this.theme_runtime.adjust_font_sizes(delta);
+20689:                 this.theme_rows_changed(cx);
+20690:                 cx.stop_propagation();
+20691:             }))
+20692:             .capture_key_down(cx.listener(Self::shortcut_key_down))
+20693:             .on_key_down(cx.listener(Self::escape_key_down))
+20694:             .capture_key_up(cx.listener(Self::shortcut_key_up))
+20695:             .capture_any_mouse_down(cx.listener(|_, _, _, cx| {
+20696:                 if InputModality::set(cx, InputModality::Pointer) {
+20697:                     cx.notify();
+20698:                 }
+20699:             }))
+20700:             .on_mouse_down(
+
+===== rust/crates/client/ui-conversation/src/units/u121c/mod.rs:1-5 =====
+    1: //! `u121c` — context-meter projection wire contracts and selectors.
+    2: 
+    3: pub mod contracts;
+    4: 
+    5: pub use contracts::*;
+
+===== rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:75-132 =====
+   75: pub struct EscapeShortcut {
+   76:     sequence: StopSequence,
+   77:     binding: Arc<dyn EscapeSessionBinding>,
+   78: }
+   79: 
+   80: impl EscapeShortcut {
+   81:     pub fn new(interval: Duration, binding: Arc<dyn EscapeSessionBinding>) -> Self {
+   82:         let interval_ms = interval.as_millis() as u64;
+   83:         Self {
+   84:             sequence: StopSequence::new(Arc::new(move || interval_ms), Arc::new(|| {})),
+   85:             binding,
+   86:         }
+   87:     }
+   88: 
+   89:     /// Handle one Escape keydown. Returns true when the native adapter must
+   90:     /// consume input. Cancellation is requested only on a same-identity second
+   91:     /// press inside the inclusive interval.
+   92:     pub fn keydown(
+   93:         &mut self,
+   94:         key: EscapeKeyEvent,
+   95:         target: &EscapeTargetFacts,
+   96:         cancel: Arc<dyn Fn() + Send + Sync>,
+   97:     ) -> bool {
+   98:         if !key.acceptable() {
+   99:             return false;
+  100:         }
+  101:         let Some((session_id, region)) = target.coordinates() else {
+  102:             return false;
+  103:         };
+  104:         if !self.binding.running(&session_id)
+  105:             || self.binding.removed(&session_id)
+  106:             || !self.binding.subagent_continuable(&session_id)
+  107:             || self.binding.has_pending_interaction(&session_id)
+  108:         {
+  109:             self.sequence.reset();
+  110:             return false;
+  111:         }
+  112:         let Some(turn) = self.binding.current_turn(&session_id) else {
+  113:             self.sequence.reset();
+  114:             return false;
+  115:         };
+  116:         let target = StopTarget {
+  117:             session_id,
+  118:             turn,
+  119:             generation: 0,
+  120:             region,
+  121:             cancel,
+  122:         };
+  123:         // Consume every valid first/second Escape in an active conversation,
+  124:         // not merely the cancelling second press.
+  125:         let _ = self.sequence.press(target);
+  126:         true
+  127:     }
+  128: 
+  129:     /// Session/binding invalidation observed between the two presses.
+  130:     pub fn invalidate(&mut self) {
+  131:         self.sequence.reset();
+  132:     }
+
+===== rust/crates/client/ui-conversation/src/units/u121c/stop.rs:82-128 =====
+   82:     /// Accept one eligible, non-repeated Escape against freshly resolved state.
+   83:     pub fn press(&self, target: StopTarget) -> bool {
+   84:         let interval_ms = (self.interval_ms)();
+   85:         let now = Instant::now();
+   86:         let first = {
+   87:             let mut state = self.state.lock().expect("stop sequence poisoned");
+   88:             let first = state.first.take();
+   89:             state.timer_generation += 1;
+   90:             first
+   91:         };
+   92:         // The oracle clears the pending press before either cancellation or
+   93:         // installation of the next first press, releasing watches in both paths.
+   94:         (self.release)();
+   95: 
+   96:         if let Some(first) = first {
+   97:             let same = first.target_identity.0 == target.session_id
+   98:                 && first.target_identity.1 == target.turn
+   99:                 && first.target_identity.2 == target.generation
+  100:                 && first.target_identity.3 == target.region;
+  101:             if same && now <= first.deadline {
+  102:                 (target.cancel)();
+  103:                 return true;
+  104:             }
+  105:         }
+  106: 
+  107:         let generation = {
+  108:             let mut state = self.state.lock().expect("stop sequence poisoned");
+  109:             let generation = state.timer_generation;
+  110:             state.first = Some(Pending {
+  111:                 target_identity: (
+  112:                     target.session_id,
+  113:                     target.turn,
+  114:                     target.generation,
+  115:                     target.region,
+  116:                 ),
+  117:                 deadline: now + Duration::from_millis(interval_ms),
+  118:             });
+  119:             generation
+  120:         };
+  121:         let weak = Arc::downgrade(&self.state);
+  122:         let release = Arc::clone(&self.release);
+  123:         thread::spawn(move || {
+  124:             thread::sleep(Duration::from_millis(interval_ms.saturating_add(1)));
+  125:             Self::reset_if_current(weak, generation, release);
+  126:         });
+  127:         false
+  128:     }
+
+===== rust/crates/client/ui-conversation/src/units/u121a/apply.rs:389-406 fixed_stop_shortcut =====
+  389:             group: "input",
+  390:         },
+  391:     ]
+  392: }
+  393: 
+  394: /// The fixed stop reference published after shortcut registration.
+  395: pub fn fixed_stop_shortcut() -> FixedShortcutSpec {
+  396:     FixedShortcutSpec {
+  397:         id: "response.stop",
+  398:         label_key: "input.stop",
+  399:         keys: vec!["Esc".into(), "Esc".into()],
+  400:         bindings: vec![PhysicalKeyBinding {
+  401:             code: "Escape",
+  402:             modifiers: vec![],
+  403:         }],
+  404:         group: "input",
+  405:     }
+  406: }
+
+===== rust/apps/dsh-gpui/src/shortcuts.rs:240-290 production fixed registration =====
+  240:     locale: Locale,
+  241:     events: mpsc::Sender<HostEvent>,
+  242: ) -> (Arc<service::ShortcutRegistry>, Arc<RwLock<Catalog>>) {
+  243:     let copy = Arc::new(RwLock::new(Catalog::new(locale)));
+  244:     let registry = Arc::new(service::ShortcutRegistry::new(
+  245:         ShortcutRuntime::Desktop,
+  246:         ShortcutPlatform::current(),
+  247:         Some(service::initial_shortcut_config()),
+  248:     ));
+  249:     for fixed in ui::fixed_commands(locale) {
+  250:         let label_catalog = Arc::clone(&copy);
+  251:         let label_key = fixed.label_key;
+  252:         let command = ShortcutFixedCommand {
+  253:             id: ShortcutCommandId::from(fixed.id),
+  254:             label: Arc::new(move || message(&label_catalog, label_key)),
+  255:             keys: fixed.keys.iter().map(|key| (*key).to_owned()).collect(),
+  256:             bindings: fixed.bindings.iter().map(fixed_binding).collect(),
+  257:             group: match fixed.group {
+  258:                 ui::Group::Application => ShortcutFixedGroup::Application,
+  259:                 ui::Group::Input => ShortcutFixedGroup::Input,
+  260:                 ui::Group::Menus => ShortcutFixedGroup::Menus,
+  261:                 ui::Group::Approval => ShortcutFixedGroup::Approval,
+  262:             },
+  263:         };
+  264:         let _ = registry
+  265:             .register_fixed(command)
+  266:             .unwrap_or_else(|error| panic!("register fixed shortcut: {error}"));
+  267:     }
+  268: 
+  269:     let settings_label_catalog = Arc::clone(&copy);
+  270:     let settings_defaults = SETTINGS_OPEN_COMMAND
+  271:         .defaults
+  272:         .iter()
+  273:         .map(|default| (default.profile.to_owned(), settings_open_binding(default)))
+  274:         .collect();
+  275:     let settings_events = events;
+  276:     let settings_command = ShortcutCommand {
+  277:         id: ShortcutCommandId::from(SETTINGS_OPEN_COMMAND.id),
+  278:         label: Arc::new(move || {
+  279:             settings_label_catalog
+  280:                 .read()
+  281:                 .expect("shortcut copy catalog poisoned")
+  282:                 .lookup("settings", SETTINGS_OPEN_COMMAND.label_key)
+  283:                 .unwrap_or("Open settings")
+  284:                 .to_owned()
+  285:         }),
+  286:         aliases: SETTINGS_OPEN_COMMAND
+  287:             .aliases
+  288:             .iter()
+  289:             .map(|alias| (*alias).to_owned())
+  290:             .collect(),
+
+===== rust/crates/client/ui-shortcuts/src/units/u142c/fixed.rs:27-69 fixed command rows =====
+   27: /// Describe shared menu actions for display and conflict checking.
+   28: pub fn fixed_commands(locale: Locale) -> Vec<FixedCommand> {
+   29:     [
+   30:         (
+   31:             "move",
+   32:             vec!["↑", "↓"],
+   33:             vec![binding("ArrowUp"), binding("ArrowDown")],
+   34:         ),
+   35:         ("select", vec!["Enter"], vec![binding("Enter")]),
+   36:         ("dismiss", vec!["Esc"], vec![binding("Escape")]),
+   37:     ]
+   38:     .into_iter()
+   39:     .map(|(key, keys, bindings)| FixedCommand {
+   40:         id: match key {
+   41:             "move" => "fixed.move",
+   42:             "select" => "fixed.select",
+   43:             _ => "fixed.dismiss",
+   44:         },
+   45:         label_key: key,
+   46:         label: message(locale, key),
+   47:         keys,
+   48:         bindings,
+   49:         group: Group::Menus,
+   50:     })
+   51:     .collect()
+   52: }
+   53: 
+   54: #[cfg(test)]
+   55: mod tests {
+   56:     use super::*;
+   57: 
+   58:     #[test]
+   59:     fn fixed_commands_match_the_product_menu_reservations() {
+   60:         let rows = fixed_commands(Locale::En);
+   61:         assert_eq!(
+   62:             rows.iter().map(|row| row.id).collect::<Vec<_>>(),
+   63:             ["fixed.move", "fixed.select", "fixed.dismiss"]
+   64:         );
+   65:         assert_eq!(rows[0].label, "Move menu selection");
+   66:         assert_eq!(rows[0].keys, ["↑", "↓"]);
+   67:         assert_eq!(rows[1].bindings[0].code, "Enter");
+   68:         assert_eq!(rows[2].bindings[0].code, "Escape");
+   69:         assert!(rows.iter().all(|row| row.group == Group::Menus));
+
+===== rust/crates/client/ui-shortcuts/src/units/u142c/mod.rs:45-75 response.stop sort position only =====
+   45:     "fontSize.increase",
+   46:     "fontSize.decrease",
+   47:     "workspace.openLocal",
+   48:     "sidebar.right.toggle",
+   49:     "workspace.files",
+   50:     "browser.new",
+   51:     "terminal.new",
+   52:     "pane.split",
+   53:     "pane.fullscreen.toggle",
+   54:     "page.refresh",
+   55:     "page.close",
+   56: ];
+   57: 
+   58: /// Core reference positions are independent of labels and registration order.
+   59: /// `response.stop` stays after the other fixed input actions.
+   60: pub fn row_sort_key(id: &str) -> (bool, usize, &str) {
+   61:     (
+   62:         id == "response.stop",
+   63:         CORE_ACTIONS
+   64:             .iter()
+   65:             .position(|&core| core == id)
+   66:             .unwrap_or(CORE_ACTIONS.len()),
+   67:         id,
+   68:     )
+   69: }
+   70: 
+   71: /// Shortcut reference visibility and search state shared by its entry points.
+   72: #[derive(Default)]
+   73: pub struct Reference {
+   74:     pub open: bool,
+   75:     pub query: String,
+
+===== rust/crates/client/shortcuts/src/units/u144a/mod.rs:20-35 stop_sequence_ms config struct =====
+   20: pub use types::*;
+   21: 
+   22: /// Fixed shortcut sequence timing synced from Host configuration.
+   23: #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+   24: pub struct ShortcutsConfig {
+   25:     /// Maximum interval between independent Escape presses for stopping a reply.
+   26:     /// Host schema default: 500 ms; upper bound remains the browser timer limit.
+   27:     pub stop_sequence_ms: u32,
+   28: }
+   29: 
+   30: impl Default for ShortcutsConfig {
+   31:     fn default() -> Self {
+   32:         Self {
+   33:             stop_sequence_ms: 500,
+   34:         }
+   35:     }
+
+===== rust/crates/api/session-controller/src/units/u003/session.rs:610-631 cancellation prompt_error =====
+  610:         let address = self.lock().address.clone();
+  611:         let result = if let Some(address) = address {
+  612:             self.remote
+  613:                 .subagents
+  614:                 .interrupt_by_user(address.child_session_id)
+  615:                 .await
+  616:                 .map(|_| AcceptedValue { accepted: true })
+  617:         } else {
+  618:             self.remote
+  619:                 .session
+  620:                 .cancel(SessionCancelRequest {
+  621:                     session_id: self.session_id.clone(),
+  622:                 })
+  623:                 .await
+  624:         };
+  625:         if let Err(error) = &result {
+  626:             self.lock().prompt_error = Some(PromptError {
+  627:                 op: PromptOperation::Stop,
+  628:                 error: error.clone(),
+  629:             });
+  630:             self.mark_dirty();
+  631:         }

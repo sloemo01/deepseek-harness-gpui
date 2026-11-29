@@ -1,0 +1,210 @@
+exact candidate 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-sidebar-browser/src/units/u169b/view.rs
+--- lines 145-315 ---
+   145	        }
+   146	    }
+   147	}
+   148	
+   149	impl Render for BrowserTabView {
+   150	    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+   151	        self.sync_draft();
+   152	        let state = self.controller.state();
+   153	        let frame = state.frame.clone();
+   154	        let target = frame.target.clone().or(state.restore_target.clone());
+   155	        let unknown = frame.address == BrowserAddressState::Unknown;
+   156	        let external_url = if unknown {
+   157	            None
+   158	        } else {
+   159	            target.as_ref().map(|target| target.url.clone())
+   160	        };
+   161	        let p = cx.theme().palette;
+   162	        let language = locale(cx);
+   163	        let mut toolbar = div()
+   164	            .flex()
+   165	            .items_center()
+   166	            .gap(px(4.0))
+   167	            .h(px(40.0))
+   168	            .px(px(8.0))
+   169	            .border_b(px(0.5))
+   170	            .border_color(p.alias_border_l2)
+   171	            .bg(p.alias_bg_layer_1);
+   172	
+   173	        let back = Self::tool_button(
+   174	            "browser-back",
+   175	            "chevron-left-outline",
+   176	            frame.can_go_back,
+   177	            cx,
+   178	        )
+   179	        .on_click(cx.listener(|this, _, _, cx| {
+   180	            this.controller.go_back();
+   181	            cx.notify();
+   182	        }));
+   183	        let forward = Self::tool_button(
+   184	            "browser-forward",
+   185	            "chevron-right-outline",
+   186	            frame.can_go_forward,
+   187	            cx,
+   188	        )
+   189	        .on_click(cx.listener(|this, _, _, cx| {
+   190	            this.controller.go_forward();
+   191	            cx.notify();
+   192	        }));
+   193	        let reload_enabled = target.is_some();
+   194	        let reload = Self::tool_button("browser-reload", "refresh-outline", reload_enabled, cx)
+   195	            .on_click(cx.listener(|this, _, _, cx| {
+   196	                this.controller.reload();
+   197	                cx.notify();
+   198	            }));
+   199	        toolbar = toolbar.child(back).child(forward).child(reload);
+   200	
+   201	        let draft = if self.draft.is_empty() {
+   202	            text(cx, "address.placeholder")
+   203	        } else {
+   204	            self.draft.clone().into()
+   205	        };
+   206	        let address = div()
+   207	            .id("browser-address")
+   208	            .track_focus(&self.focus)
+   209	            .flex()
+   210	            .flex_1()
+   211	            .min_w_0()
+   212	            .items_center()
+   213	            .h(px(28.0))
+   214	            .px(px(9.0))
+   215	            .rounded(px(6.0))
+   216	            .border(px(0.5))
+   217	            .border_color(if state.address_failure.is_some() {
+   218	                p.alias_state_error_primary
+   219	            } else {
+   220	                p.alias_border_l3
+   221	            })
+   222	            .bg(p.alias_bg_layer_2)
+   223	            .text_color(if self.draft.is_empty() {
+   224	                p.alias_label_tertiary
+   225	            } else {
+   226	                p.alias_label_primary
+   227	            })
+   228	            .text_size(px(13.0))
+   229	            .cursor_text()
+   230	            .overflow_hidden()
+   231	            .whitespace_nowrap()
+   232	            .on_key_down(cx.listener(Self::key_down))
+   233	            .on_mouse_down(
+   234	                MouseButton::Left,
+   235	                cx.listener(|this, _, window, _| {
+   236	                    this.focus.focus(window);
+   237	                }),
+   238	            )
+   239	            .child(draft)
+   240	            .when(unknown, |element| {
+   241	                element.child(
+   242	                    div()
+   243	                        .ml(px(6.0))
+   244	                        .flex_none()
+   245	                        .text_color(p.alias_state_warn_primary)
+   246	                        .child(text(cx, "address.changed")),
+   247	                )
+   248	            });
+   249	        toolbar = toolbar.child(address);
+   250	        toolbar = toolbar.child(
+   251	            Self::tool_button("browser-go", "link-outline", true, cx)
+   252	                .on_click(cx.listener(|this, _, _, cx| this.submit(cx))),
+   253	        );
+   254	        toolbar = toolbar.child(
+   255	            Self::tool_button(
+   256	                "browser-external",
+   257	                "right-up-outline",
+   258	                external_url.is_some(),
+   259	                cx,
+   260	            )
+   261	            .on_click(cx.listener(move |_, _, _, _| {
+   262	                if let Some(url) = &external_url {
+   263	                    Self::open_external(url);
+   264	                }
+   265	            })),
+   266	        );
+   267	        if let Some(sandboxed) = frame.sandbox_enabled {
+   268	            toolbar = toolbar.child(
+   269	                Self::tool_button("browser-sandbox", "shield-outline", true, cx)
+   270	                    .when(!sandboxed, |element| {
+   271	                        element.text_color(p.alias_state_warn_primary)
+   272	                    })
+   273	                    .on_click(cx.listener(move |this, _, _, cx| {
+   274	                        this.controller.set_sandbox(!sandboxed);
+   275	                        cx.notify();
+   276	                    })),
+   277	            );
+   278	        }
+   279	
+   280	        let mut content = div()
+   281	            .relative()
+   282	            .flex_1()
+   283	            .min_h_0()
+   284	            .bg(p.alias_bg_base)
+   285	            .child(
+   286	                div()
+   287	                    .id("browser-native-viewport")
+   288	                    .size_full()
+   289	                    .bg(p.alias_bg_layer_1)
+   290	                    .child(
+   291	                        div()
+   292	                            .flex()
+   293	                            .size_full()
+   294	                            .items_center()
+   295	                            .justify_center()
+   296	                            .text_color(p.alias_label_secondary)
+   297	                            .child(if frame.loading {
+   298	                                text(cx, "loading")
+   299	                            } else {
+   300	                                "".into()
+   301	                            }),
+   302	                    ),
+   303	            );
+   304	        if let Some(restore) = state.restore_target.clone() {
+   305	            content = content.child(
+   306	                div()
+   307	                    .absolute()
+   308	                    .inset_0()
+   309	                    .flex()
+   310	                    .items_center()
+   311	                    .justify_center()
+   312	                    .child(
+   313	                        div()
+   314	                            .flex()
+   315	                            .flex_col()
+--- lines 380-415 ---
+   380	            .size_full()
+   381	            .bg(p.alias_bg_base)
+   382	            .font_family(cx.theme().typography.text_family.clone())
+   383	            .text_color(p.alias_label_primary)
+   384	            .child(toolbar);
+   385	        if frame.sandbox_enabled == Some(false) {
+   386	            root = root.child(
+   387	                div()
+   388	                    .px(px(12.0))
+   389	                    .py(px(6.0))
+   390	                    .bg(p.alias_state_warn_tertiary)
+   391	                    .text_color(p.alias_state_warn_primary)
+   392	                    .text_size(px(12.0))
+   393	                    .child(text(cx, "sandbox.warning")),
+   394	            );
+   395	        }
+   396	        if let Some(error) = &frame.error {
+   397	            let detail = match (error.code, error.description.as_deref()) {
+   398	                (Some(code), Some(description)) => text_with(
+   399	                    cx,
+   400	                    "load.failed.detail",
+   401	                    &[("code", &code.to_string()), ("description", description)],
+   402	                ),
+   403	                _ => text(cx, "load.failed"),
+   404	            };
+   405	            root = root.child(
+   406	                div()
+   407	                    .px(px(12.0))
+   408	                    .py(px(6.0))
+   409	                    .text_color(p.alias_state_error_primary)
+   410	                    .text_size(px(12.0))
+   411	                    .child(detail),
+   412	            );
+   413	        }
+   414	        if let Some(failure) = state.address_failure {
+   415	            root = root.child(

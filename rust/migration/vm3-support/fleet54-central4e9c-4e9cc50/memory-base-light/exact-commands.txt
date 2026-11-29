@@ -1,0 +1,21 @@
+# Exact validation commands (executed; lock-runner.py is the artifact-preserving copy of the actual serialized launcher)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/memory-base-light
+cat /Users/devin/dsh-fleet54-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet54-runtime/dsh /Users/devin/dsh-fleet54-runtime/dsh-gpui
+swiftc -O ui-driver.swift -o /tmp/dsh54-memlight-ui-driver
+python3 /tmp/dsh54-memlight-lock-runner.py   # exact copy preserved as lock-runner.py
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/memory-base-light/analyze_memory.py /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/memory-base-light
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/memory-base-light/finalize.py
+
+# lock-runner.py serialization contract actually used:
+# loop os.mkdir(/tmp/dsh54-runtime-lock) without deleting any foreign lock; after mkdir write owner/pid, hold for entire measurement, remove only after memory_gate.py kills its process tree.
+# acquire-and-run.sh remains as a shell reference implementation but was not the final launcher because lock contention required syscall-rate acquisition.
+
+# memory_gate.py effective launch:
+# env HOME=/tmp/dsh54-memlight-profile/home DSH_DESKTOP_INSTANCE_DIR=/tmp/dsh54-memlight-profile/instance DSH_DESKTOP_HOST=/Users/devin/dsh-fleet54-runtime/dsh DSH_DESKTOP_RUNTIME_DIR=/Users/devin/dsh-central-baea DSH_REPORT_JS_RESIDENCY=1 DSH_TRACE_JS_ACTIVATIONS=1 /Users/devin/dsh-fleet54-runtime/dsh-gpui
+# External sampling uses ps -axo pid=,ppid=,rss=,command= approximately once per second in startup/light-use and every two seconds in quiescent measurement.
+
+# Phase durations used by run-validation.sh:
+# startup 30s, warmup 3s, quiescent measurement 30s, light-use measurement 30s.
+# These exceed the exact-candidate harness defaults (20s startup timeout, 3s warmup, 10s measurement)
+# while reducing serialized lock contention versus prior fleet45-fleet52 45/5/60/45 runs.

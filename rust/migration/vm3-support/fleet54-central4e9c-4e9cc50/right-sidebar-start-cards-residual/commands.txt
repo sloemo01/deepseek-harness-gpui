@@ -1,0 +1,18 @@
+# Exact command record (artifact scripts contain full repeatable implementations)
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/right-sidebar-start-cards-residual
+cat /Users/devin/dsh-fleet54-runtime/build-manifest.json
+python3 <binary verification inline script>  # wrote runtime/binary-verification.json after sha256/size/mtime comparison of /Users/devin/dsh-fleet54-runtime/dsh and dsh-gpui
+cp fleet53-central6839-6839679/right-sidebar-start-cards-residual/runtime/macgui.py fleet54-central4e9c-4e9cc50/right-sidebar-start-cards-residual/runtime/macgui.py
+python3 <copy/adapt inline script>  # wrote runtime_validate.py, changing only fleet53->fleet54 paths and /tmp/dsh53-runtime-lock->/tmp/dsh54-runtime-lock
+cd /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/right-sidebar-start-cards-residual && nohup python3 runtime_validate.py > runtime/runner.out 2> runtime/runner.err &
+cd /Users/devin/repos/deepseek-harness-gpui && git cat-file -t 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057
+cd /Users/devin/repos/deepseek-harness-gpui && git grep -n "guide-entry-files-workspace\|terminal-guide-entry\|guide-entry-more-tools\|Browse web pages\|Workspace files\|New terminal\|justify_center" 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-sidebar-browser/src
+cd /Users/devin/repos/deepseek-harness-gpui && git show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/dsh-gpui/src/main.rs | sed -n '13935,13995p'
+cd /Users/devin/repos/deepseek-harness-gpui && git show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/dsh-gpui/src/main.rs | sed -n '16212,16650p'
+cd /Users/devin/repos/deepseek-harness && git rev-parse HEAD
+python3 static_validate.py  # exact immutable candidate/fleet53/fleet45 extraction; wrote static-analysis.json and numbered excerpts
+ffmpeg -y -loglevel error -i runtime/11-start-guide.png -vf crop=500:270:880:480,scale=1000:540 runtime/11-cards-zoom.png
+ffmpeg -y -loglevel error -i runtime/11-start-guide.png -vf crop=145:60:1195:505,scale=580:240 runtime/11-files-chip-zoom.png
+python3 <runtime summary inline script>  # wrote runtime/runtime-summary.json
+python3 <matrix/result inline scripts>  # wrote pass-fail-matrix.json and result.json

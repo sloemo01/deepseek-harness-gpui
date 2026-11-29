@@ -1,0 +1,117 @@
+{
+  "generated_at": "2026-11-29T11:44:52.525374Z",
+  "candidate_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+  "entries": [
+    {
+      "check": "exact-candidate static source inspection",
+      "status": "pass",
+      "evidence": "git show exact 4e9cc501 into /tmp/dsh54-wsl-src; mutable parent checkout not inspected"
+    },
+    {
+      "check": "binary manifest candidate/hash/mtime freshness",
+      "status": "pass",
+      "evidence": "runtime-preflight.json: exact candidate, sha256 and sizes match both binaries"
+    },
+    {
+      "check": "sidebarFiles dictionary parity all 8 locales",
+      "status": "pass",
+      "evidence": "sidebar-files-locale-diff.json: 424 oracle entries, 424 Rust entries, zero missing/extra/mismatched"
+    },
+    {
+      "check": "currently renderable raw locale-key fallback",
+      "status": "pass",
+      "evidence": "rendered-key-scan.json: zero missing dictionary keys; raw fallback unreachable for renderable keys"
+    },
+    {
+      "check": "D1 Unicode/IME input",
+      "status": "fail",
+      "evidence": "residual unchanged"
+    },
+    {
+      "check": "D2 empty-search omission hints",
+      "status": "fail",
+      "evidence": "residual unchanged; zero set_search_omissions integration calls"
+    },
+    {
+      "check": "D3 incomplete/truncation separation",
+      "status": "fail",
+      "evidence": "residual unchanged; incomplete folded into truncated"
+    },
+    {
+      "check": "D4 localized failure/retry",
+      "status": "fail",
+      "evidence": "residual unchanged; raw workspace_error, zero set_search_failure/RetrySearch integration"
+    },
+    {
+      "check": "D5 hardcoded workspace-files copy",
+      "status": "fail",
+      "evidence": "residual changed; literal Files tab and watch-cap status remain; mutation menu literals stale/absent"
+    },
+    {
+      "check": "D6 per-directory notes",
+      "status": "fail",
+      "evidence": "residual unchanged; zero set_directory_state calls"
+    },
+    {
+      "check": "D7 noWorkspace",
+      "status": "fail",
+      "evidence": "residual unchanged"
+    },
+    {
+      "check": "D8 result-count semantics",
+      "status": "fail",
+      "evidence": "residual unchanged"
+    },
+    {
+      "check": "D9 fallback/interpolation semantics",
+      "status": "fail",
+      "evidence": "residual latent unchanged"
+    },
+    {
+      "check": "D10 nested row fill geometry",
+      "status": "fail",
+      "evidence": "residual unchanged"
+    },
+    {
+      "check": "D11 Unicode natural ordering",
+      "status": "fail",
+      "evidence": "residual unchanged; ASCII numeric portion fixed but accented collation diverges"
+    },
+    {
+      "check": "D12 ripgrep backend parity",
+      "status": "fail",
+      "evidence": "residual unchanged"
+    },
+    {
+      "check": "D13 search-pending wiring",
+      "status": "fail",
+      "evidence": "residual unchanged"
+    },
+    {
+      "check": "D14 Unicode highlight ranges",
+      "status": "fail",
+      "evidence": "residual unchanged"
+    },
+    {
+      "check": "D15 refresh row retention",
+      "status": "fail",
+      "evidence": "residual changed; no polling trigger but root loading replaces rows"
+    },
+    {
+      "check": "legacy mutation-menu hardcoded literals",
+      "status": "stale-fixed-portion",
+      "evidence": "not present in active context menu"
+    },
+    {
+      "check": "periodic two-second workspace polling",
+      "status": "stale-fixed-portion",
+      "evidence": "not present; watch/manual refresh only"
+    },
+    {
+      "check": "runtime GUI interaction",
+      "status": "blocked",
+      "evidence": "serialized lock continuously owned by another lane during 317 observations 11:43:58-11:49:16Z; no process launched, no screenshots"
+    }
+  ],
+  "finalized_at": "2026-11-29T11:49:56.029794Z"
+}

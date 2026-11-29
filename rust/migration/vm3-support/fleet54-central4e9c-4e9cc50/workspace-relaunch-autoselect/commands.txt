@@ -1,0 +1,23 @@
+# Exact validation commands (executed or embedded in driver)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/workspace-relaunch-autoselect
+cat /Users/devin/dsh-fleet54-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet54-runtime/dsh /Users/devin/dsh-fleet54-runtime/dsh-gpui
+stat -f '%N size=%z mtime=%Sm' /Users/devin/dsh-fleet54-runtime/dsh /Users/devin/dsh-fleet54-runtime/dsh-gpui
+git -C /Users/devin/dsh-central-baea rev-parse HEAD
+cd /Users/devin/dsh-central-baea && rg -n 'dsh\.sessions\.current|client-local-storage|restoration_plan|UiWorkspaceNavigator' rust/apps rust/crates
+git -C /Users/devin/repos/deepseek-harness-gpui diff 6839679c8d6163bd9a392e397c242a1b385b661f 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-core/src/workspace/navigation.rs
+python3 relaunch_runtime_rpc.py   # acquires mkdir /tmp/dsh54-runtime-lock, RPC-seeds host, screenshots GUI rounds, removes /tmp/dsh54-workspace-relaunch-rpc-runtime
+stat -f '%N size=%z mtime=%Sm' -t '%Y-%m-%dT%H:%M:%S%z' /Users/devin/dsh-fleet54-runtime/dsh /Users/devin/dsh-fleet54-runtime/dsh-gpui
+git -C /Users/devin/repos/deepseek-harness-gpui rev-parse HEAD
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+cd /Users/devin/dsh-central-baea && nl -ba rust/apps/dsh-gpui/src/main.rs | sed -n '1784,1955p;2259,2338p;21378,21435p'
+cd /Users/devin/dsh-central-baea && nl -ba rust/crates/client/ui-core/src/workspace/navigation.rs | sed -n '1,45p;150,245p;320,385p'
+cd /Users/devin/repos/deepseek-harness && nl -ba packages/client/ui-workspace/src/client/navigation.ts | sed -n '165,185p;250,285p;430,565p'
+cd /Users/devin/repos/deepseek-harness && nl -ba packages/client/ui-conversation/src/client/skeleton/ConversationContent.tsx | sed -n '195,230p'
+cd /Users/devin/repos/deepseek-harness && nl -ba packages/client/ui-conversation/src/client/skeleton/ConversationMainPanel.tsx | sed -n '13,48p'
+cd /Users/devin/repos/deepseek-harness-gpui && git grep -n 'dsh\.sessions\.current\|client-local-storage\|startup_saved_selection' 94dca89161d346718661593dcac0d0b06be36273 -- rust/apps/dsh-gpui/src/main.rs
+cd /Users/devin/repos/deepseek-harness-gpui && git grep -n 'dsh\.sessions\.current\|client-local-storage\|startup_saved_selection' 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- rust/apps/dsh-gpui/src/main.rs rust/crates
+python3 -m json.tool result.json >/dev/null
+python3 -m json.tool pass-fail-matrix.json >/dev/null
+python3 -m json.tool static-analysis.json >/dev/null
+python3 -m json.tool runtime-observations.json >/dev/null

@@ -1,0 +1,21 @@
+1155	            self.publish();
+1156	        }
+1157	    }
+1158	
+1159	    /// Insert pasted plain text over the current selection.
+1160	    pub fn paste(&self, text: &str) {
+1161	        let (start, end) = self.lock().document.caret_span();
+1162	        let rev = self.lock().rev;
+1163	        self.lock().document.replace_text(
+1164	            TokenSpan {
+1165	                start,
+1166	                end,
+1167	                draft_rev: rev,
+1168	            },
+1169	            &text.replace("\r\n", "\n").replace('\r', "\n"),
+1170	        );
+1171	        self.editor_updated();
+1172	    }
+1173	
+1174	    /// Enter adjudication + submit transaction + default sink.
+1175	    pub fn submit(

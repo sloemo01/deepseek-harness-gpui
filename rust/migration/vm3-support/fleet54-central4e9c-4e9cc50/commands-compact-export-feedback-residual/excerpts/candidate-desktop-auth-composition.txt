@@ -1,0 +1,4 @@
+167:     let admission = DesktopAdmission::new(secret, DESKTOP_PEER.into());
+168:     let mut router = RpcRouter::new(Arc::new(admission));
+169:     let llm_runtime = runtime.booted.runtime.get::<LlmRuntime>("llm");
+170:     let default_model = runtime

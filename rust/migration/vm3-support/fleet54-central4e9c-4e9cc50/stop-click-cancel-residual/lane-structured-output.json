@@ -1,0 +1,9 @@
+{
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/stop-click-cancel-residual",
+  "binary_built_at": "2026-11-29T11:33:17.537254+00:00",
+  "central_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+  "defect_count": 2,
+  "lane": "stop-click-cancel-residual",
+  "status": "fail",
+  "summary": "FAIL: SCC-2 still residual/new since fleet45\u2014no api-session/status or alternate running relay reaches GPUI, live streaming shows pale send not Stop, click causes no cancellation after 8.574s, queued turn never starts/UI never resets; SCC-1 residual\u2014cancel failures route to transcript Row::Error rather than promptError toast."
+}

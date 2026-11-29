@@ -1,0 +1,39 @@
+# exact validation commands
+# Timestamps are recorded in binary-verification.json, lock-attempts.log, runtime-probe.evidence.ndjson when available, and result.json.
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/file-rwe-tools-residual
+
+git -C /Users/devin/repos/deepseek-harness-gpui rev-parse HEAD
+git -C /Users/devin/repos/deepseek-harness-gpui show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/cordis/src/js_bridge/mod.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/cordis/src/js_bridge/node_worker.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/core/tools/src/units/u022a/js_mirror.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/core/tools/src/units/u022b/pipeline.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/api/session-controller/src/units/u002/composer.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/core/agent-loop/src/driver.rs
+git -C /Users/devin/repos/deepseek-harness-gpui diff --unified=25 6839679c8d6163bd9a392e397c242a1b385b661f 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- rust/crates/cordis/src/js_bridge/node_worker.rs
+
+# Python one-shot verification read /Users/devin/dsh-fleet54-runtime/build-manifest.json,
+# verified candidate_commit and sha256/mtime for both binaries, and wrote binary-verification.json/.txt.
+shasum -a 256 /Users/devin/dsh-fleet54-runtime/dsh /Users/devin/dsh-fleet54-runtime/dsh-gpui
+stat -f '%Sm %N' /Users/devin/dsh-fleet54-runtime/dsh /Users/devin/dsh-fleet54-runtime/dsh-gpui
+
+# Oracle mechanical comparison used these exact files at oracle HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:
+nl -ba /Users/devin/repos/deepseek-harness/packages/fs/tool-fs/src/read.ts
+nl -ba /Users/devin/repos/deepseek-harness/packages/fs/tool-fs/src/write.ts
+nl -ba /Users/devin/repos/deepseek-harness/packages/fs/tool-fs/src/edit.ts
+nl -ba /Users/devin/repos/deepseek-harness/packages/fs/tool-fs/src/sandbox.ts
+nl -ba /Users/devin/repos/deepseek-harness/packages/core/tools/src/schema.ts
+nl -ba /Users/devin/repos/deepseek-harness/packages/client/ui-tool/src/client/tool/models/read-card-model.ts
+nl -ba /Users/devin/repos/deepseek-harness/packages/client/ui-tool/src/client/tool/models/diff-card-model.ts
+
+# A temporary command-generation attempt had a nested here-doc quoting error and executed read-only nl/shasum lines;
+# it edited no product source and produced no artifact state outside this directory.
+
+# Owned serialized runtime wrapper (secret values were supplied only through process environment and are not logged):
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/file-rwe-tools-residual/runtime_probe.py
+# The final direct invocation waits before launch and uses only atomic mkdir acquisition; it never removes another owner.
+
+# runtime_probe.py internally executes exactly:
+#   /Users/devin/dsh-fleet54-runtime/dsh desktop-host /Users/devin/dsh-central-baea <isolated-project>
+# from an isolated temporary workspace, then HTTP POSTs session/create, session/prompt, and session/events
+# through the fd-3 desktop-host control channel. It creates only temporary probe.py/capped.txt/big.txt fixtures and deletes the temp tree.

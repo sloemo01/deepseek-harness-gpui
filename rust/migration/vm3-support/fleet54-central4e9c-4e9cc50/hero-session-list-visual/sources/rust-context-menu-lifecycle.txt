@@ -1,0 +1,71 @@
+  1588	        // Context menu: secondary click opens the structured Session menu at
+  1589	        // the pointer for this row; entries dispatch as plain intents.
+  1590	        if !node.blank {
+  1591	            let menu_target = node.id.clone();
+  1592	            row = row.on_mouse_down(
+  1593	                MouseButton::Right,
+  1594	                cx.listener(move |this, event: &gpui::MouseDownEvent, _, cx| {
+  1595	                    this.session_menu = Some((menu_target.clone(), event.position));
+  1596	                    this.clear_session_hover();
+  1597	                    cx.stop_propagation();
+  1598	                    cx.notify();
+  1599	                }),
+  1600	            );
+  1601	            if self
+  1602	                .session_menu
+  1603	                .as_ref()
+  1604	                .is_some_and(|(open, _)| open == &node.id)
+  1605	            {
+
+  1955	                }
+  1956	            }));
+  1957	        }
+  1958	        if is_workspace && group.cwd.is_some() {
+  1959	            let menu_id = workspace_id.clone().unwrap_or_default();
+  1960	            row = row.on_mouse_down(
+  1961	                MouseButton::Right,
+  1962	                cx.listener(move |this, event: &gpui::MouseDownEvent, _, cx| {
+  1963	                    this.workspace_menu = Some((menu_id.clone(), event.position));
+  1964	                    this.clear_workspace_hover();
+  1965	                    cx.stop_propagation();
+  1966	                    cx.notify();
+  1967	                }),
+  1968	            );
+  1969	        }
+  1970	        let glyph = if expanded {
+
+  3312	                        this.workspace_drag = None;
+  3313	                        cx.notify();
+  3314	                    }
+  3315	                }),
+  3316	            );
+  3317	        // Any press outside the row menu dismisses it; the row secondary
+  3318	        // handler stops propagation so reopening never self-dismisses.
+  3319	        root = root
+  3320	            .on_mouse_down(
+  3321	                MouseButton::Left,
+  3322	                cx.listener(|this, _, _, cx| {
+  3323	                    let session = this.session_menu.take().is_some();
+  3324	                    let workspace = this.workspace_menu.take().is_some();
+  3325	                    if session || workspace {
+  3326	                        cx.notify();
+  3327	                    }
+  3328	                }),
+  3329	            )
+  3330	            .on_mouse_down(
+  3331	                MouseButton::Right,
+  3332	                cx.listener(|this, _, _, cx| {
+  3333	                    let session = this.session_menu.take().is_some();
+  3334	                    let workspace = this.workspace_menu.take().is_some();
+  3335	                    if session || workspace {
+  3336	                        cx.notify();
+  3337	                    }
+  3338	                }),
+  3339	            );
+  3340	        root = root.child(self.render_section_header(cx));
+  3341	        if !wide {
+  3342	            root = root.child(self.render_rail_search(cx));
+  3343	        }
+  3344	        // The list area: search results replace the list while the query is
+  3345	        // non-empty; otherwise flat or grouped by the selected grouping.
+

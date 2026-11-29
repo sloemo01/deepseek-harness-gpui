@@ -1,0 +1,243 @@
+candidate 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 exact git-show excerpts
+
+rust/crates/client/ui-settings-models/src/units/u155c/README.md:9-10 unit shell contract
+     9	- Resolve `registrations` only as their parent slot declarations become available. Bind the Models nav label and all Models text to `models_copy` for the live locale. For each card with a directory row, use `ProviderCardExtras` under the row's settings namespace; a new custom route has no row before commit. The footer is an ordered list without owner data. The official onboarding step owns the optional single sign-in choice and its completion and API-key callbacks. The desktop shell that supplies its own onboarding must suppress the Web-equivalent welcome registration and automatic DeepSeek prompt, but not explicit DeepSeek reopening from the account menu.
+    10	- For the preview notice, supply `WelcomeSettingsScope` bound to `ui-settings-general`. Its set operation uses the held revision, folds successful writes into the mirror, and awaits any refusal recovery read before settling. Expose loading, unavailable, or the resolved section; invoke subscribers after publishing, without holding the scope lock. Dispose the controller when the plugin unloads. Mount `WelcomeNotice` as a top-level GPUI overlay, keep the underlay inert while it is visible, and restore focus on external unmount. Supply the frame clearance and system reduced-motion setting. The GPUI view uses the shared palette, typeface, motion, and radius values; it contains no artwork. GPUI does not publish the original dialog and live-alert accessibility roles here.
+
+rust/crates/client/ui-settings-models/src/units/u155c/welcome_view.rs:95-101 is_visible shell contract
+    95	    /// The shell can use this to make its background inert before rendering.
+    96	    pub fn is_visible(&self) -> bool {
+    97	        let state = self.controller.snapshot();
+    98	        self.complete.is_some()
+    99	            && !state.acknowledged
+   100	            && !matches!(state.status, WelcomeStatus::Idle | WelcomeStatus::Loading)
+   101	    }
+
+rust/crates/client/ui-settings-models/src/units/u155c/welcome_view.rs:150-190 keyboard
+   150	    fn key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+   151	        let disabled = self.saving || self.controller.snapshot().status == WelcomeStatus::Saving;
+   152	        match event.keystroke.key.as_str() {
+   153	            "tab" => {
+   154	                dsh_ui_prelude::InputModality::set(cx, dsh_ui_prelude::InputModality::Keyboard);
+   155	                if !disabled {
+   156	                    if !self.button.is_focused(window) {
+   157	                        self.scroll.scroll_to_bottom();
+   158	                    }
+   159	                    self.button.focus(window);
+   160	                }
+   161	                cx.notify();
+   162	                window.prevent_default();
+   163	            }
+   164	            "enter" | "space" if !disabled && self.button.is_focused(window) => {
+   165	                self.continue_notice(window, cx);
+   166	                window.prevent_default();
+   167	            }
+   168	            "escape" => window.prevent_default(),
+   169	            "up" | "down" | "pageup" | "pagedown" | "home" | "end" => {
+   170	                let mut offset = self.scroll.offset();
+   171	                let page = (self.scroll.bounds().size.height - px(40.)).max(px(0.));
+   172	                let bottom = -self.scroll.max_offset().height;
+   173	                offset.y = match event.keystroke.key.as_str() {
+   174	                    "up" => offset.y + px(40.),
+   175	                    "down" => offset.y - px(40.),
+   176	                    "pageup" => offset.y + page,
+   177	                    "pagedown" => offset.y - page,
+   178	                    "home" => px(0.),
+   179	                    "end" => bottom,
+   180	                    _ => unreachable!(),
+   181	                }
+   182	                .clamp(bottom, px(0.));
+   183	                self.scroll.set_offset(offset);
+   184	                cx.notify();
+   185	                window.prevent_default();
+   186	            }
+   187	            _ => {}
+   188	        }
+   189	        cx.stop_propagation();
+   190	    }
+
+rust/crates/client/ui-settings-models/src/units/u155c/welcome_view.rs:241-330 layout/render
+   241	        let dialog = div()
+   242	            .id("welcome-notice-card")
+   243	            .relative()
+   244	            .w_full()
+   245	            .max_w(px(600.))
+   246	            .max_h_full()
+   247	            .rounded(px(radius::PANEL))
+   248	            .bg(p.alias_bg_layer_2)
+   249	            .shadow(shadow)
+   250	            .flex()
+   251	            .flex_col()
+   252	            .overflow_hidden()
+   253	            .child(
+   254	                div()
+   255	                    .id("welcome-notice-scroll")
+   256	                    .flex()
+   257	                    .flex_col()
+   258	                    .min_h_0()
+   259	                    .overflow_y_scroll()
+   260	                    .track_scroll(&self.scroll)
+   261	                    .p(px(if narrow { 24. } else { 28. }))
+   262	                    .child(
+   263	                        div()
+   264	                            .id("welcome-notice-title")
+   265	                            .track_focus(&self.title)
+   266	                            .text_size(px(20.))
+   267	                            .line_height(px(28.))
+   268	                            .font_weight(FontWeight::MEDIUM)
+   269	                            .text_color(p.alias_label_primary)
+   270	                            .child(title),
+   271	                    )
+   272	                    .child(
+   273	                        div()
+   274	                            .mt(px(8.))
+   275	                            .flex()
+   276	                            .flex_col()
+   277	                            .gap(px(12.))
+   278	                            .text_size(px(14.))
+   279	                            .line_height(px(24.))
+   280	                            .text_color(p.alias_label_secondary)
+   281	                            .children(body.split("\n\n").map(|paragraph| div().child(paragraph))),
+   282	                    )
+   283	                    .when(state.error.is_some(), |content| {
+   284	                        content.child(
+   285	                            div()
+   286	                                .mt(px(16.))
+   287	                                .text_size(px(14.))
+   288	                                .line_height(px(22.))
+   289	                                .text_color(p.alias_state_error_primary)
+   290	                                .child(error_label),
+   291	                        )
+   292	                    })
+   293	                    .child(div().flex().justify_end().mt(px(24.)).child(button)),
+   294	            );
+   295	        let mask = div()
+   296	            .absolute()
+   297	            .inset_0()
+   298	            .top(self.overlay.frame_chrome_top)
+   299	            .bg(p.alias_bg_mask_1);
+   300	        let fade = || Animation::new(motion::STANDARD).with_easing(motion::ease_in_out);
+   301	        let (mask, dialog) = if self.overlay.reduce_motion {
+   302	            (mask.into_any_element(), dialog.into_any_element())
+   303	        } else {
+   304	            (
+   305	                mask.with_animation("welcome-mask-enter", fade(), |mask, delta| {
+   306	                    mask.opacity(delta)
+   307	                })
+   308	                .into_any_element(),
+   309	                dialog
+   310	                    .with_animation("welcome-dialog-enter", fade(), |dialog, delta| {
+   311	                        dialog.opacity(delta)
+   312	                    })
+   313	                    .into_any_element(),
+   314	            )
+   315	        };
+   316	        div().absolute().inset_0().child(
+   317	            div()
+   318	                .id("welcome-notice-overlay")
+   319	                .size_full()
+   320	                .occlude()
+   321	                .font_family(font)
+   322	                .flex()
+   323	                .items_center()
+   324	                .justify_center()
+   325	                .px(px(24.))
+   326	                .py(inset)
+   327	                .on_key_down(cx.listener(Self::key_down))
+   328	                .child(mask)
+   329	                .child(dialog),
+   330	        )
+
+rust/apps/dsh-gpui/src/main.rs:8695-8718 WelcomeOverlay construction
+  8695	                let entity = cx.new(|cx| {
+  8696	                    WelcomeNotice::new(
+  8697	                        controller,
+  8698	                        WelcomeOverlay {
+  8699	                            frame_overlay_top: px(desktop_shell::views::frame_overlay_top(
+  8700	                                platform, fullscreen,
+  8701	                            )),
+  8702	                            frame_chrome_top: px(desktop_shell::views::frame_chrome_top(
+  8703	                                platform, fullscreen,
+  8704	                            )),
+  8705	                            reduce_motion: false,
+  8706	                        },
+  8707	                        move |_, cx| {
+  8708	                            let _ = shell.update(cx, |this, cx| {
+  8709	                                this.complete_settings_onboarding("welcome-notice", cx);
+  8710	                            });
+  8711	                        },
+  8712	                        |error| {
+  8713	                            eprintln!("dsh-gpui: preview notice acknowledgement failed: {error}")
+  8714	                        },
+  8715	                        window,
+  8716	                        cx,
+  8717	                    )
+  8718	                });
+
+rust/apps/dsh-gpui/src/main.rs:9389-9394 shortcut_modal does not include welcome notice
+  9389	    fn shortcut_modal(&self, cx: &App) -> Option<String> {
+  9390	        if self.account_ui.read(cx).overlay_blocks_shell() {
+  9391	            return Some("other".to_owned());
+  9392	        }
+  9393	        self.settings_state.open.then(|| "settings".to_owned())
+  9394	    }
+
+rust/apps/dsh-gpui/src/main.rs:20957-20966 overlay mounted as child
+ 20957	        if let Some(mount) = &self.onboarding_mount {
+ 20958	            match mount {
+ 20959	                SettingsOnboardingMount::Welcome { entity, .. } => {
+ 20960	                    root = root.child(entity.clone());
+ 20961	                }
+ 20962	                SettingsOnboardingMount::DeepSeek { entity, .. } => {
+ 20963	                    root = root.child(entity.clone());
+ 20964	                }
+ 20965	            }
+ 20966	        }
+
+rust/crates/client/ui-settings-models/src/units/u155c/copy.rs:316-325 exact copy
+   316	    (
+   317	        "welcomeBody",
+   318	        "DeepSeek Harness 0.2 is still in preview, and many areas need continued improvement and refinement. We welcome feedback and suggestions from all developers and users. The new desktop app now targets a broad range of users, while developer-related advanced features can be enabled in the settings. DeepSeek Harness’s product features and plugin APIs are expected to continue rapid iteration and evolution, and will gradually stabilize over time.\n\nWe look forward to exploring the limits of intelligence together with users and developers around the world, building on open-source, reusable, and composable infrastructure. We welcome everyone to bring their ideas to life with DeepSeek Harness and participate in the community to enrich the plugin ecosystem.",
+   319	    ),
+   320	    ("welcomeContinue", "Continue"),
+   321	    (
+   322	        "welcomeError",
+   323	        "The acknowledgement could not be saved. Please try again.",
+   324	    ),
+   325	    ("welcomeTitle", "Preview Notice"),
+
+rust/apps/dsh/src/config.rs:260-278 launcher version parsing
+   260	                    &mut index,
+   261	                    inline,
+   262	                    "--from-default-profile <name>",
+   263	                )?);
+   264	            }
+   265	            "--patch" => {
+   266	                let value = take_value(&args, &mut index, inline, "--patch <path>")?;
+   267	                flags.patches.push(PathBuf::from(value));
+   268	            }
+   269	            "--dump-config" if inline.is_none() => flags.dump_config = true,
+   270	            "--dump-config-schema" if inline.is_none() => flags.dump_config_schema = true,
+   271	            "--dump-default-config" if inline.is_none() => flags.dump_default_config = true,
+   272	            "-V" | "--version" if inline.is_none() => return Ok(Command::Version),
+   273	            "--" => {
+   274	                inner.extend_from_slice(&args[index + 1..]);
+   275	                break;
+   276	            }
+   277	            _ => {
+   278	                inner.extend_from_slice(&args[index..]);
+
+rust/apps/dsh/src/main.rs:39-51 version print
+    39	    match config::parse(std::env::args().skip(1))? {
+    40	        config::Command::Help => {
+    41	            print!("{}", dsh_help(&dsh_runtime_version()));
+    42	            Ok(ExitCode::SUCCESS)
+    43	        }
+    44	        config::Command::PluginHelp => {
+    45	            print!("{}", config::PLUGIN_HELP);
+    46	            Ok(ExitCode::SUCCESS)
+    47	        }
+    48	        config::Command::Version => {
+    49	            println!("{}", dsh_runtime_version());
+    50	            Ok(ExitCode::SUCCESS)
+    51	        }

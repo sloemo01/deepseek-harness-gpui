@@ -1,0 +1,7 @@
+2026-11-29T11:36:36Z lane=right-sidebar-start-cards-residual fleet54;pid=24432;acquired=2026-11-29T11:36:04Z;
+2026-11-29T11:36:59Z lane=stats-pills-elapsed-residual;pid=72296;acquired=2026-11-29T11:36:58.835434Z;
+2026-11-29T11:37:29Z lane=double-escape-cancel-residual;pid=20199;acquired_at=2026-11-29T11:37:29.587598Z;
+2026-11-29T11:38:02Z lane=stop-click-cancel-residual;pid=8681;acquired_at=2026-11-29T11:38:02.008348Z;
+2026-11-29T11:38:37Z lane=prompt-error-cancel-surface;pid=46174;acquired_at=2026-11-29T11:38:37.249174Z;
+2026-11-29T11:39:09Z lane=memory-base-light;pid=15281;acquired=2026-11-29T11:39:09Z;
+lock-observer-stopped-at=2026-11-29T11:40:26Z

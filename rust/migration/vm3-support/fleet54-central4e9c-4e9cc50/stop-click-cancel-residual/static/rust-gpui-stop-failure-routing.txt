@@ -1,0 +1,277 @@
+# exact source: 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/dsh-gpui/src/main.rs
+  5128	                        }
+  5129	                    }
+  5130	                    this.submit_composer_admission(draft.clone(), *mode, cx);
+  5131	                }
+  5132	                InputBarEvent::SteerQueue => this.steer_composer_queue(cx),
+  5133	                InputBarEvent::UploadsHeld(text) => {
+  5134	                    let text = text.to_string();
+  5135	                    this.runtime.update(cx, |runtime, cx| {
+  5136	                        runtime.error = Some(text);
+  5137	                        cx.notify();
+  5138	                    });
+  5139	                }
+  5140	                InputBarEvent::Stop => this.stop_composer(cx),
+  5141	                InputBarEvent::RetryContinuation => this.retry_composer_continuation(cx),
+  5142	                InputBarEvent::ToggleCommandMenu => {
+
+  7138	    fn apply_host_event(&mut self, event: HostEvent, cx: &mut Context<Self>) {
+  7139	        if event.method == "$events" {
+  7140	            if let Ok(value) = event.result {
+  7141	                let name = value.get("event").and_then(Value::as_str).unwrap_or("");
+  7142	                let args = value.get("args").cloned().unwrap_or(Value::Null);
+  7143	                if matches!(
+  7144	                    name,
+  7145	                    "llm/adapters-updated"
+  7146	                        | "llm/models-updated"
+  7147	                        | "settings/document-updated"
+  7148	                        | "credentials/record-updated"
+  7149	                        | "credentials/reference-updated"
+  7150	                ) {
+  7151	                    self.refresh_model_catalog(cx);
+  7152	                }
+  7153	                if name == "goal/activation-changed" {
+  7154	                    let event = args.as_array().and_then(|args| args.first());
+  7155	                    let session_matches = event
+  7156	                        .and_then(|event| event.get("sessionId"))
+  7157	                        .and_then(Value::as_str)
+  7158	                        .is_some_and(|session_id| {
+  7159	                            session_id == self.goal_session_id.borrow().as_str()
+  7160	                        });
+  7161	                    if session_matches {
+  7162	                        let activation = event
+  7163	                            .and_then(|event| event.get("goal"))
+  7164	                            .filter(|goal| !goal.is_null())
+  7165	                            .and_then(|goal| {
+  7166	                                Some(GoalLiveActivation {
+  7167	                                    id: goal.get("id")?.as_str()?.to_owned(),
+  7168	                                    revision: goal.get("revision")?.as_u64()?,
+  7169	                                    activation: serde_json::from_value(
+  7170	                                        goal.get("activation")?.clone(),
+  7171	                                    )
+  7172	                                    .ok()?,
+  7173	                                })
+  7174	                            });
+  7175	                        self.goal_activation_bus.notify_activation(activation);
+  7176	                    }
+  7177	                } else if name == "connection/reset" {
+  7178	                    self.goal_activation_bus.notify_reset();
+  7179	                } else if name.starts_with("plugin-manager/") {
+  7180	                    self.plugin_manager_surface.update(cx, |surface, cx| {
+  7181	                        surface.host_event(name, &args, cx);
+  7182	                    });
+  7183	                } else if name == "web/providers-changed" {
+  7184	                    self.plugin_manager_surface.update(cx, |surface, cx| {
+  7185	                        surface.web_providers_changed(cx);
+  7186	                    });
+  7187	                } else if name == "credentials/reference-updated" {
+  7188	                    let reference = args
+  7189	                        .as_array()
+  7190	                        .and_then(|args| args.first())
+  7191	                        .and_then(Value::as_str)
+  7192	                        .or_else(|| args.as_str())
+  7193	                        .unwrap_or("")
+  7194	                        .to_owned();
+  7195	                    self.plugin_manager_surface.update(cx, |surface, cx| {
+  7196	                        surface.web_credential_changed(&reference, cx);
+  7197	                    });
+  7198	                } else if matches!(name, "llm/adapters-updated" | "settings/document-updated") {
+  7199	                    self.plugin_manager_surface.update(cx, |surface, cx| {
+  7200	                        surface.subagent_catalog_changed(cx);
+  7201	                    });
+  7202	                }
+  7203	            }
+  7204	            return;
+  7205	        }
+
+ 13574	    fn stop_composer(&mut self, cx: &mut Context<Self>) {
+ 13575	        let Some(session) = self.runtime.read(cx).session.clone() else {
+ 13576	            return;
+ 13577	        };
+ 13578	        let runtime_entity = self.runtime.clone();
+ 13579	        cx.spawn(async move |_, cx| {
+ 13580	            if let Err(error) = session.cancel().await {
+ 13581	                let _ = runtime_entity.update(cx, |runtime, cx| {
+ 13582	                    runtime.error = Some(error.to_string());
+ 13583	                    cx.notify();
+ 13584	                });
+ 13585	            }
+ 13586	        })
+ 13587	        .detach();
+ 13588	    }
+
+ 18782	        let (
+ 18783	            projections,
+ 18784	            session_present,
+ 18785	            running,
+ 18786	            subagent,
+ 18787	            removed,
+ 18788	            open_state,
+ 18789	            pending_submissions,
+ 18790	            queue_len,
+ 18791	            pending_human_input,
+ 18792	            retryable_failure,
+ 18793	            plan_active,
+ 18794	            has_goal,
+ 18795	        ) = {
+ 18796	            let runtime = self.runtime.read(cx);
+ 18797	            let session_facts = runtime.session.as_ref().map(|session| {
+ 18798	                let snapshot = session.snapshot();
+ 18799	                let inbox = session
+ 18800	                    .projections
+ 18801	                    .get("inbox")
+ 18802	                    .map(|inbox| decode_inbox_projection(&inbox));
+ 18803	                let plan_active = session
+ 18804	                    .projections
+ 18805	                    .get("plan")
+ 18806	                    .and_then(|plan| {
+ 18807	                        let active = plan.get("active").and_then(Value::as_bool)?;
+ 18808	                        let pending = plan
+ 18809	                            .get("pending")
+ 18810	                            .and_then(Value::as_bool)
+ 18811	                            .unwrap_or(false);
+ 18812	                        Some(if pending { !active } else { active })
+ 18813	                    })
+ 18814	                    .unwrap_or(false);
+ 18815	                (
+ 18816	                    snapshot.running,
+ 18817	                    snapshot.subagent,
+ 18818	                    snapshot.removed,
+ 18819	                    Some(snapshot.open_state),
+ 18820	                    !snapshot.pending_submissions.is_empty(),
+ 18821	                    inbox.as_ref().map_or(0, |inbox| inbox.next_turn.len()),
+ 18822	                    inbox.as_ref().is_some_and(|inbox| {
+ 18823	                        inbox.next_step.iter().any(HubQueuedMessage::is_user_source)
+ 18824	                    }),
+ 18825	                    session
+ 18826	                        .projections
+ 18827	                        .get("conversationContinuation")
+ 18828	                        .is_some(),
+ 18829	                    plan_active,
+ 18830	                    session
+ 18831	                        .projections
+ 18832	                        .get("goal")
+ 18833	                        .is_some_and(|goal| !goal.is_null()),
+ 18834	                )
+ 18835	            });
+ 18836	            match session_facts {
+ 18837	                Some((
+ 18838	                    running,
+ 18839	                    subagent,
+ 18840	                    removed,
+ 18841	                    open_state,
+ 18842	                    submission_pending,
+ 18843	                    queue_len,
+ 18844	                    pending_human_input,
+ 18845	                    retryable_failure,
+ 18846	                    plan_active,
+ 18847	                    has_goal,
+ 18848	                )) => (
+ 18849	                    runtime.composer_projections.clone(),
+ 18850	                    true,
+ 18851	                    running,
+ 18852	                    subagent,
+ 18853	                    removed,
+ 18854	                    open_state,
+ 18855	                    submission_pending,
+ 18856	                    queue_len,
+ 18857	                    pending_human_input,
+ 18858	                    retryable_failure,
+ 18859	                    plan_active,
+ 18860	                    has_goal,
+
+ 18925	        let facts = InputBarFacts {
+ 18926	            live_input: session_present,
+ 18927	            live_keyboard: session_present,
+ 18928	            live_actions: session_present,
+ 18929	            draft: draft.clone(),
+ 18930	            draft_rev: 0,
+ 18931	            attachment_count: composer_attachment_count,
+ 18932	            queue_len,
+ 18933	            phase: if self.composer_submitting {
+ 18934	                InputPhase::Sending
+ 18935	            } else if command_claim.is_some() {
+ 18936	                InputPhase::Claimed
+ 18937	            } else {
+ 18938	                InputPhase::Plain
+ 18939	            },
+ 18940	            claim: command_claim,
+ 18941	            inert: !session_present,
+ 18942	            blocked: false,
+ 18943	            removed,
+ 18944	            running,
+ 18945	            retryable_failure,
+ 18946	            retry_available: false,
+ 18947	            pending_human_input,
+ 18948	            history_open: open_state == Some(api::OpenState::Open),
+ 18949	            submission_pending: pending_submissions,
+ 18950	            subagent: subagent.is_some(),
+ 18951	            continuable_subagent,
+ 18952	            plan_active,
+ 18953	            has_goal,
+ 18954	            command_menu_open: slash_trigger_open || reference_trigger_open,
+ 18955	            enter_claimed: slash_trigger_open || reference_trigger_open,
+ 18956	            busy_enter: busy_enter_preference(self.setting("ui-conversation", "busyEnter")),
+ 18957	            workspace_trigger_available: true,
+ 18958	            workspace_picker_open: self.workspace_picker_open,
+ 18959	            prompt_denied: false,
+ 18960	            cancel_denied: false,
+ 18961	            upload_denied: !session_present || (subagent.is_some() && !continuable_subagent),
+ 18962	            file_intake_available: session_present && (!subagent.is_some() || continuable_subagent),
+ 18963	            uploads_pending: composer_uploads_pending,
+ 18964	            uploads_held_text: cx.t(ns::CONVERSATION, "file.stillUploading"),
+ 18965	            notice: None,
+ 18966	            toast: None,
+ 18967	            owner_placeholder: Some(cx.t(ns::CONVERSATION, placeholder_key)),
+ 18968	            session_present,
+ 18969	            column_width: column,
+ 18970	            user_width: None,
+ 18971	            activity_expanded: false,
+ 18972	            context_pressure: projections.context_pressure,
+
+ 19300	            let runtime_state = self.runtime.read(cx);
+ 19301	            (
+ 19302	                runtime_state.snapshot(),
+ 19303	                runtime_state.error.clone(),
+ 19304	                runtime_state.turn_statuses.clone(),
+ 19305	                runtime_state.turn_tail_rows.clone(),
+ 19306	                runtime_state
+ 19307	                    .session
+ 19308	                    .as_ref()
+ 19309	                    .map(|session| session.snapshot().running)
+ 19310	                    .unwrap_or(false),
+ 19311	                runtime_state.running_turn_start_ms,
+ 19312	                runtime_state.active_session_id.clone(),
+ 19313	                runtime_state.session_client.is_some() && runtime_state.sessions.is_some(),
+ 19314	                runtime_state.active_session_id.is_some(),
+ 19315	                runtime_state
+ 19316	                    .session
+ 19317	                    .as_ref()
+ 19318	                    .map(|session| session.snapshot().blank),
+ 19319	                runtime_state
+ 19320	                    .session
+ 19321	                    .as_ref()
+ 19322	                    .map(|session| session.snapshot().awaiting_first_turn),
+ 19323	                runtime_state
+ 19324	                    .session
+ 19325	                    .as_ref()
+
+ 19948	                    std::rc::Rc::new(|_: &mut Window, _: &mut App| {})
+ 19949	                        as dsh_client_ui_chat::units::u116b::controls::RowCallback
+ 19950	                };
+ 19951	                compaction_bindings.push(Some(CompactionRowBinding {
+ 19952	                    available,
+ 19953	                    interaction,
+ 19954	                    open,
+ 19955	                }));
+ 19956	            }
+ 19957	            if let Some(error) = runtime_error {
+ 19958	                transcript_rows.push(Row::Error {
+ 19959	                    seq: 0,
+ 19960	                    text: error,
+ 19961	                });
+ 19962	                compaction_bindings.push(None);
+ 19963	            }
+ 19964	            let workflow_rows: Vec<_> = workflow_nodes
+ 19965	                .iter()
+ 19966	                .filter_map(|node| self.workflow_panels.get(&node.key).cloned())

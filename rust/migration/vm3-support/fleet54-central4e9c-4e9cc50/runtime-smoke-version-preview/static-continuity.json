@@ -1,0 +1,33 @@
+{
+  "current_candidate": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+  "files": {
+    "rust/apps/dsh-gpui/src/main.rs": {
+      "central4e9c_blob": "7d61952304c5045d52e95c0dec5282f3979865ea",
+      "changed_since_fleet53": true,
+      "fleet53_central6839_blob": "ce7f4304788b92e42ad23317d8f9a3a52360ff9d"
+    },
+    "rust/apps/dsh/src/config.rs": {
+      "central4e9c_blob": "a154a4a4e99fa8b63267b17bbb35044799b2b3f7",
+      "changed_since_fleet53": false,
+      "fleet53_central6839_blob": "a154a4a4e99fa8b63267b17bbb35044799b2b3f7"
+    },
+    "rust/apps/dsh/src/main.rs": {
+      "central4e9c_blob": "84882b7c1f7e7ab404d96ec20ff114663c75c97b",
+      "changed_since_fleet53": false,
+      "fleet53_central6839_blob": "84882b7c1f7e7ab404d96ec20ff114663c75c97b"
+    },
+    "rust/crates/client/ui-settings-models/src/units/u155c/copy.rs": {
+      "central4e9c_blob": "8314d096a7ed6bff6a7136769025d188b3df78e9",
+      "changed_since_fleet53": false,
+      "fleet53_central6839_blob": "8314d096a7ed6bff6a7136769025d188b3df78e9"
+    },
+    "rust/crates/client/ui-settings-models/src/units/u155c/welcome_view.rs": {
+      "central4e9c_blob": "1fde3a9bc706b9fdcc19c23c0e220676d41434b9",
+      "changed_since_fleet53": false,
+      "fleet53_central6839_blob": "1fde3a9bc706b9fdcc19c23c0e220676d41434b9"
+    }
+  },
+  "generated_at": "2026-11-29T11:37:13.415477Z",
+  "immediate_prior_fleet53_candidate": "6839679c8d6163bd9a392e397c242a1b385b661f",
+  "interpretation": "All preview-copy/view and dsh CLI version files are byte-identical to fleet53 central6839; dsh-gpui main.rs changed, but a mechanical diff filtered for welcome/onboarding/shortcut_modal/reduce_motion/inert/focus has zero lines (main-diff-welcome-keyboard.txt)."
+}

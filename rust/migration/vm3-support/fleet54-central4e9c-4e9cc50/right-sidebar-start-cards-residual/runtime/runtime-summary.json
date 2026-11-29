@@ -1,0 +1,58 @@
+{
+  "backend_stderr": "dsh-gpui: backend Starting\ndsh-gpui: backend Ready\ndsh-gpui: session control stream generation failed: gateway/internal: Host transport failed: WebSocket protocol error: Connection reset without closing handshake\n",
+  "dock_probe_changed_attempt_1": true,
+  "files": [
+    {
+      "bytes": 1446416,
+      "path": "runtime/11-start-guide.png",
+      "sha256": "035104f957a8a9f958cd993713043b3bc3d7aab1df40dd810f82a45bbe53b3ca"
+    },
+    {
+      "bytes": 93529,
+      "path": "runtime/11-cards-zoom.png",
+      "sha256": "ad724e8fa279588e1ce5ccddf63277017478cb18758bcdf0f9dc56469c474f73"
+    },
+    {
+      "bytes": 20924,
+      "path": "runtime/11-files-chip-zoom.png",
+      "sha256": "e7a953c9aa1944498948c8da291e86643539d26b4f6fcccfbc93790f62a62101"
+    }
+  ],
+  "generated_at": "2026-11-29T11:38:59Z",
+  "isolated_runtime_state_removed": true,
+  "launch": {
+    "action": "launch",
+    "launch_at": "2026-11-29T11:36:04Z",
+    "pid": 49295,
+    "utc": "2026-11-29T11:36:04Z"
+  },
+  "lock_acquired": {
+    "action": "ui_lock_acquired",
+    "utc": "2026-11-29T11:36:04Z",
+    "wait_seconds": 28351
+  },
+  "lock_released": {
+    "action": "ui_lock_released",
+    "utc": "2026-11-29T11:36:58Z"
+  },
+  "process_tree_terminated": true,
+  "runner_output": "{\"status\": \"done\", \"opened\": true}",
+  "runtime_lock": "/tmp/dsh54-runtime-lock",
+  "screenshot_event": {
+    "action": "screenshot",
+    "bytes": 1446416,
+    "file": "11-start-guide.png",
+    "sha256": "035104f957a8a9f958cd993713043b3bc3d7aab1df40dd810f82a45bbe53b3ca",
+    "utc": "2026-11-29T11:36:56Z"
+  },
+  "visual_observation": {
+    "browser_card_visible": false,
+    "cards_visible_in_order": [
+      "Workspace files",
+      "New terminal",
+      "More tools"
+    ],
+    "notes": "Preview Notice overlays the left side of the card column but does not obscure the right edge/count/order. The zoom shows exactly three adjacent card capsules; first is Workspace files, second terminal, third More tools. No Browser capsule appears between terminal and More tools.",
+    "workspace_files_chip_visible": "\u2325 \u2318 P"
+  }
+}

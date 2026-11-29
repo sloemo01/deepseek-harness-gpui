@@ -1,0 +1,39 @@
+Exact candidate git grep evidence, commit 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057
+## picker symbols in dsh-gpui main
+## fileUploads/upload in dsh-gpui
+## file command registration in rust non-migration product sources
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/desktop/src/units/u016c/update_flow.rs:119:    if operation == Some(FailedOperation::Install) && input.file_drag_stopped && !input.quitting {
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-commands/src/units/u144b/catalog.rs:145:    /// `IconPaperclipOutlineRegular` (the client File contribution).
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-conversation/src/units/u117a/locales.rs:43:    ("zh", "input.file", "文件"),
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-conversation/src/units/u117a/locales.rs:607:    ("en", "input.file", "File"),
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-conversation/src/units/u117a/locales.rs:1267:    ("ja", "input.file", "ファイル"),
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-conversation/src/units/u117a/locales.rs:1967:    ("es", "input.file", "Archivo"),
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-conversation/src/units/u117a/locales.rs:2767:    ("fr", "input.file", "Fichier"),
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-conversation/src/units/u117a/locales.rs:3563:    ("de", "input.file", "Datei"),
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-conversation/src/units/u117a/locales.rs:4339:    ("ru", "input.file", "Файл"),
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-conversation/src/units/u117a/locales.rs:5091:    ("pt", "input.file", "Arquivo"),
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-conversation/src/units/u118a/locales.rs:44:    /// `input.file`
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-conversation/src/units/u118a/locales.rs:1239:            Self::InputFile => "input.file",
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-conversation/src/units/u118a/locales.rs:1645:            "input.file" => Self::InputFile,
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-core/src/locale/generated.rs:811:    ("conversation", "en", "input.file", "File"),
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-core/src/locale/generated.rs:2246:    ("conversation", "zh", "input.file", "文件"),
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-core/src/locale/generated.rs:3371:    ("conversation", "ja", "input.file", "ファイル"),
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-core/src/locale/generated.rs:4911:    ("conversation", "es", "input.file", "Archivo"),
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-core/src/locale/generated.rs:6561:    ("conversation", "fr", "input.file", "Fichier"),
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-core/src/locale/generated.rs:8226:    ("conversation", "de", "input.file", "Datei"),
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-core/src/locale/generated.rs:9911:    ("conversation", "ru", "input.file", "Файл"),
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-core/src/locale/generated.rs:11621:    ("conversation", "pt", "input.file", "Arquivo"),
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-core/src/locale/mod.rs:1019:            ComposerFile => (ns::CONVERSATION, "input.file"),
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-leptos/src/composer/mod.rs:212:                    let values = file_list_values(input.files());
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-primitives/src/units/u133b/icons.rs:531:pub fn IconPaperclipOutlineRegular(props: impl Into<IconProps>) -> Icon {
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-primitives/src/units/u133b/icons.rs:536:pub fn IconPaperclipOutlineMedium(props: impl Into<IconProps>) -> Icon {
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-sidebar-files/src/units/u162a/model.rs:397:                name: "file10.txt".into(),
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-sidebar-files/src/units/u162a/model.rs:402:                name: "file2.txt".into(),
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/web/src/browser_app.rs:9727:    let file_label = copy_value(locale, "conversation:input.file");
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/web/src/browser_app.rs:9731:            name: "file".to_owned(),
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/web/src/browser_app.rs:10828:                if let Some(files) = input.files() { intake_composer_files(state, files); }
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/deliverables/tool-present/src/units/u022b/tests.rs:367:    input.files[1].description = Some("the deck".to_owned());
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/experimental/client-ui-forge/src/units/u056a/lenses.rs:562:        input.files.iter().map(|file| file.path.as_str()).collect();
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/lsp/tool-lsp/src/units/u111a/mod.rs:59:            "title": format!("LSP {} {}:{line}:{character}", input.operation, input.file_path),
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/lsp/tool-lsp/src/units/u111a/mod.rs:60:            "locations": [{"path": input.file_path, "line": line}]
+## ConversationController or upload queue usage in dsh-gpui

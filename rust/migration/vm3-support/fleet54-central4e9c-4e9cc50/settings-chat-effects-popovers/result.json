@@ -1,0 +1,43 @@
+{
+ "lane": "settings-chat-effects-popovers",
+ "status": "fail",
+ "candidate_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+ "central_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+ "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+ "generated_at": "2026-11-29T11:38:54Z",
+ "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/settings-chat-effects-popovers",
+ "binary_built_at": "2026-11-29T11:33:17.537254+00:00",
+ "binary": {
+  "built_at": "2026-11-29T11:33:17.537254+00:00",
+  "dsh_sha256": "694fafc98efc8008d6109e12cfacbee27c808d8d3ca8ed21ce19aa149c188c58",
+  "dsh_gpui_sha256": "571c520073f6e8bc1aaa1321e83364e8793bad1cee06ce11ac979b7c0ac911c0",
+  "verified_at": "2026-11-29T11:36:04Z",
+  "launch_at": "",
+  "screenshot_time": "",
+  "lock_window": "not acquired",
+  "mtime_caveat": "visible compile-output mtimes precede/differ from manifest copy mtimes; exact sha256 and size match are recorded in runtime/binary-verification.json"
+ },
+ "defect_count": 19,
+ "defects_file": "defects.json",
+ "matrix_file": "pass-fail-matrix.json",
+ "evidence_file": "evidence.md",
+ "runtime": "blocked: exact binary identity verified, but /tmp/dsh54-runtime-lock remained owned by other fleet54 lanes at validation attempts; no product process launched and no screenshots or runtime behavior claimed",
+ "fleet_overlap": {
+  "fleet45_candidate": "94dca89161d346718661593dcac0d0b06be36273",
+  "fleet53_candidate": "6839679c8d6163bd9a392e397c242a1b385b661f",
+  "classification": "no scoped fleet45/fleet50/fleet51/fleet53 defect fixed at 4e9cc501; D1-D3/D6/D8-D10/D12-D19 residual, D4/D5/D7/D11 changed-but-residual; no new scoped static regression found"
+ },
+ "passing_or_clean_checks": [
+  "exact manifest candidate and binary sha256/size verification",
+  "0 direct copy diffs for chat settings, theme, shortcuts, action cards, session log, permission settings, permission access popup, and Enter behavior across 8 locales",
+  "appearance/theme/font persistence helper is revisioned and applies theme snapshot locally",
+  "permission picker glyph/menu-row structural parity and menu outside-dismissal implementation remain present statically",
+  "verbose mode omits folded-replies selector as in oracle"
+ ],
+ "summary": "FAIL: exact-candidate static validation at 4e9cc501 reconfirms 19 open parity defects. Fresh mechanical oracle comparison still shows 40 rust-only Settings General group-copy diffs and wrong grouped row order. The policy-aware u115a/view.rs renderer exists but remains unwired in production; transcript/collapse/folded-replies are row-only settings, font/link effects remain incomplete, transcript/Enter writes still bypass revision fencing and dependent settings lack oracle-optimistic publication, /permission popupSelect is absent, permission modal/compact/error gaps remain, settings popovers lack oracle semantics, and font families are read-only. Runtime GUI interaction was blocked because the shared runtime lock stayed with other lanes; no product process was launched and no runtime behavior is claimed.",
+ "temp_cleanup": [
+  "/tmp/dsh54-settings-main.rs removed",
+  "/tmp/dsh54-permission-view-excerpt.txt removed",
+  "runtime lock never acquired, so no lock cleanup was needed or performed by this lane"
+ ]
+}

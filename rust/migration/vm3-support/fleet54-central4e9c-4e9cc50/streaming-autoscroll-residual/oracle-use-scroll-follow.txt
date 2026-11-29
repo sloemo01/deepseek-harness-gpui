@@ -1,0 +1,34 @@
+command: cd /Users/devin/repos/deepseek-harness && nl -ba packages/client/ui-chat/src/client/chat/use-scroll-follow.ts
+
+--- packages/client/ui-chat/src/client/chat/use-scroll-follow.ts:21-31 ---
+    21	/** One scrollport's follow intent; native animation progress does not count as reader movement. */
+    22	export class ScrollFollow {
+    23	  private static readonly owners = new WeakMap<HTMLElement, ScrollFollow>()
+    24	  private target: number | null = null
+    25	  private sampledTop: number | undefined
+    26	
+    27	  /**
+    28	   * @param following - initial follow intent.
+    29	   * @param threshold - accepted distance from the floor, in pixels.
+    30	   */
+    31	  constructor(private following: boolean, private readonly threshold: number) {}
+
+--- packages/client/ui-chat/src/client/chat/use-scroll-follow.ts:50-67 ---
+    50	  /**
+    51	   * Expose follow intent independently of the current offset.
+    52	   * @returns whether content growth should follow the floor.
+    53	   */
+    54	  get active(): boolean { return this.following }
+    55	
+    56	  /**
+    57	   * Expose outstanding native motion before accepting reader input.
+    58	   * @returns whether a native follow animation has an outstanding target.
+    59	   */
+    60	  get animating(): boolean { return this.target !== null }
+    61	
+    62	  /**
+    63	   * Classify bottom arrivals using this scrollport's own tolerance.
+    64	   * @param metrics - current scroll geometry.
+    65	   * @returns whether the position is within the follow threshold.
+    66	   */
+    67	  nearBottom(metrics: ViewportMetrics): boolean { return Math.abs(metrics.floor - metrics.top) <= this.threshold }

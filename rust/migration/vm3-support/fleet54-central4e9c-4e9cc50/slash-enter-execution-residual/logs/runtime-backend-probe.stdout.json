@@ -1,0 +1,107 @@
+{
+  "binary_verification": {
+    "binary": "/Users/devin/dsh-fleet54-runtime/dsh",
+    "binary_built_at": "2026-11-29T11:33:17.537254+00:00",
+    "candidate_commit_matches": true,
+    "manifest_candidate_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+    "manifest_sha256": "694fafc98efc8008d6109e12cfacbee27c808d8d3ca8ed21ce19aa149c188c58",
+    "manifest_size": 59126688,
+    "mtime_epoch": 1795951997.31343,
+    "mtime_local": "2026-11-29T03:33:17.313430",
+    "sha256": "694fafc98efc8008d6109e12cfacbee27c808d8d3ca8ed21ce19aa149c188c58",
+    "sha256_matches": true,
+    "size": 59126688,
+    "size_matches": true,
+    "verified_at": "2026-11-29T11:38:21.527198Z"
+  },
+  "finished_utc": "2026-11-29T11:53:21.589251Z",
+  "lock_observations": [
+    {
+      "exists": true,
+      "observed_at": "2026-11-29T11:38:21.528014Z",
+      "owner": "lane=stop-click-cancel-residual\npid=8681\nacquired_at=2026-11-29T11:38:02.008348Z\n",
+      "pid_error": "[Errno 2] No such file or directory: '/tmp/dsh54-runtime-lock/pid'"
+    },
+    {
+      "exists": true,
+      "observed_at": "2026-11-29T11:38:37.665657Z",
+      "owner": "lane=prompt-error-cancel-surface\npid=46174\nacquired_at=2026-11-29T11:38:37.249174Z\n",
+      "pid_error": "[Errno 2] No such file or directory: '/tmp/dsh54-runtime-lock/pid'"
+    },
+    {
+      "exists": true,
+      "observed_at": "2026-11-29T11:39:09.403809Z",
+      "owner": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n",
+      "pid": "15281\n"
+    },
+    {
+      "exists": true,
+      "observed_at": "2026-11-29T11:40:50.802839Z",
+      "owner": "lane=runtime-smoke-version-preview\npid=33910\nacquired=2026-11-29T11:40:50.323573Z\n",
+      "pid_error": "[Errno 2] No such file or directory: '/tmp/dsh54-runtime-lock/pid'"
+    },
+    {
+      "exists": true,
+      "observed_at": "2026-11-29T11:41:05.535259Z",
+      "owner": "lane=tool-rows-residual\npid=41982\nacquired=2026-11-29T11:41:05.280727Z\n",
+      "pid": "41982"
+    },
+    {
+      "exists": true,
+      "observed_at": "2026-11-29T11:41:28.214685Z",
+      "owner": "lane=commands-catalog-residual\npid=36870\nacquired=2026-11-29T11:41:27Z\ntoken=36870-commands-catalog\n",
+      "pid_error": "[Errno 2] No such file or directory: '/tmp/dsh54-runtime-lock/pid'"
+    },
+    {
+      "exists": true,
+      "observed_at": "2026-11-29T11:41:37.822621Z",
+      "owner": "lane=stats-pills-elapsed-residual\npid=41895\nacquired=2026-11-29T11:41:37.565378Z\n",
+      "pid_error": "[Errno 2] No such file or directory: '/tmp/dsh54-runtime-lock/pid'"
+    },
+    {
+      "exists": true,
+      "observed_at": "2026-11-29T11:42:12.141605Z",
+      "owner": "lane=workspace-ownership-race\npid=92863\nacquired=2026-11-29T11:42:11Z\n",
+      "pid_error": "[Errno 2] No such file or directory: '/tmp/dsh54-runtime-lock/pid'"
+    },
+    {
+      "exists": true,
+      "observed_at": "2026-11-29T11:42:15.675101Z",
+      "owner": "lane=bash-jobs-lifecycle-residual fleet54\npid=29721\nacquired=2026-11-29T11:42:15Z\n",
+      "pid": "29721\n"
+    },
+    {
+      "exists": true,
+      "observed_at": "2026-11-29T11:51:51.936444Z",
+      "owner": "lane=workspace-relaunch-autoselect-rpc\npid=61960\nacquired=2026-11-29T11:51:51.552035Z\n",
+      "pid_error": "[Errno 2] No such file or directory: '/tmp/dsh54-runtime-lock/pid'"
+    },
+    {
+      "exists": true,
+      "observed_at": "2026-11-29T11:52:44.587303Z",
+      "owner": "lane=commands-catalog-residual\npid=58993\nacquired=2026-11-29T11:52:44Z\ntoken=58993-commands-catalog\n",
+      "pid_error": "[Errno 2] No such file or directory: '/tmp/dsh54-runtime-lock/pid'"
+    },
+    {
+      "exists": true,
+      "observed_at": "2026-11-29T11:52:48.640564Z",
+      "owner": "lane=workspace-ownership-race\npid=21820\nacquired=2026-11-29T11:52:48Z\n",
+      "pid_error": "[Errno 2] No such file or directory: '/tmp/dsh54-runtime-lock/pid'"
+    },
+    {
+      "exists": true,
+      "observed_at": "2026-11-29T11:52:54.219277Z",
+      "owner": "lane=runtime-smoke-version-preview\npid=14604\nacquired=2026-11-29T11:52:54.037517Z\n",
+      "pid_error": "[Errno 2] No such file or directory: '/tmp/dsh54-runtime-lock/pid'"
+    },
+    {
+      "exists": true,
+      "observed_at": "2026-11-29T11:53:11.466272Z",
+      "owner": "lane=hero-session-list-visual pid=44722 token=1795952473259659000\nacquired=2026-11-29T11:53:11.206949Z\n",
+      "pid_error": "[Errno 2] No such file or directory: '/tmp/dsh54-runtime-lock/pid'"
+    }
+  ],
+  "probe_kind": "desktop-host-unary-command-plane",
+  "runtime_status": "blocked-shared-runtime-lock-active",
+  "started_utc": "2026-11-29T11:38:21.502313Z"
+}

@@ -1,0 +1,55 @@
+   337	    BrowserSnapshot, WorkspaceBrowser, WorkspaceBrowserEvent,
+  4598	    workspace_browser: Entity<WorkspaceBrowser>,
+  5191	        let workspace_browser = cx.new(|cx| WorkspaceBrowser::new(workspace_snapshot.clone(), cx));
+  5245	        let workspace_events = cx.subscribe(&workspace_browser, |this, _, event, cx| {
+  5246	            this.handle_workspace_browser_event(event.clone(), cx);
+  6223	            workspace_browser,
+ 11641	        let browser = self.workspace_browser.clone();
+ 11678	        let browser = self.workspace_browser.clone();
+ 11707	    fn handle_workspace_browser_event(
+ 11709	        event: WorkspaceBrowserEvent,
+ 11713	            WorkspaceBrowserEvent::OpenSession(session) => {
+ 11716	            WorkspaceBrowserEvent::NotifyArchivedNotOpenable => {
+ 11719	            WorkspaceBrowserEvent::SetGroupExpanded { key, expanded } => {
+ 11722	            WorkspaceBrowserEvent::SetSessionOrder { account_key, order } => {
+ 11732	            WorkspaceBrowserEvent::InsertWorkspaceBefore {
+ 11738	            WorkspaceBrowserEvent::StartSession(workspace_id) => {
+ 11741	            WorkspaceBrowserEvent::RequestSearch => {
+ 11745	            WorkspaceBrowserEvent::MarkSessionUnread { .. } => {
+ 11749	            WorkspaceBrowserEvent::RequestAddWorkspace => self.add_workspace(cx),
+ 11750	            WorkspaceBrowserEvent::CloseAddWorkspace => {}
+ 11751	            WorkspaceBrowserEvent::ExpandSidebar => {
+ 11758	            WorkspaceBrowserEvent::RemoteSearchRequested(query) => {
+ 11761	            WorkspaceBrowserEvent::UnarchiveSession(session_id) => {
+ 11764	            WorkspaceBrowserEvent::ArchiveSession(session_id) => {
+ 11767	            WorkspaceBrowserEvent::PinSession(session_id) => {
+ 11770	            WorkspaceBrowserEvent::UnpinSession(session_id) => {
+ 11773	            WorkspaceBrowserEvent::RenameWorkspaceRequest {
+ 11797	            WorkspaceBrowserEvent::DeleteWorkspaceRequest {
+ 11821	            WorkspaceBrowserEvent::RevealWorkspace { path, .. } => {
+ 11829	            WorkspaceBrowserEvent::RenameSessionRequest {
+ 11843	            WorkspaceBrowserEvent::SetGroupBy(mode) => {
+ 11847	            WorkspaceBrowserEvent::SetOrderBy(mode) => {
+ 11856	            WorkspaceBrowserEvent::SetArchivedFilter(filter) => {
+ 11860	            WorkspaceBrowserEvent::RetainAccountKeys(keys) => {
+ 11863	            WorkspaceBrowserEvent::SyncSessionOrders(orders) => {
+ 11866	            WorkspaceBrowserEvent::CopySessionId(session_id) => {
+ 11870	            WorkspaceBrowserEvent::ForkSession(session_id) => {
+ 15043	                                .child(self.workspace_browser.clone()),
+ 20543	            self.workspace_browser.update(cx, |browser, cx| {
+
+--- WorkspaceBrowser construction comparison
+[fleet53] constructor at line 5284; surrounding lines:
+5281:             search_result_limit: api::SESSION_SEARCH_RESULT_LIMIT,
+5282:             ..BrowserSnapshot::default()
+5283:         };
+5284:         let workspace_browser = cx.new(|cx| WorkspaceBrowser::new(workspace_snapshot.clone(), cx));
+5285:         let mut right_controller = SidebarRightController::new("local-session");
+5286:         right_controller.hide();
+[fleet54-candidate] constructor at line 5191; surrounding lines:
+5188:             search_result_limit: api::SESSION_SEARCH_RESULT_LIMIT,
+5189:             ..BrowserSnapshot::default()
+5190:         };
+5191:         let workspace_browser = cx.new(|cx| WorkspaceBrowser::new(workspace_snapshot.clone(), cx));
+5192:         let mut right_controller = SidebarRightController::new("local-session");
+5193:         right_controller.hide();

@@ -1,0 +1,37 @@
+GPUI 0.2.2 styled.rs justify_center maps to taffy JustifyContent::Center
+   286	        self
+   287	    }
+   288	
+   289	    /// Sets the element to justify flex items along the center of the container's main axis.
+   290	    /// [Docs](https://tailwindcss.com/docs/justify-content#center)
+   291	    fn justify_center(mut self) -> Self {
+   292	        self.style().justify_content = Some(JustifyContent::Center);
+   293	        self
+   294	    }
+   295	
+
+taffy 0.9.0 flexbox.rs explicitly uses unsafe alignment because safe alignment is unimplemented
+  1687	            let layout_reverse = constants.dir.is_reverse();
+  1688	            let gap = constants.gap.main(constants.dir);
+  1689	            let is_safe = false; // TODO: Implement safe alignment
+  1690	            let raw_justify_content_mode = constants.justify_content.unwrap_or(JustifyContent::FlexStart);
+  1691	            let justify_content_mode =
+  1692	                apply_alignment_fallback(free_space, num_items, raw_justify_content_mode, is_safe);
+  1693	
+  1694	            let justify_item = |(i, child): (usize, &mut FlexItem)| {
+  1695	                child.offset_main =
+  1696	                    compute_alignment_offset(free_space, num_items, gap, justify_content_mode, layout_reverse, i == 0);
+  1697	            };
+  1698	
+  1699	            if layout_reverse {
+  1700	                line.items.iter_mut().rev().enumerate().for_each(justify_item);
+
+candidate Cargo.lock package versions
+name = "gpui"
+version = "0.2.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "979b45cfa6ec723b6f42330915a1b3769b930d02b2d505f9697f8ca602bee707"
+name = "taffy"
+version = "0.9.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a13e5d13f79d558b5d353a98072ca8ca0e99da429467804de959aa8c83c9a004"

@@ -1,0 +1,14 @@
+{
+  "slash menu composition": {
+    "same": false,
+    "old_sha256": "774aa4d6e228304f67aa538eda889ceabbc78fdce778f8d2f25a2fc3581526b9",
+    "new_sha256": "830c2fc6e2caedf76dd5db6edb2988ada5b343af5834ab726f81befb5357d834",
+    "new_line": 18760
+  },
+  "trigger detection": {
+    "same": true,
+    "old_sha256": "1d8df53ab5c4203eca26015458596320e3d150d7bbc6c4fe6d81107f1eb15b49",
+    "new_sha256": "1d8df53ab5c4203eca26015458596320e3d150d7bbc6c4fe6d81107f1eb15b49",
+    "new_line": 18734
+  }
+}

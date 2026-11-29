@@ -1,0 +1,77 @@
+{
+  "rust/apps/dsh-gpui/src/main.rs": {
+    "candidate_sha256": "70f3a28b810165f33cfed46efe314c299cf9878a08771c2b6946bd0bc1d200a2",
+    "prior_sha256": "4b545e739bc3cf24a5788c5235c5997c3e61c9a3ad9ed107358d6da71fb35b31",
+    "unchanged_since_fleet53_candidate": false
+  },
+  "rust/apps/dsh-gpui/src/remote.rs": {
+    "candidate_sha256": "228669a9eda7456caee63f969319809677e76e28ded5c278052bbd099df2e6b8",
+    "prior_sha256": "228669a9eda7456caee63f969319809677e76e28ded5c278052bbd099df2e6b8",
+    "unchanged_since_fleet53_candidate": true
+  },
+  "rust/apps/dsh/src/desktop.rs": {
+    "candidate_sha256": "ceeee96ead76982a0eb378b2e4368cf1db931ef09284c5ed83ecdbec442c9ab9",
+    "prior_sha256": "ceeee96ead76982a0eb378b2e4368cf1db931ef09284c5ed83ecdbec442c9ab9",
+    "unchanged_since_fleet53_candidate": true
+  },
+  "rust/apps/web/src/backend.rs": {
+    "candidate_sha256": "6bc8cf5942dbdc944e6f3ea6b9cdae5236e04d3e75b3c19f82d1302c160bd0d9",
+    "prior_sha256": "ed4913e3decca7eb5d9c360032937ffeccd54a132afa2321957a7ebe5f64f899",
+    "unchanged_since_fleet53_candidate": false
+  },
+  "rust/crates/boot/app-boot/src/units/u093a/factories.rs": {
+    "candidate_sha256": "947ee814e2ecd2b94974b6f455f85cb265762d3affd117fb30e0dcd4682127e5",
+    "prior_sha256": "947ee814e2ecd2b94974b6f455f85cb265762d3affd117fb30e0dcd4682127e5",
+    "unchanged_since_fleet53_candidate": true
+  },
+  "rust/crates/boot/plugin-manager/src/units/u094c/tools.rs": {
+    "candidate_sha256": "592fc71d1cfb5f123b5ff13d9081722e81f1182bb1326fb9de075ccdd18595cf",
+    "prior_sha256": "592fc71d1cfb5f123b5ff13d9081722e81f1182bb1326fb9de075ccdd18595cf",
+    "unchanged_since_fleet53_candidate": true
+  },
+  "rust/crates/bundle/web-app/oracle/presets/standard.patch.yml": {
+    "candidate_sha256": "318fea8d8dd607efdd1d742d5b398885257b8579c3f35864b8a9c4b76719743f",
+    "prior_sha256": "57c14c305f18f2882cf2ca3f5de70a167c9733fcd88c9137b5b8011a27bc13a0",
+    "unchanged_since_fleet53_candidate": false
+  },
+  "rust/crates/client/ui-chat/src/units/u115a/transcript.rs": {
+    "candidate_sha256": "6dd6ab318c1388083ec1d6ca171b3808ed39ab2e8d77ec4eb550c2a070f0760f",
+    "prior_sha256": "6dd6ab318c1388083ec1d6ca171b3808ed39ab2e8d77ec4eb550c2a070f0760f",
+    "unchanged_since_fleet53_candidate": true
+  },
+  "rust/crates/client/ui-chat/src/units/u126a/commands.rs": {
+    "candidate_sha256": "f61c6e709d292c6932861c8cee35a315a1475422c9eab700971fde6b8559e530",
+    "prior_sha256": "f61c6e709d292c6932861c8cee35a315a1475422c9eab700971fde6b8559e530",
+    "unchanged_since_fleet53_candidate": true
+  },
+  "rust/crates/cordis/src/js_bridge/mod.rs": {
+    "candidate_sha256": "6431f8ef4ab85609886efdfeceaaf6676776bf471b9c9e44bb8f0049b7c62ef2",
+    "prior_sha256": "c6c1299d6cd61385b075346411914b58839a5a0188f4cf2e15116929cc7b4fa4",
+    "unchanged_since_fleet53_candidate": false
+  },
+  "rust/crates/cordis/src/js_bridge/node_worker.rs": {
+    "candidate_sha256": "92f125b54b75566357baee400ad9d4b4de95f1c8e76025b5c826135cd81d8664",
+    "prior_sha256": "4c361d60a4df5a10ddf2dba6cedcdb575c8f8c7dbec9a74c808824427864e217",
+    "unchanged_since_fleet53_candidate": false
+  },
+  "rust/crates/core/tools/src/units/u022a/js_mirror.rs": {
+    "candidate_sha256": "18b88c4ebf0052e4602ca36c3a16511192b4db495ae2883b3f1ee847ac2ce4da",
+    "prior_sha256": "18b88c4ebf0052e4602ca36c3a16511192b4db495ae2883b3f1ee847ac2ce4da",
+    "unchanged_since_fleet53_candidate": true
+  },
+  "rust/crates/interaction/commands/src/units/u007c/js_mirror.rs": {
+    "candidate_sha256": "0fd2a9e5f8aa772df184abbf3bbe90a7976d14b080df097657033b1fc1eef9f6",
+    "prior_sha256": "0fd2a9e5f8aa772df184abbf3bbe90a7976d14b080df097657033b1fc1eef9f6",
+    "unchanged_since_fleet53_candidate": true
+  },
+  "rust/crates/interaction/commands/src/units/u007c/runtime.rs": {
+    "candidate_sha256": "08e433dd005c3b15918b9bd8145256f78826055ffa8e782041c73cc7ac57a5f6",
+    "prior_sha256": "08e433dd005c3b15918b9bd8145256f78826055ffa8e782041c73cc7ac57a5f6",
+    "unchanged_since_fleet53_candidate": true
+  },
+  "rust/migration/validation/gpui-desktop-backend-contract.md": {
+    "candidate_sha256": "6603055021786aa20c27c2fd4a3b23df330fe15cc8f42f9e28aaa3d9aedb5459",
+    "prior_sha256": "6603055021786aa20c27c2fd4a3b23df330fe15cc8f42f9e28aaa3d9aedb5459",
+    "unchanged_since_fleet53_candidate": true
+  }
+}

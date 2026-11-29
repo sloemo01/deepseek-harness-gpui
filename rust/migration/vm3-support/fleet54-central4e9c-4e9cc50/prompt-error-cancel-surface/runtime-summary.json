@@ -1,0 +1,57 @@
+{
+  "attempted": true,
+  "backend_ready_at": "2026-11-29T11:38:56.927086Z",
+  "binary_built_at": "2026-11-29T11:33:17.537254+00:00",
+  "blue_detection_before_host_kill": {
+    "action": "blue_detection_before_host_kill",
+    "circular": [],
+    "components": [],
+    "height": 820,
+    "utc": "2026-11-29T11:39:02.420396Z",
+    "width": 1280
+  },
+  "cancel_specific_result": "inconclusive-corroborating",
+  "cancel_trace_lines": [],
+  "driver_exit_code": 0,
+  "failure_injection": "SIGKILL supervised desktop-host child pid 14528 at 2026-11-29T11:39:02.466856Z, then fallback click at composer primary-action coordinates",
+  "generated_at": "2026-11-29T11:39:53.096179Z",
+  "launched_at": "2026-11-29T11:38:37.251174Z",
+  "lock": "/tmp/dsh54-runtime-lock",
+  "lock_acquired_at": "2026-11-29T11:38:37.249491Z",
+  "lock_released_at": "2026-11-29T11:39:09.034593Z",
+  "pid": 14515,
+  "primary_inserted": true,
+  "process_tree_killed": true,
+  "reason": "session log proves turn_start=1, but no turn/end or cancel trace; saturated-blue stop detection found no active stop control and the pre-injection screenshot shows the pale upward send affordance. Therefore the fallback click cannot be proven to have invoked session.cancel. The post-failure screenshots nevertheless corroborate the exact-source runtime.error transcript-row surface and show no composer toast; the row is dominated by host startup/transport diagnostics rather than a proven cancel failure.",
+  "screenshot_times": [
+    "2026-11-29T11:39:00.799487Z",
+    "2026-11-29T11:39:01.952102Z",
+    "2026-11-29T11:39:03.732026Z",
+    "2026-11-29T11:39:07.802422Z"
+  ],
+  "screenshots": [
+    {
+      "bytes": 76126,
+      "file": "01-initial.png",
+      "sha256": "16842446fa63e4e892d1758deb0536e8c177b6a50420d18da2e3a69690b12ded"
+    },
+    {
+      "bytes": 87287,
+      "file": "02-streaming-before-host-kill.png",
+      "sha256": "e9b05cab7f66761d0ac3eb194cf5542c616c1c3cf45b39f8d427de5fe6e390bd"
+    },
+    {
+      "bytes": 253209,
+      "file": "03-immediately-after-failed-stop.png",
+      "sha256": "339523d937c0daa108784c22b0c4dade01af3816af9df9293e1e3f711791077d"
+    },
+    {
+      "bytes": 253209,
+      "file": "04-after-toast-window.png",
+      "sha256": "339523d937c0daa108784c22b0c4dade01af3816af9df9293e1e3f711791077d"
+    }
+  ],
+  "tmp_cleanup": "/tmp/dsh54-prompt-error-cancel-surface removed",
+  "turn_end_reasons": [],
+  "turn_start": 1
+}

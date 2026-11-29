@@ -1,0 +1,27 @@
+{
+  "binary_built_at": "2026-11-29T11:33:17.537254+00:00",
+  "binary_verified_at": "2026-11-29T11:44:23.548165Z",
+  "exact_files": [
+    "runtime-results.json",
+    "logs/runtime-actions.jsonl",
+    "logs/build-manifest.json",
+    "logs/binary-verification.json",
+    "logs/runtime-backend-probe.stdout.json",
+    "logs/runtime-backend-probe.stderr.txt"
+  ],
+  "finished_utc": "2026-11-29T11:53:21.589251Z",
+  "generated_at": "2026-11-29T11:54:55.482323Z",
+  "host_url_present": null,
+  "interpretation": [
+    "Runtime probe was blocked before launch; static exact-source evidence remains decisive. No old binary was used."
+  ],
+  "launch_utc": "",
+  "lock_acquired_utc": "",
+  "lock_observation_count": 14,
+  "lock_released_or_finished_utc": "finished 2026-11-29T11:53:21.589251Z",
+  "observations": {},
+  "probe": "serialized desktop-host unary command-plane probe; no GUI interaction or screenshot",
+  "runtime_status": "blocked-shared-runtime-lock-active",
+  "screenshot_utc": "",
+  "started_utc": "2026-11-29T11:38:21.502313Z"
+}

@@ -1,0 +1,12 @@
+{
+  "checked_at": "2026-11-29T11:39:00.189974Z",
+  "entries": [
+    "owner"
+  ],
+  "owner_raw_utf8": "lane=prompt-error-cancel-surface\npid=46174\nacquired_at=2026-11-29T11:38:37.249174Z\n",
+  "path": "/tmp/dsh54-runtime-lock",
+  "pid_process_alive": null,
+  "pid_raw_utf8": "",
+  "present": true,
+  "runtime_probe": "not launched: serialized runtime lock exists; this lane never steals another lane's lock"
+}

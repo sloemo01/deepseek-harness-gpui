@@ -1,0 +1,28 @@
+Runtime freshness:
+cat /Users/devin/dsh-fleet54-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet54-runtime/dsh /Users/devin/dsh-fleet54-runtime/dsh-gpui
+stat -f '%N mtime=%Sm size=%z' /Users/devin/dsh-fleet54-runtime/dsh /Users/devin/dsh-fleet54-runtime/dsh-gpui
+
+Runtime measurement (serialized by mkdir lock /tmp/dsh54-runtime-lock):
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/memory-payload-node-attribution/run_measurement_locked.sh
+
+Equivalent inner launch performed by measure_memory.py:
+HOME=/tmp/dsh54-memory-payload-node-attribution-profile/os-home \
+DSH_HOME=/tmp/dsh54-memory-payload-node-attribution-profile/dsh-home \
+DSH_DESKTOP_INSTANCE_DIR=/tmp/dsh54-memory-payload-node-attribution-profile/instance \
+NPM_CONFIG_CACHE=/tmp/dsh54-memory-payload-node-attribution-profile/npm-cache \
+DSH_REPORT_JS_RESIDENCY=1 RUST_LOG=info \
+/Users/devin/dsh-fleet54-runtime/dsh-gpui
+
+Sampling: /bin/ps -axo pid=,ppid=,rss=,args= once per second for 105 seconds, restricted to the launcher process tree.
+
+Static exact-source inspection:
+cd /Users/devin/repos/deepseek-harness-gpui
+git show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/dsh/src/runtime_boot.rs
+git show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/cli/src/profile_resolution.rs
+git show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/cli/src/legacy-payload-materializer.mjs
+git show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/cordis/src/js_bridge/node_worker.rs
+git show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/boot/app-boot/src/units/u093a/inventory.rs
+git grep -n -E 'max-old-space-size|max_semi_space|max-semi-space|heap-size|heap_size' 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- rust/apps/dsh rust/apps/cli rust/crates/cordis/src/js_bridge rust/apps/dsh-gpui
+git grep -n -E 'desktop_surface|register_desktop|DESKTOP_REPLACED|replaced_client|replaced_api' 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- rust/apps/dsh rust/crates/boot/app-boot
+which node; node --version; which npm; npm --version

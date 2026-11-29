@@ -1,0 +1,54 @@
+--- candidate rust/crates/bundle/web-app/src/units/u099c/mod.rs lines 24-42
+   24	    (
+   25	        "cordis.patch.yml",
+   26	        include_str!(concat!(
+   27	            env!("CARGO_MANIFEST_DIR"),
+   28	            "/oracle/cordis.patch.yml"
+   29	        )),
+   30	    ),
+   31	    (
+   32	        "presets/standard.patch.yml",
+   33	        include_str!(concat!(
+   34	            env!("CARGO_MANIFEST_DIR"),
+   35	            "/oracle/presets/standard.patch.yml"
+   36	        )),
+   37	    ),
+   38	    (
+   39	        "presets/ptc.patch.yml",
+   40	        include_str!(concat!(
+   41	            env!("CARGO_MANIFEST_DIR"),
+   42	            "/oracle/presets/ptc.patch.yml"
+--- candidate rust/crates/boot/app-boot/src/units/u093a/composition.rs lines 36-48
+   36	    }
+   37	}
+   38	
+   39	/// Patch files compiled into the native executable for one first-party bundle.
+   40	pub fn embedded_bundle_patches(name: &str) -> Option<&'static [(&'static str, &'static str)]> {
+   41	    match name {
+   42	        acp::NAME => Some(acp::PATCHES),
+   43	        base::NAME => Some(base::PATCHES),
+   44	        headless::NAME => Some(headless::PATCHES),
+   45	        sdk::NAME => Some(sdk::PATCHES),
+   46	        minimal::NAME => Some(minimal::PATCHES),
+   47	        web::NAME => Some(web::PATCHES),
+   48	        _ => None,
+--- candidate rust/apps/dsh/src/runtime_boot.rs lines 220-238
+  220	        .layers
+  221	        .iter()
+  222	        .map(|layer| (layer.package_name.clone(), layer.patches.clone()))
+  223	        .collect::<HashMap<_, _>>();
+  224	    for bundle in manifest.bundles() {
+  225	        if let Some(data) = embedded_bundle_patches(&bundle) {
+  226	            layers.remove(&bundle);
+  227	            for (file, content) in data {
+  228	                let path = install_anchor.join(&bundle).join(file);
+  229	                push(bundle.clone(), include::parse_patch(content, &path)?);
+  230	            }
+  231	        } else if let Some(values) = layers.remove(&bundle) {
+  232	            push(bundle, values);
+  233	        } else {
+  234	            eprintln!(
+  235	                "dsh: skipping profile bundle {}: package is not installed and no native embedded bundle exists",
+  236	                dsh_prelude::serde_json::to_string(&bundle).unwrap_or_default()
+  237	            );
+  238	        }

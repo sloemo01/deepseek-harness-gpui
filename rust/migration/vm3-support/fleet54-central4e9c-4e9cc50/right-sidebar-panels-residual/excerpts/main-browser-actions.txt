@@ -1,0 +1,73 @@
+exact candidate 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/dsh-gpui/src/main.rs
+--- lines 13935-14005 ---
+ 13935	        let tab = self.active_right_tab()?;
+ 13936	        let key = occurrence_key(&tab);
+ 13937	        self.terminal_for_key(&key)
+ 13938	    }
+ 13939	
+ 13940	    fn open_dock_page(&mut self, kind: &str, title: String) -> String {
+ 13941	        let existing = [&self.terminal_sidebar.layout.primary]
+ 13942	            .into_iter()
+ 13943	            .chain(self.terminal_sidebar.layout.secondary.iter())
+ 13944	            .chain(self.terminal_sidebar.layout.floating.values())
+ 13945	            .flat_map(|pane| pane.tabs.iter())
+ 13946	            .find(|tab| tab.id == kind)
+ 13947	            .map(occurrence_key);
+ 13948	        if let Some(key) = existing {
+ 13949	            self.select_terminal_tab(&key);
+ 13950	            self.terminal_sidebar.layout.expanded = true;
+ 13951	            self.terminal_sidebar.hidden = false;
+ 13952	            return key;
+ 13953	        }
+ 13954	        let guide_key = self
+ 13955	            .active_right_tab()
+ 13956	            .filter(|tab| tab.guide)
+ 13957	            .map(|tab| occurrence_key(&tab));
+ 13958	        let content = uuid::Uuid::new_v4().to_string();
+ 13959	        let key = self.terminal_sidebar.open_content(
+ 13960	            kind,
+ 13961	            Some(format!("sidebar://{kind}/{content}")),
+ 13962	            Some(content),
+ 13963	            Some(title),
+ 13964	        );
+ 13965	        if let Some(guide_key) = guide_key {
+ 13966	            self.terminal_sidebar.close(&guide_key);
+ 13967	            self.terminal_sidebar.layout.expanded = true;
+ 13968	            self.terminal_sidebar.hidden = false;
+ 13969	            self.terminal_sidebar.layout.primary.active = Some(key.clone());
+ 13970	        }
+ 13971	        key
+ 13972	    }
+ 13973	
+ 13974	    fn open_files_page(&mut self) -> String {
+ 13975	        self.files_open = true;
+ 13976	        self.open_dock_page("files", "Files".into())
+ 13977	    }
+ 13978	
+ 13979	    fn open_browser_page(&mut self) -> String {
+ 13980	        self.open_dock_page("browser", "Browser".into())
+ 13981	    }
+ 13982	
+ 13983	    fn ensure_browser_view(&mut self, key: &str, cx: &mut Context<Self>) -> Entity<BrowserTabView> {
+ 13984	        if let Some(view) = self.browser_views.get(key) {
+ 13985	            return view.clone();
+ 13986	        }
+ 13987	        let initial = self.browser_store.borrow().by_tab.get(key).cloned();
+ 13988	        let controller = BrowserController::new(
+ 13989	            key,
+ 13990	            "https://app.deepseek.local",
+ 13991	            initial,
+ 13992	            self.browser_store.clone(),
+ 13993	        );
+ 13994	        let view = cx.new(|cx| BrowserTabView::new(controller, cx));
+ 13995	        self.browser_views.insert(key.to_owned(), view.clone());
+ 13996	        view
+ 13997	    }
+ 13998	
+ 13999	    /// Begin the oracle's inline terminal-title editor. Dockkit owns the drag
+ 14000	    /// gesture, so the double-click itself neither starts a drag nor selects the tab twice.
+ 14001	    fn begin_terminal_rename(&mut self, key: &str, window: &mut Window, cx: &mut Context<Self>) {
+ 14002	        let Some((key, view)) = self.terminal_for_key(key) else {
+ 14003	            return;
+ 14004	        };
+ 14005	        let state = view.state.get_snapshot();

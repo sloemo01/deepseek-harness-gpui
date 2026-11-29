@@ -1,0 +1,114 @@
+{
+  "lane": "stats-pills-elapsed-residual",
+  "status": "fail",
+  "candidate_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+  "central_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+  "oracle_checkout": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "fleet45_candidate_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "fleet53_candidate_commit": "6839679c8d6163bd9a392e397c242a1b385b661f",
+  "defect_count": 6,
+  "summary": {
+    "pass": 12,
+    "fail": 6,
+    "warning": 4,
+    "counted_defects": 6
+  },
+  "binary": {
+    "path": "/tmp/dshcentralrel-target/release/dsh-gpui",
+    "built_at": "2026-11-29T11:33:17.537254+00:00",
+    "sha256": "571c520073f6e8bc1aaa1321e83364e8793bad1cee06ce11ac979b7c0ac911c0",
+    "sha256_matches": true,
+    "launched_at": "2026-11-29T11:41:37.565902Z",
+    "backend_ready_at": "2026-11-29T11:41:49.426252Z",
+    "process_exit": 0
+  },
+  "runtime": {
+    "status": "completed",
+    "interaction_completed_at": "2026-11-29T11:42:07.721363Z",
+    "stats_interaction_basis": "activity",
+    "activity_detected": true,
+    "context_detected": true,
+    "context_pill_text": "• 8%",
+    "stats_open_visible": true,
+    "stats_after_same_trigger_visible": true,
+    "stats_after_tab_escape_visible": true,
+    "context_open_visible": true,
+    "context_after_same_trigger_visible": true,
+    "context_after_tab_escape_visible": true,
+    "stats_same_trigger_runtime_classification": "confirms-reopen-or-never-closed-after-own-trigger-click",
+    "stats_escape_runtime_classification": "confirms-no-document-level-escape-close-after-tab-focus-away",
+    "context_same_trigger_runtime_classification": "confirms-reopen-or-never-closed-after-own-trigger-click",
+    "context_escape_runtime_classification": "confirms-no-document-level-escape-close-after-tab-focus-away",
+    "runtime_state_removed": true,
+    "scope_note": "Seeded exact-candidate session rendered activity, usage, and context affordances. Activity StatsPill and ContextMeter interactions were directly exercised; byte-identical OCR-positive screenshots confirm both own-trigger and Tab+Escape dismissal defects.",
+    "bottom_stats_ocr_text": "• 1 turns 2 steps • 5581 tok/s @ 19K tok • Cache hit 94%",
+    "ocr_note": "Vision OCR merged the adjacent activity and usage pill texts into one bottom row; screenshot/02 visually distinguishes them."
+  },
+  "backend_projection": {
+    "status": "pass",
+    "normal_projection_rows_equal": true,
+    "fractional_usage_equal": false
+  },
+  "defects": [
+    {
+      "id": "defect.fallback-decode-missing-start",
+      "fleet45_classification": "residual",
+      "surface": "windowed stats fallback decode accounting when stepStartTime is absent",
+      "oracle_ref": "packages/client/ui-chat/src/client/contract/turn-metrics.ts:34-42; packages/client/ui-chat/src/client/chat/StatsPills.tsx:73-81",
+      "rust_ref": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:219; rust/apps/dsh-gpui/src/main.rs:18884"
+    },
+    {
+      "id": "defect.fallback-recursive-tool-time",
+      "fleet45_classification": "residual",
+      "surface": "windowed stats fallback recursive nested tool time",
+      "oracle_ref": "packages/client/ui-chat/src/client/chat/StatsPills.tsx:62-65",
+      "rust_ref": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:202; rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:232"
+    },
+    {
+      "id": "defect.stats-popover-trigger-toggle",
+      "fleet45_classification": "new-regression-after-fleet45-fix",
+      "surface": "StatsPills popover dismissal by its own trigger",
+      "oracle_ref": "packages/client/ui-primitives/src/useDismissOnOutsidePointer.ts:24-31; packages/client/ui-chat/src/client/chat/StatsPills.tsx:206-218",
+      "rust_ref": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:564; rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:703"
+    },
+    {
+      "id": "defect.context-popover-trigger-toggle",
+      "fleet45_classification": "residual",
+      "surface": "ContextMeter popover dismissal by its own trigger",
+      "oracle_ref": "packages/client/ui-primitives/src/useDismissOnOutsidePointer.ts:24-31; packages/client/ui-conversation/tests/context-meter.client.spec.tsx:65-67",
+      "rust_ref": "rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs:324; rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs:479"
+    },
+    {
+      "id": "defect.stats-popover-escape-scope",
+      "fleet45_classification": "new-regression-after-fleet45-fix",
+      "surface": "StatsPills popover Escape dismissal scope",
+      "oracle_ref": "packages/client/ui-chat/src/client/chat/stat-dialog.ts:34-51",
+      "rust_ref": "rust/apps/dsh-gpui/src/main.rs:7690; rust/apps/dsh-gpui/src/main.rs:9610; rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:788"
+    },
+    {
+      "id": "defect.context-popover-escape-scope",
+      "fleet45_classification": "residual",
+      "surface": "ContextMeter popover Escape dismissal scope",
+      "oracle_ref": "packages/client/ui-conversation/src/client/skeleton/ContextMeter.tsx:73-80",
+      "rust_ref": "rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs:326; rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1198"
+    }
+  ],
+  "fleet45_overlap": {
+    "residual": [
+      "defect.fallback-decode-missing-start",
+      "defect.fallback-recursive-tool-time",
+      "defect.context-popover-trigger-toggle",
+      "defect.context-popover-escape-scope"
+    ],
+    "new_regression_after_fleet45_fix": [
+      "defect.stats-popover-trigger-toggle",
+      "defect.stats-popover-escape-scope"
+    ],
+    "fixed": [],
+    "stale": []
+  },
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/stats-pills-elapsed-residual",
+  "generated_at": "2026-11-29T11:45:34.086979Z",
+  "binary_built_at": "2026-11-29T11:33:17.537254+00:00",
+  "summary_text": "fail: 6 counted stats/context accounting and popover defects; runtime confirmed trigger/Escape defects at exact candidate"
+}

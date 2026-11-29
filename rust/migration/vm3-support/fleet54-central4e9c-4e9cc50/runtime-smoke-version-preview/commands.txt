@@ -1,0 +1,11 @@
+# exact commands used by lane runtime-smoke-version-preview (chronological; automated driver details in run_validation.py)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/runtime-smoke-version-preview
+cat /Users/devin/dsh-fleet54-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet54-runtime/dsh /Users/devin/dsh-fleet54-runtime/dsh-gpui
+stat -f '%N %m %Sm %z' /Users/devin/dsh-fleet54-runtime/dsh /Users/devin/dsh-fleet54-runtime/dsh-gpui
+python3 static_validate.py > static-validate.stdout.json 2> static-validate.stderr.log
+# runtime driver, when /tmp/dsh54-runtime-lock can be acquired without stealing another lane:
+python3 run_validation.py > run-validation.stdout.log 2> run-validation.stderr.log
+python3 analyze_runtime.py > analyze-runtime.stdout.json 2> analyze-runtime.stderr.log
+python3 compare_prior.py > prior-capture-comparison.stdout.json 2> prior-capture-comparison.stderr.log
+python3 postprocess.py > postprocess.stdout.json 2> postprocess.stderr.log

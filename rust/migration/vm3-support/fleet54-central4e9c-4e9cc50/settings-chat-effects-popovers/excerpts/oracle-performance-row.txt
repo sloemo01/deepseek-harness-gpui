@@ -1,0 +1,16 @@
+-- packages/client/ui-chat/src/client/settings/PerformanceUsageRow.tsx:31-45 at 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+    31	export function PerformanceUsageRow({ usePerformanceUsage, setPerformanceUsage, t }: PerformanceUsageRowProps) {
+    32	  const mode = usePerformanceUsage(value => value)
+    33	  const selectedLabel = mode === 'detailed'
+    34	    ? 'settings.performance.detailed'
+    35	    : 'settings.performance.compact'
+    36	  return (
+    37	    <PreferenceRow
+    38	      title={t('settings.performance.title')}
+    39	      description={t('settings.performance.description')}
+    40	      value={mode}
+    41	      selectedLabel={t(selectedLabel)}
+    42	      options={OPTIONS.map(option => ({ id: option.id, label: t(option.label) }))}
+    43	      onSelect={(value) => { setPerformanceUsage(value as PerformanceUsageMode) }}
+    44	    />
+    45	  )

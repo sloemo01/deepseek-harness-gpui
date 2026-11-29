@@ -1,0 +1,18 @@
+# Commands/evidence collection for lane file-glob-grep-tools-residual (times UTC; shell quoting normalized; no product files edited)
+2026-11-29T11:33-11:34Z mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/file-glob-grep-tools-residual
+2026-11-29T11:33-11:34Z cat /Users/devin/dsh-fleet54-runtime/build-manifest.json
+2026-11-29T11:34Z git -C /Users/devin/repos/deepseek-harness-gpui cat-file -e 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057^{commit}; git -C /Users/devin/repos/deepseek-harness-gpui log -1 --format='%H %cI %s' 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057
+2026-11-29T11:34Z git -C /Users/devin/repos/deepseek-harness log -1 --format='%H %cI %s' HEAD
+2026-11-29T11:34-11:36Z git -C /Users/devin/repos/deepseek-harness-gpui diff --stat/--unified 6839679c8d6163bd9a392e397c242a1b385b661f 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- <lane-relevant rust files>
+2026-11-29T11:35Z shasum -a 256 /Users/devin/dsh-fleet54-runtime/dsh /Users/devin/dsh-fleet54-runtime/dsh-gpui; stat -f '%N %m %Sm %z' /Users/devin/dsh-fleet54-runtime/dsh /Users/devin/dsh-fleet54-runtime/dsh-gpui
+2026-11-29T11:35-11:37Z git -C /Users/devin/repos/deepseek-harness-gpui show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:<path> | nl -ba | sed -n '<line ranges>' (wrote candidate-excerpts.txt)
+2026-11-29T11:35-11:37Z nl -ba /Users/devin/repos/deepseek-harness/<oracle-path> | sed -n '<line ranges>' (wrote oracle-excerpts.txt)
+2026-11-29T11:36Z cd /Users/devin/repos/deepseek-harness && ./node_modules/.bin/tsx /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/file-glob-grep-tools-residual/probe-oracle.ts > oracle-probe-output.json 2> oracle-probe-stderr.txt (exit 0)
+2026-11-29T11:36Z python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/file-glob-grep-tools-residual/probe-rust-static-model.py > rust-static-model-output.json (exit 0)
+2026-11-29T11:37Z python3 <inline comparison assembler> (wrote mechanical-comparison.json and binary-verification.json)
+2026-11-29T11:37Z git -C /Users/devin/repos/deepseek-harness-gpui grep -n '<targeted patterns>' 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- <paths> (wrote static-grep-proofs.txt)
+2026-11-29T11:38:31Z DEEPSEEK_API_KEY=<secret-ref-redacted> python3 runtime_probe.py > runtime-probe-first.stdout.log 2> runtime-probe-first.stderr.log (exit 3; did not launch because /tmp/dsh54-runtime-lock was held by lane=stop-click-cancel-residual pid=8681)
+2026-11-29T11:38:31Z cp runtime-evidence.jsonl runtime-evidence-blocked-first-attempt.jsonl; cp runtime-summary.json runtime-summary-blocked-first-attempt.json
+2026-11-29T11:41:01Z inspected /tmp/dsh54-runtime-lock: held by lane=runtime-smoke-version-preview pid=33910 acquired=2026-11-29T11:40:50.323573Z; no lock stolen
+2026-11-29T11:43:11Z inspected /tmp/dsh54-runtime-lock: held by lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z; runtime remained blocked, no launch
+2026-11-29T11:46:18Z final inspection of /tmp/dsh54-runtime-lock: still held by lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z; reported runtime blocked rather than waiting/stealing

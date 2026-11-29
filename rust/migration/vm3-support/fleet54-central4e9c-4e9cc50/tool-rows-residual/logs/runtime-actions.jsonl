@@ -1,0 +1,258 @@
+{"action": "binary_verified", "binary": "/Users/devin/dsh-fleet54-runtime/dsh-gpui", "binary_built_at": "2026-11-29T11:33:17.537254+00:00", "candidate_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057", "candidate_commit_matches": true, "manifest_mtime": "2026-11-29T11:33:17.409582+00:00", "mtime": "2026-11-29T11:33:17.409582+00:00", "sha256": "571c520073f6e8bc1aaa1321e83364e8793bad1cee06ce11ac979b7c0ac911c0", "sha256_matches": true, "size": 59442784, "size_matches": true, "utc": "2026-11-29T11:36:40.064152Z", "verified_at": "2026-11-29T11:36:40.063962Z"}
+{"action": "runtime_lock_wait", "existing": "lane=right-sidebar-start-cards-residual fleet54\npid=24432\nacquired=2026-11-29T11:36:04Z\n", "utc": "2026-11-29T11:36:40.064377Z"}
+{"action": "runtime_lock_wait", "existing": "lane=right-sidebar-start-cards-residual fleet54\npid=24432\nacquired=2026-11-29T11:36:04Z\n", "utc": "2026-11-29T11:36:41.070344Z"}
+{"action": "runtime_lock_wait", "existing": "lane=right-sidebar-start-cards-residual fleet54\npid=24432\nacquired=2026-11-29T11:36:04Z\n", "utc": "2026-11-29T11:36:42.072541Z"}
+{"action": "runtime_lock_wait", "existing": "lane=right-sidebar-start-cards-residual fleet54\npid=24432\nacquired=2026-11-29T11:36:04Z\n", "utc": "2026-11-29T11:36:43.078467Z"}
+{"action": "runtime_lock_wait", "existing": "lane=right-sidebar-start-cards-residual fleet54\npid=24432\nacquired=2026-11-29T11:36:04Z\n", "utc": "2026-11-29T11:36:44.086476Z"}
+{"action": "runtime_lock_wait", "existing": "lane=right-sidebar-start-cards-residual fleet54\npid=24432\nacquired=2026-11-29T11:36:04Z\n", "utc": "2026-11-29T11:36:45.091651Z"}
+{"action": "runtime_lock_wait", "existing": "lane=right-sidebar-start-cards-residual fleet54\npid=24432\nacquired=2026-11-29T11:36:04Z\n", "utc": "2026-11-29T11:36:46.095957Z"}
+{"action": "runtime_lock_wait", "existing": "lane=right-sidebar-start-cards-residual fleet54\npid=24432\nacquired=2026-11-29T11:36:04Z\n", "utc": "2026-11-29T11:36:47.096312Z"}
+{"action": "runtime_lock_wait", "existing": "lane=right-sidebar-start-cards-residual fleet54\npid=24432\nacquired=2026-11-29T11:36:04Z\n", "utc": "2026-11-29T11:36:48.100653Z"}
+{"action": "runtime_lock_wait", "existing": "lane=right-sidebar-start-cards-residual fleet54\npid=24432\nacquired=2026-11-29T11:36:04Z\n", "utc": "2026-11-29T11:36:49.103663Z"}
+{"action": "runtime_lock_wait", "existing": "lane=right-sidebar-start-cards-residual fleet54\npid=24432\nacquired=2026-11-29T11:36:04Z\n", "utc": "2026-11-29T11:36:50.109103Z"}
+{"action": "runtime_lock_wait", "existing": "lane=right-sidebar-start-cards-residual fleet54\npid=24432\nacquired=2026-11-29T11:36:04Z\n", "utc": "2026-11-29T11:36:51.114344Z"}
+{"action": "runtime_lock_wait", "existing": "lane=right-sidebar-start-cards-residual fleet54\npid=24432\nacquired=2026-11-29T11:36:04Z\n", "utc": "2026-11-29T11:36:52.117977Z"}
+{"action": "runtime_lock_wait", "existing": "lane=right-sidebar-start-cards-residual fleet54\npid=24432\nacquired=2026-11-29T11:36:04Z\n", "utc": "2026-11-29T11:36:53.123940Z"}
+{"action": "runtime_lock_wait", "existing": "lane=right-sidebar-start-cards-residual fleet54\npid=24432\nacquired=2026-11-29T11:36:04Z\n", "utc": "2026-11-29T11:36:54.129636Z"}
+{"action": "runtime_lock_wait", "existing": "lane=right-sidebar-start-cards-residual fleet54\npid=24432\nacquired=2026-11-29T11:36:04Z\n", "utc": "2026-11-29T11:36:55.129718Z"}
+{"action": "runtime_lock_wait", "existing": "lane=right-sidebar-start-cards-residual fleet54\npid=24432\nacquired=2026-11-29T11:36:04Z\n", "utc": "2026-11-29T11:36:56.136687Z"}
+{"action": "runtime_lock_wait", "existing": "lane=right-sidebar-start-cards-residual fleet54\npid=24432\nacquired=2026-11-29T11:36:04Z\n", "utc": "2026-11-29T11:36:57.143768Z"}
+{"action": "runtime_lock_wait", "existing": "lane=right-sidebar-start-cards-residual fleet54\npid=24432\nacquired=2026-11-29T11:36:04Z\n", "utc": "2026-11-29T11:36:58.147191Z"}
+{"action": "runtime_lock_wait", "existing": "lane=stats-pills-elapsed-residual\npid=72296\nacquired=2026-11-29T11:36:58.835434Z\n", "utc": "2026-11-29T11:36:58.836075Z"}
+{"action": "runtime_lock_wait", "existing": "lane=stats-pills-elapsed-residual\npid=72296\nacquired=2026-11-29T11:36:58.835434Z\n", "utc": "2026-11-29T11:36:59.840265Z"}
+{"action": "runtime_lock_wait", "existing": "lane=stats-pills-elapsed-residual\npid=72296\nacquired=2026-11-29T11:36:58.835434Z\n", "utc": "2026-11-29T11:37:00.845216Z"}
+{"action": "runtime_lock_wait", "existing": "lane=stats-pills-elapsed-residual\npid=72296\nacquired=2026-11-29T11:36:58.835434Z\n", "utc": "2026-11-29T11:37:01.846630Z"}
+{"action": "runtime_lock_wait", "existing": "lane=stats-pills-elapsed-residual\npid=72296\nacquired=2026-11-29T11:36:58.835434Z\n", "utc": "2026-11-29T11:37:02.850912Z"}
+{"action": "runtime_lock_wait", "existing": "lane=stats-pills-elapsed-residual\npid=72296\nacquired=2026-11-29T11:36:58.835434Z\n", "utc": "2026-11-29T11:37:03.856350Z"}
+{"action": "runtime_lock_wait", "existing": "lane=stats-pills-elapsed-residual\npid=72296\nacquired=2026-11-29T11:36:58.835434Z\n", "utc": "2026-11-29T11:37:04.860308Z"}
+{"action": "runtime_lock_wait", "existing": "lane=stats-pills-elapsed-residual\npid=72296\nacquired=2026-11-29T11:36:58.835434Z\n", "utc": "2026-11-29T11:37:05.866439Z"}
+{"action": "runtime_lock_wait", "existing": "lane=stats-pills-elapsed-residual\npid=72296\nacquired=2026-11-29T11:36:58.835434Z\n", "utc": "2026-11-29T11:37:06.869876Z"}
+{"action": "runtime_lock_wait", "existing": "lane=stats-pills-elapsed-residual\npid=72296\nacquired=2026-11-29T11:36:58.835434Z\n", "utc": "2026-11-29T11:37:07.872559Z"}
+{"action": "runtime_lock_wait", "existing": "lane=stats-pills-elapsed-residual\npid=72296\nacquired=2026-11-29T11:36:58.835434Z\n", "utc": "2026-11-29T11:37:08.874815Z"}
+{"action": "runtime_lock_wait", "existing": "lane=stats-pills-elapsed-residual\npid=72296\nacquired=2026-11-29T11:36:58.835434Z\n", "utc": "2026-11-29T11:37:09.876774Z"}
+{"action": "runtime_lock_wait", "existing": "lane=stats-pills-elapsed-residual\npid=72296\nacquired=2026-11-29T11:36:58.835434Z\n", "utc": "2026-11-29T11:37:10.882173Z"}
+{"action": "runtime_lock_wait", "existing": "lane=stats-pills-elapsed-residual\npid=72296\nacquired=2026-11-29T11:36:58.835434Z\n", "utc": "2026-11-29T11:37:11.884375Z"}
+{"action": "runtime_lock_wait", "existing": "lane=stats-pills-elapsed-residual\npid=72296\nacquired=2026-11-29T11:36:58.835434Z\n", "utc": "2026-11-29T11:37:12.887709Z"}
+{"action": "runtime_lock_wait", "existing": "lane=stats-pills-elapsed-residual\npid=72296\nacquired=2026-11-29T11:36:58.835434Z\n", "utc": "2026-11-29T11:37:13.893555Z"}
+{"action": "runtime_lock_wait", "existing": "lane=stats-pills-elapsed-residual\npid=72296\nacquired=2026-11-29T11:36:58.835434Z\n", "utc": "2026-11-29T11:37:14.893608Z"}
+{"action": "runtime_lock_wait", "existing": "lane=stats-pills-elapsed-residual\npid=72296\nacquired=2026-11-29T11:36:58.835434Z\n", "utc": "2026-11-29T11:37:15.900280Z"}
+{"action": "runtime_lock_wait", "existing": "lane=stats-pills-elapsed-residual\npid=72296\nacquired=2026-11-29T11:36:58.835434Z\n", "utc": "2026-11-29T11:37:16.905547Z"}
+{"action": "runtime_lock_wait", "existing": "lane=stats-pills-elapsed-residual\npid=72296\nacquired=2026-11-29T11:36:58.835434Z\n", "utc": "2026-11-29T11:37:17.906415Z"}
+{"action": "runtime_lock_wait", "existing": "lane=stats-pills-elapsed-residual\npid=72296\nacquired=2026-11-29T11:36:58.835434Z\n", "utc": "2026-11-29T11:37:18.910384Z"}
+{"action": "runtime_lock_wait", "existing": "lane=stats-pills-elapsed-residual\npid=72296\nacquired=2026-11-29T11:36:58.835434Z\n", "utc": "2026-11-29T11:37:19.913700Z"}
+{"action": "runtime_lock_wait", "existing": "lane=stats-pills-elapsed-residual\npid=72296\nacquired=2026-11-29T11:36:58.835434Z\n", "utc": "2026-11-29T11:37:20.918938Z"}
+{"action": "runtime_lock_wait", "existing": "lane=stats-pills-elapsed-residual\npid=72296\nacquired=2026-11-29T11:36:58.835434Z\n", "utc": "2026-11-29T11:37:21.920725Z"}
+{"action": "runtime_lock_wait", "existing": "lane=stats-pills-elapsed-residual\npid=72296\nacquired=2026-11-29T11:36:58.835434Z\n", "utc": "2026-11-29T11:37:22.921897Z"}
+{"action": "runtime_lock_wait", "existing": "lane=stats-pills-elapsed-residual\npid=72296\nacquired=2026-11-29T11:36:58.835434Z\n", "utc": "2026-11-29T11:37:23.925944Z"}
+{"action": "runtime_lock_wait", "existing": "lane=stats-pills-elapsed-residual\npid=72296\nacquired=2026-11-29T11:36:58.835434Z\n", "utc": "2026-11-29T11:37:24.928592Z"}
+{"action": "runtime_lock_wait", "existing": "lane=stats-pills-elapsed-residual\npid=72296\nacquired=2026-11-29T11:36:58.835434Z\n", "utc": "2026-11-29T11:37:25.931684Z"}
+{"action": "runtime_lock_wait", "existing": "lane=stats-pills-elapsed-residual\npid=72296\nacquired=2026-11-29T11:36:58.835434Z\n", "utc": "2026-11-29T11:37:26.932936Z"}
+{"action": "runtime_lock_wait", "existing": "lane=stats-pills-elapsed-residual\npid=72296\nacquired=2026-11-29T11:36:58.835434Z\n", "utc": "2026-11-29T11:37:27.934152Z"}
+{"action": "runtime_lock_wait", "existing": "lane=stats-pills-elapsed-residual\npid=72296\nacquired=2026-11-29T11:36:58.835434Z\n", "utc": "2026-11-29T11:37:28.935714Z"}
+{"action": "runtime_lock_wait", "existing": "lane=double-escape-cancel-residual\npid=20199\nacquired_at=2026-11-29T11:37:29.587598Z\n", "utc": "2026-11-29T11:37:29.590079Z"}
+{"action": "runtime_lock_wait", "existing": "lane=double-escape-cancel-residual\npid=20199\nacquired_at=2026-11-29T11:37:29.587598Z\n", "utc": "2026-11-29T11:37:30.594175Z"}
+{"action": "runtime_lock_wait", "existing": "lane=double-escape-cancel-residual\npid=20199\nacquired_at=2026-11-29T11:37:29.587598Z\n", "utc": "2026-11-29T11:37:31.600463Z"}
+{"action": "runtime_lock_wait", "existing": "lane=double-escape-cancel-residual\npid=20199\nacquired_at=2026-11-29T11:37:29.587598Z\n", "utc": "2026-11-29T11:37:32.602012Z"}
+{"action": "runtime_lock_wait", "existing": "lane=double-escape-cancel-residual\npid=20199\nacquired_at=2026-11-29T11:37:29.587598Z\n", "utc": "2026-11-29T11:37:33.602854Z"}
+{"action": "runtime_lock_wait", "existing": "lane=double-escape-cancel-residual\npid=20199\nacquired_at=2026-11-29T11:37:29.587598Z\n", "utc": "2026-11-29T11:37:34.604852Z"}
+{"action": "runtime_lock_wait", "existing": "lane=double-escape-cancel-residual\npid=20199\nacquired_at=2026-11-29T11:37:29.587598Z\n", "utc": "2026-11-29T11:37:35.608136Z"}
+{"action": "runtime_lock_wait", "existing": "lane=double-escape-cancel-residual\npid=20199\nacquired_at=2026-11-29T11:37:29.587598Z\n", "utc": "2026-11-29T11:37:36.611604Z"}
+{"action": "runtime_lock_wait", "existing": "lane=double-escape-cancel-residual\npid=20199\nacquired_at=2026-11-29T11:37:29.587598Z\n", "utc": "2026-11-29T11:37:37.612934Z"}
+{"action": "runtime_lock_wait", "existing": "lane=double-escape-cancel-residual\npid=20199\nacquired_at=2026-11-29T11:37:29.587598Z\n", "utc": "2026-11-29T11:37:38.613739Z"}
+{"action": "runtime_lock_wait", "existing": "lane=double-escape-cancel-residual\npid=20199\nacquired_at=2026-11-29T11:37:29.587598Z\n", "utc": "2026-11-29T11:37:39.615109Z"}
+{"action": "runtime_lock_wait", "existing": "lane=double-escape-cancel-residual\npid=20199\nacquired_at=2026-11-29T11:37:29.587598Z\n", "utc": "2026-11-29T11:37:40.620321Z"}
+{"action": "runtime_lock_wait", "existing": "lane=double-escape-cancel-residual\npid=20199\nacquired_at=2026-11-29T11:37:29.587598Z\n", "utc": "2026-11-29T11:37:41.622960Z"}
+{"action": "runtime_lock_wait", "existing": "lane=double-escape-cancel-residual\npid=20199\nacquired_at=2026-11-29T11:37:29.587598Z\n", "utc": "2026-11-29T11:37:42.629431Z"}
+{"action": "runtime_lock_wait", "existing": "lane=double-escape-cancel-residual\npid=20199\nacquired_at=2026-11-29T11:37:29.587598Z\n", "utc": "2026-11-29T11:37:43.631539Z"}
+{"action": "runtime_lock_wait", "existing": "lane=double-escape-cancel-residual\npid=20199\nacquired_at=2026-11-29T11:37:29.587598Z\n", "utc": "2026-11-29T11:37:44.637624Z"}
+{"action": "runtime_lock_wait", "existing": "lane=double-escape-cancel-residual\npid=20199\nacquired_at=2026-11-29T11:37:29.587598Z\n", "utc": "2026-11-29T11:37:45.643669Z"}
+{"action": "runtime_lock_wait", "existing": "lane=double-escape-cancel-residual\npid=20199\nacquired_at=2026-11-29T11:37:29.587598Z\n", "utc": "2026-11-29T11:37:46.649344Z"}
+{"action": "runtime_lock_wait", "existing": "lane=double-escape-cancel-residual\npid=20199\nacquired_at=2026-11-29T11:37:29.587598Z\n", "utc": "2026-11-29T11:37:47.660969Z"}
+{"action": "runtime_lock_wait", "existing": "lane=double-escape-cancel-residual\npid=20199\nacquired_at=2026-11-29T11:37:29.587598Z\n", "utc": "2026-11-29T11:37:48.661071Z"}
+{"action": "runtime_lock_wait", "existing": "lane=double-escape-cancel-residual\npid=20199\nacquired_at=2026-11-29T11:37:29.587598Z\n", "utc": "2026-11-29T11:37:49.665688Z"}
+{"action": "runtime_lock_wait", "existing": "lane=double-escape-cancel-residual\npid=20199\nacquired_at=2026-11-29T11:37:29.587598Z\n", "utc": "2026-11-29T11:37:50.669658Z"}
+{"action": "runtime_lock_wait", "existing": "lane=double-escape-cancel-residual\npid=20199\nacquired_at=2026-11-29T11:37:29.587598Z\n", "utc": "2026-11-29T11:37:51.669917Z"}
+{"action": "runtime_lock_wait", "existing": "lane=double-escape-cancel-residual\npid=20199\nacquired_at=2026-11-29T11:37:29.587598Z\n", "utc": "2026-11-29T11:37:52.675763Z"}
+{"action": "runtime_lock_wait", "existing": "lane=double-escape-cancel-residual\npid=20199\nacquired_at=2026-11-29T11:37:29.587598Z\n", "utc": "2026-11-29T11:37:53.680758Z"}
+{"action": "runtime_lock_wait", "existing": "lane=double-escape-cancel-residual\npid=20199\nacquired_at=2026-11-29T11:37:29.587598Z\n", "utc": "2026-11-29T11:37:54.683953Z"}
+{"action": "runtime_lock_wait", "existing": "lane=double-escape-cancel-residual\npid=20199\nacquired_at=2026-11-29T11:37:29.587598Z\n", "utc": "2026-11-29T11:37:55.686643Z"}
+{"action": "runtime_lock_wait", "existing": "lane=double-escape-cancel-residual\npid=20199\nacquired_at=2026-11-29T11:37:29.587598Z\n", "utc": "2026-11-29T11:37:56.690997Z"}
+{"action": "runtime_lock_wait", "existing": "lane=double-escape-cancel-residual\npid=20199\nacquired_at=2026-11-29T11:37:29.587598Z\n", "utc": "2026-11-29T11:37:57.695613Z"}
+{"action": "runtime_lock_wait", "existing": "lane=double-escape-cancel-residual\npid=20199\nacquired_at=2026-11-29T11:37:29.587598Z\n", "utc": "2026-11-29T11:37:58.697353Z"}
+{"action": "runtime_lock_wait", "existing": "lane=double-escape-cancel-residual\npid=20199\nacquired_at=2026-11-29T11:37:29.587598Z\n", "utc": "2026-11-29T11:37:59.705388Z"}
+{"action": "runtime_lock_wait", "existing": "lane=double-escape-cancel-residual\npid=20199\nacquired_at=2026-11-29T11:37:29.587598Z\n", "utc": "2026-11-29T11:38:00.709782Z"}
+{"action": "runtime_lock_wait", "existing": "lane=double-escape-cancel-residual\npid=20199\nacquired_at=2026-11-29T11:37:29.587598Z\n", "utc": "2026-11-29T11:38:01.716075Z"}
+{"action": "runtime_lock_wait", "existing": "lane=stop-click-cancel-residual\npid=8681\nacquired_at=2026-11-29T11:38:02.008348Z\n", "utc": "2026-11-29T11:38:02.011728Z"}
+{"action": "runtime_lock_wait", "existing": "lane=stop-click-cancel-residual\npid=8681\nacquired_at=2026-11-29T11:38:02.008348Z\n", "utc": "2026-11-29T11:38:03.017511Z"}
+{"action": "runtime_lock_wait", "existing": "lane=stop-click-cancel-residual\npid=8681\nacquired_at=2026-11-29T11:38:02.008348Z\n", "utc": "2026-11-29T11:38:04.019642Z"}
+{"action": "runtime_lock_wait", "existing": "lane=stop-click-cancel-residual\npid=8681\nacquired_at=2026-11-29T11:38:02.008348Z\n", "utc": "2026-11-29T11:38:05.021397Z"}
+{"action": "runtime_lock_wait", "existing": "lane=stop-click-cancel-residual\npid=8681\nacquired_at=2026-11-29T11:38:02.008348Z\n", "utc": "2026-11-29T11:38:06.023619Z"}
+{"action": "runtime_lock_wait", "existing": "lane=stop-click-cancel-residual\npid=8681\nacquired_at=2026-11-29T11:38:02.008348Z\n", "utc": "2026-11-29T11:38:07.024962Z"}
+{"action": "runtime_lock_wait", "existing": "lane=stop-click-cancel-residual\npid=8681\nacquired_at=2026-11-29T11:38:02.008348Z\n", "utc": "2026-11-29T11:38:08.031789Z"}
+{"action": "runtime_lock_wait", "existing": "lane=stop-click-cancel-residual\npid=8681\nacquired_at=2026-11-29T11:38:02.008348Z\n", "utc": "2026-11-29T11:38:09.034615Z"}
+{"action": "runtime_lock_wait", "existing": "lane=stop-click-cancel-residual\npid=8681\nacquired_at=2026-11-29T11:38:02.008348Z\n", "utc": "2026-11-29T11:38:10.036128Z"}
+{"action": "runtime_lock_wait", "existing": "lane=stop-click-cancel-residual\npid=8681\nacquired_at=2026-11-29T11:38:02.008348Z\n", "utc": "2026-11-29T11:38:11.040920Z"}
+{"action": "runtime_lock_wait", "existing": "lane=stop-click-cancel-residual\npid=8681\nacquired_at=2026-11-29T11:38:02.008348Z\n", "utc": "2026-11-29T11:38:12.042804Z"}
+{"action": "runtime_lock_wait", "existing": "lane=stop-click-cancel-residual\npid=8681\nacquired_at=2026-11-29T11:38:02.008348Z\n", "utc": "2026-11-29T11:38:13.043231Z"}
+{"action": "runtime_lock_wait", "existing": "lane=stop-click-cancel-residual\npid=8681\nacquired_at=2026-11-29T11:38:02.008348Z\n", "utc": "2026-11-29T11:38:14.045752Z"}
+{"action": "runtime_lock_wait", "existing": "lane=stop-click-cancel-residual\npid=8681\nacquired_at=2026-11-29T11:38:02.008348Z\n", "utc": "2026-11-29T11:38:15.050794Z"}
+{"action": "runtime_lock_wait", "existing": "lane=stop-click-cancel-residual\npid=8681\nacquired_at=2026-11-29T11:38:02.008348Z\n", "utc": "2026-11-29T11:38:16.053033Z"}
+{"action": "runtime_lock_wait", "existing": "lane=stop-click-cancel-residual\npid=8681\nacquired_at=2026-11-29T11:38:02.008348Z\n", "utc": "2026-11-29T11:38:17.057538Z"}
+{"action": "runtime_lock_wait", "existing": "lane=stop-click-cancel-residual\npid=8681\nacquired_at=2026-11-29T11:38:02.008348Z\n", "utc": "2026-11-29T11:38:18.062889Z"}
+{"action": "runtime_lock_wait", "existing": "lane=stop-click-cancel-residual\npid=8681\nacquired_at=2026-11-29T11:38:02.008348Z\n", "utc": "2026-11-29T11:38:19.064063Z"}
+{"action": "runtime_lock_wait", "existing": "lane=stop-click-cancel-residual\npid=8681\nacquired_at=2026-11-29T11:38:02.008348Z\n", "utc": "2026-11-29T11:38:20.070205Z"}
+{"action": "runtime_lock_wait", "existing": "lane=stop-click-cancel-residual\npid=8681\nacquired_at=2026-11-29T11:38:02.008348Z\n", "utc": "2026-11-29T11:38:21.074801Z"}
+{"action": "runtime_lock_wait", "existing": "lane=stop-click-cancel-residual\npid=8681\nacquired_at=2026-11-29T11:38:02.008348Z\n", "utc": "2026-11-29T11:38:22.081308Z"}
+{"action": "runtime_lock_wait", "existing": "lane=stop-click-cancel-residual\npid=8681\nacquired_at=2026-11-29T11:38:02.008348Z\n", "utc": "2026-11-29T11:38:23.081849Z"}
+{"action": "runtime_lock_wait", "existing": "lane=stop-click-cancel-residual\npid=8681\nacquired_at=2026-11-29T11:38:02.008348Z\n", "utc": "2026-11-29T11:38:24.087094Z"}
+{"action": "runtime_lock_wait", "existing": "lane=stop-click-cancel-residual\npid=8681\nacquired_at=2026-11-29T11:38:02.008348Z\n", "utc": "2026-11-29T11:38:25.093318Z"}
+{"action": "runtime_lock_wait", "existing": "lane=stop-click-cancel-residual\npid=8681\nacquired_at=2026-11-29T11:38:02.008348Z\n", "utc": "2026-11-29T11:38:26.095717Z"}
+{"action": "runtime_lock_wait", "existing": "lane=stop-click-cancel-residual\npid=8681\nacquired_at=2026-11-29T11:38:02.008348Z\n", "utc": "2026-11-29T11:38:27.097771Z"}
+{"action": "runtime_lock_wait", "existing": "lane=stop-click-cancel-residual\npid=8681\nacquired_at=2026-11-29T11:38:02.008348Z\n", "utc": "2026-11-29T11:38:28.098313Z"}
+{"action": "runtime_lock_wait", "existing": "lane=stop-click-cancel-residual\npid=8681\nacquired_at=2026-11-29T11:38:02.008348Z\n", "utc": "2026-11-29T11:38:29.104800Z"}
+{"action": "runtime_lock_wait", "existing": "lane=stop-click-cancel-residual\npid=8681\nacquired_at=2026-11-29T11:38:02.008348Z\n", "utc": "2026-11-29T11:38:30.110196Z"}
+{"action": "runtime_lock_wait", "existing": "lane=stop-click-cancel-residual\npid=8681\nacquired_at=2026-11-29T11:38:02.008348Z\n", "utc": "2026-11-29T11:38:31.115101Z"}
+{"action": "runtime_lock_wait", "existing": "lane=stop-click-cancel-residual\npid=8681\nacquired_at=2026-11-29T11:38:02.008348Z\n", "utc": "2026-11-29T11:38:32.116599Z"}
+{"action": "runtime_lock_wait", "existing": "lane=stop-click-cancel-residual\npid=8681\nacquired_at=2026-11-29T11:38:02.008348Z\n", "utc": "2026-11-29T11:38:33.123382Z"}
+{"action": "runtime_lock_wait", "existing": "lane=stop-click-cancel-residual\npid=8681\nacquired_at=2026-11-29T11:38:02.008348Z\n", "utc": "2026-11-29T11:38:34.128042Z"}
+{"action": "runtime_lock_wait", "existing": "lane=stop-click-cancel-residual\npid=8681\nacquired_at=2026-11-29T11:38:02.008348Z\n", "utc": "2026-11-29T11:38:35.128412Z"}
+{"action": "runtime_lock_wait", "existing": "lane=stop-click-cancel-residual\npid=8681\nacquired_at=2026-11-29T11:38:02.008348Z\n", "utc": "2026-11-29T11:38:36.128794Z"}
+{"action": "runtime_lock_wait", "existing": "lane=stop-click-cancel-residual\npid=8681\nacquired_at=2026-11-29T11:38:02.008348Z\n", "utc": "2026-11-29T11:38:37.129691Z"}
+{"action": "runtime_lock_wait", "existing": "lane=prompt-error-cancel-surface\npid=46174\nacquired_at=2026-11-29T11:38:37.249174Z\n", "utc": "2026-11-29T11:38:37.249692Z"}
+{"action": "runtime_lock_wait", "existing": "lane=prompt-error-cancel-surface\npid=46174\nacquired_at=2026-11-29T11:38:37.249174Z\n", "utc": "2026-11-29T11:38:38.255993Z"}
+{"action": "runtime_lock_wait", "existing": "lane=prompt-error-cancel-surface\npid=46174\nacquired_at=2026-11-29T11:38:37.249174Z\n", "utc": "2026-11-29T11:38:39.262733Z"}
+{"action": "runtime_lock_wait", "existing": "lane=prompt-error-cancel-surface\npid=46174\nacquired_at=2026-11-29T11:38:37.249174Z\n", "utc": "2026-11-29T11:38:40.263880Z"}
+{"action": "runtime_lock_wait", "existing": "lane=prompt-error-cancel-surface\npid=46174\nacquired_at=2026-11-29T11:38:37.249174Z\n", "utc": "2026-11-29T11:38:41.265876Z"}
+{"action": "runtime_lock_wait", "existing": "lane=prompt-error-cancel-surface\npid=46174\nacquired_at=2026-11-29T11:38:37.249174Z\n", "utc": "2026-11-29T11:38:42.272194Z"}
+{"action": "runtime_lock_wait", "existing": "lane=prompt-error-cancel-surface\npid=46174\nacquired_at=2026-11-29T11:38:37.249174Z\n", "utc": "2026-11-29T11:38:43.274238Z"}
+{"action": "runtime_lock_wait", "existing": "lane=prompt-error-cancel-surface\npid=46174\nacquired_at=2026-11-29T11:38:37.249174Z\n", "utc": "2026-11-29T11:38:44.276484Z"}
+{"action": "runtime_lock_wait", "existing": "lane=prompt-error-cancel-surface\npid=46174\nacquired_at=2026-11-29T11:38:37.249174Z\n", "utc": "2026-11-29T11:38:45.281459Z"}
+{"action": "runtime_lock_wait", "existing": "lane=prompt-error-cancel-surface\npid=46174\nacquired_at=2026-11-29T11:38:37.249174Z\n", "utc": "2026-11-29T11:38:46.285275Z"}
+{"action": "runtime_lock_wait", "existing": "lane=prompt-error-cancel-surface\npid=46174\nacquired_at=2026-11-29T11:38:37.249174Z\n", "utc": "2026-11-29T11:38:47.289613Z"}
+{"action": "runtime_lock_wait", "existing": "lane=prompt-error-cancel-surface\npid=46174\nacquired_at=2026-11-29T11:38:37.249174Z\n", "utc": "2026-11-29T11:38:48.294742Z"}
+{"action": "runtime_lock_wait", "existing": "lane=prompt-error-cancel-surface\npid=46174\nacquired_at=2026-11-29T11:38:37.249174Z\n", "utc": "2026-11-29T11:38:49.296381Z"}
+{"action": "runtime_lock_wait", "existing": "lane=prompt-error-cancel-surface\npid=46174\nacquired_at=2026-11-29T11:38:37.249174Z\n", "utc": "2026-11-29T11:38:50.302313Z"}
+{"action": "runtime_lock_wait", "existing": "lane=prompt-error-cancel-surface\npid=46174\nacquired_at=2026-11-29T11:38:37.249174Z\n", "utc": "2026-11-29T11:38:51.311153Z"}
+{"action": "runtime_lock_wait", "existing": "lane=prompt-error-cancel-surface\npid=46174\nacquired_at=2026-11-29T11:38:37.249174Z\n", "utc": "2026-11-29T11:38:52.313600Z"}
+{"action": "runtime_lock_wait", "existing": "lane=prompt-error-cancel-surface\npid=46174\nacquired_at=2026-11-29T11:38:37.249174Z\n", "utc": "2026-11-29T11:38:53.317663Z"}
+{"action": "runtime_lock_wait", "existing": "lane=prompt-error-cancel-surface\npid=46174\nacquired_at=2026-11-29T11:38:37.249174Z\n", "utc": "2026-11-29T11:38:54.322717Z"}
+{"action": "runtime_lock_wait", "existing": "lane=prompt-error-cancel-surface\npid=46174\nacquired_at=2026-11-29T11:38:37.249174Z\n", "utc": "2026-11-29T11:38:55.322849Z"}
+{"action": "runtime_lock_wait", "existing": "lane=prompt-error-cancel-surface\npid=46174\nacquired_at=2026-11-29T11:38:37.249174Z\n", "utc": "2026-11-29T11:38:56.326843Z"}
+{"action": "runtime_lock_wait", "existing": "lane=prompt-error-cancel-surface\npid=46174\nacquired_at=2026-11-29T11:38:37.249174Z\n", "utc": "2026-11-29T11:38:57.328523Z"}
+{"action": "runtime_lock_wait", "existing": "lane=prompt-error-cancel-surface\npid=46174\nacquired_at=2026-11-29T11:38:37.249174Z\n", "utc": "2026-11-29T11:38:58.334106Z"}
+{"action": "runtime_lock_wait", "existing": "lane=prompt-error-cancel-surface\npid=46174\nacquired_at=2026-11-29T11:38:37.249174Z\n", "utc": "2026-11-29T11:38:59.334348Z"}
+{"action": "runtime_lock_wait", "existing": "lane=prompt-error-cancel-surface\npid=46174\nacquired_at=2026-11-29T11:38:37.249174Z\n", "utc": "2026-11-29T11:39:00.335307Z"}
+{"action": "runtime_lock_wait", "existing": "lane=prompt-error-cancel-surface\npid=46174\nacquired_at=2026-11-29T11:38:37.249174Z\n", "utc": "2026-11-29T11:39:01.338529Z"}
+{"action": "runtime_lock_wait", "existing": "lane=prompt-error-cancel-surface\npid=46174\nacquired_at=2026-11-29T11:38:37.249174Z\n", "utc": "2026-11-29T11:39:02.344101Z"}
+{"action": "runtime_lock_wait", "existing": "lane=prompt-error-cancel-surface\npid=46174\nacquired_at=2026-11-29T11:38:37.249174Z\n", "utc": "2026-11-29T11:39:03.344800Z"}
+{"action": "runtime_lock_wait", "existing": "lane=prompt-error-cancel-surface\npid=46174\nacquired_at=2026-11-29T11:38:37.249174Z\n", "utc": "2026-11-29T11:39:04.348438Z"}
+{"action": "runtime_lock_wait", "existing": "lane=prompt-error-cancel-surface\npid=46174\nacquired_at=2026-11-29T11:38:37.249174Z\n", "utc": "2026-11-29T11:39:05.350630Z"}
+{"action": "runtime_lock_wait", "existing": "lane=prompt-error-cancel-surface\npid=46174\nacquired_at=2026-11-29T11:38:37.249174Z\n", "utc": "2026-11-29T11:39:06.351633Z"}
+{"action": "runtime_lock_wait", "existing": "lane=prompt-error-cancel-surface\npid=46174\nacquired_at=2026-11-29T11:38:37.249174Z\n", "utc": "2026-11-29T11:39:07.358454Z"}
+{"action": "runtime_lock_wait", "existing": "lane=prompt-error-cancel-surface\npid=46174\nacquired_at=2026-11-29T11:38:37.249174Z\n", "utc": "2026-11-29T11:39:08.362427Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:39:09.041003Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:39:10.043670Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:39:11.049981Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:39:12.052530Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:39:13.057098Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:39:14.060086Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:39:15.068637Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:39:16.071865Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:39:17.075284Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:39:18.075955Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:39:19.077101Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:39:20.081564Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:39:21.083047Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:39:22.087976Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:39:23.090528Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:39:24.090584Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:39:25.095486Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:39:26.096102Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:39:27.097313Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:39:28.102948Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:39:29.108758Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:39:30.110959Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:39:31.113822Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:39:32.119756Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:39:33.120719Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:39:34.126068Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:39:35.129560Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:39:36.129932Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:39:37.132061Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:39:38.138148Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:39:39.150003Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:39:40.152930Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:39:41.158645Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:39:42.163205Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:39:43.168132Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:39:44.171226Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:39:45.179107Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:39:46.183813Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:39:47.183822Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:39:48.184085Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:39:49.185067Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:39:50.187581Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:39:51.189688Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:39:52.198576Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:39:53.202485Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:39:54.209053Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:39:55.211379Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:39:56.213741Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:39:57.217489Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:39:58.218366Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:39:59.221024Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:40:00.222056Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:40:01.224247Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:40:02.228672Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:40:03.229113Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:40:04.231660Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:40:05.235822Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:40:06.237137Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:40:07.243990Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:40:08.246287Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:40:09.249124Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:40:10.250218Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:40:11.255902Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:40:12.263852Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:40:13.270827Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:40:14.271396Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:40:15.271951Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:40:16.271985Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:40:17.273757Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:40:18.275991Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:40:19.282342Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:40:20.282534Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:40:21.284151Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:40:22.289512Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:40:23.290761Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:40:24.297271Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:40:25.301802Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:40:26.306884Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:40:27.310845Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:40:28.314184Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:40:29.315894Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:40:30.318517Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:40:31.321647Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:40:32.323921Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:40:33.330070Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:40:34.336507Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:40:35.340285Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:40:36.348301Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:40:37.348684Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:40:38.354921Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-base-light\npid=15281\nacquired=2026-11-29T11:39:09Z\n", "utc": "2026-11-29T11:40:39.355568Z"}
+{"action": "runtime_lock_timeout", "utc": "2026-11-29T11:40:40.067283Z", "waited_seconds": 240.00286197662354}
+{"action": "binary_verified", "binary": "/Users/devin/dsh-fleet54-runtime/dsh-gpui", "binary_built_at": "2026-11-29T11:33:17.537254+00:00", "candidate_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057", "candidate_commit_matches": true, "manifest_mtime": "2026-11-29T11:33:17.409582+00:00", "mtime": "2026-11-29T11:33:17.409582+00:00", "sha256": "571c520073f6e8bc1aaa1321e83364e8793bad1cee06ce11ac979b7c0ac911c0", "sha256_matches": true, "size": 59442784, "size_matches": true, "utc": "2026-11-29T11:40:58.298173Z", "verified_at": "2026-11-29T11:40:58.298050Z"}
+{"action": "runtime_lock_wait", "existing": "lane=runtime-smoke-version-preview\npid=33910\nacquired=2026-11-29T11:40:50.323573Z\n", "utc": "2026-11-29T11:40:58.298418Z"}
+{"action": "runtime_lock_acquired", "owner": "lane=tool-rows-residual\npid=41982\nacquired=2026-11-29T11:41:05.280727Z\n", "utc": "2026-11-29T11:41:05.281053Z"}
+{"action": "launch", "binary": "/Users/devin/dsh-fleet54-runtime/dsh-gpui", "binary_built_at": "2026-11-29T11:33:17.537254+00:00", "launched_at": "2026-11-29T11:41:05.281234Z", "pid": 43306, "utc": "2026-11-29T11:41:05.283034Z"}
+{"action": "backend_ready", "exit": null, "observed_at": "2026-11-29T11:41:18.452759Z", "ready": true, "utc": "2026-11-29T11:41:18.452893Z"}
+{"action": "screenshot", "bytes": 1499467, "captured_at": "2026-11-29T11:41:18.645037Z", "file": "screenshots/00-launch.png", "sha256": "8e23df7b735352b8b68da96609dce29179381c4bd9aa37e18df391bc9cf41e52", "utc": "2026-11-29T11:41:18.645111Z"}
+{"action": "window_ids", "output": "1908 layer=0 bounds=[\"Height\": 820, \"X\": 160, \"Width\": 1280, \"Y\": 190]", "utc": "2026-11-29T11:41:18.837768Z"}
+{"action": "window_metrics", "h": 820, "utc": "2026-11-29T11:41:19.102332Z", "w": 1280, "x": 160, "y": 190}
+{"action": "click", "label": "first-session-row", "rx": 0.1046875, "ry": 0.40487804878048783, "utc": "2026-11-29T11:41:19.252714Z", "x": 294, "y": 522}
+{"action": "screenshot", "bytes": 1498084, "captured_at": "2026-11-29T11:41:23.357266Z", "file": "screenshots/02-first-session-row.png", "sha256": "b86f28518f11753cd7d4e1e116aa6a72b829af1ac8c0e45c4433936ee784aca3", "utc": "2026-11-29T11:41:23.357344Z"}
+{"action": "click", "label": "second-session-row", "rx": 0.1046875, "ry": 0.4378048780487805, "utc": "2026-11-29T11:41:23.473812Z", "x": 294, "y": 549}
+{"action": "screenshot", "bytes": 1498084, "captured_at": "2026-11-29T11:41:27.579911Z", "file": "screenshots/02-second-session-row.png", "sha256": "b86f28518f11753cd7d4e1e116aa6a72b829af1ac8c0e45c4433936ee784aca3", "utc": "2026-11-29T11:41:27.579985Z"}
+{"action": "process_tree_finished", "exit": -15, "finished_at": "2026-11-29T11:41:27.783369Z", "pid": 43306, "utc": "2026-11-29T11:41:27.783543Z"}
+{"action": "runtime_lock_released", "utc": "2026-11-29T11:41:27.784412Z"}

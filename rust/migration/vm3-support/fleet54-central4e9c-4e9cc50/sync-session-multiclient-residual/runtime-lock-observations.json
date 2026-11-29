@@ -1,0 +1,53 @@
+{
+  "updated_at": "2026-11-29T11:41:41Z",
+  "lock": "/tmp/dsh54-runtime-lock",
+  "lane_lock_script": "run_runtime_locked.py uses atomic os.mkdir and only removes its own owner/pid",
+  "outcome": "probe process 97886 was terminated before acquisition; it never owned the lock, launched no product process, and left no /tmp/dsh54-sync-session-multiclient-residual-runtime tree",
+  "observations": [
+    {
+      "time": "2026-11-29T11:33:59Z",
+      "owner": "lane=memory-payload-node-attribution pid=92867",
+      "note": "already owned when this lane first checked; not stolen"
+    },
+    {
+      "time": "2026-11-29T11:36:04Z",
+      "owner": "lane=right-sidebar-start-cards-residual fleet54 pid=24432",
+      "note": "observed while queued"
+    },
+    {
+      "time": "2026-11-29T11:36:58Z",
+      "owner": "lane=stats-pills-elapsed-residual pid=72296",
+      "note": "observed while queued"
+    },
+    {
+      "time": "2026-11-29T11:37:29Z",
+      "owner": "lane=double-escape-cancel-residual pid=20199",
+      "note": "observed while queued"
+    },
+    {
+      "time": "2026-11-29T11:38:02Z",
+      "owner": "lane=stop-click-cancel-residual pid=8681",
+      "note": "observed while queued"
+    },
+    {
+      "time": "2026-11-29T11:38:37Z",
+      "owner": "lane=prompt-error-cancel-surface pid=46174",
+      "note": "observed while queued"
+    },
+    {
+      "time": "2026-11-29T11:39:09Z",
+      "owner": "lane=memory-base-light pid=15281",
+      "note": "observed while queued"
+    },
+    {
+      "time": "2026-11-29T11:41:05Z",
+      "owner": "lane=tool-rows-residual pid=41982",
+      "note": "observed while queued"
+    },
+    {
+      "time": "2026-11-29T11:41:41Z",
+      "owner": "lane=stats-pills-elapsed-residual; pid=41895; acquired=2026-11-29T11:41:37.565378Z",
+      "note": "final observation after stopping this lane probe before acquisition"
+    }
+  ]
+}

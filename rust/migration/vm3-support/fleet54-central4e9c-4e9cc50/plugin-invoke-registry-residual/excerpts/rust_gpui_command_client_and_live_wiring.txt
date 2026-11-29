@@ -1,0 +1,78 @@
+--- candidate rust/apps/dsh-gpui/src/remote.rs lines 323-355
+  323	impl CommandsNamespace for NativeCommandsNamespace {
+  324	    async fn execute(
+  325	        &self,
+  326	        session_id: SessionId,
+  327	        line: String,
+  328	        args: Vec<Value>,
+  329	    ) -> RemoteResult<Option<Value>> {
+  330	        #[derive(Serialize)]
+  331	        struct CommandRequest {
+  332	            #[serde(rename = "agentId")]
+  333	            agent_id: SessionId,
+  334	            line: String,
+  335	            #[serde(rename = "submittedAttachments")]
+  336	            submitted_attachments: Vec<Value>,
+  337	        }
+  338	        #[derive(serde::Deserialize)]
+  339	        struct Positional {
+  340	            #[serde(rename = "agentId")]
+  341	            agent_id: SessionId,
+  342	            line: String,
+  343	            #[serde(rename = "submittedAttachments")]
+  344	            submitted_attachments: Vec<Value>,
+  345	        }
+  346	        // The generated positional wire object names each argument directly; it
+  347	        // is not nested beneath a `request` key.  A tiny local wrapper keeps the
+  348	        // generic unary helper object-shaped without changing the wire contract.
+  349	        let rpc_id = uuid::Uuid::new_v4().to_string();
+  350	        let endpoint = "commands/execute";
+  351	        let body = json!({
+  352	            "type": "client-request",
+  353	            "rpcId": rpc_id,
+  354	            "method": endpoint,
+  355	            "payload": { "args": {
+--- candidate rust/apps/dsh-gpui/src/main.rs lines 12178-12200
+12178	    fn execute_command_line(&mut self, line: String, clear_draft: bool, cx: &mut Context<Self>) {
+12179	        let Some(session) = self.runtime.read(cx).session.clone() else {
+12180	            return;
+12181	        };
+12182	        if clear_draft {
+12183	            self.composer.update(cx, |bar, cx| {
+12184	                bar.editor().update(cx, |input, cx| {
+12185	                    input.set_draft(Draft::new(""), cx);
+12186	                });
+12187	            });
+12188	        }
+12189	        let runtime_entity = self.runtime.clone();
+12190	        cx.spawn(async move |_, cx| {
+12191	            if let Err(error) = session.command(line).await {
+12192	                let _ = runtime_entity.update(cx, |runtime, cx| {
+12193	                    runtime.error = Some(error.to_string());
+12194	                    cx.notify();
+12195	                });
+12196	            }
+12197	        })
+12198	        .detach();
+12199	    }
+12200	
+--- candidate rust/apps/dsh-gpui/src/main.rs lines 20185-20203
+20185	                    if let Some((skill_entity, depth)) =
+20186	                        skill_row_entities.get(index).cloned().flatten()
+20187	                    {
+20188	                        div()
+20189	                            .pl(px((depth as f32) * 16.0))
+20190	                            .child(skill_entity)
+20191	                            .into_any_element()
+20192	                    } else {
+20193	                        render_row_with_interactions(
+20194	                            &transcript_rows[index],
+20195	                            compaction_bindings[index].as_ref(),
+20196	                            turn_tail_interaction.as_ref(),
+20197	                            system_prompt_interaction.as_ref(),
+20198	                            process_interaction.as_ref(),
+20199	                            cx,
+20200	                        )
+20201	                    }
+20202	                } else if index - chat_row_count < workflow_row_count {
+20203	                    div()

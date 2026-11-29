@@ -1,0 +1,26 @@
+   182	        .runtime
+   183	        .get::<dsh_boot_plugin_manager::units::u094b::manager::PluginManager>(
+   184	        dsh_boot_plugin_manager::units::u094b::manager::PLUGIN_MANAGER_SERVICE_KEY,
+   185	    );
+   186	    let gateway = match async {
+   187	        let tools = runtime
+   188	            .booted
+   189	            .runtime
+   190	            .get::<ToolRegistry>("tools")
+   191	            .ok_or_else(|| anyhow::anyhow!("booted desktop profile does not provide tools"))?;
+   192	        let agents = runtime
+   193	            .booted
+   194	            .runtime
+   195	            .get::<dsh_core_agent::LiveAgentRegistry>("agents")
+   196	            .ok_or_else(|| anyhow::anyhow!("booted desktop profile does not provide agents"))?;
+   197	        install_desktop_remote(
+   198	            &mut router,
+   199	            &backend_state_root,
+   200	            llm_runtime,
+   201	            default_model,
+   202	            agent_presets,
+   203	            permission_presets,
+   204	            plugin_manager,
+   205	            Some((tools, (*agents).clone())),
+   206	        )
+   207	        .await

@@ -1,0 +1,62 @@
+command: git -C /Users/devin/repos/deepseek-harness-gpui show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-chat/src/units/u115a/view.rs | nl -ba
+
+--- rust/crates/client/ui-chat/src/units/u115a/view.rs:151-174 ---
+   151	pub struct ChatChrome {
+   152	    pub running: bool,
+   153	    pub running_since_ms: Option<i64>,
+   154	    pub now_ms: i64,
+   155	    pub following_tail: bool,
+   156	    pub active_turn: Option<u32>,
+   157	    pub navigator: TurnNavigatorChrome,
+   158	    pub history_state: HistoryChrome,
+   159	    pub file_open_error: Option<FileOpenError>,
+   160	    pub presentation: ChatPresentationPolicy,
+   161	    pub store: ChatStoreState,
+   162	}
+   163	
+   164	impl Default for ChatChrome {
+   165	    fn default() -> Self {
+   166	        Self {
+   167	            running: false,
+   168	            running_since_ms: None,
+   169	            now_ms: 0,
+   170	            following_tail: true,
+   171	            active_turn: None,
+   172	            navigator: TurnNavigatorChrome::default(),
+   173	            history_state: HistoryChrome::Start,
+   174	            file_open_error: None,
+
+--- rust/crates/client/ui-chat/src/units/u115a/view.rs:1803-1815 ---
+  1803	pub fn render_chat(
+  1804	    projection: &ChatProjection,
+  1805	    chrome: &ChatChrome,
+  1806	    dispatch: &ChatDispatch,
+  1807	    cx: &App,
+  1808	) -> AnyElement {
+  1809	    let mut flow = div().flex().flex_col().gap(px(4.0)).min_w_0();
+  1810	    flow = flow.child(history_control(chrome.history_state, dispatch, cx));
+  1811	    for entry in &projection.entries {
+  1812	        match entry {
+  1813	            RenderEntry::Node { key, group_part } => {
+  1814	                if let Some(node) = projection.nodes.get(key) {
+  1815	                    flow = flow.child(
+
+--- rust/crates/client/ui-chat/src/units/u115a/view.rs:1928-1945 ---
+  1928	                    chrome.active_turn,
+  1929	                    &chrome.navigator,
+  1930	                    dispatch,
+  1931	                    cx,
+  1932	                )),
+  1933	        )
+  1934	        .when(!chrome.following_tail, |root| {
+  1935	            root.child(
+  1936	                div()
+  1937	                    .absolute()
+  1938	                    .right(px(24.0))
+  1939	                    .bottom(px(16.0))
+  1940	                    .child(to_bottom(dispatch, cx)),
+  1941	            )
+  1942	        })
+  1943	        .into_any_element()
+  1944	}
+  1945	

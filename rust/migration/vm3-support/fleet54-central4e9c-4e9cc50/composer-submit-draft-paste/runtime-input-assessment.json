@@ -1,0 +1,29 @@
+{
+  "binary_built_at": "2026-11-29T11:33:17.537254+00:00",
+  "direct_input_method": "CGEventPostToPid for key events; CGEvent mouse clicks at window-relative coordinates",
+  "generated_utc": "2026-11-29T12:03:30.373542Z",
+  "input_delivery_conclusive": false,
+  "input_delivery_status": "inconclusive-synthetic-input-not-proven",
+  "launch": {
+    "binary": "/Users/devin/dsh-fleet54-runtime/dsh-gpui",
+    "launch_utc": "2026-11-29T12:02:11.341691Z",
+    "pid": 36573
+  },
+  "observations": [
+    "The final 2026-11-29T12:02Z probe launched the manifest-verified binary and reached backend Ready under the shared mkdir lock.",
+    "A New Session click at relative (.11,.15) was attempted; screenshots/01a-after-new-session.png still visibly showed \"No sessions yet\" and \"Choose workspace\".",
+    "CGEventPostToPid paste/type probes were emitted, but screenshots/02-paste-line-endings.png and screenshots/03-before-submit.png visibly showed no pasted or typed text.",
+    "runtime-session-summary.json reported event_count 0 and no user texts, so neither submit nor mutation during the freeze probe could be established.",
+    "Because even session creation/text insertion was not proven, the runtime probe is evidence of launch/freshness only; it is not positive or negative proof about in-flight immutability. Exact static candidate evidence controls the defect classifications."
+  ],
+  "runtime_launch_completed": true,
+  "screenshot_count": 8,
+  "session_summary": {
+    "copied_raw": true,
+    "event_count": 0,
+    "event_counts": {},
+    "source_in_temporary_profile": "",
+    "user_texts": [],
+    "user_texts_hex": []
+  }
+}

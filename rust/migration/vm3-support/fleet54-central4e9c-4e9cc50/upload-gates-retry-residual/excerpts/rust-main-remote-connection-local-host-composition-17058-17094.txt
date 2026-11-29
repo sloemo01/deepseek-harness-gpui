@@ -1,0 +1,37 @@
+17058:    fn create_remote_connection_composition(&mut self) {
+17059:        if self.remote_connection.is_some() {
+17060:            return;
+17061:        }
+17062:        let remote = NativeRemoteConnectionRemote::new(self.host_bridge.clone());
+17063:        let remotes = remote_connection::RemoteConnectionRemotes {
+17064:            connection: remote.clone(),
+17065:            login_link: remote.clone(),
+17066:            pairing_decisions: remote.clone(),
+17067:            pairing_requests: remote,
+17068:        };
+17069:        let clipboard = NativeClipboardWriter::new(self.remote_connection_clipboard_sender.clone());
+17070:        // Native GPUI owns the browser-feature face here; true enables the oracle's
+17071:        // login-address invalidation wiring while browser-only slot registration remains absent.
+17072:        let composition = RemoteConnectionComposition::new(remotes, clipboard, true);
+17073:        composition.activate_pairing_approval();
+17074:        let mut unsubscribe: Vec<Box<dyn Fn() + Send + Sync>> = Vec::new();
+17075:        macro_rules! observe_remote_store {
+17076:            ($store:expr) => {{
+17077:                let store = ($store).clone();
+17078:                let events = Arc::new(std::sync::Mutex::new(self.host_events.clone()));
+17079:                unsubscribe.push(store.subscribe(Box::new(move || {
+17080:                    if let Ok(events) = events.lock() {
+17081:                        let _ = events.send(HostEvent {
+17082:                            method: "remoteConnection/changed",
+17083:                            result: Ok(json!(true)),
+17084:                        });
+17085:                    }
+17086:                })));
+17087:            }};
+17088:        }
+17089:        observe_remote_store!(composition.connection.store);
+17090:        observe_remote_store!(composition.login_link.store);
+17091:        observe_remote_store!(composition.approval.state);
+17092:        self._remote_connection_unsubscribers = unsubscribe;
+17093:        self.remote_connection = Some(composition);
+17094:    }

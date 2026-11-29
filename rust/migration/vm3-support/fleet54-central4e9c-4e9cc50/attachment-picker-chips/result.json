@@ -1,0 +1,123 @@
+{
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/attachment-picker-chips",
+  "artifacts": {
+    "artifact-inventory.json": {
+      "sha256": "4d06626c380354a5fcad0b27363acce0bf96c9b60408497452bf54e119926fcf",
+      "size": 3860
+    },
+    "binary-verification.json": {
+      "sha256": "f38f84ab3e04b8d3a4f741610f7a11634dc3352ea8628fd911d3925cd0896e50",
+      "size": 660
+    },
+    "candidate-negative-grep.txt": {
+      "sha256": "dac5f0c198cbced9fe7e6179d387f55d6bf97bb1de85b7e0c74703a518b26b55",
+      "size": 5558
+    },
+    "commands.txt": {
+      "sha256": "17f207ce690ad483aec2af7a0b882dc9341f5df683c78c38625c1c28ae249164",
+      "size": 2361
+    },
+    "defects.json": {
+      "sha256": "cf0a2f8aa39aa6a1ef6cf8e36d6fa7a7363e66cf12cb97d7f4ef9b79a5aa6dde",
+      "size": 18729
+    },
+    "evidence.md": {
+      "sha256": "80364a94980749941c4ac4778052059f8afffa2999d1c3f4a0788a5480242f5c",
+      "size": 18606
+    },
+    "exact-source-identity.json": {
+      "sha256": "1a2ede7796ce1563c3d1f349a4036f278bf477e43e2e1badcbeee1d105e7d161",
+      "size": 5237
+    },
+    "exact-source-identity.txt": {
+      "sha256": "2cb6602e46042d33dd2bfddcec6be0ea24faf468b86b3832c3cef701b7b04d16",
+      "size": 2351
+    },
+    "logs/runtime-actions.jsonl": {
+      "sha256": "a43b30420ffd4f438a924920673e9c3c24aeb78162a7d209ddd2bc4916b3896d",
+      "size": 167
+    },
+    "logs/runtime-driver.stderr.log": {
+      "sha256": "52dd179f9c06c41b97fc8960b20fc5b0621d9d50a5ff6fdb7de9e5820b67473a",
+      "size": 87
+    },
+    "logs/runtime-driver.stdout.log": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size": 0
+    },
+    "macgui.py": {
+      "sha256": "a5fe6922b01ce167afdb59c13e6bd9a72ce4b91d688bd5044aee5f442672f2f1",
+      "size": 3914
+    },
+    "mechanical-comparison.json": {
+      "sha256": "80d27f836dd158b62f6496cd9e9b2006bc73d163a399eaf3be8bca93be4c1845",
+      "size": 14639
+    },
+    "oracle-attachment-excerpts.txt": {
+      "sha256": "b83694afd3f77719418d833d003b3a520316f77f7692248322d3b982be90c1ff",
+      "size": 37757
+    },
+    "pass-fail-matrix.json": {
+      "sha256": "180550fab0c04def99d34f75cc651b41ff019f5be0660882e47de2b1423bb48d",
+      "size": 8829
+    },
+    "run_runtime.py": {
+      "sha256": "74326798a7de3be6beb43b88b4155332c1cda3c465a15d87938b67a2774ec00a",
+      "size": 12857
+    },
+    "runtime-results.json": {
+      "sha256": "efeb25f172c3e6933fd243992e72328145d4d66b62b3e53783abf28c34c1a044",
+      "size": 2298
+    },
+    "rust-file-upload-client-excerpt.txt": {
+      "sha256": "2c16d2818cf486107511047fd85a7439afff8a690bbd27780428dc9e9943040d",
+      "size": 10359
+    },
+    "rust-input-bar-excerpt.txt": {
+      "sha256": "0f63b5c06222c5ed4af37b3dd91353fc5fb7ba5ff090246d19cf734175ef7797",
+      "size": 11793
+    },
+    "rust-main-attachment-excerpt.txt": {
+      "sha256": "a3cef26e3c9dafa41a4ab82b1eb122cd155ea54be8a2a54f85aee048e4f3e74d",
+      "size": 53583
+    },
+    "rust-service-queue-excerpt.txt": {
+      "sha256": "15f791f2707d82582a0ab27a3383ee1fc069b7b306eef2e43d81d9ec19ca8d31",
+      "size": 6900
+    },
+    "rust-ui-attachment-excerpt.txt": {
+      "sha256": "0e11273d6155a1b085717ce9ad95bbe695206cfda810a042370028585ab7400e",
+      "size": 10020
+    },
+    "rust-upload-admission-excerpt.txt": {
+      "sha256": "44f620116b7428b391ed0d8bd5eec3d0425040c4161ed0fc030391d084d61478",
+      "size": 6077
+    },
+    "rust-upload-host-excerpt.txt": {
+      "sha256": "a9f7b1b4e7398fa6e877661e467cd5cbed5bdd3132fccf353265d9c8031c7382",
+      "size": 2990
+    },
+    "seed-settings.json": {
+      "sha256": "bf34f16bb24843aa47a6b9bb802d694bb23385903e1cf0e379543364daa16bb9",
+      "size": 1646
+    }
+  },
+  "binary_built_at": "",
+  "candidate_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+  "central_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+  "defect_count": 11,
+  "fixed_revalidated_count": 4,
+  "fleet45_overlap": {
+    "fixed": 4,
+    "new_in_fleet53_still_open": 2,
+    "residual_or_changed": 9,
+    "stale": 0
+  },
+  "generated_utc": "2026-11-29T11:57:20Z",
+  "lane": "attachment-picker-chips",
+  "runtime_processes_launched": 0,
+  "runtime_status": "blocked-shared-runtime-lock-active",
+  "status": "fail",
+  "summary": "11 open attachment picker/chip defects. Relevant GPUI consumer source is byte-identical to fleet53 despite central commit movement; post-fleet53 scoped file-reference/bridged readiness work does not remediate picker intake. Runtime launch was blocked by continuously held shared lock, so no stale binary or screenshot was used.",
+  "verified_binary_built_at": "2026-11-29T11:33:17.537254+00:00"
+}

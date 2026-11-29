@@ -1,0 +1,360 @@
+{
+  "binaries": {
+    "dsh": {
+      "expected_mtime": "2026-11-29T11:33:17.313430+00:00",
+      "expected_sha256": "694fafc98efc8008d6109e12cfacbee27c808d8d3ca8ed21ce19aa149c188c58",
+      "expected_size": 59126688,
+      "mtime_epoch": 1795951997.31343,
+      "mtime_local": "2026-11-29T03:33:17.313430",
+      "path": "/Users/devin/dsh-fleet54-runtime/dsh",
+      "sha256": "694fafc98efc8008d6109e12cfacbee27c808d8d3ca8ed21ce19aa149c188c58",
+      "sha256_match": true,
+      "size": 59126688,
+      "size_match": true
+    },
+    "dsh-gpui": {
+      "expected_mtime": "2026-11-29T11:33:17.409582+00:00",
+      "expected_sha256": "571c520073f6e8bc1aaa1321e83364e8793bad1cee06ce11ac979b7c0ac911c0",
+      "expected_size": 59442784,
+      "mtime_epoch": 1795951997.4095821,
+      "mtime_local": "2026-11-29T03:33:17.409582",
+      "path": "/Users/devin/dsh-fleet54-runtime/dsh-gpui",
+      "sha256": "571c520073f6e8bc1aaa1321e83364e8793bad1cee06ce11ac979b7c0ac911c0",
+      "sha256_match": true,
+      "size": 59442784,
+      "size_match": true
+    }
+  },
+  "candidate_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+  "cli_version": {
+    "exit_code": 0,
+    "expected_stdout_exact": "0.2.3-alpha.2\n",
+    "oracle_expected_exit": 0,
+    "ran_at": "2026-11-29T11:40:50.380874Z",
+    "stderr": "",
+    "stdout": "0.2.3-alpha.2\n"
+  },
+  "cli_version_probes": {
+    "--version": {
+      "exit_code": 0,
+      "expected_stdout_exact": "0.2.3-alpha.2\n",
+      "oracle_expected_exit": 0,
+      "ran_at": "2026-11-29T11:40:50.380874Z",
+      "stderr": "",
+      "stdout": "0.2.3-alpha.2\n"
+    },
+    "profile-shorthand-version": {
+      "argv": [
+        "custom",
+        "--version"
+      ],
+      "exit_code": 0,
+      "expected_stdout_exact": "0.2.3-alpha.2\n",
+      "oracle_expected_exit": 0,
+      "ran_at": "2026-11-29T11:40:50.395440Z",
+      "stderr": "",
+      "stdout": "0.2.3-alpha.2\n"
+    },
+    "project-env-isolation": {
+      "argv": [
+        "--version"
+      ],
+      "cwd": "/tmp/dsh54-runtime-smoke-version-preview/version-project",
+      "exit_code": 0,
+      "expected_stdout_exact": "0.2.3-alpha.2\n",
+      "oracle_expected_exit": 0,
+      "ran_at": "2026-11-29T11:40:50.402115Z",
+      "stderr": "",
+      "stdout": "0.2.3-alpha.2\n"
+    },
+    "short-V": {
+      "argv": [
+        "-V"
+      ],
+      "exit_code": 0,
+      "expected_stdout_exact": "0.2.3-alpha.2\n",
+      "oracle_expected_exit": 0,
+      "ran_at": "2026-11-29T11:40:50.388682Z",
+      "stderr": "",
+      "stdout": "0.2.3-alpha.2\n"
+    }
+  },
+  "finished_at": "2026-11-29T11:41:05.279292Z",
+  "gui": {
+    "backend_ready": true,
+    "backend_wait_ended_at": "2026-11-29T11:40:52.356174Z",
+    "final_exit": -15,
+    "launched_at": "2026-11-29T11:40:50.409130Z",
+    "panic_in_stderr": false,
+    "pid": 40485,
+    "primary_button_detection_after_scroll": {
+      "detected": false
+    },
+    "process_alive_after_interactions": true,
+    "screenshots": [
+      {
+        "bytes": 2106490,
+        "file": "screenshots/00-paint-early-a.png",
+        "mode": "full-screen-fallback",
+        "sha256": "5747e2c5b1066e33a62ae5692c03f63bdb3712104e5bf41355f5a4266c6b7ee8",
+        "utc": "2026-11-29T11:40:50.680485Z",
+        "window": null
+      },
+      {
+        "bytes": 69079,
+        "file": "screenshots/00a-paint-early-aa.png",
+        "mode": "window-1900",
+        "sha256": "5727de115bf12fcf5831fe275021d9e43824021f3c9b07b633d61232d3d8ec18",
+        "utc": "2026-11-29T11:40:50.926565Z",
+        "window": {
+          "h": "820",
+          "id": "1900",
+          "owner": "dsh-gpui",
+          "pid": "40485",
+          "raw": "1900|40485|dsh-gpui|160|190|1280|820",
+          "w": "1280",
+          "x": "160",
+          "y": "190"
+        }
+      },
+      {
+        "bytes": 69079,
+        "file": "screenshots/00b-paint-early-ab.png",
+        "mode": "window-1900",
+        "sha256": "5727de115bf12fcf5831fe275021d9e43824021f3c9b07b633d61232d3d8ec18",
+        "utc": "2026-11-29T11:40:51.120096Z",
+        "window": {
+          "h": "820",
+          "id": "1900",
+          "owner": "dsh-gpui",
+          "pid": "40485",
+          "raw": "1900|40485|dsh-gpui|160|190|1280|820",
+          "w": "1280",
+          "x": "160",
+          "y": "190"
+        }
+      },
+      {
+        "bytes": 69079,
+        "file": "screenshots/00c-paint-early-ac.png",
+        "mode": "window-1900",
+        "sha256": "5727de115bf12fcf5831fe275021d9e43824021f3c9b07b633d61232d3d8ec18",
+        "utc": "2026-11-29T11:40:51.337155Z",
+        "window": {
+          "h": "820",
+          "id": "1900",
+          "owner": "dsh-gpui",
+          "pid": "40485",
+          "raw": "1900|40485|dsh-gpui|160|190|1280|820",
+          "w": "1280",
+          "x": "160",
+          "y": "190"
+        }
+      },
+      {
+        "bytes": 69079,
+        "file": "screenshots/01-paint-early-b.png",
+        "mode": "window-1900",
+        "sha256": "5727de115bf12fcf5831fe275021d9e43824021f3c9b07b633d61232d3d8ec18",
+        "utc": "2026-11-29T11:40:51.574420Z",
+        "window": {
+          "h": "820",
+          "id": "1900",
+          "owner": "dsh-gpui",
+          "pid": "40485",
+          "raw": "1900|40485|dsh-gpui|160|190|1280|820",
+          "w": "1280",
+          "x": "160",
+          "y": "190"
+        }
+      },
+      {
+        "bytes": 69079,
+        "file": "screenshots/02-paint-early-c.png",
+        "mode": "window-1900",
+        "sha256": "5727de115bf12fcf5831fe275021d9e43824021f3c9b07b633d61232d3d8ec18",
+        "utc": "2026-11-29T11:40:51.846309Z",
+        "window": {
+          "h": "820",
+          "id": "1900",
+          "owner": "dsh-gpui",
+          "pid": "40485",
+          "raw": "1900|40485|dsh-gpui|160|190|1280|820",
+          "w": "1280",
+          "x": "160",
+          "y": "190"
+        }
+      },
+      {
+        "bytes": 69079,
+        "file": "screenshots/03-paint-early-d.png",
+        "mode": "window-1900",
+        "sha256": "5727de115bf12fcf5831fe275021d9e43824021f3c9b07b633d61232d3d8ec18",
+        "utc": "2026-11-29T11:40:52.258836Z",
+        "window": {
+          "h": "820",
+          "id": "1900",
+          "owner": "dsh-gpui",
+          "pid": "40485",
+          "raw": "1900|40485|dsh-gpui|160|190|1280|820",
+          "w": "1280",
+          "x": "160",
+          "y": "190"
+        }
+      },
+      {
+        "bytes": 69079,
+        "file": "screenshots/04-settled-preview-modal.png",
+        "mode": "window-1900",
+        "sha256": "5727de115bf12fcf5831fe275021d9e43824021f3c9b07b633d61232d3d8ec18",
+        "utc": "2026-11-29T11:40:53.425443Z",
+        "window": {
+          "h": "820",
+          "id": "1900",
+          "owner": "dsh-gpui",
+          "pid": "40485",
+          "raw": "1900|40485|dsh-gpui|160|190|1280|820",
+          "w": "1280",
+          "x": "160",
+          "y": "190"
+        }
+      },
+      {
+        "bytes": 69079,
+        "file": "screenshots/05-after-escape.png",
+        "mode": "window-1900",
+        "sha256": "5727de115bf12fcf5831fe275021d9e43824021f3c9b07b633d61232d3d8ec18",
+        "utc": "2026-11-29T11:40:54.400811Z",
+        "window": {
+          "h": "820",
+          "id": "1900",
+          "owner": "dsh-gpui",
+          "pid": "40485",
+          "raw": "1900|40485|dsh-gpui|160|190|1280|820",
+          "w": "1280",
+          "x": "160",
+          "y": "190"
+        }
+      },
+      {
+        "bytes": 69079,
+        "file": "screenshots/06-after-backdrop-click.png",
+        "mode": "window-1900",
+        "sha256": "5727de115bf12fcf5831fe275021d9e43824021f3c9b07b633d61232d3d8ec18",
+        "utc": "2026-11-29T11:40:55.463483Z",
+        "window": {
+          "h": "820",
+          "id": "1900",
+          "owner": "dsh-gpui",
+          "pid": "40485",
+          "raw": "1900|40485|dsh-gpui|160|190|1280|820",
+          "w": "1280",
+          "x": "160",
+          "y": "190"
+        }
+      },
+      {
+        "bytes": 69079,
+        "file": "screenshots/07-after-tab.png",
+        "mode": "window-1900",
+        "sha256": "5727de115bf12fcf5831fe275021d9e43824021f3c9b07b633d61232d3d8ec18",
+        "utc": "2026-11-29T11:40:56.240949Z",
+        "window": {
+          "h": "820",
+          "id": "1900",
+          "owner": "dsh-gpui",
+          "pid": "40485",
+          "raw": "1900|40485|dsh-gpui|160|190|1280|820",
+          "w": "1280",
+          "x": "160",
+          "y": "190"
+        }
+      },
+      {
+        "bytes": 69079,
+        "file": "screenshots/08-after-enter.png",
+        "mode": "window-1900",
+        "sha256": "5727de115bf12fcf5831fe275021d9e43824021f3c9b07b633d61232d3d8ec18",
+        "utc": "2026-11-29T11:40:58.207658Z",
+        "window": {
+          "h": "820",
+          "id": "1900",
+          "owner": "dsh-gpui",
+          "pid": "40485",
+          "raw": "1900|40485|dsh-gpui|160|190|1280|820",
+          "w": "1280",
+          "x": "160",
+          "y": "190"
+        }
+      },
+      {
+        "bytes": 71592,
+        "file": "screenshots/09-after-modal-scroll.png",
+        "mode": "window-1900",
+        "sha256": "f51dae1191a95341b0a6a85b20c531bec7cbe9bcd588d38c224d36297730ac88",
+        "utc": "2026-11-29T11:41:00.296919Z",
+        "window": {
+          "h": "820",
+          "id": "1900",
+          "owner": "dsh-gpui",
+          "pid": "40485",
+          "raw": "1900|40485|dsh-gpui|160|190|1280|820",
+          "w": "1280",
+          "x": "160",
+          "y": "190"
+        }
+      },
+      {
+        "bytes": 69079,
+        "file": "screenshots/10-after-continue-click.png",
+        "mode": "window-1900",
+        "sha256": "5727de115bf12fcf5831fe275021d9e43824021f3c9b07b633d61232d3d8ec18",
+        "utc": "2026-11-29T11:41:02.721760Z",
+        "window": {
+          "h": "820",
+          "id": "1900",
+          "owner": "dsh-gpui",
+          "pid": "40485",
+          "raw": "1900|40485|dsh-gpui|160|190|1280|820",
+          "w": "1280",
+          "x": "160",
+          "y": "190"
+        }
+      },
+      {
+        "bytes": 73994,
+        "file": "screenshots/11-after-composer-probe.png",
+        "mode": "window-1900",
+        "sha256": "8583da292a6189d895b40b9fa89a849470bf3daa734e131dd48c1108e6038f83",
+        "utc": "2026-11-29T11:41:04.246782Z",
+        "window": {
+          "h": "820",
+          "id": "1900",
+          "owner": "dsh-gpui",
+          "pid": "40485",
+          "raw": "1900|40485|dsh-gpui|160|190|1280|820",
+          "w": "1280",
+          "x": "160",
+          "y": "190"
+        }
+      }
+    ],
+    "window_metrics": {
+      "h": 820,
+      "w": 1280,
+      "x": 160,
+      "y": 190
+    }
+  },
+  "lane": "runtime-smoke-version-preview",
+  "lock_released_at": "2026-11-29T11:41:05.279307Z",
+  "manifest": {
+    "built_at": "2026-11-29T11:33:17.537254+00:00",
+    "candidate_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+    "candidate_match": true,
+    "central_commit": null
+  },
+  "runtime_state_removed": true,
+  "started_at": "2026-11-29T11:40:13.149089Z",
+  "status": "completed"
+}

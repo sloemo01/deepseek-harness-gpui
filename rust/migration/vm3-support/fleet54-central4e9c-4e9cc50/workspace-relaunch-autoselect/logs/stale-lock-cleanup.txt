@@ -1,0 +1,43 @@
+fleet54 abandoned-lock inspection before cleanup
+2026-11-29T11:51:51Z
+lock listing:
+total 16
+drwxr-xr-x    4 devin  wheel   128 Nov 29 03:42 .
+drwxrwxrwt  259 root   wheel  8288 Nov 29 03:51 ..
+-rw-r--r--    1 devin  wheel    82 Nov 29 03:42 owner
+-rw-r--r--    1 devin  wheel     6 Nov 29 03:42 pid
+owner:
+lane=bash-jobs-lifecycle-residual fleet54
+pid=29721
+acquired=2026-11-29T11:42:15Z
+pid file:
+29721
+owner process:
+  PID  PPID STAT ELAPSED STARTED                      COMMAND
+29721     1 SN     12:01 Sun Nov 29 03:39:50 2026     /bin/bash /tmp/dsh54-lock-waiter-bash-jobs.sh
+owner script:
+#!/bin/bash
+end=$((SECONDS+1500))
+while [ $SECONDS -lt $end ]; do
+  if mkdir /tmp/dsh54-runtime-lock 2>/dev/null; then
+    printf 'lane=bash-jobs-lifecycle-residual fleet54\npid=%s\nacquired=%s\n' $$ "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > /tmp/dsh54-runtime-lock/owner
+    echo $$ > /tmp/dsh54-runtime-lock/pid
+    touch /tmp/dsh54-lock-bash-jobs-acquired
+    while true; do sleep 3600; done
+  fi
+  sleep 0.2
+done
+exit 1
+lane runtime timestamps:
+2026-11-29T11:42:19Z
+lock acquired: 2026-11-29T11:43:27Z
+probe admission launch: 2026-11-29T11:43:27Z
+probe admission exit: 2026-11-29T11:46:03Z code=0
+gpui launch: 2026-11-29T11:46:57Z
+gpui observation: 2026-11-29T11:47:05Z
+gpui killed: 2026-11-29T11:49:07Z
+desktop admission probe launch: 2026-11-29T11:49:57Z
+desktop admission probe exit: 2026-11-29T11:50:17Z code=0
+measurement processes before cleanup:
+none
+cleanup_result=removed orphaned completed-measurement lock at 2026-11-29T11:51:51Z

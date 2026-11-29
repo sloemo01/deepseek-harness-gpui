@@ -1,0 +1,157 @@
+## command_mirror_all_rust
+command: git grep -n -E 'JsCommandMirror|JS_COMMAND_MIRROR|mirror_command|invoke_command' 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- rust/**/*.rs
+exit=0
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/boot/app-boot/src/units/u093a/factories.rs:1208:        let mirror: Arc<dyn dsh_cordis::js_bridge::JsCommandMirror> =
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/boot/app-boot/src/units/u093a/factories.rs:1211:            dsh_cordis::js_bridge::JS_COMMAND_MIRROR_SERVICE_KEY,
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/boot/app-boot/src/units/u093a/factories.rs:1212:            Arc::new(dsh_cordis::js_bridge::JsCommandMirrorService(mirror)),
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/cordis/src/js_bridge/mod.rs:75:pub trait JsCommandMirror: Send + Sync {
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/cordis/src/js_bridge/mod.rs:78:    fn mirror_command(
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/cordis/src/js_bridge/mod.rs:85:/// Sized service wrapper publishing one [`JsCommandMirror`] on a native
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/cordis/src/js_bridge/mod.rs:87:pub struct JsCommandMirrorService(pub Arc<dyn JsCommandMirror>);
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/cordis/src/js_bridge/mod.rs:90:/// mounts its [`JsCommandMirror`].
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/cordis/src/js_bridge/mod.rs:91:pub const JS_COMMAND_MIRROR_SERVICE_KEY: &str = "cordis.jsCommandMirror";
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/cordis/src/js_bridge/mod.rs:955:    async fn invoke_command(
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/cordis/src/js_bridge/mod.rs:963:            operation: "invoke_command",
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/cordis/src/js_bridge/mod.rs:1538:                ctx.get_str::<JsCommandMirrorService>(JS_COMMAND_MIRROR_SERVICE_KEY)
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/cordis/src/js_bridge/mod.rs:1543:                    .mirror_command(capture, facade.bridge().clone())
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/cordis/src/js_bridge/node_worker.rs:1046:    async fn invoke_command(
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:21:    JsBridge, JsCommandCapture, JsCommandInvocationFacts, JsCommandMirror,
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:102:            .invoke_command(&self.callback_id, &invocation_id, facts);
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:121:impl JsCommandMirror for CommandRuntimeMirror {
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:122:    fn mirror_command(
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:178:            .mirror_command(&capture, bridge.clone())
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:197:        let dispose_first = mirror.mirror_command(&capture, bridge.clone()).unwrap();
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:198:        assert!(mirror.mirror_command(&capture, bridge.clone()).is_err());
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:201:        let dispose_second = mirror.mirror_command(&capture, bridge).unwrap();
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:269:            let mirror: Arc<dyn dsh_cordis::js_bridge::JsCommandMirror> = self.mirror.clone();
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:271:                dsh_cordis::js_bridge::JS_COMMAND_MIRROR_SERVICE_KEY,
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:272:                Arc::new(dsh_cordis::js_bridge::JsCommandMirrorService(mirror)),
+
+
+## tool_mirror_all_rust
+command: git grep -n -E 'JsToolMirror|JS_TOOL_MIRROR|mirror_tool|invoke_tool' 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- rust/crates/boot/app-boot/src rust/crates/core/tools/src rust/crates/cordis/src
+exit=0
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/boot/app-boot/src/units/u093a/factories.rs:1184:        let mirror: Arc<dyn dsh_cordis::js_bridge::JsToolMirror> =
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/boot/app-boot/src/units/u093a/factories.rs:1189:            dsh_cordis::js_bridge::JS_TOOL_MIRROR_SERVICE_KEY,
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/boot/app-boot/src/units/u093a/factories.rs:1190:            Arc::new(dsh_cordis::js_bridge::JsToolMirrorService(mirror)),
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/cordis/src/js_bridge/mod.rs:50:/// Canonical Cordis service key under which a [`JsToolMirror`] implementation
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/cordis/src/js_bridge/mod.rs:54:pub const JS_TOOL_MIRROR_SERVICE_KEY: &str = "cordis.jsToolMirror";
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/cordis/src/js_bridge/mod.rs:62:pub trait JsToolMirror: Send + Sync {
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/cordis/src/js_bridge/mod.rs:64:    fn mirror_tool(
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/cordis/src/js_bridge/mod.rs:74:/// the object-safe seam dependency-free exactly like [`JsToolMirror`].
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/cordis/src/js_bridge/mod.rs:140:/// Sized service wrapper publishing one [`JsToolMirror`] on a native
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/cordis/src/js_bridge/mod.rs:142:pub struct JsToolMirrorService(pub Arc<dyn JsToolMirror>);
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/cordis/src/js_bridge/mod.rs:755:/// this object-safe seam exactly like [`JsToolMirror`].
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/cordis/src/js_bridge/mod.rs:932:    async fn invoke_tool(
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/cordis/src/js_bridge/mod.rs:942:            operation: "invoke_tool",
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/cordis/src/js_bridge/mod.rs:1526:            && let Some(mirror) = ctx.get_str::<JsToolMirrorService>(JS_TOOL_MIRROR_SERVICE_KEY)
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/cordis/src/js_bridge/mod.rs:1531:                    .mirror_tool(capture, facade.bridge().clone())
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/cordis/src/js_bridge/node_worker.rs:974:    async fn invoke_tool(
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/core/tools/src/units/u022a/js_mirror.rs:21:    JsBridge, JsToolCapture, JsToolExecFacts, JsToolInvocationHost, JsToolMirror,
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/core/tools/src/units/u022a/js_mirror.rs:139:impl JsToolMirror for ToolRegistryMirror {
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/core/tools/src/units/u022a/js_mirror.rs:140:    fn mirror_tool(
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/core/tools/src/units/u022a/js_mirror.rs:223:                    bridge.invoke_tool(&callback_id, &invocation_id, args, facts, invocation_host);
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/core/tools/src/units/u022a/js_mirror.rs:363:            let mirror: Arc<dyn dsh_cordis::js_bridge::JsToolMirror> = self.mirror.clone();
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/core/tools/src/units/u022a/js_mirror.rs:365:                dsh_cordis::js_bridge::JS_TOOL_MIRROR_SERVICE_KEY,
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/core/tools/src/units/u022a/js_mirror.rs:366:                Arc::new(dsh_cordis::js_bridge::JsToolMirrorService(mirror)),
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/core/tools/src/units/u022a/js_mirror.rs:1092:            .mirror_tool(&capture, bridge)
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/core/tools/src/units/u022b/pipeline.rs:485:        let outcome = self.invoke_tool_body(exec, &signal).await;
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/core/tools/src/units/u022b/pipeline.rs:491:    async fn invoke_tool_body(&self, exec: &ToolRunContext, signal: &ToolSignal) -> ExecuteOutput {
+
+
+## plugin_manager_authorization_all_rust
+command: git grep -n -E 'PluginManagerAuthorization|PLUGIN_MANAGER_AUTHORIZATION_SERVICE|pluginManagerAuthorization' 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- rust/**/*.rs
+exit=0
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:382:pub trait PluginManagerAuthorization: Send + Sync {
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:391:pub struct PluginManagerAuthorizationService(pub std::sync::Arc<dyn PluginManagerAuthorization>);
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:393:pub const PLUGIN_MANAGER_AUTHORIZATION_SERVICE: &str = "pluginManagerAuthorization";
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:407:    authorization: Option<std::sync::Arc<dyn PluginManagerAuthorization>>,
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:514:            .get::<PluginManagerAuthorizationService>(PLUGIN_MANAGER_AUTHORIZATION_SERVICE)
+
+
+## commands_execute_production_backend
+command: git grep -n -E 'commands/execute|"commands", "execute"|"commands",\\s*"execute"' 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- rust/apps/web/src rust/apps/dsh/src
+exit=1
+
+
+## profile_command_service_extraction
+command: git grep -n -E 'get::<[^>]*CommandRuntime|get\\("commands"' 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- rust/apps/web/src rust/apps/dsh/src
+exit=1
+
+
+## render_command_node_view_references
+command: git grep -n -E 'render_command_node_view' 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- rust/crates/client/ui-chat/src rust/apps/dsh-gpui/src
+exit=0
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-chat/src/units/u126a/commands.rs:372:pub fn render_command_node_view(
+
+
+
+## fleet54 supplemental exact-candidate greps
+
+## commands_execute_production_backend_exact
+command: git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'commands/execute|"commands", "execute"|"commands",\s*"execute"' 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- rust/apps/web/src rust/apps/dsh/src
+exit=1
+
+
+## profile_command_service_extraction_exact
+command: git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'get::<[^>]*CommandRuntime|get\("commands"' 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- rust/apps/web/src rust/apps/dsh/src
+exit=1
+
+
+## plugin_manager_authorization_exact
+command: git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'PluginManagerAuthorization|PLUGIN_MANAGER_AUTHORIZATION_SERVICE|pluginManagerAuthorization' 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- rust/**/*.rs
+exit=0
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:382:pub trait PluginManagerAuthorization: Send + Sync {
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:391:pub struct PluginManagerAuthorizationService(pub std::sync::Arc<dyn PluginManagerAuthorization>);
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:393:pub const PLUGIN_MANAGER_AUTHORIZATION_SERVICE: &str = "pluginManagerAuthorization";
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:407:    authorization: Option<std::sync::Arc<dyn PluginManagerAuthorization>>,
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:514:            .get::<PluginManagerAuthorizationService>(PLUGIN_MANAGER_AUTHORIZATION_SERVICE)
+
+
+## tool_effect_bridge_exact
+command: git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'deferredContexts|deferred_contexts|concludesTurn|concludes_turn' 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- rust/crates/cordis/src/js_bridge rust/crates/core/tools/src/units/u022a
+exit=0
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/cordis/src/js_bridge/mod.rs:534:    pub deferred_contexts: Vec<Value>,
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/cordis/src/js_bridge/mod.rs:536:    pub concludes_turn: bool,
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/cordis/src/js_bridge/node_worker.rs:6385:  const deferredContexts = [];
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/cordis/src/js_bridge/node_worker.rs:6386:  let concludesTurn = false;
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/cordis/src/js_bridge/node_worker.rs:6397:      deferredContexts.push(sanitizeJson(context));
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/cordis/src/js_bridge/node_worker.rs:6400:      concludesTurn = true;
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/cordis/src/js_bridge/node_worker.rs:6437:        deferredContexts,
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/cordis/src/js_bridge/node_worker.rs:6438:        concludesTurn,
+
+
+## tool_function_facets_capture_exact
+command: git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'presentationMeta|presentCall|presentResult|projectContent|finalizeContent|isConcurrencySafe|options\?\.when|when:' 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- rust/crates/cordis/src/js_bridge/node_worker.rs rust/crates/core/tools/src/units/u022a/js_mirror.rs
+exit=0
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/cordis/src/js_bridge/node_worker.rs:3123:      registrations.set(definition.name, { definition, callbackId, when: options?.when });
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/cordis/src/js_bridge/node_worker.rs:7795:    when: async ({ agent, modelSelection }) => {
+
+
+## render_command_node_view_references_exact
+command: git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'render_command_node_view' 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- rust/crates/client/ui-chat/src rust/apps/dsh-gpui/src
+exit=0
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-chat/src/units/u126a/commands.rs:372:pub fn render_command_node_view(
+
+
+## command_agent_live_projection_exact
+command: git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'invoke_command|commandFacts\.agent|resolveToolAgent|mirrorAgent' 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- rust/crates/interaction/commands/src rust/crates/cordis/src/js_bridge/node_worker.rs
+exit=0
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/cordis/src/js_bridge/node_worker.rs:1046:    async fn invoke_command(
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/cordis/src/js_bridge/node_worker.rs:2543:  const agent = mirrorAgent(agentId);
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/cordis/src/js_bridge/node_worker.rs:2592:function mirrorAgent(id) {
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/cordis/src/js_bridge/node_worker.rs:2782:    void announceAgent(mirrorAgent(facts.id));
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/cordis/src/js_bridge/node_worker.rs:6412:          const live = await hostServiceCall('agents/resolveToolAgent', {
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/cordis/src/js_bridge/node_worker.rs:6418:          agent = mirrorAgent(live.id);
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/cordis/src/js_bridge/node_worker.rs:6465:      agent: commandFacts.agent,
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/cordis/src/js_bridge/node_worker.rs:7155:  const agent = mirrorAgent(params.agentId);
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/cordis/src/js_bridge/node_worker.rs:7291:      const agent = mirrorAgent(params.agentId);
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/cordis/src/js_bridge/node_worker.rs:7781:  const announced = mirrorAgent('agent-fiber-test');
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/cordis/src/js_bridge/node_worker.rs:7803:  const other = mirrorAgent('other-readiness-test');
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/cordis/src/js_bridge/node_worker.rs:7815:  const agentFiber = mirrorAgent('agent-fiber-test').ctx.fiber;
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/cordis/src/js_bridge/node_worker.rs:7821:  if (session.header.delegationDepth !== 1 || mirrorAgent('agent-fiber-test').options === undefined) {
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/cordis/src/js_bridge/node_worker.rs:7829:  if (subagents.namesOf(mirrorAgent('agent-fiber-test')).self !== 'lead'
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/cordis/src/js_bridge/node_worker.rs:7830:      || !sameJson(subagents.namesOf(mirrorAgent('child-fiber-test')), { self: 'child-fiber-test', parent: 'lead' })) {
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/cordis/src/js_bridge/node_worker.rs:7960:    service === 'agents/resolveToolAgent' && params.agentId === live.id && params.scopeKey === live.scopeKey
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:102:            .invoke_command(&self.callback_id, &invocation_id, facts);
+

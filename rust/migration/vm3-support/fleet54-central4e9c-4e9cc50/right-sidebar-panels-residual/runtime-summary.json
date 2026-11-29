@@ -1,0 +1,106 @@
+{
+  "backend_ready": true,
+  "backend_ready_at": "2026-11-29T11:53:54Z",
+  "binary": "/Users/devin/dsh-fleet54-runtime/dsh-gpui",
+  "binary_built_at": "2026-11-29T11:33:17.537254+00:00",
+  "binary_verification": {
+    "binaries": {
+      "dsh": {
+        "manifest": {
+          "mtime": "2026-11-29T11:33:17.313430+00:00",
+          "sha256": "694fafc98efc8008d6109e12cfacbee27c808d8d3ca8ed21ce19aa149c188c58",
+          "size": 59126688
+        },
+        "mtime_utc": "2026-11-29T11:33:17Z",
+        "path": "/Users/devin/dsh-fleet54-runtime/dsh",
+        "sha256": "694fafc98efc8008d6109e12cfacbee27c808d8d3ca8ed21ce19aa149c188c58",
+        "size": 59126688
+      },
+      "dsh-gpui": {
+        "manifest": {
+          "mtime": "2026-11-29T11:33:17.409582+00:00",
+          "sha256": "571c520073f6e8bc1aaa1321e83364e8793bad1cee06ce11ac979b7c0ac911c0",
+          "size": 59442784
+        },
+        "mtime_utc": "2026-11-29T11:33:17Z",
+        "path": "/Users/devin/dsh-fleet54-runtime/dsh-gpui",
+        "sha256": "571c520073f6e8bc1aaa1321e83364e8793bad1cee06ce11ac979b7c0ac911c0",
+        "size": 59442784
+      }
+    },
+    "fresh": true,
+    "manifest": "/Users/devin/dsh-fleet54-runtime/build-manifest.json",
+    "manifest_built_at": "2026-11-29T11:33:17.537254+00:00",
+    "manifest_candidate_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+    "mismatches": [],
+    "verified_at": "2026-11-29T11:50:47Z"
+  },
+  "central_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+  "expected_right_sidebar_width_css_px": 576,
+  "finished_at": "2026-11-29T11:54:35Z",
+  "lane": "right-sidebar-panels-residual",
+  "launched_at": "2026-11-29T11:53:39Z",
+  "lock": {
+    "acquired_at": "2026-11-29T11:53:39Z",
+    "owner_pid": 11163,
+    "path": "/tmp/dsh54-runtime-lock"
+  },
+  "lock_released_at": "2026-11-29T11:54:35Z",
+  "observed_right_sidebar_track": "x=864..1440 in the 1600x1200 screenshot coordinate system for the 1280px window",
+  "observed_right_sidebar_width_css_px": 576,
+  "pid": 27760,
+  "process_exit": 0,
+  "runtime_state_removed": true,
+  "screenshots": [
+    {
+      "attempt": 1,
+      "bytes": 1428243,
+      "captured_at": "2026-11-29T11:54:12Z",
+      "file": "screenshots/01-start-guide.png",
+      "sha256": "7957614b1fe958e027774c2372778dbf413f97d1ed46f8028ab3a264a6d6cc28"
+    },
+    {
+      "bytes": 36574,
+      "captured_at": "2026-11-29T11:54:12Z",
+      "crop": [
+        864,
+        190,
+        1440,
+        1010
+      ],
+      "file": "screenshots/01a-start-guide-right576.png",
+      "sha256": "b63c9928774320992c6cbd873f91f0cd0f22b9369357f73c04bc2ea2da4ddc73"
+    },
+    {
+      "bytes": 21362,
+      "captured_at": "2026-11-29T11:54:12Z",
+      "crop": [
+        940,
+        469,
+        1420,
+        846
+      ],
+      "file": "screenshots/01b-guide-cards-zoom.png",
+      "sha256": "241d62b5638edabcc54a22dedbec42f27db8dfd793dd2578141e6ca7003fd61f"
+    }
+  ],
+  "session_opened": true,
+  "shared_legacy_payload_cache_symlinked": true,
+  "terminal_opened": true,
+  "visual_inspection": {
+    "cmd_t": "08a shows a third bash tab after Cmd-T and a blank surface; no read-only Take control banner is visible in this run",
+    "inspected_at": "2026-11-29T11:56:30Z",
+    "method": "human visual inspection of exact-candidate screenshots embedded in validation context",
+    "more_menu": "02a shows only Browse other plugins and Create your plugin; no tool entries or pin rows",
+    "shell_echo": "07a shows RSP54_SHELL_OK and bash-5.3 prompt, but not the typed echo command line/initial prompt history",
+    "shell_menu": "03a shows bash and zsh rows with bash checked",
+    "start_guide": "01a shows exactly Workspace files, New terminal, More tools; no Browser card; Workspace files chip visibly shows option+command+P",
+    "terminal_blank": "06a shows two bash tabs and an empty terminal surface after five seconds"
+  },
+  "window_metrics_after_open": {
+    "height": 820,
+    "width": 1280,
+    "x": 160,
+    "y": 190
+  }
+}

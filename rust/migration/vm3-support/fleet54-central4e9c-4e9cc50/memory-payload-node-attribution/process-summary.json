@@ -1,0 +1,102 @@
+{
+  "classes": {
+    "dsh-gpui": {
+      "first_kb": 26560,
+      "last_kb": 94912,
+      "peak_kb": 94944,
+      "pid_count": 1,
+      "pids": [
+        92878
+      ]
+    },
+    "node-materializer": {
+      "first_kb": 59200,
+      "last_kb": 487216,
+      "peak_kb": 488864,
+      "pid_count": 1,
+      "pids": [
+        92894
+      ]
+    },
+    "npm-install": {
+      "first_kb": 105728,
+      "last_kb": 616160,
+      "peak_kb": 678336,
+      "pid_count": 2,
+      "pids": [
+        92901,
+        92985
+      ]
+    },
+    "dsh-host": {
+      "first_kb": 15264,
+      "last_kb": 68336,
+      "peak_kb": 68336,
+      "pid_count": 1,
+      "pids": [
+        92887
+      ]
+    },
+    "node-worker": {
+      "first_kb": 191968,
+      "last_kb": 207680,
+      "peak_kb": 207680,
+      "pid_count": 1,
+      "pids": [
+        1190
+      ]
+    }
+  },
+  "worker_restart_observation": {
+    "node_worker_pid_count": 1,
+    "node_worker_pids": [
+      1190
+    ],
+    "simultaneous_node_worker_peak": 1,
+    "simultaneous_node_related_peak": 2
+  },
+  "processes": [
+    {
+      "pid": 1190,
+      "first_seen": "2026-11-29T11:34:22.639863Z",
+      "ppid": 92887,
+      "class": "node-worker",
+      "argv_prefix": "node --import /tmp/dsh54-memory-payload-node-attribution-profile/dsh-home/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:events';\\012import * as NodeModuleApi from 'node:module';\\012import { createRequire, isBuiltin, Module as NodeModule } from 'node:module';\\012import { AsyncLocalStorage } from 'node:async_hooks';\\012import fs from 'node:fs';\\012import os from 'node:os';\\012import path from '"
+    },
+    {
+      "pid": 92878,
+      "first_seen": "2026-11-29T11:34:00.012886Z",
+      "ppid": 92877,
+      "class": "dsh-gpui",
+      "argv_prefix": "/Users/devin/dsh-fleet54-runtime/dsh-gpui"
+    },
+    {
+      "pid": 92887,
+      "first_seen": "2026-11-29T11:34:01.055499Z",
+      "ppid": 92878,
+      "class": "dsh-host",
+      "argv_prefix": "/Users/devin/dsh-fleet54-runtime/dsh desktop-host /Users/devin/dsh-central-baea /tmp/dsh54-memory-payload-node-attribution-profile/dsh-home/profiles/desktop"
+    },
+    {
+      "pid": 92894,
+      "first_seen": "2026-11-29T11:34:01.055499Z",
+      "ppid": 92887,
+      "class": "node-materializer",
+      "argv_prefix": "node /tmp/dsh54-memory-payload-node-attribution-profile/dsh-home/legacy-plugin-payload/legacy-payload-materializer.mjs /tmp/dsh54-memory-payload-node-attribution-profile/dsh-home/legacy-plugin-payload/legacy-payload-materializer.config.json"
+    },
+    {
+      "pid": 92901,
+      "first_seen": "2026-11-29T11:34:01.055499Z",
+      "ppid": 92894,
+      "class": "npm-install",
+      "argv_prefix": "npm install typescript@6.0.3       "
+    },
+    {
+      "pid": 92985,
+      "first_seen": "2026-11-29T11:34:03.106390Z",
+      "ppid": 92894,
+      "class": "npm-install",
+      "argv_prefix": "npm install zod@4.6.6 @js-temporal/polyfill@0.5.1 rrule@2.8.1 mime-types@3.0.2 @vscode/ripgrep@1.18.0 compression@1.8.2 ipaddr.js@2.5.0 negotiator@1.1.0 node-addon-require-builtin@0.1.10 yaml@2.9.0 semver@7.8.5 resolve.exports@2.0.3 @eslint-community/regexpp@4.12.2 ajv@8.20.0 chokidar@5.0.0 koffi@3.1.1 @babel/code-frame@7.29.7 picomatch@4.0.7 undici@8.12.4 @modelcontextprotocol/client@2.2.0 @modelcontextprotocol/core@2.2.0 acorn@8.18.0 birpc@4.2.0 fflate@0.8.3 fuzzysort@4.0.2 diff@9.0.0 turndown"
+    }
+  ]
+}

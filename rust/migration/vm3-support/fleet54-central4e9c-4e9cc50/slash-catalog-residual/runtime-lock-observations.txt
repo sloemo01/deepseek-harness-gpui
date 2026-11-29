@@ -1,0 +1,13 @@
+locked_at=2026-11-29T11:37:00Z lane=right-sidebar-start-cards-residual pid=24432 acquired=2026-11-29T11:36:04Z (first acquisition attempt; lock not stolen)
+locked_at=2026-11-29T11:39:31Z
+owner
+pid
+lane=memory-base-light
+pid=15281
+acquired=2026-11-29T11:39:09Z
+15281
+locked_at=2026-11-29T11:43:38Z
+lane=bash-jobs-lifecycle-residual fleet54
+pid=29721
+acquired=2026-11-29T11:42:15Z
+29721

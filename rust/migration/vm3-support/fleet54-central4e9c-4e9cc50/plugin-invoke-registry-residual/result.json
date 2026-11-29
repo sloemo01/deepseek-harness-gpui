@@ -1,0 +1,518 @@
+{
+  "lane": "plugin-invoke-registry-residual",
+  "status": "fail",
+  "candidate_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "prior_fleet53_candidate": "6839679c8d6163bd9a392e397c242a1b385b661f",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/plugin-invoke-registry-residual",
+  "generated_at": "2026-11-29T11:53:18.656263Z",
+  "defect_count": 8,
+  "defect_ids": [
+    "F54-PIR-D1",
+    "F54-PIR-D2",
+    "F54-PIR-D3",
+    "F54-PIR-D4",
+    "F54-PIR-D5",
+    "F54-PIR-D6",
+    "F54-PIR-D7",
+    "F54-PIR-D8"
+  ],
+  "defects": [
+    {
+      "id": "F54-PIR-D1",
+      "severity": "blocker",
+      "status": "open",
+      "fleet53_overlap": "residual (F53-PIR-D1)",
+      "fleet45_overlap": "stale-pass; regression introduced in 6839679c wave and still present",
+      "title": "commands/execute production endpoint is still absent",
+      "reproduction": [
+        "Open a GPUI chat session.",
+        "Submit a registered slash command such as /goal.",
+        "Session.command() delegates to NativeCommandsNamespace.execute, which POSTs /api/commands/execute.",
+        "No production backend dispatcher/router registration exists, so the call fails before parsing, lifecycle logging, attachment admission, or handler invocation."
+      ],
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/remote.rs:323-390",
+        "rust/apps/dsh-gpui/src/main.rs:12178-12198",
+        "rust/migration/validation/gpui-desktop-backend-contract.md:34-35,65",
+        "mechanical grep commands_execute_production_backend_exact exit=1/0 with no production implementation lines"
+      ],
+      "oracle_refs": [
+        "packages/interaction/commands/src/index.ts:360-430"
+      ],
+      "evidence": [
+        "excerpts/rust_gpui_command_client_and_live_wiring.txt",
+        "excerpts/rust_contract_command_gap.txt",
+        "excerpts/oracle_commands.txt",
+        "mechanical-grep.txt",
+        "static-analysis.json"
+      ]
+    },
+    {
+      "id": "F54-PIR-D2",
+      "severity": "blocker",
+      "status": "open",
+      "fleet53_overlap": "residual (F53-PIR-D2)",
+      "fleet45_overlap": "stale-pass; regression introduced in 6839679c wave and still present",
+      "title": "commands/list reads a detached empty registry rather than the booted profile command registry",
+      "reproduction": [
+        "Boot the standard profile; JS command captures mirror into the profile CommandRuntime.",
+        "Create a live session and query commands/list.",
+        "BrowserBackend reads its private CommandRuntime::new(), while no app code extracts the booted profile commands service.",
+        "The catalog is empty/missing profile commands even though registration mirroring occurred elsewhere."
+      ],
+      "candidate_refs": [
+        "rust/apps/web/src/backend.rs:2678",
+        "rust/apps/web/src/backend.rs:5426-5436",
+        "rust/crates/interaction/commands/src/units/u007c/runtime.rs:563-584",
+        "rust/crates/boot/app-boot/src/units/u093a/factories.rs:1196-1228",
+        "rust/apps/dsh/src/desktop.rs:186-206"
+      ],
+      "oracle_refs": [
+        "packages/interaction/commands/src/index.ts:285-291",
+        "packages/interaction/commands/src/index.ts:314-320",
+        "packages/bundle/web-app/presets/standard.patch.yml"
+      ],
+      "evidence": [
+        "excerpts/rust_backend_command_runtime_isolation.txt",
+        "excerpts/rust_command_runtime_constructor_empty.txt",
+        "excerpts/rust_profile_mirror_mounts.txt",
+        "excerpts/rust_command_list_test_hollow_assertion.txt",
+        "mechanical-grep.txt"
+      ]
+    },
+    {
+      "id": "F54-PIR-D3",
+      "severity": "blocker",
+      "status": "open",
+      "fleet53_overlap": "residual (F53-PIR-D3)",
+      "fleet45_overlap": "residual fleet45 PIR-D4, now unmasked",
+      "title": "plugin_manager authorization/approval adapter is absent",
+      "reproduction": [
+        "Invoke plugin_manager with {\"action\":\"list_plugins\"} in a profile where the tool is registered.",
+        "PluginManagerToolPlugin reads pluginManagerAuthorization and finds no service.",
+        "Execution returns APPROVAL_UNAVAILABLE before manager execution, including read-only list actions."
+      ],
+      "candidate_refs": [
+        "rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:382-407",
+        "rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:445-448",
+        "rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:513-516",
+        "rust/apps/dsh/src/runtime_boot.rs:449-452",
+        "rust/apps/web/src/bin/dsh-web.rs"
+      ],
+      "oracle_refs": [
+        "packages/boot/plugin-manager/src/tools.ts:105-112"
+      ],
+      "evidence": [
+        "excerpts/rust_plugin_manager_authorization.txt",
+        "excerpts/rust_plugin_manager_tool_registration.txt",
+        "excerpts/oracle_plugin_manager_tool.txt",
+        "mechanical-grep.txt"
+      ]
+    },
+    {
+      "id": "F54-PIR-D4",
+      "severity": "major",
+      "status": "open",
+      "fleet53_overlap": "residual (F53-PIR-D4)",
+      "fleet45_overlap": "residual fleet45 PIR-D5",
+      "title": "chat-visible multiline command bodies remain expanded without oracle disclosure/visual semantics",
+      "reproduction": [
+        "Execute a command producing multiline output, such as bare /goal with no goal set.",
+        "Observe the settled GPUI command row.",
+        "Live rendering uses u115a render_row_with_interactions/render_command_status_row, which appends the full body unconditionally; the oracle-shaped u126a renderer is still unreferenced."
+      ],
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:20193-20199",
+        "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1148-1199",
+        "rust/crates/client/ui-chat/src/units/u126a/commands.rs:71-165",
+        "rust/crates/client/ui-chat/src/units/u126a/commands.rs:372-389"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-chat/src/client/chat/GenericCommandCard.tsx:17-27",
+        "packages/client/ui-chat/src/client/chat/CommandStatusRow.tsx:23-57",
+        "packages/client/ui-primitives/src/DisclosureRow.tsx:43-122"
+      ],
+      "evidence": [
+        "excerpts/rust_chat_command_live.txt",
+        "excerpts/rust_chat_command_correct_unused.txt",
+        "excerpts/rust_gpui_command_client_and_live_wiring.txt",
+        "excerpts/oracle_chat_command.txt",
+        "mechanical-grep.txt"
+      ]
+    },
+    {
+      "id": "F54-PIR-D5",
+      "severity": "blocker",
+      "status": "open",
+      "fleet53_overlap": "residual (F53-PIR-D5)",
+      "fleet45_overlap": "changed fleet45 PIR-D1; mirror exists but invocation authority remains incompatible",
+      "title": "mirrored command invocation still passes a plain identity object instead of the exact live Agent",
+      "reproduction": [
+        "Compose a legacy command plugin whose handler uses oracle live Agent behavior, such as /goal with attachments or goal-domain mutation.",
+        "After connecting the missing endpoint/registry, invoke through the mirror.",
+        "The JS handler receives only id/sessionId/session.id; agent.followup and live session/domain behavior are absent."
+      ],
+      "candidate_refs": [
+        "rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:71-99",
+        "rust/crates/cordis/src/js_bridge/node_worker.rs:6449-6475"
+      ],
+      "oracle_refs": [
+        "packages/interaction/commands/src/index.ts:41-57",
+        "packages/interaction/commands/src/index.ts:421",
+        "packages/goal/command-goal/src/index.ts:118-174"
+      ],
+      "evidence": [
+        "excerpts/rust_command_mirror_agent_projection.txt",
+        "excerpts/oracle_command_invocation_goal.txt",
+        "static-analysis.json"
+      ]
+    },
+    {
+      "id": "F54-PIR-D6",
+      "severity": "major",
+      "status": "open",
+      "fleet53_overlap": "residual (F53-PIR-D6)",
+      "fleet45_overlap": "newly identified in fleet53; still latent in 4e9cc501",
+      "title": "mirrored tool deferContext/concludeTurn effects are collected then discarded",
+      "reproduction": [
+        "Register a legacy JS tool whose execute calls exec.deferContext(...) or exec.concludeTurn().",
+        "Invoke it through the mirrored native ToolRegistry.",
+        "The worker returns deferredContexts/concludesTurn, but the native mirror returns only outcome.value; follow-up context and turn termination are silently dropped."
+      ],
+      "candidate_refs": [
+        "rust/crates/cordis/src/js_bridge/node_worker.rs:6385-6438",
+        "rust/crates/core/tools/src/units/u022a/js_mirror.rs:223-237",
+        "rust/crates/cordis/src/js_bridge/mod.rs:531-536"
+      ],
+      "oracle_refs": [
+        "packages/core/tools/src/pipeline.ts:141-146",
+        "packages/core/tools/src/pipeline.ts:570-581",
+        "packages/goal/tool-goal/src/index.ts:301-310"
+      ],
+      "evidence": [
+        "excerpts/rust_tool_worker_capture_invoke.txt",
+        "excerpts/rust_tool_mirror_invocation.txt",
+        "excerpts/oracle_tool_contract.txt",
+        "mechanical-grep.txt"
+      ]
+    },
+    {
+      "id": "F54-PIR-D7",
+      "severity": "major",
+      "status": "open",
+      "fleet53_overlap": "residual (F53-PIR-D7)",
+      "fleet45_overlap": "newly identified in fleet53; still latent in 4e9cc501",
+      "title": "mirrored tool registration drops options and function facets required for scheduling, metadata, post-processing, and chat cards",
+      "reproduction": [
+        "Boot a profile containing legacy web/filesystem tools.",
+        "Invoke web_search/web_fetch or read/edit through the mirrored registry.",
+        "Compare scheduling/result metadata/transcript cards with oracle: registration options.when is not captured; presentationMeta/projectContent/finalizeContent/isConcurrencySafe/presentCall/presentResult are hard-coded absent."
+      ],
+      "candidate_refs": [
+        "rust/crates/cordis/src/js_bridge/node_worker.rs:3108-3148",
+        "rust/crates/core/tools/src/units/u022a/js_mirror.rs:296-313"
+      ],
+      "oracle_refs": [
+        "packages/core/tools/src/contracts.ts:124",
+        "packages/core/tools/src/schema.ts:491-545",
+        "packages/core/tools/src/pipeline.ts:100-115",
+        "packages/core/tools/src/pipeline.ts:570-579",
+        "packages/web/tool-web/src/search.ts:402-419",
+        "packages/web/tool-web/src/fetch.ts:497-516"
+      ],
+      "evidence": [
+        "excerpts/rust_tool_worker_capture_invoke.txt",
+        "excerpts/rust_tool_mirror_invocation.txt",
+        "excerpts/oracle_tool_contract.txt",
+        "mechanical-grep.txt"
+      ]
+    },
+    {
+      "id": "F54-PIR-D8",
+      "severity": "major",
+      "status": "open",
+      "fleet53_overlap": "new at 4e9cc501 (fleet53 standard.patch.yml was oracle-identical)",
+      "fleet45_overlap": "new oracle-composition drift",
+      "title": "Standard preset now enables apply_patch unlike the oracle composition",
+      "reproduction": [
+        "Compare the exact candidate standard preset with the TypeScript oracle.",
+        "Candidate tool-fs config has applyPatch: true while oracle has applyPatch: false.",
+        "Oracle tool-fs registration logic calls applyApplyPatchTool only when resolved.applyPatch is true, so the Standard model-visible tool catalog gains apply_patch in the Rust composition although the oracle catalog excludes it."
+      ],
+      "candidate_refs": [
+        "rust/crates/bundle/web-app/oracle/presets/standard.patch.yml:27-30",
+        "rust/crates/bundle/web-app/src/units/u099c/mod.rs:24-42 embeds that patch into the executable",
+        "rust/crates/boot/app-boot/src/units/u093a/composition.rs:36-48 selects embedded bundle patches",
+        "rust/apps/dsh/src/runtime_boot.rs:220-238 parses embedded patches into the production composition",
+        "introducing commit 5578602a4924774a66994be31a5877b7b78dcb64 (Enable apply_patch in the Standard web preset)"
+      ],
+      "oracle_refs": [
+        "packages/bundle/web-app/presets/standard.patch.yml:27-31",
+        "packages/fs/tool-fs/src/index.ts:36-37",
+        "packages/fs/tool-fs/src/index.ts:53",
+        "packages/fs/tool-fs/src/index.ts:97-101"
+      ],
+      "evidence": [
+        "standard-patch-oracle.diff",
+        "excerpts/rust_standard_patch_apply_patch_drift.txt",
+        "excerpts/rust_embedded_standard_patch_use.txt",
+        "static-analysis.json"
+      ]
+    }
+  ],
+  "pass_fail_matrix": [
+    {
+      "surface": "booted-profile JS ctx.tools.register mirroring into production model registry",
+      "result": "pass",
+      "classification": "fixed/still-passing fleet45 PIR-D2",
+      "evidence": "ToolsPlugin mounts JS_TOOL_MIRROR; desktop extracts booted tools; backend profile tooling flows into TurnCompositionServices",
+      "runtime": "not-run: exact-candidate static evidence decisive; runtime lock unavailable and never stolen"
+    },
+    {
+      "surface": "mirrored tool live Agent projection",
+      "result": "pass-improved",
+      "classification": "improved at 4e9cc501",
+      "evidence": "native facts include scopeKey/session facts and worker resolves agents/resolveToolAgent through the bridge projection",
+      "runtime": "not-run: exact-candidate static evidence decisive; runtime lock unavailable and never stolen"
+    },
+    {
+      "surface": "mirrored tool deferContext/concludeTurn effects",
+      "result": "fail",
+      "classification": "residual F53-PIR-D6",
+      "evidence": "worker returns effects; native mirror returns only outcome.value",
+      "runtime": "not-run: exact-candidate static evidence decisive; runtime lock unavailable and never stolen"
+    },
+    {
+      "surface": "mirrored tool registration options/function facets",
+      "result": "fail",
+      "classification": "residual F53-PIR-D7",
+      "evidence": "worker capture omits options/presentation/project/finalize/concurrency/presenters and native mirror hard-codes None",
+      "runtime": "not-run: exact-candidate static evidence decisive; runtime lock unavailable and never stolen"
+    },
+    {
+      "surface": "booted-profile JS ctx.commands.register capture/mirror machinery",
+      "result": "pass-internal",
+      "classification": "fixed-in-profile but production-masked",
+      "evidence": "JsCommandCapture/JsCommandMirror/invoke_command exist and CommandsPlugin mounts mirror",
+      "runtime": "not-run: exact-candidate static evidence decisive; runtime lock unavailable and never stolen"
+    },
+    {
+      "surface": "commands/list production catalog reflects booted registry",
+      "result": "fail",
+      "classification": "residual F53-PIR-D2",
+      "evidence": "BrowserBackend constructs a fresh empty runtime and no production extraction exists",
+      "runtime": "not-run: exact-candidate static evidence decisive; runtime lock unavailable and never stolen"
+    },
+    {
+      "surface": "commands/execute production endpoint",
+      "result": "fail",
+      "classification": "residual F53-PIR-D1",
+      "evidence": "GPUI posts commands/execute; exact candidate contract and grep show no production composition",
+      "runtime": "not-run: exact-candidate static evidence decisive; runtime lock unavailable and never stolen"
+    },
+    {
+      "surface": "mirrored command live Agent authority",
+      "result": "fail",
+      "classification": "residual F53-PIR-D5",
+      "evidence": "command mirror still projects only plain id/sessionId/session.id and worker passes it directly",
+      "runtime": "not-run: exact-candidate static evidence decisive; runtime lock unavailable and never stolen"
+    },
+    {
+      "surface": "plugin_manager model tool registration",
+      "result": "pass-registration",
+      "classification": "fixed/still-passing fleet45 PIR-D3 registration half",
+      "evidence": "desktop and web boot register PluginManagerToolNativeFactory",
+      "runtime": "not-run: exact-candidate static evidence decisive; runtime lock unavailable and never stolen"
+    },
+    {
+      "surface": "plugin_manager authorization/approval behavior",
+      "result": "fail",
+      "classification": "residual F53-PIR-D3 / fleet45 PIR-D4",
+      "evidence": "authorization trait has no implementation outside u094c/tools.rs; absent service returns APPROVAL_UNAVAILABLE",
+      "runtime": "not-run: exact-candidate static evidence decisive; runtime lock unavailable and never stolen"
+    },
+    {
+      "surface": "pluginManager/* UI remote namespace",
+      "result": "pass",
+      "classification": "still-passing",
+      "evidence": "15 Rust METHODS exactly match oracle @Remote order",
+      "runtime": "not-runtime-required"
+    },
+    {
+      "surface": "standard profile command/plugin composition source",
+      "result": "fail-input-source",
+      "classification": "new F54-PIR-D8 oracle drift",
+      "evidence": "candidate standard.patch.yml sha256 differs: tool-fs applyPatch true versus oracle false; exact six command rows otherwise remain in the patch",
+      "runtime": "not-runtime-required"
+    },
+    {
+      "surface": "chat command lifecycle state mapping",
+      "result": "partial-pass",
+      "classification": "still-passing state mapping only",
+      "evidence": "u115a maps absent/success/failure to running/ok/error and extracts multiline body",
+      "runtime": "not-run: exact-candidate static evidence decisive; runtime lock unavailable and never stolen"
+    },
+    {
+      "surface": "chat command multiline body disclosure/visual parity",
+      "result": "fail",
+      "classification": "residual F53-PIR-D4 / fleet45 PIR-D5",
+      "evidence": "correct u126a renderer remains unreferenced; live u115a row always appends body",
+      "runtime": "not-run: exact-candidate static evidence decisive; runtime lock unavailable and never stolen"
+    }
+  ],
+  "binary_freshness": {
+    "manifest_path": "/Users/devin/dsh-fleet54-runtime/build-manifest.json",
+    "manifest_candidate_match": true,
+    "fresh_exact_candidate": true,
+    "built_at": "2026-11-29T11:33:17.537254+00:00",
+    "binaries": {
+      "dsh": {
+        "exists": true,
+        "expected_sha256": "694fafc98efc8008d6109e12cfacbee27c808d8d3ca8ed21ce19aa149c188c58",
+        "expected_size": 59126688,
+        "manifest_mtime": "2026-11-29T11:33:17.313430+00:00",
+        "mtime_utc": "2026-11-29T11:30:27.077534Z",
+        "path": "/tmp/dshcentralrel-target/release/dsh",
+        "sha256": "694fafc98efc8008d6109e12cfacbee27c808d8d3ca8ed21ce19aa149c188c58",
+        "sha256_match": true,
+        "size": 59126688,
+        "size_match": true
+      },
+      "dsh-gpui": {
+        "exists": true,
+        "expected_sha256": "571c520073f6e8bc1aaa1321e83364e8793bad1cee06ce11ac979b7c0ac911c0",
+        "expected_size": 59442784,
+        "manifest_mtime": "2026-11-29T11:33:17.409582+00:00",
+        "mtime_utc": "2026-11-29T11:30:43.799632Z",
+        "path": "/tmp/dshcentralrel-target/release/dsh-gpui",
+        "sha256": "571c520073f6e8bc1aaa1321e83364e8793bad1cee06ce11ac979b7c0ac911c0",
+        "sha256_match": true,
+        "size": 59442784,
+        "size_match": true
+      }
+    }
+  },
+  "runtime": {
+    "launched": false,
+    "reason": "exact-candidate static evidence was decisive and /tmp/dsh54-runtime-lock remained owned by another fleet lane; lane never steals locks",
+    "lock_attempt": {
+      "attempted_at": "2026-11-29T11:49:44.779381Z",
+      "lock": "/tmp/dsh54-runtime-lock",
+      "acquired": false,
+      "owner_file": "lane=bash-jobs-lifecycle-residual fleet54\npid=29721\nacquired=2026-11-29T11:42:15Z\n",
+      "action": "no app process launched; static evidence decisive and lane did not steal another owner"
+    },
+    "screenshot_taken": false,
+    "runtime_driver_prepared_but_not_executed": "driver/validate_runtime.py"
+  },
+  "static_comparison": {
+    "analysis_path": "static-analysis.json",
+    "mechanical_grep_path": "mechanical-grep.txt",
+    "fleet53_file_continuity_path": "fleet53-file-continuity.json",
+    "oracle_standard_patch_exact_hash_equal": false,
+    "plugin_manager_remote_methods_exact": true,
+    "candidate_delta_relevant_to_lane": {
+      "backend_changed": true,
+      "chat_transcript_changed": false,
+      "command_mirror_changed": false,
+      "correct_commands_view_changed": false,
+      "gpui_main_changed": true,
+      "node_worker_changed": true,
+      "note": "4e9cc501 improves the mirrored tool agent projection through the agent plane, but the command mirror file and the effect/facet discard sites are unchanged; backend changes do not extract the profile commands service or register commands/execute.",
+      "tool_mirror_changed": false
+    },
+    "tool_invocation_mirror_deep_comparison": {
+      "candidate_file_unchanged_since_fleet53": true,
+      "capture_missing_function_facets": [
+        "presentationMeta",
+        "projectContent",
+        "finalizeContent",
+        "isConcurrencySafe",
+        "presentCall",
+        "presentResult"
+      ],
+      "mirror_hard_codes_facets_none": [
+        "output.presentationMeta",
+        "projectContent",
+        "finalizeContent",
+        "isConcurrencySafe",
+        "presentCall",
+        "presentResult"
+      ],
+      "native_mirror_discards_outcome_effect_fields": true,
+      "native_mirror_reads_only_outcome_value_ref": "rust/crates/core/tools/src/units/u022a/js_mirror.rs:223-237",
+      "oracle_refs": [
+        "packages/core/tools/src/contracts.ts:124",
+        "packages/core/tools/src/schema.ts:491-545",
+        "packages/core/tools/src/pipeline.ts:100-115",
+        "packages/core/tools/src/pipeline.ts:141-146",
+        "packages/core/tools/src/pipeline.ts:570-581"
+      ],
+      "register_options_when_not_captured": true,
+      "worker_agent_projection_changed_since_fleet53": true,
+      "worker_live_tool_agent_projection_present": true,
+      "worker_returns_deferred_contexts_and_concludes_turn": true
+    },
+    "command_invocation_mirror_deep_comparison": {
+      "candidate_file_unchanged_since_fleet53": true,
+      "candidate_projects_plain_identity_only": true,
+      "candidate_refs": [
+        "rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:71-99",
+        "rust/crates/cordis/src/js_bridge/node_worker.rs:6449-6475"
+      ],
+      "oracle_refs": [
+        "packages/interaction/commands/src/index.ts:41-57",
+        "packages/interaction/commands/src/index.ts:421",
+        "packages/goal/command-goal/src/index.ts:118-174"
+      ],
+      "oracle_requires_exact_agent": true,
+      "worker_passes_plain_command_facts_agent_directly": true
+    },
+    "production_command_plane": {
+      "backend_command_runtime_fresh": true,
+      "command_list_test_asserts_only_array": true,
+      "commands_execute_backend_registration_present": false,
+      "commands_execute_exact_production_grep_lines": 0,
+      "commands_list_reads_backend_command_runtime": true,
+      "contract_declares_execute_not_composed": true,
+      "gpui_client_posts_commands_execute": true,
+      "profile_command_service_extraction_match_count": 0
+    }
+  },
+  "classification_summary": {
+    "residual_fleet53_defects": [
+      "F54-PIR-D1",
+      "F54-PIR-D2",
+      "F54-PIR-D3",
+      "F54-PIR-D4",
+      "F54-PIR-D5",
+      "F54-PIR-D6",
+      "F54-PIR-D7"
+    ],
+    "new_at_4e9cc501": [
+      "F54-PIR-D8"
+    ],
+    "fixed_or_improved_surfaces": [
+      "mirrored tool live Agent projection improved through agents/resolveToolAgent/mirrorAgent",
+      "tool registration mirroring into production registry still passes",
+      "command capture/mirror machinery exists internally",
+      "plugin_manager registration still passes",
+      "pluginManager remote method list exact"
+    ]
+  },
+  "constraints": {
+    "product_source_edited": false,
+    "committed_or_pushed": false,
+    "branch_switched": false,
+    "cargo_build_or_broad_tests": false,
+    "extra_worktree_or_dependency_install": false,
+    "large_runtime_state_copied": false,
+    "runtime_lock_stolen": false
+  },
+  "central_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+  "binary_built_at": "2026-11-29T11:33:17.537254+00:00",
+  "binary_fresh_exact_candidate": true,
+  "runtime_performed": false,
+  "runtime_reason": "No dsh/dsh-gpui process was launched: exact-candidate static evidence is decisive, and /tmp/dsh54-runtime-lock remained owned by another fleet lane (never stolen). Binary hashes were verified against the fresh fleet54 manifest."
+}

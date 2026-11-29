@@ -1,0 +1,36 @@
+   130	struct PreparedKeys {
+   131	    fuzzy: Vec<PreparedName>,
+   132	    substring: Vec<String>,
+   133	}
+   134	
+   135	#[derive(Debug, Clone, Copy)]
+   136	struct Term<'a> {
+   137	    stripped: &'a str,
+   138	    folded: &'a str,
+   139	}
+   140	
+   141	/// Approximate the oracle fuzzysort ranking with sequence alignment. The exact
+   142	/// numeric score is implementation-private; externally meaningful behavior is
+   143	/// the tier ordering and relative preference for contiguous word-start hits.
+   144	fn alignment_score(term: &[char], target: &[char], target_stripped: &[char]) -> Option<f64> {
+   145	    // Dynamic programming over suffix positions. Matches prefer consecutive
+   146	    // alignment, target word starts, and early positions; skipped target chars
+   147	    // cost a small amount. No-match states remain `NEG`.
+   148	    const NEG: f64 = -1.0e100;
+   149	    let mut previous = vec![NEG; target.len() + 1];
+   150	    for (ti, tc) in target.iter().enumerate() {
+   151	        if *tc == term[0] {
+   152	            let mut score = 1.0;
+   153	            if word_start(target_stripped, ti) {
+   154	                score += 2.0;
+   155	            }
+   156	            previous[ti + 1] = score;
+   157	        }
+   158	    }
+   159	    for (term_index, qc) in term.iter().enumerate().skip(1) {
+   160	        let mut current = vec![NEG; target.len() + 1];
+   161	        let mut best_before = NEG;
+   162	        for (ti, tc) in target.iter().enumerate() {
+   163	            best_before = best_before.max(previous[ti]);
+   164	            if *tc != *qc || best_before <= NEG / 2.0 {
+   165	                continue;

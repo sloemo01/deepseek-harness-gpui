@@ -1,0 +1,51 @@
+{
+  "generated_at": "2026-11-29T11:36:29.185344+00:00",
+  "manifest": {
+    "candidate_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+    "central_branch": "gpui-rust-rewrite",
+    "built_at": "2026-11-29T11:33:17.537254+00:00",
+    "source_worktree": "/Users/devin/dsh-central-baea",
+    "target_dir": "/tmp/dshcentralrel-target",
+    "build_log": "/Users/devin/dsh-central4e9c-release.log",
+    "build_exit": 0,
+    "post_candidate_central_at_copy": "c93f21e4a",
+    "files": {
+      "dsh": {
+        "sha256": "694fafc98efc8008d6109e12cfacbee27c808d8d3ca8ed21ce19aa149c188c58",
+        "size": 59126688,
+        "mtime": "2026-11-29T11:33:17.313430+00:00"
+      },
+      "dsh-gpui": {
+        "sha256": "571c520073f6e8bc1aaa1321e83364e8793bad1cee06ce11ac979b7c0ac911c0",
+        "size": 59442784,
+        "mtime": "2026-11-29T11:33:17.409582+00:00"
+      }
+    }
+  },
+  "checks": {
+    "dsh": {
+      "path": "/tmp/dshcentralrel-target/release/dsh",
+      "exists": true,
+      "sha256": "694fafc98efc8008d6109e12cfacbee27c808d8d3ca8ed21ce19aa149c188c58",
+      "expected_sha256": "694fafc98efc8008d6109e12cfacbee27c808d8d3ca8ed21ce19aa149c188c58",
+      "sha256_match": true,
+      "size": 59126688,
+      "expected_size": 59126688,
+      "size_match": true,
+      "mtime_epoch": 1795951827.0775344,
+      "manifest_mtime": "2026-11-29T11:33:17.313430+00:00"
+    },
+    "dsh-gpui": {
+      "path": "/tmp/dshcentralrel-target/release/dsh-gpui",
+      "exists": true,
+      "sha256": "571c520073f6e8bc1aaa1321e83364e8793bad1cee06ce11ac979b7c0ac911c0",
+      "expected_sha256": "571c520073f6e8bc1aaa1321e83364e8793bad1cee06ce11ac979b7c0ac911c0",
+      "sha256_match": true,
+      "size": 59442784,
+      "expected_size": 59442784,
+      "size_match": true,
+      "mtime_epoch": 1795951843.7996316,
+      "manifest_mtime": "2026-11-29T11:33:17.409582+00:00"
+    }
+  }
+}

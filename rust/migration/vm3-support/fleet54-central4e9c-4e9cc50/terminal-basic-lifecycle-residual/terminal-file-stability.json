@@ -1,0 +1,169 @@
+{
+  "generated_at": "2026-11-29T11:41:19.268094Z",
+  "baseline_commit": "6839679c8d6163bd9a392e397c242a1b385b661f",
+  "candidate_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+  "controller_and_helper_file_comparison": {
+    "rust/crates/api/terminal-controller/src/units/u004b/shells.rs": {
+      "fleet53": {
+        "sha256": "8d085240b0ed038d222a436826748995e0c0dbb08c456be1acb08837fda23d06",
+        "bytes": 5801
+      },
+      "candidate": {
+        "sha256": "8d085240b0ed038d222a436826748995e0c0dbb08c456be1acb08837fda23d06",
+        "bytes": 5801
+      },
+      "byte_identical": true
+    },
+    "rust/crates/api/terminal-controller/src/units/u004b/terminal.rs": {
+      "fleet53": {
+        "sha256": "9fae55f55260b4a6cb08681f2e482464f02b9caf16e8b227001cd65cb9137d04",
+        "bytes": 41220
+      },
+      "candidate": {
+        "sha256": "9fae55f55260b4a6cb08681f2e482464f02b9caf16e8b227001cd65cb9137d04",
+        "bytes": 41220
+      },
+      "byte_identical": true
+    },
+    "rust/crates/api/terminal-controller/src/units/u004b/controller.rs": {
+      "fleet53": {
+        "sha256": "08b2e525dcbb007420b14a5f228715ec684aba322a60813ccbf1d0e43f32f8a4",
+        "bytes": 68976
+      },
+      "candidate": {
+        "sha256": "08b2e525dcbb007420b14a5f228715ec684aba322a60813ccbf1d0e43f32f8a4",
+        "bytes": 68976
+      },
+      "byte_identical": true
+    },
+    "rust/crates/api/terminal-controller/src/units/u004c/model.rs": {
+      "fleet53": {
+        "sha256": "80771a0fe376d53b419234d6a787132dd0eaa0105eafccf7fa517a4e1a77d2e3",
+        "bytes": 43877
+      },
+      "candidate": {
+        "sha256": "80771a0fe376d53b419234d6a787132dd0eaa0105eafccf7fa517a4e1a77d2e3",
+        "bytes": 43877
+      },
+      "byte_identical": true
+    },
+    "rust/crates/api/terminal-controller/src/units/u004c/client.rs": {
+      "fleet53": {
+        "sha256": "4039c3fa395b9040ade2327dec7a7546bc27f8f555802a6a2fa5ada386f32ae1",
+        "bytes": 22748
+      },
+      "candidate": {
+        "sha256": "4039c3fa395b9040ade2327dec7a7546bc27f8f555802a6a2fa5ada386f32ae1",
+        "bytes": 22748
+      },
+      "byte_identical": true
+    },
+    "rust/crates/api/terminal-controller/src/units/u004c/inventory.rs": {
+      "fleet53": {
+        "sha256": "a0fe9386a5d6a34e7134b46df2d15058e88f7791bc590874c7c5b2756a1770bd",
+        "bytes": 10352
+      },
+      "candidate": {
+        "sha256": "a0fe9386a5d6a34e7134b46df2d15058e88f7791bc590874c7c5b2756a1770bd",
+        "bytes": 10352
+      },
+      "byte_identical": true
+    },
+    "rust/crates/api/gateway/src/units/u001/stream_server.rs": {
+      "fleet53": {
+        "sha256": "d3f060b8cdef940161b71eadb307c8058cb309d04b049c5bbc61abc492cb9c34",
+        "bytes": 33597
+      },
+      "candidate": {
+        "sha256": "d3f060b8cdef940161b71eadb307c8058cb309d04b049c5bbc61abc492cb9c34",
+        "bytes": 33597
+      },
+      "byte_identical": true
+    },
+    "rust/apps/dsh-gpui/src/terminal.rs": {
+      "fleet53": {
+        "sha256": "dea1cb83d37f235093abff2e9ba5fff89ed9e959ffd0d1a3fdf4d6ec1806e9ba",
+        "bytes": 23921
+      },
+      "candidate": {
+        "sha256": "dea1cb83d37f235093abff2e9ba5fff89ed9e959ffd0d1a3fdf4d6ec1806e9ba",
+        "bytes": 23921
+      },
+      "byte_identical": true
+    }
+  },
+  "gpui_main_terminal_blocks": [
+    {
+      "name": "open_terminal",
+      "fleet53_lines": [
+        13749,
+        13798
+      ],
+      "candidate_lines": [
+        13632,
+        13681
+      ],
+      "exactly_equal_after_line_shift": true,
+      "sha256": "db53564ee3e9f0ee412e35addf492419222dd4ed99fe3ff8246449c32819e2f7"
+    },
+    {
+      "name": "terminal_key",
+      "fleet53_lines": [
+        14213,
+        14260
+      ],
+      "candidate_lines": [
+        14096,
+        14143
+      ],
+      "exactly_equal_after_line_shift": true,
+      "sha256": "e33d0bffa2faf4d254cdc5909eb056c171782e3ee19fcc9effe2a50dbc170ce1"
+    },
+    {
+      "name": "agent_roster_removal",
+      "fleet53_lines": [
+        14315,
+        14346
+      ],
+      "candidate_lines": [
+        14198,
+        14229
+      ],
+      "exactly_equal_after_line_shift": true,
+      "sha256": "442e73cf29cfb48099f99ee05e48cf0111ae7183072575827a32604cd297ccd2"
+    },
+    {
+      "name": "terminal_body_ended_screen_error",
+      "fleet53_lines": [
+        16042,
+        16172
+      ],
+      "candidate_lines": [
+        15925,
+        16055
+      ],
+      "exactly_equal_after_line_shift": true,
+      "sha256": "cc491add5be4276dbf2630533838ef329b56069909fcb2c635b7238e668889b3"
+    },
+    {
+      "name": "open_and_close_tab_context",
+      "fleet53_lines": [
+        13749,
+        13849
+      ],
+      "candidate_lines": [
+        13632,
+        13732
+      ],
+      "exactly_equal_after_line_shift": true,
+      "sha256": "0346d912bb00dcb2eeebfb63b73d9455fbefa6b64d06653053bab05a8848cdb8"
+    }
+  ],
+  "web_backend_attach_block": {
+    "attach_block_fleet53_start": 3493,
+    "attach_block_candidate_start": 3500,
+    "attach_block_equal_after_shift": true,
+    "attach_block_sha256": "c61bc56c0dc9b11aee748e0b368fed8f74496818ba1cb61f77db93f10e82222f"
+  },
+  "conclusion": "All terminal-controller, client-model, gateway stream-server, and GPUI terminal-presentation files are byte-identical to fleet53; terminal-responsibility blocks in changed main.rs are exactly equal after a uniform -117 line shift. backend.rs attach block is unchanged apart from surrounding feature additions."
+}

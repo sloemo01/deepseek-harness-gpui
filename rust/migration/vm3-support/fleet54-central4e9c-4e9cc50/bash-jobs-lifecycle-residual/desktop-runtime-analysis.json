@@ -1,0 +1,103 @@
+{
+  "generated_at": "2026-11-29T11:53:58.660692Z",
+  "probe": "controlled desktop-host admission",
+  "status": "completed",
+  "model": {
+    "provider": "nvidia-nim",
+    "model": "nvidia/nemotron-3.5-bolt-e4b"
+  },
+  "tool_count": 41,
+  "tool_names": [
+    "team_task_create",
+    "team_task_list",
+    "team_task_get",
+    "team_task_update",
+    "bash",
+    "read",
+    "write",
+    "edit",
+    "apply_patch",
+    "read_image",
+    "glob",
+    "grep",
+    "job_output",
+    "job_list",
+    "job_kill",
+    "schedule_create",
+    "schedule_list",
+    "schedule_view",
+    "schedule_edit",
+    "skill",
+    "get_goal",
+    "create_goal",
+    "update_goal",
+    "ask_user_question",
+    "todo_write",
+    "web_search",
+    "web_fetch",
+    "cordis_inspect",
+    "present",
+    "office_render",
+    "office_convert",
+    "office_recalculate",
+    "plugin_manager",
+    "exit_plan_mode",
+    "list_agents",
+    "wait_agent",
+    "send_message",
+    "list_subagent_models",
+    "subagent",
+    "subagent_fork",
+    "workflow"
+  ],
+  "required_tools_present": {
+    "bash": true,
+    "job_output": true,
+    "job_list": true,
+    "job_kill": true
+  },
+  "tool_call_count": 1,
+  "tool_result_count": 1,
+  "bash_call": {
+    "type": "tool/call",
+    "seq": 13,
+    "time": 1795953013304,
+    "data": {
+      "turn": 1,
+      "step": 1,
+      "callId": "call-8f3b8662-a1fc-4d30-af8f-cdda1967cdac",
+      "name": "bash",
+      "arguments": "{\"command\":\"printf desktop-bash-ok\",\"description\":\"Print the string desktop-bash-ok\"}"
+    }
+  },
+  "bash_result_text": "desktop-bash-ok",
+  "bash_result_meta": {
+    "cwd": "/private/tmp/dsh54-jobs-desktop-brdzw5zo/workspace"
+  },
+  "event_kinds": [
+    "agent/inbox/spliced",
+    "turn/start",
+    "agent/inbox/spliced",
+    "step/start",
+    "system/message",
+    "user/message",
+    "session/title",
+    "request/header",
+    "session/title-llm-request",
+    "session/title-llm-request",
+    "session/title",
+    "session/title",
+    "assistant/message",
+    "tool/call",
+    "tool/result",
+    "step/end",
+    "step/start",
+    "assistant/message",
+    "step/end",
+    "turn/end"
+  ],
+  "lifecycle_probe": {
+    "status": "not-launched",
+    "reason": "cooperative runtime lock was no longer owned by this lane when the lifecycle probe started; the probe refused before launching any process"
+  }
+}

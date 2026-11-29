@@ -1,0 +1,38 @@
+{
+  "candidate_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+  "files": {
+    "rust/apps/cli/src/legacy-payload-materializer.mjs": {
+      "candidate": {
+        "md5": "da458ddd6083b7e9fae49d7934b34aa1",
+        "bytes": 19867
+      },
+      "fleet53": {
+        "md5": "da458ddd6083b7e9fae49d7934b34aa1",
+        "bytes": 19867
+      },
+      "identical_candidate_fleet53": true
+    },
+    "rust/apps/cli/src/profile_resolution.rs": {
+      "candidate": {
+        "md5": "a8fe088cbf1fdd2adf876f829d9dd2a1",
+        "bytes": 27650
+      },
+      "fleet53": {
+        "md5": "a8fe088cbf1fdd2adf876f829d9dd2a1",
+        "bytes": 27650
+      },
+      "identical_candidate_fleet53": true
+    },
+    "rust/crates/boot/app-boot/src/units/u093a/inventory.rs": {
+      "candidate": {
+        "md5": "ec5c2f6a6b86ac4540c303006b6a94b8",
+        "bytes": 41363
+      },
+      "fleet53": {
+        "md5": "ec5c2f6a6b86ac4540c303006b6a94b8",
+        "bytes": 41363
+      },
+      "identical_candidate_fleet53": true
+    }
+  }
+}

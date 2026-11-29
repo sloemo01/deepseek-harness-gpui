@@ -1,0 +1,31 @@
+-- packages/client/ui-theme/src/client/FontFamilyRow.tsx:35-64 at 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+    35	export function FontFamilyRow({ t, role, setFontFamily, useStore }: FontFamilyRowComponentProps) {
+    36	  const value = useStore(s => s.fontFamilies[role])
+    37	  const title = t(`fontFamily.${role}.title`)
+    38	  const commit = (input: HTMLInputElement): void => {
+    39	    input.value = normalizeFontFamily(input.value)
+    40	    setFontFamily(input.value)
+    41	  }
+    42	  return (
+    43	    <div className={clsx(rowCss.row, rowCss.stacked)}>
+    44	      <div className={rowCss.rowText}>
+    45	        <div className={rowCss.title}>{title}</div>
+    46	        <div className={rowCss.desc}>{t(`fontFamily.${role}.description`)}</div>
+    47	      </div>
+    48	      <Input
+    49	        key={value}
+    50	        className={css.field as string}
+    51	        defaultValue={value}
+    52	        placeholder={t('fontFamily.placeholder')}
+    53	        aria-label={title}
+    54	        spellCheck={false}
+    55	        autoComplete="off"
+    56	        onBlur={(event) => { commit(event.currentTarget) }}
+    57	        maxLength={200}
+    58	        onKeyDown={(event) => {
+    59	          // oxlint-disable-next-line typescript/no-deprecated -- Some IMEs report composition only through keyCode 229.
+    60	          if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return
+    61	          if (event.key === 'Enter') event.currentTarget.blur()
+    62	        }}
+    63	      />
+    64	    </div>

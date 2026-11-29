@@ -1,0 +1,122 @@
+   769	fn shell_tool_description(kind: ShellToolKind) -> String {
+   770	    let shell = match kind {
+   771	        ShellToolKind::Bash => "bash",
+   772	        ShellToolKind::Pwsh => "pwsh",
+   773	    };
+   774	    format!(
+   775	        "Execute a {shell} command (`{shell} -c`) and return its stdout/stderr. Each call runs in a fresh shell; pass `workdir` instead of using `cd`. Managed `$DSH_*` variables expose current harness environment facts. Long output is truncated to its tail; the full output is saved to a file whose path is reported when available. Provide `description` before `command` in the arguments. Before any delete or move, verify that the resolved absolute target path is the intended one; never run it against a computed path you have not checked. An unset variable expands to an empty string, so guard variables in such paths with `${{VAR:?}}`. Commands may run under a file sandbox; a blocked file operation is reported as `[sandbox: file access denied under <mode> mode]`, a policy denial: do not retry another way."
+   776	    )
+   777	}
+   778	
+   779	fn shell_parameters(kind: ShellToolKind) -> Map<String, Value> {
+   780	    let command_name = kind.tool_name();
+   781	    json!({
+   782	        "type": "object",
+   783	        "additionalProperties": false,
+   784	        "required": ["description", "command"],
+   785	        "properties": {
+   786	            "description": {
+   787	                "type": "string",
+   788	                "description": "Clear, concise description of what this command does in active voice, 5-10 words (shown in the UI). Examples: \"ls\" → \"List files in current directory\"; \"git status\" → \"Show working tree status\"; \"npm install\" → \"Install package dependencies\"."
+   789	            },
+   790	            "command": {
+   791	                "type": "string",
+   792	                "description": format!("The {command_name} command to execute.")
+   793	            },
+   794	            "timeoutMs": {
+   795	                "type": "number",
+   796	                "description": "Timeout in milliseconds. The executor applies its configured default and cap, and kills the command on expiry."
+   797	            },
+   798	            "workdir": {
+   799	                "type": "string",
+   800	                "description": "Working directory for this command. Defaults to the session workspace; a relative path is resolved against it."
+   801	            },
+   802	            "run_in_background": {
+   803	                "type": "boolean",
+   804	                "description": "Run this command as a background job and return immediately. Use the job tools to read output, wait, or kill it."
+   805	            },
+   806	            "sandbox_permissions": {
+   807	                "type": "string",
+   808	                "enum": ["workspace-write", "danger-full-access"],
+   809	                "description": dsh_sandbox_sandbox::units::u110b::sandbox_permissions_description(kind.subject())
+   810	            },
+   811	            "justification": {
+   812	                "type": "string",
+   813	                "description": "Required with sandbox_permissions: one sentence for the user explaining why this exact command needs the wider access. Use the language of the user’s current request."
+   814	            }
+   815	        }
+   816	    })
+   817	    .as_object()
+   818	    .expect("shell parameters object")
+   819	    .clone()
+   820	}
+   821	
+   822	fn stream_schema() -> Value {
+   823	    json!({
+   824	        "type": "object",
+   825	        "additionalProperties": false,
+   826	        "required": ["text", "truncated"],
+   827	        "properties": {
+   828	            "text": { "type": "string" },
+   829	            "truncated": { "type": "boolean" },
+   830	            "spillPath": { "type": "string" }
+   831	        }
+   832	    })
+   833	}
+   834	
+   835	fn shell_output_schema() -> Value {
+   836	    let foreground = json!({
+   837	        "type": "object",
+   838	        "additionalProperties": false,
+   839	        "required": ["kind", "cwd", "exitCode", "signal", "timedOut", "aborted", "timeoutMs", "stdout", "stderr"],
+   840	        "properties": {
+   841	            "kind": { "type": "string", "const": "foreground" },
+   842	            "cwd": { "type": "string" },
+   843	            "exitCode": { "oneOf": [{ "type": "number" }, { "type": "null" }] },
+   844	            "signal": { "oneOf": [{ "type": "string" }, { "type": "null" }] },
+   845	            "timedOut": { "type": "boolean" },
+   846	            "aborted": { "type": "boolean" },
+   847	            "stopped": { "type": "string" },
+   848	            "timeoutMs": { "type": "number" },
+   849	            "stdout": stream_schema(),
+   850	            "stderr": stream_schema(),
+   851	            "sandbox": {
+   852	                "type": "object",
+   853	                "additionalProperties": false,
+   854	                "required": ["mode", "denied"],
+   855	                "properties": {
+   856	                    "mode": { "type": "string" },
+   857	                    "denied": { "type": "boolean" },
+   858	                    "enforcement": { "type": "string" },
+   859	                    "runnerFailed": { "type": "boolean" }
+   860	                }
+   861	            }
+   862	        }
+   863	    });
+   864	    json!({
+   865	        "oneOf": [
+   866	            foreground,
+   867	            {
+   868	                "type": "object",
+   869	                "additionalProperties": false,
+   870	                "required": ["kind", "jobId", "cwd"],
+   871	                "properties": {
+   872	                    "kind": { "type": "string", "const": "background" },
+   873	                    "jobId": { "type": "string" },
+   874	                    "cwd": { "type": "string" }
+   875	                }
+   876	            },
+   877	            {
+   878	                "type": "object",
+   879	                "additionalProperties": false,
+   880	                "required": ["kind", "cwd", "jobId", "timeoutMs", "output"],
+   881	                "properties": {
+   882	                    "kind": { "type": "string", "const": "promoted" },
+   883	                    "cwd": { "type": "string" },
+   884	                    "jobId": { "type": "string" },
+   885	                    "timeoutMs": { "type": "number" },
+   886	                    "output": { "type": "string" }
+   887	                }
+   888	            }
+   889	        ]
+   890	    })

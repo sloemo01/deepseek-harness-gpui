@@ -1,0 +1,60 @@
+{
+  "generated_at": "2026-11-29T11:53:51.952552Z",
+  "rows": [
+    {
+      "check": "manifest candidate commit and sha256 freshness",
+      "result": "pass",
+      "evidence": "binary-verification.json; build-manifest-copy.json"
+    },
+    {
+      "check": "serialized runtime launch and HTTP probes",
+      "result": "blocked",
+      "evidence": "runtime-blocked.json; /tmp/dsh54-runtime-lock never became available"
+    },
+    {
+      "check": "commands/execute production endpoint composition",
+      "result": "fail",
+      "evidence": "CEF54-01"
+    },
+    {
+      "check": "/compact oracle execution/result contract",
+      "result": "fail",
+      "evidence": "CEF54-02"
+    },
+    {
+      "check": "/feedback durable feedback/record contract",
+      "result": "fail",
+      "evidence": "CEF54-03"
+    },
+    {
+      "check": "unmatched command admission exact error/outcome",
+      "result": "fail",
+      "evidence": "CEF54-04"
+    },
+    {
+      "check": "successful /export command triggers browser ZIP download",
+      "result": "fail",
+      "evidence": "CEF54-05"
+    },
+    {
+      "check": "GPUI menu export oracle ZIP/per-session archive semantics",
+      "result": "fail",
+      "evidence": "CEF54-06"
+    },
+    {
+      "check": "archive streaming compression/bounded-memory transfer",
+      "result": "fail",
+      "evidence": "CEF54-07"
+    },
+    {
+      "check": "HTTP archive status/ZIP bytes at runtime",
+      "result": "blocked",
+      "evidence": "runtime-blocked.json"
+    },
+    {
+      "check": "desktop private cookie export authorization",
+      "result": "fail-static-runtime-unverified",
+      "evidence": "CEF54-08"
+    }
+  ]
+}

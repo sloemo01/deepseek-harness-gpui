@@ -1,0 +1,25 @@
+{
+  "oracle_pass": true,
+  "no404_static_pass": true,
+  "catalog_static_pass": false,
+  "checks": {
+    "oracle_catalog_exactly_six": true,
+    "oracle_order_is_name_sorted": true,
+    "candidate_runtime_sorts_by_name": true,
+    "candidate_wire_omits_absent_optional_fields": true,
+    "candidate_endpoint_implemented": true,
+    "desktop_registers_dispatcher_inventory": true,
+    "host_returns_404_only_for_unregistered_endpoint": true,
+    "gpui_calls_commands_list": true,
+    "profile_legacy_command_plugins_are_composed": true,
+    "js_mirror_registers_into_profile_commands_runtime": true,
+    "backend_constructs_separate_empty_registry": true,
+    "desktop_does_not_extract_commands_service": true,
+    "install_desktop_remote_has_no_commands_input": true,
+    "profile_tooling_has_no_commands_field": true,
+    "only_backend_command_runtime_call_is_endpoint_read": true,
+    "candidate_commands_list_reads_disconnected_empty_registry": true,
+    "static_no_404_control_flow": true,
+    "exact_catalog_statically_possible_through_endpoint": false
+  }
+}

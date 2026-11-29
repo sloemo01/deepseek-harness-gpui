@@ -1,0 +1,15 @@
+{
+  "binary_verified_before_wait": true,
+  "candidate_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+  "finished_at": "2026-11-29T11:52:13.435712Z",
+  "lane": "upload-gates-retry-residual",
+  "launched_at": null,
+  "lock": "/tmp/dsh54-runtime-lock",
+  "lock_acquired": false,
+  "lock_stolen": false,
+  "manifest_built_at": "2026-11-29T11:33:17.537254+00:00",
+  "note": "Atomic mkdir never succeeded while owned by other fleet54 lanes. Runtime smoke was not launched; static exact-candidate control-flow evidence is the basis for defect determinations.",
+  "product_process_launched": false,
+  "screenshots": [],
+  "status": "blocked-lock-contention"
+}

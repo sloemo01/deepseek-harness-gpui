@@ -1,0 +1,22 @@
+# git diff --name-only 6839679c8d6163bd9a392e397c242a1b385b661f 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- rust
+rust/apps/dsh-gpui/src/main.rs
+rust/apps/dsh-gpui/src/model_picker.rs
+rust/apps/dsh/src/runtime_boot.rs
+rust/apps/web/src/backend.rs
+rust/apps/web/src/bin/dsh-web.rs
+rust/crates/api/session-controller/src/units/u002/composer.rs
+rust/crates/boot/app-boot/src/units/u093a/agent_plane_bridge.rs
+rust/crates/boot/app-boot/src/units/u093a/mod.rs
+rust/crates/boot/app-boot/src/units/u093a/presets.rs
+rust/crates/boot/app-boot/src/units/u093a/subagent_service.rs
+rust/crates/bundle/web-app/oracle/presets/standard.patch.yml
+rust/crates/client/ui-session-panel/src/units/u126b/visibility.rs
+rust/crates/client/ui-tool/src/units/u127a/assembly.rs
+rust/crates/client/web/src/browser_app.rs
+rust/crates/client/web/src/browser_shell.css
+rust/crates/cordis/src/js_bridge/mod.rs
+rust/crates/cordis/src/js_bridge/node_worker.rs
+rust/crates/session/session-projection/src/integration.rs
+
+# terminal-ish changed paths
+none

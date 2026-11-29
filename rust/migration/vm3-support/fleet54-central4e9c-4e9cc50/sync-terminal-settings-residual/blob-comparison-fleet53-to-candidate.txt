@@ -1,0 +1,12 @@
+blob comparison fleet53 6839679c8d6163bd9a392e397c242a1b385b661f -> fleet54 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057
+rust/apps/dsh-gpui/src/remote.rs: fleet53=3959d17a23977bc097f5b113131bdd0982f20dfa fleet54=3959d17a23977bc097f5b113131bdd0982f20dfa IDENTICAL
+rust/crates/api/session-controller/src/units/u003/session.rs: fleet53=dfd57c353bd19342c9e35c36e1d3ac628546c486 fleet54=dfd57c353bd19342c9e35c36e1d3ac628546c486 IDENTICAL
+rust/crates/api/session-controller/src/units/u003/assistant_stream.rs: fleet53=eab04e47b0b988bee5d0ac646cf7bac06313ec6f fleet54=eab04e47b0b988bee5d0ac646cf7bac06313ec6f IDENTICAL
+rust/crates/api/session-controller/src/units/u003/wire.rs: fleet53=06c8415936b14c02f23e9d08ae3ff0d5debd22fe fleet54=06c8415936b14c02f23e9d08ae3ff0d5debd22fe IDENTICAL
+rust/crates/api/session-controller/src/units/u003/manager.rs: fleet53=f7ab825369fea7d87d908c266be81b6ce1cced6a fleet54=f7ab825369fea7d87d908c266be81b6ce1cced6a IDENTICAL
+rust/crates/api/terminal-controller/src/units/u004c/model.rs: fleet53=2386c0e1cadc295ba92fb035c9ca73c140035971 fleet54=2386c0e1cadc295ba92fb035c9ca73c140035971 IDENTICAL
+rust/crates/api/terminal-controller/src/units/u004b/terminal.rs: fleet53=82133660cf63e82668b6978e8a8961c4d2bebfa0 fleet54=82133660cf63e82668b6978e8a8961c4d2bebfa0 IDENTICAL
+rust/apps/dsh-gpui/src/models_host.rs: fleet53=53c87b7597a65c04caf781d1c2cb3f8f36d07bbe fleet54=53c87b7597a65c04caf781d1c2cb3f8f36d07bbe IDENTICAL
+rust/crates/client/ui-model-selection/src/units/u142b/mod.rs: fleet53=1d45fd7592e43c7ffb4481f5f11b6651fbc3f067 fleet54=1d45fd7592e43c7ffb4481f5f11b6651fbc3f067 IDENTICAL
+rust/apps/dsh-gpui/src/main.rs: fleet53=ce7f4304788b92e42ad23317d8f9a3a52360ff9d fleet54=7d61952304c5045d52e95c0dec5282f3979865ea CHANGED
+rust/apps/dsh-gpui/src/model_picker.rs: fleet53=2fe37a24790d834f7db9df0edbc36551decb2583 fleet54=a5e4dca818e3663ac4c61125d424ca1174a207d7 CHANGED

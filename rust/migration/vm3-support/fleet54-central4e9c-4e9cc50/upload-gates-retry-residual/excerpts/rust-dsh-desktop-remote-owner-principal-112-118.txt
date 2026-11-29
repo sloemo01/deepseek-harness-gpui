@@ -1,0 +1,7 @@
+112:        let peer = PeerScope::with_id(
+113:            peer_id,
+114:            Principal {
+115:                kind: PrincipalKind::Owner,
+116:                id: None,
+117:            },
+118:            Interactions::Answer,

@@ -1,0 +1,88 @@
+{
+  "candidate_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "analyzed_at": "2026-11-29T11:48:07.989231Z",
+  "method": "git show exact candidate commit; oracle files read at clean oracle HEAD; no product checkout mutation",
+  "unchanged_from_fleet53": {
+    "js_mirror": "rust/crates/core/tools/src/units/u022a/js_mirror.rs byte-identical to fleet53 6839679c",
+    "pipeline": "rust/crates/core/tools/src/units/u022b/pipeline.rs byte-identical to fleet53 6839679c"
+  },
+  "composition": {
+    "tool_fs_row": "rust/crates/bundle/base/oracle/cordis.patch.yml:302-306 matches oracle packages/bundle/base/cordis.patch.yml:302-306",
+    "fs_sandbox_row": "rust/crates/bundle/base/oracle/cordis.patch.yml:551-554 matches oracle packages/bundle/base/cordis.patch.yml:551-554",
+    "legacy_admissions": [
+      "@deepseek-ai/dsh-fs-local rust/crates/boot/app-boot/src/units/u093a/inventory.rs:403-405",
+      "@deepseek-ai/dsh-fs-sandbox rust/crates/boot/app-boot/src/units/u093a/inventory.rs:411-413",
+      "@deepseek-ai/dsh-tool-fs rust/crates/boot/app-boot/src/units/u093a/inventory.rs:619-621"
+    ],
+    "consequence": "fleet45 native read/write/edit implementation defects are stale as direct implementation claims; production executes oracle legacy JS closures through the bridge"
+  },
+  "capture_mirror_facts": {
+    "worker_capture_serializes": [
+      "callbackId",
+      "routingKey",
+      "name",
+      "description",
+      "parameters",
+      "outputSchema",
+      "timeoutMs",
+      "deferLoading",
+      "hasRender"
+    ],
+    "worker_capture_location": "rust/crates/cordis/src/js_bridge/node_worker.rs:3132-3142",
+    "capture_struct_location": "rust/crates/cordis/src/js_bridge/mod.rs:421-442",
+    "omitted_oracle_facets": [
+      "output.presentationMeta",
+      "presentCall",
+      "presentResult",
+      "isConcurrencySafe",
+      "projectContent",
+      "finalizeContent"
+    ],
+    "native_reconstruction": "rust/crates/core/tools/src/units/u022a/js_mirror.rs:296-313 sets presentation_meta None, is_concurrency_safe None, present_call None, present_result None",
+    "durable_meta_gate": "rust/crates/core/tools/src/units/u022b/pipeline.rs:909-919 writes result.meta only when presentation_meta exists"
+  },
+  "oracle_refs": {
+    "read_prompt": "packages/fs/tool-fs/src/read.ts:69-76",
+    "read_presentation": "packages/fs/tool-fs/src/read.ts:125-132",
+    "read_concurrency": "packages/fs/tool-fs/src/read.ts:137",
+    "write_prompt": "packages/fs/tool-fs/src/write.ts:63-72",
+    "write_sandbox_schema": "packages/fs/tool-fs/src/write.ts:84",
+    "write_presentation": "packages/fs/tool-fs/src/write.ts:104-110",
+    "write_presenters": "packages/fs/tool-fs/src/write.ts:136-151",
+    "edit_prompt": "packages/fs/tool-fs/src/edit.ts:77-84",
+    "edit_sandbox_schema": "packages/fs/tool-fs/src/edit.ts:98",
+    "edit_presentation": "packages/fs/tool-fs/src/edit.ts:114-118",
+    "edit_presenters": "packages/fs/tool-fs/src/edit.ts:153-167",
+    "sandbox": "packages/fs/tool-fs/src/sandbox.ts:44-72",
+    "read_card": "packages/client/ui-tool/src/client/tool/models/read-card-model.ts:49-118",
+    "diff_card": "packages/client/ui-tool/src/client/tool/models/diff-card-model.ts:102-118"
+  },
+  "candidate_prompt_bridge": {
+    "worker_dynamic_assembly": "rust/crates/cordis/src/js_bridge/node_worker.rs:7191-7201 assembles worker prompt sections during pre-step",
+    "native_merge": "rust/crates/api/session-controller/src/units/u002/composer.rs:950 and 1045-1096 merge worker sections into captured native sections",
+    "readiness_resolution": "rust/crates/api/session-controller/src/units/u002/composer.rs:2081-2093 and rust/crates/cordis/src/js_bridge/node_worker.rs:3088-3107 are new/changed readiness machinery",
+    "runtime_result": "despite this machinery, exact candidate cross-lane system/message remains content_count=0 sections=[]; see cross-lane-runtime-wire-extraction.json"
+  },
+  "static_defects": [
+    {
+      "id": "RWE-03",
+      "status": "residual",
+      "severity": "major",
+      "summary": "presentationMeta/presentCall/presentResult are mechanically dropped across the JS capture/native mirror boundary, so read lang/lines and write/edit diffs cannot persist or replay as oracle cards"
+    },
+    {
+      "id": "RWE-NEW-02",
+      "status": "residual",
+      "severity": "minor",
+      "summary": "oracle read isConcurrencySafe true is dropped, leaving mirrored reads exclusive in native scheduling"
+    }
+  ],
+  "fleet45_overlap": {
+    "RWE-01_read_cap": "stale-architecture/not-current-proof; production now uses oracle legacy closure, not old native module",
+    "RWE-02_astral_truncation": "stale-architecture/not-current-proof; production now uses oracle legacy closure",
+    "RWE-07_large_streaming": "stale-architecture/not-current-proof; production now uses oracle legacy closure",
+    "RWE-05_mutation_serialization": "stale-architecture/not-current-proof; production now uses oracle legacy closure",
+    "RWE-06_observation_owner_identity": "changed/static-improved; mirrorAgent is memoized in node_worker.rs and production fs-observation-policy row remains disabled at candidate and oracle"
+  }
+}

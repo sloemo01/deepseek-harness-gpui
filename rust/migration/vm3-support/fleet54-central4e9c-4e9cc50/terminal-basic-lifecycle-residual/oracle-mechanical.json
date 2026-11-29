@@ -1,0 +1,196 @@
+{
+  "generated_at": "2026-11-29T11:49:14.486524Z",
+  "oracle_root": "/Users/devin/repos/deepseek-harness",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "files": {
+    "packages/api/terminal-controller/src/shells.ts": {
+      "sha256": "f7e6be45e83c1761a4fd97bd6c019955b235bc0eca8c555e644178e57bda288f",
+      "bytes": 3428,
+      "required_pattern_hits": [
+        {
+          "pattern": "new Map<string, TerminalShell>",
+          "lines": [
+            70
+          ],
+          "present": true
+        },
+        {
+          "pattern": "return [...shells.values()]",
+          "lines": [
+            76
+          ],
+          "present": true
+        },
+        {
+          "pattern": "default first",
+          "lines": [
+            55
+          ],
+          "present": true
+        }
+      ]
+    },
+    "packages/api/terminal-controller/src/client/index.ts": {
+      "sha256": "e5f361aed6809a0feedbc1e07375257e3976b7d520be6b41aab3264d5858505f",
+      "bytes": 14764,
+      "required_pattern_hits": [
+        {
+          "pattern": "void view.refresh()",
+          "lines": [
+            116
+          ],
+          "present": true
+        },
+        {
+          "pattern": "result.value[0]",
+          "lines": [
+            184
+          ],
+          "present": true
+        }
+      ]
+    },
+    "packages/api/terminal-controller/src/terminal.ts": {
+      "sha256": "1faf2ecb36bf151165ceb8aed99fc7feb8f12533baeeb49684969946f3465363",
+      "bytes": 17635,
+      "required_pattern_hits": [
+        {
+          "pattern": "broadcastState()",
+          "lines": [
+            99,
+            116,
+            141,
+            152,
+            174,
+            323,
+            385
+          ],
+          "present": true
+        },
+        {
+          "pattern": "finally",
+          "lines": [
+            111
+          ],
+          "present": true
+        }
+      ]
+    },
+    "packages/api/terminal-controller/src/index.ts": {
+      "sha256": "ccffe5f66617e910ac42c41466412e1586ab0688ce8a598386f9b088264239af",
+      "bytes": 27645,
+      "required_pattern_hits": [
+        {
+          "pattern": "return [...owner.terminals.values(), ...owner.allocations.values()]",
+          "lines": [
+            182
+          ],
+          "present": true
+        },
+        {
+          "pattern": "listeners.delete(listener)",
+          "lines": [
+            299
+          ],
+          "present": true
+        },
+        {
+          "pattern": "owner.agentPending.add(id)",
+          "lines": [
+            235
+          ],
+          "present": true
+        }
+      ]
+    },
+    "packages/api/terminal-controller/src/client/model.ts": {
+      "sha256": "8852701faa0ab4616a24330b7aedf26af9369c33249b4f705c6a1347b4230f81",
+      "bytes": 19133,
+      "required_pattern_hits": [
+        {
+          "pattern": "if (this.creation !== undefined) return this.creation",
+          "lines": [
+            125
+          ],
+          "present": true
+        },
+        {
+          "pattern": "this.inventory.read(retry)",
+          "lines": [
+            133
+          ],
+          "present": true
+        },
+        {
+          "pattern": "await Promise.all(this.detaching)",
+          "lines": [
+            331
+          ],
+          "present": true
+        }
+      ]
+    },
+    "packages/client/ui-sidebar-terminal/src/client/terminal.tsx": {
+      "sha256": "3eb8cae6b8a2eec6b700de111f964395e0a1ec3879cd0ccdd1900c616dd4df15",
+      "bytes": 10187,
+      "required_pattern_hits": [
+        {
+          "pattern": "replaceTab: true",
+          "lines": [
+            33
+          ],
+          "present": true
+        },
+        {
+          "pattern": "missingTerminal",
+          "lines": [
+            31,
+            36,
+            42
+          ],
+          "present": true
+        },
+        {
+          "pattern": "new Terminal({",
+          "lines": [
+            102
+          ],
+          "present": true
+        },
+        {
+          "pattern": "xterm.onData",
+          "lines": [
+            119
+          ],
+          "present": true
+        }
+      ]
+    },
+    "packages/client/ui-sidebar-terminal/src/client/index.ts": {
+      "sha256": "0172d00b680623936444e79f21eeffd10b4cbd90993158998b07dbb2fafedea9",
+      "bytes": 10400,
+      "required_pattern_hits": [
+        {
+          "pattern": "ctx.sidebarRight.closeIn(sessionId, tab.id)",
+          "lines": [
+            124
+          ],
+          "present": true
+        }
+      ]
+    },
+    "packages/client/ui-sidebar-right/src/client/service.ts": {
+      "sha256": "a064826b3b905f0691e7ebffef6b532a164df759e1b0abb534b614abd5de0537",
+      "bytes": 42671,
+      "required_pattern_hits": [
+        {
+          "pattern": "this.closeHandlers.get(tab.kind)?.(sessionId, tab)",
+          "lines": [
+            463
+          ],
+          "present": true
+        }
+      ]
+    }
+  }
+}

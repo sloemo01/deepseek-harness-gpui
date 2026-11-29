@@ -1,0 +1,373 @@
+-- rust/apps/dsh-gpui/src/main.rs:17908-18279 at 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057
+ 17908	        let permission_unavailable =
+ 17909	            self.settings_descriptor_ready && !self.settings_values.contains_key("permission");
+ 17910	        if !permission_unavailable {
+ 17911	            display = display.child(self.permission_picker.clone());
+ 17912	            let mut permission_error = self
+ 17913	                .permission_descriptor_error
+ 17914	                .clone()
+ 17915	                .or_else(|| self.permission_directory.failure().cloned())
+ 17916	                .or_else(|| self.permission_error.clone());
+ 17917	            if permission_error.is_none()
+ 17918	                && let Some(catalog) = self.permission_directory.value()
+ 17919	            {
+ 17920	                let configured = self
+ 17921	                    .setting("permission", "defaultPreset")
+ 17922	                    .and_then(Value::as_str);
+ 17923	                let revision = self
+ 17924	                    .settings_values
+ 17925	                    .get("permission")
+ 17926	                    .and_then(|namespace| namespace.get("revision"))
+ 17927	                    .and_then(Value::as_u64)
+ 17928	                    .unwrap_or(0);
+ 17929	                if catalog
+ 17930	                    .default_choices(configured, revision, self.settings_writable)
+ 17931	                    .is_err()
+ 17932	                {
+ 17933	                    permission_error =
+ 17934	                        Some("permission catalog does not advertise its current default".into());
+ 17935	                }
+ 17936	            }
+ 17937	            if let Some(error) = permission_error {
+ 17938	                display = display.child(
+ 17939	                    div()
+ 17940	                        .py(px(6.0))
+ 17941	                        .text_size(px(12.0))
+ 17942	                        .line_height(px(18.0))
+ 17943	                        .text_color(p.alias_label_tertiary)
+ 17944	                        .child(Self::bounded_text(&error, 240)),
+ 17945	                );
+ 17946	            }
+ 17947	        }
+ 17948	
+ 17949	        let menu_open = self.language_menu_open;
+ 17950	        let mut language_control = div().relative().flex_none().child(
+ 17951	            div()
+ 17952	                .id("settings-language-selector")
+ 17953	                .flex()
+ 17954	                .items_center()
+ 17955	                .gap(px(12.0))
+ 17956	                .h(px(36.0))
+ 17957	                .px(px(14.0))
+ 17958	                .rounded(px(radius::MD))
+ 17959	                .bg(p.alias_bg_module_platform)
+ 17960	                .hover(|style| style.bg(p.alias_interactive_bg_hover))
+ 17961	                .cursor_pointer()
+ 17962	                .text_size(px(14.0))
+ 17963	                .line_height(px(22.0))
+ 17964	                .text_color(p.alias_label_primary)
+ 17965	                .on_mouse_down(
+ 17966	                    MouseButton::Left,
+ 17967	                    cx.listener(|this, _, _, cx| {
+ 17968	                        this.language_menu_open = !this.language_menu_open;
+ 17969	                        cx.stop_propagation();
+ 17970	                        cx.notify();
+ 17971	                    }),
+ 17972	                )
+ 17973	                .child(language_label)
+ 17974	                .child(
+ 17975	                    icon("chevron-down-outline")
+ 17976	                        .size(16.0)
+ 17977	                        .color(p.alias_label_primary),
+ 17978	                ),
+ 17979	        );
+ 17980	        if menu_open {
+ 17981	            language_control = language_control.child(
+ 17982	                div()
+ 17983	                    .absolute()
+ 17984	                    .top(px(40.0))
+ 17985	                    .right(px(0.0))
+ 17986	                    .min_w(px(144.0))
+ 17987	                    .p(px(4.0))
+ 17988	                    .rounded(px(dsh_ui_prelude::metrics::radius::LG))
+ 17989	                    .bg(p.menu_surface_fill)
+ 17990	                    .shadow(cx.theme().elevation_prominent(p.alias_border_l1))
+ 17991	                    .flex()
+ 17992	                    .flex_col()
+ 17993	                    .children(
+ 17994	                        [
+ 17995	                            Locale::Zh,
+ 17996	                            Locale::En,
+ 17997	                            Locale::Ja,
+ 17998	                            Locale::Es,
+ 17999	                            Locale::Fr,
+ 18000	                            Locale::De,
+ 18001	                            Locale::Ru,
+ 18002	                            Locale::Pt,
+ 18003	                        ]
+ 18004	                        .into_iter()
+ 18005	                        .map(|option| {
+ 18006	                            let selected = option == locale;
+ 18007	                            div()
+ 18008	                                .id(SharedString::from(format!(
+ 18009	                                    "settings-language-option-{}",
+ 18010	                                    option.code()
+ 18011	                                )))
+ 18012	                                .flex()
+ 18013	                                .items_center()
+ 18014	                                .gap(px(6.0))
+ 18015	                                .min_h(px(34.0))
+ 18016	                                .py(px(6.0))
+ 18017	                                .px(px(8.0))
+ 18018	                                .rounded(px(dsh_ui_prelude::metrics::radius::MD))
+ 18019	                                .cursor_pointer()
+ 18020	                                .text_size(px(13.0))
+ 18021	                                .line_height(px(20.0))
+ 18022	                                .text_color(p.alias_label_primary)
+ 18023	                                .hover(|style| style.bg(p.alias_interactive_bg_hover))
+ 18024	                                .on_mouse_down(
+ 18025	                                    MouseButton::Left,
+ 18026	                                    cx.listener(move |this, _, _, cx| {
+ 18027	                                        if this.settings_writable {
+ 18028	                                            this.select_locale(option, cx);
+ 18029	                                        }
+ 18030	                                        cx.stop_propagation();
+ 18031	                                    }),
+ 18032	                                )
+ 18033	                                .child(div().flex_1().min_w_0().child(option.endonym()))
+ 18034	                                .when(selected, |check| {
+ 18035	                                    check.child(
+ 18036	                                        icon("check-outline")
+ 18037	                                            .size(14.0)
+ 18038	                                            .color(p.alias_label_primary),
+ 18039	                                    )
+ 18040	                                })
+ 18041	                        }),
+ 18042	                    ),
+ 18043	            );
+ 18044	        }
+ 18045	        let preferences = div()
+ 18046	            .flex()
+ 18047	            .flex_col()
+ 18048	            .child(self.settings_row(
+ 18049	                language_title,
+ 18050	                None,
+ 18051	                Some(language_control.into_any_element()),
+ 18052	                cx,
+ 18053	            ))
+ 18054	            .child(self.appearance_row.clone())
+ 18055	            .child(self.font_settings_group.clone());
+ 18056	        page = page.child(group("general.group.general", preferences));
+ 18057	        display = display.child(self.transcript_settings.clone());
+ 18058	
+ 18059	        let dev_title = settings_shell::copy(locale, "developerTools.title");
+ 18060	        let dev_description = settings_shell::copy(locale, "developerTools.description");
+ 18061	        let toggle_label = if self.developer_tools {
+ 18062	            cx.t(ns::COMMON, "close")
+ 18063	        } else {
+ 18064	            cx.t(ns::COMMON, "ok")
+ 18065	        };
+ 18066	        let enabled = self.developer_tools;
+ 18067	        let developer_tools = self.settings_row(
+ 18068	            dev_title,
+ 18069	            Some(dev_description.into()),
+ 18070	            Some(
+ 18071	                switch_visual(enabled, cx)
+ 18072	                    .id("settings-developer-tools")
+ 18073	                    .cursor_pointer()
+ 18074	                    .on_click(cx.listener(move |this, _, window, cx| {
+ 18075	                        this.handle_settings_gesture(
+ 18076	                            settings_shell::Gesture::ToggleDeveloperTools(!enabled),
+ 18077	                            window,
+ 18078	                            cx,
+ 18079	                        );
+ 18080	                    }))
+ 18081	                    .into_any_element(),
+ 18082	            ),
+ 18083	            cx,
+ 18084	        );
+ 18085	        let _ = toggle_label;
+ 18086	
+ 18087	        let shortcut_keys = self
+ 18088	            .shortcut_system
+ 18089	            .registry
+ 18090	            .catalog()
+ 18091	            .into_iter()
+ 18092	            .find(|row| row.id.0 == "shortcuts.open")
+ 18093	            .map_or_else(Vec::new, |row| row.keys);
+ 18094	        let mut shortcut_row = shortcut_ui::settings_row(
+ 18095	            shortcut_ui::copy_message(locale, "settings"),
+ 18096	            shortcut_ui::copy_message(locale, "description"),
+ 18097	            shortcut_ui::copy_message(locale, "view"),
+ 18098	            &shortcut_keys,
+ 18099	            p,
+ 18100	            cx.listener(|this, _, window, cx| this.open_shortcut_reference(window, cx)),
+ 18101	        );
+ 18102	        if !shortcut_keys.is_empty() {
+ 18103	            let label = shortcut_ui::copy_message(locale, "global-hint").to_owned();
+ 18104	            let keys = shortcut_keys.clone();
+ 18105	            shortcut_row = shortcut_row.tooltip(move |_, cx| {
+ 18106	                cx.new(|_| ShortcutTooltip {
+ 18107	                    label: label.clone().into(),
+ 18108	                    keys: keys.clone(),
+ 18109	                })
+ 18110	                .into()
+ 18111	            });
+ 18112	        }
+ 18113	        let interaction = div()
+ 18114	            .flex()
+ 18115	            .flex_col()
+ 18116	            .child(self.enter_behavior_row.clone());
+ 18117	
+ 18118	        let link_opening = self
+ 18119	            .setting("ui-chat", "linkOpening")
+ 18120	            .and_then(Value::as_str)
+ 18121	            .and_then(LinkOpening::parse)
+ 18122	            .unwrap_or_default();
+ 18123	        let link_label = chat_t(
+ 18124	            locale,
+ 18125	            match link_opening {
+ 18126	                LinkOpening::Sidebar => "settings.links.sidebar",
+ 18127	                LinkOpening::NewTab => "settings.links.newTab",
+ 18128	            },
+ 18129	        );
+ 18130	        let interaction = interaction
+ 18131	            .child(self.settings_row(
+ 18132	                chat_t(locale, "settings.links.title"),
+ 18133	                Some(chat_t(locale, "settings.links.description").into()),
+ 18134	                Some(self.settings_button(
+ 18135	                    "settings-link-opening",
+ 18136	                    link_label.into(),
+ 18137	                    |this, _, cx| {
+ 18138	                        let current = this
+ 18139	                            .setting("ui-chat", "linkOpening")
+ 18140	                            .and_then(Value::as_str)
+ 18141	                            .and_then(LinkOpening::parse)
+ 18142	                            .unwrap_or_default();
+ 18143	                        let next = match current {
+ 18144	                            LinkOpening::Sidebar => LinkOpening::NewTab,
+ 18145	                            LinkOpening::NewTab => LinkOpening::Sidebar,
+ 18146	                        };
+ 18147	                        this.persist_setting("ui-chat", "linkOpening", json!(next.as_str()));
+ 18148	                        cx.notify();
+ 18149	                    },
+ 18150	                    cx,
+ 18151	                )),
+ 18152	                cx,
+ 18153	            ))
+ 18154	            .child(shortcut_row);
+ 18155	
+ 18156	        let performance = self
+ 18157	            .setting("ui-chat", "performanceUsage")
+ 18158	            .and_then(Value::as_str)
+ 18159	            .and_then(PerformanceUsageMode::parse)
+ 18160	            .unwrap_or_default();
+ 18161	        let performance_label = chat_t(
+ 18162	            locale,
+ 18163	            match performance {
+ 18164	                PerformanceUsageMode::Compact => "settings.performance.compact",
+ 18165	                PerformanceUsageMode::Detailed => "settings.performance.detailed",
+ 18166	            },
+ 18167	        );
+ 18168	        let performance_row = self
+ 18169	            .settings_row(
+ 18170	                chat_t(locale, "settings.performance.title"),
+ 18171	                Some(chat_t(locale, "settings.performance.description").into()),
+ 18172	                Some(self.settings_button(
+ 18173	                    "settings-performance-usage",
+ 18174	                    performance_label.into(),
+ 18175	                    |this, _, cx| {
+ 18176	                        let current = this
+ 18177	                            .setting("ui-chat", "performanceUsage")
+ 18178	                            .and_then(Value::as_str)
+ 18179	                            .and_then(PerformanceUsageMode::parse)
+ 18180	                            .unwrap_or_default();
+ 18181	                        let next = match current {
+ 18182	                            PerformanceUsageMode::Compact => PerformanceUsageMode::Detailed,
+ 18183	                            PerformanceUsageMode::Detailed => PerformanceUsageMode::Compact,
+ 18184	                        };
+ 18185	                        this.persist_setting("ui-chat", "performanceUsage", json!(next.as_str()));
+ 18186	                        cx.notify();
+ 18187	                    },
+ 18188	                    cx,
+ 18189	                )),
+ 18190	                cx,
+ 18191	            )
+ 18192	            .border_b(px(0.0));
+ 18193	
+ 18194	        // Oracle `configForms.whileServed` lifetimes: each feature row exists
+ 18195	        // only while the Host serves its owning settings namespace, so a
+ 18196	        // composition without the owner plugin shows no trace of the row.
+ 18197	        if self.settings_served.contains("action-cards") {
+ 18198	            display = display.child(
+ 18199	                self.settings_row(
+ 18200	                    action_cards_copy(locale, "settings.title")
+ 18201	                        .unwrap_or("Personalized recommendations"),
+ 18202	                    Some(
+ 18203	                        action_cards_copy(locale, "settings.description")
+ 18204	                            .unwrap_or("")
+ 18205	                            .into(),
+ 18206	                    ),
+ 18207	                    Some(
+ 18208	                        switch_visual(self.action_cards_enabled, cx)
+ 18209	                            .id("settings-action-cards")
+ 18210	                            .cursor_pointer()
+ 18211	                            .on_click(cx.listener(move |this, _, _, cx| {
+ 18212	                                let enabled = !this.action_cards_enabled;
+ 18213	                                this.action_cards_enabled = enabled;
+ 18214	                                this.persist_setting("action-cards", "enabled", json!(enabled));
+ 18215	                                cx.notify();
+ 18216	                            }))
+ 18217	                            .into_any_element(),
+ 18218	                    ),
+ 18219	                    cx,
+ 18220	                ),
+ 18221	            );
+ 18222	        }
+ 18223	
+ 18224	        page = page
+ 18225	            .child(group(
+ 18226	                "general.group.display",
+ 18227	                display.child(developer_tools).child(performance_row),
+ 18228	            ))
+ 18229	            .child(group("general.group.interaction", interaction));
+ 18230	
+ 18231	        if self.settings_served.contains("session-log-deepseek") {
+ 18232	            page = page.child(group(
+ 18233	                "general.group.data",
+ 18234	                div().child(
+ 18235	                    self.settings_row(
+ 18236	                        session_log_copy(locale, "title").unwrap_or("Session log"),
+ 18237	                        Some(session_log_copy(locale, "description").unwrap_or("").into()),
+ 18238	                        Some(
+ 18239	                            switch_visual(self.session_log_upload, cx)
+ 18240	                                .id("settings-session-log-upload")
+ 18241	                                .cursor_pointer()
+ 18242	                                .on_click(cx.listener(move |this, _, _, cx| {
+ 18243	                                    let enabled = !this.session_log_upload;
+ 18244	                                    this.session_log_upload = enabled;
+ 18245	                                    this.persist_setting(
+ 18246	                                        "session-log-deepseek",
+ 18247	                                        "enabled",
+ 18248	                                        json!(enabled),
+ 18249	                                    );
+ 18250	                                    cx.notify();
+ 18251	                                }))
+ 18252	                                .into_any_element(),
+ 18253	                        ),
+ 18254	                        cx,
+ 18255	                    )
+ 18256	                    .border_b(px(0.0)),
+ 18257	                ),
+ 18258	            ));
+ 18259	        }
+ 18260	
+ 18261	        let channel_snapshot = self.settings_desktop_channel.snapshot().clone();
+ 18262	        let mut updates =
+ 18263	            div()
+ 18264	                .flex()
+ 18265	                .flex_col()
+ 18266	                .child(desktop_shell::views::render_desktop_channel_row(
+ 18267	                    &channel_snapshot,
+ 18268	                    self.desktop_channel_menu_open,
+ 18269	                    locale,
+ 18270	                    &self.settings_dispatch,
+ 18271	                    cx,
+ 18272	                ));
+ 18273	
+ 18274	        if let Some(version) = client_build_version() {
+ 18275	            updates = updates.child(desktop_shell::views::render_current_version_row(
+ 18276	                version, locale, cx,
+ 18277	            ));
+ 18278	        }
+ 18279	        page.child(group("general.group.updates", updates))

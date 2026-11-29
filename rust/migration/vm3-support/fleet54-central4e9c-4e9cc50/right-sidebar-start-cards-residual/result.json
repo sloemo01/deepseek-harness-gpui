@@ -1,0 +1,243 @@
+{
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/right-sidebar-start-cards-residual",
+  "binary_built_at": "2026-11-29T11:33:17.537254+00:00",
+  "binary_verification": {
+    "binaries": {
+      "dsh": {
+        "manifest_mtime": "2026-11-29T11:33:17.313430+00:00",
+        "manifest_sha256": "694fafc98efc8008d6109e12cfacbee27c808d8d3ca8ed21ce19aa149c188c58",
+        "manifest_size": 59126688,
+        "mtime_epoch": 1795951997.31343,
+        "mtime_utc": "2026-11-29T11:33:17Z",
+        "path": "/Users/devin/dsh-fleet54-runtime/dsh",
+        "sha256": "694fafc98efc8008d6109e12cfacbee27c808d8d3ca8ed21ce19aa149c188c58",
+        "sha256_match": true,
+        "size": 59126688,
+        "size_match": true
+      },
+      "dsh-gpui": {
+        "manifest_mtime": "2026-11-29T11:33:17.409582+00:00",
+        "manifest_sha256": "571c520073f6e8bc1aaa1321e83364e8793bad1cee06ce11ac979b7c0ac911c0",
+        "manifest_size": 59442784,
+        "mtime_epoch": 1795951997.4095821,
+        "mtime_utc": "2026-11-29T11:33:17Z",
+        "path": "/Users/devin/dsh-fleet54-runtime/dsh-gpui",
+        "sha256": "571c520073f6e8bc1aaa1321e83364e8793bad1cee06ce11ac979b7c0ac911c0",
+        "sha256_match": true,
+        "size": 59442784,
+        "size_match": true
+      }
+    },
+    "fresh": true,
+    "manifest": "/Users/devin/dsh-fleet54-runtime/build-manifest.json",
+    "manifest_built_at": "2026-11-29T11:33:17.537254+00:00",
+    "manifest_candidate_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+    "mismatches": [],
+    "verified_at": "2026-11-29T11:35:06Z"
+  },
+  "candidate_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+  "central_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+  "defect_count": 4,
+  "defects": [
+    {
+      "classification": "residual",
+      "id": "D1-browser-card-missing",
+      "proof": "static + runtime",
+      "severity": "user-visible order/content mismatch",
+      "summary": "Start guide fixed cards are Workspace files -> New terminal -> More tools; Browser order-30 card is absent despite existing locale copy."
+    },
+    {
+      "classification": "residual",
+      "id": "D2-shortcut-chip-hardcoded-web-binding",
+      "proof": "static + runtime",
+      "severity": "user-visible incorrect shortcut",
+      "summary": "Workspace files chip is hardcoded \u2325\u2318P on macOS rather than live shortcut catalog desktop default \u2318P."
+    },
+    {
+      "classification": "residual",
+      "id": "D3-unsafe-overflow-centering",
+      "proof": "static",
+      "severity": "overflow geometry mismatch",
+      "summary": "Guide uses plain justify_center at main.rs:16223 rather than oracle safe center."
+    },
+    {
+      "classification": "residual",
+      "id": "D4-existing-files-page-leaves-guide-open",
+      "proof": "static control flow",
+      "severity": "navigation state mismatch",
+      "summary": "open_dock_page returns early for an existing Files/Browser page before guide-close logic."
+    }
+  ],
+  "fixed_or_passing_scope": [
+    "Workspace files localized copy comes from files guide.title/guide.description",
+    "New terminal card directly follows files as order-20 entry (subject to missing upstream Browser ordering)",
+    "card numeric geometry chain matches oracle for the cards that exist",
+    "column gap/padding/scrolling/hero/trailing-lift numerics match oracle except safe-centering defect"
+  ],
+  "generated_at": "2026-11-29T11:41:13Z",
+  "lane": "right-sidebar-start-cards-residual",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "pass_fail_matrix": "pass-fail-matrix.json",
+  "prior_fleet45_candidate": "94dca89161d346718661593dcac0d0b06be36273",
+  "prior_fleet53_candidate": "6839679c8d6163bd9a392e397c242a1b385b661f",
+  "runtime_confirmation": {
+    "browser_card_visible": false,
+    "cards_visible_in_order": [
+      "Workspace files",
+      "New terminal",
+      "More tools"
+    ],
+    "notes": "Preview Notice overlays the left side of the card column but does not obscure the right edge/count/order. The zoom shows exactly three adjacent card capsules; first is Workspace files, second terminal, third More tools. No Browser capsule appears between terminal and More tools.",
+    "workspace_files_chip_visible": "\u2325 \u2318 P"
+  },
+  "runtime_times": {
+    "binary_built_at": "2026-11-29T11:33:17.537254+00:00",
+    "binary_verified_at": "2026-11-29T11:35:06Z",
+    "launch_at": "2026-11-29T11:36:04Z",
+    "lock_acquired_at": "2026-11-29T11:36:04Z",
+    "lock_released_at": "2026-11-29T11:36:58Z",
+    "screenshot_at": "2026-11-29T11:36:56Z"
+  },
+  "static_proof": {
+    "browser_card_id_present": false,
+    "browser_guide_copy_reference_in_guide_composition": false,
+    "browser_guide_copy_reference_note": "The composition contains the string browser only in More-menu action dispatch (id.starts_with(\"browser:\")); it contains no Browser fixed card, browser guide.title call, browser guide.description call, or browser artwork.",
+    "browser_locale_copy_exists": true,
+    "browser_locale_lines": [
+      48,
+      49
+    ],
+    "candidate": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+    "corrected_at": "2026-11-29T11:38:18Z",
+    "fixed_card_ids_in_source_order": [
+      {
+        "id": "guide-entry-files-workspace",
+        "line": 16436
+      },
+      {
+        "id": "terminal-guide-entry",
+        "line": 16495
+      },
+      {
+        "id": "guide-entry-more-tools",
+        "line": 16527
+      }
+    ],
+    "generated_at": "2026-11-29T11:36:51Z",
+    "guide_centering": {
+      "oracle_requires_safe_center": true,
+      "plain_justify_center_line": 16223
+    },
+    "hardcoded_files_shortcut": {
+      "macos_vector_line": 16426,
+      "non_macos_vector_line": 16428,
+      "render_line": 16490
+    },
+    "more_menu": {
+      "empty_entries_line": 16579,
+      "entries_literal": true
+    },
+    "native_app_keybinding_lines": [
+      21223,
+      21280
+    ],
+    "open_dock_page": {
+      "existing_early_return_bypasses_guide_close": true,
+      "existing_return_line": 13952,
+      "function_line": 13940,
+      "guide_close_line": 13966
+    },
+    "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+    "prior_fleet45_candidate": "94dca89161d346718661593dcac0d0b06be36273",
+    "prior_fleet53_candidate": "6839679c8d6163bd9a392e397c242a1b385b661f",
+    "regions": {
+      "guide_composition": {
+        "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057": {
+          "bytes": 19109,
+          "sha256": "387c60f642063b6981a73f07518fcca53519647330d29c2bdc9547312fcc094e",
+          "start_line": 16218
+        },
+        "6839679c8d6163bd9a392e397c242a1b385b661f": {
+          "bytes": 19109,
+          "sha256": "387c60f642063b6981a73f07518fcca53519647330d29c2bdc9547312fcc094e",
+          "start_line": 16335
+        },
+        "94dca89161d346718661593dcac0d0b06be36273": {
+          "bytes": 19185,
+          "sha256": "9f40609663f4c33cd75e9ee892ccf2738cccd64585d42aeaa7d49340707dd8d3",
+          "start_line": 16182
+        },
+        "candidate_equals_fleet45": false,
+        "candidate_equals_fleet53": true
+      },
+      "more_menu_empty_entries": {
+        "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057": {
+          "bytes": 2255,
+          "sha256": "4876ed80c56102b414b16d2884fb2b1fc5a6b5b58195bd5b163e0cbfc923975f",
+          "start_line": 16579
+        },
+        "6839679c8d6163bd9a392e397c242a1b385b661f": {
+          "bytes": 2255,
+          "sha256": "4876ed80c56102b414b16d2884fb2b1fc5a6b5b58195bd5b163e0cbfc923975f",
+          "start_line": 16696
+        },
+        "94dca89161d346718661593dcac0d0b06be36273": {
+          "bytes": 2255,
+          "sha256": "4876ed80c56102b414b16d2884fb2b1fc5a6b5b58195bd5b163e0cbfc923975f",
+          "start_line": 16546
+        },
+        "candidate_equals_fleet45": true,
+        "candidate_equals_fleet53": true
+      },
+      "open_dock_page": {
+        "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057": {
+          "bytes": 1342,
+          "sha256": "6609c6a8ddbc8894716e7f87234082d849dfdf83c3c2ff358b75412a50c6c495",
+          "start_line": 13940
+        },
+        "6839679c8d6163bd9a392e397c242a1b385b661f": {
+          "bytes": 1342,
+          "sha256": "6609c6a8ddbc8894716e7f87234082d849dfdf83c3c2ff358b75412a50c6c495",
+          "start_line": 14057
+        },
+        "94dca89161d346718661593dcac0d0b06be36273": {
+          "bytes": 1342,
+          "sha256": "6609c6a8ddbc8894716e7f87234082d849dfdf83c3c2ff358b75412a50c6c495",
+          "start_line": 13902
+        },
+        "candidate_equals_fleet45": true,
+        "candidate_equals_fleet53": true
+      },
+      "post_more_tail": {
+        "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057": {
+          "bytes": 109,
+          "sha256": "2ec62b80ff2edcc8960f43e8651e13a53655c604240f4de1245983818817d546",
+          "start_line": 16649
+        },
+        "6839679c8d6163bd9a392e397c242a1b385b661f": {
+          "bytes": 109,
+          "sha256": "2ec62b80ff2edcc8960f43e8651e13a53655c604240f4de1245983818817d546",
+          "start_line": 16766
+        },
+        "94dca89161d346718661593dcac0d0b06be36273": {
+          "bytes": 109,
+          "sha256": "2ec62b80ff2edcc8960f43e8651e13a53655c604240f4de1245983818817d546",
+          "start_line": 16616
+        },
+        "candidate_equals_fleet45": true,
+        "candidate_equals_fleet53": true
+      }
+    },
+    "source_method": "git show exact immutable commits; no mutable checkout source used for candidate facts",
+    "workspace_files_shortcut_defaults_lines": [
+      46,
+      51
+    ],
+    "workspace_files_shortcut_truth": {
+      "oracle_desktop_macos": "KeyP + primary (\u2318P)",
+      "rust_defaults_file": "rust/crates/client/ui-sidebar-files/src/units/u162b/plugin.rs"
+    }
+  },
+  "status": "fail",
+  "summary": "FAIL: exact candidate 4e9cc501 still shows/composes only Workspace files, New terminal, More tools; Browser card remains missing, files shortcut remains hardcoded \u2325\u2318P, guide centering remains unsafe, and existing-page reveal still bypasses guide close. All four fleet45/fleet53 defects are residual; no new scoped defect found."
+}

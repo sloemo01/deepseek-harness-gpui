@@ -1,0 +1,16 @@
+13014:    fn reconcile_composer_attachment_session(&mut self, cx: &mut Context<Self>) {
+13015:        let session = self
+13016:            .runtime
+13017:            .read(cx)
+13018:            .active_session_id
+13019:            .as_ref()
+13020:            .map(|session| session.as_str().to_owned());
+13021:        if self.composer_attachment_session == session {
+13022:            return;
+13023:        }
+13024:        self.composer_attachment_session = session;
+13025:        if !self.composer_attachments.is_empty() {
+13026:            self.composer_attachments.clear();
+13027:            self.sync_composer_attachment_view(cx);
+13028:        }
+13029:    }

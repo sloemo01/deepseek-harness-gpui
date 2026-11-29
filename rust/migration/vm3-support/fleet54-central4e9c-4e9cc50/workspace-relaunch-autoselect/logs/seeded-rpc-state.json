@@ -1,0 +1,18 @@
+{
+  "captured_at": "2026-11-29T11:52:12.894538Z",
+  "round": "seeded",
+  "selection": {
+    "exists": false,
+    "path": "/tmp/dsh54-workspace-relaunch-rpc-runtime/instance/client-local-storage.json"
+  },
+  "sessions": [
+    {
+      "contains_probe": true,
+      "event_lines": 12,
+      "session_id": "session-3891d2c7-752d-4faa-a7ea-1a454fda8c97",
+      "sha256": "b8af09c6c00c8da426536677a13e65db7649478be65cf43f5b0406f4a3d8a188",
+      "size": 12943,
+      "text_excerpt": "{\"type\":\"session\",\"version\":4,\"id\":\"session-3891d2c7-752d-4faa-a7ea-1a454fda8c97\",\"createdAt\":1795953128653,\"isSeeded\":false,\"delegationDepth\":0,\"cwd\":\"/private/tmp/dsh54-workspace-relaunch-rpc-runtime/workspace-target\",\"agentPreset\":\"standard\"}\n{\"type\":\"session/title\",\"seq\":0,\"time\":1795953128658,\"data\":{\"title\":\"fleet54 relaunch probe row\",\"messageSeqs\":[],\"source\":{\"kind\":\"user\"}}}\n{\"type\":\"agent/inbox/spliced\",\"seq\":1,\"time\":1795953128659,\"data\":{\"target\":\"next-turn\",\"start\":0,\"inserted\":[{\"id\":\"29a8f723-4144-4ce0-89a7-8cd8ce2ddcc4\",\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"fleet54 relaunch hydration probe alpha\"}],\"source\":{\"kind\":\"user\",\"rpcId\":\"wra54-prompt\"}}]}}\n{\"type\":\"turn/start\",\"seq\":2,\"time\":1795953128660,\"data\":{\"turn\":1}}\n{\"type\":\"agent/inbox/spliced\",\"seq\":3,\"time\":1795953128660,\"data\":{\"target\":\"next-turn\",\"start\":0,\"removedCount\":1,\"inserted\":[]}}\n{\"type\":\"step/start\",\"seq\":4,\"time\":1795953128660,\"data\":{\"turn\":1,\"step\":1}}\n{\"type\":\"system/message\",\"seq\":5,\"time\":1795953128661,\"data\":{\"turn\":1,\"step\":1,\"message\":{\"id\":\"8b98c9de-4557-407c-8662-6cf1e29aa168\",\"role\":\"system\",\"content\":[],\"source\":{\"kind\":\"system-prompt\",\"sections\":[]}}},\"surfaceOp\":\"append\"}\n{\"type\":\"user/message\",\"seq\":6,\"time\":1795953128661,\"data\":{\"id\":\"29a8f723-4144-4ce0-89a7-8cd8ce2ddcc4\",\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"fleet54 relaunch hydration probe alpha\"}],\"source\":{\"kind\":\"user\",\"rpcId\":\"wra54-prompt\"}},\"surfaceOp\":\"append\"}"
+    }
+  ]
+}

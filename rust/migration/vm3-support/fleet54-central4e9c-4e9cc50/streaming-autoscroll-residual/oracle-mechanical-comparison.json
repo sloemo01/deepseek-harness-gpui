@@ -1,0 +1,94 @@
+{
+  "generated_at": "2026-11-29T11:37:24.844863Z",
+  "generated_by": "exact candidate git show plus oracle file reads; booleans are direct substring/structural marker checks",
+  "candidate_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "comparisons": [
+    {
+      "contract": "streaming text propagates to MarkdownText",
+      "oracle_markers": {
+        "streaming_prop_passed": true,
+        "streaming_renderer_persistent": true,
+        "settled_path_clears_streamer": true
+      },
+      "candidate_markers": {
+        "row_carries_streaming": true,
+        "production_render_destructures_only_text": true,
+        "production_reparses_without_streaming": true,
+        "streaming_renderer_defined_but_no_production_consumer": true
+      },
+      "mechanical_parity": false,
+      "defect": "SA-2"
+    },
+    {
+      "contract": "tail reasoning receives running state and running summary chrome",
+      "oracle_markers": {
+        "streaming_to_last_reasoning": true,
+        "running_summary": true,
+        "running_shimmer_state": true
+      },
+      "candidate_markers": {
+        "reasoning_projection_has_no_status_or_running": true,
+        "running_hardcoded_false": true
+      },
+      "mechanical_parity": false,
+      "defect": "SA-1"
+    },
+    {
+      "contract": "tip growth follows only when tail ownership is still held",
+      "oracle_markers": {
+        "tip_requires_following_tail": true,
+        "released_reader_reconciles_anchor": true
+      },
+      "candidate_markers": {
+        "row_count_change_calls_reset": true,
+        "reset_clears_bottom_sentinel": true,
+        "bottom_none_means_tail": true
+      },
+      "mechanical_parity": false,
+      "defect": "SA-3"
+    },
+    {
+      "contract": "bottom ownership uses oracle floor tolerance",
+      "oracle_markers": {
+        "threshold_24": true,
+        "threshold_plus_one": true,
+        "within_threshold": true
+      },
+      "candidate_markers": {
+        "exact_equality_repins": true,
+        "any_nonfloor_write_some": true,
+        "no_25px_tolerance_in_candidate_or_gpui": true
+      },
+      "mechanical_parity": false,
+      "defect": "SA-5"
+    },
+    {
+      "contract": "back-to-bottom visible for every released tail ownership",
+      "oracle_markers": {
+        "visibility_negated_following_tail": true
+      },
+      "candidate_markers": {
+        "local_visibility_requires_visible_end_before_count": true,
+        "affordance_conditional_on_local_flag": true
+      },
+      "mechanical_parity": false,
+      "defect": "SA-6"
+    },
+    {
+      "contract": "back-to-bottom restores follow-tail ownership rather than a one-shot reveal",
+      "oracle_markers": {
+        "return_to_bottom_calls_follow_tail": true,
+        "return_cancels_navigation": true
+      },
+      "candidate_markers": {
+        "click_calls_reveal": true,
+        "click_hides_local_flag": true,
+        "reveal_stores_some_offset": true
+      },
+      "mechanical_parity": false,
+      "defect": "SA-7"
+    }
+  ],
+  "summary": "All six oracle contracts mechanically mismatch exact candidate behavior markers; no hand-waved similarity is used."
+}

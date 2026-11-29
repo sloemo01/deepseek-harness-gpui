@@ -1,0 +1,79 @@
+# exact-candidate grep checks
+commit 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057
+## main.rs pattern missingTerminal
+NO MATCH
+## main.rs pattern terminal-new-missing
+NO MATCH
+## main.rs pattern TerminalBodyView
+NO MATCH
+## main.rs pattern evaluate_terminal_key
+NO MATCH
+## main.rs pattern terminal_paste_data
+NO MATCH
+## main.rs pattern terminal_selection_text
+NO MATCH
+## main.rs pattern terminal_cell_in_selection
+NO MATCH
+## main.rs pattern terminal_word_selection
+NO MATCH
+## u168c helper definitions
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-sidebar-terminal/src/units/u168c/input.rs:187:pub fn evaluate_terminal_key(input: TerminalKeyInput<'_>) -> TerminalKeyAction {
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-sidebar-terminal/src/units/u168c/input.rs:362:pub fn terminal_paste_data(text: &str, bracketed_paste_mode: bool) -> String {
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-sidebar-terminal/src/units/u168c/input.rs:377:        evaluate_terminal_key(TerminalKeyInput {
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-sidebar-terminal/src/units/u168c/input.rs:443:            evaluate_terminal_key(TerminalKeyInput {
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-sidebar-terminal/src/units/u168c/input.rs:463:            evaluate_terminal_key(TerminalKeyInput {
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-sidebar-terminal/src/units/u168c/input.rs:483:        assert_eq!(terminal_paste_data("a\nb", true), "\x1b[200~a\rb\x1b[201~");
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-sidebar-terminal/src/units/u168c/input.rs:484:        assert_eq!(terminal_paste_data("a\nb", false), "a\rb");
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-sidebar-terminal/src/units/u168c/mod.rs:18:    evaluate_terminal_key, prepare_terminal_paste_text, terminal_paste_data,
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-sidebar-terminal/src/units/u168c/mod.rs:29:    selection_end_for_length, terminal_cell_in_selection, terminal_line_selection,
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-sidebar-terminal/src/units/u168c/mod.rs:30:    terminal_row_text, terminal_row_trimmed_len, terminal_selection_text, terminal_word_selection,
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-sidebar-terminal/src/units/u168c/selection.rs:140:pub fn terminal_selection_text(
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-sidebar-terminal/src/units/u168c/selection.rs:209:pub fn terminal_cell_in_selection(
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-sidebar-terminal/src/units/u168c/selection.rs:440:/// terminal columns, so copying it through `terminal_selection_text` reproduces
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-sidebar-terminal/src/units/u168c/selection.rs:442:pub fn terminal_word_selection(
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-sidebar-terminal/src/units/u168c/selection.rs:568:            terminal_selection_text(
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-sidebar-terminal/src/units/u168c/selection.rs:579:            terminal_selection_text(
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-sidebar-terminal/src/units/u168c/selection.rs:597:            terminal_selection_text(
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-sidebar-terminal/src/units/u168c/selection.rs:608:            terminal_selection_text(
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-sidebar-terminal/src/units/u168c/selection.rs:624:            terminal_word_selection(&screen, 30, TerminalGridPosition::new(0, 7), false)
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-sidebar-terminal/src/units/u168c/selection.rs:628:            terminal_selection_text(
+## controller watch cleanup tokens
+    pub fn watch(
+        &self,
+        session: &SessionId,
+        cancellation: CancelToken,
+    ) -> mpsc::Receiver<Vec<WebTerminalInfo>> {
+        let (sender, receiver) = mpsc::channel(16);
+        let listener = Arc::new(Notify::new());
+        self.rosters
+            .lock()
+            .expect("terminal controller rosters poisoned")
+            .entry(session.clone())
+            .or_default()
+            .push(Arc::clone(&listener));
+        let owners = Arc::clone(&self.owners);
+        let session = session.clone();
+        dsh_prelude::tokio::spawn(async move {
+            let mut dirty = true;
+            loop {
+                if cancellation.is_aborted() {
+                    break;
+                }
+                if dirty {
+                    dirty = false;
+                    if sender
+                        .send(list_from_owners(&owners, &session))
+                        .await
+                        .is_err()
+                    {
+                        break;
+                    }
+                    continue;
+                }
+                dsh_prelude::tokio::select! {
+                    _ = listener.notified() => dirty = true,
+                    _ = cancellation.cancelled() => break,
+                }
+            }
+        });
+        receiver

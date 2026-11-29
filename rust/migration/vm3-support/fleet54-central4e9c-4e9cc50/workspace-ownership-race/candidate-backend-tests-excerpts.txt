@@ -1,0 +1,5 @@
+Exact candidate regression/behavior tests relevant to this lane (source excerpts are in candidate-excerpts.txt):
+- rust/apps/web/src/backend.rs:8101-8146 cold_catalog_projection_does_not_shadow_live_title_updates explicitly covers the fleet53 projection-token collision shape.
+- rust/apps/web/src/backend.rs:8249-8320 session_create_reuses_blank_after_restart_and_mints_after_turn_start covers blank relaunch reuse and minting after turn/start in the direct backend plane.
+- rust/apps/web/src/backend.rs:6281-6348 concurrent_session_renames_are_last_write_wins_with_committed_seqs covers same-owner concurrent rename ordering, not foreign writer ownership.
+No test in the exact candidate covers the cross-process foreign-writer rename error shape or forced write-handle rollback fault interleavings; those remain static/runtime-probe evidence in this lane.

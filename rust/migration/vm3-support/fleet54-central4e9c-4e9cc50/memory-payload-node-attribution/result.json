@@ -1,0 +1,147 @@
+{
+  "lane": "memory-payload-node-attribution",
+  "status": "fail",
+  "central_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+  "binary_built_at": "2026-11-29T11:33:17.537254+00:00",
+  "binary_sha256_verified": true,
+  "binary_verified_at": "2026-11-29T11:38:27.509331Z",
+  "launch_at": "2026-11-29T11:33:59.847857Z",
+  "screenshot_at": "2026-11-29T11:34:35.603927Z",
+  "measure_end_at": "2026-11-29T11:35:45.381350Z",
+  "lock_held": [
+    "2026-11-29T11:33:59Z",
+    "2026-11-29T11:36:04Z"
+  ],
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/memory-payload-node-attribution",
+  "defect_count": 3,
+  "defects": [
+    {
+      "id": "DEFECT-1",
+      "severity": "high",
+      "fleet45_overlap": "residual_measured_rss_worsened_vs_fleet53_disk_and_mechanism_unchanged",
+      "title": "First-launch legacy payload materialization still uses system node/npm, peaks at 965.4 MiB process-tree RSS, and writes 633.6 MiB logical payload bytes into DSH_HOME (911.7 MiB logical cold isolated footprint including npm cache)",
+      "reproduction": "Launch candidate dsh-gpui with fresh HOME/DSH_HOME/DSH_DESKTOP_INSTANCE_DIR/NPM_CONFIG_CACHE exactly as in exact-commands.txt and sample the process tree for 105 seconds.",
+      "evidence": [
+        "analysis.json",
+        "rss-samples.jsonl",
+        "payload-summary.json",
+        "process-summary.json",
+        "static-oracle-comparison.md",
+        "static-source-excerpts.txt"
+      ]
+    },
+    {
+      "id": "DEFECT-2",
+      "severity": "high",
+      "fleet45_overlap": "residual_worsened_vs_fleet45_essentially_unchanged_vs_fleet53",
+      "title": "Retained Node compatibility worker still dominates steady-state memory at 202.8 MiB (56.0% of a 362.2 MiB tree) with no heap bound",
+      "reproduction": "Same isolated launch; inspect samples after materialization completes. Worker pid 1190 is stable at 207680 KiB through measurement end.",
+      "evidence": [
+        "analysis.json",
+        "rss-samples.jsonl",
+        "processes-seen.json",
+        "process-summary.json",
+        "admission-diff.json",
+        "static-oracle-comparison.md"
+      ]
+    },
+    {
+      "id": "DEFECT-3",
+      "severity": "medium",
+      "fleet45_overlap": "new_in_fleet53_relative_to_fleet45_still_residual_at_candidate",
+      "title": "Payload report transport still sends the complete report JSON over Node stdout instead of fleet45's small durable-file envelope",
+      "reproduction": "Compare exact candidate legacy-payload-materializer.mjs:347-350/:496 and profile_resolution.rs:323-330 with fleet45 runtime_boot.rs:388-408; static diff is sufficient.",
+      "evidence": [
+        "static-oracle-comparison.md",
+        "static-source-excerpts.txt"
+      ]
+    }
+  ],
+  "key_numbers": {
+    "tree_peak_kib": 988544,
+    "tree_peak_mib": 965.4,
+    "tree_peak_at": "2026-11-29T11:34:14.417287Z",
+    "tree_steady_kib": 370928,
+    "tree_steady_mib": 362.2,
+    "steady_multiple_of_150_mib_budget": 2.41,
+    "dsh_gpui_steady_kib": 94912,
+    "dsh_gpui_steady_mib": 92.7,
+    "dsh_host_steady_kib": 68336,
+    "dsh_host_steady_mib": 66.7,
+    "node_worker_steady_kib": 207680,
+    "node_worker_steady_mib": 202.8,
+    "node_worker_share_steady_percent": 56.0,
+    "node_materializer_peak_kib": 488864,
+    "node_materializer_peak_mib": 477.4,
+    "npm_install_peak_kib": 678336,
+    "npm_install_peak_mib": 662.4,
+    "requested_materializer_entries": 172,
+    "fleet45_requested_materializer_entries": 129,
+    "payload_report": {
+      "key": "0fbfbaab0731e7a9442e6a3a",
+      "packages": 614,
+      "scannedFiles": 1306,
+      "compiledFiles": 2612,
+      "externals": 59,
+      "missing": 0
+    },
+    "node_worker_pids": [
+      1190
+    ],
+    "simultaneous_node_worker_peak_count": 1,
+    "final45_growth_kb": 0,
+    "dsh_home_logical_bytes": 664344380,
+    "legacy_payload_logical_bytes": 664160033,
+    "generated_payload_generation_bytes": 639785339,
+    "generated_payload_generation_files": 32625,
+    "isolated_root_logical_bytes": 955934959,
+    "npm_cache_logical_bytes": 291590579,
+    "disk_measurement_note": "logical lstat st_size bytes, not du allocated blocks",
+    "fleet53_comparison": {
+      "tree_peak_delta_mib": 52.1,
+      "tree_steady_delta_mib": -0.5,
+      "node_worker_steady_delta_mib": 0.6,
+      "generated_payload_generation_bytes_identical": true,
+      "payload_report_shape_identical": true,
+      "lane_relevant_source_files_identical": true,
+      "explicit_legacy_admissions_exact_extraction": {
+        "fleet45": 134,
+        "fleet53": 177,
+        "candidate": 177,
+        "added_vs_fleet45": 43,
+        "removed_vs_fleet45": 0,
+        "note": "fleet53 artifact's absolute 138/181 counts appear to use a different extraction; exact block extraction here gives 134/177 while preserving the same +43 delta"
+      }
+    },
+    "fleet45_comparison": {
+      "tree_peak_delta_mib": 20.1,
+      "tree_steady_delta_mib": 56.7,
+      "node_worker_steady_delta_mib": 34.5,
+      "generated_payload_generation_bytes_identical": true,
+      "payload_report_shape_identical": true
+    }
+  },
+  "pass_fail": {
+    "binary_freshness": "pass",
+    "runtime_lock_serialization": "pass",
+    "exact_source_static_inspection": "pass",
+    "first_launch_payload_memory_spike": "fail",
+    "first_launch_payload_disk": "fail",
+    "oracle_prepared_runtime_parity": "fail",
+    "payload_scoped_to_live_gpui_rows": "fail",
+    "steady_node_memory_attribution": "fail",
+    "payload_report_stdout_transport": "fail_residual_from_fleet53_new_vs_fleet45",
+    "accidental_worker_restart_loop": "pass_none_observed",
+    "idle_leak_final45": "pass_no_growth",
+    "process_tree_cleanup": "pass",
+    "second_launch_cached_payload": "not_run"
+  },
+  "oracle_refs": [
+    "/Users/devin/repos/deepseek-harness/apps/desktop/README.md:125-127",
+    "/Users/devin/repos/deepseek-harness/apps/cli/README.md:46",
+    "/Users/devin/repos/deepseek-harness/packages/boot/plugin-manager/src/official-install-target.ts:48-50"
+  ],
+  "summary": "Exact candidate 4e9cc501 remains failing for node/payload memory attribution. First-launch source payload materialization still uses system node/npm and measured a worse 965.4 MiB tree RSS peak while writing an unchanged 633.6 MiB logical payload into DSH_HOME (911.7 MiB isolated with npm cache). Steady memory is unchanged/worse: one persistent Node worker holds 202.8 MiB, 56.0% of a 362.2 MiB tree, with no heap bound. Lane-relevant materializer/profile-resolution/inventory files are byte-identical to fleet53; post-fleet53 native agent-plane sharing and related work did not remediate this lane. Bridge serialization memory remediation remains present (32 MiB frame cap and sanitized projections), no worker restart loop or idle leak was observed, and cleanup was clean. The fleet53-introduced full-report stdout transport regression remains in exact source.",
+  "binary_prelaunch_verification": "binary-prelaunch-verification.txt",
+  "source_checkout_verification": "source-checkout-verification.txt"
+}

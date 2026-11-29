@@ -1,0 +1,39 @@
+{
+  "corroborating_runtime_used": "memory-payload-node-attribution exact manifest binary screenshot; see corroborating-runtime-provenance.json",
+  "lock": "/tmp/dsh54-runtime-lock",
+  "lock_never_acquired_by_this_lane": true,
+  "no_process_tree_launched_by_this_probe": true,
+  "note": "Probe was terminated while still waiting for mkdir lock; it never owned the lock, launched no dsh process, and left no isolated runtime tree.",
+  "observed_lock_owners": [
+    {
+      "acquired": "2026-11-29T11:33:59Z",
+      "lane": "memory-payload-node-attribution",
+      "pid": 92867
+    },
+    {
+      "acquired": "2026-11-29T11:36:04Z",
+      "lane": "right-sidebar-start-cards-residual fleet54",
+      "pid": 24432
+    },
+    {
+      "acquired_at": "2026-11-29T11:38:02.008348Z",
+      "lane": "stop-click-cancel-residual",
+      "pid": 8681
+    },
+    {
+      "acquired_at": "2026-11-29T11:38:37.249174Z",
+      "lane": "prompt-error-cancel-surface",
+      "pid": 46174
+    },
+    {
+      "acquired": "2026-11-29T11:39:09Z",
+      "lane": "memory-base-light",
+      "pid": 15281
+    }
+  ],
+  "probe_pid": 21363,
+  "runtime_status": "not-run-lock-contention-probe-terminated-before-acquisition",
+  "started_utc": "2026-11-29T11:35:06Z",
+  "started_utc_source": "runtime-probe.stdout file birth time in UTC-8 local clock converted to UTC",
+  "terminated_utc": "2026-11-29T11:40:59.339313Z"
+}

@@ -1,0 +1,25 @@
+   165	async fn stop_requested(spec: &SpawnSpec, killed: &CancellationToken) -> StopReason {
+   166	    tokio::select! {
+   167	        _ = spec.cancellation.cancelled() => {}
+   168	        _ = killed.cancelled() => {}
+   169	        _ = sleep_until(spec.deadline) => {}
+   170	    }
+   171	    first_stop(&spec.cancellation, killed, spec.deadline).expect("a stop was observed")
+   172	}
+   173	
+   174	fn stop_child(child: &mut Child) -> io::Result<()> {
+   175	    #[cfg(unix)]
+   176	    if let Some(group) = child
+   177	        .id()
+   178	        .and_then(|id| rustix::process::Pid::from_raw(id as i32))
+   179	    {
+   180	        use rustix::io::Errno;
+   181	        use rustix::process::{Signal, kill_process_group};
+   182	        match kill_process_group(group, Signal::KILL) {
+   183	            Ok(()) => return Ok(()),
+   184	            Err(Errno::SRCH) => {}
+   185	            Err(error) => return Err(error.into()),
+   186	        }
+   187	    }
+   188	    child.start_kill()
+   189	}

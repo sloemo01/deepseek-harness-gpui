@@ -1,0 +1,33 @@
+command: cd /Users/devin/repos/deepseek-harness && nl -ba packages/client/ui-chat/src/client/chat/AssistantMarkdown.tsx
+
+--- packages/client/ui-chat/src/client/chat/AssistantMarkdown.tsx:84-108 ---
+    84	      case 'text':
+    85	        rendered.push(
+    86	          <MarkdownText
+    87	            key={i}
+    88	            text={block.text}
+    89	            streaming={streaming}
+    90	            labels={labels}
+    91	            fileMentions={mentions}
+    92	            pathImages={pathImages}
+    93	            textInteractionSource={textInteractionSource}
+    94	          />,
+    95	        )
+    96	        break
+    97	      case 'reasoning':
+    98	        if (block.text.trim() === '') break
+    99	        rendered.push(
+   100	          <ProcessReasoning
+   101	            key={i}
+   102	            hidden={reasoningHidden}
+   103	            reveal={revealProcess}
+   104	            useGroupAction={useGroupAction}
+   105	          >
+   106	            <ReasoningRow text={block.text} running={streaming && i === last} usePresentation={usePresentation}
+   107	              useDisclosure={useDisclosure} renderSlot={renderSlot} textInteractionSource={textInteractionSource} t={t} />
+   108	          </ProcessReasoning>,
+
+--- packages/client/ui-chat/src/client/chat/AssistantMarkdown.tsx:148-150 ---
+   148	  return (
+   149	    <div className={css.root} data-streaming={streaming || undefined}>
+   150	      <div className={css.body}>

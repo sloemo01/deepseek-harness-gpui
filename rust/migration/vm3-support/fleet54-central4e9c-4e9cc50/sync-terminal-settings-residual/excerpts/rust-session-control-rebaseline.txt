@@ -1,0 +1,136 @@
+--- rust/crates/api/session-controller/src/units/u003/session.rs:672-710 at 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 ---
+  672|    /// First open: pull the tail page and follow the live journal.
+  673|    pub async fn open(self: &Arc<Self>) -> RemoteResult<()> {
+  674|        if self.lock().open_state == OpenState::Open {
+  675|            return Ok(());
+  676|        }
+  677|        let _permit = self.open_lock.lock().await;
+  678|        if self.lock().open_state == OpenState::Open {
+  679|            return Ok(());
+  680|        }
+  681|        let generation = {
+  682|            let mut state = self.lock();
+  683|            state.open_state = OpenState::Loading;
+  684|            state.open_error = None;
+  685|            state.open_generation
+  686|        };
+  687|        self.mark_dirty();
+  688|
+  689|        let weak_publish: Weak<Self> = Arc::downgrade(self);
+  690|        let publish: JournalListener = Arc::new(move |change| {
+  691|            if let Some(session) = weak_publish.upgrade() {
+  692|                session.accept_event_change(generation, change);
+  693|            }
+  694|        });
+  695|        let weak_failed: Weak<Self> = Arc::downgrade(self);
+  696|        let failed: StreamFailureListener = Arc::new(move |error| {
+  697|            if let Some(session) = weak_failed.upgrade() {
+  698|                session.fail_event_stream(generation, error);
+  699|            }
+  700|        });
+  701|        let stream = self
+  702|            .remote
+  703|            .event_streams
+  704|            .create(self.session_address(), publish, failed);
+  705|        self.lock().events = Some(stream.clone());
+  706|        match stream.open(HISTORY_PAGE_OPTIONS).await {
+  707|            Ok(()) => {
+  708|                let mut state = self.lock();
+  709|                if generation == state.open_generation
+  710|                    && state
+--- rust/crates/api/session-controller/src/units/u003/session.rs:980-1005 at 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 ---
+  980|    /// Rebuild an opened history source after address replacement.
+  981|    pub async fn resync(self: &Arc<Self>) {
+  982|        if self.lock().open_state == OpenState::Cold {
+  983|            return;
+  984|        }
+  985|        let (generation, stream) = {
+  986|            let mut state = self.lock();
+  987|            state.open_generation += 1;
+  988|            let generation = state.open_generation;
+  989|            state.older_request = None;
+  990|            state.history_load_status = HistoryLoadStatus::Idle;
+  991|            let stream = state.events.take();
+  992|            state.open_state = OpenState::Cold;
+  993|            state.open_error = None;
+  994|            state.base_seq = 0;
+  995|            (generation, stream)
+  996|        };
+  997|        if let Some(stream) = stream {
+  998|            stream.dispose().await;
+  999|        }
+ 1000|        if self.lock().open_generation != generation {
+ 1001|            return;
+ 1002|        }
+ 1003|        self.mark_dirty();
+ 1004|        let _ = self.open().await;
+ 1005|    }
+--- rust/crates/api/session-controller/src/units/u003/session.rs:1081-1118 at 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 ---
+ 1081|    /// Keep only the last page visible and buffer older entries in the event stream.
+ 1082|    pub fn buffer_older(self: &Arc<Self>) {
+ 1083|        self.consume_older();
+ 1084|        let snapshot = self.event_source.snapshot();
+ 1085|        let start = tail_page_start(&snapshot.entries, PAGE_MESSAGES, 2);
+ 1086|        if start == 0 || start >= snapshot.entries.len() {
+ 1087|            return;
+ 1088|        }
+ 1089|        let older = snapshot.entries[..start].to_vec();
+ 1090|        if older.iter().any(|entry| entry.as_event().is_none()) {
+ 1091|            return;
+ 1092|        }
+ 1093|        let first = snapshot.entries[start].clone();
+ 1094|        let Some(first_event) = first.as_event() else {
+ 1095|            return;
+ 1096|        };
+ 1097|        let stream = {
+ 1098|            let state = self.lock();
+ 1099|            if state.open_state != OpenState::Open
+ 1100|                || state.older_request.is_some()
+ 1101|                || state.pending_history.is_some()
+ 1102|            {
+ 1103|                return;
+ 1104|            }
+ 1105|            state.events.clone()
+ 1106|        };
+ 1107|        let Some(stream) = stream else { return };
+ 1108|        stream.buffer_older(older, first_event.seq, snapshot.has_more);
+ 1109|        {
+ 1110|            let mut state = self.lock();
+ 1111|            state.base_seq = first_event.seq;
+ 1112|            state.has_more = true;
+ 1113|            state.history_was_partial = true;
+ 1114|        }
+ 1115|        self.event_source
+ 1116|            .replace(snapshot.entries[start..].to_vec(), true);
+ 1117|        self.mark_dirty();
+ 1118|    }
+--- rust/crates/api/session-controller/src/units/u003/session.rs:1308-1315 at 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 ---
+ 1308|    fn publish_assistant_entry(self: &Arc<Self>, result: ClientAssistantStreamResult) {
+ 1309|        match result {
+ 1310|            ClientAssistantStreamResult::Rebaseline => {
+ 1311|                let stream = self.lock().events.clone();
+ 1312|                if let Some(stream) = stream {
+ 1313|                    stream.restart();
+ 1314|                }
+ 1315|            }
+--- rust/crates/api/session-controller/src/units/u003/session.rs:1680-1699 at 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 ---
+ 1680|    /// Publish a terminal background failure only while this stream still owns the Session.
+ 1681|    fn fail_event_stream(&self, generation: u64, error: RemoteFailure) {
+ 1682|        let stream = {
+ 1683|            let mut state = self.lock();
+ 1684|            if generation != state.open_generation {
+ 1685|                return;
+ 1686|            }
+ 1687|            state.open_generation += 1;
+ 1688|            state.older_request = None;
+ 1689|            state.history_load_status = HistoryLoadStatus::Idle;
+ 1690|            let stream = state.events.take();
+ 1691|            state.open_state = OpenState::Error;
+ 1692|            state.open_error = Some(error);
+ 1693|            stream
+ 1694|        };
+ 1695|        if let Some(stream) = stream {
+ 1696|            tokio::spawn(async move { stream.dispose().await });
+ 1697|        }
+ 1698|        self.mark_dirty();
+ 1699|    }

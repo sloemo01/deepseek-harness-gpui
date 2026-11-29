@@ -1,0 +1,48 @@
+{
+  "activity": {
+    "candidate_pending_first": true,
+    "candidate_unread_trailing": true,
+    "mechanical_pass": true,
+    "oracle_pending_first": true,
+    "oracle_unread_trailing": true
+  },
+  "candidate_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+  "context_data_model": {
+    "candidate_pin_unpin_menu_actions": true,
+    "candidate_pin_unpin_quick_actions": true,
+    "candidate_rightclick_session": true,
+    "candidate_rightclick_workspace": true,
+    "mechanical_pass": true,
+    "oracle_context_factory_session": true,
+    "oracle_context_factory_workspace": true
+  },
+  "generated_at": "2026-11-29T11:53:45.407686Z",
+  "resting_pin_timestamp": {
+    "candidate_passive_pin_14": true,
+    "candidate_time_geometry": true,
+    "mechanical_pass": true,
+    "oracle_pin_14": true,
+    "oracle_time_geometry": true
+  },
+  "row_geometry": {
+    "candidate_height_32": true,
+    "candidate_radius_md": true,
+    "mechanical_pass": true,
+    "oracle_height_32": true,
+    "oracle_radius_md": true
+  },
+  "time": {
+    "candidate_boundaries": true,
+    "copy_exact": true,
+    "mechanical_pass": true,
+    "oracle_boundaries": true
+  },
+  "workspace_chip": {
+    "candidate_chevron_12": true,
+    "candidate_folder_icon_16": true,
+    "candidate_label_ellipsis": true,
+    "mechanical_pass": true,
+    "oracle_chevron_12": true,
+    "oracle_folder_icon_16": true
+  }
+}

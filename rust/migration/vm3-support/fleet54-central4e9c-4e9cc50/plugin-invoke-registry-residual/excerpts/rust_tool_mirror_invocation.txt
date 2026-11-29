@@ -1,0 +1,115 @@
+--- candidate rust/crates/core/tools/src/units/u022a/js_mirror.rs execution projection/effects lines 154-238
+  154	            let events = event_handler.read().expect("tool event handler lock poisoned").clone();
+  155	            Box::pin(async move {
+  156	                if exec.signal().aborted() {
+  157	                    return Err(HarnessError::abort(
+  158	                        "tool call aborted before dispatch",
+  159	                        "ABORTED_BEFORE_DISPATCH",
+  160	                    ));
+  161	                }
+  162	                let invocation_id = uuid::Uuid::new_v4().to_string();
+  163	                let mut invocation_host: Option<Arc<dyn JsToolInvocationHost>> = None;
+  164	                let (agent, session_id, cwd) = if let Some(agent) = exec.agent.as_ref() {
+  165	                    let session = agent.session();
+  166	                    let header = session.header();
+  167	                    let session_id = header.id.as_str().to_owned();
+  168	                    let facade_agent = LiveWorkingDirectoryAgent::new(agent.clone()).into_facade();
+  169	                    let facade_session = facade_agent.session();
+  170	                    let projected_cwd = mirror_working_directory.get(&facade_session);
+  171	                    invocation_host = Some(Arc::new(MirrorToolInvocationHost {
+  172	                        working_directory: mirror_working_directory.clone(),
+  173	                        agent: facade_agent,
+  174	                        live_agent: agent.clone(),
+  175	                        signal: exec.signal().clone(),
+  176	                        events,
+  177	                    }));
+  178	                    (
+  179	                        Some(serde_json::json!({
+  180	                            "id": agent.id().as_str(),
+  181	                            "scopeKey": agent.scope_key().id().to_string(),
+  182	                            "session": {
+  183	                                "id": session_id,
+  184	                                "workingDirectory": projected_cwd,
+  185	                                "header": {
+  186	                                    "id": session_id,
+  187	                                    "cwd": header.cwd,
+  188	                                }
+  189	                            }
+  190	                        })),
+  191	                        Some(session_id),
+  192	                        Some(projected_cwd),
+  193	                    )
+  194	                } else {
+  195	                    (None, None, None)
+  196	                };
+  197	                let facts = JsToolExecFacts {
+  198	                    call_id: Some(exec.call_id.clone()),
+  199	                    root_call_id: Some(exec.root_call_id.clone()),
+  200	                    name: Some(exec.name.clone()),
+  201	                    schema: exec
+  202	                        .schema
+  203	                        .as_ref()
+  204	                        .map(|schema| serde_json::to_value(schema).unwrap_or(Value::Null)),
+  205	                    arguments: Some(args.clone()),
+  206	                    parent: exec.parent,
+  207	                    token: Some(exec.token),
+  208	                    agent,
+  209	                    session_id,
+  210	                    cwd,
+  211	                };
+  212	                crate::trace::tool_chain_trace(
+  213	                    "mirror_invoke_start",
+  214	                    dsh_prelude::serde_json::json!({
+  215	                        "callback_id": callback_id.clone(),
+  216	                        "invocation_id": invocation_id.clone(),
+  217	                        "call_id": exec.call_id.clone(),
+  218	                        "args": args.clone(),
+  219	                    }),
+  220	                );
+  221	                let signal = exec.signal();
+  222	                let invoke =
+  223	                    bridge.invoke_tool(&callback_id, &invocation_id, args, facts, invocation_host);
+  224	                tokio::select! {
+  225	                    outcome = invoke => {
+  226	                        let outcome = outcome.map_err(|error| execute_error(error.to_string()));
+  227	                        crate::trace::tool_chain_trace(
+  228	                            "mirror_invoke_outcome",
+  229	                            dsh_prelude::serde_json::json!({
+  230	                                "callback_id": callback_id.clone(),
+  231	                                "invocation_id": invocation_id.clone(),
+  232	                                "ok": outcome.is_ok(),
+  233	                                "value": outcome.as_ref().ok().map(|outcome| outcome.value.clone()),
+  234	                                "error": outcome.as_ref().err().map(|error| error.message.clone()),
+  235	                            }),
+  236	                        );
+  237	                        Ok(outcome?.value)
+  238	                    }
+--- candidate rust/crates/core/tools/src/units/u022a/js_mirror.rs mirrored facets lines 288-315
+  288	                })
+  289	                .join()
+  290	                .map_err(|_| execute_error("render dispatch thread panicked".to_owned()))??,
+  291	            };
+  292	            serde_json::from_value(content)
+  293	                .map_err(|error| execute_error(format!("malformed render content: {error}")))
+  294	        };
+  295	
+  296	        let definition = ToolDefinition {
+  297	            name: capture.name.clone(),
+  298	            description: capture.description.clone(),
+  299	            parameters: capture.parameters.clone(),
+  300	            defer_loading: capture.defer_loading,
+  301	            timeout_ms: capture.timeout_ms,
+  302	            output: ToolOutputDefinition {
+  303	                schema: capture.output_schema.clone(),
+  304	                render: Arc::new(render),
+  305	                presentation_meta: None,
+  306	            },
+  307	            execute: Arc::new(execute),
+  308	            project_content: None,
+  309	            finalize_content: None,
+  310	            is_concurrency_safe: None,
+  311	            present_call: None,
+  312	            present_result: None,
+  313	        };
+  314	        let definition = Arc::new(definition);
+  315	        let registration = match capture.routing_key {

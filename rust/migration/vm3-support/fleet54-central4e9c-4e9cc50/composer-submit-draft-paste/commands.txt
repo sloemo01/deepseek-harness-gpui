@@ -1,0 +1,17 @@
+# Commands used for this lane (no cargo builds, no product-source edits)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/composer-submit-draft-paste
+cat /Users/devin/dsh-fleet54-runtime/build-manifest.json
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/composer-submit-draft-paste/static_validate54.py
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/composer-submit-draft-paste/runtime_validate54.py   # verifies manifest hash, waits for mkdir /tmp/dsh54-runtime-lock, launches only /Users/devin/dsh-fleet54-runtime/dsh-gpui if acquired
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/composer-submit-draft-paste/finalize_results54.py
+# static_validate54.py internally uses exact-commit commands of these forms:
+git -C /Users/devin/repos/deepseek-harness-gpui show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:<candidate-path>
+git -C /Users/devin/repos/deepseek-harness-gpui diff --name-status 6839679c8d6163bd9a392e397c242a1b385b661f 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057
+git -C /Users/devin/repos/deepseek-harness-gpui diff 6839679c8d6163bd9a392e397c242a1b385b661f 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- rust/apps/dsh-gpui/src/main.rs
+git -C /Users/devin/repos/deepseek-harness-gpui diff 6839679c8d6163bd9a392e397c242a1b385b661f 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- rust/crates/api/session-controller/src/units/u002/composer.rs > /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/composer-submit-draft-paste/logs/fleet53-to-candidate-u002-composer.diff.txt
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'u125a|create_conversation_store|read_conversation_draft' 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- rust/apps/dsh-gpui rust/crates/client/ui-conversation/src
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n sanitize_external_text 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- 'rust/**/*.rs'
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+python3 - <<'PY'  # wrote runtime-input-assessment.json from runtime-results.json plus screenshot/session observations
+python3 - <<'PY'  # validated every JSON artifact, removed __pycache__, counted evidence files
+rm -rf /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/composer-submit-draft-paste/__pycache__

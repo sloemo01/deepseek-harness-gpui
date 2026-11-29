@@ -1,0 +1,7 @@
+{
+  "attempted_at": "2026-11-29T11:49:44.779381Z",
+  "lock": "/tmp/dsh54-runtime-lock",
+  "acquired": false,
+  "owner_file": "lane=bash-jobs-lifecycle-residual fleet54\npid=29721\nacquired=2026-11-29T11:42:15Z\n",
+  "action": "no app process launched; static evidence decisive and lane did not steal another owner"
+}

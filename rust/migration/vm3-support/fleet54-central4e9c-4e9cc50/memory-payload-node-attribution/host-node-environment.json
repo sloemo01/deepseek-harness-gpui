@@ -1,0 +1,11 @@
+{
+  "node_path": "/opt/homebrew/bin/node",
+  "node_version": "v24.21.0",
+  "npm_path": "/opt/homebrew/bin/npm",
+  "npm_version": "10.8.3",
+  "measured_process_args": {
+    "materializer": "node /tmp/dsh54-memory-payload-node-attribution-profile/dsh-home/legacy-plugin-payload/legacy-payload-materializer.mjs ...",
+    "typescript_install": "npm install typescript@6.0.3",
+    "worker": "node --import /tmp/dsh54-memory-payload-node-attribution-profile/dsh-home/legacy-runtime-resolution-loader.mjs --input-type=module -e <embedded worker>"
+  }
+}

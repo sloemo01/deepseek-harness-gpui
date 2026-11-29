@@ -1,0 +1,24 @@
+# Exact command/evidence log (shell history reconstructed; all read-only except artifact writes)
+
+1. mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/commands-goal-plan-permission-residual
+2. cat /Users/devin/dsh-fleet54-runtime/build-manifest.json
+3. shasum -a 256 /Users/devin/dsh-fleet54-runtime/dsh /Users/devin/dsh-fleet54-runtime/dsh-gpui
+4. stat and Python UTC mtime cross-check of both binaries; output in logs/binary-verification.log
+5. git -C /Users/devin/repos/deepseek-harness-gpui cat-file -e 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057^{commit}
+6. git -C /Users/devin/repos/deepseek-harness-gpui grep -n 'commands/execute|commands/list|permissionPresets/set|permissionPresets/catalog|CommandRuntime::new' 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- rust/**
+7. git show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:<lane-relevant Rust paths> | nl -ba | sed -n <documented ranges> > src/rust-excerpts.txt
+8. nl -ba <oracle TS paths> | sed -n <documented ranges> > src/oracle-excerpts.txt (oracle repo /Users/devin/repos/deepseek-harness, HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96)
+9. git diff --stat/--name-status 6839679c8d6163bd9a392e397c242a1b385b661f 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- <lane-relevant Rust paths> > src/fleet53-to-fleet54-diff.txt
+10. sha256 comparisons of fleet53 vs fleet54 lane-decisive Rust files > src/file-equality.txt
+11. git show candidate:<TS payload> compared byte-for-byte with oracle files > src/oracle-equality.json
+12. node -e 'console.log(JSON.stringify({feffTrimLength:"\ufeff".trim().length,editRegex:/^edit(?=\s)/iu.test("edit\ufeffobjective")}))'
+13. rustc /tmp/dsh54-gpp-ws.rs -o /tmp/dsh54-gpp-ws && /tmp/dsh54-gpp-ws; removed the temporary snippet/binary afterward. Output in logs/js-whitespace-check.log.
+14. mkdir /tmp/dsh54-runtime-lock attempts were made only through this lane's waiter script. The lane never acquired the lock. It did not remove or overwrite the foreign lock.
+15. python3 -m py_compile logs/desktop_probe.py
+16. Runtime launch: NONE. Foreign lock owner bash-jobs-lifecycle-residual pid 29721 acquired at 2026-11-29T11:42:15Z; its script enters `while true; do sleep 3600; done` after mkdir. This lane stopped its own waiter and did not launch any dsh/dsh-gui/app process.
+17. python3 -m json.tool result.json >/dev/null
+
+# Cleanup / artifact discipline
+- Temporary rustc probe source/binary under /tmp/dsh54-gpp-ws* was removed.
+- No binaries, node_modules, payload caches, .tmp extraction trees, target dirs, or runtime state were copied into artifacts.
+- /tmp/dsh54-gpp-home, /tmp/dsh54-gpp-profile, and /tmp/dsh54-gpp-runtime-workspace were never populated because runtime was not launched.

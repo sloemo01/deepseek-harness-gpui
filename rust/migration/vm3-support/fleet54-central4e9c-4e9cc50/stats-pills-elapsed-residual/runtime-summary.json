@@ -1,0 +1,143 @@
+{
+  "backend_ready": true,
+  "backend_ready_at": "2026-11-29T11:41:49.426252Z",
+  "binary": "/tmp/dshcentralrel-target/release/dsh-gpui",
+  "binary_built_at": "2026-11-29T11:33:17.537254+00:00",
+  "binary_verification": {
+    "binary": "/tmp/dshcentralrel-target/release/dsh-gpui",
+    "binary_built_at": "2026-11-29T11:33:17.537254+00:00",
+    "candidate_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+    "candidate_matches": true,
+    "manifest_mtime": "2026-11-29T11:33:17.409582+00:00",
+    "mtime_ns": 1795951843799631503,
+    "sha256": "571c520073f6e8bc1aaa1321e83364e8793bad1cee06ce11ac979b7c0ac911c0",
+    "sha256_matches": true,
+    "size_bytes": 59442784,
+    "size_matches": true,
+    "verified_at": "2026-11-29T11:40:58.014786Z"
+  },
+  "candidate_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+  "central_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+  "context_escape_runtime_classification": "confirms-no-document-level-escape-close-after-tab-focus-away",
+  "context_same_trigger_runtime_classification": "confirms-reopen-or-never-closed-after-own-trigger-click",
+  "finished_at": "2026-11-29T11:42:11.957814Z",
+  "interaction_completed_at": "2026-11-29T11:42:07.721363Z",
+  "launched_at": "2026-11-29T11:41:37.565902Z",
+  "manifest_central_commit_field": "absent in build-manifest.json; candidate_commit is authoritative",
+  "ocr_detected": {
+    "activity": {
+      "h": 14.000000000000012,
+      "lower": "\u2022 1 turns 2 steps \u2022 5581 tok/s @ 19k tok \u2022 cache hit 94%",
+      "relx": 562.0000061999998,
+      "rely": 797.9999999666667,
+      "screen_x": 908.0000061999998,
+      "screen_y": 994.9999999666667,
+      "text": "\u2022 1 turns 2 steps \u2022 5581 tok/s @ 19K tok \u2022 Cache hit 94%",
+      "w": 372.0,
+      "x": 562.0000061999998,
+      "y": 797.9999999666667
+    },
+    "context": {
+      "h": 14.000000000000012,
+      "lower": "\u2022 8%",
+      "relx": 1076.0000005666666,
+      "rely": 798.0000002333334,
+      "screen_x": 1255.0000005666666,
+      "screen_y": 995.0000002333334,
+      "text": "\u2022 8%",
+      "w": 37.99999999999997,
+      "x": 1076.0000005666666,
+      "y": 798.0000002333334
+    },
+    "usage": {
+      "h": 14.000000000000012,
+      "lower": "\u2022 1 turns 2 steps \u2022 5581 tok/s @ 19k tok \u2022 cache hit 94%",
+      "relx": 562.0000061999998,
+      "rely": 797.9999999666667,
+      "screen_x": 908.0000061999998,
+      "screen_y": 994.9999999666667,
+      "text": "\u2022 1 turns 2 steps \u2022 5581 tok/s @ 19K tok \u2022 Cache hit 94%",
+      "w": 372.0,
+      "x": 562.0000061999998,
+      "y": 797.9999999666667
+    }
+  },
+  "pid": 47946,
+  "process_exit": 0,
+  "runtime_popover_analysis": {
+    "context_after_same_trigger_visible": true,
+    "context_after_tab_escape_visible": true,
+    "context_escape_runtime_classification": "confirms-no-document-level-escape-close-after-tab-focus-away",
+    "context_open_visible": true,
+    "context_same_trigger_runtime_classification": "confirms-reopen-or-never-closed-after-own-trigger-click",
+    "stats_after_same_trigger_visible": true,
+    "stats_after_tab_escape_visible": true,
+    "stats_escape_runtime_classification": "confirms-no-document-level-escape-close-after-tab-focus-away",
+    "stats_open_visible": true,
+    "stats_same_trigger_runtime_classification": "confirms-reopen-or-never-closed-after-own-trigger-click"
+  },
+  "runtime_scope_note": "Seeded exact-candidate session rendered activity, usage, and context affordances. Activity StatsPill and ContextMeter interactions were directly exercised; byte-identical OCR-positive screenshots confirm both own-trigger and Tab+Escape dismissal defects.",
+  "runtime_state_removed": true,
+  "screenshots": [
+    {
+      "bytes": 71576,
+      "captured_at": "2026-11-29T11:41:49.681873Z",
+      "file": "screenshots/00-backend-ready.png",
+      "sha256": "63a30bebc8c93a1ce2e3e93d2a22ce15fc13162764954192654626de0ab0cbea",
+      "window_id": "1918"
+    },
+    {
+      "bytes": 177901,
+      "captured_at": "2026-11-29T11:41:57.464554Z",
+      "file": "screenshots/01-seeded-session.png",
+      "sha256": "c355a2a137a3566723a1e60cb7a3a45a76257f827416fdb1dd2ea57d8e871d2e",
+      "window_id": "1918"
+    },
+    {
+      "bytes": 189331,
+      "captured_at": "2026-11-29T11:42:00.201595Z",
+      "file": "screenshots/02-activity-open.png",
+      "sha256": "ad96f5a8239029df9b9370213a6c80f48c469203d111af41edd834a0198f3e56",
+      "window_id": "1918"
+    },
+    {
+      "bytes": 189331,
+      "captured_at": "2026-11-29T11:42:01.259031Z",
+      "file": "screenshots/03-activity-after-same-trigger.png",
+      "sha256": "ad96f5a8239029df9b9370213a6c80f48c469203d111af41edd834a0198f3e56",
+      "window_id": "1918"
+    },
+    {
+      "bytes": 189331,
+      "captured_at": "2026-11-29T11:42:03.222795Z",
+      "file": "screenshots/04-activity-after-tab-escape.png",
+      "sha256": "ad96f5a8239029df9b9370213a6c80f48c469203d111af41edd834a0198f3e56",
+      "window_id": "1918"
+    },
+    {
+      "bytes": 181011,
+      "captured_at": "2026-11-29T11:42:04.317162Z",
+      "file": "screenshots/05-context-open.png",
+      "sha256": "a37c0483acc2699df710e6b4033fffda40fab5498fdd6c98024e3ed801b11955",
+      "window_id": "1918"
+    },
+    {
+      "bytes": 181011,
+      "captured_at": "2026-11-29T11:42:05.376067Z",
+      "file": "screenshots/06-context-after-same-trigger.png",
+      "sha256": "a37c0483acc2699df710e6b4033fffda40fab5498fdd6c98024e3ed801b11955",
+      "window_id": "1918"
+    },
+    {
+      "bytes": 181011,
+      "captured_at": "2026-11-29T11:42:07.721085Z",
+      "file": "screenshots/07-context-after-tab-escape.png",
+      "sha256": "a37c0483acc2699df710e6b4033fffda40fab5498fdd6c98024e3ed801b11955",
+      "window_id": "1918"
+    }
+  ],
+  "stats_escape_runtime_classification": "confirms-no-document-level-escape-close-after-tab-focus-away",
+  "stats_interaction_basis": "activity",
+  "stats_same_trigger_runtime_classification": "confirms-reopen-or-never-closed-after-own-trigger-click",
+  "status": "runtime-completed"
+}

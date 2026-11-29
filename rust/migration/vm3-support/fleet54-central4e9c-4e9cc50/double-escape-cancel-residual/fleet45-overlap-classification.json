@@ -1,0 +1,72 @@
+{
+  "candidate_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+  "classification_basis": "exact-source git show comparison, mechanical fleet53-to-fleet54 relevant diff, and fresh fleet54 runtime; fleet53 conclusions were not copied blindly",
+  "fleet45_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "fleet53_commit": "6839679c8d6163bd9a392e397c242a1b385b661f",
+  "rows": [
+    {
+      "candidate_evidence": [
+        "main.rs has no StopSequence/EscapeShortcut/mod stop_sequence refs",
+        "u121c/mod.rs:1-5 only exports contracts",
+        "capture_any_mouse_down at main.rs:20695-20699 only updates InputModality"
+      ],
+      "classification": "stale-subsumed-by-regression",
+      "fleet45_id": "R1",
+      "reason": "still no production armed first Escape or cancellation path exists at 4e9cc501; reset semantics are absent as part of D1/D2, but the fleet45 over-cancellation reproduction is not the active failure mode.",
+      "title": "Non-Escape input, pointer, focus, blur, composition, modal, and lifecycle invalidation do not reset an armed first Escape"
+    },
+    {
+      "candidate_evidence": [
+        "production_data_conversation_refs=[] in static-checks.json",
+        "main.rs:9610-9619 Escape only closes drawer surfaces"
+      ],
+      "classification": "stale-subsumed-by-regression",
+      "fleet45_id": "R2",
+      "reason": "no Escape cancellation target resolution exists, so the overbroad acceptance reproduction cannot occur; oracle conversation containment is still absent as part of D1.",
+      "title": "Escape cancellation accepted from non-Conversation shell focus and region identity overbroad"
+    },
+    {
+      "candidate_evidence": [
+        "main.rs:9423-9477 shortcut_key_down has no Escape cancellation branch",
+        "main.rs:9610-9619 bubble Escape only closes drawer surfaces"
+      ],
+      "classification": "stale-subsumed-by-regression",
+      "fleet45_id": "R3",
+      "reason": "the fleet45 Escape-specific capture cancellation branch remains absent. Configurable shortcut capture exists, but there is no fixed stop input for it to preempt.",
+      "title": "Root capture routing preempts local menu/defaultPrevented arbitration"
+    },
+    {
+      "candidate_evidence": [
+        "no production StopSequence/EscapeShortcut refs",
+        "u121c/shortcut.rs:104-121 includes a has_pending_interaction hook but hardcodes generation and is not compiled"
+      ],
+      "classification": "stale-subsumed-by-regression",
+      "fleet45_id": "R6",
+      "reason": "no production Escape eligibility check exists; pending-interaction invalidation is absent as part of D1/D2. The orphan trait hook has no adapter or wiring.",
+      "title": "Approval/question pending-interaction eligibility uses inbox user-queue rows instead of uiSession pending interactions"
+    },
+    {
+      "candidate_evidence": [
+        "apply.rs:395-406",
+        "shortcuts.rs:249-267",
+        "fixed.rs:27-51",
+        "binary-string-checks.json contains_response_stop=false"
+      ],
+      "classification": "residual",
+      "fleet45_id": "R4",
+      "reason": "fixed_stop_shortcut remains a dead definition only; production registration still loops only ui::fixed_commands; fixed_commands still contains only move/select/dismiss; the fresh binary lacks response.stop.",
+      "title": "fixed response.stop registration and Esc Esc shortcut reference absent"
+    },
+    {
+      "candidate_evidence": [
+        "session.rs:625-630",
+        "main.rs:18966",
+        "main.rs:13574-13588"
+      ],
+      "classification": "residual",
+      "fleet45_id": "R5",
+      "reason": "the lower Session layer records prompt_error for stop failures, but the shell hardcodes InputBarFacts.toast to None, main.rs has no prompt_error projection, and stop_composer writes failure text to runtime.error.",
+      "title": "cancellation failure is not surfaced in the oracle composer toast slot"
+    }
+  ]
+}

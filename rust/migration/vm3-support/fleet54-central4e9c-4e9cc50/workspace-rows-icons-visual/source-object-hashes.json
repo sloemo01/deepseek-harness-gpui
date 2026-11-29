@@ -1,0 +1,17 @@
+{
+  "rust/crates/client/ui-workspace/src/units/u165c/view.rs": {
+    "candidate_commit_blob": "cd08d0ce1d0138d73a76ee8ac199e155eeeb4aad",
+    "fleet53_commit_blob": "cd08d0ce1d0138d73a76ee8ac199e155eeeb4aad",
+    "identical_to_fleet53": true
+  },
+  "rust/crates/ui-prelude/src/generated/icons.rs": {
+    "candidate_commit_blob": "7b83d0d96ea9e7baafdaedbd9a3b2ff760326b5d",
+    "fleet53_commit_blob": "7b83d0d96ea9e7baafdaedbd9a3b2ff760326b5d",
+    "identical_to_fleet53": true
+  },
+  "rust/crates/client/ui-workspace/src/units/u163b/styles.rs": {
+    "candidate_commit_blob": "cb4335c797c6cd3652ae5f0019f9211a7672bb83",
+    "fleet53_commit_blob": "cb4335c797c6cd3652ae5f0019f9211a7672bb83",
+    "identical_to_fleet53": true
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "defect_count": 3,
+  "status": "fail",
+  "initial_clip_fail": true,
+  "keyboard_fail": true,
+  "reduced_static": true,
+  "cli_exact": true,
+  "modal10": false
+}

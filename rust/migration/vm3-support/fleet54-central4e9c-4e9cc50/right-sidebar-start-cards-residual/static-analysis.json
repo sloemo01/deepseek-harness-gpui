@@ -1,0 +1,142 @@
+{
+  "static_proof": {
+    "browser_card_id_present": false,
+    "browser_guide_copy_reference_in_guide_composition": false,
+    "browser_guide_copy_reference_note": "The composition contains the string browser only in More-menu action dispatch (id.starts_with(\"browser:\")); it contains no Browser fixed card, browser guide.title call, browser guide.description call, or browser artwork.",
+    "browser_locale_copy_exists": true,
+    "browser_locale_lines": [
+      48,
+      49
+    ],
+    "candidate": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+    "corrected_at": "2026-11-29T11:38:18Z",
+    "fixed_card_ids_in_source_order": [
+      {
+        "id": "guide-entry-files-workspace",
+        "line": 16436
+      },
+      {
+        "id": "terminal-guide-entry",
+        "line": 16495
+      },
+      {
+        "id": "guide-entry-more-tools",
+        "line": 16527
+      }
+    ],
+    "generated_at": "2026-11-29T11:36:51Z",
+    "guide_centering": {
+      "oracle_requires_safe_center": true,
+      "plain_justify_center_line": 16223
+    },
+    "hardcoded_files_shortcut": {
+      "macos_vector_line": 16426,
+      "non_macos_vector_line": 16428,
+      "render_line": 16490
+    },
+    "more_menu": {
+      "empty_entries_line": 16579,
+      "entries_literal": true
+    },
+    "native_app_keybinding_lines": [
+      21223,
+      21280
+    ],
+    "open_dock_page": {
+      "existing_early_return_bypasses_guide_close": true,
+      "existing_return_line": 13952,
+      "function_line": 13940,
+      "guide_close_line": 13966
+    },
+    "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+    "prior_fleet45_candidate": "94dca89161d346718661593dcac0d0b06be36273",
+    "prior_fleet53_candidate": "6839679c8d6163bd9a392e397c242a1b385b661f",
+    "regions": {
+      "guide_composition": {
+        "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057": {
+          "bytes": 19109,
+          "sha256": "387c60f642063b6981a73f07518fcca53519647330d29c2bdc9547312fcc094e",
+          "start_line": 16218
+        },
+        "6839679c8d6163bd9a392e397c242a1b385b661f": {
+          "bytes": 19109,
+          "sha256": "387c60f642063b6981a73f07518fcca53519647330d29c2bdc9547312fcc094e",
+          "start_line": 16335
+        },
+        "94dca89161d346718661593dcac0d0b06be36273": {
+          "bytes": 19185,
+          "sha256": "9f40609663f4c33cd75e9ee892ccf2738cccd64585d42aeaa7d49340707dd8d3",
+          "start_line": 16182
+        },
+        "candidate_equals_fleet45": false,
+        "candidate_equals_fleet53": true
+      },
+      "more_menu_empty_entries": {
+        "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057": {
+          "bytes": 2255,
+          "sha256": "4876ed80c56102b414b16d2884fb2b1fc5a6b5b58195bd5b163e0cbfc923975f",
+          "start_line": 16579
+        },
+        "6839679c8d6163bd9a392e397c242a1b385b661f": {
+          "bytes": 2255,
+          "sha256": "4876ed80c56102b414b16d2884fb2b1fc5a6b5b58195bd5b163e0cbfc923975f",
+          "start_line": 16696
+        },
+        "94dca89161d346718661593dcac0d0b06be36273": {
+          "bytes": 2255,
+          "sha256": "4876ed80c56102b414b16d2884fb2b1fc5a6b5b58195bd5b163e0cbfc923975f",
+          "start_line": 16546
+        },
+        "candidate_equals_fleet45": true,
+        "candidate_equals_fleet53": true
+      },
+      "open_dock_page": {
+        "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057": {
+          "bytes": 1342,
+          "sha256": "6609c6a8ddbc8894716e7f87234082d849dfdf83c3c2ff358b75412a50c6c495",
+          "start_line": 13940
+        },
+        "6839679c8d6163bd9a392e397c242a1b385b661f": {
+          "bytes": 1342,
+          "sha256": "6609c6a8ddbc8894716e7f87234082d849dfdf83c3c2ff358b75412a50c6c495",
+          "start_line": 14057
+        },
+        "94dca89161d346718661593dcac0d0b06be36273": {
+          "bytes": 1342,
+          "sha256": "6609c6a8ddbc8894716e7f87234082d849dfdf83c3c2ff358b75412a50c6c495",
+          "start_line": 13902
+        },
+        "candidate_equals_fleet45": true,
+        "candidate_equals_fleet53": true
+      },
+      "post_more_tail": {
+        "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057": {
+          "bytes": 109,
+          "sha256": "2ec62b80ff2edcc8960f43e8651e13a53655c604240f4de1245983818817d546",
+          "start_line": 16649
+        },
+        "6839679c8d6163bd9a392e397c242a1b385b661f": {
+          "bytes": 109,
+          "sha256": "2ec62b80ff2edcc8960f43e8651e13a53655c604240f4de1245983818817d546",
+          "start_line": 16766
+        },
+        "94dca89161d346718661593dcac0d0b06be36273": {
+          "bytes": 109,
+          "sha256": "2ec62b80ff2edcc8960f43e8651e13a53655c604240f4de1245983818817d546",
+          "start_line": 16616
+        },
+        "candidate_equals_fleet45": true,
+        "candidate_equals_fleet53": true
+      }
+    },
+    "source_method": "git show exact immutable commits; no mutable checkout source used for candidate facts",
+    "workspace_files_shortcut_defaults_lines": [
+      46,
+      51
+    ],
+    "workspace_files_shortcut_truth": {
+      "oracle_desktop_macos": "KeyP + primary (\u2318P)",
+      "rust_defaults_file": "rust/crates/client/ui-sidebar-files/src/units/u162b/plugin.rs"
+    }
+  }
+}

@@ -1,0 +1,60 @@
+{
+  "apply_settings_transcript_sync": {
+    "bytes": 893,
+    "candidate_start_line": 7600,
+    "fleet53_start_line": 7717,
+    "identical": true,
+    "sha256_candidate": "61ea35a1802c847833ec56ec26831f121193032c0877d8f10d20125813159f94",
+    "sha256_fleet53": "61ea35a1802c847833ec56ec26831f121193032c0877d8f10d20125813159f94"
+  },
+  "completed_process_rows_fn": {
+    "bytes": 2193,
+    "candidate_start_line": 1267,
+    "fleet53_start_line": 1355,
+    "identical": true,
+    "sha256_candidate": "1025aae660abe1b32c561c12b3b7887a40b9e4a0db9f6f664298bcb63513d494",
+    "sha256_fleet53": "1025aae660abe1b32c561c12b3b7887a40b9e4a0db9f6f664298bcb63513d494"
+  },
+  "completed_turn_rows_fn": {
+    "bytes": 1699,
+    "candidate_start_line": 1224,
+    "fleet53_start_line": 1312,
+    "identical": true,
+    "sha256_candidate": "c6ce2d98503ee3d8399593fa6c5af28f3492693907ea39c23e8a8a250a4229a7",
+    "sha256_fleet53": "c6ce2d98503ee3d8399593fa6c5af28f3492693907ea39c23e8a8a250a4229a7"
+  },
+  "conclusion": "All lane-relevant main.rs windows are byte-identical between fleet53 6839679c and candidate 4e9cc501; main.rs changes are outside this lane.",
+  "flat_transcript_pipeline": {
+    "bytes": 2156,
+    "candidate_start_line": 19777,
+    "fleet53_start_line": 19776,
+    "identical": true,
+    "sha256_candidate": "aac800c5a38d784c19ddd50d4d76d7e35a196e87604b5fceea6afd2083aea1f7",
+    "sha256_fleet53": "aac800c5a38d784c19ddd50d4d76d7e35a196e87604b5fceea6afd2083aea1f7"
+  },
+  "generated_at": "2026-11-29T11:45:37.343624Z",
+  "process_open_key_block": {
+    "bytes": 2539,
+    "candidate_start_line": 20043,
+    "fleet53_start_line": 20042,
+    "identical": true,
+    "sha256_candidate": "6c4d5d258b6d367b53a07f4c5b2b840b2735e1365c233868de00a62b0dd0ffce",
+    "sha256_fleet53": "6c4d5d258b6d367b53a07f4c5b2b840b2735e1365c233868de00a62b0dd0ffce"
+  },
+  "running_clock_block": {
+    "bytes": 1305,
+    "candidate_start_line": 19367,
+    "fleet53_start_line": 19367,
+    "identical": true,
+    "sha256_candidate": "a8ab7dc0edc1537bd79c40a6c9b74f3c6e9f530ced1a8fc246c0e062c775aa72",
+    "sha256_fleet53": "a8ab7dc0edc1537bd79c40a6c9b74f3c6e9f530ced1a8fc246c0e062c775aa72"
+  },
+  "sync_chat_preference_rows_fn": {
+    "bytes": 937,
+    "candidate_start_line": 7712,
+    "fleet53_start_line": 7829,
+    "identical": true,
+    "sha256_candidate": "2f48b1195e8cef4bbe9bf9aad5e3e88fb8e66eb1196959ef3b4d3697dd7c7b9a",
+    "sha256_fleet53": "2f48b1195e8cef4bbe9bf9aad5e3e88fb8e66eb1196959ef3b4d3697dd7c7b9a"
+  }
+}

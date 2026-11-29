@@ -1,0 +1,25 @@
+# Exact command families used by lane choose-workspace-picker (all validation/read-only against product source)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/choose-workspace-picker
+cat /Users/devin/dsh-fleet54-runtime/build-manifest.json
+python3 - <<'PY'
+# hashed /Users/devin/dsh-fleet54-runtime/dsh and dsh-gpui with hashlib.sha256;
+# compared size and mtime with build-manifest.json; wrote runtime-preflight.json
+PY
+# Runtime serialization probe/ownership, never stolen:
+ls /tmp/dsh54-runtime-lock
+cat /tmp/dsh54-runtime-lock/owner
+cat /tmp/dsh54-runtime-lock/pid
+ps -p "$(cat /tmp/dsh54-runtime-lock/pid)" -o pid,etime,command
+# Exact candidate source extraction/comparison without checkout or branch switch:
+cd /Users/devin/repos/deepseek-harness-gpui
+git cat-file -t 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057
+git show --no-patch --format='%H %ci %s' 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057
+git diff --stat 6839679c8d6163bd9a392e397c242a1b385b661f..4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-conversation/src/units/u117c/hero.rs rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs rust/crates/client/ui-workspace/src/units/u163a rust/crates/client/ui-core/src/states.rs rust/crates/client/ui-core/src/workspace rust/crates/ui-prelude/src/composer_view.rs rust/crates/ui-prelude/src/navigation.rs rust/crates/ui-prelude/src/panel.rs
+git diff --unified=0 6839679c8d6163bd9a392e397c242a1b385b661f..4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- rust/apps/dsh-gpui/src/main.rs
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/choose-workspace-picker/extract_static.py
+# Oracle exact HEAD verification:
+cd /Users/devin/repos/deepseek-harness
+git rev-parse HEAD   # 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+# Runtime script adapted from fleet52, using only /Users/devin/dsh-fleet54-runtime exact-manifest binaries.
+# It waits for mkdir /tmp/dsh54-runtime-lock, writes owner/pid only if acquired, seeds a temporary host, launches dsh-gpui, captures screenshots, kills its process tree, removes /tmp/dsh54-choose-workspace-picker-runtime:
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/choose-workspace-picker/runtime_validate.py > runtime-driver.stdout.log 2> runtime-driver.stderr.log

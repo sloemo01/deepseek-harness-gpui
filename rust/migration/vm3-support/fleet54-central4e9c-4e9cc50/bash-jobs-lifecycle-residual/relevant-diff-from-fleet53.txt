@@ -1,0 +1,11 @@
+# exact diff check: fleet53 central6839 -> fleet54 central4e9c501 relevant files
+# generated 2026-11-29T11:41:03Z
+UNCHANGED rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs
+UNCHANGED rust/crates/boot/app-boot/src/units/u093a/jobs_factories.rs
+UNCHANGED rust/crates/jobs/tool-jobs/src/units/u037b/execute.rs
+UNCHANGED rust/crates/jobs/tool-jobs/src/units/u037b/schema.rs
+UNCHANGED rust/crates/jobs/tool-jobs/src/units/u037b/render.rs
+UNCHANGED rust/crates/jobs/jobs-local/src/units/u039c/registry.rs
+UNCHANGED rust/crates/subprocess/subprocess-local/src/local.rs
+UNCHANGED rust/crates/shell/bash-sandbox/src/units/u112b/mod.rs
+CHANGED rust/crates/api/session-controller/src/units/u002/composer.rs (post-fleet53 readiness/delegation only; no schema/jobs lifecycle mechanism edit)

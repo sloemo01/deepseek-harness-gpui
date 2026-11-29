@@ -1,0 +1,415 @@
+{
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/hero-session-list-visual",
+  "artifact_hashes": {
+    "commands.log": "802289fd6f3c58a69c5f961246a95b30078cd22ed3839ecb78d2897b99d15a3e",
+    "compare-icons.py": "7f45b2b363053d9d78dea0127b9049100cb3e419d9fbcded7f51a102f4361bf1",
+    "evidence.md": "cfaf85a77269ac56f6121fe2b5219d59cb5b6d9868e777c4d529e6a58276a8a6",
+    "extract-static.py": "d9047267ce0ce7465822f4cbc74b4848058bca7a054a701d46365d25c2a450d5",
+    "legacy-payload-materializer.hash-probe.mjs": "0ecc7ce015a517d252b0952c65b709eea72ad0bc02a3567acb9f766f291ba3e2",
+    "logs/binary-verification.log": "b22f02e27b23c6e5ef6e8e2413e648536dbded97c329f3253986e53901994288",
+    "logs/defect-pattern-evolution.json": "7e6d9032ff5723e23ebd7b920355450cb2973cf58fa73f8fcc45de5cc09e3fcc",
+    "logs/defects.json": "d56e194c91fab9e764b1bca604e8637f07ce8889326aa31290c5c67f21f65512",
+    "logs/dsh-gpui.stderr.log": "3764dab21f3161f791841f4d5b8de5eae7b18d9c4259a7809f6710e09f18dd92",
+    "logs/dsh-gpui.stdout.log": "4b884c24ee9da1e39d45ad2b04ae57838d02caa9473520cd5acb6a8fd2c618b2",
+    "logs/hero-block-evolution.json": "a9bcec037b39657b350bcd30ccf9be5fadf2d765fb0effb7ed3ebb46ec0df21d",
+    "logs/icon-comparison.json": "6964a0c6be2ca1725d1d64db7fb1ecc42cd5b4fc6ffe46076a3c9274f1dd35ea",
+    "logs/oracle-reference-provenance.json": "56aad109fbd2db67a30fe58fb44a20ef03108b462979efe48d6f6aed25b7f0af",
+    "logs/pass-fail-matrix.json": "56e3f1f8abf8b91a6978c2c4c4884864dfae9c82ba3b4b7117ade1b83ef4fb37",
+    "logs/payload-cache-verification.json": "9f0db14c9ffd7347f2fadba9e7ef66a580b001d560d1765193fee1de176b14be",
+    "logs/payload-hash-probe-config.json": "a4ea6e4a7b9b591690fddcfef2791469d1d8ee85a8a574b80eac8ff0a4bcdacf",
+    "logs/payload-hash-probe.json": "35e645f230befd4792a6ae4e1237469939dd67c57c1a586667f5b2684222ba90",
+    "logs/payload-hash-probe.stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "logs/relevant-diffstat.log": "7aff2c08e9474791fddca870d12a0697f94a097701c303dcca3f1e4ecf8286de",
+    "logs/relevant-main-diff-hits.log": "b7b986b5976695a6743fd54e8ea3ec3fe7d076bf4c950fd3e819a778ce55b8ab",
+    "logs/relevant-source-blob-evolution.json": "6201dced02962ce717eefc3273eb5a2b0e82c5713825d738e792c79b29f107a3",
+    "logs/repository-provenance.log": "e03b629bca2608143f58bd0aa26ccba25fe739ef37c98452d104ec87f85a7345",
+    "logs/runtime-actions.jsonl": "a5d8ce11907c9b35809af80fa682298c05d85ebdc64495594a03600b65a07a56",
+    "logs/runtime-lock-blockage.log": "3c7dc83dc2ea3daa22cabb716f5c22deb7743924491f13ab50b5340d024b121f",
+    "logs/runtime-preflight.json": "4a5a190af83017f43e3a04c52740a68924bc92f0c7a330a3640209adc15f274f",
+    "logs/runtime-results.json": "c6876b5ac45f32de31080c91713f775db7d35f50d180b3a35a821183539de96d",
+    "logs/runtime-runner.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+    "logs/runtime-runner.pid": "47aa20b699ec376b846307e02fe16c1f1e5326f6f5789d133c06823123cc0bae",
+    "logs/runtime-runner.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "logs/runtime-runner.stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "logs/runtime-visual-analysis.json": "bb5f7950055ae453e010fc5d7bd2e4bd20cf3c4752e2b2bb2de7fd9c2980899b",
+    "logs/static-checks.json": "77bf0c3f9215da41f6446415b514958f4c778a714a1db460fb388b7d1892487c",
+    "logs/static-extraction.log": "0e886e1fb5e7f62d30e56cf09c8433b9a8facfecf4785d6784237074742f7238",
+    "logs/static-mechanical-checks.json": "6c3330080d5f2a597191bdb2bc5cc9cbb99578400675dc8adfe7ea219cd7da35",
+    "macgui.py": "e2d07a41775ae39f98cd1f003dabe3b2dbb437cce3da13bdb3ee5025ee8a6c33",
+    "runtime_validate.py": "01b4e20527867113d4de031fa5961cdaf052b8ca0d146fc313ea8986519ad7ed",
+    "screenshots/01-full-initial-hero.png": "c1f548efd3fe4d0d61bc39d1d223557837b539f4e676abd3b5e67628c82effee",
+    "screenshots/01z-hero-center.png": "91127eaf2a5d7c9ea97d9b80e7841ea5e739200612e51b7136173ce67a22659c",
+    "screenshots/01z-sidebar-resting.png": "194b957ad37c199047f764a64730b6228c810df43316b6d96aef77da12f37388",
+    "screenshots/02-sidebar-hover-workspace-row.png": "5ad80b499e1252cb5881a035a1962a1d6faa3c2d3062c365f08b860dcc2bbcb5",
+    "screenshots/03-full-hover-pinned-row.png": "ef06b9dfbda2984e6c97e77eb33c35198086e34d843cfeab68cef4e5294aa026",
+    "screenshots/03-sidebar-hover-pinned-row.png": "bc22d09a407b4925d74cb5edc4f3576305f900633b34ad58838baf464c28b2ab",
+    "screenshots/04-sidebar-selected-row.png": "5b07af4382b30a78864546029d8be40c69befd8fa8809f1490a7e32306d1a3b2",
+    "screenshots/05-sidebar-resting-after-selection.png": "75d0ff7b305d129bc2d6400cca14e59c588b522e6686784974849e80da848bde",
+    "screenshots/06-sidebar-session-context-menu.png": "1a32eded97f8dc2900ecb722113123927c81a78701d7ad26ea31dbe41888c2df",
+    "screenshots/07-sidebar-workspace-context-menu.png": "62c9028496abb0c0dfff6f1b231e75fb661cf6bafd938d5347b65b346541652c",
+    "screenshots/oracle-hero-workspace-row-crop.png": "c1eb0dc7f784f8a6b7ec7fb7a6f624339f21404c21780a6f8a501d2858838709",
+    "screenshots/oracle-reference-workspace-row.png": "0e08ca6feeda2990586e10bbcbbd698565edd0ca0c3d39512c770b6bb28bb909",
+    "seed-settings.json": "bf34f16bb24843aa47a6b9bb802d694bb23385903e1cf0e379543364daa16bb9",
+    "sources/gpui-0.2.2-group-hover-refinement.txt": "bc200c6b543e802e84a20096562786f11ffffd859b226c5048c8cd78e0b5caf7",
+    "sources/gpui-0.2.2-hidden-semantics.txt": "9bebdf69a5f62a2dd8118b2e373a5f5182dca5016b89d60763adaeabe68ed65c",
+    "sources/gpui-0.2.2-radians-semantics.txt": "ba5e5c1a612a957e0d145fb7474cefc81a80ee3173357abc24976c58c8995b21",
+    "sources/oracle-agent-preset-seat-css.txt": "8f9e0b92bf6795f41025b303a06753ec91e441714bb095755a523c06fec108c4",
+    "sources/oracle-context-menu-lifecycle.txt": "e50260ed03238770be0ff3ad12729af873d6386ca23821dd59d169039aba369b",
+    "sources/oracle-context-trigger-and-pin.txt": "c1fea8137995f4d5948e8a688614d173394087111e296d260b5d39cad854db4d",
+    "sources/oracle-flat-list-css.txt": "3901f6707dcd7082332a6e0790c895ca88efd1822d69091bde7e77335f0165ee",
+    "sources/oracle-hero-composition.txt": "d9a65890990da46e94cdd935b7a55d261825cf31c551e464252bd0d89dddc700",
+    "sources/oracle-hero-row-css.txt": "49bc96dee0672fde39571b49e81c1a6ecb02b02393d460011403e8ee9dc553ef",
+    "sources/oracle-icon-artwork-sizes.txt": "ecc6e63c8302cbbb58b781d75619f93e9ab7d93407b75bfcd6772380505752ee",
+    "sources/oracle-icon-button-css.txt": "616230b856fe82dbc67078e4b3f2df24dfa381cb66226ea71504eeddae5161e0",
+    "sources/oracle-project-row-active.txt": "c67c9545d709fc5cae305d5e7a80165c52e87187b1dec8d5a5271cccbf32be6c",
+    "sources/oracle-project-row-icon-css.txt": "406e93935b2ed2502d2529ec1e3ec6132668db54232c6ebd0ac28bc26b57403f",
+    "sources/oracle-relative-time.txt": "2bc4dbb56ffd237f614eee11511588b1b5c6234ce7a3a77d63d39ca1ddd755e4",
+    "sources/oracle-rows-actions-css.txt": "45c328b18b4498a6d2ee74af7bba0b98bbac72dd27e6d66824acf5039b6d20a7",
+    "sources/oracle-rows-geometry-css.txt": "a35b0fe8b9b020e858da7888cdc6311fadaae1429c7fd1a2f19d0115a76f7274",
+    "sources/oracle-session-row-composition.txt": "26f83fbc4f2759c74ff2dc5f7402f0acbf45472257e3cb371669e118a49590c0",
+    "sources/oracle-session-status-priority.txt": "5dc296c4240084c4bf64dd8001a08701bfd6e900d82a416d4edb1ba823374028",
+    "sources/oracle-sidebar-root-vars.txt": "2c09b7793911b158eb240242ba885670ddef8e8a5ae19891833bbaea27150075",
+    "sources/oracle-statedot-css.txt": "384f1a07016d9408b282eda758a7ef89b11f1098de50ec67e73583f57602661d",
+    "sources/oracle-statedot.txt": "850122230ec734b21a2dfcd9061af970a1655b03f18153a8f5169e7bc2fea7b1",
+    "sources/oracle-workspace-chip.txt": "0bf0db0f6605454c5cfa9d67245d94c20b08c752012ecce24b26affb4f260f7c",
+    "sources/rust-agent-preset-seat-style.txt": "18d859830c971fbec6622e744ebb8151419c599ef4f5e7a1a556461ca9163278",
+    "sources/rust-agent-preset-seat-view.txt": "f9342441f2e673f5af8a02bdd05ec48272a9160ac575ffdb1dba2650660a1bc4",
+    "sources/rust-context-menu-lifecycle.txt": "d587e95a575b6caea5b0f972a1b0da517889742b65295e6bbf0f348658884ae3",
+    "sources/rust-core-metrics.txt": "d537127e9212ba73a00d0cf1f0c2acd1d6aa93daf378b3d1747fb4ea241c071f",
+    "sources/rust-flat-list.txt": "dac4f0e4c444c199db406baab8dad9dd51eb689f41e25c1cc1507afa12055d38",
+    "sources/rust-gpui-version.txt": "4aba2dbd5fb8586955380d520a8f8926b9a6d3bf7ed0dc5d62461e86db52a2a8",
+    "sources/rust-hero-row-helper.txt": "3b98de0b5403f79ad6ab28d6f830ad9b4bdb1842af9bf487c00b56569244ce17",
+    "sources/rust-hero-style-constants.txt": "0ff5aff5c0eb4d2f526ef738006ff8cb2f38e5d04e0f2c8fa92a28c5bb2ba4fd",
+    "sources/rust-main-hero-placement.txt": "4010800cc28c8e901994f4dd09c46de7dc7d7083a33adabfd10c5d7cc5778430",
+    "sources/rust-oracle-en-time-status-copy.txt": "bee9307ae4d0e776d7a92b0e31dac8bcec644a649aa16e9e7e79ba106d47bc6c",
+    "sources/rust-session-context-menu.txt": "a07b6552a8012c914b06fef7a666cd1bb7928de2dbecc06dd72b7d75a9a990b7",
+    "sources/rust-session-row.txt": "73ddf084ba18228568a7ddebfeedd3f336b49aa655b42d1d488e61e61a722881",
+    "sources/rust-time-and-activity.txt": "24eda0b3c0ba7e88b35e74711ccded1903e574c17a6290dd3cd8bfd111bf3fb9",
+    "sources/rust-view-ring-inset.txt": "ff2cc03abe1154e89d8607483bd05c4c8516853c9135dc877477f067a3ad6b3d",
+    "sources/rust-workspace-chip.txt": "782eac0ebbb35616168fa981e6871b0fcf95de3182830e410c75d34ce644e418",
+    "sources/rust-workspace-context-menu.txt": "67eda1968d39e7082e7c1dfc4f174abe386419d6af67a122f873777287f38fae",
+    "sources/rust-workspace-row-actions.txt": "9f9664034be19f7923b233f18424e10841f920bdc6d1496400d9682b42f702f8"
+  },
+  "artifacts": {
+    "commands": "commands.log",
+    "defect_pattern_evolution": "logs/defect-pattern-evolution.json",
+    "evidence_md": "evidence.md",
+    "icon_comparison": "logs/icon-comparison.json",
+    "repository_provenance": "logs/repository-provenance.log",
+    "runtime_results": "logs/runtime-results.json",
+    "runtime_visual_analysis": "logs/runtime-visual-analysis.json",
+    "screenshots": [
+      "screenshots/01-full-initial-hero.png",
+      "screenshots/01z-hero-center.png",
+      "screenshots/01z-sidebar-resting.png",
+      "screenshots/02-sidebar-hover-workspace-row.png",
+      "screenshots/03-full-hover-pinned-row.png",
+      "screenshots/03-sidebar-hover-pinned-row.png",
+      "screenshots/04-sidebar-selected-row.png",
+      "screenshots/05-sidebar-resting-after-selection.png",
+      "screenshots/06-sidebar-session-context-menu.png",
+      "screenshots/07-sidebar-workspace-context-menu.png",
+      "screenshots/oracle-hero-workspace-row-crop.png",
+      "screenshots/oracle-reference-workspace-row.png"
+    ],
+    "sources": [
+      "sources/gpui-0.2.2-group-hover-refinement.txt",
+      "sources/gpui-0.2.2-hidden-semantics.txt",
+      "sources/gpui-0.2.2-radians-semantics.txt",
+      "sources/oracle-agent-preset-seat-css.txt",
+      "sources/oracle-context-menu-lifecycle.txt",
+      "sources/oracle-context-trigger-and-pin.txt",
+      "sources/oracle-flat-list-css.txt",
+      "sources/oracle-hero-composition.txt",
+      "sources/oracle-hero-row-css.txt",
+      "sources/oracle-icon-artwork-sizes.txt",
+      "sources/oracle-icon-button-css.txt",
+      "sources/oracle-project-row-active.txt",
+      "sources/oracle-project-row-icon-css.txt",
+      "sources/oracle-relative-time.txt",
+      "sources/oracle-rows-actions-css.txt",
+      "sources/oracle-rows-geometry-css.txt",
+      "sources/oracle-session-row-composition.txt",
+      "sources/oracle-session-status-priority.txt",
+      "sources/oracle-sidebar-root-vars.txt",
+      "sources/oracle-statedot-css.txt",
+      "sources/oracle-statedot.txt",
+      "sources/oracle-workspace-chip.txt",
+      "sources/rust-agent-preset-seat-style.txt",
+      "sources/rust-agent-preset-seat-view.txt",
+      "sources/rust-context-menu-lifecycle.txt",
+      "sources/rust-core-metrics.txt",
+      "sources/rust-flat-list.txt",
+      "sources/rust-gpui-version.txt",
+      "sources/rust-hero-row-helper.txt",
+      "sources/rust-hero-style-constants.txt",
+      "sources/rust-main-hero-placement.txt",
+      "sources/rust-oracle-en-time-status-copy.txt",
+      "sources/rust-session-context-menu.txt",
+      "sources/rust-session-row.txt",
+      "sources/rust-time-and-activity.txt",
+      "sources/rust-view-ring-inset.txt",
+      "sources/rust-workspace-chip.txt",
+      "sources/rust-workspace-context-menu.txt",
+      "sources/rust-workspace-row-actions.txt"
+    ],
+    "static_checks": "logs/static-checks.json",
+    "static_mechanical_checks": "logs/static-mechanical-checks.json"
+  },
+  "binary_built_at": "2026-11-29T11:33:17.537254+00:00",
+  "binary_verification": {
+    "dsh": {
+      "manifest_mtime": "2026-11-29T11:33:17.313430+00:00",
+      "mtime_epoch": 1795951997.31343,
+      "path": "/Users/devin/dsh-fleet54-runtime/dsh",
+      "sha256": "694fafc98efc8008d6109e12cfacbee27c808d8d3ca8ed21ce19aa149c188c58",
+      "sha256_matches": true,
+      "size": 59126688
+    },
+    "dsh-gpui": {
+      "manifest_mtime": "2026-11-29T11:33:17.409582+00:00",
+      "mtime_epoch": 1795951997.4095821,
+      "path": "/Users/devin/dsh-fleet54-runtime/dsh-gpui",
+      "sha256": "571c520073f6e8bc1aaa1321e83364e8793bad1cee06ce11ac979b7c0ac911c0",
+      "sha256_matches": true,
+      "size": 59442784
+    }
+  },
+  "central_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+  "constraints": {
+    "branch_switched": false,
+    "cargo_build_or_dependency_install": false,
+    "committed_or_pushed": false,
+    "extra_worktree_created": false,
+    "foreign_runtime_lock_stolen": false,
+    "pr_opened": false,
+    "product_source_edited": false,
+    "temp_state_cleaned": true
+  },
+  "defect_count": 10,
+  "defects": [
+    {
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:19733-19750",
+        "rust/crates/client/ui-conversation/src/units/u117c/hero.rs:160-194",
+        "rust/crates/client/ui-conversation/src/units/u117c/styles.rs:124-127"
+      ],
+      "classification_vs_fleet45": "residual",
+      "id": "HSLG-001",
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/skeleton/ConversationContent.tsx:123-147",
+        "packages/client/ui-conversation/src/client/skeleton/ConversationRoot.module.css:690-700",
+        "packages/client/ui-agent-preset/src/client/AgentPresetSeat.module.css:1-35"
+      ],
+      "reproduction": "Open a blank hero with a ready preset. Oracle keeps the workspace chip and Standard mode adjacent in one .heroWorkspaceRow; candidate closes the row after workspace_chip/picker at main.rs:19749 and appends agent_preset_seat as the next vertical child at main.rs:19750. The exact hero integration block is byte-identical to fleet53 (logs/hero-block-evolution.json).",
+      "severity": "critical",
+      "status_vs_fleet53": "still_residual_unchanged_source",
+      "summary": "Agent preset seat remains outside the horizontal hero workspace row"
+    },
+    {
+      "candidate_refs": [
+        "rust/crates/client/ui-workspace/src/units/u165c/view.rs:1393-1435",
+        "rust/crates/client/ui-workspace/src/units/u165c/view.rs:1591-1596"
+      ],
+      "classification_vs_fleet45": "residual",
+      "id": "HSLG-002",
+      "oracle_refs": [
+        "packages/client/ui-workspace/src/client/rows/Rows.tsx:650-678",
+        "packages/client/ui-workspace/src/client/rows/Rows.module.css:308-318",
+        "packages/client/ui-workspace/src/client/rows/Rows.module.css:438-458"
+      ],
+      "reproduction": "Hover a nonblank session row. Oracle display-switches rowActions to inline-flex and hides resting time/pin. Candidate applies .hidden() (gpui Display::None) then only visibility=Visible on group hover, so the strip can never display; its ellipsis glyph is 16px rather than the oracle effective 14px.",
+      "severity": "critical",
+      "status_vs_fleet53": "still_residual_unchanged_source",
+      "summary": "Session hover action strip cannot reveal; context trigger is oversized"
+    },
+    {
+      "candidate_refs": [
+        "rust/crates/client/ui-workspace/src/units/u165c/view.rs:3005-3040"
+      ],
+      "classification_vs_fleet45": "residual",
+      "id": "HSLG-003",
+      "oracle_refs": [
+        "packages/client/ui-primitives/src/StateDot.tsx:36-77",
+        "packages/client/ui-primitives/src/StateDot.module.css:34-83"
+      ],
+      "reproduction": "Put a session in running state and compare the leading marker. Oracle uses a 14px StateDot track plus animated arc; candidate rotates the whole 10px loading-outline glyph.",
+      "severity": "major",
+      "status_vs_fleet53": "still_residual_unchanged_source",
+      "summary": "Running marker is the wrong spinner"
+    },
+    {
+      "candidate_refs": [
+        "rust/crates/client/ui-workspace/src/units/u165c/view.rs:2008-2014"
+      ],
+      "classification_vs_fleet45": "residual",
+      "id": "HSLG-004",
+      "oracle_refs": [
+        "packages/client/ui-workspace/src/client/rows/Rows.tsx:228-233",
+        "packages/client/ui-workspace/src/client/rows/Rows.module.css:132-171"
+      ],
+      "reproduction": "Hover/expand a workspace row in grouped mode. Oracle uses 14px triangle-right-fill in the tertiary slot color, rotates 90deg, and transitions for 150ms. Candidate uses 16px/caption, no transition, and radians(90) even though gpui radians() stores a raw radian value, making the open rotation about 116.6 degrees modulo a turn.",
+      "severity": "minor",
+      "status_vs_fleet53": "still_residual_unchanged_source",
+      "summary": "Workspace triangle metrics/color/rotation/transition do not match"
+    },
+    {
+      "candidate_refs": [
+        "rust/crates/client/ui-workspace/src/units/u165c/view.rs:1309-1312",
+        "rust/crates/client/ui-workspace/src/units/u165c/view.rs:1919-1922",
+        "rust/crates/client/ui-workspace/src/units/u165c/view.rs:3124-3126",
+        "rust/crates/client/ui-core/src/layout/metrics.rs:51-69"
+      ],
+      "classification_vs_fleet45": "residual",
+      "id": "HSLG-005",
+      "oracle_refs": [
+        "packages/client/ui-workspace/src/client/rows/Rows.module.css:1-16",
+        "packages/client/ui-sidebar/src/client/SidebarRoot.module.css:9-13"
+      ],
+      "reproduction": "Select a session/workspace row and compare the fill horizontal inset and content x-position. Oracle uses a 3px transparent inline border plus background-clip: padding-box. Candidate instead subtracts the 2px focus-ring width, so paint reaches too far outward and content shifts left.",
+      "severity": "major",
+      "status_vs_fleet53": "still_residual_unchanged_source",
+      "summary": "Transparent paint-inset row geometry is absent"
+    },
+    {
+      "candidate_refs": [
+        "rust/crates/client/ui-workspace/src/units/u165c/view.rs:1303-1307",
+        "rust/crates/client/ui-workspace/src/units/u165c/view.rs:2755-2763"
+      ],
+      "classification_vs_fleet45": "residual",
+      "id": "HSLG-006",
+      "oracle_refs": [
+        "packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.module.css:396-400"
+      ],
+      "reproduction": "Switch to flat ordering with at least one session. Oracle spacing is sibling-only .flatList > * + *; candidate unconditionally applies .mt(px(ROW_GAP)) to every row and the flat loop has no first-row exception.",
+      "severity": "minor",
+      "status_vs_fleet53": "still_residual_unchanged_source",
+      "summary": "First flat-list row has an extra 2px top margin"
+    },
+    {
+      "candidate_refs": [
+        "rust/crates/client/ui-workspace/src/units/u165c/view.rs:1990-2014",
+        "rust/crates/client/ui-workspace/src/units/u165c/view.rs:2038-2083"
+      ],
+      "classification_vs_fleet45": "new_changed_regression_after_fleet45_still_residual",
+      "id": "HSLG-007",
+      "oracle_refs": [
+        "packages/client/ui-workspace/src/client/rows/Rows.module.css:156-162",
+        "packages/client/ui-workspace/src/client/rows/Rows.module.css:253-270",
+        "packages/client/ui-workspace/src/client/rows/Rows.module.css:438-458"
+      ],
+      "reproduction": "Hover a workspace/project row. Oracle replaces the folder with a triangle and shows More/create controls. Candidate hides the folder, but both replacement chevron and actions are .hidden() display-none nodes whose hover refinement only changes visibility, so nothing appears. Workspace More is also 16px rather than effective 14px.",
+      "severity": "critical",
+      "status_vs_fleet53": "still_residual_unchanged_source",
+      "summary": "Workspace chevron and quick actions cannot reveal"
+    },
+    {
+      "candidate_refs": [
+        "rust/crates/client/ui-workspace/src/units/u165c/view.rs:1975-1979"
+      ],
+      "classification_vs_fleet45": "residual",
+      "id": "HSLG-008",
+      "oracle_refs": [
+        "packages/client/ui-workspace/src/client/rows/Rows.tsx:194-205"
+      ],
+      "reproduction": "Collapse a workspace containing the current session. Oracle active color is containsCurrentDescendant || (group.expanded && group.containsCurrent); candidate uses group.contains_current || contains_current_descendant with no expanded conjunct.",
+      "severity": "minor",
+      "status_vs_fleet53": "still_residual_unchanged_source",
+      "summary": "Collapsed workspace active color ignores the expanded gate"
+    },
+    {
+      "candidate_refs": [
+        "rust/crates/client/ui-workspace/src/units/u165c/view.rs:1591-1596",
+        "rust/crates/client/ui-workspace/src/units/u165c/view.rs:1960-1964",
+        "rust/crates/client/ui-workspace/src/units/u165c/view.rs:3312-3345"
+      ],
+      "classification_vs_fleet45": "residual_newly_identified",
+      "id": "HSLG-009",
+      "oracle_refs": [
+        "packages/client/ui-context-menu/README.md:48",
+        "packages/client/ui-context-menu/src/client/index.ts:147-168"
+      ],
+      "reproduction": "Right-click a nonblank session row, then right-click the workspace row. Oracle has one shared popup occurrence and a farther gesture replaces it. Candidate stores session_menu and workspace_menu independently; the row secondary-click handler stops propagation before the root dismissal path, so both popups remain visible. Fresh capture screenshots/07-sidebar-workspace-context-menu.png shows the session menu still overlapping the workspace menu.",
+      "severity": "major",
+      "status_vs_fleet53": "still_residual_newly_revealed_by_fleet54_context_capture",
+      "summary": "Session and workspace context menus can coexist instead of replacement"
+    },
+    {
+      "candidate_refs": [
+        "rust/crates/client/ui-workspace/src/units/u165c/view.rs:1086-1094",
+        "rust/crates/client/ui-workspace/src/units/u165c/view.rs:2473-2650",
+        "rust/crates/client/ui-workspace/src/units/u165c/view.rs:3312-3345"
+      ],
+      "classification_vs_fleet45": "residual_newly_identified",
+      "id": "HSLG-010",
+      "oracle_refs": [
+        "packages/client/ui-primitives/src/Menu.tsx:104-112",
+        "packages/client/ui-primitives/src/Menu.tsx:405-418",
+        "packages/client/ui-primitives/src/Menu.tsx:507-517"
+      ],
+      "reproduction": "Open a session context menu and press Escape. Oracle Menu closes on Escape and returns focus; candidate menu rendering/root lifecycle has no Escape handling (the only Escape binding is the search pill collapsing its own input), so the menu remains open. In the fresh capture sequence the session menu is still present after the Escape action in screenshots/07-sidebar-workspace-context-menu.png.",
+      "severity": "major",
+      "status_vs_fleet53": "still_residual_newly_revealed_by_fleet54_context_capture",
+      "summary": "Context menus have no Escape dismissal path"
+    }
+  ],
+  "generated_at": "2026-11-29T12:00:11.271714Z",
+  "lane": "hero-session-list-visual",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "pass_fail_matrix": "logs/pass-fail-matrix.json",
+  "runtime": {
+    "binary_built_at": "2026-11-29T11:33:17.537254+00:00",
+    "candidate_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+    "first_screenshot_at": "2026-11-29T11:53:28.225999Z",
+    "generated_at": "2026-11-29T11:58:16.571967Z",
+    "last_screenshot_at": "2026-11-29T11:53:39.196729Z",
+    "launch_timestamp": "2026-11-29T11:53:16.522394Z",
+    "limitations": [
+      "The runtime seeded ready standard presets successfully (session/create responses include agentPreset=standard), so the hero seat is real product evidence rather than a provisioning absence. Full-screen captures include unrelated host windows/menu bar chrome, but cropped window regions are the visual evidence."
+    ],
+    "observations": [
+      {
+        "observation": "The ready Standard mode preset is visible on a separate vertical position below/right of the workspace chip rather than adjacent inside the hero workspace row. This directly confirms HSLG-001; compare screenshots/oracle-hero-workspace-row-crop.png.",
+        "screenshot": "screenshots/01z-hero-center.png"
+      },
+      {
+        "observation": "Workspace-row hover hides the folder but reveals neither triangle nor workspace More/create controls. This directly confirms HSLG-007; compare screenshots/oracle-reference-workspace-row.png.",
+        "screenshot": "screenshots/02-sidebar-hover-workspace-row.png"
+      },
+      {
+        "observation": "Nonblank pinned session-row hover hides timestamp/pin but reveals no More/archive/pin strip. This directly confirms HSLG-002.",
+        "screenshot": "screenshots/03-sidebar-hover-pinned-row.png"
+      },
+      {
+        "observation": "Secondary-click opens a session context menu containing Unpin session, Rename, Fork session, Copy Session ID, and Archive session, corroborating the passing context-menu data model and pin/unpin entries.",
+        "screenshot": "screenshots/06-sidebar-session-context-menu.png"
+      },
+      {
+        "observation": "After Escape and a secondary click on the workspace row, the workspace menu appears while the prior session menu remains visible. This directly confirms HSLG-009 menu replacement failure and corroborates HSLG-010 Escape dismissal failure.",
+        "screenshot": "screenshots/07-sidebar-workspace-context-menu.png"
+      },
+      {
+        "observation": "Resting grouped list shows compact now timestamp and pinned-row trailing composition; no additional resting-state defect beyond the geometry defects already proven statically.",
+        "screenshot": "screenshots/01z-sidebar-resting.png"
+      }
+    ],
+    "process_exit_after_quit": 0,
+    "runtime_lock": {
+      "acquired_at": "2026-11-29T11:53:11.207228Z",
+      "owner": "hero-session-list-visual pid=44722",
+      "path": "/tmp/dsh54-runtime-lock",
+      "released_at": "2026-11-29T11:53:39.752875Z",
+      "stolen": false
+    },
+    "seed_finished_before_launch_note": "seed RPCs completed before GUI launch; seed_status=ok",
+    "temp_removed": true,
+    "window_metrics": [
+      160,
+      190,
+      1280,
+      820
+    ]
+  },
+  "status": "fail",
+  "summary": "FAIL at exact candidate 4e9cc501: all eight fleet53 hero/session-list visual defects remain residual/unchanged, and fleet54 context-trigger validation reveals two additional residual menu-lifecycle defects (overlapping menus and no Escape dismissal). Exact fresh runtime confirms the vertical preset seat, missing workspace hover chevron/actions, missing session hover actions, functional pin/context menu entries, and overlapping context menus. Icons, workspace-chip internals, preset-seat internals, compact timestamps/copy, resting pin composition, activity priority, row height/radius, and context-menu data model pass mechanically."
+}

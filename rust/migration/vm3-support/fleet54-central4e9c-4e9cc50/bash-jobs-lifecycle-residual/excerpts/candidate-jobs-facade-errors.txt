@@ -1,0 +1,64 @@
+   337	struct ComposedJobsFacade(Arc<JobsService>);
+   338	
+   339	impl ComposedJobsFacade {
+   340	    fn list_sync(&self, caller: Option<&str>) -> Vec<JobView> {
+   341	        self.0
+   342	            .registry
+   343	            .list(sid(caller).as_ref())
+   344	            .into_iter()
+   345	            .map(convert_view)
+   346	            .collect()
+   347	    }
+   348	}
+   349	
+   350	#[async_trait]
+   351	impl JobsFacade for ComposedJobsFacade {
+   352	    async fn read(&self, id: &str, caller: Option<&str>) -> std::result::Result<JobRead, String> {
+   353	        self.0
+   354	            .registry
+   355	            .read(&jid(id), sid(caller).as_ref())
+   356	            .map(convert_read)
+   357	            .map_err(|error| error.message)
+   358	    }
+   359	
+   360	    async fn get(&self, id: &str, caller: Option<&str>) -> std::result::Result<JobView, String> {
+   361	        self.0
+   362	            .registry
+   363	            .get(&jid(id), sid(caller).as_ref())
+   364	            .map(convert_view)
+   365	            .map_err(|error| error.message)
+   366	    }
+   367	
+   368	    async fn list(&self, caller: Option<&str>) -> Vec<JobView> {
+   369	        self.0
+   370	            .registry
+   371	            .list(sid(caller).as_ref())
+   372	            .into_iter()
+   373	            .map(convert_view)
+   374	            .collect()
+   375	    }
+   376	
+   377	    async fn kill(&self, id: &str, caller: Option<&str>, reason: Option<&str>) -> ToolKillResult {
+   378	        match self
+   379	            .0
+   380	            .registry
+   381	            .kill(&jid(id), sid(caller).as_ref(), reason.map(str::to_owned))
+   382	        {
+   383	            Ok(jobs_local::KillResult::Requested) => ToolKillResult::Requested,
+   384	            _ => ToolKillResult::AlreadyFinished,
+   385	        }
+   386	    }
+   387	
+   388	    async fn wait(
+   389	        &self,
+   390	        id: &str,
+   391	        timeout_ms: f64,
+   392	        caller: Option<&str>,
+   393	    ) -> std::result::Result<JobView, String> {
+   394	        self.0
+   395	            .registry
+   396	            .wait(&jid(id), timeout_ms, sid(caller).as_ref())
+   397	            .await
+   398	            .map(convert_view)
+   399	            .map_err(|error| error.message)
+   400	    }

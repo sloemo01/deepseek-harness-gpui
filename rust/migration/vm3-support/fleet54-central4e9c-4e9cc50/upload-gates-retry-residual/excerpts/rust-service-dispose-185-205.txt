@@ -1,0 +1,21 @@
+185:        self.aborted.store(true, AtomicOrdering::Relaxed);
+186:    }
+187:
+188:    pub fn aborted(&self) -> bool {
+189:        self.aborted.load(AtomicOrdering::Relaxed)
+190:    }
+191:
+192:    fn same_token(&self, other: &Self) -> bool {
+193:        Arc::ptr_eq(&self.aborted, &other.aborted)
+194:    }
+195:}
+196:
+197:/// Successful upload admission.
+198:#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+199:pub struct UploadReceipt {
+200:    #[serde(rename = "receiptId")]
+201:    pub receipt_id: String,
+202:    #[serde(default, skip_serializing_if = "Option::is_none")]
+203:    pub file: Option<FileAttachmentRef>,
+204:}
+205:

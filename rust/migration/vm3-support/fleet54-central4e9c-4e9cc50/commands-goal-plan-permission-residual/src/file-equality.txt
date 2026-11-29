@@ -1,0 +1,6 @@
+unchanged rust/apps/dsh/src/desktop_remote.rs 584039d1bbd36a53a7f1b9c6c0a02daa924e190c566543a24cb02d5978d5de16
+unchanged rust/crates/boot/app-boot/src/units/u093a/factories.rs 947ee814e2ecd2b94974b6f455f85cb265762d3affd117fb30e0dcd4682127e5
+unchanged rust/crates/goal/command-goal/src/units/u035b/mod.rs 1da5a5629e8d92becce201d6f853b0082de5921b1fafc3192306194cc7d3a79d
+unchanged rust/crates/interaction/permission-presets/src/units/u006b/service.rs 82f995f780eb94ef62aaeb3b99477ee75851a72577e4df663acf2f91dd2b2480
+unchanged rust/crates/interaction/commands/src/units/u007c/js_mirror.rs 0fd2a9e5f8aa772df184abbf3bbe90a7976d14b080df097657033b1fc1eef9f6
+unchanged rust/migration/validation/gpui-desktop-backend-contract.md 6603055021786aa20c27c2fd4a3b23df330fe15cc8f42f9e28aaa3d9aedb5459

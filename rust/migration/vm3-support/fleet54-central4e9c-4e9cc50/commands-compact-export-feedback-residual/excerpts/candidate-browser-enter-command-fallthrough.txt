@@ -1,0 +1,64 @@
+4282:         let line = text.clone();
+4283:         let token = line.split_whitespace().next().unwrap_or_default();
+4284:         let bare = token.len() == line.len();
+4285:         if bare && token == "/model" {
+4286:             clear_composer_text(state);
+4287:             open_menu(state, "model");
+4288:             return;
+4289:         }
+4290:         if bare && token == "/permission" {
+4291:             clear_composer_text(state);
+4292:             open_menu(state, "permission");
+4293:             return;
+4294:         }
+4295:         let command_name = token.trim_start_matches('/');
+4296:         let command = session_command_catalog(state)
+4297:             .unwrap_or_else(|| {
+4298:                 [
+4299:                     "goal",
+4300:                     "plan",
+4301:                     "feedback",
+4302:                     "compact",
+4303:                     "permission",
+4304:                     "export",
+4305:                 ]
+4306:                 .into_iter()
+4307:                 .map(|name| SlashCommandDescriptor {
+4308:                     name: name.to_owned(),
+4309:                     description: String::new(),
+4310:                     has_input: matches!(name, "goal" | "plan" | "feedback"),
+4311:                     hint: None,
+4312:                 })
+4313:                 .collect()
+4314:             })
+4315:             .into_iter()
+4316:             .find(|row| row.name == command_name);
+4317:         if let Some(command) = command {
+4318:             if command.has_input {
+4319:                 // Oracle Enter on a host input command is the claim transition,
+4320:                 // never direct execution. A second Enter submits through the
+4321:                 // claim's canonical execute line.
+4322:                 let canonical = format!("/{} ", command.name);
+4323:                 state.composer_command_claim.set(Some((
+4324:                     canonical,
+4325:                     format!("{token} "),
+4326:                     command.hint.clone(),
+4327:                 )));
+4328:                 state.composer_menu.set(None);
+4329:                 set_composer_text(state, text);
+4330:                 return;
+4331:             }
+4332:             if bare {
+4333:                 state.sending.set(true);
+4334:                 let settled =
+4335:                     execute_slash_command(state, session_id.clone(), line, Vec::new()).await;
+4336:                 state.sending.set(false);
+4337:                 let _ = settled;
+4338:                 return;
+4339:             }
+4340:         }
+4341:     }
+4342:     state.sending.set(true);
+4343:     let running = current_session_running(state);
+4344:     // This web host's session/prompt backend owns both queue follow-up and live
+4345:     // steer delivery, so steering is available while a compatible turn runs.

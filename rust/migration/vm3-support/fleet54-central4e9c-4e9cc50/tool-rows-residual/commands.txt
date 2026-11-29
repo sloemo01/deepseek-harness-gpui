@@ -1,0 +1,14 @@
+# Principal exact commands
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/tool-rows-residual
+cat /Users/devin/dsh-fleet54-runtime/build-manifest.json
+shasum -a 256 /tmp/dshcentralrel-target/release/dsh-gpui /Users/devin/dsh-fleet54-runtime/dsh-gpui
+stat -f '%N %z %m %Sm' /tmp/dshcentralrel-target/release/dsh-gpui /Users/devin/dsh-fleet54-runtime/dsh-gpui
+git -C /Users/devin/repos/deepseek-harness-gpui rev-parse --verify 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057^{commit}
+git -C /Users/devin/repos/deepseek-harness-gpui show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:<path>
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n <pattern> 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-chat rust/crates/client/ui-tool
+git -C /Users/devin/repos/deepseek-harness-gpui diff 6839679c8d6163bd9a392e397c242a1b385b661f 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- <lane paths>
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/tool-rows-residual/validate_static.py
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/tool-rows-residual/scripts/runtime_interaction.py
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/tool-rows-residual/write_reports.py
+# Runtime serialization: mkdir /tmp/dsh54-runtime-lock is owned by scripts/runtime_interaction.py; no lock was stolen.

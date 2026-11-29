@@ -1,0 +1,36 @@
+--- lines 5985-6000 ---
+ 5985	        });
+ 5986	        let permission_session_picker = cx.new(|cx| {
+ 5987	            PermissionPicker::new(
+ 5988	                PermissionSurface::Session {
+ 5989	                    current: String::new(),
+ 5990	                    locked: true,
+ 5991	                    compact: false,
+ 5992	                },
+ 5993	                locale,
+ 5994	                cx,
+ 5995	            )
+ 5996	        });
+ 5997	        let permission_session_events =
+ 5998	            cx.subscribe(&permission_session_picker, |this, _, mutation, cx| {
+ 5999	                this.select_session_permission_preset(mutation.clone(), cx);
+ 6000	            });
+
+--- lines 6803-6818 ---
+ 6803	        self.permission_session_picker.update(cx, |picker, cx| {
+ 6804	            picker.project(
+ 6805	                catalog,
+ 6806	                PermissionSurface::Session {
+ 6807	                    current,
+ 6808	                    locked,
+ 6809	                    compact: false,
+ 6810	                },
+ 6811	                locale,
+ 6812	                cx,
+ 6813	            );
+ 6814	        });
+ 6815	    }
+ 6816	
+ 6817	    /// Session picks use the oracle's existing `/permission <preset>` command
+ 6818	    /// writer rather than the settings mutation path used by the general
+

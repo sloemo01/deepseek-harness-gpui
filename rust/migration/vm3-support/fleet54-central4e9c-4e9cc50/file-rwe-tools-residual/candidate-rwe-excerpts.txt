@@ -1,0 +1,953 @@
+
+===== worker tools projection capture/registration: rust/crates/cordis/src/js_bridge/node_worker.rs:3061-3155 @ 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 =====
+ 3061|function makeToolsProjection() {
+ 3062|  const global = new Map();
+ 3063|  const scoped = new Map();
+ 3064|  const executors = new Map();
+ 3065|  const readyTools = new WeakMap();
+ 3066|  const currentChecks = new WeakMap();
+ 3067|  const scopeOf = (scope) => scope?.routingKey ?? scope ?? activationContext.getStore()?.commandScope;
+ 3068|  const registered = (scope) => {
+ 3069|    const layer = scoped.get(scopeOf(scope));
+ 3070|    return new Map([...global, ...(layer ?? [])]);
+ 3071|  };
+ 3072|  const definitions = (scope) => {
+ 3073|    const entries = registered(scope);
+ 3074|    const readiness = readyTools.get(scope);
+ 3075|    for (const [name, record] of entries) {
+ 3076|      if (record.when !== undefined && readiness?.get(record) !== true) entries.delete(name);
+ 3077|    }
+ 3078|    return entries;
+ 3079|  };
+ 3080|  const selectExecutor = (scope) => {
+ 3081|    const key = scopeOf(scope);
+ 3082|    const record = executors.get(key) ?? executors.get(undefined);
+ 3083|    if (!record?.executor) throw new Error('Tool executor is unavailable');
+ 3084|    return record.executor;
+ 3085|  };
+ 3086|  return {
+ 3087|    __bridgeProjection: 'tools',
+ 3088|    async resolveRoute(agent, modelSelection) {
+ 3089|      const readiness = new Map();
+ 3090|      currentChecks.set(agent, readiness);
+ 3091|      const conditional = [...registered(agent)].filter(([, record]) => record.when !== undefined);
+ 3092|      const decisions = await Promise.all(conditional.map(async ([name, record]) => {
+ 3093|        let available = false;
+ 3094|        try {
+ 3095|          available = await invocationContext.run(
+ 3096|            { agentId: agent.id, requestContext: modelSelection },
+ 3097|            () => record.when({ agent, modelSelection }),
+ 3098|          ) === true;
+ 3099|        } catch (error) {
+ 3100|          console.error(`cannot resolve availability of ${name} on ${modelSelection.provider}`, error);
+ 3101|        }
+ 3102|        readiness.set(record, available);
+ 3103|        return available ? undefined : name;
+ 3104|      }));
+ 3105|      if (currentChecks.get(agent) === readiness) readyTools.set(agent, readiness);
+ 3106|      return decisions.filter((name) => name !== undefined);
+ 3107|    },
+ 3108|    register(definition, options) {
+ 3109|      if (!definition || typeof definition !== 'object') {
+ 3110|        throw new TypeError('tools.register expects a tool definition object');
+ 3111|      }
+ 3112|      if (typeof definition.name !== 'string' || definition.name.length === 0) {
+ 3113|        throw new TypeError('tools.register definition requires a name');
+ 3114|      }
+ 3115|      const activation = activationContext.getStore();
+ 3116|      const key = activation?.commandScope;
+ 3117|      const registrations = key === undefined ? global : (scoped.get(key) ?? new Map());
+ 3118|      if (registrations.has(definition.name)) {
+ 3119|        throw new Error(`tool "${definition.name}" is already registered (for a per-agent variant, register through that agent's \`agent.ctx\` instead)`);
+ 3120|      }
+ 3121|      const callbackId = `tool-cb-${nextCallbackId++}`;
+ 3122|      toolCallbacks.set(callbackId, definition);
+ 3123|      registrations.set(definition.name, { definition, callbackId, when: options?.when });
+ 3124|      if (key !== undefined) scoped.set(key, registrations);
+ 3125|      const dispose = () => {
+ 3126|        if (registrations.get(definition.name)?.callbackId !== callbackId) return;
+ 3127|        toolCallbacks.delete(callbackId);
+ 3128|        registrations.delete(definition.name);
+ 3129|        if (key !== undefined && !registrations.size) scoped.delete(key);
+ 3130|      };
+ 3131|      if (activation) {
+ 3132|        activation.toolCaptures.push({
+ 3133|          callbackId,
+ 3134|          routingKey: key,
+ 3135|          name: definition.name,
+ 3136|          description: typeof definition.description === 'string' ? definition.description : '',
+ 3137|          parameters: sanitizeJson(definition.parameters ?? {}),
+ 3138|          outputSchema: sanitizeJson(definition.output?.schema ?? {}),
+ 3139|          timeoutMs: typeof definition.timeoutMs === 'number' ? definition.timeoutMs : undefined,
+ 3140|          deferLoading: definition.deferLoading === true ? true : undefined,
+ 3141|          hasRender: typeof definition.output?.render === 'function',
+ 3142|        });
+ 3143|        activation.disposers.push(dispose);
+ 3144|      }
+ 3145|      return dispose;
+ 3146|    },
+ 3147|    get(name, scope) {
+ 3148|      return definitions(scope).get(name)?.definition;
+ 3149|    },
+ 3150|    has(name, scope) {
+ 3151|      return definitions(scope).has(name);
+ 3152|    },
+ 3153|    getAll(scope) {
+ 3154|      return [...definitions(scope).values()].map(record => record.definition);
+ 3155|    },
+
+===== worker system-prompt projection dynamic assembly: rust/crates/cordis/src/js_bridge/node_worker.rs:3632-3900 @ 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 =====
+ 3632|// Centrally allocated prompt placement tables from
+ 3633|// packages/core/system-prompt/src/index.ts. The oracle exposes a finite typed
+ 3634|// name space and indexes these constants directly; unknown names produce
+ 3635|// undefined rather than allocating a fresh order. Do not memoize dynamic keys:
+ 3636|// doing so both diverges from the oracle and grows worker memory without any
+ 3637|// lifecycle owner.
+ 3638|const PROMPT_SECTION_ORDERS = Object.freeze({
+ 3639|  HARNESS_IDENTITY: -1000,
+ 3640|  DEPLOYMENT_PERSONA_PREFIX: 0,
+ 3641|  PLAN_POLICY: 500,
+ 3642|  TEAM_POLICY: 600,
+ 3643|  PTC_ONLY: 800,
+ 3644|  FILE_REFERENCE: 900,
+ 3645|  TOOL_BASH: 1000,
+ 3646|  TOOL_PWSH: 1010,
+ 3647|  TOOL_READ: 1100,
+ 3648|  TOOL_WRITE: 1200,
+ 3649|  TOOL_EDIT: 1300,
+ 3650|  TOOL_APPLY_PATCH: 1350,
+ 3651|  TOOL_GLOB: 1400,
+ 3652|  TOOL_GREP: 1500,
+ 3653|  TOOL_JOBS: 1600,
+ 3654|  TOOL_PTY: 1700,
+ 3655|  TOOL_PTY_PANEL: 1710,
+ 3656|  TOOL_WEB_SEARCH: 2000,
+ 3657|  TOOL_WEB_FETCH: 2100,
+ 3658|  TOOL_LSP: 2200,
+ 3659|  TOOL_SESSION_QUERY: 2300,
+ 3660|  TOOL_GOAL: 2400,
+ 3661|  TOOL_SCHEDULE: 2500,
+ 3662|  TOOL_WORKFLOW: 2600,
+ 3663|  TOOL_RALPH: 2700,
+ 3664|  TOOL_SUBAGENT: 2800,
+ 3665|  TOOL_REPORT: 2900,
+ 3666|  TOOL_COMPUTER_USE: 3000,
+ 3667|  MCP_SERVERS: 3100,
+ 3668|  TOOLS_SDK: 5000,
+ 3669|  DELIVERABLE_FILE_REFERENCES: 9000,
+ 3670|  STRUCTURED_OUTPUT: 9900,
+ 3671|  HARNESS_SOURCE: 10000,
+ 3672|  WEB_SURFACE: 10100,
+ 3673|  DEPLOYMENT_PERSONA_SUFFIX: 10200,
+ 3674|});
+ 3675|const PROMPT_CONTEXT_ORDERS = Object.freeze({
+ 3676|  WORKING_DIRECTORY: 100,
+ 3677|  SANDBOX_POLICY: 110,
+ 3678|  APPROVAL_POLICY: 115,
+ 3679|  SUBAGENT_DELEGATION: 120,
+ 3680|  HARNESS_SOURCE: 200,
+ 3681|  WEB_SURFACE: 210,
+ 3682|  PLUGIN_CLIS: 220,
+ 3683|});
+ 3684|
+ 3685|function makeSystemPromptProjection() {
+ 3686|  // JavaScript-visible counterpart of the oracle prompt registry. Sections and
+ 3687|  // contexts are still captured for native prompt assembly, while context,
+ 3688|  // variable, suppression, ordering, and refresh state remain queryable here so
+ 3689|  // plugin code observes the same registry contract.
+ 3690|  const sections = new Map();
+ 3691|  const contexts = new Map();
+ 3692|  const scopeOf = (scope) => scope?.routingKey ?? scope ?? activationContext.getStore()?.commandScope;
+ 3693|  const visibleNamed = (layers, scope) => new Map([
+ 3694|    ...(layers.get(undefined) ?? []),
+ 3695|    ...(layers.get(scopeOf(scope)) ?? []),
+ 3696|    ...(typeof scope === 'object' && scope !== null ? layers.get(scope) ?? [] : []),
+ 3697|  ]);
+ 3698|  const variables = new Map();
+ 3699|  const suppressed = new Set();
+ 3700|  const listeners = new Set();
+ 3701|  let version = 0;
+ 3702|  const changed = () => {
+ 3703|    version += 1;
+ 3704|    for (const listener of [...listeners]) listener(version);
+ 3705|  };
+ 3706|  const registerNamed = (layers, kind, item, agent) => {
+ 3707|    if (!item || typeof item !== 'object') {
+ 3708|      throw new TypeError(`systemPrompt.${kind} expects an object`);
+ 3709|    }
+ 3710|    if (typeof item.name !== 'string' || item.name.length === 0) {
+ 3711|      throw new TypeError(`prompt ${kind} name must be a non-empty string`);
+ 3712|    }
+ 3713|    if (!Number.isFinite(item.order)) {
+ 3714|      throw new TypeError(`prompt ${kind} "${item.name}" order must be a finite number`);
+ 3715|    }
+ 3716|    const activation = agent === undefined ? activationContext.getStore() : undefined;
+ 3717|    const key = agent ?? activation?.commandScope;
+ 3718|    let map = layers.get(key);
+ 3719|    if (!map) {
+ 3720|      map = new Map();
+ 3721|      layers.set(key, map);
+ 3722|    }
+ 3723|    if (map.has(item.name)) {
+ 3724|      throw new Error(`prompt ${kind} name conflict: "${item.name}"`);
+ 3725|    }
+ 3726|    map.set(item.name, item);
+ 3727|    changed();
+ 3728|    let disposed = false;
+ 3729|    const dispose = () => {
+ 3730|      if (disposed) return;
+ 3731|      disposed = true;
+ 3732|      if (map.get(item.name) === item) map.delete(item.name);
+ 3733|      if (map.size === 0) layers.delete(key);
+ 3734|      changed();
+ 3735|    };
+ 3736|    activation?.disposers.push(dispose);
+ 3737|    return dispose;
+ 3738|  };
+ 3739|  const resolveText = async (text, input) => {
+ 3740|    if (typeof text !== 'function') return text ?? '';
+ 3741|    let resolved = text;
+ 3742|    let depth = 0;
+ 3743|    while (typeof resolved === 'function') {
+ 3744|      if (depth >= 8) throw new Error('prompt section text exceeded dynamic resolution depth');
+ 3745|      resolved = resolved(input);
+ 3746|      if (resolved && typeof resolved.then === 'function') resolved = await resolved;
+ 3747|      depth += 1;
+ 3748|    }
+ 3749|    return resolved ?? '';
+ 3750|  };
+ 3751|  const interpolate = (text, values) => String(text).replace(/\{\{\s*([A-Za-z0-9_.-]+)\s*\}\}/g, (match, name) => {
+ 3752|    if (!Object.prototype.hasOwnProperty.call(values, name)) return match;
+ 3753|    const value = values[name];
+ 3754|    if (value === undefined || value === null) return '';
+ 3755|    if (value instanceof Date) return value.toISOString();
+ 3756|    return String(value);
+ 3757|  });
+ 3758|  const registry = {
+ 3759|    __bridgeProjection: 'systemPrompt',
+ 3760|    sectionForAgent(agent, spec) {
+ 3761|      return registerNamed(sections, 'section', spec, agent);
+ 3762|    },
+ 3763|    section(spec) {
+ 3764|      const dispose = registerNamed(sections, 'section', spec);
+ 3765|      const callbackId = `prompt-cb-${nextCallbackId++}`;
+ 3766|      promptCallbacks.set(callbackId, spec);
+ 3767|      const activation = activationContext.getStore();
+ 3768|      if (activation) {
+ 3769|        activation.promptSectionCaptures.push({
+ 3770|          callbackId,
+ 3771|          name: typeof spec.name === 'string' ? spec.name : '',
+ 3772|          order: typeof spec.order === 'number' ? spec.order : undefined,
+ 3773|          staticText: typeof spec.text === 'string' ? spec.text : undefined,
+ 3774|          retirement: typeof spec.retirement === 'string' ? spec.retirement : undefined,
+ 3775|        });
+ 3776|        activation.disposers.push(() => {
+ 3777|          promptCallbacks.delete(callbackId);
+ 3778|        });
+ 3779|      }
+ 3780|      return () => {
+ 3781|        promptCallbacks.delete(callbackId);
+ 3782|        dispose();
+ 3783|      };
+ 3784|    },
+ 3785|    context(context) {
+ 3786|      return registerNamed(contexts, 'context', context);
+ 3787|    },
+ 3788|    variable(name, spec) {
+ 3789|      if (typeof name !== 'string' || name.length === 0) {
+ 3790|        throw new TypeError('prompt variable name must be a non-empty string');
+ 3791|      }
+ 3792|      if (variables.has(name)) {
+ 3793|        throw new Error(`prompt variable name conflict: "${name}"`);
+ 3794|      }
+ 3795|      const registration = spec ?? {};
+ 3796|      variables.set(name, registration);
+ 3797|      changed();
+ 3798|      const dispose = () => {
+ 3799|        if (variables.get(name) === registration) variables.delete(name);
+ 3800|        changed();
+ 3801|      };
+ 3802|      if (activationContext.getStore()) activationContext.getStore().disposers.push(dispose);
+ 3803|      return dispose;
+ 3804|    },
+ 3805|    getSectionOrder(key) {
+ 3806|      return PROMPT_SECTION_ORDERS[key];
+ 3807|    },
+ 3808|    getContextOrder(key) {
+ 3809|      return PROMPT_CONTEXT_ORDERS[key];
+ 3810|    },
+ 3811|    suppressRuntimeContext(name) {
+ 3812|      if (typeof name !== 'string' || name.length === 0) {
+ 3813|        throw new TypeError('suppressRuntimeContext expects a context name');
+ 3814|      }
+ 3815|      suppressed.add(name);
+ 3816|      changed();
+ 3817|    },
+ 3818|    refreshContext(name) {
+ 3819|      const visible = visibleNamed(contexts);
+ 3820|      if (name !== undefined) {
+ 3821|        const context = visible.get(name);
+ 3822|        if (context === undefined) throw new Error(`prompt context "${name}" is not registered`);
+ 3823|        context.refreshAt = Date.now();
+ 3824|      } else {
+ 3825|        for (const context of visible.values()) context.refreshAt = Date.now();
+ 3826|      }
+ 3827|      changed();
+ 3828|    },
+ 3829|    onChanged(listener) {
+ 3830|      listeners.add(listener);
+ 3831|      const dispose = () => listeners.delete(listener);
+ 3832|      if (activationContext.getStore()) activationContext.getStore().disposers.push(dispose);
+ 3833|      return dispose;
+ 3834|    },
+ 3835|    async assemble(input = {}) {
+ 3836|      const contextValues = Object.assign(Object.create(null), input.values ?? {});
+ 3837|      for (const [name, variable] of variables) {
+ 3838|        const declared = typeof variable === 'function' ? await resolveText(variable, input) : variable?.value;
+ 3839|        if (declared !== undefined) contextValues[name] = await resolveText(declared, input);
+ 3840|      }
+ 3841|      const completeSections = [];
+ 3842|      const runtimeContexts = [];
+ 3843|      const addSpec = (kind, spec) => {
+ 3844|        if (spec.suppress === true || suppressed.has(spec.name)) return;
+ 3845|        if (kind === 'context') runtimeContexts.push(spec);
+ 3846|        else completeSections.push(spec);
+ 3847|      };
+ 3848|      for (const spec of visibleNamed(sections, input.scope).values()) addSpec('section', spec);
+ 3849|      for (const spec of visibleNamed(contexts, input.scope).values()) addSpec('context', spec);
+ 3850|      const byOrder = (a, b) => a.order - b.order || String(a.name).localeCompare(String(b.name));
+ 3851|      completeSections.sort(byOrder);
+ 3852|      runtimeContexts.sort(byOrder);
+ 3853|      const blocks = [];
+ 3854|      const assembledSections = [];
+ 3855|      const assembledContexts = [];
+ 3856|      const toolCallbacks = [...promptCallbacks.values()].map((spec) => spec.tools).filter((tool) => typeof tool === 'function');
+ 3857|      const inputWithContext = { ...input, contexts: contextValues, sections: completeSections, runtimeContexts };
+ 3858|      for (const spec of completeSections) {
+ 3859|        let text = await resolveText(spec.text, inputWithContext);
+ 3860|        text = spec.interpolate === false ? text : interpolate(text, contextValues);
+ 3861|        assembledSections.push({
+ 3862|          name: spec.name,
+ 3863|          order: spec.order,
+ 3864|          text,
+ 3865|          interpolate: false,
+ 3866|          complete: spec.complete,
+ 3867|          replacement: spec.replacement,
+ 3868|          retire: spec.retire,
+ 3869|        });
+ 3870|        if (text.length > 0) blocks.push(text);
+ 3871|      }
+ 3872|      for (const spec of runtimeContexts) {
+ 3873|        const rawText = await resolveText(spec.text, inputWithContext);
+ 3874|        assembledContexts.push({ name: spec.name, text: rawText, interpolate: spec.interpolate });
+ 3875|        const text = spec.interpolate === false ? rawText : interpolate(rawText, contextValues);
+ 3876|        if (text.length > 0) blocks.push(text);
+ 3877|      }
+ 3878|      let tools;
+ 3879|      for (const callback of toolCallbacks) {
+ 3880|        const next = callback(tools);
+ 3881|        if (next !== undefined) tools = next;
+ 3882|      }
+ 3883|      return { text: blocks.join('\n\n'), tools, sections: assembledSections, contexts: assembledContexts, variables: contextValues };
+ 3884|    },
+ 3885|    tools(callback) {
+ 3886|      if (typeof callback !== 'function') {
+ 3887|        throw new TypeError('systemPrompt.tools expects a callback');
+ 3888|      }
+ 3889|      const callbackId = `prompt-cb-${nextCallbackId++}`;
+ 3890|      promptCallbacks.set(callbackId, { name: 'tools', tools: callback });
+ 3891|      const dispose = () => {
+ 3892|        promptCallbacks.delete(callbackId);
+ 3893|        changed();
+ 3894|      };
+ 3895|      if (activationContext.getStore()) activationContext.getStore().disposers.push(dispose);
+ 3896|      changed();
+ 3897|      return dispose;
+ 3898|    },
+ 3899|  };
+ 3900|  return registry;
+
+===== worker pre-step prompt assembly outcome: rust/crates/cordis/src/js_bridge/node_worker.rs:7153-7221 @ 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 =====
+ 7153|async function handleInvokePreStep(params) {
+ 7154|  const session = applySessionEventsToMirror(params.agentId, params);
+ 7155|  const agent = mirrorAgent(params.agentId);
+ 7156|  agent.routingKey = params.routingKey ?? undefined;
+ 7157|  await announceAgent(agent);
+ 7158|  const controller = new AbortController();
+ 7159|  const invocationId = params.invocationId;
+ 7160|  let appends = Promise.resolve();
+ 7161|  const inboxEdits = [];
+ 7162|  const inbox = preStepInbox(params.nextStepInbox ?? [], inboxEdits);
+ 7163|  const invocation = {
+ 7164|    agentId: agent.id,
+ 7165|    invocationId,
+ 7166|    inbox,
+ 7167|    appendSessionEvent(kind, data) {
+ 7168|      const eventData = sanitizeJson(data);
+ 7169|      appends = appends.then(async () => {
+ 7170|        const sessionEvents = await hostInvoke('session', 'append', { kind, data: eventData, from: session.seq });
+ 7171|        applySessionEventsToMirror(agent.id, { sessionEvents });
+ 7172|      });
+ 7173|      void appends.catch(() => undefined);
+ 7174|    },
+ 7175|  };
+ 7176|  if (typeof invocationId === 'string') activeInvocations.set(invocationId, controller);
+ 7177|  try {
+ 7178|    const payload = {
+ 7179|      agent,
+ 7180|      turn: params.turn,
+ 7181|      step: params.step,
+ 7182|      messages: params.messages ?? [],
+ 7183|      signal: controller.signal,
+ 7184|      modelSelection: params.modelSelection,
+ 7185|    };
+ 7186|    // The native loop owns the downstream fallback because runtime-context is
+ 7187|    // projected there. This fallback is therefore the innermost waterfall
+ 7188|    // callback exactly as the oracle's agent loop constructs it.
+ 7189|    let fallbackMessages = [...(params.fallbackMessages ?? [])];
+ 7190|    let promptSections = [];
+ 7191|    if (serviceRegistry.systemPrompt !== undefined) {
+ 7192|      const assembly = await invocationContext.run(invocation, () => serviceRegistry.systemPrompt.assemble({
+ 7193|        agent,
+ 7194|        session,
+ 7195|        scope: agent,
+ 7196|        signal: controller.signal,
+ 7197|        modelSelection: params.modelSelection,
+ 7198|        values: { model: params.modelSelection?.model, provider: params.modelSelection?.provider },
+ 7199|      }));
+ 7200|      await appends;
+ 7201|      promptSections = assembly.sections;
+ 7202|      if (!fallbackMessages.some((message) => message?.source?.kind === 'runtime-context')) {
+ 7203|        const runtime = projectRuntimeContextMessage(session, runtimeContextSectionsFromAssembly(assembly));
+ 7204|        if (runtime !== undefined) fallbackMessages.push(runtime);
+ 7205|      }
+ 7206|    }
+ 7207|    const fallback = () => ({
+ 7208|      kind: 'enter',
+ 7209|      messages: fallbackMessages,
+ 7210|      startsRequestSeries: false,
+ 7211|    });
+ 7212|    const decision = await invocationContext.run(invocation, () =>
+ 7213|      workerEvents.waterfall(agentEventReceiver(agent), 'agent/pre-step', payload, fallback));
+ 7214|    if (session?.seq !== undefined) {
+ 7215|      // Ensure worker session projections observed the complete suffix before
+ 7216|      // any listener state is serialized back through the decision path.
+ 7217|      session.seq = Math.max(session.seq, session.events.length);
+ 7218|    }
+ 7219|    return { decision: sanitizeJson(decision), inboxEdits: sanitizeJson(inboxEdits), promptSections: sanitizeJson(promptSections) };
+ 7220|  } finally {
+ 7221|    try {
+
+===== JsToolCapture serialized facets: rust/crates/cordis/src/js_bridge/mod.rs:421-442 @ 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 =====
+  421|/// One tool registration captured from a JS plugin's `ctx.tools.register` call.
+  422|///
+  423|/// Function-valued facets (execute, render, presenters) stay live inside the
+  424|/// bridge backend under `callback_id`; every serialized facet is the exact
+  425|/// oracle `defineTool` projection (compiled JSON Schema parameters and output).
+  426|#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+  427|#[serde(rename_all = "camelCase")]
+  428|pub struct JsToolCapture {
+  429|    pub callback_id: String,
+  430|    #[serde(default)]
+  431|    pub routing_key: Option<u64>,
+  432|    pub name: String,
+  433|    pub description: String,
+  434|    pub parameters: Map<String, Value>,
+  435|    pub output_schema: Value,
+  436|    #[serde(default)]
+  437|    pub timeout_ms: Option<f64>,
+  438|    #[serde(default)]
+  439|    pub defer_loading: Option<bool>,
+  440|    #[serde(default)]
+  441|    pub has_render: bool,
+  442|}
+
+===== native JS tool mirror render/definition reconstruction: rust/crates/core/tools/src/units/u022a/js_mirror.rs:251-326 @ 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 =====
+  251|        let render_bridge = bridge.clone();
+  252|        let render_callback = callback_id.clone();
+  253|        let render = move |args: &Value, value: &Value| {
+  254|            // The oracle render surface is synchronous, while the bridge transport is
+  255|            // async. Render can execute on a Tokio worker inside the tool batcher, so
+  256|            // use block_in_place and the owning runtime when available: the worker's
+  257|            // stdout reader must remain scheduled while this thread waits. The thread
+  258|            // fallback only serves render calls made outside a runtime.
+  259|            let invoke = {
+  260|                let args = args.clone();
+  261|                let value = value.clone();
+  262|                let bridge = render_bridge.clone();
+  263|                let callback_id = render_callback.clone();
+  264|                async move {
+  265|                    bridge
+  266|                        .render_tool(&callback_id, args, value)
+  267|                        .await
+  268|                        .map_err(|error| execute_error(error.to_string()))
+  269|                }
+  270|            };
+  271|            let content = match tokio::runtime::Handle::try_current() {
+  272|                Ok(handle)
+  273|                    if matches!(
+  274|                        handle.runtime_flavor(),
+  275|                        tokio::runtime::RuntimeFlavor::MultiThread
+  276|                    ) =>
+  277|                {
+  278|                    tokio::task::block_in_place(|| handle.block_on(invoke))?
+  279|                }
+  280|                _ => std::thread::spawn(move || {
+  281|                    let runtime = tokio::runtime::Builder::new_current_thread()
+  282|                        .enable_all()
+  283|                        .build()
+  284|                        .map_err(|error| {
+  285|                            execute_error(format!("render runtime failed: {error}"))
+  286|                        })?;
+  287|                    runtime.block_on(invoke)
+  288|                })
+  289|                .join()
+  290|                .map_err(|_| execute_error("render dispatch thread panicked".to_owned()))??,
+  291|            };
+  292|            serde_json::from_value(content)
+  293|                .map_err(|error| execute_error(format!("malformed render content: {error}")))
+  294|        };
+  295|
+  296|        let definition = ToolDefinition {
+  297|            name: capture.name.clone(),
+  298|            description: capture.description.clone(),
+  299|            parameters: capture.parameters.clone(),
+  300|            defer_loading: capture.defer_loading,
+  301|            timeout_ms: capture.timeout_ms,
+  302|            output: ToolOutputDefinition {
+  303|                schema: capture.output_schema.clone(),
+  304|                render: Arc::new(render),
+  305|                presentation_meta: None,
+  306|            },
+  307|            execute: Arc::new(execute),
+  308|            project_content: None,
+  309|            finalize_content: None,
+  310|            is_concurrency_safe: None,
+  311|            present_call: None,
+  312|            present_result: None,
+  313|        };
+  314|        let definition = Arc::new(definition);
+  315|        let registration = match capture.routing_key {
+  316|            Some(id) => self.registry.register_scoped(ScopeKey::from_routing_id(id), definition),
+  317|            None => self.registry.register(definition),
+  318|        }
+  319|        .map_err(|error| error.message)?;
+  320|        let count = self.registrations.clone();
+  321|        count.fetch_add(1, Ordering::Relaxed);
+  322|        Ok(Box::new(move || {
+  323|            drop(registration);
+  324|            count.fetch_sub(1, Ordering::Relaxed);
+  325|        }))
+  326|    }
+
+===== durable presentationMeta derivation: rust/crates/core/tools/src/units/u022b/pipeline.rs:899-924 @ 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 =====
+  899|    fn create_success_result(
+  900|        &self,
+  901|        exec: &ToolRunContext,
+  902|        tool: &ToolDefinition,
+  903|        value: Value,
+  904|    ) -> Result<ToolExecutionResult, HarnessError> {
+  905|        let violations = validate_json_schema_value(&tool.output.schema, &value, "value");
+  906|        if !violations.is_empty() {
+  907|            return Err(tool_output_error(&tool.name, &violations));
+  908|        }
+  909|        let content = (tool.output.render)(&exec.arguments, &value)
+  910|            .map_err(|error| projection_error(&tool.name, "render", error))?;
+  911|        let meta = match &tool.output.presentation_meta {
+  912|            Some(projector) => Some(
+  913|                projector(&exec.arguments, &value)
+  914|                    .map_err(|error| projection_error(&tool.name, "presentationMeta", error))?,
+  915|            ),
+  916|            None => None,
+  917|        };
+  918|        let mut result = ToolExecutionResult::success(value, content);
+  919|        result.meta = meta;
+  920|        if exec.concludes_turn() {
+  921|            result.concludes_turn = Some(true);
+  922|        }
+  923|        Ok(self.mark_canonical(exec, self.materialize_final_result(result)))
+  924|    }
+
+===== worker prompt merge into native capture: rust/crates/api/session-controller/src/units/u002/composer.rs:1045-1096 @ 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 =====
+ 1045|    fn merge_worker_prompt(&self, sections: Vec<Value>) -> Result<(), Failure> {
+ 1046|        if sections.is_empty() {
+ 1047|            return Ok(());
+ 1048|        }
+ 1049|        let mut capture = self
+ 1050|            .prompt_capture
+ 1051|            .lock()
+ 1052|            .expect("prompt capture lock poisoned");
+ 1053|        let Some(capture) = capture.as_mut() else {
+ 1054|            return Err(failure(
+ 1055|                "SYSTEM_PROMPT_ASSEMBLY_FAILED",
+ 1056|                "missing native prompt capture",
+ 1057|            ));
+ 1058|        };
+ 1059|        if capture.sections.iter().any(RenderedSection::is_complete) {
+ 1060|            return Ok(());
+ 1061|        }
+ 1062|        let assembly = PromptAssembly {
+ 1063|            sections: sections
+ 1064|                .into_iter()
+ 1065|                .map(dsh_prelude::serde_json::from_value::<AssembledSection>)
+ 1066|                .collect::<Result<_, _>>()
+ 1067|                .map_err(|error| failure("SYSTEM_PROMPT_ASSEMBLY_FAILED", error.to_string()))?,
+ 1068|            contexts: Vec::new(),
+ 1069|            variables: Default::default(),
+ 1070|        };
+ 1071|        let mut worker = rendered_sections(&assembly)?;
+ 1072|        worker.retain(|section| {
+ 1073|            !capture
+ 1074|                .sections
+ 1075|                .iter()
+ 1076|                .any(|native| native.name() == section.name())
+ 1077|        });
+ 1078|        let complete = worker.iter().filter(|section| section.is_complete()).count();
+ 1079|        match complete {
+ 1080|            0 => capture.sections.extend(worker),
+ 1081|            1 => {
+ 1082|                capture.sections = worker
+ 1083|                    .into_iter()
+ 1084|                    .filter(RenderedSection::is_complete)
+ 1085|                    .collect();
+ 1086|            }
+ 1087|            _ => {
+ 1088|                return Err(failure(
+ 1089|                    "SYSTEM_PROMPT_ASSEMBLY_FAILED",
+ 1090|                    "multiple complete prompt sections",
+ 1091|                ));
+ 1092|            }
+ 1093|        }
+ 1094|        sort_sections(&mut capture.sections);
+ 1095|        Ok(())
+ 1096|    }
+
+===== native prompt assembly: rust/crates/api/session-controller/src/units/u002/composer.rs:1282-1299 @ 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 =====
+ 1282|impl LiveAgentTurnSession {
+ 1283|    fn assemble_prompt(&self) -> Result<PromptAssembly, Failure> {
+ 1284|        let mut assembly = self
+ 1285|            .system_prompt
+ 1286|            .assemble(Some(self.agent.scope_key()))
+ 1287|            .map_err(|error| failure("SYSTEM_PROMPT_ASSEMBLY_FAILED", error.to_string()))?;
+ 1288|        if let Some(selection) = self.agent.model_current() {
+ 1289|            assembly
+ 1290|                .variables
+ 1291|                .entry("provider".into())
+ 1292|                .or_insert(Some(selection.provider));
+ 1293|            assembly
+ 1294|                .variables
+ 1295|                .entry("model".into())
+ 1296|                .or_insert(Some(selection.model));
+ 1297|        }
+ 1298|        Ok(assembly)
+ 1299|    }
+
+===== prompt capture/admission order: rust/crates/api/session-controller/src/units/u002/composer.rs:1463-1500 @ 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 =====
+ 1463|    async fn prepare_step_input(
+ 1464|        &self,
+ 1465|        _position: StepPosition,
+ 1466|        claimed: Vec<LoopMessage>,
+ 1467|    ) -> Result<Vec<LoopMessage>, Failure> {
+ 1468|        let assembly = self.assemble_prompt()?;
+ 1469|        let sections = rendered_sections(&assembly)?;
+ 1470|        *self
+ 1471|            .prompt_capture
+ 1472|            .lock()
+ 1473|            .expect("prompt capture lock poisoned") = Some(PromptCapture { sections });
+ 1474|        let mut messages = claimed;
+ 1475|        if let Some(sections) = self.native_runtime_sections(&assembly)?
+ 1476|            && let Some(projected) = projected_runtime_context(&self.agent, &sections)?
+ 1477|        {
+ 1478|            messages.push(runtime_context_message(&projected));
+ 1479|        }
+ 1480|        Ok(messages)
+ 1481|    }
+ 1482|
+ 1483|    async fn admit_model_attempt(
+ 1484|        &self,
+ 1485|        position: StepPosition,
+ 1486|        messages: &[LoopMessage],
+ 1487|        first_attempt: bool,
+ 1488|    ) -> Result<(), Failure> {
+ 1489|        let captured = self
+ 1490|            .prompt_capture
+ 1491|            .lock()
+ 1492|            .expect("prompt capture lock poisoned")
+ 1493|            .as_ref()
+ 1494|            .map(|capture| capture.sections.clone());
+ 1495|        let sections = match captured {
+ 1496|            Some(sections) => sections,
+ 1497|            None => rendered_sections(&self.assemble_prompt()?)?,
+ 1498|        };
+ 1499|        self.admit_system_updates(position, &sections, !first_attempt)?;
+ 1500|
+
+===== tool resolver readiness filtering: rust/crates/api/session-controller/src/units/u002/composer.rs:2055-2115 @ 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 =====
+ 2055|/// Production resolver over the canonical tool registration adapter.
+ 2056|pub struct CanonicalToolResolver {
+ 2057|    agent: Arc<Agent>,
+ 2058|    registry: Arc<ToolRegistry>,
+ 2059|    bridge: Option<Arc<dyn JsBridge>>,
+ 2060|    preset_registry: Option<Arc<dsh_preset_agent_preset_registry::units::u103b::Registry>>,
+ 2061|}
+ 2062|
+ 2063|impl CanonicalToolResolver {
+ 2064|    pub fn new(agent: Arc<Agent>, registry: Arc<ToolRegistry>) -> Self {
+ 2065|        Self { agent, registry, bridge: None, preset_registry: None }
+ 2066|    }
+ 2067|}
+ 2068|
+ 2069|#[async_trait]
+ 2070|impl ToolResolver for CanonicalToolResolver {
+ 2071|    async fn resolve(
+ 2072|        &self,
+ 2073|        position: StepPosition,
+ 2074|        route: &ModelRoute,
+ 2075|        signal: &dsh_core_agent_loop::Cancellation,
+ 2076|    ) -> Result<Box<dyn StepTools>, Failure> {
+ 2077|        if signal.cause().is_some() {
+ 2078|            return Err(failure("ABORTED", "tool admission was cancelled"));
+ 2079|        }
+ 2080|        let scope = Some(self.agent.scope_key());
+ 2081|        let mut visible = self.registry.definitions(scope);
+ 2082|        if let Some(bridge) = &self.bridge {
+ 2083|            let routing_key = self.preset_registry.as_ref().and_then(|registry| {
+ 2084|                registry.generation_key_for_scope(self.agent.scope_key().id())
+ 2085|            });
+ 2086|            let selection = dsh_prelude::serde_json::to_value(route)
+ 2087|                .map_err(|error| failure("TOOL_ROUTE_INVALID", error.to_string()))?;
+ 2088|            let unavailable = bridge
+ 2089|                .unavailable_agent_tools(self.agent.id().as_str(), routing_key, selection)
+ 2090|                .await
+ 2091|                .map_err(|error| failure("TOOL_ROUTE_READINESS_FAILED", error.to_string()))?;
+ 2092|            visible.retain(|definition| !unavailable.contains(&definition.name));
+ 2093|        }
+ 2094|        let tool_set = ResolvedToolSet::for_owner(visible.iter().cloned(), scope);
+ 2095|        let definitions = visible
+ 2096|            .iter()
+ 2097|            .map(|definition| {
+ 2098|                let schema = definition.schema();
+ 2099|                ToolDefinition {
+ 2100|                    name: schema.name,
+ 2101|                    description: schema.description,
+ 2102|                    parameters: Value::Object(schema.parameters),
+ 2103|                    defer_loading: schema.defer_loading,
+ 2104|                }
+ 2105|            })
+ 2106|            .collect();
+ 2107|        Ok(Box::new(CanonicalStepTools {
+ 2108|            agent: self.agent.clone(),
+ 2109|            registry: self.registry.clone(),
+ 2110|            tool_set,
+ 2111|            definitions,
+ 2112|            position,
+ 2113|        }))
+ 2114|    }
+ 2115|}
+
+===== tool-fs production composition row: rust/crates/bundle/base/oracle/cordis.patch.yml:298-307 @ 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 =====
+  298|    - id: fs-observation-policy
+  299|      name: '@deepseek-ai/dsh-fs-observation-policy'
+  300|      disabled: true
+  301|
+  302|    - id: tool-fs
+  303|      name: '@deepseek-ai/dsh-tool-fs'
+  304|      config:
+  305|        # Set false to drop the apply_patch tool beside edit.
+  306|        applyPatch: false
+  307|
+
+===== tools/system-prompt/fs-sandbox production rows: rust/crates/bundle/base/oracle/cordis.patch.yml:526-555 @ 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 =====
+  526|    # Shared tool definitions and the deployment’s native executor.
+  527|    - id: tools
+  528|      name: '@deepseek-ai/dsh-tools'
+  529|
+  530|    - id: tool-executor-native
+  531|      name: '@deepseek-ai/dsh-tool-executor-native'
+  532|
+  533|    - id: tool-executor-ptc
+  534|      name: '@deepseek-ai/dsh-tool-executor-ptc'
+  535|      disabled: true
+  536|
+  537|    # The deployment persona is a deployment choice; plan-mode and tool plugins own
+  538|    # their own prompt sections.
+  539|    - id: system-prompt
+  540|      name: '@deepseek-ai/dsh-system-prompt'
+  541|      config:
+  542|        personaPrefix: ''
+  543|
+  544|    # Agents created at startup. The base stays empty; raw overlays may create
+  545|    # agents, while Web creates sessions on client request.
+  546|    - id: agent-loop
+  547|      name: '@deepseek-ai/dsh-agent-loop'
+  548|      config:
+  549|        agents: []
+  550|
+  551|    # The sandboxed filesystem provider. `cwd` defaults to `process.cwd()`; an
+  552|    # overlay can pin another workspace.
+  553|    - id: fs-sandbox
+  554|      name: '@deepseek-ai/dsh-fs-sandbox'
+  555|
+
+===== fs legacy admissions: rust/crates/boot/app-boot/src/units/u093a/inventory.rs:399-414 @ 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 =====
+  399|        name: "@deepseek-ai/dsh-file-reference-local",
+  400|        reason: "first-party product compatibility admission pending native factory implementation",
+  401|    },
+  402|    LegacyAdmission {
+  403|        name: "@deepseek-ai/dsh-fs-local",
+  404|        reason: "first-party product compatibility admission pending native factory implementation",
+  405|    },
+  406|    LegacyAdmission {
+  407|        name: "@deepseek-ai/dsh-fs-observation-policy",
+  408|        reason: "first-party product compatibility admission pending native factory implementation",
+  409|    },
+  410|    LegacyAdmission {
+  411|        name: "@deepseek-ai/dsh-fs-sandbox",
+  412|        reason: "first-party product compatibility admission pending native factory implementation",
+  413|    },
+  414|    LegacyAdmission {
+
+===== tool-fs legacy admissions: rust/crates/boot/app-boot/src/units/u093a/inventory.rs:615-625 @ 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 =====
+  615|        name: "@deepseek-ai/dsh-tool-executor-ptc",
+  616|        reason: "first-party product compatibility admission pending native factory implementation",
+  617|    },
+  618|    LegacyAdmission {
+  619|        name: "@deepseek-ai/dsh-tool-fs",
+  620|        reason: "first-party product compatibility admission pending native factory implementation",
+  621|    },
+  622|    LegacyAdmission {
+  623|        name: "@deepseek-ai/dsh-tool-fs-search",
+  624|        reason: "first-party product compatibility admission pending native factory implementation",
+  625|    },
+
+===== GPUI diff card durable meta dependency: rust/crates/client/ui-tool/src/units/u127a/cards.rs:153-225 @ 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 =====
+  153|fn applied_diffs(meta: Option<&Value>) -> Option<AppliedDiffs> {
+  154|    let record = meta?.as_object()?;
+  155|    let diffs = record.get("diffs")?;
+  156|    let array = diffs.as_array()?;
+  157|    if array.is_empty() {
+  158|        return Some(AppliedDiffs::Empty);
+  159|    }
+  160|    narrow_diffs(diffs).map(AppliedDiffs::Diffs)
+  161|}
+  162|
+  163|/// Derive running or applied file-mutation diffs.
+  164|pub fn diff_card_model(block: &ToolCallBlock) -> Option<DiffCardModel> {
+  165|    if block.parent_call_id().is_some() {
+  166|        return None;
+  167|    }
+  168|    let intended = intended_diff(block);
+  169|    if intended.is_none() {
+  170|        let result = block.result()?;
+  171|        if result.is_error {
+  172|            return None;
+  173|        }
+  174|        return match applied_diffs(result.meta.as_ref()) {
+  175|            Some(AppliedDiffs::Diffs(diffs)) => Some(DiffCardModel {
+  176|                card: DiffCardProps { diffs },
+  177|            }),
+  178|            _ => None,
+  179|        };
+  180|    }
+  181|    let intended = intended?;
+  182|    if !block.is_result() {
+  183|        return Some(DiffCardModel {
+  184|            card: DiffCardProps {
+  185|                diffs: vec![intended.diff],
+  186|            },
+  187|        });
+  188|    }
+  189|    if intended.tool == "str_replace_editor" {
+  190|        return None;
+  191|    }
+  192|    let result = block.result()?;
+  193|    if result.is_error {
+  194|        return None;
+  195|    }
+  196|    match applied_diffs(result.meta.as_ref()) {
+  197|        None | Some(AppliedDiffs::Empty) => {
+  198|            if intended.tool == "write" {
+  199|                Some(DiffCardModel {
+  200|                    card: DiffCardProps {
+  201|                        diffs: vec![intended.diff],
+  202|                    },
+  203|                })
+  204|            } else {
+  205|                None
+  206|            }
+  207|        }
+  208|        Some(AppliedDiffs::Diffs(diffs)) => {
+  209|            let recorded = recorded_absolute_path(result.meta.as_ref(), "path");
+  210|            Some(DiffCardModel {
+  211|                card: DiffCardProps {
+  212|                    diffs: diffs
+  213|                        .into_iter()
+  214|                        .map(|mut diff| {
+  215|                            if Some(&diff.path) == recorded.as_ref() {
+  216|                                diff.path = intended.diff.path.clone();
+  217|                            }
+  218|                            diff
+  219|                        })
+  220|                        .collect(),
+  221|                },
+  222|            })
+  223|        }
+  224|    }
+  225|}
+
+===== GPUI read card durable meta dependency: rust/crates/client/ui-tool/src/units/u127b/cards.rs:73-127 @ 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 =====
+   73|/// Derive a settled root read card after validating persisted metadata and the
+   74|/// model-facing read envelope.
+   75|pub fn read_card_model(
+   76|    block: &ToolCallBlock,
+   77|    session_cwd: Option<&str>,
+   78|    home: Option<&str>,
+   79|) -> Option<ReadCardModel> {
+   80|    let ToolCallBlock::Result(result) = block else {
+   81|        return None;
+   82|    };
+   83|    if result.parent_call_id.is_some() || result.is_error || valid_read_call(block).is_none() {
+   84|        return None;
+   85|    }
+   86|    let meta = result.meta.as_ref()?.as_object()?;
+   87|    let path = meta.get("path")?.as_str()?;
+   88|    let offset = positive_integer(meta.get("offset")?)?;
+   89|    let total_lines_value = meta.get("totalLines")?;
+   90|    let total_lines_number = total_lines_value.as_f64()?;
+   91|    if total_lines_number.fract() != 0.0 || total_lines_number < 0.0 {
+   92|        return None;
+   93|    }
+   94|    let total_lines = total_lines_number as usize;
+   95|    let lines_value = meta.get("lines")?.as_array()?;
+   96|    if let Some(lang) = meta.get("lang")
+   97|        && !lang.is_string()
+   98|    {
+   99|        return None;
+  100|    }
+  101|    let mut lines = Vec::new();
+  102|    let mut previous = offset.saturating_sub(1);
+  103|    for line in lines_value {
+  104|        let line = line.as_object()?;
+  105|        let number = positive_integer(line.get("number")?)?;
+  106|        if number <= previous || number > total_lines {
+  107|            return None;
+  108|        }
+  109|        previous = number;
+  110|        lines.push(ReadBlockLine {
+  111|            number,
+  112|            text: line.get("text")?.as_str()?.to_string(),
+  113|        });
+  114|    }
+  115|    let text = u127a::single_result_text(result)?;
+  116|    let envelope = Regex::new(
+  117|        r"(?u)^<path>[^\n]*</path>\n<type>file</type>\n<content>\n([\s\S]*)\n</content>$",
+  118|    )
+  119|    .ok()?;
+  120|    envelope.captures(text)?;
+  121|    Some(ReadCardModel {
+  122|        label: display_path(path, session_cwd, home),
+  123|        lines,
+  124|        total_lines,
+  125|        lang: meta.get("lang").and_then(Value::as_str).map(str::to_string),
+  126|    })
+  127|}

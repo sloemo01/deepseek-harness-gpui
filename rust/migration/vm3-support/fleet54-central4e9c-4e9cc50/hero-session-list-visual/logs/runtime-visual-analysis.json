@@ -1,0 +1,53 @@
+{
+  "generated_at": "2026-11-29T11:58:16.571967Z",
+  "candidate_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+  "binary_built_at": "2026-11-29T11:33:17.537254+00:00",
+  "runtime_lock": {
+    "acquired_at": "2026-11-29T11:53:11.207228Z",
+    "released_at": "2026-11-29T11:53:39.752875Z",
+    "path": "/tmp/dsh54-runtime-lock",
+    "owner": "hero-session-list-visual pid=44722",
+    "stolen": false
+  },
+  "seed_finished_before_launch_note": "seed RPCs completed before GUI launch; seed_status=ok",
+  "launch_timestamp": "2026-11-29T11:53:16.522394Z",
+  "first_screenshot_at": "2026-11-29T11:53:28.225999Z",
+  "last_screenshot_at": "2026-11-29T11:53:39.196729Z",
+  "process_exit_after_quit": 0,
+  "temp_removed": true,
+  "window_metrics": [
+    160,
+    190,
+    1280,
+    820
+  ],
+  "observations": [
+    {
+      "screenshot": "screenshots/01z-hero-center.png",
+      "observation": "The ready Standard mode preset is visible on a separate vertical position below/right of the workspace chip rather than adjacent inside the hero workspace row. This directly confirms HSLG-001; compare screenshots/oracle-hero-workspace-row-crop.png."
+    },
+    {
+      "screenshot": "screenshots/02-sidebar-hover-workspace-row.png",
+      "observation": "Workspace-row hover hides the folder but reveals neither triangle nor workspace More/create controls. This directly confirms HSLG-007; compare screenshots/oracle-reference-workspace-row.png."
+    },
+    {
+      "screenshot": "screenshots/03-sidebar-hover-pinned-row.png",
+      "observation": "Nonblank pinned session-row hover hides timestamp/pin but reveals no More/archive/pin strip. This directly confirms HSLG-002."
+    },
+    {
+      "screenshot": "screenshots/06-sidebar-session-context-menu.png",
+      "observation": "Secondary-click opens a session context menu containing Unpin session, Rename, Fork session, Copy Session ID, and Archive session, corroborating the passing context-menu data model and pin/unpin entries."
+    },
+    {
+      "screenshot": "screenshots/07-sidebar-workspace-context-menu.png",
+      "observation": "After Escape and a secondary click on the workspace row, the workspace menu appears while the prior session menu remains visible. This directly confirms HSLG-009 menu replacement failure and corroborates HSLG-010 Escape dismissal failure."
+    },
+    {
+      "screenshot": "screenshots/01z-sidebar-resting.png",
+      "observation": "Resting grouped list shows compact now timestamp and pinned-row trailing composition; no additional resting-state defect beyond the geometry defects already proven statically."
+    }
+  ],
+  "limitations": [
+    "The runtime seeded ready standard presets successfully (session/create responses include agentPreset=standard), so the hero seat is real product evidence rather than a provisioning absence. Full-screen captures include unrelated host windows/menu bar chrome, but cropped window regions are the visual evidence."
+  ]
+}

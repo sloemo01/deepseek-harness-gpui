@@ -1,0 +1,291 @@
+   165	}
+   166	
+   167	/** Implements Workspace archive and directory UI operations. */
+   168	class UiWorkspaceService extends Service implements UiWorkspace {
+   169	  /** The latest in-flight connection per Workspace; a request joins it only when both name the same preset. */
+   170	  private readonly connecting = new Map<WorkspaceId, {
+   171	    readonly agentPreset: string | undefined
+   172	    readonly attempt: Promise<SessionId>
+   173	  }>()
+   174	  private readonly lifetime = new AbortController()
+   175	  private readonly selection = createSnapshotStore<MainSelection>(
+   176	    {}, { persist: { name: 'dsh.sessions.current' } },
+   177	  )
+   178	  private mainReference: SessionReference | undefined
+   179	  private readonly recentViews: RecentSessionViews
+   180	  private restorationNavigation: AbortSignal | undefined
+   181	
+   182	  /**
+   183	   * @param ctx - Client root Context.
+   184	   * @param directoryPicker - the directory-picking Remote namespace.
+   185	   * @param workspaces - pure Workspace Controller.
+   250	      return summary !== undefined && summary.blank && summary.cwd === workspace.path
+   251	        && workspace.sessionIds.includes(id) && !archived.includes(id)
+   252	        && (options.agentPreset === undefined || typeof listed !== 'string' || listed === options.agentPreset)
+   253	    })
+   254	    return this.createNamed({
+   255	      workspaceId: workspace.workspaceId,
+   256	      ...(blank === undefined ? {} : { sessionId: blank }),
+   257	      ...(options.agentPreset === undefined ? {} : { agentPreset: options.agentPreset }),
+   258	    })
+   259	  }
+   260	
+   261	  /**
+   262	   * Create through the Host. A named blank the Host declined may still read as
+   263	   * blank from stale cached list metadata, which hides it from the Session tree;
+   264	   * its projections are reloaded so the row reflects its log.
+   265	   */
+   266	  private async createNamed(request: {
+   267	    readonly workspaceId: WorkspaceId
+   268	    readonly sessionId?: SessionId
+   269	    readonly agentPreset?: string
+   270	  }): Promise<SessionId> {
+   271	    const sessionId = await this.sessions.create(request)
+   272	    const named = request.sessionId
+   273	    if (named !== undefined && named !== sessionId) {
+   274	      void this.sessions.refreshProjections(named).catch((reason: unknown) => {
+   275	        console.warn('declined blank Session projection reload failed:', reason)
+   276	      })
+   277	    }
+   278	    return sessionId
+   279	  }
+   280	
+   281	  /**
+   282	   * Reopen a saved blank Session under the preset its log recorded, or under
+   283	   * the Host default once that preset no longer activates. Listed values are
+   284	   * cached hints that can lag the log after an unclean Host exit, so the
+   285	   * Session's projections are reloaded before the preset is read; a Session
+   430	  }
+   431	
+   432	  whenAccess(workspaceId: WorkspaceId, action: RemoteEndpoint, callback: () => AccessEffect): () => void {
+   433	    // `ctx.get` traces the service to the caller's Context, which then owns the controller.
+   434	    const access = this.ctx.get('remoteAccess')
+   435	    /* v8 ignore next -- this plugin injects remoteAccess, so the service is active while uiWorkspace is reachable. */
+   436	    if (access === undefined) throw new Error('ui-workspace: whenAccess requires the remoteAccess service')
+   437	    return access.whenResourceAccess('workspace', workspaceId, action, callback)
+   438	  }
+   439	
+   440	  private watchNavigation(): () => void {
+   441	    let initial: 'waiting' | 'connecting' | 'done' = 'waiting'
+   442	    const reconcile = (): void => {
+   443	      if (this.lifetime.signal.aborted) return
+   444	      if (this.clearArchivedCurrent()) return
+   445	      if (initial !== 'waiting' || this.restorationNavigation?.aborted === true) return
+   446	      const workspace = this.workspaces.list.getSnapshot()
+   447	      const sessions = this.sessions.list.getSnapshot()
+   448	      if (workspace.phase !== 'ready' || sessions.phase !== 'ready') return
+   449	      if (this.mainReference !== undefined) {
+   450	        initial = 'done'
+   451	        return
+   452	      }
+   453	      initial = 'connecting'
+   454	      void this.restoreSelection(workspace, sessions).then(
+   455	        () => { initial = 'done' },
+   456	        (reason: unknown) => {
+   457	          if (this.lifetime.signal.aborted) return
+   458	          initial = 'waiting'
+   459	          console.warn('initial Session restoration failed:', reason)
+   460	        },
+   461	      )
+   462	    }
+   463	
+   464	    const disposeWorkspaces = this.workspaces.list.subscribe(reconcile)
+   465	    const disposeSessions = this.sessions.list.subscribe(reconcile)
+   466	    reconcile()
+   467	    return () => {
+   468	      this.lifetime.abort()
+   469	      disposeSessions()
+   470	      disposeWorkspaces()
+   471	    }
+   472	  }
+   473	
+   474	  private async restoreSelection(workspaces: WorkspaceSnapshot, sessions: SessionListState): Promise<void> {
+   475	    const saved = this.selection.getSnapshot()
+   476	    if (saved.subagentAddress !== undefined) {
+   477	      this.replaceMain(saved.subagentAddress, this.lifetime.signal, 'preserve')
+   478	      return
+   479	    }
+   480	    const summary = saved.sessionId === undefined ? undefined : sessions.byId[saved.sessionId]
+   481	    const workspace = summary === undefined ? undefined
+   482	      : workspaces.items.find(item => item.sessionIds.includes(summary.id))
+   483	    if (summary !== undefined && (!summary.blank || workspace === undefined)) {
+   484	      this.replaceMain(summary.id, this.lifetime.signal, 'preserve')
+   485	      return
+   486	    }
+   487	    const navigation = AbortSignal.any([this.ctx.layout.beginNavigation(), this.lifetime.signal])
+   488	    this.restorationNavigation = navigation
+   489	    let sessionId: SessionId | undefined
+   490	    if (summary !== undefined && workspace !== undefined && summary.cwd === workspace.path
+   491	      && !workspaces.archivedSessionIds.includes(summary.id)) {
+   492	      sessionId = await this.restoreBlank(workspace.workspaceId, summary.id)
+   493	    }
+   494	    let target = workspace?.workspaceId ?? recentWorkspace(workspaces.items, sessions.byId)
+   495	    if (target === undefined && workspaces.items.length === 0 && sessions.ids.length === 0) {
+   496	      const prepared = await this.initializeDefaultWorkspace(navigation)
+   497	      if (navigation.aborted) return
+   498	      target = prepared?.workspaceId
+   499	    }
+   500	    if (sessionId === undefined && target !== undefined) sessionId = await this.connectWorkspace(target)
+   501	    if (sessionId !== undefined && !navigation.aborted) {
+   502	      this.replaceMain(sessionId, navigation, 'preserve')
+   503	    }
+   504	  }
+   505	
+   506	  private async initializeDefaultWorkspace(signal: AbortSignal): Promise<WorkspaceView | undefined> {
+   507	    try {
+   508	      return await this.workspaces.initializeDefault(signal)
+   509	    } catch (_error: unknown) {
+   510	      if (!signal.aborted) this.notify({ kind: 'defaultWorkspaceFailed' })
+   511	      return undefined
+   512	    }
+   513	  }
+   514	
+   515	  /** @returns true when an archived current selection was cleared. */
+   516	  private clearArchivedCurrent(): boolean {
+   517	    const current = this.mainReference?.sessionId
+   518	    if (current === undefined
+   519	      || !this.workspaces.list.getSnapshot().archivedSessionIds.includes(current)) return false
+   520	    this.clearMain()
+   521	    return true
+   522	  }
+   523	
+   524	  private clearMain(): void {
+   525	    const previous = this.mainReference
+   526	    this.mainReference = undefined
+   527	    this.selection.set({})
+   528	    this.recentViews.show(undefined)
+   529	    previous?.release()
+   530	    this.ctx.layout.selectPanel(null)
+   531	  }
+   532	
+   533	  private replaceMain(
+   534	    target: SessionTarget,
+   535	    signal: AbortSignal,
+   536	    panel: 'reveal' | 'preserve',
+   537	    beforeOpen?: (sessionId: SessionId) => void,
+   538	  ): void {
+   539	    signal.throwIfAborted()
+   540	    const reference = this.sessions.retain(target, { source: 'mainView', facets: { conversation: true } })
+   541	    try {
+   542	      signal.throwIfAborted()
+   543	      beforeOpen?.(reference.sessionId)
+   544	      if (signal.aborted) {
+   545	        reference.release()
+   546	        return
+   547	      }
+   548	      const subagentAddress = typeof target === 'string'
+   549	        ? this.sessions.subagentAddress(reference.sessionId)
+   550	        : target
+   551	      this.selection.set({
+   552	        sessionId: reference.sessionId,
+   553	        ...(subagentAddress === undefined ? {} : { subagentAddress }),
+   554	      })
+   555	    } catch (error: unknown) {
+   556	      reference.release()
+   557	      throw error
+   558	    }
+   559	    const previous = this.mainReference
+   560	    this.mainReference = reference
+   561	    // Both main references are held here, so the previous Session moves to the recent views without a gap.
+   562	    this.recentViews.show(reference.sessionId)
+   563	    previous?.release()
+   564	    if (panel === 'reveal') this.ctx.layout.selectPanel(null)
+   565	  }
+--- snapshot-store localStorage contract
+   139	 * Whole-value JSON persistence to localStorage. Hand-rolled instead of the
+   140	 * zustand persist middleware: its write path spreads state into an object
+   141	 * (`partialize({ ...get() })`), exploding primitive state (a persisted string
+   142	 * draft becomes {0:'h',1:'e',...}) — not fixable via merge/deserialize options
+   143	 * because the corruption happens before serialization. Storage failures
+   144	 * (quota, private mode) only disable persistence, never break the store.
+   145	 */
+   146	function attachPersistence<T>(api: StoreApi<T>, name: string): void {
+   147	  // Non-browser runs (node e2e booting the client tree) have no localStorage:
+   148	  // persistence silently disables — same contract as a storage failure, minus
+   149	  // the per-store console noise a ReferenceError would produce.
+   150	  if (typeof localStorage === 'undefined') return
+   151	  try {
+   152	    const raw = localStorage.getItem(name)
+   153	    if (raw !== null) {
+   154	      api.setState(devFreeze(JSON.parse(raw) as T), true)
+   155	    }
+   156	  } catch (error) {
+   157	    console.error(`snapshot store '${name}' rehydration failed:`, error)
+   158	  }
+   159	  api.subscribe((state) => {
+   160	    try {
+   161	      localStorage.setItem(name, JSON.stringify(state))
+   162	    } catch (error) {
+   163	      console.error(`snapshot store '${name}' persistence failed:`, error)
+   164	    }
+   165	  })
+   166	}
+--- oracle behavior tests
+   359	  it('requires explicit selection when the startup Session list contains history', async () => {
+   360	    const b = bench({ workspaces: workspaceState(), sessions: sessionState([summary('history')]) })
+   361	    await setImmediate()
+   362	    expect(b.workspaces.initializeDefault).not.toHaveBeenCalled()
+   363	    expect(b.sessions.create).not.toHaveBeenCalled()
+   364	  })
+  1142	  it.each([
+  1143	    { archived: true, cwd: '/w/a' },
+  1144	    { archived: false, cwd: '/other' },
+  1145	  ])('does not reclaim an ineligible saved blank: %j', async ({ archived, cwd }) => {
+  1146	    persistSelection({ sessionId: sid('saved') })
+  1147	    const b = bench({
+  1148	      sessions: sessionState([summary('saved', { blank: true, cwd })]),
+  1149	      workspaces: workspaceState([workspace('a', [sid('saved')])], archived ? [sid('saved')] : []),
+  1150	    })
+  1151	    await vi.waitFor(() => {
+  1152	      expect(b.sessions.retain).toHaveBeenCalledExactlyOnceWith(sid('created-a'), { source: 'mainView', facets: { conversation: true } })
+  1153	    })
+  1154	    expect(b.sessions.create).toHaveBeenCalledExactlyOnceWith({ workspaceId: wid('a') })
+  1155	  })
+  1208	  it('reloads the projections of a blank the Host declined so a stale blank row is corrected', async () => {
+  1209	    const b = bench({
+  1210	      sessions: sessionState([summary('stale', { blank: true, cwd: '/w/a' })], 'pending'),
+  1211	      workspaces: workspaceState([workspace('a', [sid('stale')])]),
+  1212	      configureSessions: (sessions) => { sessions.create.mockResolvedValueOnce(sid('fresh')) },
+  1213	    })
+  1214	
+  1215	    await expect(b.uiWorkspace.connectWorkspace(wid('a'))).resolves.toBe(sid('fresh'))
+  1216	
+  1217	    expect(b.sessions.refreshProjections).toHaveBeenCalledExactlyOnceWith(sid('stale'))
+  1218	  })
+  1371	  it.each(['workspace', 'panel'])('does not let saved blank restoration replace a later %s navigation', async (target) => {
+  1372	    persistSelection({ sessionId: sid('saved') })
+  1373	    const acquired = Promise.withResolvers<SessionId>()
+  1374	    const created = Promise.withResolvers<SessionId>()
+  1375	    const acquisitionDone = vi.fn()
+  1376	    const b = bench({
+  1377	      sessions: sessionState([summary('saved', { blank: true, cwd: '/w/a' })]),
+  1378	      workspaces: workspaceState([workspace('a', [sid('saved')]), workspace('b')]),
+  1379	      configureSessions: (sessions) => {
+  1380	        sessions.create.mockImplementation(options => options?.sessionId === sid('saved')
+  1381	          ? acquired.promise.then((id) => { acquisitionDone(); return id }) : created.promise)
+  1382	      },
+  1383	    })
+  1384	    const opening = target === 'workspace' ? b.uiWorkspace.openWorkspace(wid('b')) : undefined
+  1385	    if (target === 'panel') b.layout.selectPanel('other-panel' as MainPanelId)
+  1386	    acquired.resolve(sid('saved'))
+  1387	    await vi.waitFor(() => { expect(acquisitionDone).toHaveBeenCalledOnce() })
+  1388	    expect(b.sessions.retain).not.toHaveBeenCalled()
+  1389	    created.resolve(sid('created-b'))
+  1390	    await opening
+  1391	    expect(b.sessions.retain.mock.calls.map(([id]) => id)).toEqual(target === 'workspace' ? [sid('created-b')] : [])
+  1392	  })
+  1534	  it('restores a persisted subagent address without a parent catalog', () => {
+  1535	    const address: SubagentAddress = {
+  1536	      parentSessionId: sid('parent'),
+  1537	      childSessionId: sid('child'),
+  1538	      mode: 'continuable',
+  1539	    }
+  1540	    persistSelection({ sessionId: address.childSessionId, subagentAddress: address })
+  1541	
+  1542	    const b = bench({
+  1543	      workspaces: workspaceState(),
+  1544	      sessions: sessionState(),
+  1545	    })
+  1546	
+  1547	    expect(b.sessions.retain).toHaveBeenCalledExactlyOnceWith(address, { source: 'mainView', facets: { conversation: true } })
+  1548	    expect(b.sessions.refreshProjections).not.toHaveBeenCalled()

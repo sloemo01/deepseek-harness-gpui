@@ -1,0 +1,40 @@
+{
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/upload-gates-retry-residual",
+  "binary_built_at": "2026-11-29T11:33:17.537254+00:00",
+  "binary_sha256": "571c520073f6e8bc1aaa1321e83364e8793bad1cee06ce11ac979b7c0ac911c0",
+  "binary_sha256_matches": true,
+  "binary_verified_at": "2026-11-29T11:37:52.499863Z",
+  "candidate_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+  "central_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+  "defect_count": 10,
+  "generated_at": "2026-11-29T11:56:28.387448Z",
+  "key_files": {
+    "binary": "binary-verification.json",
+    "commands": "commands.log",
+    "defects": "defects.json",
+    "evidence": "evidence.md",
+    "lock": "lock-contention-summary.json",
+    "matrix": "pass-fail-matrix.json",
+    "oracle": "oracle-mechanical-checks.json",
+    "static": "static-mechanical-checks.json"
+  },
+  "lane": "upload-gates-retry-residual",
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "runtime": {
+    "binary_verified_before_wait": true,
+    "candidate_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+    "finished_at": "2026-11-29T11:52:13.435712Z",
+    "lane": "upload-gates-retry-residual",
+    "launched_at": null,
+    "lock": "/tmp/dsh54-runtime-lock",
+    "lock_acquired": false,
+    "lock_stolen": false,
+    "manifest_built_at": "2026-11-29T11:33:17.537254+00:00",
+    "note": "Atomic mkdir never succeeded while owned by other fleet54 lanes. Runtime smoke was not launched; static exact-candidate control-flow evidence is the basis for defect determinations.",
+    "product_process_launched": false,
+    "screenshots": [],
+    "status": "blocked-lock-contention"
+  },
+  "status": "fail",
+  "summary": "Fail: exact-candidate static oracle comparison revalidates 10 residual upload gate, picker, concurrency, retry/stale-progress, cancellation, echo-retirement, prompt-acceptance supersession, cross-session rebind, and reusable-service image-submission defects. Owner-local prompt/cancel/upload permission hardcoding remains semantically valid because the GPUI sibling desktop-host invokes as PrincipalKind::Owner; fleet45 D1 remains stale. Runtime GUI probe blocked by continuous external ownership of /tmp/dsh54-runtime-lock; no product process launched and no lock stolen."
+}

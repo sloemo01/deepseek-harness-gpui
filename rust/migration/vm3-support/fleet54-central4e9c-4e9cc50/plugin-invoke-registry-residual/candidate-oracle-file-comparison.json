@@ -1,0 +1,146 @@
+[
+  {
+    "path": "packages/compaction/command-compact/src/index.ts",
+    "candidate_present": true,
+    "oracle_present": true,
+    "candidate_sha256": "62a90a84b6bb2499307426ebc0d54cb53c8792f99ea56bb027c0f3c5d55fd8bd",
+    "oracle_sha256": "62a90a84b6bb2499307426ebc0d54cb53c8792f99ea56bb027c0f3c5d55fd8bd",
+    "byte_identical": true
+  },
+  {
+    "path": "packages/session-query/session-log-export/src/index.ts",
+    "candidate_present": true,
+    "oracle_present": true,
+    "candidate_sha256": "a5123ad9800e903902e5e6057562ab25f44fe8adbba418efc610bf549588c674",
+    "oracle_sha256": "a5123ad9800e903902e5e6057562ab25f44fe8adbba418efc610bf549588c674",
+    "byte_identical": true
+  },
+  {
+    "path": "packages/feedback/command-feedback/src/index.ts",
+    "candidate_present": true,
+    "oracle_present": true,
+    "candidate_sha256": "aa4342eaafcd7ba6cbbc93de1654855d615ea53883a8e30d8776de2aa376ff40",
+    "oracle_sha256": "aa4342eaafcd7ba6cbbc93de1654855d615ea53883a8e30d8776de2aa376ff40",
+    "byte_identical": true
+  },
+  {
+    "path": "packages/goal/command-goal/src/index.ts",
+    "candidate_present": true,
+    "oracle_present": true,
+    "candidate_sha256": "cc5b2ce4021429dec2014a5e39f49365af8f62c21552e684311ec7116f82eda0",
+    "oracle_sha256": "cc5b2ce4021429dec2014a5e39f49365af8f62c21552e684311ec7116f82eda0",
+    "byte_identical": true
+  },
+  {
+    "path": "packages/interaction/permission-presets/src/index.ts",
+    "candidate_present": true,
+    "oracle_present": true,
+    "candidate_sha256": "20132e8f0aa8c0bee6525a16b8d8c386d72f937b0a54b15fe6d2174aa4047be0",
+    "oracle_sha256": "20132e8f0aa8c0bee6525a16b8d8c386d72f937b0a54b15fe6d2174aa4047be0",
+    "byte_identical": true
+  },
+  {
+    "path": "packages/plan/plan-mode/src/index.ts",
+    "candidate_present": true,
+    "oracle_present": true,
+    "candidate_sha256": "fda0f72463d0095ce39e4ca53f4938e4d692672a4ec49a13a673d87d623f83ad",
+    "oracle_sha256": "fda0f72463d0095ce39e4ca53f4938e4d692672a4ec49a13a673d87d623f83ad",
+    "byte_identical": true
+  },
+  {
+    "path": "packages/interaction/commands/src/index.ts",
+    "candidate_present": true,
+    "oracle_present": true,
+    "candidate_sha256": "8d61a004286427b8e91e0b3a01a8e703205ee759151635d4d23cf29eb4233381",
+    "oracle_sha256": "8d61a004286427b8e91e0b3a01a8e703205ee759151635d4d23cf29eb4233381",
+    "byte_identical": true
+  },
+  {
+    "path": "packages/bundle/base/cordis.patch.yml",
+    "candidate_present": true,
+    "oracle_present": true,
+    "candidate_sha256": "cae6aef58a73612e27761348d1a2d4e2e32250951790c521ff7333469e7eaabf",
+    "oracle_sha256": "cae6aef58a73612e27761348d1a2d4e2e32250951790c521ff7333469e7eaabf",
+    "byte_identical": true
+  },
+  {
+    "path": "packages/bundle/web-app/cordis.patch.yml",
+    "candidate_present": true,
+    "oracle_present": true,
+    "candidate_sha256": "7835b643a3baf505fa3ed05b8f1baf3a5bc8d30829b439c58dd1c3a8f0097eb5",
+    "oracle_sha256": "7835b643a3baf505fa3ed05b8f1baf3a5bc8d30829b439c58dd1c3a8f0097eb5",
+    "byte_identical": true
+  },
+  {
+    "path": "packages/bundle/web-app/presets/standard.patch.yml",
+    "candidate_present": true,
+    "oracle_present": true,
+    "candidate_sha256": "57c14c305f18f2882cf2ca3f5de70a167c9733fcd88c9137b5b8011a27bc13a0",
+    "oracle_sha256": "57c14c305f18f2882cf2ca3f5de70a167c9733fcd88c9137b5b8011a27bc13a0",
+    "byte_identical": true
+  },
+  {
+    "path": "packages/core/tools/src/contracts.ts",
+    "candidate_present": true,
+    "oracle_present": true,
+    "candidate_sha256": "bae0ec829e13e700b1d8b8125e832b5748afbf23a5be86655bbc6efb45cef201",
+    "oracle_sha256": "bae0ec829e13e700b1d8b8125e832b5748afbf23a5be86655bbc6efb45cef201",
+    "byte_identical": true
+  },
+  {
+    "path": "packages/core/tools/src/schema.ts",
+    "candidate_present": true,
+    "oracle_present": true,
+    "candidate_sha256": "140a8eab0fc1ea95b29d04f0535ad05ac1d491704cf4a72915728ed01cd867a0",
+    "oracle_sha256": "140a8eab0fc1ea95b29d04f0535ad05ac1d491704cf4a72915728ed01cd867a0",
+    "byte_identical": true
+  },
+  {
+    "path": "packages/core/tools/src/pipeline.ts",
+    "candidate_present": true,
+    "oracle_present": true,
+    "candidate_sha256": "9ae322a5771cac6f5badad9b66d02b157543659858df630bfb0fb4236ad4667e",
+    "oracle_sha256": "9ae322a5771cac6f5badad9b66d02b157543659858df630bfb0fb4236ad4667e",
+    "byte_identical": true
+  },
+  {
+    "path": "packages/goal/tool-goal/src/index.ts",
+    "candidate_present": true,
+    "oracle_present": true,
+    "candidate_sha256": "d1f5f694398292a4ecb69a754c5430af59166045dbdecae34300ea7f658cdc7b",
+    "oracle_sha256": "d1f5f694398292a4ecb69a754c5430af59166045dbdecae34300ea7f658cdc7b",
+    "byte_identical": true
+  },
+  {
+    "path": "packages/web/tool-web/src/search.ts",
+    "candidate_present": true,
+    "oracle_present": true,
+    "candidate_sha256": "7ffd535b9dd5468a1aaf99e90276c93ee75383ab10988e533fb7ca54e1ef141c",
+    "oracle_sha256": "7ffd535b9dd5468a1aaf99e90276c93ee75383ab10988e533fb7ca54e1ef141c",
+    "byte_identical": true
+  },
+  {
+    "path": "packages/web/tool-web/src/fetch.ts",
+    "candidate_present": true,
+    "oracle_present": true,
+    "candidate_sha256": "2975784446b8777075dc76f1806142487737c2b9390f4e2e86ccc350bc024d7b",
+    "oracle_sha256": "2975784446b8777075dc76f1806142487737c2b9390f4e2e86ccc350bc024d7b",
+    "byte_identical": true
+  },
+  {
+    "path": "packages/fs/tool-fs/src/index.ts",
+    "candidate_present": true,
+    "oracle_present": true,
+    "candidate_sha256": "a25592c2541fbc609b2b4576d365e58e9fc881e959d19bca9c1be16e78f0c469",
+    "oracle_sha256": "a25592c2541fbc609b2b4576d365e58e9fc881e959d19bca9c1be16e78f0c469",
+    "byte_identical": true
+  },
+  {
+    "path": "packages/fs/tool-fs/src/apply-patch.ts",
+    "candidate_present": true,
+    "oracle_present": true,
+    "candidate_sha256": "9973f523221eb3274858bb4a8dd4eec37c6f5b4da7eca592133842cb1b1b4802",
+    "oracle_sha256": "9973f523221eb3274858bb4a8dd4eec37c6f5b4da7eca592133842cb1b1b4802",
+    "byte_identical": true
+  }
+]

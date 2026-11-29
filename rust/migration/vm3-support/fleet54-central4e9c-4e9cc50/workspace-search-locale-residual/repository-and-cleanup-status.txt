@@ -1,0 +1,11 @@
+checked_at=2026-11-29T11:50:58Z
+rust checkout HEAD:
+57a22bc1c9747bb065bf72aa8a7435697f503641
+rust status --short:
+oracle HEAD:
+4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+oracle status --short:
+temp source exists:
+no
+runtime temp exists:
+no

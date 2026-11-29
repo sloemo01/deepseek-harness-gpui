@@ -1,0 +1,135 @@
+  223	    /// Persist one bundle selection change. The caller holds the profile write
+  224	    /// lock; validation is the same whether the gesture is direct enablement or
+  225	    /// the deselection phase of removal.
+  226	    fn persist_bundle_selection(&self, name: &str, enabled: bool) -> Result<bool, ManagementError> {
+  227	        let mut manifest = read_profile_manifest("dsh", &self.config.profile_dir)
+  228	            .map_err(ManagementError::operation)?;
+  229	        let mut bundles = manifest.bundles();
+  230	        let present = bundles.iter().position(|bundle| bundle == name);
+  231	        if enabled || present.is_none() {
+  232	            let package_dir = resolve_bundle_dir(
+  233	                "dsh",
+  234	                name,
+  235	                &self.config.install_anchor,
+  236	                &self.config.profile_dir,
+  237	            )
+  238	            .map_err(ManagementError::operation)?;
+  239	            let bundle_manifest =
+  240	                read_profile_manifest("dsh", &package_dir).map_err(ManagementError::operation)?;
+  241	            if bundle_manifest
+  242	                .bundle()
+  243	                .and_then(|bundle| bundle.get("patch"))
+  244	                .is_none()
+  245	            {
+  246	                return Err(ManagementError::new(ManagementErrorCode::NotBundle));
+  247	            }
+  248	        }
+  249	        let changed = match (enabled, present) {
+  250	            (true, Some(_)) | (false, None) => false,
+  251	            (true, None) => {
+  252	                bundles.push(name.to_owned());
+  253	                true
+  254	            }
+  255	            (false, Some(index)) => {
+  256	                bundles.remove(index);
+  257	                true
+  258	            }
+  259	        };
+  260	        if changed {
+  261	            manifest = manifest.with_bundles(&bundles);
+  262	            write_profile_bundles(&self.config.profile_dir, &manifest, &bundles)
+  263	                .map_err(ManagementError::operation)?;
+  264	        }
+  265	        Ok(changed)
+  266	    }
+  267	
+  268	    /// The exact persistent inputs whose before/after comparison defines
+  269	    /// `ChangeResult.changed` in the oracle manager.
+  270	    fn disk_state(&self) -> Result<String, String> {
+
+  983	    /// Run a persistent bundle/profile enablement change.
+  984	    pub async fn set_bundle_enabled(
+  985	        &self,
+  986	        name: &str,
+  987	        enabled: bool,
+  988	    ) -> Result<ChangeResult, String> {
+  989	        self.locked(|| async {
+  990	            let changed = match self.persist_bundle_selection(name, enabled) {
+  991	                Ok(changed) => changed,
+  992	                Err(error) => {
+  993	                    return Ok(self.failed_result(ChangeStage::Enable, name, error));
+  994	                }
+  995	            };
+  996	            let mut result = self.success_result(ChangeStage::Enable, name, Some(enabled));
+  997	            result.changed = changed;
+  998	            let required = if enabled {
+  999	                self.bundle_row_ids(name)
+ 1000	            } else {
+ 1001	                Vec::new()
+ 1002	            };
+ 1003	            self.apply_reload(&mut result, &required).await;
+ 1004	            self.emit_changed(&result, PluginChangeReason::Bundle);
+ 1005	            Ok(result)
+ 1006	        })
+ 1007	        .await
+ 1008	    }
+ 1009	
+ 1010	    /// Write one plugin enablement override through the comment-preserving patch editor.
+ 1011	    pub async fn set_plugin_enabled(
+ 1012	        &self,
+ 1013	        entry_id: &str,
+ 1014	        enabled: bool,
+ 1015	    ) -> Result<ChangeResult, String> {
+ 1016	        let inventory = self.list_plugins().unwrap_or_default();
+ 1017	        let Some(entry) = inventory.iter().find(|entry| entry.entry_id == entry_id) else {
+ 1018	            return Ok(self.failed_result(
+ 1019	                ChangeStage::Enable,
+ 1020	                entry_id,
+ 1021	                ManagementError::new(ManagementErrorCode::UnknownPlugin),
+ 1022	            ));
+ 1023	        };
+ 1024	        if entry.read_only_reason == Some(ReadOnlyReason::ManagementRequired) {
+ 1025	            return Ok(self.failed_result(
+ 1026	                ChangeStage::Enable,
+ 1027	                entry_id,
+ 1028	                ManagementError::new(ManagementErrorCode::ManagementRequired),
+ 1029	            ));
+ 1030	        }
+ 1031	        let Some(patch_id) = entry.patch_id.clone() else {
+ 1032	            return Ok(self.failed_result(
+ 1033	                ChangeStage::Enable,
+ 1034	                entry_id,
+ 1035	                ManagementError::new(ManagementErrorCode::Unaddressable),
+ 1036	            ));
+ 1037	        };
+ 1038	        self.locked(|| async {
+ 1039	            match write_plugin_enabled(
+ 1040	                &self.profile_patch_context(),
+ 1041	                &patch_id,
+ 1042	                &entry.module_name,
+ 1043	                enabled,
+ 1044	            )
+ 1045	            .await
+ 1046	            {
+ 1047	                Ok(changed) => {
+ 1048	                    let mut result =
+ 1049	                        self.success_result(ChangeStage::Enable, entry_id, Some(enabled));
+ 1050	                    result.changed = changed;
+ 1051	                    let required: &[String] = if enabled {
+ 1052	                        std::slice::from_ref(&patch_id)
+ 1053	                    } else {
+ 1054	                        &[]
+ 1055	                    };
+ 1056	                    self.apply_reload(&mut result, required).await;
+ 1057	                    self.emit_changed(&result, PluginChangeReason::Plugin);
+ 1058	                    Ok(result)
+ 1059	                }
+ 1060	                Err(error) => Ok(self.failed_result(
+ 1061	                    ChangeStage::Enable,
+ 1062	                    entry_id,
+ 1063	                    ManagementError::operation(error),
+ 1064	                )),
+ 1065	            }
+ 1066	        })
+ 1067	        .await
+ 1068	    }

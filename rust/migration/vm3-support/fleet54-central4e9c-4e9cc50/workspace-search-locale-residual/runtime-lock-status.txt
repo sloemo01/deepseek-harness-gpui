@@ -1,0 +1,13 @@
+final_lock_observation_utc=2026-11-29T11:49:09Z
+lock_present=true
+owner:
+lane=bash-jobs-lifecycle-residual fleet54
+pid=29721
+acquired=2026-11-29T11:42:15Z
+pid file:
+29721
+owner process:
+  PID  PPID STAT ELAPSED COMMAND
+29721     1 SN     09:19 /bin/bash /tmp/dsh54-lock-waiter-bash-jobs.sh
+owner children:
+49854 sleep

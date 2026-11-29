@@ -1,0 +1,58 @@
+    1	/**
+    2	 * Discover, browser half: the Plugins page tab that browses the plugin market indexes the user configures through the
+    3	 * `pluginMarket` Remote and installs an entry through the page's install dialog; entry pages show each version's
+    4	 * detail document.
+    5	 */
+    6	import type { Context as ClientContext } from '@deepseek-ai/cordis'
+    7	import type {} from '@deepseek-ai/dsh-client-locale/client'
+    8	import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
+    9	// Type-only: the ctx.remote Context merge, the forwarded events, and the `plugins.tab` slot declaration.
+   10	import type {} from '@deepseek-ai/dsh-api-remotes/client'
+   11	import type {} from '@deepseek-ai/dsh-plugin-manager/types'
+   12	import type {} from '@deepseek-ai/dsh-plugin-market/types'
+   13	import type {} from '@deepseek-ai/dsh-client-ui-plugin-manager/client'
+   14	import { DiscoverSection } from './DiscoverSection.tsx'
+   15	import { en, ja, es, fr, de, ru, pt, zh, type PluginMarketLocaleKey } from './locales.ts'
+   16	import { DiscoverController } from './market-store.ts'
+   17	
+   18	export type { DiscoverFace, DiscoverState } from './market-store.ts'
+   19	export type { PluginMarketLocaleKey } from './locales.ts'
+   20	
+   21	declare module '@deepseek-ai/dsh-client-ui-slots' {
+   22	  interface LocaleNamespaceMap {
+   23	    /** Discover tab copy. */
+   24	    'pluginMarket': PluginMarketLocaleKey
+   25	  }
+   26	}
+   27	
+   28	/** Dictionary namespace owned by this plugin. */
+   29	const NS = 'pluginMarket'
+   30	
+   31	/** Services the section reads. */
+   32	export const inject = ['slots', 'locale', 'remote', 'remote.pluginMarket', 'remote.pluginRegistryProbe']
+   33	
+   34	/**
+   35	 * Contribute Discover to the Plugins page and keep it current on Host changes.
+   36	 * @param ctx - the browser plugin context.
+   37	 */
+   38	export function apply(ctx: ClientContext): void {
+   39	  ctx.effect(() => ctx.locale.register(NS, { zh, en, ja, es, fr, de, ru, pt }), 'ui-plugin-market: dictionaries')
+   40	  const controller = new DiscoverController(ctx, () => document.baseURI)
+   41	  ctx.effect(() => () => { controller.dispose() }, 'ui-plugin-market: controller')
+   42	  ctx.effect(() => {
+   43	    const disposers = [
+   44	      ctx.remote.$on('plugin-market/changed', () => { controller.sourcesChanged() }),
+   45	      ctx.remote.$on('plugin-manager/changed', () => { controller.bundlesChanged() }),
+   46	      ctx.on('connection/reset', () => {
+   47	        controller.sourcesChanged()
+   48	        controller.detailsReset()
+   49	      }),
+   50	    ]
+   51	    return () => { for (const dispose of disposers) dispose() }
+   52	  }, 'ui-plugin-market: host invalidations')
+   53	  const face = controller.face(text => ctx.locale.resolveText(text))
+   54	  const t = ctx.locale.bind(NS)
+   55	  ctx.slots.inject('plugins.tab', () => ctx.slots.register({
+   56	    name: 'plugins.tab', id: 'discover', label: () => t('title'), locale: NS, inject: () => face,
+   57	  }, DiscoverSection))
+   58	}

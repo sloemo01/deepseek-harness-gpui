@@ -1,0 +1,110 @@
+-- rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1855-1930 at 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057
+  1855	                                .w(px(240.0))
+  1856	                                .min_h(px(64.0))
+  1857	                                .px(px(12.0))
+  1858	                                .py(px(8.0))
+  1859	                                .rounded(px(dsh_ui_prelude::metrics::radius::LG))
+  1860	                                .border(px(0.5))
+  1861	                                .border_color(c.alias_border_l2)
+  1862	                                .bg(c.specific_input_major)
+  1863	                                .text_size(px(14.0))
+  1864	                                .line_height(px(22.0))
+  1865	                                .text_color(c.alias_label_primary)
+  1866	                                .child(attachment.clone())
+  1867	                        })),
+  1868	                );
+  1869	            }
+  1870	            if !text.is_empty() {
+  1871	                stack = stack.child(
+  1872	                    div()
+  1873	                        .max_w_full()
+  1874	                        .px(px(16.0))
+  1875	                        .py(px(10.0))
+  1876	                        .rounded(px(dsh_ui_prelude::metrics::radius::XL))
+  1877	                        .bg(c.specific_bubble)
+  1878	                        .text_color(c.alias_label_primary)
+  1879	                        .text_size(px(14.0))
+  1880	                        .line_height(px(22.0))
+  1881	                        .child(text.clone()),
+  1882	                );
+  1883	            }
+  1884	            let copy_text = text.clone();
+  1885	            let copy_action: RowCallback = Rc::new(move |_window, cx| {
+  1886	                cx.write_to_clipboard(gpui::ClipboardItem::new_string(copy_text.clone()));
+  1887	            });
+  1888	            let mut action_model =
+  1889	                MessageIconActionsModel::new(text.clone(), None, 0, MessageClockSide::Start);
+  1890	            action_model.branch = BranchAction::Hidden;
+  1891	            let actions = render_message_icon_actions(
+  1892	                &format!("transcript-user-{seq}"),
+  1893	                &action_model,
+  1894	                copy_action,
+  1895	                None,
+  1896	                Vec::new(),
+  1897	                None,
+  1898	                render_locale(cx),
+  1899	                cx,
+  1900	            );
+  1901	            let mut action_row = div().child(actions);
+  1902	            if !actions_visible {
+  1903	                action_row = action_row
+  1904	                    .opacity(0.0)
+  1905	                    .group_hover("user-message-row", |style| style.opacity(1.0));
+  1906	            }
+  1907	            div()
+  1908	                .group("user-message-row")
+  1909	                .w_full()
+  1910	                .flex()
+  1911	                .flex_col()
+  1912	                .items_end()
+  1913	                .gap(px(6.0))
+  1914	                .child(stack)
+  1915	                .child(action_row)
+  1916	                .into_any_element()
+  1917	        }
+  1918	        Row::Assistant { text, .. } => div()
+  1919	            .flex()
+  1920	            .flex_col()
+  1921	            .gap(px(16.0))
+  1922	            .min_w_0()
+  1923	            .text_color(c.alias_label_primary)
+  1924	            .text_size(px(14.0))
+  1925	            .line_height(px(24.0))
+  1926	            .child(markdown_document(text, None, cx))
+  1927	            .into_any_element(),
+  1928	        Row::Reasoning {
+  1929	            seq,
+  1930	            text,
+
+-- rust/crates/client/ui-chat/src/units/u115a/transcript.rs:2100-2130 at 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057
+  2100	                .h(px(33. + delta))
+  2101	                .pb(px(8.))
+  2102	                .border_b(px(0.5))
+  2103	                .border_color(c.alias_border_l2)
+  2104	                .text_size(px(cx.theme().typography.content_font_size))
+  2105	                .line_height(px(24. + delta))
+  2106	                .text_color(c.alias_label_tertiary)
+  2107	                .child(content);
+  2108	            if let (Some(messages), Some(tool_calls), Some(subagents)) =
+  2109	                (*message_count, *tool_call_count, *subagent_count)
+  2110	            {
+  2111	                root = root.debug_selector(move || {
+  2112	                    format!(
+  2113	                        "turn-process messages={messages} tool-calls={tool_calls} subagents={subagents}"
+  2114	                    )
+  2115	                    .into()
+  2116	                });
+  2117	            }
+  2118	            if let Some(state) = disclosure {
+  2119	                let toggle = state.toggle.clone();
+  2120	                root = root
+  2121	                    .cursor_pointer()
+  2122	                    .focusable()
+  2123	                    .tab_index(0)
+  2124	                    .focus_ring(cx)
+  2125	                    .hover(|style| style.text_color(c.alias_label_secondary))
+  2126	                    .on_click(move |_, window, cx| toggle(window, cx))
+  2127	                    .on_key_down(process_toggle_key(state.toggle.clone()));
+  2128	            }
+  2129	            root.into_any_element()
+  2130	        }

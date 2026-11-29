@@ -1,0 +1,265 @@
+  621	  /** Read what a spec names before installing it.
+  622	   * @param spec One package spec: a registry name, an absolute path, a git address, or a tarball.
+  623	   * @param options The registry asked first.
+  624	   * @param signal Ends a registry lookup early.
+  625	   * @returns The package the spec names, or why it is refused.
+  626	   */
+  627	  @Remote
+  628	  async inspect(spec: string, options?: InspectOptions, signal?: AbortSignal): Promise<PluginSpecInspection> {
+  629	    let parsed
+  630	    try {
+  631	      parsed = parseInstallSpec(spec)
+  632	    } catch (error) {
+  633	      /* v8 ignore next 2 -- parseInstallSpec throws nothing but its own refusal */
+  634	      if (!(error instanceof InvalidInstallSpecError)) throw error
+  635	      return refused('invalid-spec', error.reason)
+  636	    }
+  637	    const manifest = readProfileManifest('dsh', this.profile.dir)
+  638	    const installation = JSON.parse(readFileSync(this.profile.installAnchor, 'utf8')) as InstallationManifest
+  639	    const known = new Set([
+  640	      ...bundleSelection(manifest), ...Object.keys(manifest.dependencies ?? {}), ...Object.keys(installation.dependencies ?? {}),
+  641	    ])
+  642	    const plan = registryPlan(options?.registry, await this.registries())
+  643	    const registry = plan[0] as Registry
+  644	    switch (parsed.kind) {
+  645	      case 'git': return { status: 'accepted', kind: 'git', bundle: null, registry, host: parsed.host }
+  646	      case 'tarball':
+  647	        if (parsed.path !== undefined && !existsSync(parsed.path)) return refused('not-a-package', 'the tarball does not exist')
+  648	        return { status: 'accepted', kind: 'tarball', bundle: null, registry, ...parsed.host === undefined ? {} : { host: parsed.host } }
+  649	      case 'path': {
+  650	        if (!existsSync(parsed.path)) return refused('not-a-package', 'the path does not exist')
+  651	        let read: object
+  652	        try {
+  653	          read = JSON.parse(await readFile(join(parsed.path, 'package.json'), 'utf8')) as object
+  654	        } catch (error) {
+  655	          return refused('not-a-package', `no readable package.json at the path: ${messageOf(error)}`)
+  656	        }
+  657	        const inspection = inspectionOf('path', read, registry)
+  658	        if (inspection.name === undefined) return refused('not-a-package', 'the package.json names no package')
+  659	        if (known.has(inspection.name)) return refused('already-installed', `${inspection.name} is already installed`)
+  660	        if (!inspection.bundle) return refused('not-a-bundle', `${inspection.name} declares no dsh.bundle`)
+  661	        return inspection
+  662	      }
+  663	      case 'registry': {
+  664	        if (known.has(parsed.name)) return refused('already-installed', `${parsed.name} is already installed`)
+  665	        const asked = await this.askRegistries(spec.trim(), INSPECT_FIELDS, plan, parsed, signal)
+  666	        const registries = asked.attempts.map(attempt => attempt.registry)
+  667	        if (asked.status === 'refused') return { status: 'refused', problem: asked.problem, reason: asked.reason, registries }
+  668	        // pnpm prints a range's highest match as one object; npm's array of every match is read by its last entry.
+  669	        const latest: unknown = Array.isArray(asked.answer) ? asked.answer.at(-1) : asked.answer
+  670	        if (typeof latest !== 'object' || latest === null) return { status: 'refused', problem: 'unknown', reason: 'pnpm view answered no package', registries }
+  671	        const inspection = inspectionOf('registry', latest, asked.registry)
+  672	        const named = inspection.name === undefined ? { ...inspection, name: parsed.name } : inspection
+  673	        if (!named.bundle) return { status: 'refused', problem: 'not-a-bundle', reason: `${named.name} declares no dsh.bundle`, registries }
+  674	        return named
+  675	      }
+  676	    }
+  677	  }
+  678	
+  679	  /** Read the published versions newer than an installed registry package's version, from the first registry that answers.
+  680	   * Official bundles follow the DSH version and are not listed.
+  681	   * @param name Installed profile dependency name.
+  682	   * @param options The registry asked first; absent, the one the package was installed from in this process, else the configured one.
+  683	   * @param signal Ends the lookups early.
+  684	   * @returns At most `versionListLimit` newer versions, newest first, with their tags, deprecation, bundle declaration,
+  685	   * and DSH compatibility, and the registry that answered; or why no list could be read, with every registry asked.
+  686	   */
+  687	  @Remote
+  688	  async listVersions(name: string, options?: ListVersionsOptions, signal?: AbortSignal): Promise<PluginVersionList> {
+  689	    const target = updateRefusal((await this.listBundles()).find(bundle => bundle.name === name), name)
+  690	    if (typeof target === 'string') return { status: 'refused', problem: 'not-updatable', reason: target, attempts: [] }
+  691	    if (target.kind === 'git') return { status: 'refused', problem: 'not-updatable', reason: `${name} is installed from Git, which lists no versions`, attempts: [] }
+  692	    const plan = registryPlan(this.registryFor(name, options?.registry), await this.registries())
+  693	    const listing = await this.askRegistries(name, VERSION_LIST_FIELDS, plan, target.parsed, signal)
+  694	    if (listing.status === 'refused') return listing
+  695	    let newer
+  696	    try { newer = newerVersions(listing.answer, target.installed) }
+  697	    catch (error) { return { status: 'refused', problem: 'unknown', reason: messageOf(error), attempts: listing.attempts } }
+  698	    const listed = newer.slice(0, this.versionListLimit)
+  699	    const exemptions = readProfileVersionExemptions(this.profile.dir)
+  700	    const looked = await mapConcurrent(listed, this.versionLookupConcurrency, async (published) => {
+  701	      const spec = `${name}@${published.version}`
+  702	      const answer = await this.askRegistries(spec, VERSION_FIELDS, [listing.registry], { kind: 'registry', spec, name }, signal)
+  703	      if (answer.status === 'refused') return answer
+  704	      const facts = versionFacts(answer.answer, name, published.version)
+  705	      let compatibility
+  706	      try { compatibility = evaluatePluginCompatibility(facts.manifest, exemptions) }
+  707	      catch (error) { return { status: 'refused' as const, problem: 'unknown' as const, reason: messageOf(error), attempts: answer.attempts } }
+  708	      const version: PluginVersion = {
+  709	        ...published, bundle: facts.bundle, ...facts.deprecated === undefined ? {} : { deprecated: facts.deprecated },
+  710	        ...compatibility === undefined || compatibility.exempted ? {} : { incompatible: incompatiblePlugin(compatibility) },
+  711	      }
+  712	      return { status: 'read' as const, version }
+  713	    }, answer => answer.status === 'refused')
+  714	    const versions: PluginVersion[] = []
+  715	    for (const answer of looked) {
+  716	      /* v8 ignore next -- a lookup stops the rest only by refusing, which returns below */
+  717	      if (answer === undefined) continue
+  718	      if (answer.status === 'refused') return { ...answer, attempts: [...listing.attempts.slice(0, -1), ...answer.attempts] }
+  719	      versions.push(answer.version)
+  720	    }
+  721	    return {
+  722	      status: 'listed', installed: target.installed, registry: listing.registry, attempts: listing.attempts,
+  723	      versions, omitted: newer.length - listed.length,
+  724	    }
+  725	  }
+  726	
+  727	  /**
+  728	   * Replace an installed bundle with a newer version. A registry copy updates to `name@version`, checked on the registry
+  729	   * first: it must exist, declare a bundle, and accept the running DSH version, or nothing changes. A Git copy updates
+  730	   * to the Git spec `options.spec` names, which must pin a full commit of the repository directory the copy came from;
+  731	   * with HMR, a network failure or timeout reaching its repository stops the update before anything changes. pnpm reads
+  732	   * a Git package only while installing it, so its bundle and compatibility are checked then. Either target
+  733	   * installation is undone, profile files and modules included, before its bundle loads unless it installs `name` at
+  734	   * `version`. With HMR the installed version is removed, so its plugins stop, and the target is installed with the same
+  735	   * selection; when that installation fails or is cancelled, the removed version is installed again: a registry copy
+  736	   * from the registry it came from, a Git copy from its saved spec. Without HMR the target is installed over the running
+  737	   * version and the result reports the restart.
+  738	   * @param name Installed profile dependency name.
+  739	   * @param version Exact version newer than the installed one.
+  740	   * @param options The registry asked first, as for `listVersions`; the Git spec of `version`, required for and accepted
+  741	   * only by a bundle `listBundles` lists with `update: 'git'`; and the request id naming the progress and the target
+  742	   * installation's logs and cancellation.
+  743	   * @returns The versions, the last step that ran with its result, and the reinstallation when one ran.
+  744	   */
+  745	  @Remote
+  746	  async updateBundle(name: string, version: string, options?: UpdateBundleOptions): Promise<PluginUpdateResult> {
+  747	    const requestId = options?.requestId
+  748	    const announce = (step: PluginUpdateStep): void => {
+  749	      if (requestId !== undefined) this.ownerContext.emit('plugin-manager/update-state', { requestId, step })
+  750	    }
+  751	    announce('checking')
+  752	    const target = updateRefusal((await this.listBundles()).find(item => item.name === name), name)
+  753	    const from = typeof target === 'string' ? '' : target.installed
+  754	    const refusedBefore = (error: ManagementError): PluginUpdateResult => ({
+  755	      from, to: version, step: 'check',
+  756	      result: { changed: false, application: 'failed', stage: 'install', target: name, error },
+  757	    })
+  758	    if (typeof target === 'string') return refusedBefore({ code: 'invalid-spec', diagnostic: target })
+  759	    const { bundle } = target
+  760	    if (semver.valid(version) === null || !semver.gt(version, from)) {
+  761	      return refusedBefore({ code: 'invalid-spec', diagnostic: `${version} is not a version newer than the installed ${from}` })
+  762	    }
+  763	    const planned = target.kind === 'git'
+  764	      ? this.planGitUpdate(name, target.origin, options)
+  765	      : await this.checkRegistryUpdate(name, version, options)
+  766	    if ('code' in planned) return refusedBefore(planned)
+
+  853	  /**
+  854	   * Check a registry copy's update target on the registry plan before anything changes.
+  855	   * @param name The package name.
+  856	   * @param version The target version.
+  857	   * @param options The caller's registry, as for `listVersions`; a spec is refused.
+  858	   * @returns The exact spec and the registry that answered for it, or why the target cannot replace the bundle.
+  859	   */
+  860	  private async checkRegistryUpdate(
+  861	    name: string, version: string, options: UpdateBundleOptions | undefined,
+  862	  ): Promise<UpdatePlan | ManagementError> {
+  863	    const spec = `${name}@${version}`
+  864	    if (options?.spec !== undefined) return { code: 'invalid-spec', diagnostic: `${name} is installed from a registry and updates only to ${spec}` }
+  865	    const plan = registryPlan(this.registryFor(name, options?.registry), await this.registries())
+  866	    const checked = await this.askRegistries(spec, VERSION_FIELDS, plan, { kind: 'registry', spec, name })
+  867	    if (checked.status === 'refused') return { code: 'operation-error', diagnostic: checked.reason }
+  868	    const facts = versionFacts(checked.answer, name, version)
+  869	    if (!facts.bundle) return { code: 'not-bundle' }
+  870	    let compatibility
+  871	    try { compatibility = evaluatePluginCompatibility(facts.manifest, readProfileVersionExemptions(this.profile.dir)) }
+  872	    catch (error) { return { code: 'operation-error', diagnostic: messageOf(error) } }
+  873	    if (compatibility !== undefined && !compatibility.exempted) return { code: 'incompatible-version', incompatible: [incompatiblePlugin(compatibility)] }
+  874	    return { spec, registry: checked.registry, saveExact: true }
+  875	  }
+  876	
+  877	  /**
+  878	   * The registry a version listing or an update asks first.
+  879	   * @param name The package name.
+  880	   * @param requested The caller's registry, when it named one.
+  881	   * @returns The requested registry, else the one this process last installed the package from, else undefined for the configured one.
+  882	   */
+  883	  private registryFor(name: string, requested: Registry | undefined): Registry | undefined {
+  884	    return requested !== undefined ? requested : this.installedFrom.get(name)
+  885	  }
+  886	
+  887	  /**
+  888	   * Ask registries in turn through `pnpm view`, moving to the next one while a failure is the registry's: unreachable,
+  889	   * timed out, or without the package or version, which a mirror not yet synced reports.
+  890	   * @param spec The registry spec viewed.
+  891	   * @param fields The manifest fields printed.
+  892	   * @param plan The registries, in order; never empty.
+  893	   * @param parsed The spec's form, which decides whether a failure was the registry's.
+  894	   * @param signal Ends the lookup; a dropped lookup is not carried to the next registry.
+  895	   * @returns The parsed answer and the registry that gave it, or the last refusal, with every registry asked.
+  896	   */
+  897	  private async askRegistries(
+  898	    spec: string, fields: readonly string[], plan: readonly Registry[], parsed: ParsedInstallSpec, signal?: AbortSignal,
+  899	  ): Promise<RegistryAnswer> {
+  900	    const attempts: RegistryAttempt[] = []
+  901	    for (const [index, registry] of plan.entries()) {
+  902	      const view = await viewProfilePackage(this.profile.dir, spec, {
+  903	        ...this.profile.packageManager ?? { command: this.pnpmCommand },
+  904	        fields, timeoutMs: this.inspectTimeoutMs, ...signal === undefined ? {} : { signal }, registry,
+  905	      })
+  906	      const printed = view.stdout.replace(ANSI_SEQUENCE, '').trim()
+  907	      if (view.exitCode !== 0 || view.cause !== undefined || view.timedOut) {
+  908	        // pnpm prints a refusal as `{ error: { code, message } }` on stdout, with nothing on stderr.
+  909	        const log = [view.stderr.trim(), printedError(printed), view.cause === undefined ? '' : messageOf(view.cause)].filter(Boolean).join('\n')
+  910	        const kind = classifyInstallFailure({ log, timedOut: view.timedOut, ...view.cause === undefined ? {} : { cause: view.cause } })
+  911	        const reason = view.timedOut ? `pnpm view timed out after ${String(this.inspectTimeoutMs)}ms` : log || printed || `pnpm view exited with ${String(view.exitCode)}`
+  912	        const problem = kind === 'not-found' || kind === 'no-matching-version' ? 'not-found' : kind === 'network' || kind === 'timeout' ? 'network' : 'unknown'
+  913	        attempts.push({ registry, problem, reason })
+  914	        if (index < plan.length - 1 && signal?.aborted !== true && attributeFailure(kind, log, parsed) === 'registry') continue
+  915	        return { status: 'refused', problem, reason, attempts }
+  916	      }
+  917	      try {
+  918	        const answer: unknown = JSON.parse(printed || 'null')
+  919	        attempts.push({ registry })
+  920	        return { status: 'answered', answer, registry, attempts }
+  921	      } catch (error) {
+  922	        const reason = `unreadable pnpm view output: ${messageOf(error)}`
+  923	        attempts.push({ registry, problem: 'unknown', reason })
+  924	        return { status: 'refused', problem: 'unknown', reason, attempts }
+  925	      }
+  926	    }
+  927	    /* v8 ignore next -- the plan is never empty: every attempt returns or continues to the next */
+  928	    throw new Error('no registry was asked')
+  929	  }
+  930	
+  931	  /** Persist a plugin entry's desired enablement and apply it on live profiles.
+  932	   * @param id Loader entry identity returned by listPlugins.
+  933	   * @param enabled Whether the plugin should run.
+  934	   * @returns Saved and runtime outcomes, including higher-priority overrides.
+  935	   */
+  936	  @Remote
+  937	  setPluginEnabled(id: PluginEntryId, enabled: boolean): Promise<ChangeResult> {
+  938	    return this.change(result => this.configure(async () => {
+  939	      const row = (await this.listPlugins()).find(item => item.entryId === id)
+  940	      if (row === undefined) throw new ManagementFailure('unknown-plugin')
+  941	      if (row.readOnlyReason !== undefined) throw new ManagementFailure(row.readOnlyReason)
+  942	      await writePluginEnabled(this.profile, row.patchId, row.moduleName, enabled)
+  943	      Object.assign(result, await this.reload(enabled ? [row.patchId] : []))
+  944	      const current = (await this.listPlugins()).find(item => item.entryId === id)
+  945	      return current?.enabled !== enabled && this.ownerContext.get('hmr') !== undefined ? 'overridden' : undefined
+  946	    }), { stage: 'enable', target: id, enabled }, 'plugin')
+  947	  }
+  948	
+  949	  /** Select or remove a bundle layer while retaining installed dependencies.
+  950	   * @param name Bundle package name.
+  951	   * @param enabled Whether the bundle contributes its patch layer.
+  952	   * @returns Persisted and runtime outcomes.
+  953	   */
+  954	  @Remote
+  955	  setBundleEnabled(name: string, enabled: boolean): Promise<ChangeResult> {
+  956	    return this.change(result => this.configure(async () => {
+  957	      await this.selectBundle(name, enabled)
+  958	      Object.assign(result, enabled ? await this.publishAndReload(this.bundleRows(name).map(row => row.id)) : await this.reload())
+  959	    }), { stage: 'enable', target: name, enabled }, 'bundle')
+  960	  }
+  961	
+  962	  /**
+  963	   * Install a package using the same pnpm implementation as dsh plugin. GitHub
+  964	   * repositories get a connection check bounded by githubConnectionTimeoutMs before pnpm starts;
+  965	   * only network failures or timeouts stop installation, and a stop streams the check's diagnostic
+  966	   * as the installation's install-log run under its request id, while pnpm owns authentication and transport fallback. An
+  967	   * HTTP(S) Git URL on another host is installed over SSH instead when access probes bounded by gitTransportTimeoutMs
+  968	   * find that only SSH can read it. A run
+  969	   * that fails, is cancelled, or adds a package without a bundle patch restores
+  970	   * `package.json` and `pnpm-lock.yaml` as they were; downloaded files can stay.

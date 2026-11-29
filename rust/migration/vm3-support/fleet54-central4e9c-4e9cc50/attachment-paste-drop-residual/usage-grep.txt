@@ -1,0 +1,77 @@
+--- ComposerFileIntake
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-conversation/src/units/u119a/slots.rs:913:pub struct ComposerFileIntakeTarget {
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-conversation/src/units/u119a/slots.rs:919:pub type ComposerFileIntakeDisposer = Box<dyn FnOnce() + Send>;
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-conversation/src/units/u119a/slots.rs:921:pub type ComposerFileIntake =
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-conversation/src/units/u119a/slots.rs:922:    Arc<dyn Fn(ComposerFileIntakeTarget) -> ComposerFileIntakeDisposer + Send + Sync>;
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-conversation/src/units/u119a/slots.rs:928:    pub register_file_intake: ComposerFileIntake,
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:30:pub trait ComposerFileIntakeTarget {
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:56:pub struct ComposerFileIntake {
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:64:    targets: Vec<Arc<dyn ComposerFileIntakeTarget>>,
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:68:impl ComposerFileIntake {
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:71:    pub fn register(&mut self, target: Arc<dyn ComposerFileIntakeTarget>) -> impl FnMut() + use<> {
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:116:    ) -> impl Iterator<Item = &'a Arc<dyn ComposerFileIntakeTarget>> {
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:121:    pub fn paste_target(&self) -> Option<Arc<dyn ComposerFileIntakeTarget>> {
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:181:    impl ComposerFileIntakeTarget for Target {
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:216:        let mut intake = ComposerFileIntake::default();
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:245:        let mut intake = ComposerFileIntake::default();
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-conversation/src/units/u125a/mod.rs:9:    ClipboardFile, ComposerFileIntake, ComposerFileIntakeTarget, PasteEvent, clipboard_files,
+
+
+--- PasteEvent
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:48:pub struct PasteEvent {
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:138:    pub fn paste(&self, event: PasteEvent) -> bool {
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:234:        assert!(intake.paste(PasteEvent {
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:254:        assert!(!intake.paste(PasteEvent {
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:259:        assert!(!intake.paste(PasteEvent {
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:264:        assert!(intake.paste(PasteEvent {
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-conversation/src/units/u125a/mod.rs:9:    ClipboardFile, ComposerFileIntake, ComposerFileIntakeTarget, PasteEvent, clipboard_files,
+
+
+--- classify_file_intake
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-conversation/src/units/u121a/apply.rs:565:pub fn classify_file_intake(
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-conversation/src/units/u121a/apply.rs:700:        let plan = classify_file_intake(&files, &dirs, Some(&Paths)).unwrap();
+
+
+--- drag_enter
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-attachment/src/browser.rs:298:    let drag_enter = Closure::wrap(Box::new(move |event: DragEvent| {
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-attachment/src/browser.rs:310:        document.add_event_listener_with_callback("dragenter", drag_enter.as_ref().unchecked_ref());
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-attachment/src/browser.rs:405:    drag_enter.forget();
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-attachment/src/units/u146a/view.rs:230:    pub fn drag_enter(&mut self, drag: Drag, over_composer: bool, cx: &mut Context<Self>) -> bool {
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-file-drag/src/units/u168a/mod.rs:30:    pub fn on_drag_enter(&mut self) {
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-file-drag/src/units/u168a/mod.rs:133:        s.on_drag_enter();
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-file-drag/src/units/u168a/mod.rs:134:        s.on_drag_enter();
+
+
+--- drop_items
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-attachment/src/units/u146a/view.rs:249:    pub fn drop_items<T>(
+
+
+--- can_accept_drop
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-attachment/src/browser.rs:276:    can_accept_drop: Signal<bool>,
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-attachment/src/browser.rs:317:        transfer.set_drop_effect(if can_accept_drop.get_untracked() {
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-attachment/src/browser.rs:379:        if can_accept_drop.get_untracked() {
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-attachment/src/browser.rs:952:    #[prop(into)] can_accept_drop: Signal<bool>,
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-attachment/src/browser.rs:965:    install_document_drop_events(can_accept_drop, drag_active, on_add_files, read_file_drag);
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-attachment/src/browser.rs:1032:            let accepting = can_accept_drop.get();
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-conversation/src/units/u117b/view_binding.rs:54:    pub can_accept_drop: bool,
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-conversation/src/units/u117b/view_binding.rs:192:    gate.can_accept_drop && input_mounted && !input_disabled
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-conversation/src/units/u119a/slots.rs:201:    pub can_accept_drop: bool,
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:124:    pub can_accept_drop: bool,
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:242:        can_accept_drop: !facts.upload_denied
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1429:        assert!(!derive_input_bar(&f).can_accept_drop);
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1431:        assert!(derive_input_bar(&f).can_accept_drop);
+
+
+--- projection.refusal
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/dsh-gpui/src/main.rs:13050:                    projection.refusal = None;
+
+
+--- NativePromptAttachmentPart
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/dsh-gpui/src/main.rs:1662:        attachment_parts: Vec<NativePromptAttachmentPart>,
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/dsh-gpui/src/main.rs:1688:enum NativePromptAttachmentPart {
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/dsh-gpui/src/main.rs:1705:    attachment_parts: Vec<NativePromptAttachmentPart>,
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/dsh-gpui/src/main.rs:1716:            NativePromptAttachmentPart::Receipt(receipt_id) => {
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/dsh-gpui/src/main.rs:1721:            NativePromptAttachmentPart::InlineImage {
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/dsh-gpui/src/main.rs:13329:    fn composer_prompt_attachment_parts(&self) -> Vec<NativePromptAttachmentPart> {
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/dsh-gpui/src/main.rs:13335:                    NativePromptAttachmentPart::InlineImage {
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/dsh-gpui/src/main.rs:13344:                    NativePromptAttachmentPart::Receipt(

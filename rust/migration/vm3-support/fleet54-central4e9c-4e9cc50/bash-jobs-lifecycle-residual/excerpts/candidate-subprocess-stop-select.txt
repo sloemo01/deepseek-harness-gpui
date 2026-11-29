@@ -1,0 +1,46 @@
+   260	        while status.is_none() || stdout_open || stderr_open {
+   261	            tokio::select! {
+   262	                result = child.wait(), if status.is_none() => {
+   263	                    status = Some(result?);
+   264	                    drain_at = Some(drain_deadline(spec.drain_grace)?);
+   265	                }
+   266	                reason = stop_requested(&spec, &killed), if status.is_none() && outcome.stopped.is_none() && pipe_failure.is_none() => {
+   267	                    if let Some(exited) = child.try_wait()? {
+   268	                        status = Some(exited);
+   269	                        drain_at = Some(drain_deadline(spec.drain_grace)?);
+   270	                    } else {
+   271	                        outcome.stopped = Some(reason);
+   272	                        stop_child(&mut child)?;
+   273	                    }
+   274	                }
+   275	                _ = sleep_until(drain_at), if status.is_some() => {
+   276	                    outcome.drain_expired = stdout_open || stderr_open;
+   277	                    break;
+   278	                }
+   279	                result = &mut write, if status.is_none() && input_pending => {
+   280	                    input_pending = false;
+   281	                    if let Err(error) = result {
+   282	                        pipe_failure.get_or_insert(error);
+   283	                        stop_child(&mut child)?;
+   284	                    }
+   285	                }
+   286	                result = read(&mut stdout, &mut stdout_chunk), if stdout_open => match result {
+   287	                    Ok(0) => stdout_open = false,
+   288	                    Ok(n) => emit(&tails, &events, OutputStream::Stdout, &stdout_chunk[..n]),
+   289	                    Err(error) => {
+   290	                        stdout_open = false;
+   291	                        pipe_failure.get_or_insert(error);
+   292	                        if status.is_none() { stop_child(&mut child)?; }
+   293	                    },
+   294	                },
+   295	                result = read(&mut stderr, &mut stderr_chunk), if stderr_open => match result {
+   296	                    Ok(0) => stderr_open = false,
+   297	                    Ok(n) => emit(&tails, &events, OutputStream::Stderr, &stderr_chunk[..n]),
+   298	                    Err(error) => {
+   299	                        stderr_open = false;
+   300	                        pipe_failure.get_or_insert(error);
+   301	                        if status.is_none() { stop_child(&mut child)?; }
+   302	                    },
+   303	                },
+   304	            }
+   305	        }

@@ -1,0 +1,9 @@
+     9	.root {
+    10	  --dsh-sidebar-inline-padding: 8px;
+    11	  --dsh-sidebar-row-padding: 12px;
+    12	  --dsh-sidebar-label-gap: 6px;
+    13	  --dsh-sidebar-paint-inset: 3px;
+    14	  display: flex;
+    15	  flex-direction: column;
+    16	  height: 100%;
+    17	  padding: 6px var(--dsh-sidebar-inline-padding);

@@ -1,0 +1,80 @@
+{
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/prompt-error-cancel-surface",
+  "binary": {
+    "built_at": "2026-11-29T11:33:17.537254+00:00",
+    "dsh_gpui_sha256": "571c520073f6e8bc1aaa1321e83364e8793bad1cee06ce11ac979b7c0ac911c0",
+    "dsh_sha256": "694fafc98efc8008d6109e12cfacbee27c808d8d3ca8ed21ce19aa149c188c58",
+    "freshness": "pass",
+    "manifest": "/Users/devin/dsh-fleet54-runtime/build-manifest.json",
+    "verified_at": "2026-11-29T11:35:59.494831Z"
+  },
+  "binary_built_at": "2026-11-29T11:33:17.537254+00:00",
+  "candidate_commit_timestamp": "2026-11-29T03:21:25-08:00",
+  "central_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+  "defect_count": 1,
+  "defects": [
+    {
+      "classification": "residual",
+      "exact_candidate_refs": {
+        "apps_absence": "zero exact-commit grep hits for prompt_error/PromptError/promptError under rust/apps",
+        "cancel_misroute": "rust/apps/dsh-gpui/src/main.rs:13574-13588",
+        "dead_correct_helpers": "rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:55-74; rust/crates/client/ui-core/src/states.rs:439-456",
+        "facts_unwired": "rust/apps/dsh-gpui/src/main.rs:18965-18966",
+        "object_pass": "rust/crates/api/session-controller/src/units/u003/session.rs:608-633",
+        "transcript_row": "rust/apps/dsh-gpui/src/main.rs:19957-19963",
+        "wrong_copy_order": "rust/crates/api/session-controller/src/units/u003/wire.rs:126-129"
+      },
+      "fleet45_overlap": "residual",
+      "fleet53_overlap": "residual; relevant implementation byte-identical",
+      "id": "PE-CANCEL-1",
+      "oracle_refs": {
+        "cancel_publication": "packages/api/session-controller/src/client/sessions/session.ts:371-388",
+        "composer_subscription": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:71",
+        "no_transcript_surface": "packages/client/ui-conversation/src/client/apply.ts:262-265",
+        "tests": "packages/api/session-controller/tests/session.client.spec.ts:918-927,1151-1156,1312-1319; packages/client/ui-conversation/tests/input-bar.client.spec.tsx:2123-2134",
+        "toast_copy": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:123-141",
+        "toast_render": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:437-447; packages/client/ui-primitives/src/Toast.tsx"
+      },
+      "reproduction": "Open a running GPUI turn; force session/cancel or subagents/interruptByUser failure; press Stop. Oracle transiently toasts message (code) and creates no transcript row. Candidate exact source cannot toast because prompt_error is unread and facts.toast=None; it writes runtime.error rendered as Row::Error in code: message order.",
+      "severity": "major",
+      "title": "promptError composer surface is unwired and cancel failures are misrouted to transcript rows"
+    }
+  ],
+  "evidence_files": [
+    "evidence.md",
+    "pass-fail-matrix.json",
+    "runtime-summary.json",
+    "runtime-actions.jsonl",
+    "logs/static-grep.log",
+    "logs/focused-diff-fleet53-to-candidate.log",
+    "logs/binary-verification.json",
+    "excerpts/rust-candidate.txt",
+    "excerpts/oracle.txt",
+    "01-initial.png",
+    "02-streaming-before-host-kill.png",
+    "03-immediately-after-failed-stop.png",
+    "04-after-toast-window.png"
+  ],
+  "generated_at": "2026-11-29T11:41:05.974410Z",
+  "lane": "prompt-error-cancel-surface",
+  "oracle": "/Users/devin/repos/deepseek-harness",
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "runtime": {
+    "attempted": true,
+    "backend_ready_at": "2026-11-29T11:38:56.927086Z",
+    "cancel_specific_result": "inconclusive-corroborating",
+    "launched_at": "2026-11-29T11:38:37.251174Z",
+    "lock": "/tmp/dsh54-runtime-lock",
+    "lock_acquired_at": "2026-11-29T11:38:37.249491Z",
+    "lock_released_at": "2026-11-29T11:39:09.034593Z",
+    "reason": "session log proves turn_start=1, but no turn/end or cancel trace; saturated-blue stop detection found no active stop control and the pre-injection screenshot shows the pale upward send affordance. Therefore the fallback click cannot be proven to have invoked session.cancel. The post-failure screenshots nevertheless corroborate the exact-source runtime.error transcript-row surface and show no composer toast; the row is dominated by host startup/transport diagnostics rather than a proven cancel failure.",
+    "screenshot_times": [
+      "2026-11-29T11:39:00.799487Z",
+      "2026-11-29T11:39:01.952102Z",
+      "2026-11-29T11:39:03.732026Z",
+      "2026-11-29T11:39:07.802422Z"
+    ]
+  },
+  "status": "fail",
+  "summary": "FAIL: fleet45/fleet53 PE-CANCEL-1 is residual at exact candidate 4e9cc501. Object-layer cancel failures correctly land in SessionSnapshot.prompt_error op=Stop, but rust/apps never reads prompt_error, production composer facts hardcode toast=None, and stop_composer instead writes failures to runtime.error rendered as transcript Row::Error in code:message order. Relevant stop/cancel source bodies are byte-identical to fleet53 central6839. Runtime binary freshness passed; serialized runtime corroborated red transcript-row/no-toast behavior but cancel-specific click reproduction was inconclusive."
+}

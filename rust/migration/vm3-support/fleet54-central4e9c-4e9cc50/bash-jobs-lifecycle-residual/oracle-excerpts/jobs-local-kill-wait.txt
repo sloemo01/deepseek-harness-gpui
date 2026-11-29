@@ -1,0 +1,45 @@
+   500	  private killJob(job: TrackedJob, reason?: string): 'requested' | 'already-finished' {
+   501	    if (isTerminal(job.status)) return 'already-finished'
+   502	    // Cancel first so a throw leaves lifecycle state unchanged.
+   503	    job.cancel(reason)
+   504	    job.status = 'stopping'
+   505	    // Last writer wins on purpose: the detail reports the latest kill intent.
+   506	    if (reason !== undefined) job.killReason = reason
+   507	    job.settleCause = 'kill'
+   508	    this.emit({ type: 'stopping', job: this.view(job) }, job.owner)
+   509	    return 'requested'
+   510	  }
+   511	
+   512	  private async waitJob(job: TrackedJob, timeoutMs: number, signal?: AbortSignal): Promise<JobView> {
+   513	    if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) {
+   514	      throw new Error(`invalid wait timeout: expected a positive number of milliseconds, got ${JSON.stringify(timeoutMs)}`)
+   515	    }
+   516	    if (!isTerminal(job.status)) {
+   517	      if (signal?.aborted) throw waitAborted()
+   518	      // The scoped deadline distinguishes a successful wait timeout from
+   519	      // caller cancellation and clears its timer on every exit.
+   520	      using d = deadline(signal, timeoutMs, TASK_WAIT_TIMEOUT)
+   521	      await new Promise<void>((resolve, reject) => {
+   522	        const onSettled = (): void => {
+   523	          job.waitResolvers.delete(onSettled)
+   524	          d.signal.removeEventListener('abort', onAbort)
+   525	          resolve()
+   526	        }
+   527	        const onAbort = (): void => {
+   528	          job.waitResolvers.delete(onSettled)
+   529	          // A settled job cannot reach here: settlement releases every waiter
+   530	          // before it announces, and each released waiter detaches this
+   531	          // listener in the same synchronous span, so nothing that reacts to a
+   532	          // settlement can abort a wait the settlement already owed.
+   533	          if (timeoutOf(d.signal, TASK_WAIT_TIMEOUT) !== undefined) {
+   534	            resolve()
+   535	          } else {
+   536	            reject(waitAborted())
+   537	          }
+   538	        }
+   539	        job.waitResolvers.add(onSettled)
+   540	        d.signal.addEventListener('abort', onAbort, { once: true })
+   541	      })
+   542	    }
+   543	    return this.view(job)
+   544	  }

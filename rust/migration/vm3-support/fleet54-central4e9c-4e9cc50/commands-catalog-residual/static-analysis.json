@@ -1,0 +1,410 @@
+{
+  "lane": "commands-catalog-residual",
+  "generated_at": "2026-11-29T11:39:14.303059Z",
+  "candidate_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+  "central_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+  "rust_checkout_head_when_inspected": "57a22bc1c9747bb065bf72aa8a7435697f503641",
+  "oracle_repo_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "oracle_expected_catalog": [
+    {
+      "definitionId": "@deepseek-ai/dsh-command-compact",
+      "name": "compact",
+      "description": "Compact older conversation history"
+    },
+    {
+      "definitionId": "@deepseek-ai/dsh-session-log-export",
+      "name": "export",
+      "description": "Download this Session log as a ZIP archive"
+    },
+    {
+      "definitionId": "@deepseek-ai/dsh-command-feedback",
+      "name": "feedback",
+      "description": "Record feedback about this session",
+      "input": {
+        "hint": "<text>"
+      }
+    },
+    {
+      "definitionId": "@deepseek-ai/dsh-command-goal",
+      "name": "goal",
+      "description": "Set or view the goal for a long-running task",
+      "input": {
+        "hint": "[<objective>|clear|edit <objective>|pause|resume]",
+        "attachments": true
+      }
+    },
+    {
+      "definitionId": "@deepseek-ai/dsh-permission-presets",
+      "name": "permission",
+      "description": "Switch the permission preset (sandbox mode + approval policy)",
+      "input": {
+        "hint": "<preset>"
+      }
+    },
+    {
+      "definitionId": "@deepseek-ai/dsh-plan-mode",
+      "name": "plan",
+      "description": "Enter or leave plan mode",
+      "input": {
+        "hint": "[off|message]",
+        "attachments": true
+      }
+    }
+  ],
+  "oracle_expected_order": [
+    "compact",
+    "export",
+    "feedback",
+    "goal",
+    "permission",
+    "plan"
+  ],
+  "oracle_order_rule": "name-sorted descriptors after scoped shadowing",
+  "oracle_registration_checks": [
+    {
+      "command": "compact",
+      "pass": true,
+      "checks": {
+        "definitionId": true,
+        "name": true,
+        "description": true,
+        "no_input_in_registration": true
+      }
+    },
+    {
+      "command": "export",
+      "pass": true,
+      "checks": {
+        "definitionId": true,
+        "name": true,
+        "description": true,
+        "no_input_in_registration": true
+      }
+    },
+    {
+      "command": "feedback",
+      "pass": true,
+      "checks": {
+        "definitionId": true,
+        "name": true,
+        "description": true,
+        "input_hint": true,
+        "attachments_not_true_in_registration": true
+      }
+    },
+    {
+      "command": "goal",
+      "pass": true,
+      "checks": {
+        "definitionId": true,
+        "name": true,
+        "description": true,
+        "input_hint": true,
+        "attachments_true": true
+      }
+    },
+    {
+      "command": "permission",
+      "pass": true,
+      "checks": {
+        "definitionId": true,
+        "name": true,
+        "description": true,
+        "input_hint": true,
+        "attachments_not_true_in_registration": true
+      }
+    },
+    {
+      "command": "plan",
+      "pass": true,
+      "checks": {
+        "definitionId": true,
+        "name": true,
+        "description": true,
+        "input_hint": true,
+        "attachments_true": true
+      }
+    }
+  ],
+  "oracle_references": {
+    "compact": {
+      "file": "packages/compaction/command-compact/src/index.ts",
+      "lines": {
+        "definitionId": 103,
+        "name": 104,
+        "description": 105
+      },
+      "checks": {
+        "definitionId": true,
+        "name": true,
+        "description": true,
+        "no_input_in_registration": true
+      }
+    },
+    "export": {
+      "file": "packages/session-query/session-log-export/src/index.ts",
+      "lines": {
+        "definitionId": 82,
+        "name": 83,
+        "description": 84
+      },
+      "checks": {
+        "definitionId": true,
+        "name": true,
+        "description": true,
+        "no_input_in_registration": true
+      }
+    },
+    "feedback": {
+      "file": "packages/feedback/command-feedback/src/index.ts",
+      "lines": {
+        "definitionId": 121,
+        "name": 122,
+        "description": 123
+      },
+      "checks": {
+        "definitionId": true,
+        "name": true,
+        "description": true,
+        "input_hint": true,
+        "attachments_not_true_in_registration": true
+      }
+    },
+    "goal": {
+      "file": "packages/goal/command-goal/src/index.ts",
+      "lines": {
+        "definitionId": 194,
+        "name": 195,
+        "description": 196
+      },
+      "checks": {
+        "definitionId": true,
+        "name": true,
+        "description": true,
+        "input_hint": true,
+        "attachments_true": true
+      }
+    },
+    "permission": {
+      "file": "packages/interaction/permission-presets/src/index.ts",
+      "lines": {
+        "definitionId": 264,
+        "name": 265,
+        "description": 266
+      },
+      "checks": {
+        "definitionId": true,
+        "name": true,
+        "description": true,
+        "input_hint": true,
+        "attachments_not_true_in_registration": true
+      }
+    },
+    "plan": {
+      "file": "packages/plan/plan-mode/src/index.ts",
+      "lines": {
+        "definitionId": 251,
+        "name": 252,
+        "description": 253
+      },
+      "checks": {
+        "definitionId": true,
+        "name": true,
+        "description": true,
+        "input_hint": true,
+        "attachments_true": true
+      }
+    },
+    "list_sort": {
+      "file": "packages/interaction/commands/src/index.ts",
+      "lines": {
+        "remote_list": 315,
+        "sort": 319
+      }
+    },
+    "descriptor_projection": {
+      "file": "packages/interaction/commands/src/index.ts",
+      "lines": {
+        "input_true_only_projection": 207,
+        "descriptor": 218
+      }
+    }
+  },
+  "rust_references": {
+    "backend_endpoint": {
+      "file": "rust/apps/web/src/backend.rs",
+      "lines": {
+        "oracle_anchor": 5423,
+        "register_commands_list": 5426,
+        "live_registry_read": 5433,
+        "backend_private_empty_registry_constructed": 2678,
+        "command_runtime_getter": 2779
+      }
+    },
+    "profile_commands_service": {
+      "file": "rust/crates/boot/app-boot/src/units/u093a/factories.rs",
+      "lines": {
+        "provides_commands_service": 1207,
+        "creates_profile_registry": 1227,
+        "mirror_bound_to_same_profile_registry": 1209
+      }
+    },
+    "js_mirror": {
+      "file": "rust/crates/interaction/commands/src/units/u007c/js_mirror.rs",
+      "lines": {
+        "purpose": 1,
+        "mirror_command": 122,
+        "registers_into_bound_runtime": 149
+      }
+    },
+    "desktop_missing_injection": {
+      "file": "rust/apps/dsh/src/desktop.rs",
+      "lines": {
+        "gets_tools": 190,
+        "gets_agents": 195,
+        "passes_profile_tools_only": 205,
+        "install_call": 197
+      }
+    },
+    "desktop_router": {
+      "file": "rust/apps/dsh/src/desktop_remote.rs",
+      "lines": {
+        "inventory_loop": 831,
+        "route_register": 839,
+        "missing_route_defect_comment": 826,
+        "runtime_test_only_checks_array": 2612
+      }
+    },
+    "runtime_sort": {
+      "file": "rust/crates/interaction/commands/src/units/u007c/runtime.rs",
+      "lines": {
+        "constructor_empty": 563,
+        "list": 669,
+        "sort_by_name": 676
+      }
+    },
+    "wire_shape": {
+      "file": "rust/crates/interaction/commands/src/units/u007c/types.rs",
+      "lines": {
+        "input_attachments_skip_none": 141,
+        "descriptor_struct": 179,
+        "descriptor_rename_camel_case": 178
+      }
+    },
+    "router_404": {
+      "file": "rust/crates/host/src/rpc.rs",
+      "lines": {
+        "lookup": 251,
+        "not_found": 254
+      }
+    },
+    "gpui_caller": {
+      "file": "rust/apps/dsh-gpui/src/main.rs",
+      "lines": {
+        "commands_list_literal": 12099
+      }
+    },
+    "fallback_catalog": {
+      "file": "rust/crates/client/ui-commands/src/units/u144b/surface.rs",
+      "lines": {
+        "shipped_host_catalog": 83,
+        "compact_row": 93,
+        "plan_row": 125
+      }
+    },
+    "bundle_activation": {
+      "file": "rust/crates/bundle/base/oracle/cordis.patch.yml and rust/crates/bundle/web-app/oracle/cordis.patch.yml",
+      "lines": {
+        "base_command_feedback": 336,
+        "base_command_goal": 345,
+        "base_plan_mode": 348,
+        "base_command_compact": 372,
+        "base_permission_presets": 271,
+        "web_session_log_export": 68
+      }
+    },
+    "legacy_admission": {
+      "file": "rust/crates/boot/app-boot/src/units/u093a/inventory.rs",
+      "lines": {
+        "compact": 343,
+        "feedback": 347,
+        "goal": 351,
+        "permission": 479,
+        "plan": 483,
+        "export": 519
+      }
+    }
+  },
+  "rust_checks": {
+    "oracle_catalog_exactly_six": true,
+    "oracle_order_is_name_sorted": true,
+    "candidate_runtime_sorts_by_name": true,
+    "candidate_wire_omits_absent_optional_fields": true,
+    "candidate_endpoint_implemented": true,
+    "desktop_registers_dispatcher_inventory": true,
+    "host_returns_404_only_for_unregistered_endpoint": true,
+    "gpui_calls_commands_list": true,
+    "profile_legacy_command_plugins_are_composed": true,
+    "js_mirror_registers_into_profile_commands_runtime": true,
+    "backend_constructs_separate_empty_registry": true,
+    "desktop_does_not_extract_commands_service": true,
+    "install_desktop_remote_has_no_commands_input": true,
+    "profile_tooling_has_no_commands_field": true,
+    "only_backend_command_runtime_call_is_endpoint_read": true,
+    "candidate_commands_list_reads_disconnected_empty_registry": true,
+    "static_no_404_control_flow": true,
+    "exact_catalog_statically_possible_through_endpoint": false
+  },
+  "backend_command_runtime_reference_lines": [
+    "use dsh_interaction_commands::units::u007c::{CommandRuntime, ScopeKey};",
+    "    command_runtime: Arc<CommandRuntime>,",
+    "            command_runtime: Arc::new(CommandRuntime::new()),",
+    "    pub fn command_runtime(&self) -> Arc<CommandRuntime> {",
+    "        self.command_runtime.clone()",
+    "                encode(backend.command_runtime().list(Some(&scope)))"
+  ],
+  "tree_command_runtime_getter_calls": [
+    "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/web/src/backend.rs:5433:                encode(backend.command_runtime().list(Some(&scope)))"
+  ],
+  "desktop_commands_service_get_lines": [],
+  "source_blob_sha256": {
+    "rust/apps/web/src/backend.rs": "6bc8cf5942dbdc944e6f3ea6b9cdae5236e04d3e75b3c19f82d1302c160bd0d9",
+    "rust/apps/dsh/src/desktop.rs": "ceeee96ead76982a0eb378b2e4368cf1db931ef09284c5ed83ecdbec442c9ab9",
+    "rust/apps/dsh/src/desktop_remote.rs": "584039d1bbd36a53a7f1b9c6c0a02daa924e190c566543a24cb02d5978d5de16",
+    "rust/crates/interaction/commands/src/units/u007c/runtime.rs": "08e433dd005c3b15918b9bd8145256f78826055ffa8e782041c73cc7ac57a5f6",
+    "rust/crates/interaction/commands/src/units/u007c/js_mirror.rs": "0fd2a9e5f8aa772df184abbf3bbe90a7976d14b080df097657033b1fc1eef9f6",
+    "rust/crates/boot/app-boot/src/units/u093a/factories.rs": "947ee814e2ecd2b94974b6f455f85cb265762d3affd117fb30e0dcd4682127e5"
+  },
+  "pass_fail_matrix": [
+    {
+      "surface": "oracle catalog metadata",
+      "expected": "exact six registrations with oracle input normalization",
+      "actual": "all six oracle literals present and ordered compact/export/feedback/goal/permission/plan",
+      "status": "pass"
+    },
+    {
+      "surface": "candidate descriptor sort/wire shape",
+      "expected": "name-sorting and camelCase optional-field omission mirror oracle",
+      "actual": "CommandRuntime.list sorts by name; descriptor/input optional fields skip absent values",
+      "status": "pass"
+    },
+    {
+      "surface": "commands/list no-404 control flow",
+      "expected": "dispatcher implements commands/list and desktop router derives routes from dispatcher inventory",
+      "actual": "endpoint implemented and inventory-derived route registration present; 404 remains only for unregistered endpoint",
+      "status": "pass"
+    },
+    {
+      "surface": "profile command registration seam",
+      "expected": "legacy command plugin captures register into the profile commands service runtime",
+      "actual": "CommandsPlugin provides one runtime and CommandRuntimeMirror registers captures into that same runtime",
+      "status": "pass"
+    },
+    {
+      "surface": "commands/list exact six-command catalog",
+      "expected": "endpoint reads the same commands service runtime populated by composed legacy command plugins",
+      "actual": "BrowserBackend constructs Arc<CommandRuntime::new()> privately; desktop.rs extracts tools/agents but never commands; install_desktop_remote/ProfileTooling have no commands input; the only command_runtime() call in the tree is the endpoint read, so the endpoint registry is disconnected and remains empty",
+      "status": "fail"
+    }
+  ]
+}

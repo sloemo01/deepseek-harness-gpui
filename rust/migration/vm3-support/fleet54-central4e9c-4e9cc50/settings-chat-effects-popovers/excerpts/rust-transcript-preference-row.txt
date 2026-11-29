@@ -1,0 +1,101 @@
+-- rust/crates/client/ui-chat/src/units/u116d/transcript_view_row.rs:164-263 at 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057
+   164	    fn selector(
+   165	        &mut self,
+   166	        preference: TranscriptPreference,
+   167	        selected_label: SharedString,
+   168	        cx: &mut Context<Self>,
+   169	    ) -> Stateful<Div> {
+   170	        div()
+   171	            .id(match preference {
+   172	                TranscriptPreference::Mode => "transcript-view-selector",
+   173	                TranscriptPreference::CollapseTiming => "collapse-timing-selector",
+   174	                TranscriptPreference::FoldedReplies => "folded-replies-selector",
+   175	            })
+   176	            .flex()
+   177	            .items_center()
+   178	            .gap(px(12.0))
+   179	            .h(px(36.0))
+   180	            .px(px(14.0))
+   181	            .rounded(px(radius::MD))
+   182	            .bg(cx.theme().palette.alias_bg_module_platform)
+   183	            .text_size(px(14.0))
+   184	            .line_height(px(22.0))
+   185	            .text_color(cx.theme().palette.alias_label_primary)
+   186	            .focusable()
+   187	            .tab_index(0)
+   188	            .cursor_pointer()
+   189	            .child(selected_label)
+   190	            .child(icon("chevron-down-outline").size(16.0))
+   191	            .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+   192	                this.open = if this.open == Some(preference) {
+   193	                    None
+   194	                } else {
+   195	                    Some(preference)
+   196	                };
+   197	                cx.notify();
+   198	            }))
+   199	    }
+   200	
+   201	    fn menu(
+   202	        &mut self,
+   203	        preference: TranscriptPreference,
+   204	        cx: &mut Context<Self>,
+   205	    ) -> Option<impl IntoElement> {
+   206	        (self.open == Some(preference)).then(|| {
+   207	            let p = cx.theme().palette;
+   208	            let selected = self.selected_id(preference);
+   209	            let mut items = div().flex().flex_col();
+   210	            for option in self.options(preference, cx) {
+   211	                let is_selected = option.id == selected;
+   212	                let id = option.id;
+   213	                let on_select = self.on_select.clone();
+   214	                items = items.child(
+   215	                    div()
+   216	                        .id(SharedString::from(format!(
+   217	                            "transcript-preference-option-{id}"
+   218	                        )))
+   219	                        .px(px(10.0))
+   220	                        .py(px(6.0))
+   221	                        .rounded(px(8.0))
+   222	                        .cursor_pointer()
+   223	                        .text_color(if is_selected {
+   224	                            p.alias_label_primary
+   225	                        } else {
+   226	                            p.alias_label_secondary
+   227	                        })
+   228	                        .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+   229	                        .child(option.label)
+   230	                        .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
+   231	                            this.open = None;
+   232	                            cx.notify();
+   233	                            if let Some(selection) =
+   234	                                TranscriptViewRowView::selection(preference, id)
+   235	                            {
+   236	                                (on_select)(selection, window, cx);
+   237	                            }
+   238	                        })),
+   239	                );
+   240	            }
+   241	            div()
+   242	                .id(match preference {
+   243	                    TranscriptPreference::Mode => "transcript-view-menu",
+   244	                    TranscriptPreference::CollapseTiming => "collapse-timing-menu",
+   245	                    TranscriptPreference::FoldedReplies => "folded-replies-menu",
+   246	                })
+   247	                .absolute()
+   248	                .top(relative(1.0))
+   249	                .right_0()
+   250	                .mt(px(4.0))
+   251	                .p(px(4.0))
+   252	                .flex()
+   253	                .flex_col()
+   254	                .min_w(px(180.0))
+   255	                .rounded(px(radius::MD))
+   256	                .bg(p.menu_surface_fill)
+   257	                .shadow(cx.theme().elevation_soft(p.alias_border_l3))
+   258	                .child(items)
+   259	                .on_mouse_down_out(cx.listener(|this, _, _, cx| {
+   260	                    this.open = None;
+   261	                    cx.notify();
+   262	                }))
+   263	        })

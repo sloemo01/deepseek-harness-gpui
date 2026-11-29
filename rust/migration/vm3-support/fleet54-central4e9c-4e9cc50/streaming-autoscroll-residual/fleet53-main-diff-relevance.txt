@@ -1,0 +1,6 @@
+command: git diff --unified=2 6839679c8d6163bd9a392e397c242a1b385b661f 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- rust/apps/dsh-gpui/src/main.rs | grep -n -i -E transcript\|scroll\|stream\|reason\|assistant\|markdown\|reset\|visible_range\|to-bottom
+output:
+24:@@ -806,56 +804,4 @@ fn native_session_markdown(snapshot: &BrowserTranscriptSnapshot) -> String {
+414:     async fn session_transcript_has_room_above_the_composer(cx: &mut gpui::TestAppContext) {
+
+interpretation: only the native_session_markdown hunk header and a transcript test hunk header match; no scroll/streaming/reasoning operation hunks changed. Decisive operation snippets are byte-identical in fleet53-to-candidate-relevant-compare.json.

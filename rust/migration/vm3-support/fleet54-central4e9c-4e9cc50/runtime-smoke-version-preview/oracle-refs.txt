@@ -1,0 +1,141 @@
+oracle HEAD: 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+
+packages/client/ui-settings-models/src/client/WelcomeNotice.tsx:52-75
+    52	  if (state.status === 'idle' || state.status === 'loading' || state.acknowledged) return null
+    53	
+    54	  const acknowledge = async (): Promise<void> => {
+    55	    if (await controller.acknowledge()) finish()
+    56	  }
+    57	  const paragraphs = t('welcomeBody').split('\n\n')
+    58	
+    59	  return (
+    60	    <OnboardingModal title={t('welcomeTitle')} focusTitle>
+    61	      <div className={css.copy}>
+    62	        {paragraphs.map(paragraph => <p key={paragraph}>{paragraph}</p>)}
+    63	      </div>
+    64	      {state.error === null ? null : <p className={css.error} role="alert">{t('welcomeError')}</p>}
+    65	      <div className={css.actions}>
+    66	        <Button
+    67	          variant="primary"
+    68	          className={css.primary}
+    69	          disabled={state.status === 'saving'}
+    70	          onClick={() => { void acknowledge() }}
+    71	        >
+    72	          {t('welcomeContinue')}
+    73	        </Button>
+    74	      </div>
+    75	    </OnboardingModal>
+
+packages/client/ui-settings-models/src/client/OnboardingModal.tsx:26-50
+    26	  useEffect(() => {
+    27	    const appRoot = document.getElementById('root')
+    28	    if (appRoot === null) return
+    29	    const previous = appRoot.inert
+    30	    appRoot.inert = true
+    31	    return () => { appRoot.inert = previous }
+    32	  }, [])
+    33	
+    34	  useEffect(() => {
+    35	    if (focusTitle) titleRef.current?.focus()
+    36	  }, [focusTitle])
+    37	
+    38	  return (
+    39	    <Modal
+    40	      open
+    41	      title={title}
+    42	      onClose={ignoreImplicitDismiss}
+    43	      headless
+    44	      className={css.dialog as string}
+    45	    >
+    46	      <div className={css.content}>
+    47	        <h2 ref={titleRef} className={css.title} tabIndex={focusTitle ? -1 : undefined}>{title}</h2>
+    48	        <div className={css.body}>{children}</div>
+    49	      </div>
+    50	    </Modal>
+
+packages/client/ui-primitives/src/useModalLayer.ts:73-95
+    73	    const keydown = (event: KeyboardEvent): void => {
+    74	      const composing = composition.guards(event)
+    75	      if (stack.at(-1) !== layer || event.defaultPrevented || composing
+    76	        || event.ctrlKey || event.altKey || event.metaKey) return
+    77	      if (event.key === 'Escape' && !event.shiftKey) {
+    78	        event.preventDefault()
+    79	        if (!event.repeat) close.current()
+    80	      }
+    81	      if (event.key !== 'Tab') return
+    82	      // Portaled menus own their traversal while they contain focus.
+    83	      if (document.activeElement?.closest(menuPopupSelector)) return
+    84	      const items = [...element.querySelectorAll<HTMLElement>(focusable)]
+    85	        .filter(item => !item.closest('[inert], [hidden]'))
+    86	      const first = items[0] ?? element
+    87	      const last = items.at(-1) ?? element
+    88	      const atEdge = event.shiftKey ? document.activeElement === first : document.activeElement === last
+    89	      if (document.activeElement === element || !element.contains(document.activeElement) || atEdge) {
+    90	        event.preventDefault()
+    91	        const target = event.shiftKey ? last : first
+    92	        target.focus()
+    93	      }
+    94	    }
+    95	    document.addEventListener('keydown', keydown)
+
+packages/client/ui-primitives/src/Modal.module.css:55-57
+    55	@media (prefers-reduced-motion: reduce) {
+    56	  .mask::after, .dialog { animation: none; }
+    57	}
+
+packages/client/ui-settings-models/src/client/locales.ts:168-171
+   168	  welcomeTitle: 'Preview Notice',
+   169	  welcomeBody: 'DeepSeek Harness 0.2 is still in preview, and many areas need continued improvement and refinement. We welcome feedback and suggestions from all developers and users. The new desktop app now targets a broad range of users, while developer-related advanced features can be enabled in the settings. DeepSeek Harness’s product features and plugin APIs are expected to continue rapid iteration and evolution, and will gradually stabilize over time.\n\nWe look forward to exploring the limits of intelligence together with users and developers around the world, building on open-source, reusable, and composable infrastructure. We welcome everyone to bring their ideas to life with DeepSeek Harness and participate in the community to enrich the plugin ecosystem.',
+   170	  welcomeContinue: 'Continue',
+   171	  welcomeError: 'The acknowledgement could not be saved. Please try again.',
+
+apps/cli/src/bin.ts:26-30 and args.ts:146-155
+    26	export async function runCli(options: RunCliOptions = {}): Promise<void> {
+    27	  const version = getDshRuntimeVersion()
+    28	  const { manageDesktopProfile, ...profileOptions } = options
+    29	  const invocation = parseDshArgs(process.argv.slice(2), version, manageDesktopProfile)
+    30	
+   146	export function parseDshArgs(argv: readonly string[], version: string, manageDesktopProfile = false): DshInvocation {
+   147	  const first = argv[0]
+   148	  let resolved: DshInvocation | undefined
+   149	  // Annotated, not inferred: the actions below call back into `program`, and an
+   150	  // inferred type would be circular through its own chain.
+   151	  const program: Command = new Command()
+   152	  program
+   153	    .name('dsh')
+   154	    .version(version, '-V, --version', 'output the version number')
+   155	    .usage('[--profile] <name> [options] [app-args...]\n       dsh plugin --profile <name> <pnpm-args...>')
+
+packages/boot/app-boot/src/plugin-compatibility.ts:44-48 and package.json:4
+    44	export function getDshRuntimeVersion(): string {
+    45	  // The executable's virtual filesystem intercepts string paths, not URL arguments.
+    46	  const filename = fileURLToPath(new URL('../package.json', import.meta.url))
+    47	  const manifest = objectOf(JSON.parse(fs.readFileSync(filename, 'utf8')), 'app-boot package.json')
+    48	  return runtimeVersionOf(Object.hasOwn(manifest, 'version') ? manifest.version : undefined)
+     1	{
+     2	  "name": "@deepseek-ai/dsh-app-boot",
+     3	  "description": "Shared boot glue for the app bins: .env loading, fail-loud Loader guards, snapshot-aware config resolution, and the Loader boot sequence",
+     4	  "version": "0.2.3-alpha.2",
+     5	  "publishConfig": {
+     6	    "access": "public"
+
+apps/cli/tests/built-bin.e2e.ts:644-652
+   644	  it('does not load a project environment for --version', async () => {
+   645	    const project = mkdtempSync(join(tmpdir(), 'dsh-version-project-'))
+   646	    writeFileSync(join(project, '.env'), 'PATH=/project-only-path\n')
+   647	    try {
+   648	      const result = await runBuiltBin(['--version'], {}, project)
+   649	      expect(result).toEqual({ code: 0, stdout: cliVersion, stderr: '' })
+   650	    } finally {
+   651	      rmSync(project, { recursive: true, force: true })
+   652	    }
+
+apps/cli/tests/args.spec.ts:92-96
+    92	  it.each(['-V', '--version'])('prints the launcher version for shorthand %s', (flag) => {
+    93	    expect(exitCode(['custom', flag])).toBe(0)
+    94	    expect(parse(['custom', 'task', flag])).toMatchObject({ args: ['task', flag] })
+    95	  })
+    96	
+
+packages/client/ui-theme/src/styles/base.css:15
+    15	  --ds-transition-duration: 0.2s;

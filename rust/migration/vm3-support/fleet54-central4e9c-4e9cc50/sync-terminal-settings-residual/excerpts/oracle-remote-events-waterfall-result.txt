@@ -1,0 +1,97 @@
+--- oracle packages/api/gateway/src/client/remote-events.ts:130-225 ---
+  130|    const active = new Map<string, AbortController>()
+  131|    const tasks = new Set<Promise<void>>()
+  132|    const source = this.openStream(
+  133|      REMOTE_EVENT_STREAM_ENDPOINT,
+  134|      REMOTE_EVENT_STREAM_PAYLOAD,
+  135|      generationSignal,
+  136|    )
+  137|    let streamFailed = false
+  138|    let streamError: unknown
+  139|    try {
+  140|      for await (const value of source) {
+  141|        if (clientId === undefined) {
+  142|          const opening = parseRemoteEventReady(value)
+  143|          clientId = opening.clientId
+  144|          ready(opening.host)
+  145|          continue
+  146|        }
+  147|        const frame = parseRemoteEventFrame(value)
+  148|        if (frame.type === 'cancel') {
+  149|          active.get(frame.eventId)?.abort(new Error('client api: Remote event was cancelled by the Host'))
+  150|          continue
+  151|        }
+  152|        if (frame.type === 'emit') {
+  153|          this.deliver(frame)
+  154|          continue
+  155|        }
+  156|        const controller = new AbortController()
+  157|        active.set(frame.eventId, controller)
+  158|        const deliverySignal = AbortSignal.any([generationSignal, controller.signal])
+  159|        const task = this.answer(frame, clientId, deliverySignal)
+  160|          .catch((error: unknown) => {
+  161|            if (!deliverySignal.aborted) failed.abort(error)
+  162|          })
+  163|          .finally(() => {
+  164|            active.delete(frame.eventId)
+  165|            tasks.delete(task)
+  166|          })
+  167|        tasks.add(task)
+  168|      }
+  169|    } catch (error) {
+  170|      streamFailed = true
+  171|      streamError = error
+  172|    } finally {
+  173|      for (const controller of active.values()) {
+  174|        controller.abort(new Error('client api: Remote event generation ended'))
+  175|      }
+  176|      await Promise.allSettled(tasks)
+  177|    }
+  178|    if (failed.signal.aborted) {
+  179|      throw toError(failed.signal.reason, 'client api: Remote event result delivery failed')
+  180|    }
+  181|    if (signal.aborted) return
+  182|    if (streamFailed) throw streamError
+  183|    throw new Error('client api: forwarded Remote event stream ended unexpectedly')
+  184|  }
+  185|
+  186|  private async answer(
+  187|    frame: RemoteEventInvocationFrame,
+  188|    clientId: RemoteEventClientId,
+  189|    signal: AbortSignal,
+  190|  ): Promise<void> {
+  191|    const adapter = this.ownerCtx.typert.contexts.getClient('agent')
+  192|    let resolved: Context | TypertOwnedValue<Context> | undefined
+  193|    try {
+  194|      resolved = adapter?.resolve(frame.agentId)
+  195|    } catch (error) {
+  196|      this.reportError(frame.event, error)
+  197|    }
+  198|    const owned = isTypertOwnedValue(resolved) ? resolved : undefined
+  199|    try {
+  200|      const target = isTypertOwnedValue(resolved) ? resolved.value : resolved
+  201|      let outcome: RemoteEventReplyOutcome = { kind: 'next' }
+  202|      if (target !== undefined) {
+  203|        try {
+  204|          outcome = await this.dispatchWaterfall(target, frame, signal)
+  205|        } catch (error) {
+  206|          if (signal.aborted) return
+  207|          outcome = { kind: 'rejected', error: projectRemoteEventRejection(error) }
+  208|        }
+  209|      }
+  210|      if (signal.aborted) return
+  211|      const result: RemoteEventResult = {
+  212|        clientId,
+  213|        eventId: frame.eventId,
+  214|        outcome: outcome.kind === 'result' && outcome.value === undefined
+  215|          ? { kind: 'result' }
+  216|          : outcome,
+  217|      }
+  218|      const response = await this.connection.rpc.call(
+  219|        '/api',
+  220|        REMOTE_EVENT_RESULT_ENDPOINT,
+  221|        { args: result },
+  222|        signal,
+  223|      )
+  224|      if (!response.ok) throw new Error(response.error.message)
+  225|    } finally {

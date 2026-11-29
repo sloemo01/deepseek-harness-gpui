@@ -1,0 +1,29 @@
+--- agent header immutability lines 462-471 ---
+   462	    /// Whether the session header records subagent origin.
+   463	    pub fn is_subagent(&self) -> bool {
+   464	        self.inner.session.header().origin
+   465	            == Some(dsh_core::session_header::SessionOrigin::Subagent)
+   466	    }
+   467	
+   468	    /// The immutable session header snapshot.
+   469	    pub fn header(&self) -> SessionHeader {
+   470	        self.inner.session.header()
+   471	    }
+
+--- session header immutable snapshot lines 604-619 ---
+   604	    pub fn id(&self) -> SessionId {
+   605	        self.inner
+   606	            .read()
+   607	            .expect("session lock poisoned")
+   608	            .header
+   609	            .id
+   610	            .clone()
+   611	    }
+   612	
+   613	    pub fn header(&self) -> SessionHeader {
+   614	        self.inner
+   615	            .read()
+   616	            .expect("session lock poisoned")
+   617	            .header
+   618	            .clone()
+   619	    }

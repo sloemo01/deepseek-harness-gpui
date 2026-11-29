@@ -1,0 +1,26 @@
+{
+ "generated_at": "2026-11-29T11:37:03Z",
+ "lock_path": "/tmp/dsh54-runtime-lock",
+ "exists": true,
+ "attempts": [
+  {
+   "utc": "2026-11-29T11:37:03Z",
+   "method": "os.mkdir nonblocking",
+   "acquired": false,
+   "owner": "lane=stats-pills-elapsed-residual\npid=72296\nacquired=2026-11-29T11:36:58.835434Z\n"
+  },
+  {
+   "utc": "2026-11-29T11:38:02Z",
+   "method": "mkdir /tmp/dsh54-runtime-lock nonblocking",
+   "acquired": false,
+   "owner": "lane=stop-click-cancel-residual pid=8681 acquired_at=2026-11-29T11:38:02.008348Z"
+  }
+ ],
+ "owner": "lane=stats-pills-elapsed-residual\npid=72296\nacquired=2026-11-29T11:36:58.835434Z\n",
+ "pid_raw_hex": null,
+ "runtime_status": "blocked-shared-runtime-lock-active",
+ "product_process_launched": false,
+ "screenshots_taken": 0,
+ "note": "No dsh/dsh-gpui process launched because the mandated mkdir lock was owned by another fleet54 lane at validation time; all pass/fail conclusions are exact-candidate static evidence.",
+ "final_lock_check_utc": "2026-11-29T11:38:02Z"
+}

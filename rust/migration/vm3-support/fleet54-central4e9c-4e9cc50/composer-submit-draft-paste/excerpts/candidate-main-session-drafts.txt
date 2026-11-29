@@ -1,0 +1,171 @@
+1784	fn install_session_runtime(
+1785	    runtime_entity: Entity<ChatRuntime>,
+1786	    sessions: std::sync::Arc<ClientSessions>,
+1787	    terminals: Arc<ClientTerminals>,
+1788	    session_id: api::SessionId,
+1789	    workspace_hint: Option<WorkspaceSessionHint>,
+1790	    cx: &mut App,
+1791	) {
+1792	    let Ok(reference) = sessions.retain(
+1793	        SessionTarget::Session(session_id.clone()),
+1794	        "mainView",
+1795	        vec!["conversation".into()],
+1796	        Some(true),
+1797	        None,
+1798	    ) else {
+1799	        let _ = runtime_entity.update(cx, |runtime, cx| {
+1800	            runtime.error = Some("Unable to retain session".into());
+1801	            cx.notify();
+1802	        });
+1803	        return;
+1804	    };
+1805	    let reference = Arc::new(reference);
+1806	    let entity = runtime_entity.clone();
+1807	    let generation = entity.update(cx, |runtime, cx| {
+1808	        let generation = runtime.session_generation.wrapping_add(1);
+1809	        runtime.session_generation = generation;
+1810	        let previous_session = runtime.active_session_id.clone();
+1811	        if previous_session.as_ref() != Some(&session_id) {
+1812	            // One bounded native recent view: evict the prior holder (or drop
+1813	            // the current target's helper reference because mainView owns it now).
+1814	            runtime.recent_session_view = None;
+1815	            runtime.recent_session_view = previous_session.and_then(|previous| {
+1816	                retain_recent_session_view(&sessions, runtime.workspaces.as_ref(), &previous)
+1817	                    .map(|reference| (previous, reference))
+1818	            });
+1819	        }
+1820	        if let Some(previous) = runtime.session_runtime.take() {
+1821	            drop(previous);
+1822	        }
+1823	        runtime.session_runtime =
+1824	            Some(SessionRuntimeOwner::new(generation, Arc::clone(&reference)));
+1825	        runtime.active_session_id = Some(session_id.clone());
+1826	        runtime.active_session_blank = if workspace_hint.is_some() {
+1827	            Some(true)
+1828	        } else {
+1829	            sessions
+1830	                .list_snapshot()
+1831	                .by_id
+1832	                .get(&session_id)
+1833	                .map(|summary| summary.blank)
+1834	        };
+1835	        runtime.session = None;
+1836	        runtime.sessions = Some(sessions.clone());
+1837	        runtime.terminals = Some(terminals.clone());
+1838	        let replace_hint = workspace_hint.is_some()
+1839	            || runtime
+1840	                .active_workspace_hint
+1841	                .as_ref()
+1842	                .map(|hint| &hint.session_id)
+1843	                != Some(&session_id);
+1844	        if replace_hint {
+1845	            runtime.active_workspace_hint = workspace_hint;
+1846	        }
+1847	        runtime.error = None;
+1848	        runtime.replace_window(Vec::new(), ComposerProjectionValues::default());
+1849	        cx.notify();
+1850	        generation
+1851	    });
+1852	
+10781	    fn reset_session(&mut self, cx: &mut Context<Self>) {
+10782	        self.sidebar_state.active_panel_id = None;
+10783	        self.start_session_with_options(None, None, cx);
+10784	    }
+10785	
+10786	    fn start_creator_draft(&mut self, cx: &mut Context<Self>) {
+10787	        let prompt = entry_customization::creator_prompt(
+10788	            EntryRegion::Sidebar,
+10789	            cx.global::<Catalog>().locale(),
+10790	        );
+10791	        self.start_session_with_options(Some("cordis".to_owned()), Some(prompt.to_owned()), cx);
+10792	    }
+10793	
+10794	    fn start_rightbar_creator_draft(&mut self, cx: &mut Context<Self>) {
+10795	        let prompt = entry_customization::creator_prompt(
+10796	            EntryRegion::Rightbar,
+10797	            cx.global::<Catalog>().locale(),
+10798	        );
+10799	        self.start_session_with_options(Some("cordis".to_owned()), Some(prompt.to_owned()), cx);
+10800	    }
+10801	
+10802	    /// Shared workspace-session starter. `draft_prompt` models
+10803	    /// `startSession(undefined, { prompt, whenDraftExists: 'append' })`: the
+10804	    /// current text is retained and the localized Creator instructions are
+10805	    /// appended as new paragraphs after the target blank session is installed.
+10806	    fn start_session_with_options(
+10807	        &mut self,
+10808	        agent_preset: Option<String>,
+10809	        draft_prompt: Option<String>,
+10810	        cx: &mut Context<Self>,
+10811	    ) {
+10812	        self.sidebar_state.active_panel_id = None;
+10813	        self.usage_open_turns.clear();
+10814	        self.copied_turn = None;
+10815	        let previous_draft = if draft_prompt.is_some() {
+10816	            Some(self.composer_draft_text(cx))
+10817	        } else {
+10818	            None
+10819	        };
+10820	        self.composer_stats_open = ComposerStatsOpen::default();
+10821	        self.reset_session_with_preset(agent_preset, true, draft_prompt, previous_draft, cx);
+10822	    }
+10823	
+10824	    /// Enter the self-referential authoring flow. When navigation will reuse
+10825	    /// the visible blank, stage `cordis` so the chip announces it; when that
+10826	    /// blank already carries another preset, session creation owns the new
+10827	    /// composition and the stage stays untouched, as in the oracle.
+10828	    fn start_creator_session(&mut self, cx: &mut Context<Self>) {
+10829	        let main_blank = self
+10830	            .sync_agent_preset_current_session(cx)
+10831	            .filter(|session| session.blank);
+10832	        let stage_for_reused_blank = main_blank.as_ref().is_none_or(|session| {
+10833	            session
+10834	                .agent_preset
+10835	                .as_deref()
+10836	                .is_none_or(|preset| preset == "cordis")
+10837	        });
+10838	        if stage_for_reused_blank {
+10839	            self.agent_preset_seat_controller.stage("cordis", true);
+10840	        }
+10841	        self.reset_session_with_preset(Some("cordis".to_owned()), false, None, None, cx);
+10842	    }
+10843	
+10844	    fn reset_session_with_preset(
+10845	        &mut self,
+10846	        agent_preset: Option<String>,
+10847	        clear_previous_draft: bool,
+10848	        draft_prompt: Option<String>,
+10849	        previous_draft: Option<String>,
+10850	        cx: &mut Context<Self>,
+10851	    ) {
+10852	        if clear_previous_draft {
+10853	            self.composer_placeholder_mode = ComposerPlaceholderMode::Hero;
+10854	            self.composer.update(cx, |bar, cx| {
+10855	                bar.editor().update(cx, |input, cx| {
+10856	                    input.set_draft(Draft::new(""), cx);
+10857	                });
+10858	            });
+10859	        }
+11987	    fn select_workspace_session(&mut self, session: &str, cx: &mut Context<Self>) {
+11988	        self.composer_stats_open = ComposerStatsOpen::default();
+11989	        self.usage_open_turns.clear();
+11990	        self.copied_turn = None;
+11991	        self.publish_workspace_snapshot(cx);
+11992	        let runtime_state = self.runtime.read(cx);
+11993	        let Some((sessions, terminals)) = runtime_state
+11994	            .sessions
+11995	            .clone()
+11996	            .zip(runtime_state.terminals.clone())
+11997	        else {
+11998	            return;
+11999	        };
+12000	        let runtime_entity = self.runtime.clone();
+12001	        let session_id = api::SessionId::new(session);
+12002	        cx.spawn(async move |_, cx| {
+12003	            let _ = cx.update(|cx| {
+12004	                install_session_runtime(runtime_entity, sessions, terminals, session_id, None, cx)
+12005	            });
+12006	        })
+12007	        .detach();
+12008	    }
+12009	

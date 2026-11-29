@@ -1,0 +1,91 @@
+{
+  "binary": {
+    "build_exit": 0,
+    "candidate_matches": true,
+    "manifest": "/Users/devin/dsh-fleet54-runtime/build-manifest.json",
+    "manifest_built_at": "2026-11-29T11:33:17.537254+00:00",
+    "manifest_candidate_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+    "manifest_mtime": "2026-11-29T11:33:17.409582+00:00",
+    "manifest_sha256": "571c520073f6e8bc1aaa1321e83364e8793bad1cee06ce11ac979b7c0ac911c0",
+    "manifest_size": 59442784,
+    "runtime_copy": {
+      "binary": "/Users/devin/dsh-fleet54-runtime/dsh-gpui",
+      "mtime_epoch": 1795951997.4095821,
+      "mtime_matches_manifest": true,
+      "mtime_utc": "2026-11-29T11:33:17.409582Z",
+      "sha256": "571c520073f6e8bc1aaa1321e83364e8793bad1cee06ce11ac979b7c0ac911c0",
+      "sha256_matches": true,
+      "size_bytes": 59442784,
+      "size_matches": true
+    },
+    "target": {
+      "binary": "/tmp/dshcentralrel-target/release/dsh-gpui",
+      "mtime_epoch": 1795951843.7996316,
+      "mtime_matches_manifest": false,
+      "mtime_utc": "2026-11-29T11:30:43.799632Z",
+      "sha256": "571c520073f6e8bc1aaa1321e83364e8793bad1cee06ce11ac979b7c0ac911c0",
+      "sha256_matches": true,
+      "size_bytes": 59442784,
+      "size_matches": true
+    },
+    "verified_at": "2026-11-29T11:39:00.835333Z"
+  },
+  "checks": {
+    "assembly_ask_question_absent": false,
+    "assembly_ask_question_model_absent": true,
+    "assembly_ask_question_only_summary_used": true,
+    "assembly_ask_question_running_summary_partial": true,
+    "assembly_auto_review_fallback_absent": true,
+    "assembly_single_file_body_suppression_absent": true,
+    "assembly_terminal_failure_promotion_absent": true,
+    "candidate_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+    "candidate_subject": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 2026-11-29T03:21:25-08:00 Render the native model catalog in browser settings",
+    "collapse_timing_mentions_in_main": 3,
+    "completed_process_groups_bash_only": true,
+    "completed_process_ignores_step_grouping_settings": true,
+    "exact_tool_parent_none_count": 2,
+    "exact_tool_subcalls_empty_count": 2,
+    "folded_replies_mentions_in_main": 3,
+    "generated_at": "2026-11-29T11:39:00.251542Z",
+    "generic_collapsed_uses_business_icon": true,
+    "generic_has_chevron_down_outline_in_tool_row": false,
+    "generic_has_hover_in_tool_row": false,
+    "generic_header_colors_whole_row": true,
+    "lane_files_different_from_fleet53": [
+      "rust/apps/dsh-gpui/src/main.rs",
+      "rust/crates/client/ui-tool/src/units/u127a/assembly.rs"
+    ],
+    "nested_children_flattened_recursive": true,
+    "nested_geometry_only_padding": true,
+    "oracle_dirty": false,
+    "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+    "production_chat_projection_mentions": 0,
+    "production_process_group_mentions": 0,
+    "production_render_chat_count": 0,
+    "production_render_chat_node_count": 0,
+    "single_file_body_raw_suppressed": false,
+    "terminal_failure_promoted": false,
+    "terminal_null_exit_flattened_to_success": true,
+    "tool_key_includes_seq": true,
+    "tool_row_has_running_text_shimmer": false,
+    "tool_row_summary_plain_sharedstring": true,
+    "tool_row_title_plain_sharedstring": true,
+    "tool_seq_uses_result_or_call_time": true,
+    "trajectory_dependency_present": true,
+    "trajectory_production_view_present": true,
+    "transcript_view_mentions_in_main": 4,
+    "turn_control_has_no_has_content_gate_in_production": true,
+    "turn_error_disclosure_removed": true,
+    "turn_toggle_only_insert_remove": true,
+    "unused_process_composition_exists_in_view": true
+  },
+  "lock": {
+    "checked_at": "2026-11-29T11:39:00.891979Z",
+    "entries": [
+      "owner"
+    ],
+    "owner": "lane=prompt-error-cancel-surface\npid=46174\nacquired_at=2026-11-29T11:38:37.249174Z\n",
+    "path": "/tmp/dsh54-runtime-lock",
+    "present": true
+  }
+}

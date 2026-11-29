@@ -1,0 +1,32 @@
+{
+ "checks": [
+  {
+   "check": "backend_ready",
+   "pass": true,
+   "detail": "desktop backend log contained Ready"
+  },
+  {
+   "check": "whole_app_rss_base_under_150mib",
+   "pass": false,
+   "detail": "quiescent final 364.3 MiB vs 150 MiB budget; breakdown {'dsh-gpui': 92.6, 'dsh-host': 67.1, 'node-worker': 204.5}"
+  },
+  {
+   "check": "whole_app_rss_light_use_under_150mib",
+   "pass": false,
+   "detail": "light-use peak 364.7 MiB vs 150 MiB budget; final 364.7 MiB"
+  },
+  {
+   "check": "quiescent_growth_under_16mib",
+   "pass": true,
+   "detail": "0.1 MiB growth from first to last quiescent sample"
+  },
+  {
+   "check": "process_tree_cleanup",
+   "pass": true,
+   "detail": "0 remaining processes after SIGTERM teardown"
+  }
+ ],
+ "quiescent_last_mib": 364.3,
+ "light_peak_mib": 364.7,
+ "startup_peak_mib": 977.7
+}

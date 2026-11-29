@@ -1,0 +1,118 @@
+{
+  "candidate_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+  "rows": [
+    {
+      "evidence": "binary-verification.json; manifest candidate exact; dsh sha256 694fafc98efc8008d6109e12cfacbee27c808d8d3ca8ed21ce19aa149c188c58; dsh-gpui sha256 571c520073f6e8bc1aaa1321e83364e8793bad1cee06ce11ac979b7c0ac911c0; sizes match",
+      "id": "binary-freshness",
+      "runtime": true,
+      "status": "pass"
+    },
+    {
+      "evidence": "runtime-actions.jsonl lock_acquired 2026-11-29T11:37:29.587955Z, launch 11:37:29.588802Z, backend ready 11:37:48.735373Z, lock_release 11:38:01.786816Z; lock was never stolen",
+      "id": "runtime-lock-and-fresh-launch",
+      "runtime": true,
+      "status": "pass"
+    },
+    {
+      "evidence": "session-events-excerpt.txt has user prompt seq 0/5, turn/start seq 1, step/start seq 3, request/header seq 7 for nvidia-nim/nemotron, no turn/end through final collection; runtime-summary.json records chunk persistence caveat",
+      "id": "active-live-turn-established",
+      "runtime": true,
+      "status": "pass-with-streaming-visibility-caveat"
+    },
+    {
+      "defect": "D1",
+      "evidence": "quick presses 11:37:53.123049/11:37:53.367052 before timestamps (244.003 ms apart; 233.258 ms after-to-after); quick and final turn_end_reasons=[] and assistant_interrupted=false",
+      "id": "quick-double-escape-cancels-live-turn",
+      "oracle": "packages/client/ui-conversation/src/client/stop-sequence.ts:38-52; stop-shortcut.ts:55-57",
+      "runtime": true,
+      "status": "fail"
+    },
+    {
+      "defect": "D1",
+      "evidence": "presses 11:37:55.136285, 11:37:55.950960, 11:37:56.202628; second is outside the default initial interval and third is inside the fresh interval, yet expiry_generation_summary turn_end_reasons=[]",
+      "id": "expiry-generation-third-press-cancels",
+      "oracle": "packages/client/ui-conversation/src/client/stop-sequence.ts:38-52",
+      "runtime": true,
+      "status": "fail"
+    },
+    {
+      "defect": "D1/D2",
+      "evidence": "pointer probe outcome is inherently inconclusive because oracle also expects no cancellation after pointer reset, but the quick pair proves no sequence ever arms; exact candidate has no production reset machinery and capture_any_mouse_down only sets InputModality",
+      "id": "pointer-input-reset-semantics",
+      "oracle": "packages/client/shortcuts/src/client/dom.ts:95-101; packages/client/ui-conversation/src/client/stop-shortcut.ts:30-36",
+      "runtime": true,
+      "status": "fail"
+    },
+    {
+      "defect": "D2",
+      "evidence": "production stop_sequence_ms is absent from main.rs; orphan shortcut.rs:81-84 captures interval.as_millis() once into a constant closure",
+      "id": "volatile-stopSequenceMs-reread-each-first-press",
+      "oracle": "packages/client/shortcuts/src/index.ts:9-12; packages/client/shortcuts/src/client/index.ts:46-60,84-86; stop-sequence.ts:20-23,48-50",
+      "runtime": false,
+      "status": "fail"
+    },
+    {
+      "defect": "D2",
+      "evidence": "orphan shortcut.rs:116-121 passes generation: 0 rather than a binding identity; no production adapter exists",
+      "id": "generation-object-identity-invalidates-first-press",
+      "oracle": "stop-sequence.ts:8-10,41-44; stop-shortcut.ts:56-62",
+      "runtime": false,
+      "status": "fail"
+    },
+    {
+      "defect": "D2",
+      "evidence": "orphan shortcut.rs:84 constructs StopSequence with Arc::new(|| {}); no watcher installation or production wiring exists",
+      "id": "watchers-release-and-pending-interaction-invalidation",
+      "oracle": "stop-shortcut.ts:25-30,48-62",
+      "runtime": false,
+      "status": "fail"
+    },
+    {
+      "defect": null,
+      "evidence": "orphan stop.rs:101 uses now <= first.deadline and stop.rs:124 sleeps interval_ms.saturating_add(1), but u121c/mod.rs:1-5 does not compile/export stop/shortcut",
+      "id": "inclusive-deadline-and-interval-plus-one-expiry-in-sequence-core",
+      "oracle": "stop-sequence.ts:38-52",
+      "runtime": false,
+      "status": "pass-static-dead-code-only"
+    },
+    {
+      "defect": "D1",
+      "evidence": "exact source has no main.rs StopSequence/EscapeShortcut refs; u121c/mod.rs only pub mod contracts; binary-string-checks.json contains_response_stop=false and contains_double_escape_doc=false",
+      "id": "production-double-escape-code-present-in-binary",
+      "oracle": "apply.ts:286-296",
+      "runtime": false,
+      "status": "fail"
+    },
+    {
+      "defect": "D3",
+      "evidence": "fixed_stop_shortcut only has its definition at apply.rs:395; create_registry registers ui::fixed_commands at shortcuts.rs:249; fixed.rs:27-51 contains only move/select/dismiss; u142c/mod.rs only sorts response.stop if present; binary lacks response.stop",
+      "id": "response-stop-shortcut-reference-registration",
+      "oracle": "apply.ts:289-296",
+      "runtime": false,
+      "status": "fail"
+    },
+    {
+      "defect": null,
+      "evidence": "rust/crates/api/session-controller/src/units/u003/session.rs:625-630 records PromptOperation::Stop in prompt_error",
+      "id": "lower-layer-stop-failure-records-promptError",
+      "oracle": "packages/api/session-controller/src/client/sessions/session.ts:371-388",
+      "runtime": false,
+      "status": "pass"
+    },
+    {
+      "defect": "D4",
+      "evidence": "main.rs:18966 hardcodes toast: None; main.rs has no prompt_error references; stop_composer writes failures to runtime.error at main.rs:13580-13584",
+      "id": "composer-toast-projects-stop-failure-promptError",
+      "oracle": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:123-141",
+      "runtime": false,
+      "status": "fail"
+    },
+    {
+      "defect": null,
+      "evidence": "fleet53-to-fleet54-relevant-diff.txt: only main.rs changed among inspected paths and keyword-filtered diff has no Escape/stop/prompt_error/response.stop changes; supporting files are unchanged",
+      "id": "fleet53-relevant-source-changed",
+      "runtime": false,
+      "status": "pass-no-relevant-change"
+    }
+  ]
+}

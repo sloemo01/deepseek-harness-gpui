@@ -1,0 +1,115 @@
+{
+ "generated_at": "2026-11-29T11:37:44Z",
+ "candidate_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+ "rows": [
+  {
+   "check": "manifest candidate commit and binary sha256/size identity",
+   "status": "pass",
+   "evidence": "runtime/binary-verification.json: manifest candidate is exact 4e9cc501; dsh and dsh-gpui sha256/size match manifest"
+  },
+  {
+   "check": "runtime GUI interaction",
+   "status": "blocked",
+   "evidence": "runtime/runtime-observations.json: /tmp/dsh54-runtime-lock was owned by another fleet54 lane; no product process launched, no screenshot, no runtime behavior claim"
+  },
+  {
+   "check": "chat/theme/shortcuts/actioncards/sessionlog/permission/permission-access/enter copy parity",
+   "status": "pass",
+   "evidence": "copy-diff-summary.json: zero direct copy diffs for all scoped dictionaries except ui-settings-general"
+  },
+  {
+   "check": "settings-general direct copy parity",
+   "status": "fail",
+   "evidence": "locale-diff.json: 40 rust-only group-key diffs (5 in each of 8 locales)",
+   "defect": "F54-SCE-D18"
+  },
+  {
+   "check": "settings General oracle order/ungrouped composition",
+   "status": "fail",
+   "evidence": "row-order.json and excerpts/rust-main-settings-general-composition.txt",
+   "defect": "F54-SCE-D19"
+  },
+  {
+   "check": "transcript/collapse/folded settings affect production transcript",
+   "status": "fail",
+   "evidence": "static/defect-probes.json; production list at rust/apps/dsh-gpui/src/main.rs:19785-20090 consumes rows/manual toggles only; u115a/view.rs policy renderer is not referenced by shell",
+   "defects": [
+    "F54-SCE-D1",
+    "F54-SCE-D2",
+    "F54-SCE-D3"
+   ]
+  },
+  {
+   "check": "content/code font effects and fallback-family fidelity",
+   "status": "fail",
+   "evidence": "excerpts/rust-transcript-production-typography.txt, rust-markdown-adapter.txt, rust-primitive-markdown.txt, rust-main-settings-writers-and-mirroring.txt",
+   "defects": [
+    "F54-SCE-D4",
+    "F54-SCE-D5",
+    "F54-SCE-D6"
+   ]
+  },
+  {
+   "check": "link-opening effect in assistant Markdown",
+   "status": "fail",
+   "evidence": "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1926 markdown_document(text, None, cx)",
+   "defect": "F54-SCE-D7"
+  },
+  {
+   "check": "oracle optimistic/revisioned persistence semantics",
+   "status": "fail",
+   "evidence": "exact main excerpts: direct transcript/Enter positional writes omit revision; link/performance clicks persist without optimistic shared publication",
+   "defects": [
+    "F54-SCE-D8",
+    "F54-SCE-D9"
+   ]
+  },
+  {
+   "check": "/permission popupSelect",
+   "status": "fail",
+   "evidence": "logs/exact-git-grep.json: popupSelect/command.decorate grep empty",
+   "defect": "F54-SCE-D10"
+  },
+  {
+   "check": "permission modal/compact/error placement parity",
+   "status": "fail",
+   "evidence": "excerpts/rust-permission-view.txt and rust-main-settings-general-composition.txt",
+   "defects": [
+    "F54-SCE-D11",
+    "F54-SCE-D12",
+    "F54-SCE-D13"
+   ]
+  },
+  {
+   "check": "settings popover interaction parity",
+   "status": "fail",
+   "evidence": "exact language/transcript/enter row excerpts and static/defect-probes.json",
+   "defects": [
+    "F54-SCE-D14",
+    "F54-SCE-D15",
+    "F54-SCE-D16"
+   ]
+  },
+  {
+   "check": "font family editability",
+   "status": "fail",
+   "evidence": "excerpts/rust-theme-font-rows.txt",
+   "defect": "F54-SCE-D17"
+  },
+  {
+   "check": "appearance/theme/font persistence helper revisioning",
+   "status": "pass",
+   "evidence": "rust/apps/dsh-gpui/src/main.rs:7745-7757,7987-7995 uses revisioned persist_settings_ops and applies local theme snapshot"
+  },
+  {
+   "check": "permission menu glyph/structure/outside dismissal static parity",
+   "status": "pass",
+   "evidence": "rust/crates/client/ui-permission-presets/src/units/u147b/view.rs:396-540 and vector.rs/copy.rs exact blobs"
+  },
+  {
+   "check": "verbose mode folded-replies selector omission",
+   "status": "pass",
+   "evidence": "rust/crates/client/ui-chat/src/units/u116d/transcript_view_row.rs exact blob retained; copy comparison zero"
+  }
+ ]
+}

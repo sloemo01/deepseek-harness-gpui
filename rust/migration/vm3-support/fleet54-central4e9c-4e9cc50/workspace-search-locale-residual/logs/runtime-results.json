@@ -1,0 +1,49 @@
+{
+  "binaries": {
+    "dsh": {
+      "manifest_mtime": "2026-11-29T11:33:17.313430+00:00",
+      "mtime_epoch": 1795951997.31343,
+      "path": "/Users/devin/dsh-fleet54-runtime/dsh",
+      "sha256": "694fafc98efc8008d6109e12cfacbee27c808d8d3ca8ed21ce19aa149c188c58",
+      "sha256_matches": true,
+      "size": 59126688
+    },
+    "dsh-gpui": {
+      "manifest_mtime": "2026-11-29T11:33:17.409582+00:00",
+      "mtime_epoch": 1795951997.4095821,
+      "path": "/Users/devin/dsh-fleet54-runtime/dsh-gpui",
+      "sha256": "571c520073f6e8bc1aaa1321e83364e8793bad1cee06ce11ac979b7c0ac911c0",
+      "sha256_matches": true,
+      "size": 59442784
+    }
+  },
+  "binary_built_at": "2026-11-29T11:33:17.537254+00:00",
+  "candidate_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+  "final_manual_lock_observation_utc": "2026-11-29T11:49:09Z",
+  "final_owner": "lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z",
+  "final_serialized_observation": {
+    "action": "runtime_lock_observed",
+    "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z",
+    "utc": "2026-11-29T11:49:16.624009Z"
+  },
+  "finished_utc": "2026-11-29T11:49:43.558893Z",
+  "first_serialized_observation": {
+    "action": "runtime_lock_observed",
+    "owner": "lane=bash-jobs-lifecycle-residual fleet54; pid=29721; acquired=2026-11-29T11:42:15Z",
+    "utc": "2026-11-29T11:43:58.547457Z"
+  },
+  "launch_timestamp": "",
+  "lock_rule": "mkdir /tmp/dsh54-runtime-lock required before any dsh/dsh-gpui launch; never stolen",
+  "manifest_candidate_matches": true,
+  "observation_count": 317,
+  "owner_process_note": "pid 29721 was still present at final observation with only a sleep child; lock was not stolen",
+  "process_launched": false,
+  "runtime_outcome": "blocked_before_launch",
+  "screenshot_timestamp": "",
+  "screenshots": [],
+  "started_utc": "2026-11-29T11:43:58.501804Z",
+  "status": "blocked-lock",
+  "steps": {},
+  "temp_removed": true,
+  "watcher_stopped_at": "2026-11-29T11:49:17Z"
+}

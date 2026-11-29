@@ -1,0 +1,121 @@
+   313	  // Producers may start work only while a controller is attached.
+   314	  ctx.jobs.attachController('tool-jobs')
+   315	
+   316	  // Cross-call guidance follows the filesystem sections and precedes product sections.
+   317	  ctx.systemPrompt.section({
+   318	    name: 'tool:jobs',
+   319	    order: ctx.systemPrompt.getSectionOrder('TOOL_JOBS'),
+   320	    text: 'Track every background job id you start. You are notified in-session when a job finishes — do not busy-poll or sleep on one; keep working on independent steps and do not duplicate a running job\'s work. Before giving a final answer, collect every still-relevant job with job_output (set wait: true only when you are genuinely blocked on it), and job_kill jobs that stopped mattering.',
+   321	    retirement: 'The background-job tools are no longer available. Their guidance no longer applies.',
+   322	  })
+   323	
+   324	  // Live jobs whose kill the model itself requested through `job_kill`: that
+   325	  // tool result is the model's delivery, so the settlement notice would only
+   326	  // repeat it. A wait needs no entry here — the registry reports a settlement
+   327	  // that released a live wait as `awaited`, whichever plugin was waiting.
+   328	  const killedByModel = new Set<JobId>()
+   329	
+   330	  // Waits this plugin ended on next-step input whose consuming read has not
+   331	  // committed yet. A settlement inside that window is carried by that read's
+   332	  // terminal state and result, so its notice would repeat them; the registry
+   333	  // cannot report it `awaited`, because releasing the wait already left the
+   334	  // waiter set. One pending claim per released read keeps parallel waits on the
+   335	  // same job covered until the last of their reads commits.
+   336	  const releasedReads = new Map<JobId, { pending: number }>()
+   337	  /** A settlement a released read is expected to carry; delivered at once if that read never commits. */
+   338	  const suppressedSettlements = new Map<JobId, SettledEvent>()
+   339	  /** A settlement event, the one kind this plugin delivers. */
+   340	  type SettledEvent = Extract<JobEvent, { type: 'settled' }>
+   341	  const beginReleasedRead = (id: JobId): (() => void) => {
+   342	    const claim = releasedReads.get(id) ?? { pending: 0 }
+   343	    releasedReads.set(id, claim)
+   344	    claim.pending += 1
+   345	    return () => {
+   346	      claim.pending -= 1
+   347	      if (claim.pending !== 0) return
+   348	      releasedReads.delete(id)
+   349	      // Every released read committed: the result carried the settlement.
+   350	      const pending = suppressedSettlements.get(id)
+   351	      if (pending === undefined) return
+   352	      suppressedSettlements.delete(id)
+   353	      deliverSettlement(pending)
+   354	    }
+   355	  }
+   356	
+   357	  // A busy owner is injected: the notice waits in its next-step inbox, which
+   358	  // the turn cannot close over, so jobs settling together cost one step. An
+   359	  // idle owner is woken instead, because an undelivered notice is a completion
+   360	  // the model never learns about. Either way, disposal before delivery
+   361	  // discards it with the owner, and a teardown settlement has no reader left.
+   362	  // A settlement this plugin's own released wait is about to collect is
+   363	  // skipped too, so the model receives it once, in that tool result.
+   364	  //
+   365	  // The registry routes each settlement to the scope this plugin was mounted
+   366	  // under, so a mount under one preset never sees another preset's agents;
+   367	  // this listener owns delivery, not the choice of whom to deliver to.
+   368	  /**
+   369	   * Deliver one settlement that no caller already collected.
+   370	   * @param event - the settlement to announce.
+   371	   */
+   372	  const deliverSettlement = (event: SettledEvent): void => {
+   373	    if (event.cause === 'teardown' || event.job.owner === undefined) return
+   374	    // The destination is the agent registered for the owner session now. An
+   375	    // owned job needed the agent registry to start, so the registry is only
+   376	    // absent here when it left before settlement — and then no inbox is left.
+   377	    const owner = ctx.get('agents')?.get(event.job.owner)
+   378	    if (owner === undefined) return
+   379	    // A stream longer than the bound cannot fit, so the read stays in the
+   380	    // registry. A read whose result makes the notice too long is held for
+   381	    // `job_output`, whose result the tool pipeline bounds and spills.
+   382	    const held = inlineBytes > 0 && event.job.output.total <= inlineBytes
+   383	      ? readBody(ctx.jobs.read(event.job.id, event.job.owner)).text
+   384	      : undefined
+   385	    const inline = held === undefined ? undefined : inlineCompletionNotice(event.job, held, inlineBytes)
+   386	    const message = createUserMessage({
+   387	      content: [{
+   388	        type: 'text',
+   389	        text: inline ?? fitCompletionNotice(event.job),
+   390	      }],
+   391	      source: {
+   392	        kind: 'tool-jobs',
+   393	        form: 'notice',
+   394	        summary: completionSummary(event.job),
+   395	      },
+   396	    })
+   397	    pending.set(event.job.id, {
+   398	      owner: event.job.owner, messageId: message.id, inline: inline !== undefined, ...held === undefined ? {} : { held },
+   399	    })
+   400	    if (delivery === 'wakeup' && owner.status === 'idle') {
+   401	      if (wakeBudget === undefined) {
+   402	        owner.followup(message)
+   403	        return
+   404	      }
+   405	      const spent = spentWakes.get(owner) ?? 0
+   406	      if (spent < wakeBudget) {
+   407	        spentWakes.set(owner, spent + 1)
+   408	        owner.followup(message)
+   409	        return
+   410	      }
+   411	    }
+   412	    owner.inject(message)
+   413	  }
+   414	
+   415	  ctx.jobs.events.subscribe({ owners: 'scope' }, (event) => {
+   416	    if (event.type === 'removed') {
+   417	      killedByModel.delete(event.job.id)
+   418	      pending.delete(event.job.id)
+   419	      return
+   420	    }
+   421	    if (event.type !== 'settled') return
+   422	    // The model's own kill result and a live waiter's collection both deliver
+   423	    // this settlement; only a settlement no caller collected is held for a
+   424	    // released read that has not committed yet. Holding an already-delivered
+   425	    // settlement would repeat it when that read never commits.
+   426	    if (killedByModel.delete(event.job.id) || event.awaited) return
+   427	    if (releasedReads.has(event.job.id)) {
+   428	      suppressedSettlements.set(event.job.id, event)
+   429	      return
+   430	    }
+   431	    deliverSettlement(event)
+   432	  })
+   433	

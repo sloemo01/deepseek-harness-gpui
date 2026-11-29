@@ -1,0 +1,18 @@
+-- packages/client/ui-chat/src/client/settings/LinkOpeningRow.tsx:30-46 at 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+    30	export function LinkOpeningRow({ useLinkOpening, useBrowserAvailable, setLinkOpening, t }: LinkOpeningRowProps) {
+    31	  const destination = useLinkOpening(value => value)
+    32	  const browserAvailable = useBrowserAvailable(value => value)
+    33	  if (!browserAvailable) return null
+    34	  return (
+    35	    <PreferenceRow
+    36	      title={t('settings.links.title')}
+    37	      description={t('settings.links.description')}
+    38	      value={destination}
+    39	      selectedLabel={t(destination === 'sidebar' ? 'settings.links.sidebar' : 'settings.links.newTab')}
+    40	      options={[
+    41	        { id: 'sidebar', label: t('settings.links.sidebar') },
+    42	        { id: 'new-tab', label: t('settings.links.newTab') },
+    43	      ]}
+    44	      onSelect={(value) => { setLinkOpening(value as LinkOpening) }}
+    45	    />
+    46	  )

@@ -1,0 +1,261 @@
+{
+  "generated_at": "2026-11-29T11:43:40.809426Z",
+  "candidate_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "defect_count": 15,
+  "defects": [
+    {
+      "id": "D1",
+      "severity": "high",
+      "classification": "residual-unchanged",
+      "summary": "Non-ASCII and IME search input is rejected by a byte-length key gate",
+      "candidate_refs": [
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs:218-250"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-sidebar-files/src/client/FileNavigator.tsx:363-374"
+      ],
+      "evidence": "candidate uses key.len() == 1; Rust String::len is bytes, so é is 2 bytes and 空 is 3. No key_char/IME path reaches the search editor.",
+      "reproduction": "Open Files search and type 空 or é. The query remains unchanged; clipboard paste may work but direct typing/IME does not."
+    },
+    {
+      "id": "D2",
+      "severity": "medium",
+      "classification": "residual-unchanged",
+      "summary": "Empty-search filter explanations never reach the integrated UI",
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:9765-9804",
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs:771-806",
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/controller.rs:240-242"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-sidebar-files/src/client/FileNavigator.tsx:120-140",
+        "packages/client/ui-sidebar-files/src/client/face.ts:520-538"
+      ],
+      "evidence": "integration-wiring-scan.json has zero set_search_omissions calls in main.rs; the view/controller support is dead in the shell.",
+      "reproduction": "Search for text present only in a hidden/excluded/ignored path while its filter is active. Oracle explains the omission; candidate shows only No matches."
+    },
+    {
+      "id": "D3",
+      "severity": "medium",
+      "classification": "residual-unchanged",
+      "summary": "Incomplete search is folded into truncation and never surfaced distinctly",
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/workspace_files.rs:615-622",
+        "rust/apps/dsh-gpui/src/main.rs:9806-9831",
+        "rust/apps/dsh-gpui/src/main.rs:10034-10084"
+      ],
+      "oracle_refs": [
+        "packages/api/workspace-files/src/search.ts:116-120",
+        "packages/client/ui-sidebar-files/src/client/face.ts:535-537",
+        "packages/client/ui-sidebar-files/src/client/FileNavigator.tsx:136-140"
+      ],
+      "evidence": "candidate executes truncated |= result.truncated || result.incomplete and never calls set_search_incomplete; view.rs:1006-1008 is unreachable in integration.",
+      "reproduction": "Create enough files to exceed the listing/file cap, run a search, and compare separate truncation/incomplete notes in oracle with only truncation in candidate."
+    },
+    {
+      "id": "D4",
+      "severity": "medium",
+      "classification": "residual-unchanged",
+      "summary": "No localized integrated search failure surface or retry; raw backend error is rendered",
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:10068-10074",
+        "rust/apps/dsh-gpui/src/main.rs:16151-16160",
+        "rust/apps/dsh-gpui/src/main.rs:5768-5781",
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs:743-769"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-sidebar-files/src/client/FileNavigator.tsx:151-160"
+      ],
+      "evidence": "scan errors are assigned to workspace_error and rendered raw; zero set_search_failure calls and no RetrySearch handling in the only files subscription.",
+      "reproduction": "Force a workspace search backend failure. Oracle shows localized search.failed plus retry; candidate renders the raw error and supplies no retry control."
+    },
+    {
+      "id": "D5",
+      "severity": "medium",
+      "classification": "residual-changed",
+      "summary": "Hardcoded English workspace-files copy remains in active UI",
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:13974-13977",
+        "rust/apps/dsh-gpui/src/main.rs:9893-9898"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-sidebar-files/src/client/definition.tsx:24-32"
+      ],
+      "evidence": "Files dock title is literal \"Files\" instead of localized type.label; watch-cap status is literal English. Fleet45 mutation-menu literals remain absent because the context menu now uses localized open-in-app actions, and dead file-operation strings are not active evidence.",
+      "reproduction": "Switch UI locale away from English and open the Files dock; the tab title remains English. Exceed 256 watch targets to expose the English status."
+    },
+    {
+      "id": "D6",
+      "severity": "medium",
+      "classification": "residual-unchanged",
+      "summary": "Per-directory loading/failure/truncation notes are absent in integration",
+      "candidate_refs": [
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs:932-999",
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/controller.rs:213-224",
+        "rust/apps/dsh-gpui/src/workspace_files.rs:486-516"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-sidebar-files/src/client/FileTree.tsx:276-299",
+        "packages/client/ui-sidebar-files/src/client/workspace-tree.ts:89-120"
+      ],
+      "evidence": "integration-wiring-scan.json has zero set_directory_state calls; candidate scan returns one aggregate and aborts on first directory error.",
+      "reproduction": "Expand multiple directories where one is empty/hidden-only/truncated/failing. Oracle annotates each directory level; candidate cannot because states are never populated."
+    },
+    {
+      "id": "D7",
+      "severity": "low-medium",
+      "classification": "residual-unchanged",
+      "summary": "noWorkspace state is absent",
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:11141-11210",
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/locales.rs"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-sidebar-files/src/client/FilesBody.tsx:60-72"
+      ],
+      "evidence": "unresolved target maps to workspace=None, but no render path uses the noWorkspace key; rendered-key-scan.json marks it not detected as renderable.",
+      "reproduction": "Open Files for a session/target with no workspace directory. Oracle renders localized noWorkspace guidance; candidate renders an empty/default files surface."
+    },
+    {
+      "id": "D8",
+      "severity": "low",
+      "classification": "residual-unchanged",
+      "summary": "Search result-count semantics diverge by excluding matched directories",
+      "candidate_refs": [
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs:686-690",
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs:990-1000",
+        "rust/apps/dsh-gpui/src/workspace_files.rs:623-663"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-sidebar-files/src/client/face.ts:532-538"
+      ],
+      "evidence": "oracle counts all Host matches including directories; candidate counts only rows whose kind is File and reuses that for truncation.",
+      "reproduction": "Search a term matching both directories and files. Oracle count includes matched directories; candidate status undercounts."
+    },
+    {
+      "id": "D9",
+      "severity": "low-latent",
+      "classification": "residual-unchanged",
+      "summary": "Locale fallback chain and interpolation semantics diverge",
+      "candidate_refs": [
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/locales.rs:947-980"
+      ],
+      "oracle_refs": [
+        "packages/client/locale/src/client/index.ts:156-164",
+        "packages/client/locale/src/client/index.ts:470-478",
+        "packages/client/locale/src/client/index.ts:583-585"
+      ],
+      "evidence": "candidate tries [locale,en,zh] for every locale and sequentially replaces arguments; oracle follows declared fallback chains and one regex interpolation pass. Current complete dictionaries keep this latent.",
+      "reproduction": "Introduce or simulate a missing non-zh/non-en key or replacement text containing another placeholder; fallback/interpolation differs from oracle."
+    },
+    {
+      "id": "D10",
+      "severity": "medium",
+      "classification": "residual-unchanged",
+      "summary": "Nested row hover/selection fill geometry is wrong",
+      "candidate_refs": [
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs:842-860"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-sidebar-files/src/client/FileTree.tsx:219-238",
+        "packages/client/ui-sidebar-files/src/client/FileTree.module.css:1-12"
+      ],
+      "evidence": "oracle indents the nested row box itself through a nested ul; candidate flattens rows, indents only inner left padding, and lets the rounded fill start at the unindented row origin.",
+      "reproduction": "Expand nested directories and hover/select a child row. The candidate fill spans into the ancestor gutter instead of starting at the nested row indentation."
+    },
+    {
+      "id": "D11",
+      "severity": "low-medium",
+      "classification": "residual-unchanged",
+      "summary": "Sibling ordering is not oracle Unicode natural collation",
+      "candidate_refs": [
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/model.rs:64-112"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-sidebar-files/src/client/FileTree.tsx:141"
+      ],
+      "evidence": "unicode-order-highlight-probe.json: oracle order [ä,é,e,file2,file10,z,中] vs candidate transcription [e,file2,file10,z,ä,é,中]. ASCII numeric file2/file10 ordering remains fixed.",
+      "reproduction": "Place ä.txt, é.txt, e.txt, file2.txt, file10.txt, z.txt, 中.txt in one directory and compare sibling order with the oracle."
+    },
+    {
+      "id": "D12",
+      "severity": "high",
+      "classification": "residual-unchanged",
+      "summary": "Backend search semantics are not the oracle ripgrep contract",
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/workspace_files.rs:38-40",
+        "rust/apps/dsh-gpui/src/workspace_files.rs:426-441",
+        "rust/apps/dsh-gpui/src/workspace_files.rs:518-564",
+        "rust/apps/dsh-gpui/src/workspace_files.rs:576-622"
+      ],
+      "oracle_refs": [
+        "packages/api/workspace-files/src/search.ts:72-120",
+        "packages/api/workspace-files/src/index.ts:218-229"
+      ],
+      "evidence": "candidate hardcodes 500/20000, hand-walks directories, treats symlinks as file leaves, applies only literal root .gitignore entries with admitted nested/negation/glob gaps, merges incomplete into truncated, and lacks oracle process/timeout semantics. ripgrep-symlink-probe.json confirms rg omits a symlink leaf.",
+      "reproduction": "Use symlinks, nested or negated .gitignore rules, or a tree beyond caps; compare oracle rg-backed results/cancellation/truncation with candidate output."
+    },
+    {
+      "id": "D13",
+      "severity": "low-medium",
+      "classification": "residual-unchanged",
+      "summary": "Search-pending status is never wired",
+      "candidate_refs": [
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs:691-714",
+        "rust/apps/dsh-gpui/src/main.rs:10034-10084"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-sidebar-files/src/client/FileNavigator.tsx:394-403",
+        "packages/client/ui-sidebar-files/src/client/store.ts:446-457"
+      ],
+      "evidence": "view has a pending branch, but integration-wiring-scan.json has zero set_search_pending calls around the 150ms debounce/search.",
+      "reproduction": "Type a query on a large tree and observe during the 150ms debounce/scan. Oracle exposes pending/aria-busy; candidate never sets the pending state."
+    },
+    {
+      "id": "D14",
+      "severity": "high",
+      "classification": "residual-unchanged",
+      "summary": "Unicode case-expansion highlight ranges can mis-highlight or panic",
+      "candidate_refs": [
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/model.rs:114-132",
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs:899-929"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-sidebar-files/src/client/search-tree.ts:64-74"
+      ],
+      "evidence": "candidate records byte offsets in a lowercased string then slices the original. unicode-order-highlight-probe.json: İx.txt + query i yields range [0,1], inside the original two-byte İ and panic_if_sliced=true.",
+      "reproduction": "Create İx.txt, search i, and expand/render the match. Candidate byte slicing is invalid at a UTF-8 boundary; oracle regexp ranges are valid string ranges."
+    },
+    {
+      "id": "D15",
+      "severity": "low-medium",
+      "classification": "residual-changed",
+      "summary": "Refresh loading replaces settled rows; polling trigger remains fixed",
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:9936-9981",
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs:741-742",
+        "rust/apps/dsh-gpui/src/main.rs:9833-9835"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-sidebar-files/src/client/store.ts:75-85",
+        "packages/client/ui-sidebar-files/src/client/store.ts:326-336",
+        "packages/client/ui-sidebar-files/src/client/workspace-tree.ts:89-92"
+      ],
+      "evidence": "refresh sets root_loading true and the view chooses loading instead of existing rows. The old every-two-second polling trigger remains absent; watch/manual refresh still replaces settled rows.",
+      "reproduction": "Populate the tree, then click Reload or modify a watched file. During refresh candidate replaces rows with loading rather than retaining them as oracle refreshing state does."
+    }
+  ],
+  "new_defects": [],
+  "fixed_complete_fleet45_defects": [],
+  "fixed_narrow_portions": [
+    "ASCII numeric file2/file10 portion of D11",
+    "file mutation-menu literal portion of D5",
+    "two-second polling trigger portion of D15"
+  ],
+  "stale_fleet45_evidence": [
+    "uncalled workspace_panel literals remain non-active evidence",
+    "uncalled file-operation literals remain non-active evidence",
+    "raw-key fallback is not reachable for currently renderable keys because all dictionaries are complete"
+  ]
+}

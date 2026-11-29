@@ -1,0 +1,55 @@
+exact candidate 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/dsh-gpui/src/main.rs
+--- lines 20610-20635 ---
+ 20610	        };
+ 20611	        let terminal_expanded = session_present && self.terminal_sidebar.is_expanded();
+ 20612	        let terminal_fullscreen =
+ 20613	            terminal_expanded && (self.terminal_sidebar.layout.fullscreen || viewport < 768.0);
+ 20614	        let terminal_requested = if terminal_expanded {
+ 20615	            if self.terminal_sidebar.layout.width_customized {
+ 20616	                self.terminal_sidebar.layout.width
+ 20617	            } else {
+ 20618	                layout::RIGHTBAR_MIN.max((viewport * layout::RIGHTBAR_DEFAULT_RATIO).round())
+ 20619	            }
+ 20620	        } else {
+ 20621	            0.0
+ 20622	        };
+ 20623	        // Workspace files are hosted in the unified right dock, so they do not
+ 20624	        // allocate a separate right-panel track here.
+ 20625	        let rightbar = right_sidebar_requested + terminal_requested;
+ 20626	        let columns = layout::compute_columns(viewport, requested, rightbar, collapsed, false);
+ 20627	        let [right_sidebar_width, terminal_width, _] = scaled_right_panel_widths(
+ 20628	            [right_sidebar_requested, terminal_requested, 0.0],
+ 20629	            columns.rightbar,
+ 20630	        );
+ 20631	        let terminal_draw_width = if terminal_fullscreen {
+ 20632	            viewport + 1.0
+ 20633	        } else {
+ 20634	            terminal_width
+ 20635	        };
+--- lines 21217-21228 ---
+ 21217	        KeyBinding::new("shift-tab", FocusPrevious, None),
+ 21218	    ]);
+ 21219	    if command_keys {
+ 21220	        bindings.extend([
+ 21221	            KeyBinding::new("secondary-j", ToggleTerminal, None),
+ 21222	            KeyBinding::new("secondary-t", NewTerminal, None),
+ 21223	            KeyBinding::new("secondary-shift-f", ToggleFiles, None),
+ 21224	        ]);
+ 21225	    }
+ 21226	    bindings.push(KeyBinding::new("cmd-q", Quit, None));
+ 21227	    bindings
+ 21228	}
+--- lines 21274-21286 ---
+ 21274	            KeyBinding::new("secondary-n", NewSession, None),
+ 21275	            KeyBinding::new("tab", FocusNext, None),
+ 21276	            KeyBinding::new("shift-tab", FocusPrevious, None),
+ 21277	            KeyBinding::new("escape", CloseDrawer, None),
+ 21278	            KeyBinding::new("secondary-j", ToggleTerminal, None),
+ 21279	            KeyBinding::new("ctrl-`", NewTerminal, None),
+ 21280	            KeyBinding::new("secondary-shift-f", ToggleFiles, None),
+ 21281	            KeyBinding::new("cmd-q", Quit, None),
+ 21282	        ]);
+ 21283	        cx.bind_keys(shell_key_bindings(true));
+ 21284	        {
+ 21285	            let launch = launch.clone();
+ 21286	            cx.on_action(move |_: &Quit, cx| {

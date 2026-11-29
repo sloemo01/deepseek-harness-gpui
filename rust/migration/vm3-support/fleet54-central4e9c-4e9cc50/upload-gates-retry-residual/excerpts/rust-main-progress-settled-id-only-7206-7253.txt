@@ -1,0 +1,48 @@
+7206:        match event.method {
+7207:            "goal/activation-source" => {
+7208:                cx.notify();
+7209:            }
+7210:            "composer-attachment/progress" => {
+7211:                if let Ok(value) = event.result {
+7212:                    let id = value.get("id").and_then(Value::as_str).unwrap_or("");
+7213:                    let loaded = value.get("loaded").and_then(Value::as_f64);
+7214:                    let total = value.get("total").and_then(Value::as_f64);
+7215:                    if let Some(attachment) = self
+7216:                        .composer_attachments
+7217:                        .iter_mut()
+7218:                        .find(|attachment| attachment.id == id)
+7219:                    {
+7220:                        attachment.progress = match (loaded, total) {
+7221:                            (Some(loaded), Some(total)) if total > 0.0 => {
+7222:                                Some((loaded / total).clamp(0.0, 1.0) as f32)
+7223:                            }
+7224:                            _ => None,
+7225:                        };
+7226:                    }
+7227:                    self.sync_composer_attachment_view(cx);
+7228:                }
+7229:            }
+7230:            "composer-attachment/settled" => {
+7231:                if let Ok(value) = event.result {
+7232:                    let id = value.get("id").and_then(Value::as_str).unwrap_or("");
+7233:                    if let Some(attachment) = self
+7234:                        .composer_attachments
+7235:                        .iter_mut()
+7236:                        .find(|attachment| attachment.id == id)
+7237:                    {
+7238:                        attachment.uploading = false;
+7239:                        attachment.progress = None;
+7240:                        if let Some(receipt) = value.get("receiptId").and_then(Value::as_str) {
+7241:                            attachment.receipt_id = Some(receipt.to_owned());
+7242:                            attachment.failure = None;
+7243:                        } else {
+7244:                            attachment.failure = value
+7245:                                .get("error")
+7246:                                .and_then(Value::as_str)
+7247:                                .map(str::to_owned)
+7248:                                .or_else(|| Some("Upload failed".to_owned()));
+7249:                        }
+7250:                    }
+7251:                    self.sync_composer_attachment_view(cx);
+7252:                }
+7253:            }

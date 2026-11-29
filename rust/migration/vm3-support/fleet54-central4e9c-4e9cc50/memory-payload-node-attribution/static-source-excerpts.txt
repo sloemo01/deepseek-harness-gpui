@@ -1,0 +1,559 @@
+Exact candidate static source excerpts — generated 2026-11-29T11:38:15Z
+
+commit=4e9cc5011a648ce53bcf7f3de5bf58f6454b7057
+oracle_head=4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+
+--- 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/dsh/src/runtime_boot.rs:162-197 ---
+   162	/// Best-effort installation root discovery for source and packaged launches.
+   163	/// Explicit environment wins; otherwise ancestors of the executable and cwd are
+   164	/// inspected for the package runtime. The compile-time checkout is only a
+   165	/// development fallback.
+   166	pub fn discover_install_directory() -> PathBuf {
+   167	    for name in ["DSH_RUNTIME_DIR", "DSH_INSTALL_DIR"] {
+   168	        if let Some(path) = std::env::var_os(name).filter(|value| !value.is_empty()) {
+   169	            return PathBuf::from(path);
+   170	        }
+   171	    }
+   172	    let has_runtime = |anchor: &Path| {
+   173	        anchor
+   174	            .join("node_modules/@deepseek-ai/dsh/package.json")
+   175	            .is_file()
+   176	            || anchor.join("apps/cli/package.json").is_file()
+   177	            || anchor.join("package.json").is_file()
+   178	    };
+   179	    for seed in [
+   180	        std::env::current_exe()
+   181	            .ok()
+   182	            .and_then(|path| path.parent().map(Path::to_path_buf)),
+   183	        std::env::current_dir().ok(),
+   184	    ]
+   185	    .into_iter()
+   186	    .flatten()
+   187	    {
+   188	        if let Some(found) = seed.ancestors().find(|ancestor| has_runtime(ancestor)) {
+   189	            return found.to_path_buf();
+   190	        }
+   191	    }
+   192	    Path::new(env!("CARGO_MANIFEST_DIR"))
+   193	        .ancestors()
+   194	        .nth(3)
+   195	        .unwrap_or_else(|| Path::new("."))
+   196	        .to_path_buf()
+   197	}
+
+--- 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/cli/src/profile_resolution.rs:24-79 ---
+    24	pub fn prepare_profile_resolution(
+    25	    composition: &Composition,
+    26	    install_directory: &Path,
+    27	    home: &Path,
+    28	    registry: &mut Registry,
+    29	) -> Result<ProfileResolution> {
+    30	    let mut legacy_entry_names = BTreeSet::new();
+    31	    collect_admitted_legacy_names(&composition.tree.entries, &mut legacy_entry_names);
+    32	    let legacy_entries = legacy_entry_names.into_iter().collect::<Vec<_>>();
+    33	    tracing::info!(
+    34	        legacy_entries = legacy_entries.len(),
+    35	        "profile boot: materializing legacy payload"
+    36	    );
+    37	    let materialized = materialize_legacy_payload(install_directory, home, &legacy_entries)?;
+    38	    tracing::info!(
+    39	        packages = materialized.as_ref().map_or(0, |payload| payload.packages.len()),
+    40	        "profile boot: legacy payload settled"
+    41	    );
+    42	
+    43	    let install_anchor = install_anchor(install_directory);
+    44	    let resolution_profile = app_boot::profile::load_profile_directory(
+    45	        "dsh",
+    46	        &composition.directory,
+    47	        &install_anchor,
+    48	        true,
+    49	    )
+    50	    .map_err(|message| anyhow!(message))?;
+    51	    let mut resolution = app_boot::profile::create_runtime_resolution(
+    52	        &install_anchor,
+    53	        Some(&resolution_profile),
+    54	        home,
+    55	    )
+    56	    .map_err(|message| anyhow!(message))?;
+    57	    if let Some(materialized) = &materialized {
+    58	        overlay_materialized_payload(&mut resolution, &install_anchor, &materialized.packages);
+    59	    }
+    60	    let packages = resolution
+    61	        .entries
+    62	        .iter()
+    63	        .map(|entry| (entry.name.clone(), entry.package_dir.clone()))
+    64	        .collect();
+    65	    let resolution_loader = write_resolution_loader(home, &resolution)?;
+    66	    let mut bridge_config = bridge_config_with_loader(Some(&resolution_loader));
+    67	    bridge_config.config_eval_anchor = materialized.as_ref().map(|payload| payload.root.join("package.json"));
+    68	    let bridge = Arc::new(NodeJsBridge::new(bridge_config));
+    69	    registry.set_legacy_resolver(Arc::new(RuntimeLegacyResolver {
+    70	        install_directory: install_directory.to_path_buf(),
+    71	        profile_directory: composition.directory.clone(),
+    72	        packages,
+    73	    }));
+    74	    Ok(ProfileResolution {
+    75	        profile: resolution_profile,
+    76	        resolution,
+    77	        bridge,
+    78	    })
+    79	}
+
+--- 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/cli/src/profile_resolution.rs:266-359 ---
+   266	/// Materialize the admitted legacy workspace payload selected by the composed
+   267	/// inventory. Packaged installations already carry compiled packages; source
+   268	/// checkouts do not, so the compatibility boundary builds the same ESM package
+   269	/// shape once per immutable source fingerprint below the Harness home.
+   270	struct MaterializedPayload {
+   271	    root: PathBuf,
+   272	    packages: Vec<(String, PathBuf, Option<String>)>,
+   273	}
+   274	
+   275	fn materialize_legacy_payload(
+   276	    install_directory: &Path,
+   277	    home: &Path,
+   278	    entries: &[String],
+   279	) -> Result<Option<MaterializedPayload>> {
+   280	    if entries.is_empty()
+   281	        || !install_directory.join("packages").is_dir()
+   282	        || !install_directory.join("vendor").is_dir()
+   283	    {
+   284	        return Ok(None);
+   285	    }
+   286	    let output_parent = home.join("legacy-plugin-payload");
+   287	    std::fs::create_dir_all(&output_parent)
+   288	        .with_context(|| format!("create {}", output_parent.display()))?;
+   289	    let _lock = legacy_payload_lock(&output_parent)?;
+   290	    let script_path = output_parent.join("legacy-payload-materializer.mjs");
+   291	    std::fs::write(&script_path, LEGACY_PAYLOAD_MATERIALIZER)
+   292	        .with_context(|| format!("write {}", script_path.display()))?;
+   293	    let installation_package =
+   294	        std::fs::read_to_string(install_directory.join("apps/cli/package.json"))
+   295	            .ok()
+   296	            .and_then(|source| serde_json::from_str::<serde_json::Value>(&source).ok())
+   297	            .and_then(|manifest| manifest.get("name")?.as_str().map(str::to_owned))
+   298	            .unwrap_or_else(|| "@deepseek-ai/dsh".to_owned());
+   299	    let config = serde_json::json!({
+   300	        "sourceRoot": install_directory,
+   301	        "outputParent": output_parent,
+   302	        "entries": entries,
+   303	        "installationPackage": installation_package,
+   304	    });
+   305	    let config_path = output_parent.join("legacy-payload-materializer.config.json");
+   306	    std::fs::write(&config_path, serde_json::to_vec(&config)?)
+   307	        .with_context(|| format!("write {}", config_path.display()))?;
+   308	    let node = std::env::var_os("DSH_NODE_EXECUTABLE")
+   309	        .filter(|value| !value.is_empty())
+   310	        .map(PathBuf::from)
+   311	        .unwrap_or_else(|| PathBuf::from("node"));
+   312	    let output = Command::new(&node)
+   313	        .arg(&script_path)
+   314	        .arg(&config_path)
+   315	        .output()
+   316	        .with_context(|| format!("spawn {}", node.display()))?;
+   317	    if !output.status.success() {
+   318	        return Err(anyhow!(
+   319	            "legacy payload materialization failed: {}",
+   320	            String::from_utf8_lossy(&output.stderr)
+   321	        ));
+   322	    }
+   323	    let stdout = String::from_utf8(output.stdout).context("materializer stdout is not utf-8")?;
+   324	    let line = stdout
+   325	        .lines()
+   326	        .rev()
+   327	        .find(|line| !line.trim().is_empty())
+   328	        .ok_or_else(|| anyhow!("legacy payload materializer produced no report"))?;
+   329	    let report: serde_json::Value = serde_json::from_str(line)
+   330	        .with_context(|| format!("parse legacy payload materializer report {line:?}"))?;
+   331	    if let Some(missing) = report
+   332	        .get("missing")
+   333	        .and_then(serde_json::Value::as_array)
+   334	        .filter(|missing| !missing.is_empty())
+   335	    {
+   336	        return Err(anyhow!(
+   337	            "legacy payload materialization could not resolve source modules: {}",
+   338	            serde_json::to_string(missing)?
+   339	        ));
+   340	    }
+   341	    let packages = report
+   342	        .get("packages")
+   343	        .and_then(serde_json::Value::as_array)
+   344	        .ok_or_else(|| anyhow!("legacy payload materializer report has no packages"))?
+   345	        .iter()
+   346	        .filter_map(|package| {
+   347	            let name = package.get("name")?.as_str()?.to_owned();
+   348	            let dir = PathBuf::from(package.get("dir")?.as_str()?);
+   349	            let version = package
+   350	                .get("version")
+   351	                .and_then(serde_json::Value::as_str)
+   352	                .map(str::to_owned);
+   353	            Some((name, dir, version))
+   354	        })
+   355	        .collect::<Vec<_>>();
+   356	    let root = report.get("root").and_then(serde_json::Value::as_str)
+   357	        .ok_or_else(|| anyhow!("legacy payload materializer report has no root"))?;
+   358	    Ok(Some(MaterializedPayload { root: PathBuf::from(root), packages }))
+   359	}
+
+--- 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/cli/src/profile_resolution.rs:696-705 ---
+   696	fn bridge_config_with_loader(loader: Option<&Path>) -> NodeJsBridgeConfig {
+   697	    let mut config = NodeJsBridgeConfig::default();
+   698	    if let Some(node) = std::env::var_os("DSH_NODE_EXECUTABLE").filter(|value| !value.is_empty()) {
+   699	        config.node_bin = PathBuf::from(node);
+   700	    }
+   701	    if let Some(loader) = loader {
+   702	        config.node_args.push("--import".into());
+   703	        config.node_args.push(loader.to_string_lossy().into_owned());
+   704	    }
+   705	    config
+
+--- 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/cli/src/legacy-payload-materializer.mjs:136-147 ---
+   136	function ensureTypescript() {
+   137	  const toolsDir = path.join(outputParent, '.build-tools');
+   138	  const moduleDir = path.join(toolsDir, 'node_modules/typescript');
+   139	  if (!fs.existsSync(path.join(moduleDir, 'package.json'))) {
+   140	    fs.mkdirSync(toolsDir, { recursive: true });
+   141	    fs.writeFileSync(path.join(toolsDir, 'package.json'), JSON.stringify({ private: true, type: 'module' }));
+   142	    const rootManifest = readJson(path.join(sourceRoot, 'package.json'));
+   143	    const typescriptSpec = lockedVersion('.', 'typescript') || rootManifest.devDependencies?.typescript || rootManifest.dependencies?.typescript || '6.0.3';
+   144	    const npm = process.env.DSH_NPM_EXECUTABLE || 'npm';
+   145	    run(npm, ['install', '--omit=dev', '--ignore-scripts', '--no-audit', '--no-fund', `typescript@${typescriptSpec}`], { cwd: toolsDir });
+   146	  }
+   147	  return createRequire(import.meta.url)(moduleDir);
+
+--- 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/cli/src/legacy-payload-materializer.mjs:256-285 ---
+   256	// Mirror the oracle installation dependency closure in source checkouts. Peer
+   257	// dependencies are part of that closure because service packages are often
+   258	// peers of implementations while remaining direct imports of out-of-tree
+   259	// plugins. Binary-only workspace packages may have no TypeScript entrypoint;
+   260	// they are still copied into the payload, but there is no module graph to scan.
+   261	function scanInstallationDependencyClosure() {
+   262	  const installationName = config.installationPackage || '@deepseek-ai/dsh';
+   263	  const installation = workspacePackages.get(installationName);
+   264	  if (!installation) return;
+   265	  const queued = [installation];
+   266	  const visited = new Set([installation.name]);
+   267	  while (queued.length) {
+   268	    const pkg = queued.shift();
+   269	    for (const dependency of packageDependencyNames(pkg)) {
+   270	      const dependencyPackage = workspacePackages.get(dependency);
+   271	      if (!dependencyPackage) {
+   272	        noteExternal(dependency, pkg);
+   273	        continue;
+   274	      }
+   275	      if (visited.has(dependency)) continue;
+   276	      visited.add(dependency);
+   277	      neededPackages.set(dependency, dependencyPackage);
+   278	      queued.push(dependencyPackage);
+   279	      const resolved = resolvePackageSource(dependency);
+   280	      if (resolved) scanFile(resolved.file);
+   281	    }
+   282	  }
+   283	}
+   284	
+   285	scanInstallationDependencyClosure();
+
+--- 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/cli/src/legacy-payload-materializer.mjs:344-350,383-389 ---
+   344	const generationKey = hashInputs();
+   345	const outDir = path.join(outputParent, generationKey);
+   346	const markerPath = path.join(outDir, '.dsh-payload-complete.json');
+   347	if (fs.existsSync(markerPath)) {
+   348	  const existing = JSON.parse(fs.readFileSync(markerPath, 'utf8'));
+   349	  await new Promise((resolve) => process.stdout.write(`${JSON.stringify({ ...existing, cached: true })}\n`, resolve));
+   350	  process.exit(0);
+   383	try {
+   384	  fs.writeFileSync(path.join(tmpDir, 'package.json'), JSON.stringify({ private: true, type: 'module' }));
+   385	  const npm = process.env.DSH_NPM_EXECUTABLE || 'npm';
+   386	  const installs = [...externalInstalls.entries()].map(([dep, version]) => `${dep}@${version}`);
+   387	  if (installs.length) {
+   388	    run(npm, ['install', '--omit=dev', '--ignore-scripts', '--no-audit', '--no-fund', ...installs], { cwd: tmpDir });
+   389	  }
+
+--- 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/cli/src/legacy-payload-materializer.mjs:417-496 ---
+   417	  const compiledFiles = [];
+   418	  for (const file of [...scannedFiles].sort()) {
+   419	    const pkg = packageForFile(file);
+   420	    if (!pkg || !/\.tsx?$/.test(file)) continue;
+   421	    const relative = path.relative(path.join(pkg.dir, 'src'), file);
+   422	    if (relative.startsWith('..')) continue;
+   423	    const outputRelative = relative.replace(/\.tsx?$/, '.js');
+   424	    const output = ts.transpileModule(fs.readFileSync(file, 'utf8'), {
+   425	      fileName: file,
+   426	      compilerOptions: {
+   427	        target: ts.ScriptTarget.ES2024,
+   428	        module: ts.ModuleKind.ESNext,
+   429	        moduleResolution: ts.ModuleResolutionKind.Bundler,
+   430	        jsx: ts.JsxEmit.ReactJSX,
+   431	        esModuleInterop: true,
+   432	        verbatimModuleSyntax: false,
+   433	        allowImportingTsExtensions: true,
+   434	        rewriteRelativeImportExtensions: true,
+   435	        sourceMap: false,
+   436	      },
+   437	    }).outputText;
+   438	    for (const target of [
+   439	      path.join(tmpDir, 'node_modules', ...pkg.name.split('/'), 'lib', outputRelative),
+   440	      path.join(tmpDir, 'node_modules', ...pkg.name.split('/'), 'lib/types', outputRelative),
+   441	    ]) {
+   442	      fs.mkdirSync(path.dirname(target), { recursive: true });
+   443	      fs.writeFileSync(target, output);
+   444	      compiledFiles.push(path.relative(tmpDir, target));
+   445	    }
+   446	  }
+   447	
+   448	  const copyAliasedOutput = (pkg, target) => {
+   449	    if (typeof target !== 'string' || !target.startsWith('./lib/') || !/\.(mjs|js)$/.test(target)) return;
+   450	    const relative = target.slice('./lib/'.length).replace(/\.(mjs|js)$/, '.js');
+   451	    const candidates = [relative];
+   452	    if (relative.startsWith('types/')) candidates.push(`${relative.slice('types/'.length)}`);
+   453	    const destination = path.join(tmpDir, 'node_modules', ...pkg.name.split('/'), target.slice(2));
+   454	    for (const candidate of candidates) {
+   455	      const source = path.join(tmpDir, 'node_modules', ...pkg.name.split('/'), 'lib', candidate);
+   456	      if (fs.existsSync(source) && !fs.existsSync(destination)) {
+   457	        fs.mkdirSync(path.dirname(destination), { recursive: true });
+   458	        fs.copyFileSync(source, destination);
+   459	        break;
+   460	      }
+   461	    }
+   462	  };
+   463	  const walkExportTargets = (pkg, value) => {
+   464	    if (typeof value === 'string') copyAliasedOutput(pkg, value);
+   465	    else if (Array.isArray(value)) for (const item of value) walkExportTargets(pkg, item);
+   466	    else if (value && typeof value === 'object') for (const item of Object.values(value)) walkExportTargets(pkg, item);
+   467	  };
+   468	
+   469	  const materializedPackages = [];
+   470	  for (const pkg of [...neededPackages.values()].sort((a, b) => a.name.localeCompare(b.name))) {
+   471	    const destination = path.join(tmpDir, 'node_modules', ...pkg.name.split('/'));
+   472	    fs.mkdirSync(destination, { recursive: true });
+   473	    copyPackageAssets(pkg, destination);
+   474	    walkExportTargets(pkg, pkg.manifest.exports);
+   475	    copyAliasedOutput(pkg, pkg.manifest.module);
+   476	    materializedPackages.push({ name: pkg.name, dir: destination, version: pkg.manifest.version });
+   477	  }
+   478	
+   479	  const report = {
+   480	    key: generationKey,
+   481	    root: tmpDir,
+   482	    packages: [...materializedPackages, ...installedPackages],
+   483	    externals: Object.fromEntries(externalInstalls),
+   484	    scannedFiles: scannedFiles.size,
+   485	    compiledFiles: compiledFiles.length,
+   486	    missing,
+   487	  };
+   488	  fs.writeFileSync(markerPath.replace(outDir, tmpDir), JSON.stringify(report, null, 2));
+   489	  const finalMarker = path.join(tmpDir, '.dsh-payload-complete.json');
+   490	  if (!fs.existsSync(finalMarker)) fs.writeFileSync(finalMarker, JSON.stringify(report, null, 2));
+   491	  if (fs.existsSync(outDir)) fs.rmSync(outDir, { recursive: true, force: true });
+   492	  fs.renameSync(tmpDir, outDir);
+   493	  report.root = outDir;
+   494	  for (const pkg of report.packages) pkg.dir = pkg.dir.replace(tmpDir, outDir);
+   495	  fs.writeFileSync(path.join(outDir, '.dsh-payload-complete.json'), JSON.stringify(report, null, 2));
+   496	  console.log(JSON.stringify(report));
+
+--- 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/cordis/src/js_bridge/node_worker.rs:42-50,104-129,187-212 ---
+    42	const DEFAULT_REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
+    43	
+    44	/// Upper bound on one newline-delimited worker frame. Legitimate frames carry
+    45	/// tool schemas and bounded service facts — kilobytes, not megabytes — while a
+    46	/// runaway worker serialization grows without limit. 32 MiB is two orders of
+    47	/// magnitude above the largest legitimate activation report the bounded
+    48	/// worker-side sanitizer can produce (16384 nodes of small JSON), so crossing
+    49	/// it means the worker is malfunctioning and the frame is a transport fault.
+    50	const MAX_WORKER_FRAME_BYTES: usize = 32 * 1024 * 1024;
+   104	/// Replaceable [`JsBridge`] backend backed by an isolated Node.js ESM worker.
+   105	pub struct NodeJsBridge {
+   106	    config: NodeJsBridgeConfig,
+   107	    worker: Mutex<Option<WorkerProcess>>,
+   108	    next_id: AtomicU64,
+   109	    invocation_hosts: Arc<Mutex<HashMap<String, Arc<dyn JsToolInvocationHost>>>>,
+   110	    approval_handler: Arc<std::sync::Mutex<Option<Arc<dyn JsApprovalHandler>>>>,
+   111	    llm_topology_handler: Arc<std::sync::Mutex<Option<Arc<dyn JsLlmTopologyHandler>>>>,
+   112	    web_route_mirror: Arc<std::sync::Mutex<Option<(Arc<dyn JsWebRouteMirror>, Arc<dyn JsBridge>)>>>,
+   113	    pending_web_routes: PendingWebRoutes,
+   114	    pending_web_disposals: PendingWebDisposals,
+   115	    host_service_handler: Arc<std::sync::Mutex<Option<Arc<dyn JsHostServiceHandler>>>>,
+   116	    upgrade_sockets: Arc<std::sync::Mutex<HashMap<String, Arc<dyn JsWebUpgradeSocketSink>>>>,
+   117	}
+   118	
+   119	impl Default for NodeJsBridge {
+   120	    fn default() -> Self {
+   121	        Self::new(NodeJsBridgeConfig::default())
+   122	    }
+   123	}
+   124	
+   125	impl NodeJsBridge {
+   126	    pub fn new(config: NodeJsBridgeConfig) -> Self {
+   127	        Self {
+   128	            config,
+   129	            worker: Mutex::new(None),
+   187	    fn spawn_worker(&self) -> Result<WorkerProcess, JsBridgeError> {
+   188	        let mut cmd = Command::new(&self.config.node_bin);
+   189	        // The Electron compatibility shim ships inside the worker script as a
+   190	        // JSON-encoded string literal; the worker materializes it to a
+   191	        // worker-private module file at startup so both the CJS and ESM
+   192	        // resolution interception can point at a real module.
+   193	        let shim_json =
+   194	            serde_json::to_string(ELECTRON_SHIM_CJS).expect("electron shim source is valid utf-8");
+   195	        let eval_anchor = serde_json::to_string(&self.config.config_eval_anchor)
+   196	            .map_err(|error| JsBridgeError::BridgeUnavailable {
+   197	                operation: "spawn_node_worker",
+   198	                reason: error.to_string(),
+   199	            })?;
+   200	        let worker_script = WORKER_SCRIPT.replace("__DSH_ELECTRON_SHIM_SOURCE_JSON__", &shim_json)
+   201	            .replace("__DSH_CONFIG_EVAL_ANCHOR_JSON__", &eval_anchor);
+   202	        cmd.args(&self.config.node_args)
+   203	            .args(["--input-type=module", "-e", &worker_script])
+   204	            .stdin(Stdio::piped())
+   205	            .stdout(Stdio::piped())
+   206	            // Plugin console output is diagnostic product output in the oracle's
+   207	            // single process. stdout is the bridge protocol, so the worker
+   208	            // redirects console methods to stderr; inheriting that stream keeps
+   209	            // activation failures and plugin diagnostics visible instead of
+   210	            // silently discarding them.
+   211	            .stderr(Stdio::inherit())
+   212	            .kill_on_drop(true);
+
+--- 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/cordis/src/js_bridge/node_worker.rs:276-301,1281-1294,5303-5360 ---
+   276	                                if line.len() + content <= MAX_WORKER_FRAME_BYTES {
+   277	                                    line.extend_from_slice(&fill[..content]);
+   278	                                } else {
+   279	                                    overlong = true;
+   280	                                    line.clear();
+   281	                                }
+   282	                            }
+   283	                            (take, newline.is_some())
+   284	                        }
+   285	                        Err(_) => {
+   286	                            reader_pending.lock().await.clear();
+   287	                            return;
+   288	                        }
+   289	                    }
+   290	                };
+   291	                lines.consume(take);
+   292	                if !newline {
+   293	                    continue;
+   294	                }
+   295	                if overlong {
+   296	                    tracing::error!(
+   297	                        budget = MAX_WORKER_FRAME_BYTES,
+   298	                        "cordis js worker frame exceeded the memory budget; retiring worker"
+   299	                    );
+   300	                    reader_pending.lock().await.clear();
+   301	                    return;
+  1281	    async fn shutdown(&self) -> Result<(), JsBridgeError> {
+  1282	        let has_worker = self.worker.lock().await.is_some();
+  1283	        if !has_worker {
+  1284	            return Ok(());
+  1285	        }
+  1286	        let _ = self.call_worker("shutdown", json!({})).await;
+  1287	        if let Some(mut worker) = self.worker.lock().await.take() {
+  1288	            let _ = time::timeout(Duration::from_secs(5), worker.child.wait()).await;
+  1289	            worker.kill().await;
+  1290	        }
+  1291	        Ok(())
+  1292	    }
+  1293	}
+  1294	
+  5303	// Upper bound on object/array expansions inside one sanitizeJson call. Cycle
+  5304	// detection alone cannot contain acyclic object meshes: service instances are
+  5305	// densely cross-referenced graphs, and expanding every shared reference per
+  5306	// path multiplies nodes combinatorially. In the oracle services never cross a
+  5307	// process boundary, so no faithful serialization exists for those graphs;
+  5308	// values this large cannot be plain data and their remaining subtrees
+  5309	// collapse to null, the same lossy semantic the depth cap already applies.
+  5310	const SANITIZE_NODE_BUDGET = 16384;
+  5311	
+  5312	function isPlainDataObject(input) {
+  5313	  const proto = Object.getPrototypeOf(input);
+  5314	  return proto === Object.prototype || proto === null;
+  5315	}
+  5316	
+  5317	function sanitizeJson(value) {
+  5318	  // Values crossing the bridge are plain-data projections. Service instances
+  5319	  // are class objects whose enumerable state is the runtime object graph
+  5320	  // itself (instance -> ctx -> every other service -> their ctx): expanding
+  5321	  // them per reference path multiplied activation frames quadratically across
+  5322	  // the composition — observed as multi-MiB frames by the third dozen
+  5323	  // activations growing into a multi-GiB boot-time memory explosion in both
+  5324	  // the worker and the host. In the oracle those graphs are live object
+  5325	  // references inside one process, which the worker already reproduces
+  5326	  // through its own service registry; nothing a JSON copy of a class instance
+  5327	  // could mean crosses the boundary faithfully, so non-plain objects collapse
+  5328	  // to null while their service presence is still reported.
+  5329	  const seen = new WeakSet();
+  5330	  let budget = SANITIZE_NODE_BUDGET;
+  5331	  const sanitize = (input, depth) => {
+  5332	    if (input === undefined) return null;
+  5333	    if (input === null || typeof input === 'boolean' || typeof input === 'number' || typeof input === 'string') {
+  5334	      return input;
+  5335	    }
+  5336	    if (typeof input === 'function') return null;
+  5337	    if (depth > 32) return null;
+  5338	    if (typeof input === 'object') {
+  5339	      if (budget <= 0) return null;
+  5340	      budget -= 1;
+  5341	      if (seen.has(input)) return null;
+  5342	      seen.add(input);
+  5343	      try {
+  5344	        if (Array.isArray(input)) {
+  5345	          return input.map((item) => sanitize(item, depth + 1));
+  5346	        }
+  5347	        if (!isPlainDataObject(input)) return null;
+  5348	        const out = {};
+  5349	        for (const [k, v] of Object.entries(input)) {
+  5350	          if (typeof v === 'function') continue;
+  5351	          if (v !== undefined) out[k] = sanitize(v, depth + 1);
+  5352	        }
+  5353	        return out;
+  5354	      } finally {
+  5355	        seen.delete(input);
+  5356	      }
+  5357	    }
+  5358	    return String(input);
+  5359	  };
+  5360	  return sanitize(value, 0);
+
+--- exact-candidate negative grep results ---
+heap bound grep: no matches for max-old-space-size|max_semi_space|max-semi-space|heap-size|heap_size under rust/apps/dsh rust/apps/cli rust/crates/cordis/src/js_bridge rust/apps/dsh-gpui
+worker lifecycle grep: no matches for worker_idle_timeout or idle reaping; worker field is Mutex<Option<WorkerProcess>> at line 107
+desktop replacement grep: no matches for desktop_surface|register_desktop|DESKTOP_REPLACED|replaced_client|replaced_api under rust/apps/dsh rust/crates/boot/app-boot
+
+--- oracle apps/desktop/README.md:122-130 ---
+   122	| Decision | Why | Direct consequence |
+   123	|---|---|---|
+   124	| Release identity | The shell API, Web client, backend, and plugin graph are qualified as one combination; independent versions would create untested combinations and ambiguous update availability. | Electron and `@deepseek-ai/dsh` always have the same exact version. A dsh upgrade is a Desktop release, even when the shell code is unchanged. |
+   125	| Runtime | The application must run without a system Node.js or pnpm installation. | dsh runs under Electron with `ELECTRON_RUN_AS_NODE=1` and `--expose-internals` and every package operation uses the bundled pnpm. Package-manager configuration and the Host environment follow the user's settings. Package scripts use a `node` shell launcher that forwards to Electron. |
+   126	| Package sources | Core installation at startup adds work even when offline. | `app.asar/dsh` carries a complete production dependency tree; the profile installs only external plugins. |
+   127	| State ownership | Sharing executable dependency graphs would let CLI and Desktop change each other's dsh, Cordis, plugin, or native-module versions, while two desktop processes could race on the same profile. | Electron acquires its process-lifetime single-instance lock before any profile access and exclusively owns `$DSH_HOME/profiles/desktop` plus its package-manager state. CLI and Desktop share supported product data under `$DSH_HOME`, but never executable packages, plugin activation, lockfiles, or `node_modules`. |
+   128	| Transport | Web and Desktop share request admission and Peer-based authorization. | Electron loads packaged Web assets; its private Desktop Provider authenticates native Host requests, and the Host supplies startup injections for that Peer. |
+   129	| Plugin changes | Desktop and Web need the same installation and activation behavior. | The main application uses the shared Web Plugin Manager and bundled pnpm. |
+   130	| Updates | Independent shell and dsh updates would recreate version splits, while unchanged shell blocks should not require a complete transfer. | The Electron shell, matching dsh runtime and pnpm form one signed update unit. Platform update artifacts may reuse unchanged blocks, but runtime version selection never splits from the Desktop release. |
+
+--- oracle apps/cli/README.md:41-48 ---
+    41	The tree composes over an empty root:
+    42	- each bundle's patch in `dsh.profile.bundles` order
+    43	- then the profile's `cordis.patch.yml`, then the home-level `$DSH_HOME/cordis.patch.yml`
+    44	- then `--patch` overlays
+    45	
+    46	Bundles named in `dsh.profile.bundles` resolve from the dsh installation first (`@deepseek-ai/dsh-base`, `@deepseek-ai/dsh-web-app`, `@deepseek-ai/dsh-headless`, `@deepseek-ai/dsh-sdk-app`, `@deepseek-ai/dsh-sdk-minimal`, `@deepseek-ai/dsh-acp-app`), then from the profile's own `node_modules`, where pnpm installs out-of-tree plugins.
+    47	
+    48	Use `--dump-default-config` and `--dump-config` to inspect the composed tree without booting it. `--dump-config-schema` imports the composed tree's declared plugin schemas and prints JSON Schema for entries and patches instead of configuration values; read the [schema-dump safety and scope](reference/README.md#config-schema-dump) before inspecting untrusted plugins.
+
+--- oracle packages/boot/plugin-manager/src/official-install-target.ts:40-55 ---
+    40	  if (matches.length !== 1 || selected === undefined) {
+    41	    throw new Error(`Official bundle ${name}: expected one workspace package in ${root}, found ${matches.length}; restore the checkout and run pnpm install`)
+    42	  }
+    43	  const { file, manifest } = selected
+    44	  const directory = realpathSync(dirname(file))
+    45	  if (manifest.version !== version || manifest.private === true || manifest.dsh?.bundle === undefined) {
+    46	    throw new Error(`Official bundle ${name}: ${file} must declare a public bundle at DSH version ${version}`)
+    47	  }
+    48	  const main = typeof manifest.main === 'string' ? resolve(directory, manifest.main) : undefined
+    49	  if (main === undefined || !existsSync(main) || !statSync(main).isFile()) {
+    50	    throw new Error(`Official bundle ${name}: built runtime is missing in ${directory}; run pnpm install and pnpm run build in ${root}`)
+    51	  }
+    52	  for (const patch of bundlePatchPaths(directory, manifest.dsh.bundle)) {
+    53	    if (!existsSync(patch) || !statSync(patch).isFile()) {
+    54	      throw new Error(`Official bundle ${name}: bundle patch ${patch} is missing; restore the checkout`)
+    55	    }

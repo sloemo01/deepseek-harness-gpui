@@ -1,0 +1,79 @@
+382:
+383:/// Scope-addressed conversation controller.  Scope resolution itself belongs
+384:/// to the embedding application; methods that operate on a Session accept the
+385:/// resolved native session face explicitly rather than hiding that boundary.
+386:#[derive(Clone)]
+387:pub struct ConversationController {
+388:    inner: Arc<ControllerInner>,
+389:}
+390:
+391:impl ConversationController {
+392:    pub fn new(
+393:        max_concurrent_file_uploads: SnapshotStore<Option<usize>>,
+394:        provider: Option<Arc<dyn FileUploadProvider>>,
+395:    ) -> Self {
+396:        let inner = Arc::new(ControllerInner {
+397:            draft_attachments: Mutex::new(HashMap::new()),
+398:            file_uploads: SnapshotStore::new(DraftFileUploads::new()),
+399:            operations: Mutex::new(HashMap::new()),
+400:            queue: Mutex::new(VecDeque::new()),
+401:            active_file_uploads: AtomicUsize::new(0),
+402:            max_concurrent_file_uploads,
+403:            provider,
+404:            subscriptions: Mutex::new(Vec::new()),
+405:        });
+406:        let controller = Self { inner };
+407:        let weak = Arc::downgrade(&controller.inner);
+408:        let subscription = controller
+409:            .inner
+410:            .max_concurrent_file_uploads
+411:            .subscribe(move || {
+412:                if let Some(inner) = weak.upgrade() {
+413:                    pump_file_uploads(&inner);
+414:                }
+415:            });
+416:        controller
+417:            .inner
+418:            .subscriptions
+419:            .lock()
+420:            .expect("upload subscriptions lock")
+421:            .push(subscription);
+422:        controller
+423:    }
+424:
+425:    /// Live upload state per draft that uploads when added.
+426:    pub fn file_uploads(&self) -> SnapshotStore<DraftFileUploads> {
+427:        self.inner.file_uploads.clone()
+428:    }
+429:
+430:    /// Send prompt text verbatim as one text block.
+431:    pub async fn send(
+432:        &self,
+433:        session: &dyn ConversationSessionFace,
+434:        text: &str,
+435:    ) -> Result<(), String> {
+436:        session
+437:            .prompt(
+438:                vec![PromptContent::Text {
+439:                    text: text.to_owned(),
+440:                }],
+441:                InputSubmitMode::Queue,
+442:                None,
+443:            )
+444:            .await
+445:            .map_err(|error| format!("conversation.send failed: {error}"))
+446:    }
+447:
+448:    /// Submit ordered draft attachments with text through one host admission.
+449:    ///
+450:    /// The native port preserves the externally important ordering and failure
+451:    /// semantics: all attachments must still exist, generic files must already
+452:    /// have ready receipts, images without receipts are base64 encoded inline,
+453:    /// and nonempty text follows attachment blocks.  Submission-echo placement
+454:    /// is supplied by the Session implementation at the integration boundary.
+455:    pub async fn send_session(
+456:        &self,
+457:        session: &dyn ConversationSessionFace,
+458:        text: &str,
+459:        attachment_ids: &[String],
+460:        mode: InputSubmitMode,

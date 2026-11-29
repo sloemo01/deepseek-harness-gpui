@@ -1,0 +1,81 @@
+{
+  "window_metrics": {
+    "height": 820,
+    "width": 1280,
+    "x": 160,
+    "y": 190
+  },
+  "right_x": 864,
+  "entries": [
+    {
+      "file": "screenshots/02a-more-menu-right576.png",
+      "sha256": "1991f4895d4c820ce58b15b816f8262edc3f4921d2bbde717ab6a5d8681796f4",
+      "bytes": 45152,
+      "crop": [
+        864,
+        190,
+        1440,
+        1010
+      ],
+      "created_at": "2026-11-29T11:54:51Z"
+    },
+    {
+      "file": "screenshots/03a-shell-menu-right576.png",
+      "sha256": "4ed8ef7bebf775b22332a2455013d8808a94dcc36c0bab51bf75550f764dd10d",
+      "bytes": 41110,
+      "crop": [
+        864,
+        190,
+        1440,
+        1010
+      ],
+      "created_at": "2026-11-29T11:54:51Z"
+    },
+    {
+      "file": "screenshots/06a-terminal-blank-right576.png",
+      "sha256": "8a64b8fd0fdd135c5dae063522855eca9ff5f12ea2db714520a03a7930fa6918",
+      "bytes": 19272,
+      "crop": [
+        864,
+        190,
+        1440,
+        1010
+      ],
+      "created_at": "2026-11-29T11:54:51Z"
+    },
+    {
+      "file": "screenshots/07a-shell-echo-right576.png",
+      "sha256": "78340b70fc5d61368e2b8b89f6e75e81010419f90a3fbdf64107da05abe3dad9",
+      "bytes": 23391,
+      "crop": [
+        864,
+        190,
+        1440,
+        1010
+      ],
+      "created_at": "2026-11-29T11:54:52Z"
+    },
+    {
+      "file": "screenshots/08a-cmd-t-readonly-right576.png",
+      "sha256": "18358a9ae6980b8bcb6946ad18c85ae5c079b837fe08c81c0beb133e9e933e57",
+      "bytes": 19566,
+      "crop": [
+        864,
+        190,
+        1440,
+        1010
+      ],
+      "created_at": "2026-11-29T11:54:52Z"
+    },
+    {
+      "file": "screenshots/01a-start-guide-right576.png",
+      "sha256": "b63c9928774320992c6cbd873f91f0cd0f22b9369357f73c04bc2ea2da4ddc73",
+      "bytes": 36574
+    },
+    {
+      "file": "screenshots/01b-guide-cards-zoom.png",
+      "sha256": "241d62b5638edabcc54a22dedbec42f27db8dfd793dd2578141e6ca7003fd61f",
+      "bytes": 21362
+    }
+  ]
+}

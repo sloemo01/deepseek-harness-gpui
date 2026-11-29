@@ -1,0 +1,67 @@
+[
+  {
+    "surface": "binary freshness",
+    "status": "pass",
+    "evidence": "binary-verification.json: manifest candidate exact; dsh/dsh-gpui sha256+size exact; built_at 2026-11-29T11:33:17.537254+00:00"
+  },
+  {
+    "surface": "runtime source identity",
+    "status": "pass",
+    "evidence": "runtime-evidence.jsonl binary_facts: /Users/devin/dsh-central-baea HEAD exact 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 and clean"
+  },
+  {
+    "surface": "oracle catalog metadata",
+    "status": "pass",
+    "evidence": "oracle-catalog.expected.json and static-analysis.json: exact six rows compact/export/feedback/goal/permission/plan; oracle refs lines recorded"
+  },
+  {
+    "surface": "embedded oracle payload fidelity",
+    "status": "pass",
+    "evidence": "candidate-oracle-file-comparison.json: 9/9 relevant candidate embedded TypeScript files byte-identical to oracle checkout"
+  },
+  {
+    "surface": "candidate descriptor sort/wire shape",
+    "status": "pass",
+    "evidence": "static-analysis.json: CommandRuntime.list name-sorts; optional input/attachments fields omitted when absent"
+  },
+  {
+    "surface": "commands/list no-404 control flow",
+    "status": "pass",
+    "evidence": "backend.rs:5426 implements unary endpoint; desktop_remote.rs:831-840 registers dispatcher inventory; host rpc.rs:251-254 404 only when absent"
+  },
+  {
+    "surface": "commands/list runtime no-404",
+    "status": "pass",
+    "evidence": "commands-list-response.json: HTTP 200, result.ok=true at 2026-11-29T11:52:48.128166Z"
+  },
+  {
+    "surface": "profile command composition seam",
+    "status": "pass",
+    "evidence": "structural seam exists: factories provide commands service and mirror registrations; live composition intentional_legacy=125. Endpoint disconnection prevents measuring exact downstream membership."
+  },
+  {
+    "surface": "session/create prerequisite",
+    "status": "pass",
+    "evidence": "session-create-response.json: HTTP 200 result.ok=true live sessionId at 2026-11-29T11:52:48.127353Z"
+  },
+  {
+    "surface": "commands/list exact six-command catalog",
+    "status": "fail",
+    "evidence": "commands-list-comparison.json: result.value=[]; expected exactly six oracle rows; static root cause disconnected backend-private empty registry"
+  },
+  {
+    "surface": "commands/list ordering",
+    "status": "fail",
+    "evidence": "no rows returned, so required compact/export/feedback/goal/permission/plan ordering is absent"
+  },
+  {
+    "surface": "commands/list metadata",
+    "status": "fail",
+    "evidence": "no definitionId/description/input metadata returned for any of six oracle commands"
+  },
+  {
+    "surface": "runtime serialization/cleanup",
+    "status": "pass",
+    "evidence": "lock.log: acquired 2026-11-29T11:52:44Z released 2026-11-29T11:52:48Z; runtime-summary shutdown_returncode=0; temp root /tmp/dsh54-commands-catalog-fv2yscbt removed"
+  }
+]

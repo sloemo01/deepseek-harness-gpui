@@ -1,0 +1,31 @@
+    35	const CORE_ACTIONS: &[&str] = &[
+    36	    "shortcuts.open",
+    37	    "session.new",
+    38	    "sidebar.left.toggle",
+    39	    "session.search",
+    40	    "workspace.add",
+    41	    "session.rename",
+    42	    "session.fork",
+    43	    "session.archive",
+    44	    "settings.open",
+    45	    "fontSize.increase",
+    46	    "fontSize.decrease",
+    47	    "workspace.openLocal",
+    48	    "sidebar.right.toggle",
+    49	    "workspace.files",
+    50	    "browser.new",
+    51	    "terminal.new",
+    52	    "pane.split",
+    53	    "pane.fullscreen.toggle",
+    54	    "page.refresh",
+    55	    "page.close",
+    56	];
+    57	
+    58	/// Core reference positions are independent of labels and registration order.
+    59	/// `response.stop` stays after the other fixed input actions.
+    60	pub fn row_sort_key(id: &str) -> (bool, usize, &str) {
+    61	    (
+    62	        id == "response.stop",
+    63	        CORE_ACTIONS
+    64	            .iter()
+    65	            .position(|&core| core == id)

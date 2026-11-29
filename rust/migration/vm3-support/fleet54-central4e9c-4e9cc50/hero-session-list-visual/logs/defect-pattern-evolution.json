@@ -1,0 +1,78 @@
+{
+  "generated_at": "2026-11-29T11:58:16.567065Z",
+  "method": "exact git show pattern checks in rust/apps/dsh-gpui/src/main.rs and rust/crates/client/ui-workspace/src/units/u165c/view.rs",
+  "patterns": {
+    "context_menu_escape_absent": {
+      "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057": true,
+      "6839679c8d6163bd9a392e397c242a1b385b661f": true,
+      "94dca89161d346718661593dcac0d0b06be36273": true,
+      "classification_vs_fleet45": "residual_newly_identified"
+    },
+    "context_menus_independent_no_replacement": {
+      "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057": true,
+      "6839679c8d6163bd9a392e397c242a1b385b661f": true,
+      "94dca89161d346718661593dcac0d0b06be36273": true,
+      "classification_vs_fleet45": "residual_newly_identified"
+    },
+    "loading10": {
+      "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057": true,
+      "6839679c8d6163bd9a392e397c242a1b385b661f": true,
+      "94dca89161d346718661593dcac0d0b06be36273": true,
+      "classification_vs_fleet45": "residual"
+    },
+    "more16": {
+      "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057": true,
+      "6839679c8d6163bd9a392e397c242a1b385b661f": true,
+      "94dca89161d346718661593dcac0d0b06be36273": true,
+      "classification_vs_fleet45": "residual"
+    },
+    "preset_outside_row": {
+      "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057": true,
+      "6839679c8d6163bd9a392e397c242a1b385b661f": true,
+      "94dca89161d346718661593dcac0d0b06be36273": true,
+      "classification_vs_fleet45": "residual"
+    },
+    "ring_inset_padding": {
+      "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057": true,
+      "6839679c8d6163bd9a392e397c242a1b385b661f": true,
+      "94dca89161d346718661593dcac0d0b06be36273": true,
+      "classification_vs_fleet45": "residual"
+    },
+    "session_hidden_visibility": {
+      "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057": true,
+      "6839679c8d6163bd9a392e397c242a1b385b661f": true,
+      "94dca89161d346718661593dcac0d0b06be36273": true,
+      "classification_vs_fleet45": "residual"
+    },
+    "triangle16_radians": {
+      "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057": true,
+      "6839679c8d6163bd9a392e397c242a1b385b661f": true,
+      "94dca89161d346718661593dcac0d0b06be36273": true,
+      "classification_vs_fleet45": "residual"
+    },
+    "unconditional_mt": {
+      "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057": true,
+      "6839679c8d6163bd9a392e397c242a1b385b661f": true,
+      "94dca89161d346718661593dcac0d0b06be36273": true,
+      "classification_vs_fleet45": "residual"
+    },
+    "workspace_actions_hidden_display_none_regression": {
+      "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057": true,
+      "6839679c8d6163bd9a392e397c242a1b385b661f": true,
+      "94dca89161d346718661593dcac0d0b06be36273": false,
+      "classification_vs_fleet45": "new_changed_regression_after_fleet45_still_residual"
+    },
+    "workspace_active_ungated": {
+      "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057": true,
+      "6839679c8d6163bd9a392e397c242a1b385b661f": true,
+      "94dca89161d346718661593dcac0d0b06be36273": true,
+      "classification_vs_fleet45": "residual"
+    },
+    "workspace_chevron_hidden_display_none_regression": {
+      "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057": true,
+      "6839679c8d6163bd9a392e397c242a1b385b661f": true,
+      "94dca89161d346718661593dcac0d0b06be36273": false,
+      "classification_vs_fleet45": "new_changed_regression_after_fleet45_still_residual"
+    }
+  }
+}

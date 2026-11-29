@@ -1,0 +1,11 @@
+--- /tmp/menu-old	2026-11-29 03:39:51
++++ /tmp/menu-new	2026-11-29 03:39:51
+@@ -213,8 +213,6 @@
+             context_pressure: projections.context_pressure,
+             context_breakdown: projections.context_breakdown,
+         };
+-        let model_label = composer_model_label(&projections, self.composer_model_catalog.as_ref())
+-            .unwrap_or_else(|| cx.t("model", "trigger.fallback").to_string());
+         let permission_current = self.permission_session_current(cx);
+         self.project_permission_session_picker(derive_input_bar(&facts).locked, cx);
+         self.project_model_picker(derive_input_bar(&facts).locked, cx);

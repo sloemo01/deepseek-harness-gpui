@@ -1,0 +1,18 @@
+# exact source: 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/api/session-controller/src/units/u002/live.rs
+   260	                .agent
+   261	                .remove_inbox_message(item_id)
+   262	                .map(|_| ())
+   263	                .map_err(|error| error.to_string());
+   264	        }
+   265	        Err(format!("inbox message \"{item_id}\" not found"))
+   266	    }
+   267	
+   268	    fn cancel_user_keep_inbox(&self) -> Result<(), String> {
+   269	        self.agent
+   270	            .cancel(CancelCause::User, true)
+   271	            .map_err(|error| error.to_string())
+   272	    }
+   273	}
+   274	
+   275	#[async_trait]
+   276	impl AgentFacade for LiveAgentFacade {

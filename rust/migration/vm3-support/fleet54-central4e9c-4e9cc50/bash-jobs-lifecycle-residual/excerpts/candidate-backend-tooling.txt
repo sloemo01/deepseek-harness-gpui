@@ -1,0 +1,24 @@
+  2552	        let standalone_tooling = profile.as_ref().map(|(profile, _)| {
+  2553	            Ok::<_, String>(ProfileTooling {
+  2554	                tools: profile.get::<ToolRegistry>("tools").ok_or("web profile has no tools service")?,
+  2555	                presets: profile.get("agentPresets").ok_or("web profile has no agentPresets service")?,
+  2556	                agents: runtime.agents(),
+  2557	            })
+  2558	        }).transpose()?;
+  2559	        let (tool_registry, live_presets, builtin_tool_registrations) =
+  2560	            match standalone_tooling.or(options.profile_tooling) {
+  2561	                Some(profile) => {
+  2562	                    if options.legacy_tools.is_some() {
+  2563	                        return Err(
+  2564	                            "profile tooling and standalone legacy tooling are mutually exclusive"
+  2565	                                .into(),
+  2566	                        );
+  2567	                    }
+  2568	                    (profile.tools, Some(profile.presets), Vec::new())
+  2569	                }
+  2570	                None => {
+  2571	                    let registry = Arc::new(ToolRegistry::new());
+  2572	                    let bash = register_native_bash_tool(&registry)?;
+  2573	                    (registry, None, vec![bash])
+  2574	                }
+  2575	            };

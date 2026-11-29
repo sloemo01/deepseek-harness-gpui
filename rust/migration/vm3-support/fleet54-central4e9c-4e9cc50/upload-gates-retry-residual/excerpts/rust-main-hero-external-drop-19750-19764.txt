@@ -1,0 +1,15 @@
+19750:                        .child(self.agent_preset_seat.clone())
+19751:                        .child({
+19752:                            let shell = cx.weak_entity();
+19753:                            div()
+19754:                                .size_full()
+19755:                                .drag_over::<gpui::ExternalPaths>(|style, _, _, _| {
+19756:                                    style.bg(gpui::blue().opacity(0.08))
+19757:                                })
+19758:                                .on_drop::<gpui::ExternalPaths>(move |paths, _, cx| {
+19759:                                    let paths = paths.paths().to_vec();
+19760:                                    let _ = shell.update(cx, |this, cx| {
+19761:                                        this.intake_composer_paths(&paths, cx);
+19762:                                    });
+19763:                                })
+19764:                                .child(self.composer(true, column, &snapshot, window, cx))

@@ -1,0 +1,19 @@
+# exact-candidate blob comparisons fleet53 -> fleet54
+same rust/crates/fs/tool-fs-search/src/units/u110a/mod.rs fleet53=071b0beaf00a7d29a86fc021cf8fe7856546860f fleet54=071b0beaf00a7d29a86fc021cf8fe7856546860f
+same rust/crates/client/ui-tool/src/units/u127a/render.rs fleet53=8404ff2b6bb341f859d0077da33a8e22e4cbf93e fleet54=8404ff2b6bb341f859d0077da33a8e22e4cbf93e
+same rust/crates/client/ui-tool/src/units/u127a/cards.rs fleet53=f76c2a1e617f1fbacaa08d06a2d1231bfa0c32f6 fleet54=f76c2a1e617f1fbacaa08d06a2d1231bfa0c32f6
+same rust/crates/core/tools/src/units/u022a/js_mirror.rs fleet53=8aa82fb88fca020b1e3113b00d0467c0b8fa6b2d fleet54=8aa82fb88fca020b1e3113b00d0467c0b8fa6b2d
+same rust/apps/dsh/src/desktop_remote.rs fleet53=59b7b43c678bae0e00a693ad51a2b95bd452bc44 fleet54=59b7b43c678bae0e00a693ad51a2b95bd452bc44
+same rust/crates/session/working-directory/src/units/u030c/service.rs fleet53=7f28005ca24b1ee04ea4405f5af4606e76723aad fleet54=7f28005ca24b1ee04ea4405f5af4606e76723aad
+same rust/crates/boot/app-boot/src/units/u093a/inventory.rs fleet53=2307406065f3c67cf7d2aed4ed15ab0b96faaa41 fleet54=2307406065f3c67cf7d2aed4ed15ab0b96faaa41
+same rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs fleet53=98fbe2b386c7f07d91a2304f1412169eece7fb67 fleet54=98fbe2b386c7f07d91a2304f1412169eece7fb67
+CHANGED rust/crates/cordis/src/js_bridge/node_worker.rs fleet53=e7bd54c873beffc957641090f42b38fadb610827 fleet54=54c746ff45311e2ea0d4e1385c83c83dd10d91a8
+
+# git diff --stat lane-relevant files
+ .../app-boot/src/units/u093a/agent_plane_bridge.rs | 377 +++++++++++++++++++++
+ rust/crates/boot/app-boot/src/units/u093a/mod.rs   |   1 +
+ .../boot/app-boot/src/units/u093a/presets.rs       |  14 +-
+ .../app-boot/src/units/u093a/subagent_service.rs   |   2 +
+ .../client/ui-tool/src/units/u127a/assembly.rs     |  69 +++-
+ rust/crates/cordis/src/js_bridge/node_worker.rs    | 260 ++++++++++++--
+ 6 files changed, 694 insertions(+), 29 deletions(-)

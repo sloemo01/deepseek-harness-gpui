@@ -1,0 +1,21 @@
+# Exact principal commands for hero-session-list-visual (all times UTC)
+2026-11-29T11:34:00Z mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/hero-session-list-visual
+2026-11-29T11:34:40Z cd /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/hero-session-list-visual && python3 extract-static.py > logs/static-extraction.log 2>&1
+2026-11-29T11:34:40Z cd /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/hero-session-list-visual && python3 compare-icons.py > logs/icon-comparison.json
+2026-11-29T11:36:28Z python3 <inline exact-git-show defect-pattern probe>  # output: logs/defect-pattern-evolution.json
+2026-11-29T11:36:37Z python3 <inline sha256/mtime manifest verifier>  # output: logs/binary-verification.log
+2026-11-29T11:36:37Z git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 6839679c8d6163bd9a392e397c242a1b385b661f..4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- rust/crates/client/ui-workspace rust/crates/client/ui-conversation rust/crates/client/ui-agent-preset rust/crates/client/ui-core rust/apps/dsh-gpui/src/main.rs
+2026-11-29T11:37:00Z python3 <inline exact-blob evolution probe>  # output: logs/relevant-source-blob-evolution.json
+2026-11-29T11:37:00Z python3 <inline exact hero-block evolution probe>  # output: logs/hero-block-evolution.json
+2026-11-29T11:38:17Z python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/hero-session-list-visual/runtime_validate.py
+2026-11-29T11:41:00Z python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/hero-session-list-visual/runtime_validate.py  # restarted before any lock acquisition after correcting exact payload cache key to 0fbfbaab0731e7a9442e6a3a; no lane process had launched
+2026-11-29T11:47:55Z git -C /Users/devin/repos/deepseek-harness-gpui show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/cli/src/legacy-payload-materializer.mjs > legacy-payload-materializer.hash-probe.mjs
+2026-11-29T11:47:55Z node legacy-payload-materializer.hash-probe.mjs logs/payload-hash-probe-config.json > logs/payload-hash-probe.json 2> logs/payload-hash-probe.stderr  # patched probe exits immediately after hash computation; no install/materialization
+# Oracle references copied as small PNG evidence only:
+cp /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/hero-session-list-visual/screenshots/oracle-reference-workspace-row.png screenshots/oracle-reference-workspace-row.png
+cp /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/composer-icons-geometry-residual/oracle-crops/oracle-hero-workspace-row-crop.png screenshots/oracle-hero-workspace-row-crop.png
+# Validation scripts preserved in this artifact: extract-static.py, compare-icons.py, runtime_validate.py, macgui.py, legacy-payload-materializer.hash-probe.mjs.
+2026-11-29T11:53:11Z runtime lock acquired by lane hero-session-list-visual pid=44722 through atomic mkdir /tmp/dsh54-runtime-lock
+2026-11-29T11:53:16Z /Users/devin/dsh-fleet54-runtime/dsh-gpui  # launched by runtime_validate.py with isolated HOME/DSH_HOME/runtime/project environment
+2026-11-29T11:53:28Z/2026-11-29T11:53:39Z python3 macgui.py shot|shotregion|move|click|rightclick|key ...  # exact coordinates/actions in logs/runtime-actions.jsonl
+2026-11-29T11:53:39Z runtime lock released after process exit and temp cleanup

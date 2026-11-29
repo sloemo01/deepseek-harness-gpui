@@ -1,0 +1,6 @@
+observation_1=2026-11-29T11:35:02Z owner=memory-payload-node-attribution; pid=92867; acquired=2026-11-29T11:33:59Z
+observation_2=2026-11-29T11:37:24Z owner=stats-pills-elapsed-residual; pid=72296; acquired=2026-11-29T11:36:58.835434Z
+observation_3=2026-11-29T11:38:13.223289Z lock_present=True owner=lane=stop-click-cancel-residual; pid=8681; acquired_at=2026-11-29T11:38:02.008348Z
+action=no mkdir attempted and no process launched because another lane owned the serialization lock at each observation; static exact-candidate oracle mismatches are decisive
+launch_time=none
+screenshot_time=none

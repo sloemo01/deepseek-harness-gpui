@@ -1,0 +1,164 @@
+{
+  "generated_at": "2026-11-29T11:59:59.908430Z",
+  "candidate_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+  "rows": [
+    {
+      "surface": "binary freshness",
+      "result": "pass",
+      "evidence": "binary-verification.json: exact candidate 4e9cc501; sha256/size/mtime matched for dsh and dsh-gpui"
+    },
+    {
+      "surface": "runtime serialization",
+      "result": "pass",
+      "evidence": "mkdir /tmp/dsh54-runtime-lock acquired 2026-11-29T11:54:35Z, released 2026-11-29T11:59:38Z after probes"
+    },
+    {
+      "surface": "host startup/readiness",
+      "result": "pass-runtime",
+      "evidence": "probe exits {'basic': 0, 'attach_abort': 0, 'lifecycle_main': 0, 'postrestart': 0}; host1 ready 2026-11-29T11:59:17Z; host2 ready 2026-11-29T11:59:34Z"
+    },
+    {
+      "surface": "terminal/environment limits",
+      "result": "pass-runtime",
+      "evidence": "cwd /private/tmp/dsh54-terminal-basic-lifecycle-host/workspace; maxInputBytes=65536 maxBufferedBytes=2097152 maxCols=500 maxRows=200 scrollback=1000"
+    },
+    {
+      "surface": "shell discovery content and default-first order",
+      "result": "fail-runtime+static",
+      "evidence": "terminal/shells order ['bash', 'zsh'] while created default shell is zsh; BTreeMap sorts alphabetically",
+      "defect": "T53-1"
+    },
+    {
+      "surface": "terminal/create and same-id idempotency",
+      "result": "pass-runtime",
+      "evidence": "created lane-e2e-terminal using zsh; idempotent_equal=True"
+    },
+    {
+      "surface": "attach baseline ordering and initial writability",
+      "result": "pass-runtime",
+      "evidence": "snapshot writable=True"
+    },
+    {
+      "surface": "typed input ack and end-to-end output",
+      "result": "pass-runtime",
+      "evidence": "input ack sequence=1; output marker seen=True sequence=6"
+    },
+    {
+      "surface": "resize ack and sequence-gap rejection",
+      "result": "pass-runtime",
+      "evidence": "resize ack sequence=2; gap error frames=1"
+    },
+    {
+      "surface": "explicit close/idempotent close/list cleanup",
+      "result": "pass-runtime",
+      "evidence": "list_after_close_count=0"
+    },
+    {
+      "surface": "exited terminal close cleanup",
+      "result": "pass-runtime",
+      "evidence": "remaining ids ['order-a', 'order-c']"
+    },
+    {
+      "surface": "host restart inventory/process cleanup",
+      "result": "pass-runtime",
+      "evidence": "host_alive_after_sigterm_wait=False; direct_child_survivor_count=0; postrestart_count=0"
+    },
+    {
+      "surface": "direct Host close/create overlap cleanup",
+      "result": "pass-runtime",
+      "evidence": "16 race iterations, leak_count=0, close_finished_before_create_count=4"
+    },
+    {
+      "surface": "deterministic insertion-ordered terminal list/watch",
+      "result": "fail-runtime+static",
+      "evidence": "created ['order-a', 'order-b', 'order-c'] but list order ['order-a', 'order-c', 'order-b']; implementation uses unordered HashMap values",
+      "defect": "T45-2"
+    },
+    {
+      "surface": "attachment drop release broadcast",
+      "result": "fail-runtime+static",
+      "evidence": "abrupt TCP close state_broadcast=False frame_count=0; Drop lacks broadcast_state",
+      "defect": "T45-1"
+    },
+    {
+      "surface": "terminal/watch listener cleanup after cancellation",
+      "result": "fail-static",
+      "evidence": "rust/crates/api/terminal-controller/src/units/u004b/controller.rs:649-687 pushes every watch listener into owner rosters and the spawned task exits on cancellation, but no finally/removal path deletes the listener or empty roster entry.",
+      "defect": "T52-13"
+    },
+    {
+      "surface": "agent creation total-capacity accounting",
+      "result": "fail-static",
+      "evidence": "rust/crates/api/terminal-controller/src/units/u004b/controller.rs:428-478 calls require_capacity, scans agent control, and only then inserts owner.pending; no allocation_lock or single mutex covers the composite check-plus-reservation. Rust tasks run on a multi-threaded runtime, so two Agent opens (or Agent/user overlap) can both pass capacity before either pending insertion. require_capacity at 869-895 now counts pending, but that does not close the race.",
+      "defect": "T45-3"
+    },
+    {
+      "surface": "retry after terminal-list failure",
+      "result": "fail-static",
+      "evidence": "rust/crates/api/terminal-controller/src/units/u004c/model.rs:188-239 has no retry computation and always calls inventory.read(false); inventory.rs:68-80 returns cached failure when refresh is false.",
+      "defect": "T45-4"
+    },
+    {
+      "surface": "ended terminal replacement action",
+      "result": "fail-static",
+      "evidence": "rust/apps/dsh-gpui/src/main.rs:15925-15941 wires terminal-new-ended to open_terminal(None); open_terminal at 13632-13681 always mints a fresh content id/open_content tab and only replaces a guide.",
+      "defect": "T45-5"
+    },
+    {
+      "surface": "missing terminal empty state/recovery action",
+      "result": "fail-static",
+      "evidence": "Exact-candidate grep finds no missingTerminal, terminal-new-missing, or TerminalBodyView use in rust/apps/dsh-gpui/src/main.rs. The integrated body renders issue only through the generic bottom error path at main.rs:16042-16055.",
+      "defect": "T45-6"
+    },
+    {
+      "surface": "agent roster removal cleanup",
+      "result": "fail-static",
+      "evidence": "rust/apps/dsh-gpui/src/main.rs:14198-14229 directly closes layout rows and removes views/presentations/scrolls; it never invokes the terminal close service or TerminalPresentation::unmount (rust/apps/dsh-gpui/src/terminal.rs:251-267).",
+      "defect": "T45-7"
+    },
+    {
+      "surface": "fresh terminal startup coalescing/writability",
+      "result": "fail-static",
+      "evidence": "rust/crates/api/terminal-controller/src/units/u004c/client.rs:157-160 starts refresh when the model is created and model.rs:164-180 can start it again at mount. TerminalView has no creation/loading future fields (model.rs:105-126); refresh only takes operation_lock at 188-265, so the second call reruns after the first and adopt at 303-335 can spawn duplicate retain/connect generations.",
+      "defect": "T45-8"
+    },
+    {
+      "surface": "dispose cleanup quiescence",
+      "result": "fail-static",
+      "evidence": "rust/crates/api/terminal-controller/src/units/u004c/model.rs:727-766 aborts lifetime/attachments/tasks and returns; no detached-cleanup collection is tracked or awaited.",
+      "defect": "T45-10"
+    },
+    {
+      "surface": "keyboard/paste xterm encoding",
+      "result": "fail-static",
+      "evidence": "rust/apps/dsh-gpui/src/main.rs:14096-14143 hard-codes a small key table: Shift+Tab still sends TAB, modified arrows/function keys are absent, and paste writes raw clipboard text. Exact-candidate grep finds no evaluate_terminal_key or terminal_paste_data use in main.rs even though u168c exports them.",
+      "defect": "T45-11"
+    },
+    {
+      "surface": "terminal output selection/copy",
+      "result": "fail-static",
+      "evidence": "rust/apps/dsh-gpui/src/main.rs:15964-16040 renders rows as static styled text and installs only key-down plus mouse-down focus handlers; exact-candidate grep finds no terminal_selection_text/terminal_cell_in_selection/terminal_word_selection use in main.rs.",
+      "defect": "T45-12"
+    },
+    {
+      "surface": "client close/create ordering",
+      "result": "pass-static",
+      "evidence": "fleet45 T45-9 remains fixed: model.rs byte-identical and close joins operation_lock before remote.close at 705-710"
+    },
+    {
+      "surface": "sidebar English copy keys",
+      "result": "pass-static",
+      "evidence": "terminal_copy localization path and copy keys observed; no copy-key regression found in terminal blocks"
+    },
+    {
+      "surface": "single scaled cursor presentation",
+      "result": "pass-static",
+      "evidence": "cursor_fill used for one absolute cursor at main.rs:15964-16029; no second inner cursor"
+    },
+    {
+      "surface": "integrated GUI screenshot",
+      "result": "not-run",
+      "evidence": "no dsh-gpui GUI launch was needed; sidebar presentation failures are exact static integration absences. Host wire runtime used verified dsh binary when lock was available."
+    }
+  ]
+}

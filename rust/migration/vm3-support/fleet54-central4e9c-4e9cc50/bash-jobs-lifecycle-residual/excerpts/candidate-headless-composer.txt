@@ -1,0 +1,8 @@
+   841	    let composer = AgentTurnComposer::install(agent.clone(), {
+   842	        let composition = TurnCompositionServices::new(model, services.tools.clone())
+   843	            .with_system_prompt(services.system_prompt.clone());
+   844	        match &services.js_bridge {
+   845	            Some(bridge) => composition.with_js_bridge(bridge.clone()),
+   846	            None => composition,
+   847	        }
+   848	    });

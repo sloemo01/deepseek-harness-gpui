@@ -1,0 +1,484 @@
+ rust/apps/dsh-gpui/src/main.rs                     | 5663 ++++++++++----------
+ rust/apps/dsh-gpui/src/model_picker.rs             |   60 +-
+ .../ui-conversation/src/units/u119c/input_bar.rs   |  239 +-
+ .../ui-model-selection/src/units/u142b/mod.rs      |    5 +-
+ 4 files changed, 2979 insertions(+), 2988 deletions(-)
+
+diff --git a/rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs b/rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+index 455b2fb23..a3e09020d 100644
+--- a/rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
++++ b/rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+@@ -4,21 +4,18 @@
+ //! intake/image-label helpers. The GPUI entity below owns only focusable text
+ //! presentation, pointer/keyboard gestures, slot invocation, localized copy,
+ //! and exact InputBar/ConversationRoot geometry.
+ 
+ use std::cell::Cell;
+-use std::path::PathBuf;
+ use std::rc::Rc;
+ use std::time::Duration;
+ 
+-use dsh_ui_prelude::composer::{
+-    ComposerClipboardImage, ComposerEscapeKey, ComposerInput, ComposerInputEvent, Draft,
+-};
++use dsh_ui_prelude::composer::{ComposerInput, ComposerInputEvent, Draft};
+ use dsh_ui_prelude::gpui::{
+-    Animation, AnimationExt, AnyElement, App, Context, Div, EventEmitter, ExternalPaths,
+-    FocusHandle, Focusable, KeyDownEvent, Render, SharedString, Stateful, Subscription,
+-    Transformation, Window, div, prelude::*, px, radians, svg,
++    Animation, AnimationExt, AnyElement, App, Context, Div, EventEmitter, FocusHandle, Focusable,
++    KeyDownEvent, Render, SharedString, Stateful, Subscription, Transformation, Window, div,
++    prelude::*, px, radians, svg,
+ };
+ use dsh_ui_prelude::icons::icon_asset_path;
+ use dsh_ui_prelude::metrics::{composer as composer_metrics, radius};
+ use dsh_ui_prelude::{ActiveTheme, IconWeight, icon};
+ 
+@@ -29,11 +26,10 @@ use super::super::u117a::l10n;
+ use super::layout::{ConversationPresentation, conversation_width_axis};
+ use crate::units::u117c::PopoverViewport;
+ use crate::units::u117c::context_meter::{
+     ContextMeterDispatch, ContextMeterGesture, ContextMeterState, render_context_meter,
+ };
+-use crate::units::u119a::{ComposerAttachment, DraftFile, DraftFileUpload, DraftFileUploads};
+ 
+ /// Composer bar presentation variant.
+ pub type InputBarVariant = ConversationPresentation;
+ 
+ /// Reactive facts projected by the owner. They intentionally mirror the
+@@ -416,57 +412,10 @@ pub fn attachment_error_text(
+         ),
+         _ => l10n::t(language, "image.sendFailed", &[("reason", reason)]),
+     }
+ }
+ 
+-/// Whether any draft attachment still holds the send, exactly mirroring the
+-/// oracle's owner-level derivation: generic files require a ready upload row
+-/// (including a row whose upload has failed), while images without an upload
+-/// row remain inline-image drafts and do not hold submission.
+-pub fn draft_uploads_pending(
+-    attachments: &[ComposerAttachment],
+-    uploads: &DraftFileUploads,
+-) -> bool {
+-    attachments.iter().any(|attachment| {
+-        let upload = uploads.get(attachment.id());
+-        if attachment.is_image() {
+-            upload.is_some_and(|upload| !matches!(upload, DraftFileUpload::Ready { .. }))
+-        } else {
+-            !matches!(upload, Some(DraftFileUpload::Ready { .. }))
+-        }
+-    })
+-}
+-
+-/// First failed draft upload in attachment order, matching the oracle's copy selection.
+-pub fn first_failed_draft_upload<'a>(
+-    attachments: &[ComposerAttachment],
+-    uploads: &'a DraftFileUploads,
+-) -> Option<&'a DraftFileUpload> {
+-    attachments
+-        .iter()
+-        .filter_map(|attachment| uploads.get(attachment.id()))
+-        .find(|upload| matches!(upload, DraftFileUpload::Error { .. }))
+-}
+-
+-/// Exact localized explanation for Enter held by unfinished or failed uploads.
+-pub fn uploads_held_text(
+-    language: &str,
+-    attachments: &[ComposerAttachment],
+-    uploads: &DraftFileUploads,
+-    limits: Option<ImageAttachmentLimits>,
+-) -> String {
+-    let Some(DraftFileUpload::Error { reason, .. }) =
+-        first_failed_draft_upload(attachments, uploads)
+-    else {
+-        return l10n::t(language, "file.stillUploading", &[]);
+-    };
+-    reason.as_deref().map_or_else(
+-        || l10n::t(language, "file.uploadFailed", &[]),
+-        |reason| attachment_error_text(language, reason, limits),
+-    )
+-}
+-
+ /// Result of one Enter gesture after busy-queue, upload, and busy-Enter arbitration.
+ /// Menu/IME claiming happens earlier inside the editor and therefore is not a
+ /// variant here.
+ #[derive(Clone, Debug, PartialEq)]
+ pub enum EnterSubmissionEffect {
+@@ -527,12 +476,10 @@ pub type InputBarSlotRenderer =
+ 
+ /// User-visible events emitted by the native composer.
+ #[derive(Clone, Debug, PartialEq)]
+ pub enum InputBarEvent {
+     DraftChanged(String),
+-    ExternalFiles(Vec<PathBuf>),
+-    PasteFiles(Vec<DraftFile>),
+     Submit {
+         draft: String,
+         mode: InputSubmitMode,
+         source: SubmissionSource,
+     },
+@@ -543,12 +490,10 @@ pub enum InputBarEvent {
+     Stop,
+     RetryContinuation,
+     ToggleCommandMenu,
+     /// Keyboard navigation while a trigger menu owns the composer.
+     CommandMenuKey(String),
+-    /// Escape reached the focused composer editor.
+-    Escape(ComposerEscapeKey),
+     RequestWorkspace,
+ }
+ 
+ /// Complete construction/update inputs for the composer bar.
+ pub struct InputBarProps {
+@@ -566,11 +511,10 @@ pub struct InputBar {
+     subscription: Subscription,
+     applied_draft_rev: u64,
+     context_meter: ContextMeterState,
+     can_submit: Rc<Cell<bool>>,
+     enter_claimed: Rc<Cell<bool>>,
+-    menu_open: Rc<Cell<bool>>,
+     workspace_focus: FocusHandle,
+     accessory_renderer: Option<Rc<dyn Fn(&App) -> AnyElement>>,
+ }
+ 
+ struct ComposerTooltip(SharedString);
+@@ -591,45 +535,23 @@ impl Render for ComposerTooltip {
+     }
+ }
+ 
+ type EntityInput = dsh_ui_prelude::gpui::Entity<ComposerInput>;
+ 
+-fn paste_image_files(images: &[ComposerClipboardImage]) -> Vec<DraftFile> {
+-    images
+-        .iter()
+-        .map(|image| {
+-            let extension = match image.media_type.as_str() {
+-                "image/jpeg" => "jpg",
+-                "image/webp" => "webp",
+-                "image/gif" => "gif",
+-                _ => "png",
+-            };
+-            DraftFile::new(
+-                format!("pasted-image.{extension}"),
+-                image.media_type.clone(),
+-                image.bytes.clone(),
+-            )
+-        })
+-        .collect()
+-}
+-
+ impl EventEmitter<InputBarEvent> for InputBar {}
+ 
+ impl InputBar {
+     pub fn new(props: InputBarProps, window: &mut Window, cx: &mut Context<Self>) -> Self {
+         let decision = derive_input_bar(&props.facts);
+         let can_submit = Rc::new(Cell::new(decision.editable));
+         let enter_claimed = Rc::new(Cell::new(props.facts.enter_claimed));
+-        let menu_open = Rc::new(Cell::new(props.facts.command_menu_open));
+         let editor = cx.new(|cx| {
+             let mut input = ComposerInput::new(Draft::new(&props.facts.draft), "", cx);
+             let submit_gate = Rc::clone(&can_submit);
+             input.set_can_submit(move |_| submit_gate.get());
+             let enter_gate = Rc::clone(&enter_claimed);
+             input.set_enter_arbitration(move |_| enter_gate.get());
+-            let menu_gate = Rc::clone(&menu_open);
+-            input.set_menu_open(move |_| menu_gate.get());
+             input
+         });
+         let subscription =
+             cx.subscribe_in(&editor, window, |this, editor, event, _, cx| match event {
+                 ComposerInputEvent::DraftChanged => {
+@@ -654,19 +576,10 @@ impl InputBar {
+                                 source: SubmissionSource::Enter,
+                             });
+                         }
+                     }
+                 }
+-                ComposerInputEvent::PasteImages(images) => {
+-                    cx.emit(InputBarEvent::PasteFiles(paste_image_files(images)));
+-                }
+-                ComposerInputEvent::CommandKey(key) => {
+-                    cx.emit(InputBarEvent::CommandMenuKey(key.clone()));
+-                }
+-                ComposerInputEvent::Escape(escape) => {
+-                    cx.emit(InputBarEvent::Escape(*escape));
+-                }
+             });
+         let applied_draft_rev = props.facts.draft_rev;
+         let mut context_meter = ContextMeterState::default();
+         context_meter.update(props.facts.context_pressure, props.facts.context_breakdown);
+         Self {
+@@ -675,11 +588,10 @@ impl InputBar {
+             subscription,
+             applied_draft_rev,
+             context_meter,
+             can_submit,
+             enter_claimed,
+-            menu_open,
+             workspace_focus: cx.focus_handle(),
+             accessory_renderer: None,
+         }
+     }
+ 
+@@ -705,12 +617,10 @@ impl InputBar {
+         let replace_draft = props.facts.draft_rev != self.applied_draft_rev
+             && props.facts.draft != self.editor.read(cx).draft().text();
+         let decision = derive_input_bar(&props.facts);
+         self.can_submit.set(decision.editable);
+         self.enter_claimed.set(props.facts.enter_claimed);
+-        self.menu_open.set(props.facts.command_menu_open);
+-
+         self.editor.update(cx, |editor, cx| {
+             editor.set_placeholder("", cx);
+             if replace_draft {
+                 editor.set_draft(Draft::new(&props.facts.draft), cx);
+             }
+@@ -843,11 +753,14 @@ impl Render for InputBar {
+             .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
+                 if !this.props.facts.command_menu_open {
+                     return;
+                 }
+                 let key = event.keystroke.key.as_str();
+-                if matches!(key, "up" | "down" | "enter" | "tab" | "escape") {
++                if matches!(
++                    key,
++                    "up" | "down" | "home" | "end" | "enter" | "tab" | "escape"
++                ) {
+                     cx.stop_propagation();
+                     cx.emit(InputBarEvent::CommandMenuKey(key.to_owned()));
+                 }
+             }));
+ 
+@@ -994,11 +907,10 @@ impl Render for InputBar {
+             .mr(px(composer_metrics::SCROLL_MARGIN_RIGHT))
+             .child(grow);
+ 
+         let mut card = div()
+             .id("composer-card")
+-            .debug_selector(|| "composer-card".into())
+             .group("composer-card")
+             .w_full()
+             .max_w(px(axis.composer_card_max_width))
+             .mx_auto()
+             .flex()
+@@ -1026,16 +938,10 @@ impl Render for InputBar {
+             .when(decision.workspace_trigger, |card| {
+                 card.on_click(cx.listener(|this, _, window, cx| {
+                     window.focus(&this.workspace_focus);
+                     cx.emit(InputBarEvent::RequestWorkspace);
+                 }))
+-            })
+-            .when(decision.can_accept_drop, |card| {
+-                card.on_drop(cx.listener(|_, paths: &ExternalPaths, _, cx| {
+-                    cx.emit(InputBarEvent::ExternalFiles(paths.paths().to_vec()));
+-                    cx.stop_propagation();
+-                }))
+             });
+         if decision.workspace_trigger {
+             card = card.child(
+                 div()
+                     .absolute()
+@@ -1199,18 +1105,11 @@ impl Render for InputBar {
+                 true,
+                 false,
+                 cx,
+             )
+             .child(icon("stop-fill").size(16.0));
+-            // keepFocus in the oracle prevents the card-level editor focus grab
+-            // from replacing the hit target before mouseup emits click.
+-            stop = stop
+-                .on_mouse_down(
+-                    dsh_ui_prelude::gpui::MouseButton::Left,
+-                    cx.listener(|_, _, _, cx| cx.stop_propagation()),
+-                )
+-                .on_click(cx.listener(|_, _, _, cx| cx.emit(InputBarEvent::Stop)));
++            stop = stop.on_click(cx.listener(|_, _, _, cx| cx.emit(InputBarEvent::Stop)));
+             trailing = trailing.child(stop);
+         }
+ 
+         if decision.show_primary {
+             let icon_element: AnyElement = if decision.primary_stops {
+@@ -1250,16 +1149,10 @@ impl Render for InputBar {
+                 true,
+                 decision.sending,
+                 cx,
+             )
+             .child(icon_element);
+-            if decision.primary_stops {
+-                primary = primary.on_mouse_down(
+-                    dsh_ui_prelude::gpui::MouseButton::Left,
+-                    cx.listener(|_, _, _, cx| cx.stop_propagation()),
+-                );
+-            }
+             if !decision.primary_disabled {
+                 primary = primary.on_click(cx.listener(|this, _, _, cx| this.emit_primary(cx)));
+             }
+             trailing = trailing.child(primary);
+         }
+@@ -1536,124 +1429,10 @@ mod tests {
+         assert!(!derive_input_bar(&f).can_accept_drop);
+         f.file_intake_available = true;
+         assert!(derive_input_bar(&f).can_accept_drop);
+     }
+ 
+-    #[test]
+-    fn upload_gate_and_copy_follow_attachment_kind_status_and_order() {
+-        fn file(id: &str) -> ComposerAttachment {
+-            ComposerAttachment::File(crate::units::u119a::ComposerFileAttachment {
+-                id: id.into(),
+-                file: crate::units::u119a::DraftFile::new(id, "text/plain", b"x".to_vec()),
+-            })
+-        }
+-        fn image(id: &str) -> ComposerAttachment {
+-            ComposerAttachment::Image(crate::units::u119a::ComposerImageAttachment {
+-                id: id.into(),
+-                file: crate::units::u119a::DraftFile::new(id, "image/png", b"x".to_vec()),
+-                preview_url: format!("memory://{id}"),
+-                width: None,
+-                height: None,
+-            })
+-        }
+-
+-        let mut uploads = DraftFileUploads::new();
+-        assert!(draft_uploads_pending(&[file("file")], &uploads));
+-        assert!(!draft_uploads_pending(&[image("image")], &uploads));
+-        uploads.insert(
+-            "image".into(),
+-            DraftFileUpload::Uploading {
+-                loaded: 0,
+-                total: None,
+-            },
+-        );
+-        assert!(draft_uploads_pending(&[image("image")], &uploads));
+-        uploads.insert(
+-            "image".into(),
+-            DraftFileUpload::Ready {
+-                receipt_id: "receipt".into(),
+-                file: None,
+-            },
+-        );
+-        assert!(!draft_uploads_pending(&[image("image")], &uploads));
+-        uploads.insert(
+-            "file".into(),
+-            DraftFileUpload::Ready {
+-                receipt_id: "receipt".into(),
+-                file: None,
+-            },
+-        );
+-        assert!(!draft_uploads_pending(&[file("file")], &uploads));
+-
+-        let mut failed = DraftFileUploads::new();
+-        assert_eq!(
+-            uploads_held_text("en", &[file("file")], &failed, None),
+-            "Files are still uploading; send after they finish"
+-        );
+-        failed.insert(
+-            "file".into(),
+-            DraftFileUpload::Error {
+-                message: "boom".into(),
+-                reason: None,
+-            },
+-        );
+-        assert_eq!(
+-            uploads_held_text("en", &[file("file")], &failed, None),
+-            "Upload failed; click to retry"
+-        );
+-        failed.insert(
+-            "file".into(),
+-            DraftFileUpload::Error {
+-                message: "boom".into(),
+-                reason: Some("FILE_NOT_STAGED".into()),
+-            },
+-        );
+-        assert_eq!(
+-            uploads_held_text("en", &[file("file")], &failed, None),
+-            "The file has not finished uploading; re-add it and try again"
+-        );
+-
+-        let mut ordered = DraftFileUploads::new();
+-        for (id, reason) in [
+-            ("z-later", "IMAGE_TOO_MANY_PIXELS"),
+-            ("a-earlier", "INVALID_IMAGE"),
+-        ] {
+-            ordered.insert(
+-                id.into(),
+-                DraftFileUpload::Error {
+-                    message: reason.into(),
+-                    reason: Some(reason.into()),
+-                },
+-            );
+-        }
+-        assert!(matches!(
+-            first_failed_draft_upload(&[file("z-later"), file("a-earlier")], &ordered),
+-            Some(DraftFileUpload::Error { reason, .. })
+-                if reason.as_deref() == Some("IMAGE_TOO_MANY_PIXELS")
+-        ));
+-    }
+-
+-    #[test]
+-    fn pasted_clipboard_images_become_draft_files_without_losing_bytes() {
+-        let files = paste_image_files(&[
+-            ComposerClipboardImage {
+-                media_type: "image/png".into(),
+-                bytes: vec![1, 2, 3],
+-            },
+-            ComposerClipboardImage {
+-                media_type: "image/jpeg".into(),
+-                bytes: vec![4, 5],
+-            },
+-        ]);
+-        assert_eq!(files.len(), 2);
+-        assert_eq!(files[0].name, "pasted-image.png");
+-        assert_eq!(files[0].media_type, "image/png");
+-        assert_eq!(files[0].bytes, vec![1, 2, 3]);
+-        assert_eq!(files[1].name, "pasted-image.jpg");
+-        assert_eq!(files[1].bytes, vec![4, 5]);
+-    }
+-
+     #[test]
+     fn intake_rejects_whole_limit_breaking_batch() {
+         let limits = ImageAttachmentLimits {
+             media_types: &["image/png"],
+             max_images_per_message: 1,
+diff --git a/rust/crates/client/ui-model-selection/src/units/u142b/mod.rs b/rust/crates/client/ui-model-selection/src/units/u142b/mod.rs
+index 091ae8c52..1d45fd759 100644
+--- a/rust/crates/client/ui-model-selection/src/units/u142b/mod.rs
++++ b/rust/crates/client/ui-model-selection/src/units/u142b/mod.rs
+@@ -2146,11 +2146,11 @@ pub struct ModelTriggerView {
+     pub busy: bool,
+     /// Whether the composer lock disables activation.
+     pub disabled: bool,
+     /// Open state for `aria-expanded` and the 180° chevron rotation.
+     pub open: bool,
+-    /// Trigger artwork key.
++    /// Trigger glyph name for the regular-weight icon.
+     pub icon: &'static str,
+ }
+ 
+ fn locale_value(dictionary: &[(&str, &str)], key: &str) -> String {
+     model_locale_copy(dictionary, key)
+@@ -2209,11 +2209,11 @@ pub fn trigger_view(
+         title,
+         aria_label,
+         busy,
+         disabled: locked,
+         open,
+-        icon: model_select_icons::DATA_OUTLINE,
++        icon: MODEL_COMMAND_ICON_GLYPH,
+     }
+ }
+ 
+ /// One rendered model row in the drilled model pane.
+ #[derive(Clone, Debug, Eq, PartialEq)]
+@@ -3379,10 +3379,11 @@ mod tests {
+             pending: Some(selection("nvidia", "nemotron", Some("high"))),
+             status: DirectoryStatus::Selecting,
+             ..ModelDirectoryState::default()
+         };
+         let trigger = trigger_view(&state, Some(&choice), false, true, MODEL_LOCALE_EN);
++        assert_eq!(trigger.icon, "data-outline");
+         assert_eq!(trigger.model_label, "Nemotron");
+         assert_eq!(trigger.effort_label.as_deref(), Some("High"));
+         assert_eq!(trigger.title, "Nemotron · High");
+         assert_eq!(
+             trigger.aria_label,

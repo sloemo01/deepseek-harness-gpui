@@ -1,0 +1,212 @@
+-- fleet45 main close_stats/escape usage integration --
+  7377	    fn close_stats_popover_on_escape(&mut self, event: &KeyDownEvent, cx: &mut Context<Self>) {
+  7378	        if event.keystroke.key != "escape" {
+  7379	            return;
+  7380	        }
+  7381	        let stats_open = self.composer_stats_open != ComposerStatsOpen::default();
+  7382	        let usage_open = !self.usage_open_turns.is_empty();
+  7383	        if stats_open {
+  7384	            self.composer_stats_open = ComposerStatsOpen::default();
+  7385	        }
+  7386	        if usage_open {
+  7387	            self.usage_open_turns.clear();
+  7388	        }
+  7389	        self.usage_toggle_suppressions.clear();
+  7390	        if stats_open || usage_open {
+  7391	            cx.notify();
+  7392	        }
+  7393	    }
+
+  9320	    fn escape_key_down(
+  9321	        &mut self,
+  9322	        event: &KeyDownEvent,
+  9323	        window: &mut Window,
+  9324	        cx: &mut Context<Self>,
+  9325	    ) {
+  9326	        let identity = gpui_key_identity(&event.keystroke);
+  9327	        if identity.code != "Escape" {
+  9328	            return;
+  9329	        }
+  9330	        stop_trace(format!(
+  9331	            "escape key target resolution start held={} composing={}",
+  9332	            event.is_held, identity.composition
+  9333	        ));
+  9334	        let modifiers = event.keystroke.modifiers;
+  9335	        let plain = !event.is_held
+  9336	            && !identity.composition
+  9337	            && !modifiers.control
+  9338	            && !modifiers.alt
+  9339	            && !modifiers.shift
+  9340	            && !modifiers.platform;
+  9341	        // Browser menu/dialog handlers run before fixed window input and mark
+  9342	        // Escape default-prevented. Preserve that ownership explicitly so an
+  9343	        // open shell surface is closed rather than arming turn cancellation.
+  9344	        if plain && self.escape_close_surface_open(window) {
+  9345	            self.stop_sequence.reset();
+  9346	            self.close_drawer_surface(window, cx);
+  9347	            cx.stop_propagation();
+  9348	            return;
+  9349	        }
+  9350	        let region = self.shortcut_region(window, cx);
+  9351	        if region == ShortcutRegion::Terminal {
+  9352	            stop_trace("escape filtered region=Terminal; sequence reset without consumption");
+  9353	            self.stop_sequence.reset();
+  9354	            return;
+  9355	        }
+  9356	        let filtered = event.is_held
+  9357	            || identity.composition
+  9358	            || modifiers.control
+  9359	            || modifiers.alt
+  9360	            || modifiers.shift
+  9361	            || modifiers.platform
+  9362	            || self.shortcut_modal(cx).is_some();
+  9363	        if filtered {
+  9364	            stop_trace(format!(
+  9365	                "escape filtered held={} composing={} ctrl={} alt={} shift={} platform={} modal={} region={:?}",
+  9366	                event.is_held,
+  9367	                identity.composition,
+  9368	                modifiers.control,
+  9369	                modifiers.alt,
+  9370	                modifiers.shift,
+  9371	                modifiers.platform,
+  9372	                self.shortcut_modal(cx).is_some(),
+  9373	                region
+  9374	            ));
+  9375	            self.stop_sequence.reset();
+  9376	            self.close_drawer_surface(window, cx);
+  9377	            cx.stop_propagation();
+  9378	            return;
+  9379	        }
+  9380	        if self.composer_stats_open != ComposerStatsOpen::default()
+  9381	            || !self.usage_open_turns.is_empty()
+  9382	        {
+  9383	            self.close_stats_popover_on_escape(event, cx);
+  9384	            cx.stop_propagation();
+  9385	            return;
+  9386	        }
+
+-- fleet45 usage gesture model --
+   120	/// Pointer positions are compared exactly because GPUI click events carry the
+   121	/// same pointer-down position that the popover's outside-capture listener saw.
+   122	pub type PopoverPointerPosition = (f32, f32);
+   123	
+   124	/// Suppressed trigger activations keyed by turn. Several completed-turn usage
+   125	/// dialogs may be open at once, so one suppression slot cannot describe the
+   126	/// oracle's independent component instances.
+   127	pub type TurnUsageToggleSuppressions = BTreeMap<u32, PopoverPointerPosition>;
+   128	
+   129	/// Position-aware interaction emitted by the native TurnUsagePanel.
+   130	pub enum TurnUsageGesture {
+   131	    /// Trigger activation. Mouse activation carries the original pointer-down
+   132	    /// position; keyboard activation carries none.
+   133	    Toggle {
+   134	        mouse_down_position: Option<PopoverPointerPosition>,
+   135	    },
+   136	    /// Capture-phase pointer-down outside the deferred panel.
+   137	    CloseOutside { position: PopoverPointerPosition },
+   138	}
+   139	
+   140	/// Dispatch owned by the shell for one rendered turn-usage panel.
+   141	pub type TurnUsageDispatch = Rc<dyn Fn(TurnUsageGesture, &mut Window, &mut App)>;
+   142	
+   143	/// Oracle disclosure semantics for one turn. A trigger click that first closed
+   144	/// its own deferred panel in the capture phase must not reopen in the bubbling
+   145	/// click phase; a later pointer sequence clears that stale suppression before
+   146	/// any new outside-close listener runs.
+   147	pub fn apply_turn_usage_gesture(
+   148	    open_turns: &mut BTreeSet<u32>,
+   149	    suppressions: &mut TurnUsageToggleSuppressions,
+   150	    turn: u32,
+   151	    gesture: TurnUsageGesture,
+   152	) {
+   153	    match gesture {
+   154	        TurnUsageGesture::Toggle {
+   155	            mouse_down_position,
+   156	        } => {
+   157	            if mouse_down_position
+   158	                .is_some_and(|position| suppressions.get(&turn).copied() == Some(position))
+   159	            {
+   160	                suppressions.remove(&turn);
+   161	                return;
+   162	            }
+   163	            suppressions.remove(&turn);
+   164	            if !open_turns.insert(turn) {
+   165	                open_turns.remove(&turn);
+   166	            }
+   167	        }
+   168	        TurnUsageGesture::CloseOutside { position } => {
+   169	            if open_turns.remove(&turn) {
+   170	                suppressions.insert(turn, position);
+   171	            }
+   172	        }
+   173	    }
+   174	}
+   175	
+   176	fn usage_dialog(usage: &TurnTokenUsage, locale: Locale, cx: &App) -> AnyElement {
+   177	    let palette = cx.theme().palette;
+   178	    div()
+   179	        .flex()
+   180	        .flex_col()
+   181	        .min_w(px(300.0))
+   182	        .max_w(px(440.0))
+   183	        .p(px(16.0))
+   184	        .rounded(px(16.0))
+   185	        .border(px(0.5))
+   186	        .border_color(palette.alias_border_l2)
+   187	        .bg(palette.specific_menu)
+   188	        .text_size(px(12.0))
+   189	        .line_height(px(18.0))
+   190	        .text_color(palette.alias_label_secondary)
+
+-- fleet45 usage mouse wiring --
+   290	                element.bg(palette.alias_interactive_bg_hover)
+   291	            })
+   292	            .child(div().flex_none().child(icon("database-outline").size(15.0)))
+   293	            .child(
+   294	                div()
+   295	                    .min_w_0()
+   296	                    .overflow_hidden()
+   297	                    .text_ellipsis()
+   298	                    .whitespace_nowrap()
+   299	                    .child(t_with(
+   300	                        locale,
+   301	                        "message.turnUsage.consumed",
+   302	                        &[("total", total)],
+   303	                    )),
+   304	            ),
+   305	        Rc::new(move |event, window, cx| {
+   306	            toggle(
+   307	                TurnUsageGesture::Toggle {
+   308	                    mouse_down_position: click_mouse_down_position(event),
+   309	                },
+   310	                window,
+   311	                cx,
+   312	            )
+   313	        }),
+   314	        cx,
+   315	    )
+   316	    .hover(move |style| style.bg(palette.alias_interactive_bg_hover));
+   317	    let mut root = div().relative().flex().flex_row().min_w_0().child(trigger);
+   318	    if open {
+   319	        let close = dispatch.clone();
+   320	        let panel = div()
+   321	            .absolute()
+   322	            .bottom(px(36.0))
+   323	            .left(px(0.0))
+   324	            .child(usage_dialog(usage, locale, cx))
+   325	            .on_mouse_down_out(move |event, window, cx| {
+   326	                close(
+   327	                    TurnUsageGesture::CloseOutside {
+   328	                        position: mouse_down_position(event),
+   329	                    },
+   330	                    window,
+   331	                    cx,
+   332	                )
+   333	            });
+   334	        root = root.child(gpui::deferred(panel).with_priority(1));
+   335	    }
+   336	    root.into_any_element()
+   337	}
+   338	
+   339	#[cfg(test)]
+   340	mod tests {

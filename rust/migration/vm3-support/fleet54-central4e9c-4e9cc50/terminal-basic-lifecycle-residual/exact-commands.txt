@@ -1,0 +1,42 @@
+# Exact validation commands and read-only source access (artifact copy; secrets were not used)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/terminal-basic-lifecycle-residual
+cat /Users/devin/dsh-fleet54-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet54-runtime/dsh /Users/devin/dsh-fleet54-runtime/dsh-gpui
+stat -f '%N %z %Sm' -t '%Y-%m-%dT%H:%M:%SZ' /Users/devin/dsh-fleet54-runtime/dsh /Users/devin/dsh-fleet54-runtime/dsh-gpui
+python3 - <<'PY'
+# verified manifest candidate_commit, sha256, size, and mtime for both binaries;
+# wrote binary-verification.json and build-manifest-copy.json
+PY
+cd /Users/devin/repos/deepseek-harness-gpui
+git show -s --format='%H %cI %s' 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057
+git diff --name-only 6839679c8d6163bd9a392e397c242a1b385b661f 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- rust
+git diff --stat 6839679c8d6163bd9a392e397c242a1b385b661f 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- rust/crates/api/terminal-controller rust/apps/dsh-gpui/src/main.rs rust/apps/dsh-gpui/src/terminal.rs rust/apps/web/src/backend.rs rust/crates/api/gateway/src/units/u001/stream_server.rs
+git show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/api/terminal-controller/src/units/u004b/shells.rs
+git show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/api/terminal-controller/src/units/u004b/terminal.rs
+git show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/api/terminal-controller/src/units/u004b/controller.rs
+git show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/api/terminal-controller/src/units/u004c/client.rs
+git show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/api/terminal-controller/src/units/u004c/model.rs
+git show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/api/terminal-controller/src/units/u004c/inventory.rs
+git show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/dsh-gpui/src/main.rs
+git show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/dsh-gpui/src/terminal.rs
+git show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/web/src/backend.rs
+git show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/api/gateway/src/units/u001/stream_server.rs
+# The git-show outputs were indexed/extracted by Python into static-source-extracts.txt, static-grep-checks.txt,
+# terminal-file-stability.json, and oracle-mechanical.json; mutable checkout source was never used for candidate facts.
+cd /Users/devin/repos/deepseek-harness
+git rev-parse HEAD
+python3 - <<'PY'
+# hashed oracle files and extracted exact line-numbered oracle snippets into static-source-extracts.txt
+PY
+bash /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/terminal-basic-lifecycle-residual/run-runtime-validation.sh
+# First runtime attempt acquired /tmp/dsh54-runtime-lock at 2026-11-29T11:54:35Z but used the fleet53 empty synthetic
+# runtime root; session/create failed before terminal probes. That harness setup failure is preserved under
+# logs/invalid-empty-runtime-first-attempt/ and is not counted as a product defect.
+python3 - <<'PY'
+# edited only the artifact copy host_supervisor.py: runtime root /Users/devin/dsh-central-baea (verified exact clean
+# candidate) plus lane-private symlinked legacy payload generation; no product source was edited
+PY
+bash /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/terminal-basic-lifecycle-residual/run-corrected-runtime-validation.sh
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/terminal-basic-lifecycle-residual/generate-results.py
+cp /tmp/dsh54-terminal-basic-lifecycle-host/host-stderr.log /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/terminal-basic-lifecycle-residual/logs/host2-stderr.log
+cp /tmp/dsh54-terminal-basic-lifecycle-host/host-stdout.log /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/terminal-basic-lifecycle-residual/logs/host2-stdout.log

@@ -1,0 +1,26 @@
+   650	    pub stdout_max_bytes: usize,
+   651	    pub cancellation: CancellationToken,
+   652	    pub stdin: Option<Vec<u8>>,
+   653	    pub env: BTreeMap<OsString, OsString>,
+   654	    pub sandbox_policy: SandboxExecutionPolicy,
+   655	}
+   656	
+   657	impl BashExecSpec {
+   658	    pub fn timeout(&self) -> Duration {
+   659	        self.timeout
+   660	    }
+   661	}
+   662	
+   663	/// Final captured stream in the model-facing shape.
+   664	#[derive(Debug, Clone, Default, PartialEq, Eq)]
+   665	pub struct CollectedOutput {
+   666	    pub text: String,
+   667	    pub truncated: bool,
+   668	}
+   669	
+   670	/// Settled foreground result.
+   671	#[derive(Debug, Clone, PartialEq, Eq)]
+   672	pub struct BashRunResult {
+   673	    pub exit_code: Option<i32>,
+   674	    /// Native signal number on Unix.
+   675	    pub signal: Option<i32>,

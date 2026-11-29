@@ -1,0 +1,150 @@
+{
+  "source_artifact": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/stop-click-cancel-residual/session-events-excerpt.txt",
+  "source_lane": "stop-click-cancel-residual",
+  "source_lane_lock": {
+    "pid": 8681,
+    "acquired_at": "2026-11-29T11:38:02.009213Z",
+    "launch_at": "2026-11-29T11:38:02.011793Z",
+    "collected_at": "2026-11-29T11:38:36.014737Z",
+    "released_at": "2026-11-29T11:38:37.248501Z"
+  },
+  "extracted_at": "2026-11-29T11:44:45.129929Z",
+  "system_message": {
+    "seq": 4,
+    "time": 1795952305653,
+    "content_count": 0,
+    "sections": [],
+    "text": "",
+    "has_read_guidance": false,
+    "has_write_guidance": false,
+    "has_edit_guidance": false
+  },
+  "request_header": {
+    "seq": 7,
+    "time": 1795952305653,
+    "tool_count": 42,
+    "tool_names": [
+      "load_workspace_dependencies",
+      "team_task_create",
+      "team_task_list",
+      "team_task_get",
+      "team_task_update",
+      "bash",
+      "read",
+      "write",
+      "edit",
+      "apply_patch",
+      "read_image",
+      "glob",
+      "grep",
+      "job_output",
+      "job_list",
+      "job_kill",
+      "schedule_create",
+      "schedule_list",
+      "schedule_view",
+      "schedule_edit",
+      "skill",
+      "get_goal",
+      "create_goal",
+      "update_goal",
+      "ask_user_question",
+      "todo_write",
+      "web_search",
+      "web_fetch",
+      "cordis_inspect",
+      "present",
+      "office_render",
+      "office_convert",
+      "office_recalculate",
+      "plugin_manager",
+      "exit_plan_mode",
+      "list_agents",
+      "wait_agent",
+      "send_message",
+      "list_subagent_models",
+      "subagent",
+      "subagent_fork",
+      "workflow"
+    ],
+    "tools": {
+      "read": {
+        "property_names": [
+          "file_path",
+          "limit",
+          "offset"
+        ],
+        "required": [
+          "file_path"
+        ],
+        "sandbox_permissions": null,
+        "justification": null,
+        "description": "Read a UTF-8 text file and return line-numbered content."
+      },
+      "write": {
+        "property_names": [
+          "content",
+          "file_path"
+        ],
+        "required": [
+          "file_path",
+          "content"
+        ],
+        "sandbox_permissions": null,
+        "justification": null,
+        "description": "Create or fully replace a UTF-8 text file."
+      },
+      "edit": {
+        "property_names": [
+          "file_path",
+          "new_string",
+          "old_string",
+          "replace_all"
+        ],
+        "required": [
+          "file_path",
+          "old_string",
+          "new_string"
+        ],
+        "sandbox_permissions": null,
+        "justification": null,
+        "description": "Edit an existing UTF-8 text file by replacing literal text."
+      },
+      "bash": {
+        "property_names": [
+          "command",
+          "description",
+          "justification",
+          "run_in_background",
+          "sandbox_permissions",
+          "timeoutMs",
+          "workdir"
+        ],
+        "required": [
+          "description",
+          "command"
+        ],
+        "sandbox_permissions": {
+          "type": "string",
+          "enum": [
+            "workspace-write",
+            "danger-full-access"
+          ],
+          "description": "The narrowest wider sandbox mode for a one-shot retry of the exact command the sandbox just denied; the retry asks the user for approval."
+        },
+        "justification": {
+          "type": "string",
+          "description": "Required with sandbox_permissions: one sentence for the user explaining why this exact command needs the wider access. Use the language of the user’s current request."
+        },
+        "description": "Execute a bash command (`bash -c`) and return its stdout/stderr. Each call runs in a fresh shell; pass `workdir` instead of using `cd`. Managed `$DSH_*` variables expose current harness environment facts. Long output is truncated to its tail; the full output is saved to a file whose path is reported when available. Provide `description` before `command` in the arguments. Before any delete or move, verify that the resolved absolute target path is the intended one; never run it against a computed path you have not checked. An unset variable expands to an empty string, so guard variables in such paths with `${VAR:?}`. Commands may run under a file sandbox; a blocked file operation is reported as `[sandbox: file access denied under <mode> mode]`, a policy denial: do not retry another way."
+      }
+    }
+  },
+  "facts": {
+    "rwe_tools_present": true,
+    "write_has_sandbox_permissions": false,
+    "edit_has_sandbox_permissions": false,
+    "bash_has_sandbox_permissions": true,
+    "system_prompt_empty": true
+  }
+}

@@ -1,0 +1,76 @@
+{
+  "generated_at": "2026-11-29T11:39:12.544338+00:00",
+  "candidate": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+  "matrix": [
+    {
+      "id": "AP-1",
+      "surface": "Composer clipboard paste ignores every attachment payload, including images",
+      "result": "fail",
+      "classification": "fleet45 residual-worsened; residual at 4e9cc501",
+      "severity": "critical"
+    },
+    {
+      "id": "AP-2",
+      "surface": "No document-level paste routing to the main/most-recent composer",
+      "result": "fail",
+      "classification": "fleet45 residual; residual at 4e9cc501",
+      "severity": "major"
+    },
+    {
+      "id": "AP-3",
+      "surface": "Document-wide drop recognition, full overlay, and blocked feedback remain unwired in the native shell",
+      "result": "fail",
+      "classification": "fleet45 changed/narrowed; residual at 4e9cc501",
+      "severity": "major"
+    },
+    {
+      "id": "AP-4",
+      "surface": "Desktop path-reference classification is bypassed; directories silently vanish",
+      "result": "fail",
+      "classification": "fleet45 residual; residual at 4e9cc501",
+      "severity": "major"
+    },
+    {
+      "id": "AP-5",
+      "surface": "Host-refusal explanation cannot be click/tap pinned",
+      "result": "fail",
+      "classification": "fleet45 residual; residual at 4e9cc501 (latent behind AP-9)",
+      "severity": "minor"
+    },
+    {
+      "id": "AP-6",
+      "surface": "Attachment object publication lacks oracle-grade integrity/immutability/durability for image/general object paths",
+      "result": "fail",
+      "classification": "fleet45 residual-narrowed; residual at 4e9cc501",
+      "severity": "major"
+    },
+    {
+      "id": "AP-7",
+      "surface": "Pure-horizontal wheel pans over the chip rail are consumed",
+      "result": "fail",
+      "classification": "fleet45 residual; residual at 4e9cc501",
+      "severity": "minor"
+    },
+    {
+      "id": "AP-8",
+      "surface": "Composer drop does not honor the can_accept_drop/machine-busy gate",
+      "result": "fail",
+      "classification": "fleet50/fleet52 regression versus fleet45; residual at 4e9cc501",
+      "severity": "major"
+    },
+    {
+      "id": "AP-9",
+      "surface": "Upload failure reasons/host refusals are discarded and failure copy is wrong",
+      "result": "fail",
+      "classification": "fleet50/fleet52 regression versus fleet45; residual at 4e9cc501",
+      "severity": "major"
+    },
+    {
+      "id": "AP-10",
+      "surface": "Submitted file echo uses the transient receipt id as attachmentId and drops the durable returned file reference",
+      "result": "fail",
+      "classification": "fleet50/fleet52 regression versus fleet45; residual at 4e9cc501",
+      "severity": "major"
+    }
+  ]
+}

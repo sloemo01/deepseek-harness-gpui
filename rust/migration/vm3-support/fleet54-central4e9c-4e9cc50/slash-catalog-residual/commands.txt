@@ -1,0 +1,17 @@
+Representative exact commands used (all read-only except artifact writes):
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/slash-catalog-residual
+cat /Users/devin/dsh-fleet54-runtime/build-manifest.json
+shasum -a 256 /tmp/dshcentralrel-target/release/dsh /tmp/dshcentralrel-target/release/dsh-gpui
+mkdir /tmp/dsh54-runtime-lock   # attempted only; never stolen
+git -C /Users/devin/repos/deepseek-harness-gpui ls-tree -r --name-only 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 rust
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -i slash 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- rust
+git -C /Users/devin/repos/deepseek-harness-gpui show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/dsh-gpui/src/main.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-commands/src/units/u144b/{catalog,directory,popup,skill_menu,surface,mod}.rs
+git -C /Users/devin/repos/deepseek-harness-gpui rev-parse 6839679c8d6163bd9a392e397c242a1b385b661f:<surface-file>
+git -C /Users/devin/repos/deepseek-harness-gpui rev-parse 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:<surface-file>
+git -C /Users/devin/repos/deepseek-harness-gpui diff --unified=8 6839679c8d6163bd9a392e397c242a1b385b661f..4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- rust/apps/dsh-gpui/src/main.rs
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'u144b|InputTriggerController|popupSelect|popup_select|dsh_client_ui_commands|dsh-client-ui-commands' 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- rust/apps/dsh-gpui
+python3 /tmp/compare-fns.py   # byte-compared exact function bodies between fleet53 and candidate
+node compare-textsearch.mjs   # mechanical oracle-fuzzysort vs Rust-u078a comparison; exit 0, mismatchCount 1
+nl -ba oracle files under /Users/devin/repos/deepseek-harness/packages/client/...  # read-only oracle references

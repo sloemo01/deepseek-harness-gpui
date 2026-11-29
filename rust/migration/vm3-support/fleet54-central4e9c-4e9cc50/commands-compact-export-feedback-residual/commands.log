@@ -1,0 +1,9 @@
+2026-11-29T11:37:25Z python3 inline sha256/mtime verification of /Users/devin/dsh-fleet54-runtime/dsh and dsh-gpui against /Users/devin/dsh-fleet54-runtime/build-manifest.json
+2026-11-29T11:37:25Z git -C /Users/devin/dsh-central-baea rev-parse HEAD  # 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057
+2026-11-29T11:41:30Z python3 collect_static.py  # exact git-show candidate/oracle mechanical static comparison
+2026-11-29T11:41:30Z git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 6839679c8d6163bd9a392e397c242a1b385b661f 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- <relevant Rust paths>  # embedded in static-analysis.json
+2026-11-29T11:51-11:55Z: observed /tmp/dsh54-runtime-lock with cat/ps/pgrep; owner remained bash-jobs-lifecycle-residual pid 29721 with child sleep 3600, so no runtime process was launched.
+2026-11-29T11:51Z: python3 /tmp/write_cef54_artifacts.py (temporary script outside artifacts, removed after use) wrote defects.json, pass-fail-matrix.json, result.json.
+2026-11-29T11:55Z: python3 heredoc wrote evidence.md.
+2026-11-29T11:55Z: killed this lane's waiting runner pid 53332 after declaring runtime blocked; verified no validate_runtime/host process or /tmp/dsh54-commands-compact-export-feedback temp tree remained.
+2026-11-29T11:56Z: validated JSON syntax for result.json, defects.json, pass-fail-matrix.json, runtime-blocked.json, binary-verification.json, candidate-typescript-oracle-file-comparison.json; checked artifact size (372K, no files over 1M).

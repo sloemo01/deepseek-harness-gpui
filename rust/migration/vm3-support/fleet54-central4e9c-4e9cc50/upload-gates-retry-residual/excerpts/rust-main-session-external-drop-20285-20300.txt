@@ -1,0 +1,16 @@
+20285:                        })
+20286:                        .child({
+20287:                            let shell = cx.weak_entity();
+20288:                            div()
+20289:                                .size_full()
+20290:                                .drag_over::<gpui::ExternalPaths>(|style, _, _, _| {
+20291:                                    style.bg(gpui::blue().opacity(0.08))
+20292:                                })
+20293:                                .on_drop::<gpui::ExternalPaths>(move |paths, _, cx| {
+20294:                                    let paths = paths.paths().to_vec();
+20295:                                    let _ = shell.update(cx, |this, cx| {
+20296:                                        this.intake_composer_paths(&paths, cx);
+20297:                                    });
+20298:                                })
+20299:                                .child(self.composer(false, column, &snapshot, window, cx))
+20300:                        }),

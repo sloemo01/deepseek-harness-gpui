@@ -1,0 +1,26 @@
+{
+  "binaries": {
+    "dsh": {
+      "manifest_mtime": "2026-11-29T11:33:17.313430+00:00",
+      "mtime_epoch": 1795951997.31343,
+      "path": "/Users/devin/dsh-fleet54-runtime/dsh",
+      "sha256": "694fafc98efc8008d6109e12cfacbee27c808d8d3ca8ed21ce19aa149c188c58",
+      "sha256_matches": true,
+      "size": 59126688
+    },
+    "dsh-gpui": {
+      "manifest_mtime": "2026-11-29T11:33:17.409582+00:00",
+      "mtime_epoch": 1795951997.4095821,
+      "path": "/Users/devin/dsh-fleet54-runtime/dsh-gpui",
+      "sha256": "571c520073f6e8bc1aaa1321e83364e8793bad1cee06ce11ac979b7c0ac911c0",
+      "sha256_matches": true,
+      "size": 59442784
+    }
+  },
+  "binary_built_at": "2026-11-29T11:33:17.537254+00:00",
+  "candidate_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+  "manifest_candidate_matches": true,
+  "screenshots": [],
+  "started_utc": "2026-11-29T11:41:13.259800Z",
+  "steps": {}
+}

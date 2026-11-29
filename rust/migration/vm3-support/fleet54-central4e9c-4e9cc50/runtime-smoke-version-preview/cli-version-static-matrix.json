@@ -1,0 +1,42 @@
+{
+  "generated_at": "2026-11-29T11:38:24.346955Z",
+  "mechanical_comparison": {
+    "default_version_exact": true,
+    "note": "Runtime probes in runtime-summary.json test exact bytes for bare --version, -V, profile-shorthand --version, and cwd .env isolation.",
+    "oracle_commander_present": true,
+    "parse_and_print_present": true
+  },
+  "oracle_expectations": {
+    "app_boundary": "`custom task --version` is forwarded to the app because parsing stops at the first unrecognized token",
+    "bare_version": "exit 0, stdout exactly version plus newline, empty stderr; no project .env load",
+    "profile_then_version": "`custom -V/--version` remains launcher-position and prints the launcher version",
+    "refs": [
+      "apps/cli/src/bin.ts:27-29",
+      "apps/cli/src/args.ts:146-155",
+      "packages/boot/app-boot/src/plugin-compatibility.ts:44-48",
+      "packages/boot/app-boot/package.json:4",
+      "apps/cli/tests/built-bin.e2e.ts:644-652",
+      "apps/cli/tests/args.spec.ts:92-96"
+    ],
+    "version_string": "0.2.3-alpha.2"
+  },
+  "rust_static": {
+    "features": {
+      "oracle_bin_reads_runtime": true,
+      "oracle_commander_version": true,
+      "oracle_version": "0.2.3-alpha.2",
+      "rust_config_line": 272,
+      "rust_default_version_literal": "0.2.3-alpha.2",
+      "rust_main_line": 49,
+      "rust_shipped_config_version_arm": true,
+      "rust_shipped_main_prints_version": true
+    },
+    "files_byte_identical_to_fleet53": [
+      "rust/apps/dsh/src/config.rs",
+      "rust/apps/dsh/src/main.rs"
+    ],
+    "shipped_binary_is_rust_apps_dsh": "rust/apps/dsh/Cargo.toml [[bin]] name=dsh",
+    "version_parse_arm": "rust/apps/dsh/src/config.rs:272",
+    "version_print": "rust/apps/dsh/src/main.rs:49"
+  }
+}

@@ -1,0 +1,16 @@
+Prelaunch verification performed before /tmp/dsh54-runtime-lock acquisition at 2026-11-29T11:33:59Z and before launch at 2026-11-29T11:33:59.847857Z. This file preserves the exact observed command output; binary-verification.json independently re-verified the same hashes/sizes after the measurement.
+
+Command:
+ls -la /Users/devin/dsh-fleet54-runtime/dsh /Users/devin/dsh-fleet54-runtime/dsh-gpui
+shasum -a 256 /Users/devin/dsh-fleet54-runtime/dsh /Users/devin/dsh-fleet54-runtime/dsh-gpui
+stat -f '%N mtime=%Sm size=%z' /Users/devin/dsh-fleet54-runtime/dsh /Users/devin/dsh-fleet54-runtime/dsh-gpui
+
+Observed output:
+-rwxr-xr-x  1 devin  staff  59126688 Nov 29 03:33 /Users/devin/dsh-fleet54-runtime/dsh
+-rwxr-xr-x  1 devin  staff  59442784 Nov 29 03:33 /Users/devin/dsh-fleet54-runtime/dsh-gpui
+694fafc98efc8008d6109e12cfacbee27c808d8d3ca8ed21ce19aa149c188c58  /Users/devin/dsh-fleet54-runtime/dsh
+571c520073f6e8bc1aaa1321e83364e8793bad1cee06ce11ac979b7c0ac911c0  /Users/devin/dsh-fleet54-runtime/dsh-gpui
+/Users/devin/dsh-fleet54-runtime/dsh mtime=Nov 29 03:33:17 2026 size=59126688
+/Users/devin/dsh-fleet54-runtime/dsh-gpui mtime=Nov 29 03:33:17 2026 size=59442784
+
+Manifest comparison: both sha256 values and sizes matched /Users/devin/dsh-fleet54-runtime/build-manifest.json, whose candidate_commit is 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057.

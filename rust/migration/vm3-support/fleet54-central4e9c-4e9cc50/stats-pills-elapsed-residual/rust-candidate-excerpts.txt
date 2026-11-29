@@ -1,0 +1,902 @@
+===== exact rust candidate 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057: rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs =====
+--- lines 185-245 ---
+  185: fn nonnegative_ms(delta: f64) -> u64 {
+  186:     if delta.is_finite() {
+  187:         delta.max(0.0) as u64
+  188:     } else {
+  189:         0
+  190:     }
+  191: }
+  192: 
+  193: /// Browser-shell fallback over the same settled window rows the shell renders.
+  194: /// Live rows are excluded because the oracle fold reads the settled legacy
+  195: /// node window; durable whole-log values still come from `sessionStats`.
+  196: pub fn derive_stats_from_browser_rows(rows: &[BrowserTranscriptRow]) -> WindowStats {
+  197:     fn tool_wall_ms(call: &crate::browser::BrowserToolCall) -> u64 {
+  198:         let mut total = 0u64;
+  199:         if let (Some(result_time), Some(call_time)) = (call.result_time, call.call_time) {
+  200:             total += nonnegative_ms(result_time - call_time);
+  201:         }
+  202:         for child in &call.sub_calls {
+  203:             total += tool_wall_ms(child);
+  204:         }
+  205:         total
+  206:     }
+  207: 
+  208:     let mut turns = BTreeSet::new();
+  209:     let mut stats = WindowStats::default();
+  210:     for row in rows {
+  211:         match row {
+  212:             BrowserTranscriptRow::Assistant(row) if row.status != "running" => {
+  213:                 turns.insert(row.turn);
+  214:                 stats.steps += 1;
+  215:                 if let Some(timing) = row.timing {
+  216:                     if let Some(start) = timing.step_start_time {
+  217:                         stats.llm_ms += nonnegative_ms(timing.completed_time - start);
+  218:                     }
+  219:                     if let (Some(start), Some(first)) =
+  220:                         (timing.step_start_time, timing.first_token_time)
+  221:                     {
+  222:                         stats.ttft_ms += nonnegative_ms(first - start);
+  223:                         stats.ttft_steps += 1;
+  224:                         if let Some(output_tokens) = usage_output_tokens(row.usage.as_ref()) {
+  225:                             stats.decode_ms += nonnegative_ms(timing.completed_time - first);
+  226:                             stats.decode_tokens += output_tokens;
+  227:                         }
+  228:                     }
+  229:                 }
+  230:             }
+  231:             BrowserTranscriptRow::Tool(row) => {
+  232:                 stats.tool_ms += tool_wall_ms(&row.call);
+  233:             }
+  234:             _ => {}
+  235:         }
+  236:     }
+  237:     stats.turns = turns.len() as u64;
+  238:     stats
+  239: }
+  240: 
+  241: /// Decode the canonical whole-log `sessionStats` wire value.
+  242: pub fn decode_session_stats(value: &Value) -> Option<SessionStatsProjection> {
+  243:     serde_json::from_value(value.clone()).ok()
+  244: }
+  245: 
+--- lines 270-335 ---
+  270:         .saturating_add(usage.cache_write_tokens)
+  271: }
+  272: 
+  273: /// Display-ready cache-hit share of prompt-side input over the durable log.
+  274: pub fn cache_hit_percent(usage: &TokenUsageProjection) -> Option<String> {
+  275:     format_cache_hit_percent(usage.cache_read_tokens, billed_input_tokens(usage), 0)
+  276: }
+  277: 
+  278: /// Compact duration: 45.2s under a minute, 2m42s from there on.
+  279: pub fn format_compact_duration(ms: f64, locale: Locale) -> String {
+  280:     let seconds = ms / 1000.0;
+  281:     if seconds < 60.0 {
+  282:         let rounded = (seconds * 10.0).round() / 10.0;
+  283:         let text = if rounded.fract() == 0.0 {
+  284:             format!("{}", rounded as u64)
+  285:         } else {
+  286:             format!("{rounded:.1}")
+  287:         };
+  288:         t_with(locale, "duration.compactSeconds", &[("seconds", text)])
+  289:     } else {
+  290:         let whole = seconds.round() as u64;
+  291:         t_with(
+  292:             locale,
+  293:             "duration.compactMinutes",
+  294:             &[
+  295:                 ("minutes", (whole / 60).to_string()),
+  296:                 ("seconds", (whole % 60).to_string()),
+  297:             ],
+  298:         )
+  299:     }
+  300: }
+  301: 
+  302: pub fn decode_speed(stats: WindowStats, locale: Locale) -> Option<String> {
+  303:     if stats.decode_ms == 0 {
+  304:         return None;
+  305:     }
+  306:     let tps = stats.decode_tokens as f64 / (stats.decode_ms as f64 / 1000.0);
+  307:     Some(t_with(
+  308:         locale,
+  309:         "message.tokensPerSecond",
+  310:         &[("tps", format_tokens_per_second(tps))],
+  311:     ))
+  312: }
+  313: 
+  314: fn exact_count(value: u64, locale: Locale) -> String {
+  315:     t_with(
+  316:         locale,
+  317:         "message.turnUsage.count",
+  318:         &[("count", format_exact_tokens(value, locale))],
+  319:     )
+  320: }
+  321: 
+  322: /// Dock entry id carried by each pill.
+  323: #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+  324: pub enum StatId {
+  325:     Activity,
+  326:     Usage,
+  327: }
+  328: 
+  329: impl StatId {
+  330:     pub const fn as_str(self) -> &'static str {
+  331:         match self {
+  332:             Self::Activity => "activity",
+  333:             Self::Usage => "usage",
+  334:         }
+  335:     }
+--- lines 380-525 ---
+  380:         segments,
+  381:         interactive,
+  382:         title,
+  383:         title_value,
+  384:         rows,
+  385:     }
+  386: }
+  387: 
+  388: /// Turn/step counts with whole-session speed. Compact keeps only the speed.
+  389: pub fn activity_pill_model(
+  390:     stats: WindowStats,
+  391:     mode: PerformanceUsageMode,
+  392:     locale: Locale,
+  393: ) -> Option<StatPillModel> {
+  394:     let speed = decode_speed(stats, locale);
+  395:     if mode == PerformanceUsageMode::Compact {
+  396:         return speed.map(|speed| {
+  397:             pill_model(
+  398:                 StatId::Activity,
+  399:                 speed,
+  400:                 None,
+  401:                 false,
+  402:                 String::new(),
+  403:                 None,
+  404:                 Vec::new(),
+  405:             )
+  406:         });
+  407:     }
+  408:     if stats.steps == 0 {
+  409:         return None;
+  410:     }
+  411:     let counts = t_with(
+  412:         locale,
+  413:         "stats.counts",
+  414:         &[
+  415:             ("turns", stats.turns.to_string()),
+  416:             ("steps", stats.steps.to_string()),
+  417:         ],
+  418:     );
+  419:     let mut rows = Vec::new();
+  420:     if stats.llm_ms > 0 {
+  421:         rows.push(StatDialogRow {
+  422:             label: t(locale, "stats.dialog.llmTime"),
+  423:             value: format_compact_duration(stats.llm_ms as f64, locale),
+  424:         });
+  425:     }
+  426:     if stats.tool_ms > 0 {
+  427:         rows.push(StatDialogRow {
+  428:             label: t(locale, "stats.dialog.toolTime"),
+  429:             value: format_compact_duration(stats.tool_ms as f64, locale),
+  430:         });
+  431:     }
+  432:     if stats.ttft_steps > 0 {
+  433:         rows.push(StatDialogRow {
+  434:             label: t(locale, "stats.dialog.ttft"),
+  435:             value: format_compact_duration(stats.ttft_ms as f64 / stats.ttft_steps as f64, locale),
+  436:         });
+  437:     }
+  438:     if let Some(speed) = &speed {
+  439:         rows.push(StatDialogRow {
+  440:             label: t(locale, "stats.dialog.speed"),
+  441:             value: speed.clone(),
+  442:         });
+  443:     }
+  444:     let interactive = !rows.is_empty();
+  445:     Some(pill_model(
+  446:         StatId::Activity,
+  447:         counts.clone(),
+  448:         speed,
+  449:         interactive,
+  450:         t(locale, "stats.dialog.title"),
+  451:         interactive.then_some(counts),
+  452:         rows,
+  453:     ))
+  454: }
+  455: 
+  456: /// Whole-log token total and cache hit. Compact keeps only cache hit.
+  457: pub fn usage_pill_model(
+  458:     usage: Option<&TokenUsageProjection>,
+  459:     mode: PerformanceUsageMode,
+  460:     locale: Locale,
+  461: ) -> Option<StatPillModel> {
+  462:     let usage = usage?;
+  463:     if billed_input_tokens(usage) == 0 && usage.output_tokens == 0 {
+  464:         return None;
+  465:     }
+  466:     let cache_hit = cache_hit_percent(usage);
+  467:     let cache_hit_text = cache_hit
+  468:         .as_ref()
+  469:         .map(|percent| t_with(locale, "stats.cacheHit", &[("percent", percent.clone())]));
+  470:     if mode == PerformanceUsageMode::Compact {
+  471:         return cache_hit_text.map(|cache_hit| {
+  472:             pill_model(
+  473:                 StatId::Usage,
+  474:                 cache_hit,
+  475:                 None,
+  476:                 false,
+  477:                 String::new(),
+  478:                 None,
+  479:                 Vec::new(),
+  480:             )
+  481:         });
+  482:     }
+  483:     let total = billed_input_tokens(usage).saturating_add(usage.output_tokens);
+  484:     let total_text = t_with(
+  485:         locale,
+  486:         "message.turnUsage.count",
+  487:         &[("count", format_tokens(total, locale))],
+  488:     );
+  489:     let mut rows = Vec::new();
+  490:     if let Some(cache_hit) = cache_hit {
+  491:         rows.push(StatDialogRow {
+  492:             label: t(locale, "message.turnUsage.cacheHit"),
+  493:             value: format!("{cache_hit}%"),
+  494:         });
+  495:     }
+  496:     rows.push(StatDialogRow {
+  497:         label: t(locale, "message.turnUsage.input"),
+  498:         value: exact_count(usage.uncached_input_tokens, locale),
+  499:     });
+  500:     rows.push(StatDialogRow {
+  501:         label: t(locale, "message.turnUsage.cacheRead"),
+  502:         value: exact_count(usage.cache_read_tokens, locale),
+  503:     });
+  504:     if usage.cache_write_tokens != 0 {
+  505:         rows.push(StatDialogRow {
+  506:             label: t(locale, "message.turnUsage.cacheWrite"),
+  507:             value: exact_count(usage.cache_write_tokens, locale),
+  508:         });
+  509:     }
+  510:     rows.push(StatDialogRow {
+  511:         label: t(locale, "message.turnUsage.output"),
+  512:         value: exact_count(usage.output_tokens, locale),
+  513:     });
+  514:     Some(pill_model(
+  515:         StatId::Usage,
+  516:         total_text,
+  517:         cache_hit_text,
+  518:         true,
+  519:         t(locale, "stats.dialog.usageTitle"),
+  520:         Some(exact_count(total, locale)),
+  521:         rows,
+  522:     ))
+  523: }
+  524: 
+  525: /// Resolve both ordered dock readings from canonical projection values and the
+--- lines 545-575 ---
+  545: }
+  546: 
+  547: /// Dialog open state shared by the two dock pills. At most one is open.
+  548: #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+  549: pub struct ComposerStatsOpen {
+  550:     pub activity: bool,
+  551:     pub usage: bool,
+  552: }
+  553: 
+  554: #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+  555: pub enum StatsPillGesture {
+  556:     Toggle(StatId),
+  557:     Close(StatId),
+  558:     CloseAll,
+  559: }
+  560: 
+  561: /// Shell reducer for click, outside-pointer, Escape, and mode transitions.
+  562: pub fn apply_stats_pill_gesture(state: &mut ComposerStatsOpen, gesture: StatsPillGesture) {
+  563:     match gesture {
+  564:         StatsPillGesture::Toggle(stat) => {
+  565:             let next = !match stat {
+  566:                 StatId::Activity => state.activity,
+  567:                 StatId::Usage => state.usage,
+  568:             };
+  569:             state.activity = false;
+  570:             state.usage = false;
+  571:             match stat {
+  572:                 StatId::Activity => state.activity = next,
+  573:                 StatId::Usage => state.usage = next,
+  574:             }
+  575:         }
+--- lines 690-710 ---
+  690:         .overflow_y_scroll()
+  691:         .p(px(16.0))
+  692:         .rounded(px(16.0))
+  693:         .border(px(0.5))
+  694:         .border_color(p.alias_border_l2)
+  695:         .bg(p.specific_menu)
+  696:         .shadow(cx.theme().elevation_prominent(p.alias_border_l1))
+  697:         .text_size(px(12.0))
+  698:         .line_height(px(18.0))
+  699:         .text_color(p.alias_label_secondary)
+  700:         .child(title)
+  701:         .child(div().h(px(0.5)).mb(px(10.0)).bg(p.alias_border_l1))
+  702:         .child(div().flex().flex_col().children(rows))
+  703:         .on_mouse_down_out(move |_, window, cx| close(StatsPillGesture::Close(stat), window, cx))
+  704:         .into_any_element();
+  705:     deferred(panel).into_any_element()
+  706: }
+  707: 
+  708: fn pinned_stat_tooltip(
+  709:     text: &str,
+  710:     stat: StatId,
+--- lines 775-795 ---
+  775:     if model.interactive {
+  776:         pill = pill
+  777:             .cursor_pointer()
+  778:             .focusable()
+  779:             .tab_index(0)
+  780:             .focus_ring(cx)
+  781:             .hover(move |style| {
+  782:                 style
+  783:                     .bg(p.alias_interactive_bg_hover)
+  784:                     .text_color(p.alias_label_secondary)
+  785:             })
+  786:             .on_click(move |_, window, cx| click(StatsPillGesture::Toggle(stat), window, cx))
+  787:             .on_key_down(move |event, window, cx| {
+  788:                 if event.keystroke.key == "escape" {
+  789:                     escape(StatsPillGesture::Close(stat), window, cx);
+  790:                 }
+  791:             });
+  792:     } else {
+  793:         pill = pill
+  794:             .cursor_pointer()
+  795:             .on_click(move |_, window, cx| pin(StatsPillGesture::Toggle(stat), window, cx));
+
+===== exact rust candidate 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057: rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs =====
+--- lines 25-50 ---
+   25: #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+   26: pub struct ContextOccupancy {
+   27:     pub percent: u64,
+   28:     pub used_tokens: u64,
+   29:     pub context_window: u64,
+   30: }
+   31: 
+   32: /// Resolve bounded display occupancy from independently updated pressure fields.
+   33: pub fn context_occupancy(pressure: Option<ContextPressureProjection>) -> Option<ContextOccupancy> {
+   34:     let pressure = pressure?;
+   35:     let used_tokens = pressure.projected_tokens.or(pressure.pressure_tokens)?;
+   36:     let context_window = pressure.context_window?;
+   37:     let percent = if context_window == 0 {
+   38:         100
+   39:     } else {
+   40:         ((used_tokens as f64 / context_window as f64) * 100.0).round() as u64
+   41:     };
+   42:     Some(ContextOccupancy {
+   43:         percent: percent.min(100),
+   44:         used_tokens,
+   45:         context_window,
+   46:     })
+   47: }
+   48: 
+   49: /// Compact localized count using K or M templates when needed.
+   50: pub fn format_tokens(value: u64, language: &str) -> String {
+--- lines 315-335 ---
+  315:         } else {
+  316:             palette.alias_label_tertiary
+  317:         })
+  318:         .when(state.open, |style| {
+  319:             style.bg(palette.alias_interactive_bg_hover)
+  320:         })
+  321:         .text_size(px(metrics::TRIGGER_FONT_SIZE))
+  322:         .line_height(px(metrics::TRIGGER_LINE_HEIGHT))
+  323:         .whitespace_nowrap()
+  324:         .on_click(move |_, window, cx| toggle(ContextMeterGesture::Toggle, window, cx))
+  325:         .on_key_down(move |event, window, cx| {
+  326:             if event.keystroke.key == "escape" {
+  327:                 close(ContextMeterGesture::Close, window, cx);
+  328:             }
+  329:         })
+  330:         .child(occupancy_ring(
+  331:             occupancy.percent,
+  332:             palette.alias_border_l3.into(),
+  333:             palette.alias_label_tertiary.into(),
+  334:         ))
+  335:         .child(reading.clone());
+--- lines 470-485 ---
+  470:             .rounded(px(metrics::PANEL_RADIUS))
+  471:             .border(px(0.5))
+  472:             .border_color(palette.alias_border_l2)
+  473:             .bg(palette.specific_menu)
+  474:             .shadow(cx.theme().elevation_prominent(palette.alias_border_l1))
+  475:             .text_size(px(metrics::PANEL_FONT_SIZE))
+  476:             .line_height(px(metrics::PANEL_LINE_HEIGHT))
+  477:             .text_color(palette.alias_label_secondary)
+  478:             .children(panel_children)
+  479:             .on_mouse_down_out(move |_, window, cx| close(ContextMeterGesture::Close, window, cx));
+  480:         root = root.child(deferred(panel));
+  481:     }
+  482:     Some(root.into_any_element())
+  483: }
+  484: 
+  485: #[cfg(test)]
+
+===== exact rust candidate 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057: rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs =====
+--- lines 1188-1205 ---
+ 1188:             .min_h(px(22.0));
+ 1189:         if let Some(dock) = dock {
+ 1190:             dock_row = dock_row.child(dock);
+ 1191:         }
+ 1192:         if !facts.activity_expanded {
+ 1193:             let entity = cx.entity();
+ 1194:             let dispatch: ContextMeterDispatch = Rc::new(move |gesture, _, cx| {
+ 1195:                 let _ = entity.update(cx, |this, cx| {
+ 1196:                     match gesture {
+ 1197:                         ContextMeterGesture::Toggle => this.context_meter.toggle(),
+ 1198:                         ContextMeterGesture::Close => this.context_meter.close(),
+ 1199:                     }
+ 1200:                     cx.notify();
+ 1201:                 });
+ 1202:             });
+ 1203:             if let Some(meter) = render_context_meter(
+ 1204:                 &self.context_meter,
+ 1205:                 &language,
+
+===== exact rust candidate 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057: rust/apps/dsh-gpui/src/main.rs =====
+--- lines 4555-4580 ---
+ 4555:     right_strip_scrolls: HashMap<String, ScrollHandle>,
+ 4556:     last_viewport: f32,
+ 4557:     composer: Entity<InputBar>,
+ 4558:     goal_strip: Entity<GoalStrip>,
+ 4559:     goal_projection: Rc<RefCell<Option<GoalProjection>>>,
+ 4560:     goal_projection_slot: Rc<RefCell<SlotSnapshot<GoalProjection>>>,
+ 4561:     goal_current_ref: Rc<RefCell<Option<GoalRef>>>,
+ 4562:     goal_running: Rc<Cell<bool>>,
+ 4563:     goal_session_id: Rc<RefCell<String>>,
+ 4564:     goal_activation_bus: Rc<GoalActivationBus>,
+ 4565:     goal_activation_source: goal_ui::GoalActivationSource,
+ 4566:     _goal_activation_subscription: Box<dyn FnOnce()>,
+ 4567:     composer_placeholder_mode: ComposerPlaceholderMode,
+ 4568:     composer_submitting: bool,
+ 4569:     composer_submit_gate: Rc<Cell<bool>>,
+ 4570:     composer_stats_open: ComposerStatsOpen,
+ 4571:     composer_stats_mode: PerformanceUsageMode,
+ 4572:     composer_stats_dispatch: StatsPillDispatch,
+ 4573:     composer_attachments: Vec<NativeComposerAttachment>,
+ 4574:     composer_attachment_view: Entity<AttachmentView>,
+ 4575:     composer_attachment_session: Option<String>,
+ 4576:     command_catalog: BTreeMap<String, Vec<NativeCommandDescriptor>>,
+ 4577:     command_catalog_loading: BTreeSet<String>,
+ 4578:     skill_catalog: BTreeMap<String, Vec<NativeSkillEntry>>,
+ 4579:     skill_catalog_loading: BTreeSet<String>,
+ 4580:     command_menu_candidates: Rc<
+--- lines 7680-7705 ---
+ 7680:                 dsh_client_ui_chat::units::u115a::stats_pills::StatsPillGesture::CloseAll,
+ 7681:             );
+ 7682:         }
+ 7683:         self.sync_chat_preference_rows(cx);
+ 7684:     }
+ 7685: 
+ 7686:     fn setting(&self, ns: &str, key: &str) -> Option<&Value> {
+ 7687:         self.settings_values.get(ns)?.get("value")?.get(key)
+ 7688:     }
+ 7689: 
+ 7690:     fn close_stats_popover_on_escape(&mut self, event: &KeyDownEvent, cx: &mut Context<Self>) {
+ 7691:         if event.keystroke.key == "escape"
+ 7692:             && self.composer_stats_open != ComposerStatsOpen::default()
+ 7693:         {
+ 7694:             self.composer_stats_open = ComposerStatsOpen::default();
+ 7695:             cx.notify();
+ 7696:         }
+ 7697:     }
+ 7698: 
+ 7699:     fn performance_usage_mode(&self) -> PerformanceUsageMode {
+ 7700:         match self
+ 7701:             .setting("ui-chat", "performanceUsage")
+ 7702:             .and_then(Value::as_str)
+ 7703:         {
+ 7704:             Some("compact") => PerformanceUsageMode::Compact,
+ 7705:             _ => PerformanceUsageMode::Detailed,
+--- lines 9408-9435 ---
+ 9408: 
+ 9409:     fn shortcut_context(
+ 9410:         &self,
+ 9411:         source: ShortcutSource,
+ 9412:         window: &Window,
+ 9413:         cx: &App,
+ 9414:     ) -> ShortcutContext {
+ 9415:         ShortcutContext {
+ 9416:             source: Some(source),
+ 9417:             region: self.shortcut_region(window, cx),
+ 9418:             modal: self.shortcut_modal(cx),
+ 9419:             target: None,
+ 9420:         }
+ 9421:     }
+ 9422: 
+ 9423:     fn shortcut_key_down(
+ 9424:         &mut self,
+ 9425:         event: &KeyDownEvent,
+ 9426:         window: &mut Window,
+ 9427:         cx: &mut Context<Self>,
+ 9428:     ) {
+ 9429:         let identity = gpui_key_identity(&event.keystroke);
+ 9430:         if self.shortcut_recording_active
+ 9431:             || identity.code.is_empty()
+ 9432:             || identity.composition
+ 9433:             || identity.alt_graph
+ 9434:         {
+ 9435:             return;
+--- lines 9600-9630 ---
+ 9600:             });
+ 9601:         }
+ 9602:         let settlements = std::mem::take(&mut self.shortcut_settlements);
+ 9603:         for (write, result) in settlements {
+ 9604:             self.shortcut_reference.update(cx, |reference, cx| {
+ 9605:                 reference.settle(&write, result, window, cx);
+ 9606:             });
+ 9607:         }
+ 9608:     }
+ 9609: 
+ 9610:     fn escape_key_down(
+ 9611:         &mut self,
+ 9612:         event: &KeyDownEvent,
+ 9613:         window: &mut Window,
+ 9614:         cx: &mut Context<Self>,
+ 9615:     ) {
+ 9616:         if gpui_key_identity(&event.keystroke).code == "Escape" {
+ 9617:             self.close_drawer_surface(window, cx);
+ 9618:             cx.stop_propagation();
+ 9619:         }
+ 9620:     }
+ 9621: 
+ 9622:     fn begin_settings_open(&mut self, cx: &mut Context<Self>) {
+ 9623:         if !self.settings_state.open {
+ 9624:             self.settings_focus_pending = true;
+ 9625:             InputModality::set(cx, InputModality::Pointer);
+ 9626:         }
+ 9627:         self.settings_state.open();
+ 9628:     }
+ 9629: 
+ 9630:     fn open_settings_modal(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+--- lines 18870-18895 ---
+18870:                     0,
+18871:                     false,
+18872:                     false,
+18873:                     false,
+18874:                     false,
+18875:                 ),
+18876:             }
+18877:         };
+18878:         let continuable_subagent = subagent
+18879:             .as_ref()
+18880:             .is_some_and(|address| address.mode == api::SubagentMode::Continuable);
+18881:         let stats: WindowStats = projections
+18882:             .session_stats
+18883:             .map(Into::into)
+18884:             .unwrap_or_else(|| derive_stats_from_browser_rows(&transcript.rows));
+18885:         let activity = (!hero && session_present)
+18886:             .then(|| activity_pill_model(stats, performance_mode, locale))
+18887:             .flatten();
+18888:         let usage = (!hero && session_present)
+18889:             .then(|| usage_pill_model(projections.token_usage.as_ref(), performance_mode, locale))
+18890:             .flatten();
+18891:         let placeholder_key = match self.composer_placeholder_mode {
+18892:             ComposerPlaceholderMode::Hero => "placeholder.hero",
+18893:             ComposerPlaceholderMode::Session => "placeholder.default",
+18894:         };
+18895:         let command_claim = if draft.starts_with('/') {
+
+===== exact rust candidate 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057: rust/crates/client/ui-core/src/chat/format.rs =====
+--- lines 1-115 ---
+    1: //! Pure display formatting shared by Chat rows, statistics, and navigation.
+    2: 
+    3: use crate::locale::Locale;
+    4: use chrono::{Datelike, Local, TimeZone, Timelike};
+    5: 
+    6: use crate::chat::locale::{common_t, t_with};
+    7: 
+    8: /// Compact token count: 517 / 12.2K / 517K / 1.2M.
+    9: pub fn format_tokens(value: u64, locale: Locale) -> String {
+   10:     fn scaled(candidate: f64) -> String {
+   11:         if candidate >= 100.0 {
+   12:             format!("{}", candidate.round() as u64)
+   13:         } else {
+   14:             let rounded = (candidate * 10.0).round() / 10.0;
+   15:             if rounded.fract() == 0.0 {
+   16:                 format!("{}", rounded as u64)
+   17:             } else {
+   18:                 format!("{rounded:.1}")
+   19:             }
+   20:         }
+   21:     }
+   22:     if value < 1_000 {
+   23:         value.to_string()
+   24:     } else if value < 1_000_000 {
+   25:         common_t(locale, "number.thousand").replace("{value}", &scaled(value as f64 / 1_000.0))
+   26:     } else {
+   27:         common_t(locale, "number.million").replace("{value}", &scaled(value as f64 / 1_000_000.0))
+   28:     }
+   29: }
+   30: 
+   31: /// Exact integer token count with locale-owned digit grouping.
+   32: pub fn format_exact_tokens(value: u64, locale: Locale) -> String {
+   33:     let digits = value.to_string();
+   34:     let mut groups = Vec::new();
+   35:     let bytes = digits.as_bytes();
+   36:     let mut end = bytes.len();
+   37:     while end > 0 {
+   38:         let start = end.saturating_sub(3);
+   39:         groups.push(&digits[start..end]);
+   40:         end = start;
+   41:     }
+   42:     groups.reverse();
+   43:     groups.join(&crate::chat::locale::t(locale, "number.groupSeparator"))
+   44: }
+   45: 
+   46: /// Round a cache-read ratio to exact percentage units, with positive ties rounded up.
+   47: fn rounded_percent_units(cache_read_tokens: u64, denominator: u64, decimal_places: u8) -> u64 {
+   48:     let units_per_percent = if decimal_places == 0 { 1 } else { 10 };
+   49:     let scale = units_per_percent * 100;
+   50:     let doubled_scale = scale * 2;
+   51:     let denominator_quotient = denominator / doubled_scale;
+   52:     let denominator_remainder = denominator % doubled_scale;
+   53:     let mut lower = 0;
+   54:     let mut upper = scale;
+   55:     while lower < upper {
+   56:         let candidate = (lower + upper).div_ceil(2);
+   57:         let factor = candidate * 2 - 1;
+   58:         let threshold = factor * denominator_quotient
+   59:             + (factor * denominator_remainder).div_ceil(doubled_scale);
+   60:         if cache_read_tokens >= threshold {
+   61:             lower = candidate;
+   62:         } else {
+   63:             upper = candidate - 1;
+   64:         }
+   65:     }
+   66:     lower
+   67: }
+   68: 
+   69: fn display_percent_units(units: u64, decimal_places: u8) -> String {
+   70:     if decimal_places == 0 {
+   71:         return units.to_string();
+   72:     }
+   73:     let whole = units / 10;
+   74:     let tenths = units % 10;
+   75:     if tenths == 0 {
+   76:         whole.to_string()
+   77:     } else {
+   78:         format!("{whole}.{tenths}")
+   79:     }
+   80: }
+   81: 
+   82: /// Display-ready cache-hit share without rounding a partial hit to 100%.
+   83: pub fn format_cache_hit_percent(
+   84:     cache_read_tokens: u64,
+   85:     prompt_tokens: u64,
+   86:     decimal_places: u8,
+   87: ) -> Option<String> {
+   88:     if prompt_tokens == 0 {
+   89:         return None;
+   90:     }
+   91:     let missed_input_tokens = prompt_tokens.saturating_sub(cache_read_tokens);
+   92:     if missed_input_tokens == 0 {
+   93:         return Some("100".into());
+   94:     }
+   95:     let rounded_units = rounded_percent_units(cache_read_tokens, prompt_tokens, decimal_places);
+   96:     let full_hit_units = if decimal_places == 0 { 100 } else { 1_000 };
+   97:     if rounded_units < full_hit_units {
+   98:         return Some(display_percent_units(rounded_units, decimal_places));
+   99:     }
+  100: 
+  101:     let mut distinguishing_places = 1u32;
+  102:     let mut scaled_double_gap = missed_input_tokens.saturating_mul(200);
+  103:     let denominator_tens = prompt_tokens / 10;
+  104:     while scaled_double_gap <= denominator_tens {
+  105:         scaled_double_gap = scaled_double_gap.saturating_mul(10);
+  106:         distinguishing_places += 1;
+  107:     }
+  108:     let denominator_ones = prompt_tokens % 10;
+  109:     let mut rounded_loss = 5u64;
+  110:     for loss in 1..5u64 {
+  111:         let factor = loss * 2 + 1;
+  112:         let threshold = factor * denominator_tens + factor * denominator_ones / 10;
+  113:         if scaled_double_gap <= threshold {
+  114:             rounded_loss = loss;
+  115:             break;
+
+===== exact rust candidate 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057: rust/crates/session/session-stats/src/units/u028c/mod.rs =====
+--- lines 160-310 ---
+  160:     /// Events that change nothing return a value-equal state; the projection
+  161:     /// registry must gate its change feed on equality, exactly as the
+  162:     /// TypeScript seam gates on the `Object.is` reference the fold preserves.
+  163:     ///
+  164:     /// Event `data` is a durable/queued boundary in Rust where TypeScript
+  165:     /// trusts the static type: a payload missing the fields one event type
+  166:     /// requires reads as non-matching instead of failing the fold.
+  167:     pub fn apply(
+  168:         state: &SessionStatsState,
+  169:         kind: &str,
+  170:         time: i64,
+  171:         data: &Value,
+  172:     ) -> SessionStatsState {
+  173:         let mut next = state.clone();
+  174:         match kind {
+  175:             "step/start" => {
+  176:                 let (Some(turn), Some(step)) = (
+  177:                     nonnegative_field(data, "turn"),
+  178:                     nonnegative_field(data, "step"),
+  179:                 ) else {
+  180:                     return next;
+  181:                 };
+  182:                 next.open_step = Some(OpenStepBoundary {
+  183:                     turn,
+  184:                     step,
+  185:                     start_time: time,
+  186:                     first_token_time: None,
+  187:                 });
+  188:             }
+  189:             "assistant/attempt" => {
+  190:                 let (Some(turn), Some(step)) = (
+  191:                     nonnegative_field(data, "turn"),
+  192:                     nonnegative_field(data, "step"),
+  193:                 ) else {
+  194:                     return next;
+  195:                 };
+  196:                 let Some(open) = next.open_step else {
+  197:                     return next;
+  198:                 };
+  199:                 if open.turn != turn || open.step != step {
+  200:                     return next;
+  201:                 }
+  202:                 if open.first_token_time.is_some() {
+  203:                     return next;
+  204:                 }
+  205:                 let Some(first) = stream_first_token_time(data) else {
+  206:                     return next;
+  207:                 };
+  208:                 next.open_step = Some(OpenStepBoundary {
+  209:                     first_token_time: Some(first),
+  210:                     ..open
+  211:                 });
+  212:             }
+  213:             "assistant/message" => {
+  214:                 let (Some(turn), Some(step)) = (
+  215:                     nonnegative_field(data, "turn"),
+  216:                     nonnegative_field(data, "step"),
+  217:                 ) else {
+  218:                     return next;
+  219:                 };
+  220:                 let Some(open) = next.open_step else {
+  221:                     return next;
+  222:                 };
+  223:                 if open.turn != turn || open.step != step {
+  224:                     return next;
+  225:                 }
+  226:                 let first_token = open
+  227:                     .first_token_time
+  228:                     .or_else(|| stream_first_token_time(data));
+  229:                 // One assembled message per step: closing the boundary means a
+  230:                 // defensive duplicate cannot accrue twice.
+  231:                 next.llm_ms += elapsed_ms(time, open.start_time);
+  232:                 next.open_step = None;
+  233:                 if let Some(first_token) = first_token {
+  234:                     next.ttft_ms += elapsed_ms(first_token, open.start_time);
+  235:                     next.ttft_steps += 1;
+  236:                     if let Some(output_tokens) = usage_output_tokens(data.get("usage")) {
+  237:                         next.decode_ms += elapsed_ms(time, first_token);
+  238:                         next.decode_tokens += output_tokens;
+  239:                     }
+  240:                 }
+  241:             }
+  242:             "tool/call" => {
+  243:                 let Some(call_id) = data.get("callId").and_then(Value::as_str) else {
+  244:                     return next;
+  245:                 };
+  246:                 next.pending_calls.insert(call_id.to_owned(), time);
+  247:             }
+  248:             "tool/result" => {
+  249:                 // Own-key check: callId is provider-minted (model/tool JSON
+  250:                 // boundary); an unmatched result — crash recovery emits results
+  251:                 // with no preceding tool/call — must read as unmatched. A
+  252:                 // string-keyed map lookup is inherently own-key, so the
+  253:                 // TypeScript `Object.hasOwn` prototype-collision hazard cannot
+  254:                 // occur here.
+  255:                 let Some(call_id) = data
+  256:                     .get("message")
+  257:                     .and_then(|message| message.get("source"))
+  258:                     .and_then(|source| source.get("callId"))
+  259:                     .and_then(Value::as_str)
+  260:                 else {
+  261:                     return next;
+  262:                 };
+  263:                 let Some(dispatched) = next.pending_calls.remove(call_id) else {
+  264:                     return next;
+  265:                 };
+  266:                 next.tool_ms += elapsed_ms(time, dispatched);
+  267:             }
+  268:             "step/end" => {
+  269:                 let Some(turn) = nonnegative_field(data, "turn") else {
+  270:                     return next;
+  271:                 };
+  272:                 if next.last_turn != Some(turn) {
+  273:                     next.turns += 1;
+  274:                 }
+  275:                 next.steps += 1;
+  276:                 next.last_turn = Some(turn);
+  277:                 next.open_step = None;
+  278:             }
+  279:             "turn/end" => {
+  280:                 // A call whose result never landed belongs to a cancelled or
+  281:                 // failed turn; results always land within their turn, so drop
+  282:                 // the leftovers instead of growing persisted state forever.
+  283:                 next.pending_calls.clear();
+  284:             }
+  285:             _ => {}
+  286:         }
+  287:         next
+  288:     }
+  289: 
+  290:     /// Fold one durable session-log envelope; see [`Self::apply`].
+  291:     pub fn apply_event(state: &SessionStatsState, event: &EventEnvelope) -> SessionStatsState {
+  292:         Self::apply(state, &event.kind, event.time, &event.data)
+  293:     }
+  294: 
+  295:     /// The wire view: exactly the totals, without the in-flight boundaries.
+  296:     pub fn view(state: &SessionStatsState) -> SessionStatsProjection {
+  297:         SessionStatsProjection {
+  298:             turns: state.turns,
+  299:             steps: state.steps,
+  300:             llm_ms: state.llm_ms,
+  301:             tool_ms: state.tool_ms,
+  302:             ttft_ms: state.ttft_ms,
+  303:             ttft_steps: state.ttft_steps,
+  304:             decode_ms: state.decode_ms,
+  305:             decode_tokens: state.decode_tokens,
+  306:         }
+  307:     }
+  308: }
+  309: 
+  310: #[cfg(test)]
+
+===== exact rust candidate 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057: rust/apps/dsh-gpui/src/main.rs close_drawer_surface addition =====
+--- lines 10705-10745 ---
+10705:     }
+10706: 
+10707:     fn close_drawer(&mut self, _: &CloseDrawer, window: &mut Window, cx: &mut Context<Self>) {
+10708:         self.close_drawer_surface(window, cx);
+10709:     }
+10710: 
+10711:     fn close_drawer_surface(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+10712:         if self.terminal_shell_menu_open {
+10713:             self.close_terminal_shell_menu();
+10714:             cx.notify();
+10715:             return;
+10716:         }
+10717:         if self.settings_state.open {
+10718:             self.settings_state.close();
+10719:             cx.notify();
+10720:             return;
+10721:         }
+10722:         if self.sidebar_state.more_open {
+10723:             self.sidebar_state.more_open = false;
+10724:             window.focus(&self.sidebar_more_focus.anchor);
+10725:             cx.notify();
+10726:             return;
+10727:         }
+10728:         if SidebarPresentation::for_viewport(f32::from(window.viewport_size().width))
+10729:             == SidebarPresentation::Drawer
+10730:         {
+10731:             self.sidebar_open = false;
+10732:             self.sidebar_state.collapsed = true;
+10733:             cx.notify();
+10734:         }
+10735:     }
+10736: 
+10737:     fn start_workspace_session(&mut self, workspace_id: String, cx: &mut Context<Self>) {
+10738:         let (sessions, workspaces, terminals) = {
+10739:             let runtime = self.runtime.read(cx);
+10740:             (
+10741:                 runtime.sessions.clone(),
+10742:                 runtime.workspaces.clone(),
+10743:                 runtime.terminals.clone(),
+10744:             )
+10745:         };

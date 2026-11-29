@@ -1,0 +1,185 @@
+--- lines 13-33 ---
+   13	.dock {
+   14	  display: flex;
+   15	  align-items: center;
+   16	  justify-content: center;
+   17	  gap: 12px;
+   18	  max-width: 100%;
+   19	  padding-top: 4px;
+   20	}
+   21	
+   22	/* The docked composer reserves one statistics row before its readings
+   23	   arrive, so the projections landing never change the composer height. The
+   24	   row height matches the readings: a 20px secondary line plus 1px block
+   25	   padding (ui-chat StatsPills `.pill`, ContextMeter `.trigger`). A minimum,
+   26	   not a fixed height, so taller readings still size the row. */
+   27	.root:not(.hero) > .dock {
+   28	  min-height: calc(22px + var(--dsh-content-font-delta-secondary, 0px));
+   29	}
+   30	
+   31	.hero .dock:empty {
+   32	  display: none;
+   33	}
+
+--- lines 210-220 ---
+  210	/* Claim ghost hint as generated content after the last paragraph: the bar
+  211	   sets --dsh-composer-hint (a quoted string) while the claim's args are
+  212	   blank; without the variable the declaration is invalid and nothing shows. */
+  213	.input p:last-child::after {
+  214	  content: var(--dsh-composer-hint);
+  215	  color: var(--dsw-alias-label-caption);
+  216	}
+  217	
+  218	.input[data-composer-composing] p:last-child::after {
+  219	  content: none;
+  220	}
+
+--- lines 273-345 ---
+  273	.row {
+  274	  display: flex;
+  275	  flex-wrap: wrap;
+  276	  align-items: center;
+  277	  justify-content: space-between;
+  278	  gap: 12px;
+  279	  padding: 4px 8px 8px;
+  280	  min-width: 0;
+  281	  /* Size container so the chips inside can collapse to icon-only when the
+  282	     card runs out of row width (PermissionSelect @container rule). Anonymous
+  283	     on purpose: CSS modules hash container-name per module, so a name declared
+  284	     here can never match a query in another module's sheet. */
+  285	  container-type: inline-size;
+  286	}
+  287	
+  288	.row[data-model-compact] {
+  289	  --dsh-composer-model-text-display: none;
+  290	  --dsh-composer-model-icon-display: block;
+  291	}
+  292	
+  293	.tools,
+  294	.modes,
+  295	.trailing {
+  296	  display: flex;
+  297	  align-items: center;
+  298	  min-width: 0;
+  299	}
+  300	
+  301	/* figma 75:8208 drew 16 between + and the mode chips and 4 between Plan /
+  302	   Read-only; both gaps settled on 12 so the pill chips read as separate
+  303	   controls without drifting from the + control. */
+  304	.tools {
+  305	  gap: 12px;
+  306	}
+  307	
+  308	.modes {
+  309	  gap: 12px;
+  310	}
+  311	
+  312	.trailing {
+  313	  flex: none;
+  314	  /* Wrap keeps the left mode chips and the right controls apart when the card
+  315	     runs out of row width: the trailing group (model + send) moves to its own
+  316	     line instead of the left group shrinking until its chip overlaps the
+  317	     model trigger (external:107). The auto margin re-anchors it right on the
+  318	     wrapped line; on a single line space-between already pins it right. */
+  319	  margin-left: auto;
+  320	  gap: 12px;
+  321	}
+  322	
+  323	/* Compact spacing preserves room for the fixed-width controls in narrow cards. */
+  324	@container (max-width: 560px) {
+  325	  .tools,
+  326	  .modes,
+  327	  .trailing {
+  328	    gap: 8px;
+  329	  }
+  330	}
+  331	
+  332	/* The attachment and send controls share a diameter and vertical center. */
+  333	.add {
+  334	  display: grid;
+  335	  place-items: center;
+  336	  flex: none;
+  337	  width: 32px;
+  338	  height: 32px;
+  339	  border: none;
+  340	  border-radius: 999px;
+  341	  corner-shape: round;
+  342	  background: var(--dsw-specific-selector);
+  343	  color: var(--dsw-alias-label-primary);
+  344	  cursor: pointer;
+  345	}
+
+--- lines 392-463 ---
+  392	/* The send control keeps its semantic primary fill in both palettes. */
+  393	.primary {
+  394	  display: grid;
+  395	  place-items: center;
+  396	  flex: none;
+  397	  width: 32px;
+  398	  height: 32px;
+  399	  border: none;
+  400	  border-radius: 999px;
+  401	  corner-shape: round;
+  402	  background: var(--dsw-alias-button-info-fill);
+  403	  /* On-color ink, not the foreground token: the arrow stays white on the blue
+  404	     fill in both themes (design 34:10465). */
+  405	  color: var(--dsw-alias-label-on-color);
+  406	  cursor: pointer;
+  407	  transition: background-color 100ms ease;
+  408	}
+  409	
+  410	/* Solid artwork uses a smaller footprint than the thin send arrow. */
+  411	.continueIcon {
+  412	  transform: scale(1.5);
+  413	}
+  414	
+  415	@media (hover: hover) {
+  416	  .primary:hover:not(:disabled) {
+  417	    background: var(--dsw-alias-button-info-hover);
+  418	  }
+  419	}
+  420	
+  421	.primary:disabled {
+  422	  opacity: 0.4;
+  423	  cursor: default;
+  424	}
+  425	
+  426	/* Sending: the message waits for the Host to accept it. The circle keeps its
+  427	   full fill rather than the disabled fade, and an arc turns where the arrow was. */
+  428	.primary[data-sending]:disabled {
+  429	  opacity: 1;
+  430	  cursor: progress;
+  431	}
+  432	
+  433	.sendingSpinner {
+  434	  animation: input-sending 800ms linear infinite;
+  435	}
+  436	
+  437	@media (prefers-reduced-motion: reduce) {
+  438	  .sendingSpinner {
+  439	    animation-duration: 2400ms;
+  440	  }
+  441	}
+  442	
+  443	@keyframes input-sending {
+  444	  to { transform: rotate(360deg); }
+  445	}
+  446	
+  447	.retry {
+  448	  margin-left: 8px;
+  449	  padding: 1px 8px;
+  450	  border: 1px solid currentColor;
+  451	  border-radius: var(--dsw-radius-sm);
+  452	  background: transparent;
+  453	  color: inherit;
+  454	  font-size: 12px;
+  455	  cursor: pointer;
+  456	}
+  457	
+  458	.standardControls { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  459	.tools[hidden], .standardControls[hidden] { display: none; }
+  460	.trailingActive { flex: 1; margin-left: 0; }
+  461	.activity { display: flex; align-items: center; flex: none; }
+  462	.activity:empty { display: none; }
+  463	.activityExpanded { flex: 1; min-width: 0; }
+

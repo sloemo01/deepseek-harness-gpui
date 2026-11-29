@@ -1,0 +1,244 @@
+{
+  "binaries": {
+    "dsh": {
+      "manifest_mtime": "2026-11-29T11:33:17.313430+00:00",
+      "mtime_epoch": 1795951997.31343,
+      "path": "/Users/devin/dsh-fleet54-runtime/dsh",
+      "sha256": "694fafc98efc8008d6109e12cfacbee27c808d8d3ca8ed21ce19aa149c188c58",
+      "sha256_matches": true,
+      "size": 59126688
+    },
+    "dsh-gpui": {
+      "manifest_mtime": "2026-11-29T11:33:17.409582+00:00",
+      "mtime_epoch": 1795951997.4095821,
+      "path": "/Users/devin/dsh-fleet54-runtime/dsh-gpui",
+      "sha256": "571c520073f6e8bc1aaa1321e83364e8793bad1cee06ce11ac979b7c0ac911c0",
+      "sha256_matches": true,
+      "size": 59442784
+    }
+  },
+  "binary_built_at": "2026-11-29T11:33:17.537254+00:00",
+  "candidate_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+  "exact_payload_node_modules_symlinked": "/Users/devin/.dsh/legacy-plugin-payload/0fbfbaab0731e7a9442e6a3a/node_modules",
+  "finished_utc": "2026-11-29T11:53:39.752987Z",
+  "launch_timestamp": "2026-11-29T11:53:16.522394Z",
+  "manifest_candidate_matches": true,
+  "payload_cache_symlinked": true,
+  "screenshots": [
+    {
+      "bytes": 1501831,
+      "file": "01-full-initial-hero.png",
+      "region": null,
+      "sha256": "c1f548efd3fe4d0d61bc39d1d223557837b539f4e676abd3b5e67628c82effee",
+      "taken_at": "2026-11-29T11:53:28.225999Z"
+    },
+    {
+      "bytes": 33538,
+      "file": "01z-hero-center.png",
+      "region": [
+        0.23,
+        0.22,
+        0.58,
+        0.55
+      ],
+      "sha256": "91127eaf2a5d7c9ea97d9b80e7841ea5e739200612e51b7136173ce67a22659c",
+      "taken_at": "2026-11-29T11:53:28.932376Z"
+    },
+    {
+      "bytes": 75332,
+      "file": "01z-sidebar-resting.png",
+      "region": [
+        0,
+        0.08,
+        0.24,
+        0.68
+      ],
+      "sha256": "194b957ad37c199047f764a64730b6228c810df43316b6d96aef77da12f37388",
+      "taken_at": "2026-11-29T11:53:29.625883Z"
+    },
+    {
+      "bytes": 76618,
+      "file": "02-sidebar-hover-workspace-row.png",
+      "region": [
+        0,
+        0.08,
+        0.28,
+        0.68
+      ],
+      "sha256": "5ad80b499e1252cb5881a035a1962a1d6faa3c2d3062c365f08b860dcc2bbcb5",
+      "taken_at": "2026-11-29T11:53:31.028932Z"
+    },
+    {
+      "bytes": 76671,
+      "file": "03-sidebar-hover-pinned-row.png",
+      "region": [
+        0,
+        0.08,
+        0.28,
+        0.68
+      ],
+      "sha256": "bc22d09a407b4925d74cb5edc4f3576305f900633b34ad58838baf464c28b2ab",
+      "taken_at": "2026-11-29T11:53:32.444868Z"
+    },
+    {
+      "bytes": 1502024,
+      "file": "03-full-hover-pinned-row.png",
+      "region": null,
+      "sha256": "ef06b9dfbda2984e6c97e77eb33c35198086e34d843cfeab68cef4e5294aa026",
+      "taken_at": "2026-11-29T11:53:32.575792Z"
+    },
+    {
+      "bytes": 77434,
+      "file": "04-sidebar-selected-row.png",
+      "region": [
+        0,
+        0.08,
+        0.28,
+        0.68
+      ],
+      "sha256": "5b07af4382b30a78864546029d8be40c69befd8fa8809f1490a7e32306d1a3b2",
+      "taken_at": "2026-11-29T11:53:34.322359Z"
+    },
+    {
+      "bytes": 76641,
+      "file": "05-sidebar-resting-after-selection.png",
+      "region": [
+        0,
+        0.08,
+        0.28,
+        0.68
+      ],
+      "sha256": "75d0ff7b305d129bc2d6400cca14e59c588b522e6686784974849e80da848bde",
+      "taken_at": "2026-11-29T11:53:36.386644Z"
+    },
+    {
+      "bytes": 94566,
+      "file": "06-sidebar-session-context-menu.png",
+      "region": [
+        0,
+        0.08,
+        0.48,
+        0.68
+      ],
+      "sha256": "1a32eded97f8dc2900ecb722113123927c81a78701d7ad26ea31dbe41888c2df",
+      "taken_at": "2026-11-29T11:53:38.124918Z"
+    },
+    {
+      "bytes": 97068,
+      "file": "07-sidebar-workspace-context-menu.png",
+      "region": [
+        0,
+        0.08,
+        0.48,
+        0.68
+      ],
+      "sha256": "62c9028496abb0c0dfff6f1b231e75fb661cf6bafd938d5347b65b346541652c",
+      "taken_at": "2026-11-29T11:53:39.196729Z"
+    }
+  ],
+  "seed_events": [
+    {
+      "runId": "3960be61-0178-4f50-ba14-c29ab06ce8d2",
+      "type": "starting"
+    },
+    {
+      "type": "ready",
+      "url": "http://127.0.0.1:64381"
+    }
+  ],
+  "seed_rpc": {
+    "session/create-1": {
+      "result": {
+        "ok": true,
+        "value": {
+          "agentPreset": "standard",
+          "sessionId": "session-d8261a2d-6c92-40e9-8302-32833b49d783"
+        }
+      },
+      "rpcId": "seed-session-1",
+      "type": "server-response"
+    },
+    "session/create-2": {
+      "result": {
+        "ok": true,
+        "value": {
+          "agentPreset": "standard",
+          "sessionId": "hslg-blank-session"
+        }
+      },
+      "rpcId": "seed-session-2",
+      "type": "server-response"
+    },
+    "session/prompt-1": {
+      "result": {
+        "ok": true,
+        "value": {
+          "accepted": true
+        }
+      },
+      "rpcId": "seed-prompt-1",
+      "type": "server-response"
+    },
+    "session/rename-1": {
+      "result": {
+        "ok": true,
+        "value": {
+          "seq": 0,
+          "title": "Geometry validation row"
+        }
+      },
+      "rpcId": "seed-rename-1",
+      "type": "server-response"
+    },
+    "workspace/create": {
+      "result": {
+        "ok": true,
+        "value": {
+          "created": true,
+          "workspace": {
+            "createdAt": "2026-11-29T11:53:12.255Z",
+            "path": "/private/tmp/dsh54-hero-session-list-visual-runtime/workspace-target",
+            "sessionIds": [],
+            "title": "workspace-target",
+            "updatedAt": "2026-11-29T11:53:12.255Z",
+            "workspaceId": "d4d9ca98-e5e5-45ae-87bc-7dec54e688d0"
+          }
+        }
+      },
+      "rpcId": "seed-workspace",
+      "type": "server-response"
+    },
+    "workspace/pinSession-1": {
+      "result": {
+        "ok": true,
+        "value": {
+          "pinnedSessionIds": [
+            "session-d8261a2d-6c92-40e9-8302-32833b49d783"
+          ]
+        }
+      },
+      "rpcId": "seed-pin-1",
+      "type": "server-response"
+    }
+  },
+  "seed_status": "ok",
+  "seed_url": "http://127.0.0.1:64381",
+  "sessionIds": [
+    "session-d8261a2d-6c92-40e9-8302-32833b49d783",
+    "hslg-blank-session"
+  ],
+  "started_utc": "2026-11-29T11:41:13.259800Z",
+  "steps": {
+    "completed_interactions": true,
+    "exit_after_quit": 0,
+    "process_poll_after_10s": null
+  },
+  "temp_removed": true,
+  "window_metrics": [
+    160,
+    190,
+    1280,
+    820
+  ],
+  "workspaceId": "d4d9ca98-e5e5-45ae-87bc-7dec54e688d0"
+}

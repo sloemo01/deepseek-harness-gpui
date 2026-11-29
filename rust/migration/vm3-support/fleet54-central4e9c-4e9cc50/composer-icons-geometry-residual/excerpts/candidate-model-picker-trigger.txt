@@ -1,0 +1,98 @@
+--- lines 580-615 ---
+  580	            div()
+  581	                .flex_none()
+  582	                .font_weight(FontWeight::SEMIBOLD)
+  583	                .child(alert.retry_label.clone()),
+  584	        )
+  585	}
+  586	
+  587	fn composer_display_choice<'a>(
+  588	    choices: &'a [ModelChoice],
+  589	    selection: Option<&ModelSelection>,
+  590	) -> Option<&'a ModelChoice> {
+  591	    current_model_choice(choices, selection).or_else(|| {
+  592	        let selection = selection.filter(|selected| selected.provider == "nvidia-nim")?;
+  593	        choices
+  594	            .iter()
+  595	            .find(|choice| choice.provider_id == "nvidia" && choice.model.id == selection.model)
+  596	    })
+  597	}
+  598	
+  599	impl Render for ModelPicker {
+  600	    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+  601	        let p = cx.theme().palette;
+  602	        let choices = self.choices();
+  603	        let current_choice = current_model_choice(&choices, self.state.current.as_ref());
+  604	        let dictionary = self.dictionary();
+  605	        let trigger = trigger_view(
+  606	            &self.state,
+  607	            composer_display_choice(&choices, self.state.current.as_ref()),
+  608	            self.locked,
+  609	            self.menu.open,
+  610	            dictionary,
+  611	        );
+  612	        let locale_chain: Vec<&str> = match self.locale.code() {
+  613	            "zh-CN" => vec!["zh-CN", "zh", "en"],
+  614	            code if code.starts_with("zh") => vec!["zh", "en"],
+  615	            code => vec![code, "en"],
+
+--- lines 653-710 ---
+  653	        let trigger_icon = icon(trigger.icon).size(16.0);
+  654	        let mut trigger_body = div()
+  655	            .flex()
+  656	            .h(px(28.0))
+  657	            .max_w(px(360.0))
+  658	            .min_w_0()
+  659	            .items_center()
+  660	            .gap(px(4.0))
+  661	            .pl(px(8.0))
+  662	            .pr(px(4.0))
+  663	            .rounded(px(radius::SM))
+  664	            .text_size(px(13.0))
+  665	            .line_height(px(20.0))
+  666	            .text_color(if trigger.disabled {
+  667	                p.alias_label_dimmed
+  668	            } else {
+  669	                p.alias_label_secondary
+  670	            })
+  671	            .child(trigger_icon)
+  672	            .child(
+  673	                div()
+  674	                    .min_w_0()
+  675	                    .overflow_hidden()
+  676	                    .whitespace_nowrap()
+  677	                    .child(trigger.model_label.clone()),
+  678	            );
+  679	        if let Some(effort) = &trigger.effort_label {
+  680	            trigger_body = trigger_body.child(
+  681	                div()
+  682	                    .min_w_0()
+  683	                    .overflow_hidden()
+  684	                    .whitespace_nowrap()
+  685	                    .text_color(p.alias_label_caption)
+  686	                    .child(effort.clone()),
+  687	            );
+  688	        }
+  689	        trigger_body = trigger_body.child(if trigger.busy {
+  690	            state_dot(
+  691	                StateDotState::Ongoing,
+  692	                Some(14.0),
+  693	                StateDotAppearance::Step,
+  694	                false,
+  695	                "model-trigger-busy",
+  696	                cx,
+  697	            )
+  698	        } else {
+  699	            icon("chevron-down-outline")
+  700	                .size(14.0)
+  701	                .color(p.alias_label_caption)
+  702	                .into_any_element()
+  703	        });
+  704	
+  705	        let mut root = div()
+  706	            .id("model-picker")
+  707	            .relative()
+  708	            .min_w_0()
+  709	            .track_focus(&self.focus)
+  710	            .on_key_down(cx.listener(|this, key: &KeyDownEvent, window, cx| {
+

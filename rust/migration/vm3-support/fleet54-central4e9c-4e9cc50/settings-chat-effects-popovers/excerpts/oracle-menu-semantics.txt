@@ -1,0 +1,32 @@
+-- packages/client/ui-primitives/src/Menu.tsx:105-135 at 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+   105	/**
+   106	 * Render an anchored dropdown menu. While the list is open its keys mirror the
+   107	 * composer's: Tab settles the focused row — from the trigger, Tab enters the
+   108	 * list instead — and Escape or Shift+Tab close it and return focus to the
+   109	 * anchor's first button, and selecting a row does the same — the rows unmount
+   110	 * with the list. Only a keyboard on the trigger or inside the list is
+   111	 * intercepted; Tab presses elsewhere on the page stay the browser's. Escape
+   112	 * first returns from a visible child, while ArrowRight enters and ArrowLeft returns.
+   113	 * When neither side fits, click or ArrowRight opens a single-panel child page;
+   114	 * focus alone retains the parent page.
+   115	 * @param props.contextual - cursor positioning, context dismissal, and per-divider icon alignment.
+   116	 * @param props.exiting - retain an inert popup during dismissal or replacement fade.
+   117	 * @param props.returnFocus - original control captured before asynchronous menu preparation.
+   118	 * @param props.isExternalTrigger - recognizes external controls whose pointer presses should not dismiss;
+   119	 * omitted, every press outside the anchor and menu panels dismisses.
+   120	 * @param props.autoFocus - focus the first focusable row on open when `search` is omitted.
+   121	 * With `search`, the search settings determine initial focus. Arrow keys navigate either way.
+   122	 * @param props.open - whether the list is showing (owner-controlled).
+   123	 * @param props.anchor - the trigger element (rendered in place).
+   124	 * @param props.items - selectable data rows and optional separators (default none; with no `children` either, the list is empty).
+   125	 * @param props.submenuBackLabel - localized single-panel return label; omitted uses the caller's
+   126	 * parent-row label beside a back arrow, without selecting that row.
+   127	 * @param props.selectedId - row shown as selected.
+   128	 * @param props.selectedIds - rows shown as selected when a menu contains independent option groups.
+   129	 * @param props.onSelect - data-row activation callback (not called for disabled rows or submenu parents that only open children).
+   130	 * @param props.onClose - invoked on outside click, on activating another popup
+   131	 * trigger (an `aria-haspopup` control outside this menu that
+   132	 * `isExternalTrigger` does not claim) even when that trigger stops its
+   133	 * pointer presses, on Escape, or on a window blur that moved focus into an
+   134	 * iframe (the only signal a pointerdown inside a cross-origin iframe leaves).
+   135	 * @param props.align - list alignment against the anchor (default 'start').

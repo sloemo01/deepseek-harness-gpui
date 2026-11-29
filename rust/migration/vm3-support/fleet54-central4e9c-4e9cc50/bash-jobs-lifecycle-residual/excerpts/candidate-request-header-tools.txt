@@ -1,0 +1,36 @@
+   141	fn header_payload(
+   142	    header: &RequestHeader,
+   143	    reason: dsh_core_agent_loop::HeaderReason,
+   144	    starts_series: bool,
+   145	) -> Value {
+   146	    let mut config = Map::new();
+   147	    config.insert("provider".into(), header.config.provider.clone().into());
+   148	    config.insert("model".into(), header.config.model.clone().into());
+   149	    if let Some(effort) = &header.config.reasoning_effort {
+   150	        config.insert("reasoningEffort".into(), effort.clone().into());
+   151	    }
+   152	    if let Some(max_tokens) = header.config.max_tokens {
+   153	        config.insert("maxTokens".into(), max_tokens.into());
+   154	    }
+   155	    let mut header_value = Map::new();
+   156	    header_value.insert("config".into(), Value::Object(config));
+   157	    if !header.tools.is_empty() {
+   158	        header_value.insert(
+   159	            "tools".into(),
+   160	            dsh_prelude::serde_json::to_value(&header.tools).unwrap_or(Value::Null),
+   161	        );
+   162	    }
+   163	    let mut payload = json!({
+   164	        "header": Value::Object(header_value),
+   165	        "reason": match reason {
+   166	            dsh_core_agent_loop::HeaderReason::Initial => "initial",
+   167	            dsh_core_agent_loop::HeaderReason::Resume => "resume",
+   168	            dsh_core_agent_loop::HeaderReason::Change => "change",
+   169	            dsh_core_agent_loop::HeaderReason::Series => "series",
+   170	        },
+   171	    });
+   172	    if starts_series {
+   173	        payload["startsSeries"] = Value::Bool(true);
+   174	    }
+   175	    payload
+   176	}

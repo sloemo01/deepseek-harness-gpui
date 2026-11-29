@@ -1,0 +1,74 @@
+command: cd /Users/devin/repos/deepseek-harness && nl -ba packages/client/ui-chat/src/client/chat/use-chat-reading.ts
+
+--- packages/client/ui-chat/src/client/chat/use-chat-reading.ts:7-8 ---
+     7	const FOLLOW_THRESHOLD = 24
+     8	const SCROLL_SAMPLE_INTERVAL_MS = 500
+
+--- packages/client/ui-chat/src/client/chat/use-chat-reading.ts:83-88 ---
+    83	  followTail(behavior: 'instant' | 'smooth' = 'instant'): void {
+    84	    const landing = this.viewport.scrollToBottom(this.follow, behavior)
+    85	    if (landing === null) return
+    86	    this.cancelPending()
+    87	    this.commit(landing, true, this.viewport.latestTurn)
+    88	  }
+
+--- packages/client/ui-chat/src/client/chat/use-chat-reading.ts:159-190 ---
+   159	  readonly onScroll = (scroll: ViewportScroll): void => {
+   160	    // Native follow animation progress is not reader movement; scrollend settles it.
+   161	    if (this.follow.animating) return
+   162	    if ((!scroll.movedByReader && this.state.followingTail)
+   163	      || (scroll.movedByReader && Math.abs(scroll.metrics.top - scroll.metrics.floor) < 1)) {
+   164	      this.followTail()
+   165	      this.sampled?.({ position: null, movedByReader: scroll.movedByReader, followingTail: true })
+   166	      return
+   167	    }
+   168	    this.sampleTimer ??= window.setTimeout(this.flushSample, SCROLL_SAMPLE_INTERVAL_MS)
+   169	  }
+   170	
+   171	  /**
+   172	   * Settle pending reader movement; only the outer scroller can finish its native follow animation.
+   173	   * @param outer - whether the event belongs to the outer scroller rather than a process body.
+   174	   */
+   175	  readonly onScrollEnd = (outer = true): void => {
+   176	    if (this.follow.animating) {
+   177	      if (!outer) return
+   178	      const scroll = this.viewport.readScroll()
+   179	      if (scroll === null) return
+   180	      if (this.follow.settle(scroll.metrics)) {
+   181	        this.followTail()
+   182	        return
+   183	      }
+   184	      this.viewport.acknowledge(scroll.metrics)
+   185	      this.publish({ ...this.state, followingTail: false })
+   186	      this.refreshActiveTurn()
+   187	      return
+   188	    }
+   189	    this.flushSample()
+   190	  }
+
+--- packages/client/ui-chat/src/client/chat/use-chat-reading.ts:243-258 ---
+   243	  private readonly flushSample = (): void => {
+   244	    if (!this.pending) return
+   245	    this.cancelPending()
+   246	    const scroll = this.viewport.readScroll()
+   247	    if (scroll === null) return
+   248	    const followingTail = this.follow.sample(scroll.metrics, scroll.movedByReader)
+   249	    let position: ChatScrollPosition | null = null
+   250	    if (!scroll.movedByReader && followingTail) this.followTail()
+   251	    else {
+   252	      position = followingTail ? null : this.viewport.capturePosition()
+   253	      this.viewport.acknowledge(scroll.metrics)
+   254	      if (followingTail || position !== null) this.store.save(position)
+   255	      const activeTurn = this.follow.nearBottom(scroll.metrics) ? this.viewport.latestTurn : this.viewport.readVisibleTurn(scroll.metrics)
+   256	      this.publish({ initialized: true, followingTail, activeTurn })
+   257	    }
+   258	    this.sampled?.({ position, movedByReader: scroll.movedByReader, followingTail })
+
+--- packages/client/ui-chat/src/client/chat/use-chat-reading.ts:272-278 ---
+   272	  const [state, setState] = useState<ChatReadingState>(() => ({
+   273	    initialized: false,
+   274	    followingTail: store.read() === null,
+   275	    activeTurn: initialTurn,
+   276	  }))
+   277	  const follow = useScrollFollow(state.followingTail, FOLLOW_THRESHOLD + 1)
+   278	  const [reading] = useState(() => new ChatReading(viewport, store, state, setState, follow))

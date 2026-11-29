@@ -1,0 +1,54 @@
+{
+  "candidate_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+  "fleet53_commit": "6839679c8d6163bd9a392e397c242a1b385b661f",
+  "files": {
+    "rust/apps/dsh-gpui/src/main.rs": {
+      "candidate_sha256": "70f3a28b810165f33cfed46efe314c299cf9878a08771c2b6946bd0bc1d200a2",
+      "fleet53_sha256": "4b545e739bc3cf24a5788c5235c5997c3e61c9a3ad9ed107358d6da71fb35b31",
+      "identical_to_fleet53": false,
+      "candidate_bytes": 948148
+    },
+    "rust/apps/dsh-gpui/src/workspace_files.rs": {
+      "candidate_sha256": "d9aa5dca7efd2a08109952cee123eec36e714b19e753c728ac7dc3a8ff014657",
+      "fleet53_sha256": "d9aa5dca7efd2a08109952cee123eec36e714b19e753c728ac7dc3a8ff014657",
+      "identical_to_fleet53": true,
+      "candidate_bytes": 40790
+    },
+    "rust/crates/client/ui-sidebar-files/src/units/u162a/controller.rs": {
+      "candidate_sha256": "fcfef720e6306bc58f19833f1a06a6102679b161bcf2d06992c0b94ba6431f57",
+      "fleet53_sha256": "fcfef720e6306bc58f19833f1a06a6102679b161bcf2d06992c0b94ba6431f57",
+      "identical_to_fleet53": true,
+      "candidate_bytes": 15476
+    },
+    "rust/crates/client/ui-sidebar-files/src/units/u162a/locales.rs": {
+      "candidate_sha256": "bdf00a809b1982dd1bfc65ee63bdd206d1e0211358b6a610129b3009ae7895ff",
+      "fleet53_sha256": "bdf00a809b1982dd1bfc65ee63bdd206d1e0211358b6a610129b3009ae7895ff",
+      "identical_to_fleet53": true,
+      "candidate_bytes": 38384
+    },
+    "rust/crates/client/ui-sidebar-files/src/units/u162a/model.rs": {
+      "candidate_sha256": "750f73d956c08e6d9e01e182016fff8146fdf2197f7310c172a833c92693dada",
+      "fleet53_sha256": "750f73d956c08e6d9e01e182016fff8146fdf2197f7310c172a833c92693dada",
+      "identical_to_fleet53": true,
+      "candidate_bytes": 14581
+    },
+    "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs": {
+      "candidate_sha256": "0c557d0fd6af35e43d6497280702c04776f446dcd820bcf1e716f6357966e2b4",
+      "fleet53_sha256": "0c557d0fd6af35e43d6497280702c04776f446dcd820bcf1e716f6357966e2b4",
+      "identical_to_fleet53": true,
+      "candidate_bytes": 40307
+    },
+    "rust/crates/api/workspace-files/src/units/u008b/mod.rs": {
+      "candidate_sha256": "359531f35c6c735b3e27b85bf90ecc436b4d32a4abf20990972e79ad82b38bef",
+      "fleet53_sha256": "359531f35c6c735b3e27b85bf90ecc436b4d32a4abf20990972e79ad82b38bef",
+      "identical_to_fleet53": true,
+      "candidate_bytes": 17039
+    }
+  },
+  "candidate_commit_time": "2026-11-29 03:21:25 -0800",
+  "candidate_subject": "Render the native model catalog in browser settings",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "oracle_commit_time": "2026-11-22 16:50:28 +0800",
+  "oracle_subject": "Merge pull request #8961 from deepseek-harness/worktree-release-dsh-0.2.3-alpha.2",
+  "method": "git show exact commits; no mutable checkout or branch switching"
+}

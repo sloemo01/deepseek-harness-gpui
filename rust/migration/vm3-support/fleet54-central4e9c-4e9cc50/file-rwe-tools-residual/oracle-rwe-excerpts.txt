@@ -1,0 +1,420 @@
+
+===== oracle read prompt guidance: packages/fs/tool-fs/src/read.ts:69-76 @ oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96 =====
+   69|  ctx.systemPrompt.section({
+   70|    name: 'tool:read',
+   71|    order: ctx.systemPrompt.getSectionOrder('TOOL_READ'),
+   72|    text: ({ scope }) => ctx.tools.get('read', scope) === undefined
+   73|      ? ''
+   74|      : 'Use the read tool — not shell commands like cat, sed, head, or tail — to inspect text files. Use offset and limit to read a line range or continue a large file.',
+   75|    retirement: 'The read tool is no longer available. Its guidance no longer applies.',
+   76|  })
+
+===== oracle read presentation meta/concurrency: packages/fs/tool-fs/src/read.ts:122-137 @ oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96 =====
+  122|      // Project the structured window into persisted `meta` so a UI's read card
+  123|      // survives replay: the raw canonical output object is not on the wire, only
+  124|      // the model-facing text, from which the line/lang data cannot be recovered.
+  125|      presentationMeta: (_args, value) => {
+  126|        const lang = langFromPath(value.path)
+  127|        return {
+  128|          path: value.path,
+  129|          offset: value.offset,
+  130|          lines: value.lines.map(({ number, text }) => ({ number, text })),
+  131|          totalLines: value.totalLines,
+  132|          ...lang === undefined ? {} : { lang },
+  133|        }
+  134|      },
+  135|    },
+  136|    // Observation races fail closed because guarded mutations re-check the version in-lock.
+  137|    isConcurrencySafe: () => true,
+
+===== oracle write prompt guidance: packages/fs/tool-fs/src/write.ts:63-72 @ oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96 =====
+   63|  ctx.systemPrompt.section({
+   64|    name: 'tool:write',
+   65|    order: ctx.systemPrompt.getSectionOrder('TOOL_WRITE'),
+   66|    text: ({ scope }) => ctx.tools.get('write', scope) === undefined
+   67|      ? ''
+   68|      : 'Read an existing file before overwriting it with write'
+   69|        + (ctx.tools.get('edit', scope) === undefined ? '' : ' and prefer edit for targeted changes')
+   70|        + '.',
+   71|    retirement: 'The write tool is no longer available. Its guidance no longer applies.',
+   72|  })
+
+===== oracle write sandbox fields/presentation meta: packages/fs/tool-fs/src/write.ts:84-110 @ oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96 =====
+   84|      ...sandbox.escalationModes.length > 0 ? sandbox.schemaFields() : {},
+   85|    },
+   86|    output: {
+   87|      schema: {
+   88|        type: 'object',
+   89|        additionalProperties: false,
+   90|        properties: {
+   91|          path: { type: 'string', required: true, description: 'Canonical absolute path in the filesystem execution world.' },
+   92|          operation: { type: 'string', required: true, enum: ['create', 'update'] },
+   93|          before: {
+   94|            required: true,
+   95|            oneOf: [
+   96|              { type: 'string' },
+   97|              { type: 'null' },
+   98|            ],
+   99|          },
+  100|          after: { type: 'string', required: true },
+  101|        },
+  102|      },
+  103|      render: (_args, value) => [{ type: 'text', text: formatWriteOutput(value.path, value) }],
+  104|      presentationMeta: (_args, value) => ({
+  105|        operation: value.operation,
+  106|        path: value.path,
+  107|        diffs: value.before === null
+  108|          ? []
+  109|          : computeHunkDiffs(value.path, value.before, value.after)
+  110|            .map(({ path, oldText, newText }) => ({ path, oldText, newText })),
+
+===== oracle write presenters: packages/fs/tool-fs/src/write.ts:136-151 @ oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96 =====
+  136|    presentCall(args): DiffCallView {
+  137|      return {
+  138|        card: 'diff',
+  139|        title: `Write ${args.file_path}`,
+  140|        diffs: [{ path: args.file_path, oldText: null, newText: args.content }],
+  141|        locations: [{ path: args.file_path }],
+  142|      }
+  143|    },
+  144|    // Result-time display repeats the diff because completed views replace the
+  145|    // pending view. Overwrites use applied metadata; creates and identical
+  146|    // overwrites use the replay-safe args fallback.
+  147|    presentResult(args, result: ToolResult): DiffResultView | undefined {
+  148|      if (result.isError) return undefined
+  149|      const diffs = diffsFromMeta(result.meta)
+  150|        ?? [{ path: pathFromMeta(result.meta) ?? args.file_path, oldText: null, newText: args.content }]
+  151|      return { card: 'diff', title: `Write ${args.file_path}`, diffs }
+
+===== oracle edit prompt guidance: packages/fs/tool-fs/src/edit.ts:77-84 @ oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96 =====
+   77|  ctx.systemPrompt.section({
+   78|    name: 'tool:edit',
+   79|    order: ctx.systemPrompt.getSectionOrder('TOOL_EDIT'),
+   80|    text: ({ scope }) => ctx.tools.get('edit', scope) === undefined
+   81|      ? ''
+   82|      : 'Read a file before editing it unless you just created or edited it in this session.',
+   83|    retirement: 'The edit tool is no longer available. Its guidance no longer applies.',
+   84|  })
+
+===== oracle edit sandbox fields/presentation meta: packages/fs/tool-fs/src/edit.ts:98-118 @ oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96 =====
+   98|      ...sandbox.escalationModes.length > 0 ? sandbox.schemaFields() : {},
+   99|    },
+  100|    output: {
+  101|      schema: {
+  102|        type: 'object',
+  103|        additionalProperties: false,
+  104|        properties: {
+  105|          path: { type: 'string', required: true, description: 'Canonical absolute path in the filesystem execution world.' },
+  106|          before: { type: 'string', required: true },
+  107|          after: { type: 'string', required: true },
+  108|        },
+  109|      },
+  110|      render: (args, value) => [{
+  111|        type: 'text',
+  112|        text: formatEditOutput(value.path, args.replace_all ?? false),
+  113|      }],
+  114|      presentationMeta: (_args, value) => ({
+  115|        path: value.path,
+  116|        diffs: computeHunkDiffs(value.path, value.before, value.after)
+  117|          .map(({ path, oldText, newText }) => ({ path, oldText, newText })),
+  118|      }),
+
+===== oracle edit presenters: packages/fs/tool-fs/src/edit.ts:153-167 @ oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96 =====
+  153|    presentCall(args): DiffCallView {
+  154|      return {
+  155|        card: 'diff',
+  156|        title: `Edit ${args.file_path}`,
+  157|        diffs: [{ path: args.file_path, oldText: args.old_string || null, newText: args.new_string }],
+  158|        locations: [{ path: args.file_path }],
+  159|      }
+  160|    },
+  161|    // Applied metadata replaces the call-time snippet; errors or malformed replay metadata use
+  162|    // the generic result rendering.
+  163|    presentResult(args, result: ToolResult): DiffResultView | undefined {
+  164|      if (result.isError) return undefined
+  165|      const diffs = diffsFromMeta(result.meta)
+  166|      if (diffs === undefined) return undefined
+  167|      return { card: 'diff', title: `Edit ${args.file_path}`, diffs }
+
+===== oracle sandbox capability and schema fields: packages/fs/tool-fs/src/sandbox.ts:44-72 @ oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96 =====
+   44|  constructor(private readonly ctx: Context) {
+   45|    const defaultMode = ctx.fs.sandboxMode
+   46|    this.escalationModes = defaultMode === undefined ? [] : ESCALATION_TARGETS
+   47|    this.policy = defaultMode === undefined ? undefined : ctx.get('sandboxPolicy')
+   48|    if (defaultMode !== undefined && this.policy === undefined) {
+   49|      throw new Error('tool-fs: the mounted filesystem confines but ctx.sandboxPolicy is missing')
+   50|    }
+   51|  }
+   52|
+   53|  /**
+   54|   * The escalation schema fields for a mutating tool's `parameters`. Call it
+   55|   * only under a confining backend (guard on {@link escalationModes}); the
+   56|   * enum pins the closed target vocabulary, the strict-wider check happens per
+   57|   * call at execution.
+   58|   * @returns the two escalation parameter specs.
+   59|   */
+   60|  schemaFields(): EscalationSchemaFields {
+   61|    return {
+   62|      sandbox_permissions: {
+   63|        type: 'string',
+   64|        enum: [...this.escalationModes],
+   65|        description: sandboxPermissionsDescription('operation'),
+   66|      },
+   67|      justification: {
+   68|        type: 'string',
+   69|        description: 'Required with sandbox_permissions: one sentence for the user explaining '
+   70|          + 'why this exact file operation needs the wider access. Use the language of the user’s current request.',
+   71|      },
+   72|    }
+
+===== oracle defineTool presentation/presenter/concurrency contract: packages/core/tools/src/schema.ts:483-545 @ oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96 =====
+  483|/** Options for {@link defineTool}. */
+  484|export interface DefineToolOptions<S extends ParameterSchemaSpec, O extends ValueSchemaSpec> {
+  485|  /** Tool name (must be unique). */
+  486|  readonly name: string
+  487|  /** Human-readable description sent to the model. */
+  488|  readonly description: string
+  489|  /** Per-property parameter schema compiled to an implicit open object root. */
+  490|  readonly parameters: S
+  491|  /** Canonical output schema plus pure Native and presentation projections. */
+  492|  readonly output: {
+  493|    /** Schema enforced against every successful body or policy-replaced value. */
+  494|    readonly schema: O
+  495|    /** Pure Native/model rendering of one validated canonical value. */
+  496|    render(args: InferArgs<S>, value: InferValue<NoInfer<O>>): ContentBlock[]
+  497|    /** Pure replayable presentation metadata for native and nested calls. */
+  498|    presentationMeta?(args: InferArgs<S>, value: InferValue<NoInfer<O>>): JsonValue
+  499|  }
+  500|  /** Requests deferred loading of the tool definition; see {@link @deepseek-ai/dsh-llm#ToolSchema.deferLoading}. */
+  501|  readonly deferLoading?: true
+  502|  /** Optional positive cooperative timeout budget in milliseconds. */
+  503|  readonly timeoutMs?: number
+  504|  /**
+  505|   * Pure classifier for sibling overlap.
+  506|   * @param args - typed validated arguments.
+  507|   * @returns Whether the call may join a parallel group.
+  508|   */
+  509|  isConcurrencySafe?(args: InferArgs<S>): boolean
+  510|  /**
+  511|   * Execute the tool after argument validation.
+  512|   * @param args - typed validated arguments.
+  513|   * @param exec - execution identity, caller, cancellation, and nesting data.
+  514|   * @returns The canonical value declared by `output.schema`.
+  515|   */
+  516|  execute(args: InferArgs<S>, exec: ToolRunContext): Promise<InferValue<NoInfer<O>>>
+  517|  /**
+  518|   * Install execution-prepared content before result policies.
+  519|   * @param exec - immutable execution identity and arguments.
+  520|   * @param result - normalized outcome entering post-execute.
+  521|   * @returns replacement content, or undefined to preserve it.
+  522|   */
+  523|  projectContent?(exec: Readonly<ToolExecution>, result: Readonly<ToolExecutionResult>): ContentBlock[] | undefined
+  524|  /**
+  525|   * Optional last-mile content transform for every normalized outcome. Unlike
+  526|   * `execute`, arguments remain `unknown` because invalid-input failures also
+  527|   * reach this callback. See {@link ToolDefinition.finalizeContent}.
+  528|   * @param exec - immutable execution identity and arguments.
+  529|   * @param result - complete normalized outcome before materialization.
+  530|   * @returns replacement content, or `undefined` to preserve it.
+  531|   */
+  532|  finalizeContent?(exec: Readonly<ToolExecution>, result: Readonly<ToolExecutionResult>): ContentBlock[] | undefined
+  533|  /**
+  534|   * Pure pending-state presenter.
+  535|   * @param args - typed validated arguments.
+  536|   * @returns Tool-owned render intent, or `undefined` for the generic card.
+  537|   */
+  538|  presentCall?(args: InferArgs<S>): ToolCallView | undefined
+  539|  /**
+  540|   * Pure completed-state presenter.
+  541|   * @param args - typed validated arguments.
+  542|   * @param result - final model-facing tool result.
+  543|   * @returns Tool-owned render intent, or `undefined` for the generic card.
+  544|   */
+  545|  presentResult?(args: InferArgs<S>, result: ToolResult): ToolResultView | undefined
+
+===== oracle defineTool preservation of presentation facets: packages/core/tools/src/schema.ts:555-630 @ oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96 =====
+  555|export function defineTool<const S extends ParameterSchemaSpec, const O extends ValueSchemaSpec>(
+  556|  options: DefineToolOptions<S, O>,
+  557|): ToolDefinition {
+  558|  // Object-literal methods do not use `this`; retaining references is safe.
+  559|  // oxlint-disable-next-line typescript/unbound-method
+  560|  const userExecute = options.execute
+  561|  // oxlint-disable-next-line typescript/unbound-method
+  562|  const userFinalizeContent = options.finalizeContent
+  563|  // oxlint-disable-next-line typescript/unbound-method
+  564|  const userProjectContent = options.projectContent
+  565|  // oxlint-disable-next-line typescript/unbound-method
+  566|  const userRender = options.output.render
+  567|  // oxlint-disable-next-line typescript/unbound-method
+  568|  const userPresentationMeta = options.output.presentationMeta
+  569|  // oxlint-disable-next-line typescript/unbound-method
+  570|  const userPresentCall = options.presentCall
+  571|  // oxlint-disable-next-line typescript/unbound-method
+  572|  const userPresentResult = options.presentResult
+  573|  // oxlint-disable-next-line typescript/unbound-method
+  574|  const userIsConcurrencySafe = options.isConcurrencySafe
+  575|  if (options.timeoutMs !== undefined && (!Number.isFinite(options.timeoutMs) || options.timeoutMs <= 0)) {
+  576|    throw new Error(`defineTool(${options.name}): timeoutMs must be a positive finite number`)
+  577|  }
+  578|  const parameters = parameterSchemaSpecToJsonSchema(options.parameters)
+  579|  const outputSchema = valueSchemaSpecToJsonSchema(options.output.schema)
+  580|  const validate = (args: unknown): string[] => validateJsonSchemaValue(parameters, args, '')
+  581|  const tool: ToolDefinition = {
+  582|    name: options.name,
+  583|    description: options.description,
+  584|    parameters: parameters as unknown as Record<string, unknown>,
+  585|    output: {
+  586|      schema: outputSchema,
+  587|      render(args: unknown, value: JsonValue): ContentBlock[] {
+  588|        return userRender(args as InferArgs<S>, value as InferValue<NoInfer<O>>)
+  589|      },
+  590|      ...userPresentationMeta !== undefined ? {
+  591|        presentationMeta(args: unknown, value: JsonValue): JsonValue {
+  592|          return userPresentationMeta(args as InferArgs<S>, value as InferValue<NoInfer<O>>)
+  593|        },
+  594|      } : {},
+  595|    },
+  596|    ...(options.deferLoading === true ? { deferLoading: options.deferLoading } : {}),
+  597|    ...(options.timeoutMs !== undefined ? { timeoutMs: options.timeoutMs } : {}),
+  598|    async execute(args: unknown, exec: ToolRunContext): Promise<JsonValue> {
+  599|      const violations = validate(args)
+  600|      if (violations.length > 0) throw new ToolArgsError(violations)
+  601|      return userExecute(args as InferArgs<S>, exec) as Promise<JsonValue>
+  602|    },
+  603|  }
+  604|  if (userProjectContent) {
+  605|    tool.projectContent = (exec, result) => userProjectContent(exec, result)
+  606|  }
+  607|  if (userFinalizeContent) {
+  608|    tool.finalizeContent = (exec, result) => userFinalizeContent(exec, result)
+  609|  }
+  610|  // Presentation is display-only and may run on REPLAY of arbitrary logged args
+  611|  // (possibly from an older schema), so it must never throw: validate softly and
+  612|  // fall back to `undefined` (a generic UI presentation) on any mismatch, rather
+  613|  // than the hard `ToolArgsError` the execute path raises.
+  614|  if (userPresentCall) {
+  615|    tool.presentCall = (args: unknown): ToolCallView | undefined => {
+  616|      if (validate(args).length > 0) return undefined
+  617|      return userPresentCall(args as InferArgs<S>)
+  618|    }
+  619|  }
+  620|  if (userPresentResult) {
+  621|    tool.presentResult = (args: unknown, result: ToolResult): ToolResultView | undefined => {
+  622|      if (validate(args).length > 0) return undefined
+  623|      return userPresentResult(args as InferArgs<S>, result)
+  624|    }
+  625|  }
+  626|  if (userIsConcurrencySafe) {
+  627|    tool.isConcurrencySafe = (args: unknown): boolean => {
+  628|      if (validate(args).length > 0) return false
+  629|      return userIsConcurrencySafe(args as InferArgs<S>)
+  630|    }
+
+===== oracle read-card model: packages/client/ui-tool/src/client/tool/models/read-card-model.ts:49-118 @ oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96 =====
+   49|function readMeta(meta: unknown): ReadMeta | null {
+   50|  if (typeof meta !== 'object' || meta === null || Array.isArray(meta)) return null
+   51|  const { path, offset, lines, totalLines, lang } = meta as Record<string, unknown>
+   52|  if (typeof path !== 'string' || typeof offset !== 'number' || !Number.isInteger(offset) || offset < 1) return null
+   53|  if (typeof totalLines !== 'number' || !Number.isInteger(totalLines) || totalLines < 0 || !Array.isArray(lines)) return null
+   54|  if (lang !== undefined && typeof lang !== 'string') return null
+   55|  const narrowed: ReadBlockLine[] = []
+   56|  let previous = offset - 1
+   57|  for (const line of lines) {
+   58|    if (typeof line !== 'object' || line === null || Array.isArray(line)) return null
+   59|    const { number, text } = line as Record<string, unknown>
+   60|    if (typeof number !== 'number' || !Number.isInteger(number) || number < 1 || number <= previous) return null
+   61|    if (number > totalLines || typeof text !== 'string') return null
+   62|    previous = number
+   63|    narrowed.push({ number, text })
+   64|  }
+   65|  return {
+   66|    path,
+   67|    offset,
+   68|    lines: narrowed,
+   69|    totalLines,
+   70|    ...lang === undefined ? {} : { lang },
+   71|  }
+   72|}
+   73|
+   74|/**
+   75| * The line one `read` call was about, from its arguments.
+   76| *
+   77| * `offset` is the read tool's own 1-based start line, so opening the path can
+   78| * land where the model looked. Available while the call is still running,
+   79| * unlike the persisted metadata, because the arguments carry it. The arguments
+   80| * are model-produced JSON: only an integer of at least 1 is a line, and a call
+   81| * whose `offset` is anything else names none.
+   82| * @param block - running or settled Tool block.
+   83| * @returns the 1-based line, or undefined when the call named none.
+   84| */
+   85|export function readCallLine(block: ToolCallBlock): number | undefined {
+   86|  if (!validReadCall(block)) return undefined
+   87|  const { offset } = parsedToolCall(block)?.args ?? {}
+   88|  return positiveInteger(offset) ? offset : undefined
+   89|}
+   90|
+   91|/**
+   92| * Derive a settled root read card after validating its persisted metadata and
+   93| * model-facing read envelope.
+   94| * @param block - running or settled Tool block.
+   95| * @param sessionCwd - the session workspace root; a workspace-rooted absolute
+   96| *   path label displays relative to it. Absent leaves the path as authored.
+   97| * @param home - host account home; a leftover POSIX home path displays as `~`.
+   98| * @returns the read-card props, or null for the generic path.
+   99| */
+  100|export function readCardModel(
+  101|  block: ToolCallBlock,
+  102|  sessionCwd?: string,
+  103|  home?: string,
+  104|): ReadCardModel | null {
+  105|  if (block.parentCallId !== undefined || !('kind' in block) || block.isError) return null
+  106|  if (!validReadCall(block)) return null
+  107|  const meta = readMeta(block.meta)
+  108|  if (meta === null) return null
+  109|  const text = singleResultText(block)
+  110|  if (text === undefined) return null
+  111|  const body = /^<path>[^\n]*<\/path>\n<type>file<\/type>\n<content>\n([\s\S]*)\n<\/content>$/u.exec(text)?.[1]
+  112|  if (body === undefined) return null
+  113|  return {
+  114|    label: abbreviateHomePath(relativizeToCwd(meta.path, sessionCwd), home),
+  115|    lines: meta.lines,
+  116|    totalLines: meta.totalLines,
+  117|    lang: meta.lang,
+  118|  }
+
+===== oracle diff-card model durable meta use: packages/client/ui-tool/src/client/tool/models/diff-card-model.ts:102-118 @ oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96 =====
+  102|export function diffCardModel(block: ToolCallBlock): DiffCardModel | null {
+  103|  if (block.parentCallId !== undefined) return null
+  104|  const intended = intendedDiff(block)
+  105|  if (intended === null) {
+  106|    if (!('kind' in block) || block.isError) return null
+  107|    const applied = appliedDiffs(block.meta)
+  108|    return applied === null || applied === 'empty' ? null : { card: { diffs: applied } }
+  109|  }
+  110|  if (!('kind' in block)) return { card: { diffs: [intended.diff] } }
+  111|  if (intended.tool === 'str_replace_editor') return null
+  112|  if (block.isError) return null
+  113|  const applied = appliedDiffs(block.meta)
+  114|  if (applied === null || applied === 'empty') {
+  115|    return intended.tool === 'write' ? { card: { diffs: [intended.diff] } } : null
+  116|  }
+  117|  const path = recordedAbsolutePath(block.meta, 'path')
+  118|  return { card: { diffs: applied.map(diff => diff.path === path ? { ...diff, path: intended.diff.path } : diff) } }
+
+===== oracle tool-fs composition row: packages/bundle/base/cordis.patch.yml:298-307 @ oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96 =====
+  298|    - id: fs-observation-policy
+  299|      name: '@deepseek-ai/dsh-fs-observation-policy'
+  300|      disabled: true
+  301|
+  302|    - id: tool-fs
+  303|      name: '@deepseek-ai/dsh-tool-fs'
+  304|      config:
+  305|        # Set false to drop the apply_patch tool beside edit.
+  306|        applyPatch: false
+  307|
+
+===== oracle fs-sandbox production row: packages/bundle/base/cordis.patch.yml:551-554 @ oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96 =====
+  551|    # The sandboxed filesystem provider. `cwd` defaults to `process.cwd()`; an
+  552|    # overlay can pin another workspace.
+  553|    - id: fs-sandbox
+  554|      name: '@deepseek-ai/dsh-fs-sandbox'

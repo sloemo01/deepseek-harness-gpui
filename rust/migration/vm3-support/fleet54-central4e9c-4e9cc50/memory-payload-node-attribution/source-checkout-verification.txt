@@ -1,0 +1,9 @@
+Command run after measurement while evaluating payload provenance:
+cd /Users/devin/dsh-central-baea && git rev-parse HEAD && git branch --show-current && git status --short
+
+Observed output:
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057
+(blank branch name: detached HEAD)
+(no status lines)
+
+Interpretation: the runtime-discovered source checkout was exactly the candidate and clean when checked. The mutable parent checkout /Users/devin/repos/deepseek-harness-gpui was at 57a22bc1c9747bb065bf72aa8a7435697f503641 and was not used as static candidate evidence.

@@ -1,0 +1,26 @@
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/streaming-autoscroll-residual
+cat /Users/devin/dsh-fleet54-runtime/build-manifest.json
+python3 - <<'PY'  # sha256/size/mtime verification of /Users/devin/dsh-fleet54-runtime/dsh and dsh-gpui against build-manifest.json
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057
+git -C /Users/devin/repos/deepseek-harness-gpui diff --name-status 6839679c8d6163bd9a392e397c242a1b385b661f 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-chat/src/units/u115a/transcript.rs rust/crates/client/ui-chat/src/units/u115a/markdown_view.rs rust/crates/client/ui-chat/src/units/u116b/reasoning.rs rust/crates/client/ui-chat/src/units/u115a/view.rs rust/crates/client/ui-primitives/src/units/u130c/markdown.rs rust/Cargo.lock
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'transcript_list.reset|transcript_scrolled_up|scroll_to_reveal_item|visible_range.end|ListState::new\(0, ListAlignment::Bottom|reasoning_row_model\(text, false|markdown_document\(text, None|BrowserAssistantBlock::Reasoning' 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-chat/src/units/u115a/transcript.rs
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+git -C /Users/devin/repos/deepseek-harness-gpui show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/dsh-gpui/src/main.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/apps/dsh-gpui/src/main.rs  # fleet53 mechanical comparison input
+git -C /Users/devin/repos/deepseek-harness-gpui show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-chat/src/units/u115a/transcript.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-chat/src/units/u115a/transcript.rs  # fleet53 mechanical comparison input
+git -C /Users/devin/repos/deepseek-harness-gpui show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-chat/src/units/u115a/markdown_view.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-chat/src/units/u115a/markdown_view.rs  # fleet53 mechanical comparison input
+git -C /Users/devin/repos/deepseek-harness-gpui show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-chat/src/units/u116b/reasoning.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-chat/src/units/u116b/reasoning.rs  # fleet53 mechanical comparison input
+git -C /Users/devin/repos/deepseek-harness-gpui show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-chat/src/units/u115a/view.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-chat/src/units/u115a/view.rs  # fleet53 mechanical comparison input
+git -C /Users/devin/repos/deepseek-harness-gpui show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-primitives/src/units/u130c/markdown.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/crates/client/ui-primitives/src/units/u130c/markdown.rs  # fleet53 mechanical comparison input
+git -C /Users/devin/repos/deepseek-harness-gpui show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/Cargo.lock
+git -C /Users/devin/repos/deepseek-harness-gpui show 6839679c8d6163bd9a392e397c242a1b385b661f:rust/Cargo.lock  # fleet53 mechanical comparison input
+nl -ba /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/gpui-0.2.2/src/elements/list.rs  # dependency selected by exact candidate rust/Cargo.lock
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/streaming-autoscroll-residual/generate-evidence.py
+python3 - <<'PY'  # generated oracle-mechanical-comparison.json, fleet53-file-hash-compare.json, runtime-lock-observations.txt
+git -C /Users/devin/repos/deepseek-harness-gpui status --short
+git -C /Users/devin/repos/deepseek-harness status --short

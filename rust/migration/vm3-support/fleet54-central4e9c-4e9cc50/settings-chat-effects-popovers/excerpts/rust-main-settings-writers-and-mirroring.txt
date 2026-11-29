@@ -1,0 +1,285 @@
+-- rust/apps/dsh-gpui/src/main.rs:5910-5954 at 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057
+  5910	        let transcript_bridge = host_bridge.clone();
+  5911	        let transcript_events = host_events.clone();
+  5912	        let transcript_settings = cx.new(|_| {
+  5913	            TranscriptViewRowView::new(Arc::new(move |selection, _, _| {
+  5914	                let (key, value) = match selection {
+  5915	                    TranscriptPreferenceSelection::Mode(mode) => ("transcriptView", mode.as_str()),
+  5916	                    TranscriptPreferenceSelection::CollapseTiming(timing) => {
+  5917	                        ("collapseTiming", timing.as_str())
+  5918	                    }
+  5919	                    TranscriptPreferenceSelection::FoldedReplies(replies) => {
+  5920	                        ("foldedReplies", replies.as_str())
+  5921	                    }
+  5922	                };
+  5923	                transcript_bridge.spawn_rpc(
+  5924	                    "settings/mutate",
+  5925	                    vec![
+  5926	                        json!("ui-chat"),
+  5927	                        json!([{ "op": "set", "path": [key], "value": value }]),
+  5928	                    ],
+  5929	                    transcript_events.clone(),
+  5930	                );
+  5931	            }))
+  5932	        });
+  5933	        let enter_bridge = host_bridge.clone();
+  5934	        let enter_events = host_events.clone();
+  5935	        let enter_behavior_row = cx.new(|cx| {
+  5936	            EnterBehaviorRow::new(
+  5937	                InputSubmitMode::Queue,
+  5938	                move |behavior| {
+  5939	                    let value = match behavior {
+  5940	                        InputSubmitMode::Queue => "queue",
+  5941	                        InputSubmitMode::Steer => "steer",
+  5942	                    };
+  5943	                    enter_bridge.spawn_rpc(
+  5944	                        "settings/mutate",
+  5945	                        vec![
+  5946	                            json!("ui-conversation"),
+  5947	                            json!([{ "op": "set", "path": ["busyEnter"], "value": value }]),
+  5948	                        ],
+  5949	                        enter_events.clone(),
+  5950	                    );
+  5951	                },
+  5952	                cx,
+  5953	            )
+  5954	        });
+
+-- rust/apps/dsh-gpui/src/main.rs:7588-7757 at 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057
+  7588	            self.theme_snapshot = snapshot.clone();
+  7589	            self.apply_theme_snapshot(&snapshot, cx);
+  7590	        }
+  7591	        let writable = self.settings_writable;
+  7592	        self.appearance_row.update(cx, |row, cx| {
+  7593	            row.set_writable(writable, cx);
+  7594	            row.sync(cx);
+  7595	        });
+  7596	        self.font_settings_group.update(cx, |row, cx| {
+  7597	            row.set_writable(writable, cx);
+  7598	            row.sync(cx);
+  7599	        });
+  7600	        let transcript_mode = TranscriptViewMode::parse_saved(
+  7601	            self.setting("ui-chat", "transcriptView")
+  7602	                .and_then(Value::as_str),
+  7603	            TranscriptViewMode::Standard,
+  7604	        );
+  7605	        let collapse_timing = self
+  7606	            .setting("ui-chat", "collapseTiming")
+  7607	            .and_then(Value::as_str)
+  7608	            .and_then(CollapseTiming::parse)
+  7609	            .unwrap_or_default();
+  7610	        let folded_replies = self
+  7611	            .setting("ui-chat", "foldedReplies")
+  7612	            .and_then(Value::as_str)
+  7613	            .and_then(FoldedReplies::parse)
+  7614	            .unwrap_or_default();
+  7615	        self.transcript_settings.update(cx, |view, cx| {
+  7616	            view.mode = transcript_mode;
+  7617	            view.collapse_timing = collapse_timing;
+  7618	            view.folded_replies = folded_replies;
+  7619	            view.width = self.last_viewport;
+  7620	            cx.notify();
+  7621	        });
+  7622	        if let Some(behavior) = self
+  7623	            .setting("ui-conversation", "busyEnter")
+  7624	            .and_then(Value::as_str)
+  7625	        {
+  7626	            let behavior = match behavior {
+  7627	                "steer" => Some(InputSubmitMode::Steer),
+  7628	                "queue" => Some(InputSubmitMode::Queue),
+  7629	                _ => None,
+  7630	            };
+  7631	            if let Some(behavior) = behavior {
+  7632	                self.enter_behavior_row.update(cx, |row, cx| {
+  7633	                    row.sync(behavior, cx);
+  7634	                });
+  7635	            }
+  7636	        }
+  7637	        if let Some(enabled) = self
+  7638	            .setting("ui-settings", "enabled")
+  7639	            .and_then(Value::as_bool)
+  7640	        {
+  7641	            self.developer_tools = enabled;
+  7642	            self.agent_preset_developer_tools.set(enabled);
+  7643	            if !enabled {
+  7644	                *self.agent_preset_stage.borrow_mut() = AgentPresetStage::default();
+  7645	                let seat = self.agent_preset_seat_controller.clone();
+  7646	                cx.spawn(async move |_, _| {
+  7647	                    seat.apply().await;
+  7648	                })
+  7649	                .detach();
+  7650	            }
+  7651	            self.reconcile_agent_preset_coding_tools(cx);
+  7652	        }
+  7653	        if let Some(enabled) = self
+  7654	            .setting("session-log-deepseek", "enabled")
+  7655	            .and_then(Value::as_bool)
+  7656	        {
+  7657	            self.session_log_upload = enabled;
+  7658	        }
+  7659	        self.sync_account_onboarding(cx);
+  7660	        if let Some(enabled) = self
+  7661	            .setting("action-cards", "enabled")
+  7662	            .and_then(Value::as_bool)
+  7663	        {
+  7664	            self.action_cards_enabled = enabled;
+  7665	        }
+  7666	        let revision = self
+  7667	            .settings_values
+  7668	            .get("agent-preset-registry")
+  7669	            .and_then(|namespace| namespace.get("revision"))
+  7670	            .and_then(Value::as_u64);
+  7671	        self.agent_preset_form.set(PresetFormSnapshot {
+  7672	            status: ConfigFormStatus::Ready,
+  7673	            writable: self.settings_writable,
+  7674	            revision,
+  7675	        });
+  7676	        self.reload_agent_preset_surfaces(cx);
+  7677	        if previous_performance_mode != self.performance_usage_mode() {
+  7678	            apply_stats_pill_gesture(
+  7679	                &mut self.composer_stats_open,
+  7680	                dsh_client_ui_chat::units::u115a::stats_pills::StatsPillGesture::CloseAll,
+  7681	            );
+  7682	        }
+  7683	        self.sync_chat_preference_rows(cx);
+  7684	    }
+  7685	
+  7686	    fn setting(&self, ns: &str, key: &str) -> Option<&Value> {
+  7687	        self.settings_values.get(ns)?.get("value")?.get(key)
+  7688	    }
+  7689	
+  7690	    fn close_stats_popover_on_escape(&mut self, event: &KeyDownEvent, cx: &mut Context<Self>) {
+  7691	        if event.keystroke.key == "escape"
+  7692	            && self.composer_stats_open != ComposerStatsOpen::default()
+  7693	        {
+  7694	            self.composer_stats_open = ComposerStatsOpen::default();
+  7695	            cx.notify();
+  7696	        }
+  7697	    }
+  7698	
+  7699	    fn performance_usage_mode(&self) -> PerformanceUsageMode {
+  7700	        match self
+  7701	            .setting("ui-chat", "performanceUsage")
+  7702	            .and_then(Value::as_str)
+  7703	        {
+  7704	            Some("compact") => PerformanceUsageMode::Compact,
+  7705	            _ => PerformanceUsageMode::Detailed,
+  7706	        }
+  7707	    }
+  7708	
+  7709	    /// Mirror the Chat-owned General settings rows from the authoritative Host
+  7710	    /// section. GPUI is the desktop composition, so an absent transcript-mode
+  7711	    /// preference uses Standard rather than the Web client's Detailed default.
+  7712	    fn sync_chat_preference_rows(&mut self, cx: &mut Context<Self>) {
+  7713	        let mode = TranscriptViewMode::parse_saved(
+  7714	            self.setting("ui-chat", "transcriptView")
+  7715	                .and_then(Value::as_str),
+  7716	            TranscriptViewMode::Standard,
+  7717	        );
+  7718	        let timing = self
+  7719	            .setting("ui-chat", "collapseTiming")
+  7720	            .and_then(Value::as_str)
+  7721	            .and_then(CollapseTiming::parse)
+  7722	            .unwrap_or_default();
+  7723	        let replies = self
+  7724	            .setting("ui-chat", "foldedReplies")
+  7725	            .and_then(Value::as_str)
+  7726	            .and_then(FoldedReplies::parse)
+  7727	            .unwrap_or_default();
+  7728	        let width = self.last_viewport;
+  7729	        self.transcript_settings.update(cx, |row, cx| {
+  7730	            row.mode = mode;
+  7731	            row.collapse_timing = timing;
+  7732	            row.folded_replies = replies;
+  7733	            row.width = width;
+  7734	            cx.notify();
+  7735	        });
+  7736	    }
+  7737	
+  7738	    fn persist_setting(&mut self, ns: &'static str, key: &'static str, value: Value) {
+  7739	        self.persist_settings_ops(
+  7740	            ns,
+  7741	            vec![json!({ "op": "set", "path": [key], "value": value })],
+  7742	        );
+  7743	    }
+  7744	
+  7745	    fn persist_settings_ops(&mut self, ns: &'static str, ops: Vec<Value>) {
+  7746	        if ops.is_empty() {
+  7747	            return;
+  7748	        }
+  7749	        let revision = self
+  7750	            .settings_values
+  7751	            .get(ns)
+  7752	            .and_then(|namespace| namespace.get("revision"))
+  7753	            .and_then(Value::as_u64);
+  7754	        let args = settings_mutate_args(ns, Value::Array(ops), revision);
+  7755	        self.host_bridge
+  7756	            .spawn_rpc_named("settings/mutate", args, self.host_events.clone());
+  7757	    }
+
+-- rust/apps/dsh-gpui/src/main.rs:7895-7928 at 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057
+  7895	    fn configured_family(normalized: &str, fallback: &str) -> String {
+  7896	        let first = normalized
+  7897	            .split(',')
+  7898	            .next()
+  7899	            .map(str::trim)
+  7900	            .unwrap_or_default()
+  7901	            .trim_matches('"')
+  7902	            .trim_matches('\'');
+  7903	        if first.is_empty() {
+  7904	            fallback.to_owned()
+  7905	        } else {
+  7906	            first.to_owned()
+  7907	        }
+  7908	    }
+  7909	
+  7910	    fn apply_theme_snapshot(&mut self, snapshot: &ThemeSnapshot, cx: &mut Context<Self>) {
+  7911	        let text_family = Self::configured_family(
+  7912	            snapshot.font_families.get(FontRole::Text),
+  7913	            &self.default_text_family,
+  7914	        );
+  7915	        let code_family = Self::configured_family(
+  7916	            snapshot.font_families.get(FontRole::Code),
+  7917	            &self.default_code_family,
+  7918	        );
+  7919	        cx.update_global::<Theme, _>(|theme, _| {
+  7920	            theme.set_preference(snapshot.preference);
+  7921	            theme.typography.text_family = text_family.into();
+  7922	            theme.typography.code_family = code_family.into();
+  7923	            theme
+  7924	                .typography
+  7925	                .set_content_font_size(snapshot.font_sizes.get(FontRole::Text) as f32);
+  7926	            theme.typography.code_font_size = snapshot.font_sizes.get(FontRole::Code) as f32;
+  7927	        });
+  7928	    }
+
+-- rust/apps/dsh-gpui/src/main.rs:13420-13435 at 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057
+ 13420	            None => (false, None),
+ 13421	        };
+ 13422	        let steering_available = composer_steering_available(subagent.as_ref());
+ 13423	        if accelerated && draft_text.trim().is_empty() {
+ 13424	            self.steer_composer_queue(cx);
+ 13425	            return;
+ 13426	        }
+ 13427	        let preferred = busy_enter_preference(self.setting("ui-conversation", "busyEnter"));
+ 13428	        let gesture = if accelerated {
+ 13429	            ComposerSubmitGesture::Accelerated
+ 13430	        } else {
+ 13431	            ComposerSubmitGesture::Enter
+ 13432	        };
+ 13433	        let input_mode = resolve_submit_mode(preferred, running, gesture, steering_available);
+ 13434	        self.submit_composer_admission(draft_text, input_mode, cx);
+ 13435	    }
+
+-- rust/apps/dsh-gpui/src/main.rs:18948-18958 at 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057
+ 18948	            history_open: open_state == Some(api::OpenState::Open),
+ 18949	            submission_pending: pending_submissions,
+ 18950	            subagent: subagent.is_some(),
+ 18951	            continuable_subagent,
+ 18952	            plan_active,
+ 18953	            has_goal,
+ 18954	            command_menu_open: slash_trigger_open || reference_trigger_open,
+ 18955	            enter_claimed: slash_trigger_open || reference_trigger_open,
+ 18956	            busy_enter: busy_enter_preference(self.setting("ui-conversation", "busyEnter")),
+ 18957	            workspace_trigger_available: true,
+ 18958	            workspace_picker_open: self.workspace_picker_open,

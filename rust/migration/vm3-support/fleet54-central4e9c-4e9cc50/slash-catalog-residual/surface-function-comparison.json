@@ -1,0 +1,32 @@
+{
+  "fn ensure_command_catalog": {
+    "same": true,
+    "fleet53_sha256": "a9c40ede4d73c4d304d1e909bef2c62ebc8a1f3c3d08866ee8800085eb079299",
+    "candidate_sha256": "a9c40ede4d73c4d304d1e909bef2c62ebc8a1f3c3d08866ee8800085eb079299",
+    "candidate_start_line": 12083
+  },
+  "fn ensure_skill_catalog": {
+    "same": true,
+    "fleet53_sha256": "bfd3141d031ca74c70f57a85638e141061675a051598a92e81af2f87e6dcf423",
+    "candidate_sha256": "bfd3141d031ca74c70f57a85638e141061675a051598a92e81af2f87e6dcf423",
+    "candidate_start_line": 12123
+  },
+  "fn pick_command_candidate": {
+    "same": true,
+    "fleet53_sha256": "2a4f8a530eecbb8ccc6e9fe5e0e4bf7c9a64c131a0700315a03526835d9ac210",
+    "candidate_sha256": "2a4f8a530eecbb8ccc6e9fe5e0e4bf7c9a64c131a0700315a03526835d9ac210",
+    "candidate_start_line": 12271
+  },
+  "fn command_menu_overlay": {
+    "same": true,
+    "fleet53_sha256": "a3e2e01eea8080b65b19b1ce8d18b2e1aa19252fb917ad754fd5e10a8c8a847e",
+    "candidate_sha256": "a3e2e01eea8080b65b19b1ce8d18b2e1aa19252fb917ad754fd5e10a8c8a847e",
+    "candidate_start_line": 12794
+  },
+  "fn toggle_composer_command_menu": {
+    "same": true,
+    "fleet53_sha256": "c5342f80bc847c000c942c2528c95880c86455df597f445bbd2445cb562fdc8b",
+    "candidate_sha256": "c5342f80bc847c000c942c2528c95880c86455df597f445bbd2445cb562fdc8b",
+    "candidate_start_line": 13596
+  }
+}

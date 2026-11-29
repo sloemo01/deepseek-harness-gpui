@@ -1,0 +1,404 @@
+## rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+-- lines 153-241
+  153	pub fn derive_input_bar(facts: &InputBarFacts) -> InputBarDecision {
+  154	    let live = facts.live_input && facts.live_keyboard && facts.live_actions;
+  155	    let empty = facts.draft.trim().is_empty() && facts.attachment_count == 0;
+  156	    let disabled = facts.removed || facts.inert || !live || facts.blocked;
+  157	    let locked = disabled;
+  158	    let model_seat_locked = facts.removed || facts.inert || !live;
+  159	    let machine_busy = matches!(
+  160	        facts.phase,
+  161	        InputPhase::Adjudicating | InputPhase::Submitting | InputPhase::Sending
+  162	    );
+  163	    let sending = facts.phase == InputPhase::Sending;
+  164	    let workspace_trigger = facts.inert && !facts.removed && facts.workspace_trigger_available;
+  165	    let editor_disabled = facts.removed || (locked && !workspace_trigger);
+  166	    let editable = live && !locked && !machine_busy;
+  167	    let steering_available = !facts.subagent || facts.continuable_subagent;
+  168	    let can_steer_queue = !locked
+  169	        && !machine_busy
+  170	        && !facts.command_menu_open
+  171	        && empty
+  172	        && facts.running
+  173	        && steering_available
+  174	        && facts.queue_len > 0;
+  175	    let primary_stops = facts.running && !facts.subagent && !sending && (empty || facts.blocked);
+  176	    let primary_retries = !facts.running
+  177	        && !facts.subagent
+  178	        && empty
+  179	        && facts.retryable_failure
+  180	        && facts.retry_available
+  181	        && !facts.pending_human_input
+  182	        && facts.history_open
+  183	        && !facts.submission_pending
+  184	        && !disabled
+  185	        && facts.queue_len == 0
+  186	        && facts.phase == InputPhase::Plain;
+  187	    let primary_disabled = if primary_stops {
+  188	        facts.cancel_denied
+  189	    } else {
+  190	        (!primary_retries && empty) || disabled || machine_busy || facts.uploads_pending
+  191	    };
+  192	    let interruptible =
+  193	        facts.running && (facts.continuable_subagent || (sending && !facts.subagent));
+  194	    let primary_submit_mode =
+  195	        resolve_submit_mode(facts.busy_enter, facts.running, false, steering_available);
+  196	    let plain_message_draft =
+  197	        !empty && facts.phase == InputPhase::Plain && !facts.draft.trim_start().starts_with('/');
+  198	    let primary_label_key = if primary_stops {
+  199	        "input.stop"
+  200	    } else if sending {
+  201	        "input.sending"
+  202	    } else if primary_retries {
+  203	        "input.continue"
+  204	    } else if facts.running
+  205	        && steering_available
+  206	        && !disabled
+  207	        && !facts.uploads_pending
+  208	        && plain_message_draft
+  209	    {
+  210	        match primary_submit_mode {
+  211	            InputSubmitMode::Steer => "input.send.steer",
+  212	            InputSubmitMode::Queue => "input.send.queue",
+  213	        }
+  214	    } else {
+  215	        "input.send"
+  216	    };
+  217	    InputBarDecision {
+  218	        live,
+  219	        empty,
+  220	        disabled,
+  221	        locked,
+  222	        model_seat_locked,
+  223	        machine_busy,
+  224	        sending,
+  225	        workspace_trigger,
+  226	        editor_disabled,
+  227	        editable,
+  228	        steering_available,
+  229	        can_steer_queue,
+  230	        primary_stops,
+  231	        primary_retries,
+  232	        primary_disabled,
+  233	        interruptible,
+  234	        primary_submit_mode,
+  235	        plain_message_draft,
+  236	        primary_label_key,
+  237	        show_primary: !(if primary_stops {
+  238	            facts.cancel_denied
+  239	        } else {
+  240	            facts.prompt_denied
+  241	        }),
+-- lines 520-535
+  520	struct ComposerTooltip(SharedString);
+  521	
+  522	impl Render for ComposerTooltip {
+  523	    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+  524	        let palette = cx.theme().palette;
+  525	        div()
+  526	            .px(px(8.0))
+  527	            .py(px(4.0))
+  528	            .rounded(px(radius::SM))
+  529	            .bg(palette.alias_tooltip_bg)
+  530	            .text_color(palette.alias_tooltip_label)
+  531	            .text_size(px(12.0))
+  532	            .line_height(px(18.0))
+  533	            .whitespace_nowrap()
+  534	            .child(self.0.clone())
+  535	    }
+-- lines 640-704
+  640	        if decision.primary_stops {
+  641	            cx.emit(InputBarEvent::Stop);
+  642	        } else if decision.primary_retries {
+  643	            cx.emit(InputBarEvent::RetryContinuation);
+  644	        } else {
+  645	            let draft = self.editor.read(cx).draft().text().to_owned();
+  646	            cx.emit(InputBarEvent::Submit {
+  647	                draft,
+  648	                mode: decision.primary_submit_mode,
+  649	                source: SubmissionSource::Click,
+  650	            });
+  651	        }
+  652	    }
+  653	
+  654	    fn circular_button(
+  655	        id: &'static str,
+  656	        label: String,
+  657	        disabled: bool,
+  658	        primary: bool,
+  659	        sending: bool,
+  660	        cx: &mut Context<Self>,
+  661	    ) -> Stateful<Div> {
+  662	        let palette = cx.theme().palette;
+  663	        let tooltip_label: SharedString = label.clone().into();
+  664	        let mut button = div()
+  665	            .id(id)
+  666	            .flex()
+  667	            .flex_none()
+  668	            .w(px(composer_metrics::ROUND_BUTTON))
+  669	            .h(px(composer_metrics::ROUND_BUTTON))
+  670	            .items_center()
+  671	            .justify_center()
+  672	            .rounded(px(composer_metrics::ROUND_BUTTON / 2.0))
+  673	            .bg(if primary {
+  674	                palette.alias_button_info_fill
+  675	            } else {
+  676	                palette.specific_selector
+  677	            })
+  678	            .text_color(if primary {
+  679	                palette.alias_label_on_color
+  680	            } else {
+  681	                palette.alias_label_primary
+  682	            })
+  683	            .when(disabled, |button| {
+  684	                button.opacity(if primary {
+  685	                    if sending { 1.0 } else { 0.4 }
+  686	                } else {
+  687	                    0.5
+  688	                })
+  689	            })
+  690	            .when(!disabled, |button| {
+  691	                button.cursor_pointer().hover(move |style| {
+  692	                    style.bg(if primary {
+  693	                        palette.alias_button_info_hover
+  694	                    } else {
+  695	                        palette.alias_interactive_bg_hover_solid
+  696	                    })
+  697	                })
+  698	            });
+  699	        if !disabled {
+  700	            button = button
+  701	                .tooltip(move |_, cx| cx.new(|_| ComposerTooltip(tooltip_label.clone())).into());
+  702	        }
+  703	        button.child(div().hidden().child(label))
+  704	    }
+-- lines 928-937
+  928	            .when(!decision.workspace_trigger, |card| {
+  929	                card.on_mouse_down(
+  930	                    dsh_ui_prelude::gpui::MouseButton::Left,
+  931	                    cx.listener(|this, _, window, _cx| {
+  932	                        if derive_input_bar(&this.props.facts).editable {
+  933	                            window.focus(&this.editor.read(_cx).focus_handle(_cx));
+  934	                        }
+  935	                    }),
+  936	                )
+  937	            })
+-- lines 1096-1160
+ 1096	            };
+ 1097	            trailing = trailing.child(seat.child(activity));
+ 1098	        }
+ 1099	
+ 1100	        if decision.interruptible && !facts.cancel_denied {
+ 1101	            let mut stop = Self::circular_button(
+ 1102	                "composer-independent-stop",
+ 1103	                stop_label.clone(),
+ 1104	                false,
+ 1105	                true,
+ 1106	                false,
+ 1107	                cx,
+ 1108	            )
+ 1109	            .child(icon("stop-fill").size(16.0));
+ 1110	            stop = stop.on_click(cx.listener(|_, _, _, cx| cx.emit(InputBarEvent::Stop)));
+ 1111	            trailing = trailing.child(stop);
+ 1112	        }
+ 1113	
+ 1114	        if decision.show_primary {
+ 1115	            let icon_element: AnyElement = if decision.primary_stops {
+ 1116	                icon("stop-fill").size(16.0).into_any_element()
+ 1117	            } else if decision.sending {
+ 1118	                svg()
+ 1119	                    .path(icon_asset_path(
+ 1120	                        "composer-sending-exact",
+ 1121	                        IconWeight::Regular,
+ 1122	                    ))
+ 1123	                    .size(px(16.0))
+ 1124	                    .with_animation(
+ 1125	                        "composer-send-spin",
+ 1126	                        Animation::new(Duration::from_millis(800)).repeat(),
+ 1127	                        |element, progress| {
+ 1128	                            element.with_transformation(Transformation::rotate(radians(
+ 1129	                                progress * std::f32::consts::TAU,
+ 1130	                            )))
+ 1131	                        },
+ 1132	                    )
+ 1133	                    .into_any_element()
+ 1134	            } else if decision.primary_retries {
+ 1135	                svg()
+ 1136	                    .path(icon_asset_path("triangle-right-fill", IconWeight::Regular))
+ 1137	                    .size(px(16.0))
+ 1138	                    .with_transformation(Transformation::scale(dsh_ui_prelude::gpui::size(
+ 1139	                        1.5, 1.5,
+ 1140	                    )))
+ 1141	                    .into_any_element()
+ 1142	            } else {
+ 1143	                icon("composer-send-exact").size(16.0).into_any_element()
+ 1144	            };
+ 1145	            let mut primary = Self::circular_button(
+ 1146	                "composer-primary",
+ 1147	                primary_label,
+ 1148	                decision.primary_disabled,
+ 1149	                true,
+ 1150	                decision.sending,
+ 1151	                cx,
+ 1152	            )
+ 1153	            .child(icon_element);
+ 1154	            if !decision.primary_disabled {
+ 1155	                primary = primary.on_click(cx.listener(|this, _, _, cx| this.emit_primary(cx)));
+ 1156	            }
+ 1157	            trailing = trailing.child(primary);
+ 1158	        }
+ 1159	
+ 1160	        let mut control_row = div()
+## rust/crates/ui-prelude/src/generated/icons.rs
+-- lines 337-341
+  337	        glyph: "stop-fill",
+  338	        size: 16,
+  339	        aspect: None,
+  340	        regular: r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke-width="1"><path d="M12.5 2.5H3.5C2.94772 2.5 2.5 2.94772 2.5 3.5V12.5C2.5 13.0523 2.94772 13.5 3.5 13.5H12.5C13.0523 13.5 13.5 13.0523 13.5 12.5V3.5C13.5 2.94772 13.0523 2.5 12.5 2.5Z" fill="currentColor"></path></svg>"##,
+  341	        medium: r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke-width="1.3"><path d="M12.5 2.5H3.5C2.94772 2.5 2.5 2.94772 2.5 3.5V12.5C2.5 13.0523 2.94772 13.5 3.5 13.5H12.5C13.0523 13.5 13.5 13.0523 13.5 12.5V3.5C13.5 2.94772 13.0523 2.5 12.5 2.5Z" fill="currentColor"></path></svg>"##,
+-- lines 785-789
+  785	        glyph: "composer-stop-exact",
+  786	        size: 16,
+  787	        aspect: None,
+  788	        regular: r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none"><rect x="3" y="3" width="10" height="10" rx="3" fill="currentColor"></rect></svg>"##,
+  789	        medium: r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none"><rect x="3" y="3" width="10" height="10" rx="3" fill="currentColor"></rect></svg>"##,
+## rust/apps/dsh-gpui/src/main.rs
+-- lines 18925-18968
+18925	        let facts = InputBarFacts {
+18926	            live_input: session_present,
+18927	            live_keyboard: session_present,
+18928	            live_actions: session_present,
+18929	            draft: draft.clone(),
+18930	            draft_rev: 0,
+18931	            attachment_count: composer_attachment_count,
+18932	            queue_len,
+18933	            phase: if self.composer_submitting {
+18934	                InputPhase::Sending
+18935	            } else if command_claim.is_some() {
+18936	                InputPhase::Claimed
+18937	            } else {
+18938	                InputPhase::Plain
+18939	            },
+18940	            claim: command_claim,
+18941	            inert: !session_present,
+18942	            blocked: false,
+18943	            removed,
+18944	            running,
+18945	            retryable_failure,
+18946	            retry_available: false,
+18947	            pending_human_input,
+18948	            history_open: open_state == Some(api::OpenState::Open),
+18949	            submission_pending: pending_submissions,
+18950	            subagent: subagent.is_some(),
+18951	            continuable_subagent,
+18952	            plan_active,
+18953	            has_goal,
+18954	            command_menu_open: slash_trigger_open || reference_trigger_open,
+18955	            enter_claimed: slash_trigger_open || reference_trigger_open,
+18956	            busy_enter: busy_enter_preference(self.setting("ui-conversation", "busyEnter")),
+18957	            workspace_trigger_available: true,
+18958	            workspace_picker_open: self.workspace_picker_open,
+18959	            prompt_denied: false,
+18960	            cancel_denied: false,
+18961	            upload_denied: !session_present || (subagent.is_some() && !continuable_subagent),
+18962	            file_intake_available: session_present && (!subagent.is_some() || continuable_subagent),
+18963	            uploads_pending: composer_uploads_pending,
+18964	            uploads_held_text: cx.t(ns::CONVERSATION, "file.stillUploading"),
+18965	            notice: None,
+18966	            toast: None,
+18967	            owner_placeholder: Some(cx.t(ns::CONVERSATION, placeholder_key)),
+18968	            session_present,
+-- lines 9610-9621
+ 9610	    fn escape_key_down(
+ 9611	        &mut self,
+ 9612	        event: &KeyDownEvent,
+ 9613	        window: &mut Window,
+ 9614	        cx: &mut Context<Self>,
+ 9615	    ) {
+ 9616	        if gpui_key_identity(&event.keystroke).code == "Escape" {
+ 9617	            self.close_drawer_surface(window, cx);
+ 9618	            cx.stop_propagation();
+ 9619	        }
+ 9620	    }
+ 9621	
+## rust/crates/client/ui-conversation/src/units/u121a/apply.rs
+-- lines 394-405
+  394	/// The fixed stop reference published after shortcut registration.
+  395	pub fn fixed_stop_shortcut() -> FixedShortcutSpec {
+  396	    FixedShortcutSpec {
+  397	        id: "response.stop",
+  398	        label_key: "input.stop",
+  399	        keys: vec!["Esc".into(), "Esc".into()],
+  400	        bindings: vec![PhysicalKeyBinding {
+  401	            code: "Escape",
+  402	            modifiers: vec![],
+  403	        }],
+  404	        group: "input",
+  405	    }
+## rust/crates/client/ui-conversation/src/units/u121c/mod.rs
+-- lines 1-5
+    1	//! `u121c` — context-meter projection wire contracts and selectors.
+    2	
+    3	pub mod contracts;
+    4	
+    5	pub use contracts::*;
+## rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs
+-- lines 75-132
+   75	pub struct EscapeShortcut {
+   76	    sequence: StopSequence,
+   77	    binding: Arc<dyn EscapeSessionBinding>,
+   78	}
+   79	
+   80	impl EscapeShortcut {
+   81	    pub fn new(interval: Duration, binding: Arc<dyn EscapeSessionBinding>) -> Self {
+   82	        let interval_ms = interval.as_millis() as u64;
+   83	        Self {
+   84	            sequence: StopSequence::new(Arc::new(move || interval_ms), Arc::new(|| {})),
+   85	            binding,
+   86	        }
+   87	    }
+   88	
+   89	    /// Handle one Escape keydown. Returns true when the native adapter must
+   90	    /// consume input. Cancellation is requested only on a same-identity second
+   91	    /// press inside the inclusive interval.
+   92	    pub fn keydown(
+   93	        &mut self,
+   94	        key: EscapeKeyEvent,
+   95	        target: &EscapeTargetFacts,
+   96	        cancel: Arc<dyn Fn() + Send + Sync>,
+   97	    ) -> bool {
+   98	        if !key.acceptable() {
+   99	            return false;
+  100	        }
+  101	        let Some((session_id, region)) = target.coordinates() else {
+  102	            return false;
+  103	        };
+  104	        if !self.binding.running(&session_id)
+  105	            || self.binding.removed(&session_id)
+  106	            || !self.binding.subagent_continuable(&session_id)
+  107	            || self.binding.has_pending_interaction(&session_id)
+  108	        {
+  109	            self.sequence.reset();
+  110	            return false;
+  111	        }
+  112	        let Some(turn) = self.binding.current_turn(&session_id) else {
+  113	            self.sequence.reset();
+  114	            return false;
+  115	        };
+  116	        let target = StopTarget {
+  117	            session_id,
+  118	            turn,
+  119	            generation: 0,
+  120	            region,
+  121	            cancel,
+  122	        };
+  123	        // Consume every valid first/second Escape in an active conversation,
+  124	        // not merely the cancelling second press.
+  125	        let _ = self.sequence.press(target);
+  126	        true
+  127	    }
+  128	
+  129	    /// Session/binding invalidation observed between the two presses.
+  130	    pub fn invalidate(&mut self) {
+  131	        self.sequence.reset();
+  132	    }

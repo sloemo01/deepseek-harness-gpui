@@ -1,0 +1,31 @@
+{
+  "expected_right_sidebar_width_css_px": 576,
+  "generated_at": "2026-11-29T11:56:50Z",
+  "observations": {
+    "cmd_t": "08a shows a third bash tab after Cmd-T and a blank surface; no read-only Take control banner is visible in this run",
+    "inspected_at": "2026-11-29T11:56:30Z",
+    "method": "human visual inspection of exact-candidate screenshots embedded in validation context",
+    "more_menu": "02a shows only Browse other plugins and Create your plugin; no tool entries or pin rows",
+    "shell_echo": "07a shows RSP54_SHELL_OK and bash-5.3 prompt, but not the typed echo command line/initial prompt history",
+    "shell_menu": "03a shows bash and zsh rows with bash checked",
+    "start_guide": "01a shows exactly Workspace files, New terminal, More tools; no Browser card; Workspace files chip visibly shows option+command+P",
+    "terminal_blank": "06a shows two bash tabs and an empty terminal surface after five seconds"
+  },
+  "observed_right_sidebar_track": "x=864..1440 in the 1600x1200 screenshot coordinate system for the 1280px window",
+  "runtime_times": {
+    "backend_ready_at": "2026-11-29T11:53:54Z",
+    "binary_built_at": "2026-11-29T11:33:17.537254+00:00",
+    "binary_verified_at": "2026-11-29T11:50:47Z",
+    "first_guide_screenshot_at": "2026-11-29T11:54:12Z",
+    "last_measurement_screenshot_at": "2026-11-29T11:54:30Z",
+    "launched_at": "2026-11-29T11:53:39Z",
+    "lock_acquired_at": "2026-11-29T11:53:39Z",
+    "lock_released_at": "2026-11-29T11:54:35Z"
+  },
+  "window_metrics": {
+    "height": 820,
+    "width": 1280,
+    "x": 160,
+    "y": 190
+  }
+}

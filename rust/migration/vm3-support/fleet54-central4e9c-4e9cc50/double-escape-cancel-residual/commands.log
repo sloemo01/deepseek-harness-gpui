@@ -1,0 +1,45 @@
+# Exact lane commands (secrets redacted; all commands run from the lane artifact or repository paths shown)
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/double-escape-cancel-residual
+
+# Adapted the fleet53 validation harness mechanically for fleet54 paths, lock names, binary directory, and exact commit.
+python3 - <<'PY'
+# copied static_validate.py, run-runtime.py, macgui.py, find-window.swift from the fleet53 lane;
+# replaced fleet53->fleet54, dsh53->dsh54, dsh-fleet53-runtime->dsh-fleet54-runtime,
+# and commit 6839679c8d6163bd9a392e397c242a1b385b661f->4e9cc5011a648ce53bcf7f3de5bf58f6454b7057
+PY
+cp /Users/devin/dsh-fleet54-runtime/build-manifest.json /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/double-escape-cancel-residual/build-manifest-copy.json
+
+# Static exact-source validation; static_validate.py internally uses only:
+# git -C /Users/devin/repos/deepseek-harness-gpui show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:<path>
+# plus exact-commit git grep comparisons and binary sha256/string corroboration.
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/double-escape-cancel-residual/static_validate.py > /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/double-escape-cancel-residual/static-validate.stdout.json 2> /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/double-escape-cancel-residual/static-validate.stderr.log
+
+# Fresh runtime validation. run-runtime.py verifies both binary hashes/sizes against the exact manifest,
+# acquires /tmp/dsh54-runtime-lock by atomic mkdir before launch, launches /Users/devin/dsh-fleet54-runtime/dsh-gpui
+# with isolated DSH/HOME/project state, drives the GUI, removes temp state, kills its process tree, and releases the lock.
+NVIDIA_NIM_API_KEY=<secret> python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/double-escape-cancel-residual/run-runtime.py > /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/double-escape-cancel-residual/runtime-driver.stdout.log 2> /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/double-escape-cancel-residual/runtime-driver.stderr.log
+echo $? > /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/double-escape-cancel-residual/runtime-driver.exitcode
+
+# Corrected candidate excerpts using exact git-show extraction for these windows:
+# main.rs 9608-9621, 10705-10736, 13574-13588, 18955-18976, 20688-20700;
+# u121c/mod.rs 1-5; u121c/shortcut.rs 75-132; u121c/stop.rs 82-128;
+# u121a/apply.rs 389-406; dsh-gpui/shortcuts.rs 240-290; u142c/fixed.rs 27-69;
+# u142c/mod.rs 45-75; u144a/mod.rs 20-35; u003/session.rs 610-631.
+python3 - <<'PY'
+# exact inline extraction script wrote candidate-excerpts.txt using git show at the candidate commit
+PY
+
+# Runtime summarization; analyze_runtime.py was patched to calculate probe timing from runtime-actions.jsonl.
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/double-escape-cancel-residual/analyze_runtime.py
+
+# Relevant fleet53->fleet54 exact-source comparison actually run:
+cd /Users/devin/repos/deepseek-harness-gpui && git diff --stat 6839679c8d6163bd9a392e397c242a1b385b661f 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- rust/apps/dsh-gpui/src/main.rs rust/apps/dsh-gpui/src/shortcuts.rs rust/crates/client/ui-conversation/src/units/u121c rust/crates/client/ui-conversation/src/units/u121a/apply.rs rust/crates/client/ui-shortcuts/src/units/u142c rust/crates/client/shortcuts/src/units/u144a rust/crates/api/session-controller/src/units/u003/session.rs
+cd /Users/devin/repos/deepseek-harness-gpui && git diff --unified=3 6839679c8d6163bd9a392e397c242a1b385b661f 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- rust/apps/dsh-gpui/src/main.rs | grep -E 'StopSequence|EscapeShortcut|response\.stop|prompt_error|toast: None|fn escape_key_down|fn close_drawer_surface|fn stop_composer' -C 3 || true
+
+# Oracle identity recorded:
+cd /Users/devin/repos/deepseek-harness && git rev-parse HEAD && git status --short | head -20
+
+# Machine-readable defects/fleet45/matrix/result/evidence were generated in the artifact directory with inline Python/write operations.
+python3 analyze_runtime.py final artifact hash refresh
+patched static_validate.py excerpt windows; refreshed artifact-hashes.json

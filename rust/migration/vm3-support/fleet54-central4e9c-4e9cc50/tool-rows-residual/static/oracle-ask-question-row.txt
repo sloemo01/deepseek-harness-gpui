@@ -1,0 +1,173 @@
+   214	export function AskQuestionRow({
+   215	  callId, toolName, block, inspect, useDisclosure, useProjection, revealPanel, reviewPanel, t,
+   216	}: AskQuestionRowProps) {
+   217	  const model = toolRowModel(toolName, block)
+   218	  // The `userQuestions` projection lists exactly the timed calls that can still
+   219	  // take an answer — the running ones and the ones the agent continued past —
+   220	  // so it, not the recorded result, decides whether this row offers its panel.
+   221	  // A recorded pending result stays recorded after the reply, the skip, or the
+   222	  // timeout lands, and a legacy blocking call is never listed: its row reads
+   223	  // exactly as it did before timed questions existed.
+   224	  const answerable = useProjection('userQuestions', view =>
+   225	    view?.active.some(row => row.callId === callId) ?? false)
+   226	  // The same projection settles every answered timed call with its batch: the
+   227	  // one its own result carried, or the one a late reply carried after the
+   228	  // result recorded the timeout. A legacy call is never settled there, so its
+   229	  // answers come from its result text alone, without a panel to read back.
+   230	  const settled = useProjection('userQuestions', view =>
+   231	    view?.settled.find(row => row.callId === callId))
+   232	  // A continued call stays answerable until its steered reply is admitted.
+   233	  // Select the durable Inbox entry so its submitted answers can be reviewed
+   234	  // read-only during that interval, including after a browser reconnect.
+   235	  const queuedReply = useProjection('inbox', (view) => {
+   236	    const matches = (message: unknown): boolean => {
+   237	      const source = isRecord(message) ? message.source : undefined
+   238	      return isRecord(source) && source.kind === 'user-question-reply' && source.callId === callId
+   239	    }
+   240	    return view?.['next-step'].find(matches) ?? view?.['next-turn'].find(matches)
+   241	  })
+   242	  const reopen = useCallback(() => revealPanel(callId), [callId, revealPanel])
+   243	  // Composer verdicts settle the call as specific UserQuestionErrors
+   244	  // (ask_user_question handler): 'ASK_CANCELLED' is the user's own
+   245	  // dismissal of the set, 'ASK_ABORTED' is a turn interrupt landing while the
+   246	  // question was pending. Both name their verdict instead of the generic
+   247	  // failed shape, and the abort keeps the shared stopped (amber) semantics of
+   248	  // any other interrupted tool call.
+   249	  const code = 'kind' in block ? block.error?.code : undefined
+   250	  const argsRaw = model.bodyRaw ?? ''
+   251	  let summary = model.summary
+   252	  let state = model.state
+   253	  let transcript: AskQuestionCardModel | null = null
+   254	  // An answerable call reopens its panel, a queued reply reveals the row's
+   255	  // read-only transcript, and a settled call opens a read-only panel.
+   256	  let rowAction: (() => boolean) | undefined
+   257	  let rowActionLabel = t('ask.reopen')
+   258	  if (code === 'ASK_CANCELLED') {
+   259	    summary = t('ask.cancelled')
+   260	    state = 'ok'
+   261	    const questions = questionEntries(argsRaw)
+   262	    if (questions !== null) {
+   263	      transcript = { kind: 'unanswered', questions, verdict: t('ask.cancelledDetail') }
+   264	    }
+   265	  } else if (code === 'ASK_ABORTED') {
+   266	    summary = t('ask.interrupted')
+   267	    state = 'stopped'
+   268	    const questions = questionEntries(argsRaw)
+   269	    if (questions !== null) {
+   270	      transcript = { kind: 'unanswered', questions, verdict: t('ask.interruptedDetail') }
+   271	    }
+   272	  } else if (model.state === 'running') {
+   273	    summary = t('ask.waiting')
+   274	    if (answerable) rowAction = reopen
+   275	  } else if (code === 'TOOL_OUTCOME_UNKNOWN' && (answerable || settled !== undefined)) {
+   276	    // Crash repair has no pending result text; the durable question projection
+   277	    // still knows whether the interrupted call can take a late answer.
+   278	    state = 'ok'
+   279	    const questions = questionEntries(argsRaw)
+   280	    if (answerable) {
+   281	      summary = t('ask.pending')
+   282	      if (questions !== null) transcript = { kind: 'unanswered', questions, verdict: t('ask.pendingDetail') }
+   283	      rowAction = reopen
+   284	    } else if (settled?.answers.length === 0) {
+   285	      summary = t('ask.closed')
+   286	      if (questions !== null) transcript = { kind: 'unanswered', questions, verdict: t('ask.closedDetail') }
+   287	    } else if (settled !== undefined) {
+   288	      const presentation = answeredPresentation(questions, settled.answers, t)
+   289	      summary = presentation.summary
+   290	      transcript = presentation.transcript
+   291	      const record = presentation.record
+   292	      if (record !== undefined) {
+   293	        rowAction = () => reviewPanel(callId, record)
+   294	        rowActionLabel = t('ask.review')
+   295	      }
+   296	    }
+   297	  } else if ('kind' in block && model.state === 'ok') {
+   298	    const text = singleResultText(block)
+   299	    if (text !== undefined) {
+   300	      const questions = questionEntries(argsRaw)
+   301	      // A timed question's recorded result may be the timeout; whether it is
+   302	      // still answerable, and what the user finally answered, is the
+   303	      // projection's to say.
+   304	      const pending = isPendingResult(text)
+   305	      if (pending && answerable) {
+   306	        summary = t('ask.pending')
+   307	        if (questions !== null) {
+   308	          transcript = { kind: 'unanswered', questions, verdict: t('ask.pendingDetail') }
+   309	        }
+   310	        rowAction = reopen
+   311	      } else if (pending && (settled === undefined || settled.answers.length === 0)) {
+   312	        summary = t('ask.closed')
+   313	        if (questions !== null) {
+   314	          transcript = { kind: 'unanswered', questions, verdict: t('ask.closedDetail') }
+   315	        }
+   316	      } else {
+   317	        // Answered either way: whether the answer beat the timeout is the
+   318	        // agent's pacing, not something a reader of the row has to reason
+   319	        // about, so a late-answered call reads exactly like an in-time one.
+   320	        const answers = settled?.answers ?? answerEntries(text)
+   321	        const presentation = answers === null ? null : answeredPresentation(questions, answers, t)
+   322	        // Full transcripts require stable ids and valid visible fields; retain the
+   323	        // legacy best-effort count when only strict pairing is unsafe.
+   324	        summary = presentation?.summary ?? answeredSummary(text, t) ?? model.summary
+   325	        transcript = presentation?.transcript ?? null
+   326	        // Only a timed call has a panel to read its answers back in.
+   327	        const record = settled === undefined ? undefined : presentation?.record
+   328	        if (record !== undefined) {
+   329	          rowAction = () => reviewPanel(callId, record)
+   330	          rowActionLabel = t('ask.review')
+   331	        }
+   332	      }
+   333	    }
+   334	  }
+   335	  if (answerable && queuedReply !== undefined && rowAction === reopen) {
+   336	    const answers = queuedAnswerEntries(queuedReply, callId)
+   337	    const presentation = answers === null ? null : answeredPresentation(questionEntries(argsRaw), answers, t)
+   338	    if (presentation?.record !== undefined) {
+   339	      summary = presentation.summary
+   340	      transcript = presentation.transcript
+   341	      // The queued reply is reviewed in this row while its editable card is absent.
+   342	      rowAction = () => false
+   343	      rowActionLabel = t('ask.review')
+   344	    }
+   345	  }
+   346	  if (rowAction !== undefined) return (
+   347	    <QuestionToolRow useDisclosure={useDisclosure} t={t} summary={summary}
+   348	      bodyRaw={transcript === null ? model.bodyRaw : null} output={transcript === null ? model.output : null}
+   349	      askQuestion={transcript} state={state} inspect={inspect}
+   350	      openPanel={rowAction} panelLabel={rowActionLabel} />
+   351	  )
+   352	  return (
+   353	    <ToolRow
+   354	      useDisclosure={useDisclosure}
+   355	      t={t}
+   356	      variant={model.variant}
+   357	      toolName={toolName}
+   358	      icon={<IconQuestionOutlineRegular />}
+   359	      title={t(model.titleKey)}
+   360	      summary={summary}
+   361	      bodyRaw={transcript === null ? model.bodyRaw : null}
+   362	      output={transcript === null ? model.output : null}
+   363	      askQuestion={transcript}
+   364	      state={state}
+   365	      inspect={inspect}
+   366	    />
+   367	  )
+   368	}
+   369	
+   370	/** Registers the ask-user-question conversation row. */
+   371	export const askQuestionToolview = {
+   372	  name: 'ask-question-toolview',
+   373	  inject: ['slots'],
+   374	  apply(ctx: Context): void {
+   375	    ctx.slots.inject('tool.call.toolview', () => ctx.slots.register({
+   376	      name: 'tool.call.toolview', key: 'ask_user_question', locale: NS,
+   377	      // Read per click, not per render: a composition with no question UI
+   378	      // provides no panels, and the row then falls back to its own record.
+   379	      inject: (sessionId): AskQuestionPanelInjected => ({
+   380	        revealPanel: callId => ctx.get('userQuestionPanels')?.reveal(sessionId, callId) ?? false,
+   381	        reviewPanel: (callId, record) =>
+   382	          ctx.get('userQuestionPanels')?.review(sessionId, callId, record) ?? false,
+   383	      }),
+   384	    }, AskQuestionRow))
+   385	  },
+   386	}

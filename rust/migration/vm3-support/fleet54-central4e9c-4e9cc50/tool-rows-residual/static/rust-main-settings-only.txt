@@ -1,0 +1,82 @@
+  7595	        });
+  7596	        self.font_settings_group.update(cx, |row, cx| {
+  7597	            row.set_writable(writable, cx);
+  7598	            row.sync(cx);
+  7599	        });
+  7600	        let transcript_mode = TranscriptViewMode::parse_saved(
+  7601	            self.setting("ui-chat", "transcriptView")
+  7602	                .and_then(Value::as_str),
+  7603	            TranscriptViewMode::Standard,
+  7604	        );
+  7605	        let collapse_timing = self
+  7606	            .setting("ui-chat", "collapseTiming")
+  7607	            .and_then(Value::as_str)
+  7608	            .and_then(CollapseTiming::parse)
+  7609	            .unwrap_or_default();
+  7610	        let folded_replies = self
+  7611	            .setting("ui-chat", "foldedReplies")
+  7612	            .and_then(Value::as_str)
+  7613	            .and_then(FoldedReplies::parse)
+  7614	            .unwrap_or_default();
+  7615	        self.transcript_settings.update(cx, |view, cx| {
+  7616	            view.mode = transcript_mode;
+  7617	            view.collapse_timing = collapse_timing;
+  7618	            view.folded_replies = folded_replies;
+  7619	            view.width = self.last_viewport;
+  7620	            cx.notify();
+  7621	        });
+  7622	        if let Some(behavior) = self
+  7623	            .setting("ui-conversation", "busyEnter")
+  7624	            .and_then(Value::as_str)
+  7625	        {
+
+  7708	
+  7709	    /// Mirror the Chat-owned General settings rows from the authoritative Host
+  7710	    /// section. GPUI is the desktop composition, so an absent transcript-mode
+  7711	    /// preference uses Standard rather than the Web client's Detailed default.
+  7712	    fn sync_chat_preference_rows(&mut self, cx: &mut Context<Self>) {
+  7713	        let mode = TranscriptViewMode::parse_saved(
+  7714	            self.setting("ui-chat", "transcriptView")
+  7715	                .and_then(Value::as_str),
+  7716	            TranscriptViewMode::Standard,
+  7717	        );
+  7718	        let timing = self
+  7719	            .setting("ui-chat", "collapseTiming")
+  7720	            .and_then(Value::as_str)
+  7721	            .and_then(CollapseTiming::parse)
+  7722	            .unwrap_or_default();
+  7723	        let replies = self
+  7724	            .setting("ui-chat", "foldedReplies")
+  7725	            .and_then(Value::as_str)
+  7726	            .and_then(FoldedReplies::parse)
+  7727	            .unwrap_or_default();
+  7728	        let width = self.last_viewport;
+  7729	        self.transcript_settings.update(cx, |row, cx| {
+  7730	            row.mode = mode;
+  7731	            row.collapse_timing = timing;
+  7732	            row.folded_replies = replies;
+  7733	            row.width = width;
+  7734	            cx.notify();
+  7735	        });
+  7736	    }
+  7737	
+  7738	    fn persist_setting(&mut self, ns: &'static str, key: &'static str, value: Value) {
+
+  8588	    /// write can never leave a falsely completed installation, then the
+  8589	    /// revision-checked progress patch. The revision is read at dispatch time
+  8590	    /// so queued and retried writes never carry a stale expectation.
+  8591	    fn dispatch_onboarding_write(&mut self, write: OnboardingWrite, cx: &mut Context<Self>) {
+  8592	        if let Some((process, usage, developer_tools)) = &write.preferences {
+  8593	            self.persist_settings_ops(
+  8594	                "ui-chat",
+  8595	                vec![
+  8596	                    json!({"op": "set", "path": ["transcriptView"], "value": process}),
+  8597	                    json!({"op": "set", "path": ["performanceUsage"], "value": usage}),
+  8598	                ],
+  8599	            );
+  8600	            self.persist_setting("ui-settings", "enabled", json!(developer_tools));
+  8601	        }
+  8602	        let revision = self
+  8603	            .settings_values
+  8604	            .get("ui-settings-account")
+  8605	            .and_then(|row| row.get("revision"))

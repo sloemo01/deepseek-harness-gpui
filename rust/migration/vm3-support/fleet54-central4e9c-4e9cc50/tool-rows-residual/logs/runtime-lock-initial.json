@@ -1,0 +1,9 @@
+{
+  "checked_at": "2026-11-29T11:39:00.891979Z",
+  "entries": [
+    "owner"
+  ],
+  "owner": "lane=prompt-error-cancel-surface\npid=46174\nacquired_at=2026-11-29T11:38:37.249174Z\n",
+  "path": "/tmp/dsh54-runtime-lock",
+  "present": true
+}

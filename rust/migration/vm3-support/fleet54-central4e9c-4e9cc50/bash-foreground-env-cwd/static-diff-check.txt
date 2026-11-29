@@ -1,0 +1,51 @@
+# relevant blob continuity (fleet44/fleet45/candidate)
+rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs
+  fleet44=ed855b27ccea6f554e092411e8f6b2451654bcd4
+  fleet45=8954b724e4107eb0606ca182ac90b53d05fdd3c1
+  fleet53=98fbe2b386c7f07d91a2304f1412169eece7fb67
+  candidate=98fbe2b386c7f07d91a2304f1412169eece7fb67
+  fleet53_candidate_same=True
+rust/crates/shell/bash-sandbox/src/units/u112b/mod.rs
+  fleet44=3013c19091f31813a1620cd5adbafcd7ce2a05bf
+  fleet45=3013c19091f31813a1620cd5adbafcd7ce2a05bf
+  fleet53=3013c19091f31813a1620cd5adbafcd7ce2a05bf
+  candidate=3013c19091f31813a1620cd5adbafcd7ce2a05bf
+  fleet53_candidate_same=True
+rust/crates/subprocess/subprocess/src/execution.rs
+  fleet44=0de1b81fc0d149f95475b6ee697b7fdb60690d6e
+  fleet45=0de1b81fc0d149f95475b6ee697b7fdb60690d6e
+  fleet53=0de1b81fc0d149f95475b6ee697b7fdb60690d6e
+  candidate=0de1b81fc0d149f95475b6ee697b7fdb60690d6e
+  fleet53_candidate_same=True
+rust/crates/shell/bash-local/src/units/u110b/process.rs
+  fleet44=efed69f0401413d35a07bc3a8023b1f0d74317ee
+  fleet45=efed69f0401413d35a07bc3a8023b1f0d74317ee
+  fleet53=efed69f0401413d35a07bc3a8023b1f0d74317ee
+  candidate=efed69f0401413d35a07bc3a8023b1f0d74317ee
+  fleet53_candidate_same=True
+rust/crates/shell/shell-env/src/units/u114a/mod.rs
+  fleet44=ff064260f661047cf9bdf09afa6aa74b3c1cfef4
+  fleet45=ff064260f661047cf9bdf09afa6aa74b3c1cfef4
+  fleet53=ff064260f661047cf9bdf09afa6aa74b3c1cfef4
+  candidate=ff064260f661047cf9bdf09afa6aa74b3c1cfef4
+  fleet53_candidate_same=True
+rust/crates/boot/app-boot/src/units/u093a/inventory.rs
+  fleet44=84ce09db5fc945a2b1f76dc2b488202d5a201e1b
+  fleet45=84ce09db5fc945a2b1f76dc2b488202d5a201e1b
+  fleet53=2307406065f3c67cf7d2aed4ed15ab0b96faaa41
+  candidate=2307406065f3c67cf7d2aed4ed15ab0b96faaa41
+  fleet53_candidate_same=True
+rust/crates/boot/app-boot/src/units/u093b/profile_context.rs
+  fleet44=13a26c9efb7f2149cb9f99d12f7e7be5cd1b0996
+  fleet45=13a26c9efb7f2149cb9f99d12f7e7be5cd1b0996
+  fleet53=13a26c9efb7f2149cb9f99d12f7e7be5cd1b0996
+  candidate=13a26c9efb7f2149cb9f99d12f7e7be5cd1b0996
+  fleet53_candidate_same=True
+rust/apps/dsh/src/runtime_boot.rs
+  fleet44=f5565170b968880cb514b41ec9de05bff953453f
+  fleet45=f5565170b968880cb514b41ec9de05bff953453f
+  fleet53=21ee4d1ff30928c2e06f8044e58970417c00dd94
+  candidate=dd157764e880ef195854dc230ff9306024558e8b
+  fleet53_candidate_same=False
+
+# fleet53..candidate sandbox_factories.rs diff (complete output, context 20)

@@ -1,0 +1,190 @@
+{
+  "binary_verification": {
+    "binary_built_at": "2026-11-29T11:33:17.537254+00:00",
+    "binary_exists": true,
+    "binary_path": "/Users/devin/dsh-fleet54-runtime/dsh-gpui",
+    "candidate_commit_matches": true,
+    "manifest_candidate_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+    "manifest_mtime": "2026-11-29T11:33:17.409582+00:00",
+    "manifest_present": true,
+    "manifest_sha256": "571c520073f6e8bc1aaa1321e83364e8793bad1cee06ce11ac979b7c0ac911c0",
+    "mtime_epoch": 1795951997.4095821,
+    "sha256": "571c520073f6e8bc1aaa1321e83364e8793bad1cee06ce11ac979b7c0ac911c0",
+    "sha256_matches": true,
+    "verified_at": "2026-11-29T12:03:00.630743Z"
+  },
+  "candidate_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+  "changed_files_fleet53_to_candidate": [
+    "M\trust/apps/dsh-gpui/src/main.rs",
+    "M\trust/apps/dsh-gpui/src/model_picker.rs",
+    "M\trust/apps/dsh/src/runtime_boot.rs",
+    "M\trust/apps/web/src/backend.rs",
+    "M\trust/apps/web/src/bin/dsh-web.rs",
+    "M\trust/crates/api/session-controller/src/units/u002/composer.rs",
+    "A\trust/crates/boot/app-boot/src/units/u093a/agent_plane_bridge.rs",
+    "M\trust/crates/boot/app-boot/src/units/u093a/mod.rs",
+    "M\trust/crates/boot/app-boot/src/units/u093a/presets.rs",
+    "M\trust/crates/boot/app-boot/src/units/u093a/subagent_service.rs",
+    "M\trust/crates/bundle/web-app/oracle/presets/standard.patch.yml",
+    "M\trust/crates/client/ui-session-panel/src/units/u126b/visibility.rs",
+    "M\trust/crates/client/ui-tool/src/units/u127a/assembly.rs",
+    "M\trust/crates/client/web/src/browser_app.rs",
+    "M\trust/crates/client/web/src/browser_shell.css",
+    "M\trust/crates/cordis/src/js_bridge/mod.rs",
+    "M\trust/crates/cordis/src/js_bridge/node_worker.rs",
+    "M\trust/crates/session/session-projection/src/integration.rs"
+  ],
+  "changed_files_fleet53_to_candidate_count": 18,
+  "checks": [
+    {
+      "description": "InputBar derives machineBusy/editable for adjudicating/submitting/sending",
+      "detail": "input_bar.rs:152-167",
+      "evidence_positive": true,
+      "id": "machine-busy-derived"
+    },
+    {
+      "description": "ComposerInput document has no editable/read-only state gate",
+      "detail": "composer_view.rs contains no editable/readonly occurrences",
+      "evidence_positive": true,
+      "id": "composer-input-no-editable-gate"
+    },
+    {
+      "description": "Live paste mutation lacks machineBusy/locked refusal",
+      "detail": "composer_view.rs:203",
+      "evidence_positive": true,
+      "id": "paste-no-machine-gate"
+    },
+    {
+      "description": "Integrated paste/Draft.insert does not strip U+FFFC or U+E100..U+E11D",
+      "detail": "draft_state.rs:174",
+      "evidence_positive": true,
+      "id": "paste-no-placeholder-strip"
+    },
+    {
+      "description": "Live paste consumes only ClipboardItem.text and has no file/image intake event",
+      "detail": "composer_view.rs:15-19,203-206; input_bar.rs:479-496",
+      "evidence_positive": true,
+      "id": "paste-text-only"
+    },
+    {
+      "description": "Accepted ordinary submission clears only if current mutable draft exactly equals frozen original",
+      "detail": "main.rs:13559",
+      "evidence_positive": true,
+      "id": "ordinary-clear-exact-equality"
+    },
+    {
+      "description": "Recognized command draft is cleared before commands/execute settles",
+      "detail": "main.rs:12185 before 12191",
+      "evidence_positive": true,
+      "id": "command-clears-before-await"
+    },
+    {
+      "description": "Command error arm publishes error only and cannot restore draft/claim",
+      "detail": "main.rs:12178-12202",
+      "evidence_positive": true,
+      "id": "command-no-failure-restore"
+    },
+    {
+      "description": "Command path treats Ok(false) as success because only Err is handled",
+      "detail": "main.rs:12191",
+      "evidence_positive": true,
+      "id": "command-ignores-ok-false"
+    },
+    {
+      "description": "Command path uses command(), not command_with_attachments(), and never enters InputPhase::Submitting",
+      "detail": "main.rs:12178-12202; session.rs:652-670",
+      "evidence_positive": true,
+      "id": "command-no-attachments-or-submitting-phase"
+    },
+    {
+      "description": "GPUI shell does not use converted per-session u125a draft store",
+      "detail": "main.rs imports no u125a store symbols",
+      "evidence_positive": true,
+      "id": "draft-store-not-integrated"
+    },
+    {
+      "description": "Live InputBar facts hard-code draft_rev to zero",
+      "detail": "main.rs:18930",
+      "evidence_positive": true,
+      "id": "draft-revision-hardcoded-zero"
+    },
+    {
+      "description": "install_session_runtime/select_workspace_session replace runtime/window but perform no composer draft save or restore",
+      "detail": "candidate-main-session-drafts.txt",
+      "evidence_positive": true,
+      "id": "session-switch-no-draft-handoff"
+    },
+    {
+      "description": "Diff from fleet53 central6839 contains no composer submit/paste/draft logic hunks",
+      "detail": "logs/fleet53-to-candidate-main-relevant-diff-lines.txt",
+      "evidence_positive": true,
+      "id": "fleet53-main-relevant-composer-logic-unchanged"
+    }
+  ],
+  "file_hashes_candidate": {
+    "rust/apps/dsh-gpui/src/main.rs": "70f3a28b810165f33cfed46efe314c299cf9878a08771c2b6946bd0bc1d200a2",
+    "rust/crates/api/session-controller/src/units/u003/session.rs": "1e0c24f9ddd399d04023ae4d6cbde49c03ad85055f4003005142ebc925ad2fe6",
+    "rust/crates/client/ui-conversation/src/units/u119b/input_facade.rs": "b69407dfad1e903447d53be4b8c605a33f01962cb14c6e264f1adfef8a3970a4",
+    "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs": "2ce0802eca02510f8f71609274d54cfd542adc75b0ef41c02c9435e675aa3dbf",
+    "rust/crates/client/ui-conversation/src/units/u121b/runtime.rs": "3f3aa38a4a1d52de36e4dab3c92e0a61bb1b0029ad17941ea6f0e33735cb8078",
+    "rust/crates/client/ui-conversation/src/units/u125a/stores.rs": "f6cf1f2b538afebad63249443cec5890a1e2e7368304e4312a470f8a86977b71",
+    "rust/crates/client/ui-core/src/composer/draft_state.rs": "b46362e94710fa0f9f4804ab141dec69ba8ebc868e8ddc34d0e8c198ce13565c",
+    "rust/crates/ui-prelude/src/composer_view.rs": "5e7bd06f0dbdf7bd92e4f8ef7baee16205fbce7c22ebd148872567e1b8fb620e"
+  },
+  "file_hashes_fleet53_baseline": {
+    "rust/apps/dsh-gpui/src/main.rs": "4b545e739bc3cf24a5788c5235c5997c3e61c9a3ad9ed107358d6da71fb35b31",
+    "rust/crates/api/session-controller/src/units/u003/session.rs": "1e0c24f9ddd399d04023ae4d6cbde49c03ad85055f4003005142ebc925ad2fe6",
+    "rust/crates/client/ui-conversation/src/units/u119b/input_facade.rs": "b69407dfad1e903447d53be4b8c605a33f01962cb14c6e264f1adfef8a3970a4",
+    "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs": "2ce0802eca02510f8f71609274d54cfd542adc75b0ef41c02c9435e675aa3dbf",
+    "rust/crates/client/ui-conversation/src/units/u121b/runtime.rs": "3f3aa38a4a1d52de36e4dab3c92e0a61bb1b0029ad17941ea6f0e33735cb8078",
+    "rust/crates/client/ui-conversation/src/units/u125a/stores.rs": "f6cf1f2b538afebad63249443cec5890a1e2e7368304e4312a470f8a86977b71",
+    "rust/crates/client/ui-core/src/composer/draft_state.rs": "b46362e94710fa0f9f4804ab141dec69ba8ebc868e8ddc34d0e8c198ce13565c",
+    "rust/crates/ui-prelude/src/composer_view.rs": "5e7bd06f0dbdf7bd92e4f8ef7baee16205fbce7c22ebd148872567e1b8fb620e"
+  },
+  "fleet53_baseline_commit": "6839679c8d6163bd9a392e397c242a1b385b661f",
+  "generated_utc": "2026-11-29T12:03:00.631090Z",
+  "lane_file_byte_comparison": {
+    "rust/apps/dsh-gpui/src/main.rs": {
+      "same_as_fleet53": false
+    },
+    "rust/crates/api/session-controller/src/units/u003/session.rs": {
+      "same_as_fleet53": true
+    },
+    "rust/crates/client/ui-conversation/src/units/u119b/input_facade.rs": {
+      "same_as_fleet53": true
+    },
+    "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs": {
+      "same_as_fleet53": true
+    },
+    "rust/crates/client/ui-conversation/src/units/u121b/runtime.rs": {
+      "same_as_fleet53": true
+    },
+    "rust/crates/client/ui-conversation/src/units/u125a/stores.rs": {
+      "same_as_fleet53": true
+    },
+    "rust/crates/client/ui-core/src/composer/draft_state.rs": {
+      "same_as_fleet53": true
+    },
+    "rust/crates/ui-prelude/src/composer_view.rs": {
+      "same_as_fleet53": true
+    }
+  },
+  "method": "exact git show static validation plus oracle line comparison; no mutable candidate working tree source used",
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "positions": {
+    "clear_previous_draft": 10852,
+    "command_preclear": 12185,
+    "command_remote_call": 12191,
+    "command_submit_call": 5126,
+    "composer_paste": 203,
+    "draft_insert": 174,
+    "draft_rev_zero": 18930,
+    "execute_command_line": 12178,
+    "install_session_runtime": 1784,
+    "ordinary_begin": 13490,
+    "ordinary_clear": 13564,
+    "ordinary_exact_equality": 13559,
+    "reset_session": 10781,
+    "select_workspace_session": 11987
+  }
+}

@@ -1,0 +1,71 @@
+[
+  {
+    "id": "commands-list-disconnected-empty-registry",
+    "status": "residual",
+    "severity": "high",
+    "surface": "Remote unary commands/list exact catalog",
+    "classification": "residual fleet53 defect (unchanged disconnected-registry seam); no fleet45 overlap because fleet45 passed and the empty-catalog regression appeared after fleet48/fleet53 wave",
+    "expected": "HTTP 200 result.ok=true and result.value exactly equal to oracle-catalog.expected.json: six name-sorted descriptors compact/export/feedback/goal/permission/plan with oracle metadata; input.attachments present only when true.",
+    "actual_static": "Exact candidate source constructs a BrowserBackend-private empty CommandRuntime and the commands/list endpoint reads that registry. Production composition wires only tools+agents into ProfileTooling and never extracts the booted profile commands service. The legacy JS command mirror registers into a separate profile-owned runtime. Therefore the endpoint registry cannot contain the six composed oracle commands.",
+    "exact_refs": [
+      "rust/apps/web/src/backend.rs:2678 constructs command_runtime: Arc::new(CommandRuntime::new())",
+      "rust/crates/interaction/commands/src/units/u007c/runtime.rs:563-584 CommandRuntime::new starts with empty global/scoped maps",
+      "rust/apps/web/src/backend.rs:5426-5434 implements commands/list and line 5433 reads backend.command_runtime().list(Some(&scope))",
+      "tree grep at exact commit finds only one production command_runtime() call, the endpoint read",
+      "rust/apps/dsh/src/desktop.rs:186-206 extracts tools and agents then passes Some((tools, (*agents).clone())) only",
+      "rust/apps/dsh/src/desktop_remote.rs:757-766 install_desktop_remote profile_tools input has no commands runtime",
+      "rust/apps/web/src/backend.rs:1855-1859 ProfileTooling carries tools/presets/agents only",
+      "rust/crates/boot/app-boot/src/units/u093a/factories.rs:1207-1213 provides commands service and binds mirror to that separate runtime; 1227 constructs it",
+      "rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:149 registers captured legacy command definitions into the mirror-bound separate runtime"
+    ],
+    "oracle_refs": [
+      "packages/interaction/commands/src/index.ts:315-319 list returns name-sorted effective descriptors after scoped shadowing",
+      "packages/interaction/commands/src/index.ts:205-208 attachments is serialized only when exactly true",
+      "packages/compaction/command-compact/src/index.ts:103-105 compact metadata",
+      "packages/session-query/session-log-export/src/index.ts:82-84 export metadata",
+      "packages/feedback/command-feedback/src/index.ts:121-123 feedback metadata",
+      "packages/goal/command-goal/src/index.ts:194-196 goal metadata",
+      "packages/interaction/permission-presets/src/index.ts:264-266 permission metadata",
+      "packages/plan/plan-mode/src/index.ts:251-253 plan metadata"
+    ],
+    "embedded_oracle_payload_drift": "none: candidate-oracle-file-comparison.json shows 9/9 relevant files byte-identical to the TypeScript oracle checkout",
+    "reproduction_steps": [
+      "Acquire /tmp/dsh54-runtime-lock without stealing another lane lock.",
+      "Verify /Users/devin/dsh-fleet54-runtime/build-manifest.json candidate_commit and sha256/size for dsh and dsh-gpui.",
+      "Launch /Users/devin/dsh-fleet54-runtime/dsh desktop-host /Users/devin/dsh-central-baea <temp-project> using the production inherited fd-3 control socket and private Desktop credential.",
+      "POST /api/session/create with {\"type\":\"client-request\",\"rpcId\":\"commands-catalog-create-1\",\"method\":\"session/create\",\"payload\":{\"args\":{\"request\":{\"cwd\":\"<temp workspace>\"}}}} under the desktop cookie; if cross-lane cache contamination prevents session construction, commands/list still accepts an opaque probe scope because it does not validate session existence.",
+      "POST /api/commands/list with {\"type\":\"client-request\",\"rpcId\":\"commands-catalog-list-1\",\"method\":\"commands/list\",\"payload\":{\"args\":{\"agentId\":\"<session-or-probe-scope>\"}}}.",
+      "Compare decoded result.value exactly with oracle-catalog.expected.json."
+    ],
+    "runtime_evidence_status": "measured fresh exact binary; fail reproduced",
+    "no404_status": "static pass: endpoint is implemented at backend.rs:5426 and router registration is inventory-derived at desktop_remote.rs:831-840; host rpc.rs:251-254 returns 404 only when absent",
+    "actual_runtime": "Fresh exact-binary runtime with a real session/create success returned HTTP 200 result.ok=true value=[] for commands/list at 2026-11-29T11:52:48.127714Z/11:52:48.128166Z. Thus no-404 is fixed, but the exact six-command oracle catalog is absent.",
+    "runtime_evidence": {
+      "launch_at": "2026-11-29T11:52:45.044328Z",
+      "ready_at": "2026-11-29T11:52:48.119058Z",
+      "session_create_http_status": 200,
+      "session_create_result_ok": true,
+      "commands_list_http_status": 200,
+      "commands_list_result_ok": true,
+      "actual_names": [],
+      "expected_names": [
+        "compact",
+        "export",
+        "feedback",
+        "goal",
+        "permission",
+        "plan"
+      ],
+      "exact_oracle_catalog_equal": false,
+      "request_started_at": "2026-11-29T11:52:48.127714Z",
+      "response_finished_at": "2026-11-29T11:52:48.128166Z"
+    },
+    "runtime_refs": [
+      "runtime-evidence.jsonl launch at 2026-11-29T11:52:45.044328Z, ready at 2026-11-29T11:52:48.119058Z",
+      "session-create-response.json HTTP 200 result.ok=true with live sessionId at 2026-11-29T11:52:48.127353Z",
+      "commands-list-response.json HTTP 200 content-length 92 at 2026-11-29T11:52:48.128166Z with {\"ok\":true,\"value\":[]}",
+      "commands-list-comparison.json exact_oracle_catalog_equal=false actual_names=[]"
+    ],
+    "downstream_registration_caveat": "The disconnected endpoint prevents observing exact profile-registry membership. Final host logs show a permission plugin apply failure due missing shell sandboxMode; not counted as a separate catalog defect here because the disconnected registry fully explains the empty response. Revalidate after wiring the seam."
+  }
+]

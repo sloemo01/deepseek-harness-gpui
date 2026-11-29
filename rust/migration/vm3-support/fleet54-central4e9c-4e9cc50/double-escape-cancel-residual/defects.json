@@ -1,0 +1,84 @@
+{
+  "candidate_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+  "defects": [
+    {
+      "classification": "residual-critical-regression-still-present-at-fleet54",
+      "id": "D1",
+      "oracle_evidence": [
+        "packages/client/ui-conversation/src/client/apply.ts:286-296",
+        "packages/client/ui-conversation/src/client/stop-shortcut.ts:31-64",
+        "packages/client/ui-conversation/src/client/stop-sequence.ts:38-52"
+      ],
+      "reproduction": "Launch the fresh candidate GPUI binary in an isolated home, submit the long-output ESCAPETEST prompt, wait for turn/start plus step/start plus request/header, then press Escape twice within 500 ms. Oracle behavior cancels the active turn; the candidate leaves turn 1 with no turn/end and no interrupted assistant message. The expiry/generation triple-press probe also leaves the turn active.",
+      "runtime_evidence": [
+        "runtime-actions.jsonl quick presses at 2026-11-29T11:37:53.123049Z and 2026-11-29T11:37:53.367052Z (244.003 ms before-to-before; 233.258 ms after-to-after)",
+        "runtime-summary.json quick_escape_turn_end_reasons=[] and quick_escape_assistant_interrupted=false",
+        "session-events-excerpt.txt lines 4/6/10: turn/start seq 1, step/start seq 3, request/header seq 7; no turn/end in final session-analysis.json"
+      ],
+      "rust_evidence": [
+        "rust/apps/dsh-gpui/src/main.rs:9610-9619 Escape only calls close_drawer_surface and stops propagation",
+        "rust/apps/dsh-gpui/src/main.rs:10711-10735 close_drawer_surface closes terminal menu/settings/more/drawer only",
+        "rust/apps/dsh-gpui/src/main.rs:20692-20693 root registrations contain configurable shortcut capture plus this Escape handler, no fixed stop input",
+        "rust/crates/client/ui-conversation/src/units/u121c/mod.rs:1-5 exports only contracts; stop.rs and shortcut.rs are not compiled",
+        "static-checks.json: main StopSequence/EscapeShortcut/mod stop_sequence/cancel_active_session/stop_sequence_ms refs are all empty",
+        "binary-string-checks.json: contains_response_stop=false and contains_double_escape_doc=false"
+      ],
+      "severity": "critical",
+      "title": "Production double-Escape cancellation is entirely absent/unwired"
+    },
+    {
+      "classification": "residual-incomplete-dead-implementation-still-present-at-fleet54",
+      "id": "D2",
+      "oracle_evidence": [
+        "packages/client/ui-conversation/src/client/stop-sequence.ts:20-23,38-52",
+        "packages/client/ui-conversation/src/client/stop-shortcut.ts:25-30,56-62",
+        "packages/client/shortcuts/src/index.ts:9-12",
+        "packages/client/shortcuts/src/client/index.ts:46-60,84-86"
+      ],
+      "positive_dead_code_parity": "rust/crates/client/ui-conversation/src/units/u121c/stop.rs:101 uses inclusive now <= first.deadline and line 124 sleeps interval_ms.saturating_add(1), but this is dead code in the product crate.",
+      "reproduction": "Exact-source inspection. Compile/wire status alone prevents dynamic behavior; if the orphan files were wired unchanged, a changed stopSequenceMs would not be reread from configuration, watcher release would be a no-op, and binding replacement would not invalidate generation identity. Runtime expiry/generation probes cannot reach the logic because D1 is unwired.",
+      "rust_evidence": [
+        "rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:81-84 converts interval.as_millis() once and closes over that constant",
+        "rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:84 constructs StopSequence with Arc::new(|| {}) release",
+        "rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:116-121 hardcodes generation: 0",
+        "rust/crates/client/ui-conversation/src/units/u121c/mod.rs:1-5 has no pub mod stop or pub mod shortcut"
+      ],
+      "severity": "major",
+      "title": "Even the orphan Rust sequence/orchestration fragment does not implement volatile timing, watcher release, or generation identity semantics"
+    },
+    {
+      "classification": "residual-fleet45-R4",
+      "id": "D3",
+      "oracle_evidence": [
+        "packages/client/ui-conversation/src/client/apply.ts:289-296"
+      ],
+      "reproduction": "Open shortcut reference/conflict metadata or inspect stop-control shortcut metadata while streaming. Oracle exposes response.stop with keys Esc Esc; the candidate registry only registers fixed move/select/dismiss rows and the fresh binary lacks the response.stop string.",
+      "rust_evidence": [
+        "rust/crates/client/ui-conversation/src/units/u121a/apply.rs:395-406 dead fixed_stop_shortcut definition",
+        "rust/apps/dsh-gpui/src/shortcuts.rs:249-267 production registry loops only ui::fixed_commands(locale)",
+        "rust/crates/client/ui-shortcuts/src/units/u142c/fixed.rs:27-51 only move/select/dismiss",
+        "rust/crates/client/ui-shortcuts/src/units/u142c/mod.rs:59-65 only reserves a sort position for response.stop; it does not register it",
+        "binary-string-checks.json contains_response_stop=false"
+      ],
+      "severity": "major",
+      "title": "response.stop/Esc Esc fixed shortcut metadata remains unregistered"
+    },
+    {
+      "classification": "residual-fleet45-R5",
+      "id": "D4",
+      "oracle_evidence": [
+        "packages/api/session-controller/src/client/sessions/session.ts:371-388",
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:123-141"
+      ],
+      "reproduction": "Force session cancellation or subagent interruption failure while streaming, then use Stop/double-Escape. Oracle announces promptError in the composer toast. Candidate lower layer records prompt_error, but the shell hardcodes the InputBar toast to None and writes cancellation failure to runtime.error.",
+      "rust_evidence": [
+        "rust/crates/api/session-controller/src/units/u003/session.rs:625-630 lower layer records PromptOperation::Stop prompt_error",
+        "rust/apps/dsh-gpui/src/main.rs:18966 toast: None",
+        "rust/apps/dsh-gpui/src/main.rs:13574-13588 stop_composer writes failure to runtime.error",
+        "static-checks.json main_prompt_error_lines=[] even though ui-core has an unused prompt_error_toast_text helper"
+      ],
+      "severity": "major",
+      "title": "Cancellation failure is not surfaced in the oracle composer promptError toast slot"
+    }
+  ]
+}

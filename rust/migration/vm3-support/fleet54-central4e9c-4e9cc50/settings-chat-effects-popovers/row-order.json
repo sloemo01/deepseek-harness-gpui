@@ -1,0 +1,131 @@
+{
+ "generated_at": "2026-11-29T11:36:06Z",
+ "method": "exact candidate construction order plus oracle slot registration inspection",
+ "oracle_slot_order": [
+  {
+   "id": "permission",
+   "order": -20
+  },
+  {
+   "id": "language",
+   "order": 0
+  },
+  {
+   "id": "appearance",
+   "order": 10
+  },
+  {
+   "id": "font-size",
+   "order": 11
+  },
+  {
+   "id": "transcript-view",
+   "order": 12
+  },
+  {
+   "id": "developer-tools",
+   "order": 15
+  },
+  {
+   "id": "shortcuts",
+   "order": 16
+  },
+  {
+   "id": "link-opening",
+   "order": 17
+  },
+  {
+   "id": "composer-enter",
+   "order": 20
+  },
+  {
+   "id": "performance-usage",
+   "order": 30
+  },
+  {
+   "id": "action-cards",
+   "order": 40
+  },
+  {
+   "id": "session-log-deepseek",
+   "order": 90
+  },
+  {
+   "id": "desktop-update-channel",
+   "order": 95
+  },
+  {
+   "id": "current-version",
+   "order": 100
+  }
+ ],
+ "candidate_visual_groups": [
+  {
+   "group": "general.group.general",
+   "rows": [
+    "language",
+    "appearance",
+    "font-settings"
+   ],
+   "refs": [
+    "rust/apps/dsh-gpui/src/main.rs:18045-18056"
+   ]
+  },
+  {
+   "group": "general.group.display",
+   "rows": [
+    "permission",
+    "transcript-view/collapse/folded-replies",
+    "action-cards (when served)",
+    "developer-tools",
+    "performance-usage"
+   ],
+   "refs": [
+    "rust/apps/dsh-gpui/src/main.rs:17908-17947",
+    "18057",
+    "18197-18229"
+   ]
+  },
+  {
+   "group": "general.group.interaction",
+   "rows": [
+    "composer-enter",
+    "link-opening",
+    "shortcuts"
+   ],
+   "refs": [
+    "rust/apps/dsh-gpui/src/main.rs:18113-18154",
+    "18229"
+   ]
+  },
+  {
+   "group": "general.group.data",
+   "rows": [
+    "session-log-deepseek (when served)"
+   ],
+   "refs": [
+    "rust/apps/dsh-gpui/src/main.rs:18231-18259"
+   ]
+  },
+  {
+   "group": "general.group.updates",
+   "rows": [
+    "desktop-update-channel",
+    "current-version"
+   ],
+   "refs": [
+    "rust/apps/dsh-gpui/src/main.rs:18261-18279"
+   ]
+  }
+ ],
+ "oracle_refs": [
+  "packages/client/ui-permission-presets/src/client/index.ts:171-172 order -20",
+  "packages/client/locale/src/client/index.ts:624-625 order 0",
+  "packages/client/ui-theme/src/client/index.ts:632-642 orders 10/11",
+  "packages/client/ui-chat/src/client/apply.ts:176-177,203-204,214-215 orders 12/17/30",
+  "packages/client/ui-conversation/src/client/apply.ts:197-198 order 20",
+  "packages/client/ui-shortcuts/src/client/index.ts:43 order 16"
+ ],
+ "status": "fail",
+ "failure": "candidate inserts five non-oracle group headings and permutes oracle order: language/appearance/font precede permission; composer-enter precedes link-opening and shortcuts; performance is grouped before interaction rows"
+}

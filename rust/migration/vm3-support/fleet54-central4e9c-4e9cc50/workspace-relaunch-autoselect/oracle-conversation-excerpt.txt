@@ -1,0 +1,67 @@
+   195	  // on the fallback alone would leave a business-owned takeover at the content
+   196	  // end off-screen when the user is not pinned to the floor.
+   197	  const composerSeat = (
+   198	    <div ref={seatResizeRef} className={css.composerSeat} data-composer-seat="" data-conversation-region="composer">
+   199	      {composer}
+   200	    </div>
+   201	  )
+   202	
+   203	  return (
+   204	    <div
+   205	      ref={setBody}
+   206	      className={clsx(css.body, props.variant === 'embedded' && css.embeddedBody)}
+   207	      data-conversation-content=""
+   208	      data-conversation-session={sessionId}
+   209	      data-conversation-region="chat"
+   210	      data-content-phase={phase}
+   211	    >
+   212	      {/* The frame wraps the scroll body in every phase, so leaving the home keeps the composer mounted. */}
+   213	      {renderSlot('conversation.hero.frame', { hero: hero && props.variant !== 'embedded' }, {
+   214	        children: (
+   215	          <div className={css.scrollBody} data-conversation-scroll="">
+   216	            {sessionId === undefined ? null : <Views />}
+   217	            {composerSeat}
+   218	          </div>
+   219	        ),
+   220	      })}
+   221	      <WidthControls container={body} phase={phase} />
+   222	    </div>
+   223	  )
+   224	}
+--- oracle hero/settling blankness
+    13	export function ConversationMainPanel(props: ConversationSlotProps) {
+    14	  const { sessionId, useSession, useSessions, useConversation, renderSlot, renderFactorySlot, openWorkspace } = props
+    15	  const session = useSession(s => s)
+    16	  const conversation = useConversation(s => s)
+    17	  const shellPhase = session === undefined || conversation === undefined
+    18	    ? 'blank'
+    19	    : conversationPhase(session, conversation)
+    20	  const openState = session?.openState
+    21	  const summaryBlank = useSessions(s => sessionId === undefined ? undefined : s.byId[sessionId]?.blank)
+    22	
+    23	  // While a session is still replaying (loading + blank) the hero/docked
+    24	  // choice is unknowable — render the composer hidden instead of flashing
+    25	  // the centered hero and snapping to the docked bar (or vice versa).
+    26	  // Exemption: a session the list summary already proves blank can only
+    27	  // land on the hero, so hiding would blank the column for the whole
+    28	  // history round-trip (the startup auto-selection flash) for nothing.
+    29	  // The exemption is deliberately open-state-wide, not loading-only: a
+    30	  // summary-blank session is the hero before its open starts (`cold`) and
+    31	  // after one fails (`error`) for the same reason — there is no history.
+    32	  const settling = sessionId !== undefined && shellPhase === 'blank' && openState === 'loading' && summaryBlank !== true
+    33	  const hero = sessionId === undefined
+    34	    || (shellPhase === 'blank' && (openState === 'open' || summaryBlank === true))
+    35	  const phase = settling ? 'settling' : hero ? 'hero' : 'active'
+    36	
+    37	  return (
+    38	    <div className={css.root} data-phase={phase}>
+    39	      {renderSlot('conversation.header', {})}
+    40	      {renderFactorySlot('conversation.content', {
+    41	        variant: 'main',
+    42	        phase,
+    43	        hero,
+    44	        onWorkspaceSelected: openWorkspace,
+    45	      }, {
+    46	        slots: CONTENT_SLOTS,
+    47	      })}
+    48	    </div>

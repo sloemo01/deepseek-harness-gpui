@@ -1,0 +1,16 @@
+    63	fn icon_name(variant: ToolRowVariant) -> &'static str {
+    64	    match variant {
+    65	        ToolRowVariant::Search => "search-outline",
+    66	        ToolRowVariant::Read => "browse-outline",
+    67	        ToolRowVariant::Bash => "api-outline",
+    68	        ToolRowVariant::Write | ToolRowVariant::Edit => "edit-outline",
+    69	        ToolRowVariant::Code => "code-outline",
+    70	        ToolRowVariant::Others => "sparkle",
+    71	    }
+    72	}
+
+  1224	            .child(if open && expandable {
+  1225	                icon("chevron-up-outline").size(14.0).color(row_color)
+  1226	            } else {
+  1227	                icon(icon_name(model.variant)).size(14.0).color(row_color)
+  1228	            }),

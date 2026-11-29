@@ -1,0 +1,74 @@
+--- candidate rust/crates/boot/app-boot/src/units/u093a/factories.rs lines 1167-1199
+ 1167	struct ToolsPlugin;
+ 1168	
+ 1169	#[async_trait]
+ 1170	impl Plugin for ToolsPlugin {
+ 1171	    fn name(&self) -> &'static str {
+ 1172	        "tools"
+ 1173	    }
+ 1174	
+ 1175	    async fn apply(&self, ctx: &Context) -> Result<()> {
+ 1176	        let prompt = ctx
+ 1177	            .get::<SystemPrompt>("systemPrompt")
+ 1178	            .ok_or_else(|| anyhow!("tools requires the systemPrompt service"))?;
+ 1179	        let registry = ToolRegistry::with_scope_graph(prompt.scope_graph());
+ 1180	        ctx.provide("tools", Arc::new(registry.clone()))?;
+ 1181	        // Captured legacy-JS tool registrations commit into this exact native
+ 1182	        // registry, just as the oracle's `ctx.tools.register` commits inside
+ 1183	        // plugin apply. The mirror owns no per-invocation state after settlement.
+ 1184	        let mirror: Arc<dyn dsh_cordis::js_bridge::JsToolMirror> =
+ 1185	            dsh_core_tools::units::u022a::js_mirror::ToolRegistryMirror::new(
+ 1186	                registry,
+ 1187	            );
+ 1188	        ctx.provide(
+ 1189	            dsh_cordis::js_bridge::JS_TOOL_MIRROR_SERVICE_KEY,
+ 1190	            Arc::new(dsh_cordis::js_bridge::JsToolMirrorService(mirror)),
+ 1191	        )?;
+ 1192	        Ok(())
+ 1193	    }
+ 1194	}
+ 1195	
+ 1196	struct CommandsPlugin {
+ 1197	    runtime: Arc<CommandRuntime>,
+ 1198	}
+ 1199	
+--- candidate rust/crates/boot/app-boot/src/units/u093a/factories.rs lines 1196-1234
+ 1196	struct CommandsPlugin {
+ 1197	    runtime: Arc<CommandRuntime>,
+ 1198	}
+ 1199	
+ 1200	#[async_trait]
+ 1201	impl Plugin for CommandsPlugin {
+ 1202	    fn name(&self) -> &'static str {
+ 1203	        "commands"
+ 1204	    }
+ 1205	
+ 1206	    async fn apply(&self, ctx: &Context) -> Result<()> {
+ 1207	        ctx.provide("commands", self.runtime.clone())?;
+ 1208	        let mirror: Arc<dyn dsh_cordis::js_bridge::JsCommandMirror> =
+ 1209	            CommandRuntimeMirror::new(self.runtime.clone());
+ 1210	        ctx.provide(
+ 1211	            dsh_cordis::js_bridge::JS_COMMAND_MIRROR_SERVICE_KEY,
+ 1212	            Arc::new(dsh_cordis::js_bridge::JsCommandMirrorService(mirror)),
+ 1213	        )?;
+ 1214	        Ok(())
+ 1215	    }
+ 1216	}
+ 1217	
+ 1218	struct CommandsFactory;
+ 1219	
+ 1220	impl NativeFactory for CommandsFactory {
+ 1221	    fn required_services(&self) -> &[String] {
+ 1222	        &[]
+ 1223	    }
+ 1224	
+ 1225	    fn create(&self, _: Value) -> Result<Arc<dyn Plugin>> {
+ 1226	        Ok(Arc::new(CommandsPlugin {
+ 1227	            runtime: Arc::new(CommandRuntime::new()),
+ 1228	        }))
+ 1229	    }
+ 1230	}
+ 1231	
+ 1232	/// Native execution plugin for the mounting scope, ported from
+ 1233	/// `packages/core/tool-executor-native`. The oracle `apply` selects the native
+ 1234	/// executor on the `tools` service; the Rust `ToolRegistry` owns execution

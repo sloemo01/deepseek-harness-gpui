@@ -1,0 +1,326 @@
+{
+  "generated_at": "2026-11-29T11:40:19.370888Z",
+  "candidate_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "drift": {
+    "gpui_cargo": {
+      "path": "rust/apps/dsh-gpui/Cargo.toml",
+      "fleet45_object": "b96c450b7e37b5e1591de67d295d5a7fc9814134",
+      "fleet53_object": "b83341eec7d1700ba415b2c289ff916dafce8fc8",
+      "candidate_object": "b83341eec7d1700ba415b2c289ff916dafce8fc8",
+      "same_as_fleet53": true,
+      "same_as_fleet45": false
+    },
+    "gpui_plugin_manager": {
+      "path": "rust/apps/dsh-gpui/src/plugin_manager.rs",
+      "fleet45_object": "59cd755d54f12114a29d011bae5f875b798e375f",
+      "fleet53_object": "59cd755d54f12114a29d011bae5f875b798e375f",
+      "candidate_object": "59cd755d54f12114a29d011bae5f875b798e375f",
+      "same_as_fleet53": true,
+      "same_as_fleet45": true
+    },
+    "gpui_main": {
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "fleet45_object": "2029d100da008ff61b9ecdc3b2544d224c0dc71d",
+      "fleet53_object": "ce7f4304788b92e42ad23317d8f9a3a52360ff9d",
+      "candidate_object": "7d61952304c5045d52e95c0dec5282f3979865ea",
+      "same_as_fleet53": false,
+      "same_as_fleet45": false
+    },
+    "manager": {
+      "path": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs",
+      "fleet45_object": "ca9b7a77cb27575a27cdd26b74c90b13cd96a624",
+      "fleet53_object": "4a2276f6f4b5e96e22720508b8b8b10e304e4930",
+      "candidate_object": "4a2276f6f4b5e96e22720508b8b8b10e304e4930",
+      "same_as_fleet53": true,
+      "same_as_fleet45": false
+    },
+    "operations": {
+      "path": "rust/crates/boot/plugin-manager/src/units/u094c/operations.rs",
+      "fleet45_object": "94efb3b0be6838b8f2c71b5044457ddeb0f8281a",
+      "fleet53_object": "94efb3b0be6838b8f2c71b5044457ddeb0f8281a",
+      "candidate_object": "94efb3b0be6838b8f2c71b5044457ddeb0f8281a",
+      "same_as_fleet53": true,
+      "same_as_fleet45": true
+    },
+    "patch": {
+      "path": "rust/crates/boot/plugin-manager/src/units/u094c/patch.rs",
+      "fleet45_object": "6e59af62f5915284de083d7081ea26e97bfbd532",
+      "fleet53_object": "6e59af62f5915284de083d7081ea26e97bfbd532",
+      "candidate_object": "6e59af62f5915284de083d7081ea26e97bfbd532",
+      "same_as_fleet53": true,
+      "same_as_fleet45": true
+    },
+    "git_transport": {
+      "path": "rust/crates/boot/plugin-manager/src/units/u094a/git_transport.rs",
+      "fleet45_object": "1f58e2980ad56c53ce987552bc374f3305bdc893",
+      "fleet53_object": "1f58e2980ad56c53ce987552bc374f3305bdc893",
+      "candidate_object": "1f58e2980ad56c53ce987552bc374f3305bdc893",
+      "same_as_fleet53": true,
+      "same_as_fleet45": true
+    },
+    "inventory": {
+      "path": "rust/crates/boot/app-boot/src/units/u093a/inventory.rs",
+      "fleet45_object": "84ce09db5fc945a2b1f76dc2b488202d5a201e1b",
+      "fleet53_object": "2307406065f3c67cf7d2aed4ed15ab0b96faaa41",
+      "candidate_object": "2307406065f3c67cf7d2aed4ed15ab0b96faaa41",
+      "same_as_fleet53": true,
+      "same_as_fleet45": false
+    },
+    "app_boot_mod": {
+      "path": "rust/crates/boot/app-boot/src/units/u093a/mod.rs",
+      "fleet45_object": "8511a887ae3a543e73fe9f20914453758a83ec64",
+      "fleet53_object": "2545b02f2ce16407e4c93b720c4cbb36a6e6549e",
+      "candidate_object": "fcb4f1e5f11b92e116d9f617dd8bfd220a973728",
+      "same_as_fleet53": false,
+      "same_as_fleet45": false
+    },
+    "profile_plugins": {
+      "path": "rust/crates/boot/app-boot/src/units/u093a/profile_plugins.rs",
+      "fleet45_object": "846e633fd7d40080a68cf51e4e4031bd5ebc37f0",
+      "fleet53_object": "846e633fd7d40080a68cf51e4e4031bd5ebc37f0",
+      "candidate_object": "846e633fd7d40080a68cf51e4e4031bd5ebc37f0",
+      "same_as_fleet53": true,
+      "same_as_fleet45": true
+    },
+    "config_ledger": {
+      "path": "rust/crates/client/ui-plugin-manager/src/units/u153a/config_ledger.rs",
+      "fleet45_object": "1bc14132d12451972fecb5ec1f7f0b97087e5b49",
+      "fleet53_object": "1bc14132d12451972fecb5ec1f7f0b97087e5b49",
+      "candidate_object": "1bc14132d12451972fecb5ec1f7f0b97087e5b49",
+      "same_as_fleet53": true,
+      "same_as_fleet45": true
+    },
+    "market_integration": {
+      "path": "rust/crates/client/ui-plugin-market/src/units/u157c/integration.rs",
+      "fleet45_object": "1b0d84b1bd0addb9d9d403dc13dfd08f8c9a80c9",
+      "fleet53_object": "1b0d84b1bd0addb9d9d403dc13dfd08f8c9a80c9",
+      "candidate_object": "1b0d84b1bd0addb9d9d403dc13dfd08f8c9a80c9",
+      "same_as_fleet53": true,
+      "same_as_fleet45": true
+    },
+    "desktop_remote": {
+      "path": "rust/apps/dsh/src/desktop_remote.rs",
+      "fleet45_object": "07d6d1b930966e39a6d6cddec5f41d3403eb9b1c",
+      "fleet53_object": "59b7b43c678bae0e00a693ad51a2b95bd452bc44",
+      "candidate_object": "59b7b43c678bae0e00a693ad51a2b95bd452bc44",
+      "same_as_fleet53": true,
+      "same_as_fleet45": false
+    }
+  },
+  "facts": {
+    "gpui_cargo_has_plugin_manager_dependency": true,
+    "gpui_cargo_has_plugin_market_dependency": false,
+    "gpui_source_mentions_plugin_market_crate": false,
+    "gpui_tab_vector_initially_empty_line": [
+      {
+        "line": 486,
+        "text": "tabs: Vec::new(),"
+      }
+    ],
+    "gpui_self_tabs_reads": [
+      {
+        "line": 2170,
+        "text": "tabs: &self.tabs,"
+      }
+    ],
+    "gpui_tabs_mutation_lines": [],
+    "install_log_event_lines": [
+      {
+        "line": 1906,
+        "text": "pub const PLUGIN_MANAGER_INSTALL_LOG_EVENT: &str = \"plugin-manager/install-log\";"
+      }
+    ],
+    "install_state_event_lines": [
+      {
+        "line": 1089,
+        "text": "PLUGIN_MANAGER_INSTALL_STATE_EVENT,"
+      },
+      {
+        "line": 1330,
+        "text": "PLUGIN_MANAGER_INSTALL_STATE_EVENT,"
+      },
+      {
+        "line": 1907,
+        "text": "pub const PLUGIN_MANAGER_INSTALL_STATE_EVENT: &str = \"plugin-manager/install-state\";"
+      }
+    ],
+    "update_state_event_lines": [
+      {
+        "line": 1908,
+        "text": "pub const PLUGIN_MANAGER_UPDATE_STATE_EVENT: &str = \"plugin-manager/update-state\";"
+      }
+    ],
+    "operation_options_mentions_on_output": false,
+    "manager_contains_on_output_anywhere": false,
+    "applying_false_line": [
+      {
+        "line": 1097,
+        "text": "applying: false,"
+      }
+    ],
+    "applying_true_assignment_lines": [],
+    "cancel_uses_only_synchronous_cancel": true,
+    "install_path_activate_new_bundles_false": false,
+    "remove_path_activate_new_bundles_false_lines": [
+      {
+        "line": 1442,
+        "text": "package_options.activate_new_bundles = Some(false);"
+      }
+    ],
+    "dependencies_last_fallback_line": [
+      {
+        "line": 1200,
+        "text": ".or_else(|| dependencies.keys().last().cloned());"
+      }
+    ],
+    "operations_expected_gate_lines": [
+      {
+        "line": 945,
+        "text": "if let Some(expected) = &options.expected {"
+      },
+      {
+        "line": 1026,
+        "text": "if let Some(expected) = &options.expected {"
+      }
+    ],
+    "operations_activation_default_lines": [
+      {
+        "line": 92,
+        "text": "pub activate_new_bundles: Option<bool>,"
+      },
+      {
+        "line": 113,
+        "text": "activate_new_bundles: None,"
+      },
+      {
+        "line": 1079,
+        "text": "} else if exit_code == 0 && !stalled && options.activate_new_bundles != Some(false) {"
+      }
+    ],
+    "inspect_transport_error_continue_line": [
+      {
+        "line": 929,
+        "text": "let Ok(answer) = answer else { continue };"
+      },
+      {
+        "line": 1550,
+        "text": "let Ok(answer) = answer else { continue };"
+      }
+    ],
+    "inspect_final_notfound_lines": [
+      {
+        "line": 976,
+        "text": "reason: format!(\"no registry names {spec}\"),"
+      }
+    ],
+    "installed_from_lines": [
+      {
+        "line": 137,
+        "text": "installed_from: Arc<Mutex<HashMap<String, RegistryValue>>>,"
+      },
+      {
+        "line": 149,
+        "text": "installed_from: Arc::new(Mutex::new(HashMap::new())),"
+      },
+      {
+        "line": 1234,
+        "text": "if let Ok(mut installed) = this.installed_from.lock() {"
+      },
+      {
+        "line": 1444,
+        "text": ".installed_from"
+      },
+      {
+        "line": 1455,
+        "text": "if let Ok(mut installed) = self.installed_from.lock() {"
+      }
+    ],
+    "list_versions_range_uses_installed_from": false,
+    "list_versions_detail_break_lines": [
+      {
+        "line": 1603,
+        "text": "let Ok(detail) = detail else { break };"
+      }
+    ],
+    "update_state_emit_lines_outside_declaration": [],
+    "update_before_remove_mentions_inspect": false,
+    "update_remove_line": [
+      {
+        "line": 1788,
+        "text": "let removal = match self.remove_bundle(name).await {"
+      }
+    ],
+    "choose_git_transport_mentions_in_manager": [],
+    "choose_git_transport_mentions_in_operations": [],
+    "hmr_legacy_admission_lines": [
+      {
+        "line": 435,
+        "text": "name: \"@deepseek-ai/dsh-hmr\","
+      }
+    ],
+    "builtin_factory_hmr_mentions": [],
+    "manager_concrete_hmr_lookup_lines": [
+      {
+        "line": 2287,
+        "text": "ctx.get::<dsh_boot_hmr::units::u100a::Hmr>(dsh_boot_hmr::units::u100a::HMR_SERVICE);"
+      }
+    ],
+    "changeapplication_overridden_lines": [],
+    "set_bundle_range_has_management_required": false,
+    "persist_range_has_platform_or_compatibility_validation": false,
+    "gpui_configledger_default_lines": [
+      {
+        "line": 485,
+        "text": "ledger: ConfigLedger::default(),"
+      }
+    ],
+    "gpui_configledger_source_mentions": [],
+    "gpui_hardcoded_official_items_lines": [
+      {
+        "line": 553,
+        "text": "self.rebuild_official_items();"
+      },
+      {
+        "line": 567,
+        "text": "self.rebuild_official_items();"
+      },
+      {
+        "line": 777,
+        "text": "fn rebuild_official_items(&mut self) {"
+      }
+    ],
+    "manager_pluginpackages_refresh_mentions": [],
+    "profile_write_bundles_lines": [
+      {
+        "line": 107,
+        "text": "pub fn write_profile_bundles("
+      },
+      {
+        "line": 177,
+        "text": "write_profile_bundles(&location.profile_dir, &after.manifest, &bundles)?"
+      }
+    ],
+    "patch_atomic_write_lines": [
+      {
+        "line": 161,
+        "text": "use dsh_util_atomic_write::{WriteFileAtomicOptions, write_file_atomic};"
+      },
+      {
+        "line": 429,
+        "text": "write_file_atomic("
+      }
+    ]
+  },
+  "interpretation": {
+    "unchanged_core_manager_since_fleet53": true,
+    "gpui_market_not_composed": true,
+    "install_log_never_emitted": true,
+    "update_state_never_emitted": true,
+    "cancellation_applying_never_becomes_true": true,
+    "service_install_does_not_suppress_cli_autoactivation": true,
+    "management_bundle_guard_absent_from_set_bundle_enabled": true,
+    "prewrite_enable_validation_absent": true,
+    "overridden_application_never_produced": true
+  }
+}

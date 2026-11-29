@@ -1,0 +1,171 @@
+{
+  "generated_at": "2026-11-29T11:57:32.139393Z",
+  "candidate_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+  "defect_count": 10,
+  "defects": [
+    {
+      "id": "HSLG-001",
+      "severity": "critical",
+      "classification_vs_fleet45": "residual",
+      "status_vs_fleet53": "still_residual_unchanged_source",
+      "summary": "Agent preset seat remains outside the horizontal hero workspace row",
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:19733-19750",
+        "rust/crates/client/ui-conversation/src/units/u117c/hero.rs:160-194",
+        "rust/crates/client/ui-conversation/src/units/u117c/styles.rs:124-127"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/skeleton/ConversationContent.tsx:123-147",
+        "packages/client/ui-conversation/src/client/skeleton/ConversationRoot.module.css:690-700",
+        "packages/client/ui-agent-preset/src/client/AgentPresetSeat.module.css:1-35"
+      ],
+      "reproduction": "Open a blank hero with a ready preset. Oracle keeps the workspace chip and Standard mode adjacent in one .heroWorkspaceRow; candidate closes the row after workspace_chip/picker at main.rs:19749 and appends agent_preset_seat as the next vertical child at main.rs:19750. The exact hero integration block is byte-identical to fleet53 (logs/hero-block-evolution.json)."
+    },
+    {
+      "id": "HSLG-002",
+      "severity": "critical",
+      "classification_vs_fleet45": "residual",
+      "status_vs_fleet53": "still_residual_unchanged_source",
+      "summary": "Session hover action strip cannot reveal; context trigger is oversized",
+      "candidate_refs": [
+        "rust/crates/client/ui-workspace/src/units/u165c/view.rs:1393-1435",
+        "rust/crates/client/ui-workspace/src/units/u165c/view.rs:1591-1596"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-workspace/src/client/rows/Rows.tsx:650-678",
+        "packages/client/ui-workspace/src/client/rows/Rows.module.css:308-318",
+        "packages/client/ui-workspace/src/client/rows/Rows.module.css:438-458"
+      ],
+      "reproduction": "Hover a nonblank session row. Oracle display-switches rowActions to inline-flex and hides resting time/pin. Candidate applies .hidden() (gpui Display::None) then only visibility=Visible on group hover, so the strip can never display; its ellipsis glyph is 16px rather than the oracle effective 14px."
+    },
+    {
+      "id": "HSLG-003",
+      "severity": "major",
+      "classification_vs_fleet45": "residual",
+      "status_vs_fleet53": "still_residual_unchanged_source",
+      "summary": "Running marker is the wrong spinner",
+      "candidate_refs": [
+        "rust/crates/client/ui-workspace/src/units/u165c/view.rs:3005-3040"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-primitives/src/StateDot.tsx:36-77",
+        "packages/client/ui-primitives/src/StateDot.module.css:34-83"
+      ],
+      "reproduction": "Put a session in running state and compare the leading marker. Oracle uses a 14px StateDot track plus animated arc; candidate rotates the whole 10px loading-outline glyph."
+    },
+    {
+      "id": "HSLG-004",
+      "severity": "minor",
+      "classification_vs_fleet45": "residual",
+      "status_vs_fleet53": "still_residual_unchanged_source",
+      "summary": "Workspace triangle metrics/color/rotation/transition do not match",
+      "candidate_refs": [
+        "rust/crates/client/ui-workspace/src/units/u165c/view.rs:2008-2014"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-workspace/src/client/rows/Rows.tsx:228-233",
+        "packages/client/ui-workspace/src/client/rows/Rows.module.css:132-171"
+      ],
+      "reproduction": "Hover/expand a workspace row in grouped mode. Oracle uses 14px triangle-right-fill in the tertiary slot color, rotates 90deg, and transitions for 150ms. Candidate uses 16px/caption, no transition, and radians(90) even though gpui radians() stores a raw radian value, making the open rotation about 116.6 degrees modulo a turn."
+    },
+    {
+      "id": "HSLG-005",
+      "severity": "major",
+      "classification_vs_fleet45": "residual",
+      "status_vs_fleet53": "still_residual_unchanged_source",
+      "summary": "Transparent paint-inset row geometry is absent",
+      "candidate_refs": [
+        "rust/crates/client/ui-workspace/src/units/u165c/view.rs:1309-1312",
+        "rust/crates/client/ui-workspace/src/units/u165c/view.rs:1919-1922",
+        "rust/crates/client/ui-workspace/src/units/u165c/view.rs:3124-3126",
+        "rust/crates/client/ui-core/src/layout/metrics.rs:51-69"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-workspace/src/client/rows/Rows.module.css:1-16",
+        "packages/client/ui-sidebar/src/client/SidebarRoot.module.css:9-13"
+      ],
+      "reproduction": "Select a session/workspace row and compare the fill horizontal inset and content x-position. Oracle uses a 3px transparent inline border plus background-clip: padding-box. Candidate instead subtracts the 2px focus-ring width, so paint reaches too far outward and content shifts left."
+    },
+    {
+      "id": "HSLG-006",
+      "severity": "minor",
+      "classification_vs_fleet45": "residual",
+      "status_vs_fleet53": "still_residual_unchanged_source",
+      "summary": "First flat-list row has an extra 2px top margin",
+      "candidate_refs": [
+        "rust/crates/client/ui-workspace/src/units/u165c/view.rs:1303-1307",
+        "rust/crates/client/ui-workspace/src/units/u165c/view.rs:2755-2763"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.module.css:396-400"
+      ],
+      "reproduction": "Switch to flat ordering with at least one session. Oracle spacing is sibling-only .flatList > * + *; candidate unconditionally applies .mt(px(ROW_GAP)) to every row and the flat loop has no first-row exception."
+    },
+    {
+      "id": "HSLG-007",
+      "severity": "critical",
+      "classification_vs_fleet45": "new_changed_regression_after_fleet45_still_residual",
+      "status_vs_fleet53": "still_residual_unchanged_source",
+      "summary": "Workspace chevron and quick actions cannot reveal",
+      "candidate_refs": [
+        "rust/crates/client/ui-workspace/src/units/u165c/view.rs:1990-2014",
+        "rust/crates/client/ui-workspace/src/units/u165c/view.rs:2038-2083"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-workspace/src/client/rows/Rows.module.css:156-162",
+        "packages/client/ui-workspace/src/client/rows/Rows.module.css:253-270",
+        "packages/client/ui-workspace/src/client/rows/Rows.module.css:438-458"
+      ],
+      "reproduction": "Hover a workspace/project row. Oracle replaces the folder with a triangle and shows More/create controls. Candidate hides the folder, but both replacement chevron and actions are .hidden() display-none nodes whose hover refinement only changes visibility, so nothing appears. Workspace More is also 16px rather than effective 14px."
+    },
+    {
+      "id": "HSLG-008",
+      "severity": "minor",
+      "classification_vs_fleet45": "residual",
+      "status_vs_fleet53": "still_residual_unchanged_source",
+      "summary": "Collapsed workspace active color ignores the expanded gate",
+      "candidate_refs": [
+        "rust/crates/client/ui-workspace/src/units/u165c/view.rs:1975-1979"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-workspace/src/client/rows/Rows.tsx:194-205"
+      ],
+      "reproduction": "Collapse a workspace containing the current session. Oracle active color is containsCurrentDescendant || (group.expanded && group.containsCurrent); candidate uses group.contains_current || contains_current_descendant with no expanded conjunct."
+    },
+    {
+      "id": "HSLG-009",
+      "severity": "major",
+      "classification_vs_fleet45": "residual_newly_identified",
+      "status_vs_fleet53": "still_residual_newly_revealed_by_fleet54_context_capture",
+      "summary": "Session and workspace context menus can coexist instead of replacement",
+      "candidate_refs": [
+        "rust/crates/client/ui-workspace/src/units/u165c/view.rs:1591-1596",
+        "rust/crates/client/ui-workspace/src/units/u165c/view.rs:1960-1964",
+        "rust/crates/client/ui-workspace/src/units/u165c/view.rs:3312-3345"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-context-menu/README.md:48",
+        "packages/client/ui-context-menu/src/client/index.ts:147-168"
+      ],
+      "reproduction": "Right-click a nonblank session row, then right-click the workspace row. Oracle has one shared popup occurrence and a farther gesture replaces it. Candidate stores session_menu and workspace_menu independently; the row secondary-click handler stops propagation before the root dismissal path, so both popups remain visible. Fresh capture screenshots/07-sidebar-workspace-context-menu.png shows the session menu still overlapping the workspace menu."
+    },
+    {
+      "id": "HSLG-010",
+      "severity": "major",
+      "classification_vs_fleet45": "residual_newly_identified",
+      "status_vs_fleet53": "still_residual_newly_revealed_by_fleet54_context_capture",
+      "summary": "Context menus have no Escape dismissal path",
+      "candidate_refs": [
+        "rust/crates/client/ui-workspace/src/units/u165c/view.rs:1086-1094",
+        "rust/crates/client/ui-workspace/src/units/u165c/view.rs:2473-2650",
+        "rust/crates/client/ui-workspace/src/units/u165c/view.rs:3312-3345"
+      ],
+      "oracle_refs": [
+        "packages/client/ui-primitives/src/Menu.tsx:104-112",
+        "packages/client/ui-primitives/src/Menu.tsx:405-418",
+        "packages/client/ui-primitives/src/Menu.tsx:507-517"
+      ],
+      "reproduction": "Open a session context menu and press Escape. Oracle Menu closes on Escape and returns focus; candidate menu rendering/root lifecycle has no Escape handling (the only Escape binding is the search pill collapsing its own input), so the menu remains open. In the fresh capture sequence the session menu is still present after the Escape action in screenshots/07-sidebar-workspace-context-menu.png."
+    }
+  ]
+}

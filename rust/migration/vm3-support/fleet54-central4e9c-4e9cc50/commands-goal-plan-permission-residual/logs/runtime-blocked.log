@@ -1,0 +1,22 @@
+runtime_blocked_assessment=2026-11-29T11:46:30Z
+foreign lock owner:
+lane=bash-jobs-lifecycle-residual fleet54
+pid=29721
+acquired=2026-11-29T11:42:15Z
+foreign lock process:
+  PID ELAPSED COMMAND
+29721   06:40 /bin/bash /tmp/dsh54-lock-waiter-bash-jobs.sh
+foreign lock script head (reads /tmp only, no mutation):
+#!/bin/bash
+end=$((SECONDS+1500))
+while [ $SECONDS -lt $end ]; do
+  if mkdir /tmp/dsh54-runtime-lock 2>/dev/null; then
+    printf 'lane=bash-jobs-lifecycle-residual fleet54\npid=%s\nacquired=%s\n' $$ "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > /tmp/dsh54-runtime-lock/owner
+    echo $$ > /tmp/dsh54-runtime-lock/pid
+    touch /tmp/dsh54-lock-bash-jobs-acquired
+    while true; do sleep 3600; done
+  fi
+  sleep 0.2
+done
+exit 1
+lane action: did not steal or remove the foreign lock; stopped own waiter without launching any dsh process.

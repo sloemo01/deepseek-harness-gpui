@@ -1,0 +1,11 @@
+{
+  "note": "Lock is owned by another lane. Per instructions it was not stolen; the second workspace-ownership runtime attempt was stopped before launching any product process.",
+  "observed_at": "2026-11-29T11:51:40Z",
+  "owner": "lane=bash-jobs-lifecycle-residual fleet54\npid=29721\nacquired=2026-11-29T11:42:15Z\n",
+  "owner_child_pids": [
+    "49854"
+  ],
+  "owner_pid": 29721,
+  "owner_ps": "  PID ELAPSED COMMAND\n29721   11:50 /bin/bash /tmp/dsh54-lock-waiter-bash-jobs.sh\n",
+  "path": "/tmp/dsh54-runtime-lock"
+}

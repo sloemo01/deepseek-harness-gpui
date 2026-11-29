@@ -1,0 +1,9 @@
+Exact candidate: rust/crates/client/ui-core/src/locale/generated.rs; oracle: packages/client/ui-workspace/src/client/locales.ts export const en
+time.now: rust='now' oracle='now' match=True
+time.minutes: rust='{n}min' oracle='{n}min' match=True
+time.hours: rust='{n}h' oracle='{n}h' match=True
+time.days: rust='{n}d' oracle='{n}d' match=True
+time.months: rust='{n}mo' oracle='{n}mo' match=True
+time.years: rust='{n}y' oracle='{n}y' match=True
+time.ago: rust='{t} ago' oracle='{t} ago' match=True
+hover.copied: rust='Copied' oracle='Copied' match=True

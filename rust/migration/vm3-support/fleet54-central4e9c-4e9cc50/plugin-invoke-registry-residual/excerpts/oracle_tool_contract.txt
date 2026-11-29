@@ -1,0 +1,215 @@
+--- oracle packages/core/tools/src/contracts.ts registration options lines 116-132
+  116	export interface ToolRegistrationOptions {
+  117	  /**
+  118	   * Decide whether the step's requests may call the tool. Omission enables
+  119	   * it. False excludes it from both declarations and dispatch; rejection fails
+  120	   * step preparation. Conditions must not mutate registrations or start tool work.
+  121	   * @param context - preparing agent, captured model selection, and cancellation signal.
+  122	   * @returns whether the tool participates in this step.
+  123	   */
+  124	  readonly when?: (context: ToolActivationContext) => boolean | Promise<boolean>
+  125	}
+  126	
+  127	/** One step's admitted registrations, also used by nested PTC calls. */
+  128	export interface ResolvedToolSet {
+  129	  /** Close admission after the step's tool batch settles. */
+  130	  dispose(): void
+  131	  /**
+  132	   * Read admitted registrations that remain visible in their original scope.
+--- oracle packages/core/tools/src/schema.ts tool facets lines 491-545
+  491	  /** Canonical output schema plus pure Native and presentation projections. */
+  492	  readonly output: {
+  493	    /** Schema enforced against every successful body or policy-replaced value. */
+  494	    readonly schema: O
+  495	    /** Pure Native/model rendering of one validated canonical value. */
+  496	    render(args: InferArgs<S>, value: InferValue<NoInfer<O>>): ContentBlock[]
+  497	    /** Pure replayable presentation metadata for native and nested calls. */
+  498	    presentationMeta?(args: InferArgs<S>, value: InferValue<NoInfer<O>>): JsonValue
+  499	  }
+  500	  /** Requests deferred loading of the tool definition; see {@link @deepseek-ai/dsh-llm#ToolSchema.deferLoading}. */
+  501	  readonly deferLoading?: true
+  502	  /** Optional positive cooperative timeout budget in milliseconds. */
+  503	  readonly timeoutMs?: number
+  504	  /**
+  505	   * Pure classifier for sibling overlap.
+  506	   * @param args - typed validated arguments.
+  507	   * @returns Whether the call may join a parallel group.
+  508	   */
+  509	  isConcurrencySafe?(args: InferArgs<S>): boolean
+  510	  /**
+  511	   * Execute the tool after argument validation.
+  512	   * @param args - typed validated arguments.
+  513	   * @param exec - execution identity, caller, cancellation, and nesting data.
+  514	   * @returns The canonical value declared by `output.schema`.
+  515	   */
+  516	  execute(args: InferArgs<S>, exec: ToolRunContext): Promise<InferValue<NoInfer<O>>>
+  517	  /**
+  518	   * Install execution-prepared content before result policies.
+  519	   * @param exec - immutable execution identity and arguments.
+  520	   * @param result - normalized outcome entering post-execute.
+  521	   * @returns replacement content, or undefined to preserve it.
+  522	   */
+  523	  projectContent?(exec: Readonly<ToolExecution>, result: Readonly<ToolExecutionResult>): ContentBlock[] | undefined
+  524	  /**
+  525	   * Optional last-mile content transform for every normalized outcome. Unlike
+  526	   * `execute`, arguments remain `unknown` because invalid-input failures also
+  527	   * reach this callback. See {@link ToolDefinition.finalizeContent}.
+  528	   * @param exec - immutable execution identity and arguments.
+  529	   * @param result - complete normalized outcome before materialization.
+  530	   * @returns replacement content, or `undefined` to preserve it.
+  531	   */
+  532	  finalizeContent?(exec: Readonly<ToolExecution>, result: Readonly<ToolExecutionResult>): ContentBlock[] | undefined
+  533	  /**
+  534	   * Pure pending-state presenter.
+  535	   * @param args - typed validated arguments.
+  536	   * @returns Tool-owned render intent, or `undefined` for the generic card.
+  537	   */
+  538	  presentCall?(args: InferArgs<S>): ToolCallView | undefined
+  539	  /**
+  540	   * Pure completed-state presenter.
+  541	   * @param args - typed validated arguments.
+  542	   * @param result - final model-facing tool result.
+  543	   * @returns Tool-owned render intent, or `undefined` for the generic card.
+  544	   */
+  545	  presentResult?(args: InferArgs<S>, result: ToolResult): ToolResultView | undefined
+--- oracle packages/core/tools/src/pipeline.ts execution effects lines 99-150
+   99	  /**
+  100	   * Classify a pending call through the caller's visible tool definition. Only
+  101	   * an exact `true` is parallel; unknown, hidden, undeclared, invalid, or
+  102	   * throwing classifiers are exclusive.
+  103	   * @param exec - call name, parsed arguments, and optional agent scope.
+  104	   * @returns the fail-closed scheduling mode.
+  105	   */
+  106	  executionMode(exec: ToolExecutionInput): ToolExecutionMode {
+  107	    const tool = this.resolveExecution(exec.name, exec.agent, exec.parent !== undefined, exec.toolSet)
+  108	    if (!tool?.isConcurrencySafe) return { kind: 'exclusive' }
+  109	    try {
+  110	      const concurrencySafe: unknown = tool.isConcurrencySafe(exec.arguments)
+  111	      return concurrencySafe === true ? { kind: 'parallel' } : { kind: 'exclusive' }
+  112	    } catch {
+  113	      return { kind: 'exclusive' }
+  114	    }
+  115	  }
+  116	
+  117	  private createExecution(exec: ToolExecutionInput): ScheduledToolPreparation | { kind: 'ready'; exec: MutableToolRunContext } {
+  118	    const deferredContexts: UserMessage[] = []
+  119	    const token = createExecutionToken()
+  120	    const callId = exec.callId
+  121	    const rootCallId = exec.rootCallId ?? callId
+  122	    const name = exec.name
+  123	    const agent = exec.agent
+  124	    const parent = exec.parent
+  125	    const signal = exec.signal
+  126	    // Executor refusals precede extensible policy; unknown tools retain dispatch-stage handling.
+  127	    const visible = this.get(name, agent, exec.toolSet)
+  128	    const rejection = visible === undefined ? undefined : this.source.reject?.(name, parent !== undefined)
+  129	    const rejected = rejection !== undefined
+  130	    const concludingExecutions = this.concludingExecutions
+  131	    const base = {
+  132	      token,
+  133	      callId,
+  134	      rootCallId,
+  135	      name,
+  136	      signal,
+  137	      ...agent !== undefined ? { agent } : {},
+  138	      ...exec.toolSet !== undefined ? { toolSet: exec.toolSet } : {},
+  139	      ...parent !== undefined ? { parent } : {},
+  140	      ...exec.schema !== undefined ? { schema: exec.schema } : {},
+  141	      deferContext(context: UserMessage): void {
+  142	        deferredContexts.push(context)
+  143	      },
+  144	      concludeTurn(this: ToolExecution): void {
+  145	        concludingExecutions.add(this)
+  146	      },
+  147	    }
+  148	    // Capture callbacks before argument getters run; rejected calls retain finalization only when aborted.
+  149	    const capturedFinalizer = visible?.finalizeContent?.bind(visible)
+  150	    const capturedProjector = visible?.projectContent?.bind(visible)
+--- oracle packages/core/tools/src/pipeline.ts execution effects lines 560-587
+  560	    const violations = validateJsonSchemaValue(tool.output.schema, detached, 'value')
+  561	    if (violations.length > 0) throw new ToolOutputError(tool.name, violations)
+  562	    const value = deepFreeze(detached)
+  563	    let rendered: ContentBlock[]
+  564	    try {
+  565	      rendered = tool.output.render(exec.arguments, value)
+  566	    } catch (error: unknown) {
+  567	      throw projectionError(tool.name, 'render', error)
+  568	    }
+  569	    const content = snapshotProjection(tool.name, 'render', rendered)
+  570	    let meta: JsonValue | undefined
+  571	    if (tool.output.presentationMeta !== undefined) {
+  572	      let projected: JsonValue
+  573	      try {
+  574	        projected = tool.output.presentationMeta(exec.arguments, value)
+  575	      } catch (error: unknown) {
+  576	        throw projectionError(tool.name, 'presentationMeta', error)
+  577	      }
+  578	      meta = snapshotProjection(tool.name, 'presentationMeta', projected)
+  579	    }
+  580	    const concludesTurn = this.concludingExecutions.has(exec)
+  581	    return this.markCanonical(exec, this.materializeFinalResult({
+  582	      isError: false,
+  583	      value,
+  584	      content,
+  585	      ...meta !== undefined ? { meta } : {},
+  586	      ...concludesTurn ? { concludesTurn: true as const } : {},
+  587	    }) as ToolExecutionSuccess)
+--- oracle packages/goal/tool-goal/src/index.ts product deferContext use lines 295-312
+  295	      const goal = args.action === 'complete'
+  296	        ? ctx.goals.complete(execution.agent, ref)
+  297	        : ctx.goals.block(execution.agent, ref, {
+  298	          code: 'model-reported',
+  299	          message: args.blocked_reason as string,
+  300	        })
+  301	      if (authority.kind === 'goal-round') {
+  302	        exec.deferContext(createUserMessage({
+  303	          content: args.action === 'complete'
+  304	            ? renderWrapupContext(goal.objective)
+  305	            : renderWrapupContext(goal.objective, args.blocked_reason as string),
+  306	          source: {
+  307	            kind: 'tool-goal',
+  308	            form: 'notice',
+  309	            summary: boundContextSummary(`${args.action as string}: ${goal.objective}`),
+  310	          },
+  311	        }))
+  312	      }
+--- oracle packages/web/tool-web/src/search.ts product facets lines 402-419
+  402	      presentationMeta: (_args, value) => searchMetaFromValue(value),
+  403	    },
+  404	    timeoutMs,
+  405	    // Provider reads do not mutate parent-agent state.
+  406	    isConcurrencySafe: () => true,
+  407	    async execute(args, exec) {
+  408	      const queries = parseSearchArgs(args, maxQueries)
+  409	      // The latest request context names the route that served the model request which called this tool.
+  410	      const llmProvider = exec.agent?.session.requestContext()?.provider
+  411	      const result = await runSearchQueries(ctx, queries, maxResults, llmProvider, exec.signal)
+  412	      return {
+  413	        ...result.content !== undefined ? { content: result.content } : {},
+  414	        sources: result.sources.map(source => modelSource(source, summaryMaxChars)),
+  415	        truncated: result.truncated,
+  416	      }
+  417	    },
+  418	    presentCall: presentSearchCall,
+  419	    presentResult: (args, result) => presentSearchResult(args, result),
+--- oracle packages/web/tool-web/src/fetch.ts product facets lines 497-516
+  497	      presentationMeta: (_args, value) => fetchMetaFromValue(value, maxOutputChars),
+  498	    },
+  499	    timeoutMs,
+  500	    // Provider reads do not mutate parent-agent state.
+  501	    isConcurrencySafe: () => true,
+  502	    async execute(args, exec) {
+  503	      const input = parseFetchArgs(args)
+  504	      const result = await ctx.web.fetch(
+  505	        { url: input.url },
+  506	        exec.signal,
+  507	      )
+  508	      return {
+  509	        url: result.url,
+  510	        statusCode: result.statusCode,
+  511	        body: { kind: result.body.kind, content: result.body.content },
+  512	        truncated: result.truncated,
+  513	      }
+  514	    },
+  515	    presentCall: presentFetchCall,
+  516	    presentResult: (args, result) => presentFetchResult(args, result),

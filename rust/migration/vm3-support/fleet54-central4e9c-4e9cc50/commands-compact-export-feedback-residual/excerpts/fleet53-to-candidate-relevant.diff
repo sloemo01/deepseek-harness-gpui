@@ -1,0 +1,1247 @@
+diff --git a/rust/apps/dsh-gpui/src/main.rs b/rust/apps/dsh-gpui/src/main.rs
+index ce7f43047..7d6195230 100644
+--- a/rust/apps/dsh-gpui/src/main.rs
++++ b/rust/apps/dsh-gpui/src/main.rs
+@@ -20,9 +20,6 @@ use std::sync::{Arc, mpsc};
+ use std::time::Duration;
+ 
+ use async_trait::async_trait;
+-use dsh_api_session_controller::units::u003::wire::{
+-    ModelCatalog as SessionModelCatalog, ModelSelection as SessionModelSelection,
+-};
+ use dsh_api_session_controller::units::u003::{
+     self as api, BeginSubmissionInput, ClientSessions, PromptMode, SessionReference, SessionTarget,
+ };
+@@ -194,9 +191,10 @@ use dsh_client_ui_schedule::units::u148a::copy::ScheduleCopy;
+ use dsh_client_ui_schedule::units::u148d::TaskManagerCopy;
+ use dsh_client_ui_schedule::units::u149a::{StatusFilter, render_task_manager_list};
+ use dsh_client_ui_session_panel::units::u126b::{
+-    ENVIRONMENT_SECTION_ID, SessionPanelSectionEntry, SessionPanelState, SessionPanelVisibility,
++    ENVIRONMENT_SECTION_ID, ProjectContextMenuOpen, SessionPanelCopy, SessionPanelSectionEntry,
++    SessionPanelState, SessionPanelVisibility, WorkingDirectoryProjection,
+     copy_for_locale as session_panel_copy, presentation_of as session_panel_presentation_of,
+-    project_row as session_panel_project_row, session_panel, session_panel_toggle,
++    project_row as session_panel_project_row, resolve_project_path, session_panel, session_panel_toggle,
+ };
+ use dsh_client_ui_settings_account::units::u152b::{
+     AccountUi, Balance as AccountBalanceUi, Command as AccountCommand,
+@@ -805,58 +803,6 @@ fn native_session_markdown(snapshot: &BrowserTranscriptSnapshot) -> String {
+     out
+ }
+ 
+-fn native_session_project_row(path: &str, cx: &App) -> AnyElement {
+-    let p = cx.theme().palette;
+-    let home = std::env::var("HOME").ok();
+-    let shown =
+-        dsh_client_ui_session_panel::units::u126b::abbreviate_home_path(path, home.as_deref());
+-    let (directory, name) = dsh_client_ui_session_panel::units::u126b::path_parts_of(&shown);
+-    div()
+-        .id("session-panel-project")
+-        .flex()
+-        .items_center()
+-        .gap(px(8.0))
+-        .min_h(px(36.0))
+-        .px(px(10.0))
+-        .rounded(px(radius::SM))
+-        .child(
+-            icon("folder-close")
+-                .size(16.0)
+-                .color(p.alias_label_secondary),
+-        )
+-        .child(
+-            div()
+-                .flex()
+-                .min_w_0()
+-                .flex_1()
+-                .items_baseline()
+-                .gap(px(4.0))
+-                .child(
+-                    div()
+-                        .text_color(p.alias_label_primary)
+-                        .text_size(px(13.0))
+-                        .font_weight(FontWeight::MEDIUM)
+-                        .child(name),
+-                )
+-                .child(
+-                    div()
+-                        .min_w_0()
+-                        .overflow_hidden()
+-                        .text_ellipsis()
+-                        .whitespace_nowrap()
+-                        .text_color(p.alias_label_tertiary)
+-                        .text_size(px(12.0))
+-                        .child(directory),
+-                ),
+-        )
+-        .child(
+-            icon("ellipsis-outline")
+-                .size(16.0)
+-                .color(p.alias_label_tertiary),
+-        )
+-        .into_any_element()
+-}
+-
+ fn native_header_menu_row(
+     id: impl Into<ElementId>,
+     glyph: &'static str,
+@@ -988,7 +934,6 @@ struct ComposerProjectionValues {
+     token_usage: Option<TokenUsageWireProjection>,
+     context_pressure: Option<ContextPressureProjection>,
+     context_breakdown: Option<ContextBreakdown>,
+-    model_selection: Option<SessionModelSelection>,
+ }
+ 
+ fn composer_projection_values(session: &api::Session) -> ComposerProjectionValues {
+@@ -1006,42 +951,9 @@ fn composer_projection_values(session: &api::Session) -> ComposerProjectionValue
+         context_breakdown: projections
+             .get(CONTEXT_BREAKDOWN_KEY)
+             .and_then(|value| decode_context_breakdown(&value)),
+-        model_selection: projections
+-            .get("modelSelection")
+-            .and_then(|value| value.get("next").cloned())
+-            .and_then(|value| serde_json::from_value(value).ok()),
+     }
+ }
+ 
+-/// Resolve the composer selection exactly in the oracle's order: the Session
+-/// projection first, then the host-generation catalog default. The returned
+-/// label prefers the catalog row's display name and falls back to the model id
+-/// when provider catalogs are partial.
+-fn composer_model_label(
+-    projections: &ComposerProjectionValues,
+-    catalog: Option<&SessionModelCatalog>,
+-) -> Option<String> {
+-    let selection = projections
+-        .model_selection
+-        .clone()
+-        .or_else(|| catalog.map(|catalog| catalog.default.clone()))?;
+-    catalog
+-        .and_then(|catalog| {
+-            catalog.groups.iter().find_map(|group| {
+-                (group.id == selection.provider)
+-                    .then(|| {
+-                        group
+-                            .models
+-                            .iter()
+-                            .find(|model| model.id == selection.model)
+-                            .map(|model| model.name.clone())
+-                    })
+-                    .flatten()
+-            })
+-        })
+-        .or(Some(selection.model))
+-}
+-
+ #[derive(Clone, Debug, PartialEq, Eq)]
+ struct WorkspaceSessionHint {
+     session_id: api::SessionId,
+@@ -4586,12 +4498,6 @@ struct HarnessShell {
+     permission_invalidation_pending: Arc<AtomicBool>,
+     settings_invalidation_pending: Arc<AtomicBool>,
+     models_store: Arc<ModelsSettingsStore>,
+-    /// One bounded host-generation catalog snapshot. The composer uses it only
+-    /// for the oracle's `projected.next ?? catalog.default` fallback and for
+-    /// display names; it is refreshed on backend readiness rather than retained
+-    /// per Session.
+-    composer_model_catalog: Option<SessionModelCatalog>,
+-    composer_model_catalog_loading: bool,
+     settings_account_section: Option<SettingsSectionRegistration>,
+     _browser_settings_report: BrowserActivationReport,
+     account_watch: Option<remote::NativeAccountWatch>,
+@@ -4744,6 +4650,7 @@ struct HarnessShell {
+     runtime: Entity<ChatRuntime>,
+     session_view: NativeSessionView,
+     header_menu: Option<NativeHeaderMenu>,
++    project_menu: Option<(String, gpui::Point<gpui::Pixels>)>,
+     session_panel_state: SessionPanelState,
+     trajectory_table: Entity<TrajectoryTable>,
+     pending_trajectory_inspect_call_id: Option<String>,
+@@ -6223,8 +6130,6 @@ impl HarnessShell {
+             permission_invalidation_pending,
+             settings_invalidation_pending,
+             models_store,
+-            composer_model_catalog: None,
+-            composer_model_catalog_loading: false,
+             settings_account_section: None,
+             _browser_settings_report: browser_settings_report,
+             models_section,
+@@ -6370,6 +6275,7 @@ impl HarnessShell {
+             runtime,
+             session_view: NativeSessionView::Chat,
+             header_menu: None,
++            project_menu: None,
+             session_panel_state: SessionPanelState::default(),
+             trajectory_table,
+             pending_trajectory_inspect_call_id: None,
+@@ -6514,32 +6420,6 @@ impl HarnessShell {
+         this
+     }
+ 
+-    /// Load the host-generation model catalog once it has an endpoint. The
+-    /// snapshot is one catalog per shell, not one per Session, and provider
+-    /// catalog sizes are already host-bounded.
+-    fn ensure_model_catalog(&mut self, cx: &mut Context<Self>) {
+-        if self.composer_model_catalog.is_some() || self.composer_model_catalog_loading {
+-            return;
+-        }
+-        self.composer_model_catalog_loading = true;
+-        let bridge = self.host_bridge.clone();
+-        cx.spawn(async move |entity, cx| {
+-            let result = bridge
+-                .rpc_local_object("session/modelCatalog", json!({}))
+-                .await
+-                .ok()
+-                .and_then(|value| serde_json::from_value::<SessionModelCatalog>(value).ok());
+-            let _ = entity.update(cx, |this, cx| {
+-                this.composer_model_catalog_loading = false;
+-                if let Some(catalog) = result {
+-                    this.composer_model_catalog = Some(catalog);
+-                    cx.notify();
+-                }
+-            });
+-        })
+-        .detach();
+-    }
+-
+     /// Backend readiness owns the first RPC. The oracle connection layer does
+     /// not probe services before its endpoint exists; doing so produced a sticky
+     /// transport failure and a permanent red disconnected indicator here.
+@@ -6556,8 +6436,7 @@ impl HarnessShell {
+                 self.refresh_account_data(cx);
+                 // A ready backend is a new Host generation; oracle clients
+                 // clear Host-specific catalog state before loading its replacement.
+-                self.composer_model_catalog = None;
+-                self.ensure_model_catalog(cx);
++                self.refresh_model_catalog(cx);
+             }
+             Some(launch::BackendState::Error { message }) => {
+                 self.settings_loading = false;
+@@ -6993,8 +6872,14 @@ impl HarnessShell {
+         });
+     }
+ 
++    fn refresh_model_catalog(&mut self, cx: &mut Context<Self>) {
++        self.model_catalog = None;
++        self.model_catalog_status = ModelDirectoryStatus::Idle;
++        self.request_model_catalog(cx);
++    }
++
+     fn request_model_catalog(&mut self, cx: &mut Context<Self>) {
+-        if self.model_catalog_status == ModelDirectoryStatus::Loading {
++        if self.model_catalog.is_some() || self.model_catalog_status == ModelDirectoryStatus::Loading {
+             return;
+         }
+         self.model_catalog_generation = self.model_catalog_generation.saturating_add(1);
+@@ -7263,9 +7148,7 @@ impl HarnessShell {
+                         | "credentials/record-updated"
+                         | "credentials/reference-updated"
+                 ) {
+-                    self.model_catalog = None;
+-                    self.composer_model_catalog = None;
+-                    self.ensure_model_catalog(cx);
++                    self.refresh_model_catalog(cx);
+                 }
+                 if name == "goal/activation-changed" {
+                     let event = args.as_array().and_then(|args| args.first());
+@@ -19089,8 +18972,6 @@ impl HarnessShell {
+             context_pressure: projections.context_pressure,
+             context_breakdown: projections.context_breakdown,
+         };
+-        let model_label = composer_model_label(&projections, self.composer_model_catalog.as_ref())
+-            .unwrap_or_else(|| cx.t("model", "trigger.fallback").to_string());
+         let permission_current = self.permission_session_current(cx);
+         self.project_permission_session_picker(derive_input_bar(&facts).locked, cx);
+         self.project_model_picker(derive_input_bar(&facts).locked, cx);
+@@ -19270,6 +19151,125 @@ impl HarnessShell {
+         }
+     }
+ 
++    fn environment_project_row(
++        &mut self,
++        session_id: &api::SessionId,
++        copy: SessionPanelCopy,
++        locale: Locale,
++        cx: &mut Context<Self>,
++    ) -> Option<AnyElement> {
++        let runtime = self.runtime.read(cx);
++        let current = runtime
++            .session
++            .as_ref()
++            .and_then(|session| session.projections.get("workingDirectory"));
++        let list = runtime.sessions.as_ref().map(|sessions| sessions.list_snapshot());
++        let created_in = list
++            .as_ref()
++            .and_then(|list| list.by_id.get(session_id))
++            .and_then(|row| row.cwd.as_deref());
++        let workspaces = runtime.workspaces.as_ref().map(|model| model.snapshot());
++        let workspace_path = workspaces
++            .as_ref()
++            .and_then(|snapshot| {
++                snapshot.items.iter().find(|item| {
++                    item.session_ids.iter().any(|id| id == session_id.as_str())
++                })
++            })
++            .map(|item| item.path.as_str());
++        let path = resolve_project_path(
++            current.as_ref().map_or(WorkingDirectoryProjection::Unknown, |value| {
++                WorkingDirectoryProjection::Known(value.as_str())
++            }),
++            created_in,
++            workspace_path,
++        )?
++        .to_owned();
++        let session = session_id.as_str().to_owned();
++        let trigger_session = session.clone();
++        let shell = cx.weak_entity();
++        let open_menu: ProjectContextMenuOpen = Rc::new(move |activation, _, app| {
++            let _ = shell.update(app, |this, cx| {
++                this.project_menu = Some((
++                    trigger_session.clone(),
++                    point(px(activation.client_x as f32), px(activation.client_y as f32)),
++                ));
++                cx.notify();
++            });
++        });
++        let trigger_session = session.clone();
++        let label = SharedString::from(copy.project_actions);
++        let button = icon_button("session-project-actions", "ellipsis-outline", 16.0, cx)
++            .tooltip(move |_, cx| cx.new(|_| Tooltip(label.clone())).into())
++            .on_click(cx.listener(move |this, event: &gpui::ClickEvent, window, cx| {
++                let position = event.mouse_position().unwrap_or_else(|| window.mouse_position());
++                this.project_menu = Some((trigger_session.clone(), position));
++                cx.notify();
++            }))
++            .into_any_element();
++        let row = session_panel_project_row(
++            &session,
++            &path,
++            std::env::var("HOME").ok().as_deref(),
++            copy.project_label,
++            Some(button),
++            open_menu,
++            cx,
++        );
++        let Some((_, position)) = self.project_menu.as_ref().filter(|(id, _)| id == &session) else {
++            return Some(row);
++        };
++        let reveal_path = path.clone();
++        let palette = cx.theme().palette;
++        let menu = div()
++            .id("session-project-menu")
++            .flex()
++            .flex_col()
++            .p(px(4.0))
++            .rounded(px(radius::MD))
++            .border(px(1.0))
++            .border_color(palette.alias_border_l2)
++            .bg(palette.alias_bg_layer_2)
++            .shadow_lg()
++            .on_mouse_down_out(cx.listener(|this, _, _, cx| {
++                this.project_menu = None;
++                cx.notify();
++            }))
++            .child(native_header_menu_row(
++                "session-project-reveal",
++                "folder-open-outline",
++                open_in_app_message(locale, if cfg!(target_os = "macos") { "menu.finder" } else { "menu.reveal" }),
++                cx.listener(move |this, _, _, cx| {
++                    this.project_menu = None;
++                    let path = reveal_path.clone();
++                    let source = this.open_toast_source.clone();
++                    cx.spawn(async move |_, _| {
++                        source.report(open_target_path(&path, OpenTargetOperation::Reveal).await);
++                    })
++                    .detach();
++                    cx.notify();
++                }),
++                cx,
++            ))
++            .child(native_header_menu_row(
++                "session-project-copy",
++                "copy-outline",
++                open_in_app_message(locale, "menu.copyDirectoryPath"),
++                cx.listener(move |this, _, _, cx| {
++                    this.project_menu = None;
++                    cx.write_to_clipboard(ClipboardItem::new_string(path.clone()));
++                    cx.notify();
++                }),
++                cx,
++            ));
++        Some(
++            div()
++                .child(row)
++                .child(deferred(anchored().position(*position).snap_to_window_with_margin(px(12.0)).child(menu)))
++                .into_any_element(),
++        )
++    }
++
+     fn conversation(
+         &mut self,
+         column: f32,
+@@ -19451,6 +19451,7 @@ impl HarnessShell {
+                     let session_key = toggle_session_key.clone();
+                     let _ = entity.update(cx, |this, cx| {
+                         this.session_panel_state.toggle(&session_key);
++                        this.project_menu = None;
+                         cx.notify();
+                     });
+                 });
+@@ -20417,22 +20418,19 @@ impl HarnessShell {
+             )
+         });
+         let session_panel_overlay = (panel_open && session_present).then(|| {
+-            let path = self
+-                .session_open_path_cell
+-                .borrow()
+-                .clone()
+-                .unwrap_or_else(|| session_key.clone());
+             let entry = SessionPanelSectionEntry {
+                 id: ENVIRONMENT_SECTION_ID.to_owned(),
+                 label: panel_copy.section_environment.to_owned(),
+                 order: 0,
+             };
+-            let row = native_session_project_row(&path, cx);
++            let row = compaction_session.as_ref().and_then(|session_id| {
++                self.environment_project_row(session_id, panel_copy, chat_locale, cx)
++            });
+             let mut sections = vec![
+                 dsh_client_ui_session_panel::units::u126b::SessionPanelSectionView {
+                     entry,
+                     actions: None,
+-                    body: Some(row),
++                    body: row,
+                 },
+             ];
+             if let Some(list) = self
+@@ -21778,6 +21776,34 @@ mod tests {
+         });
+     }
+ 
++    #[gpui::test]
++    async fn desktop_host_ready_loads_the_visible_model_picker_catalog(
++        cx: &mut gpui::TestAppContext,
++    ) {
++        let tokio_runtime = tokio::runtime::Runtime::new().expect("tokio runtime");
++        cx.update(|cx| dsh_ui_prelude::init(cx, Appearance::Light, Locale::En));
++        let runtime = cx.update(|cx| cx.new(|_| ChatRuntime::default()));
++        let host_bridge = HostBridge {
++            backend: None,
++            backend_error: None,
++            runtime: tokio_runtime.handle().clone(),
++            http: reqwest::Client::new(),
++        };
++        let (view, cx) = cx.add_window_view(|window, cx| {
++            HarnessShell::new(window, cx, runtime.clone(), host_bridge.clone())
++        });
++        view.update(cx, |this, cx| {
++            this.apply_backend_state(Some(launch::BackendState::Ready), cx);
++            assert_eq!(
++                this.model_directory_state(cx).status,
++                ModelDirectoryStatus::Loading
++            );
++            let generation = this.model_catalog_generation;
++            this.request_model_catalog(cx);
++            assert_eq!(this.model_catalog_generation, generation);
++        });
++    }
++
+     #[gpui::test]
+     async fn session_transcript_has_room_above_the_composer(cx: &mut gpui::TestAppContext) {
+         let tokio_runtime = tokio::runtime::Runtime::new().expect("tokio runtime");
+diff --git a/rust/apps/web/src/backend.rs b/rust/apps/web/src/backend.rs
+index 59d829cab..092d8c9be 100644
+--- a/rust/apps/web/src/backend.rs
++++ b/rust/apps/web/src/backend.rs
+@@ -9,7 +9,6 @@ use std::future::Future;
+ use std::io::Write as _;
+ use std::path::{Path, PathBuf};
+ use std::pin::Pin;
+-use std::sync::atomic::{AtomicU64, Ordering};
+ use std::sync::{Arc, Mutex as SyncMutex};
+ use std::time::Duration;
+ 
+@@ -135,7 +134,7 @@ use tokio_util::sync::CancellationToken as TokioCancellationToken;
+ use crate::account_backend::AccountBackend;
+ use crate::shortcuts::{
+     BrowserShortcutsBackend, MAX_SHORTCUT_DEFINITIONS, MAX_SHORTCUT_DEFINITIONS_BYTES,
+-    MAX_SHORTCUT_EDIT_BYTES,
++    MAX_SHORTCUT_EDIT_BYTES, SHORTCUTS_SETTINGS_NAMESPACE,
+ };
+ use crate::terminal::{LocalTerminalRuntime, TerminalSessionCwdMap};
+ use crate::workspace_files::{
+@@ -858,6 +857,7 @@ fn settings_defaults() -> Value {
+         "action-cards": {"enabled": true},
+         "session-log-deepseek": {"enabled": false},
+         "llm": {"providers": {}},
++        (SHORTCUTS_SETTINGS_NAMESPACE): null,
+     })
+ }
+ 
+@@ -2273,7 +2273,6 @@ pub struct BrowserBackend {
+     projections: Arc<SessionProjectionRuntime>,
+     projection_tokens: SyncMutex<HashMap<String, u64>>,
+     projection_session_ids: Arc<SyncMutex<HashMap<u64, String>>>,
+-    next_projection_token: AtomicU64,
+     session_create_lock: AsyncMutex<()>,
+     command_serving: SyncMutex<Option<Arc<SessionCommandServing>>>,
+     /// Canonical slash-command registry owning the `commands/list` Remote
+@@ -2286,6 +2285,7 @@ pub struct BrowserBackend {
+     /// every Remote call, never cached into a second growing authority.
+     plugin_manager: SyncMutex<Option<Arc<PluginManager>>>,
+     agent_host: LiveAgentHost,
++    agent_presets: Option<Arc<dsh_preset_agent_preset_registry::units::u103b::AgentPresetRegistry>>,
+     default_model: AgentModelSelection,
+     default_model_service: Arc<crate::command_plane::SettingsDefaultModel>,
+     model_registry: Arc<dyn LlmRegistryFacade>,
+@@ -2573,6 +2573,13 @@ impl BrowserBackend {
+                     (registry, None, vec![bash])
+                 }
+             };
++        if live_presets.is_some() {
++            projections
++                .register_projection(Arc::new(
++                    dsh_preset_agent_preset_registry::units::u103b::types::AgentPresetProjection,
++                ))
++                .map_err(|error| format!("agentPreset projection registration failed: {error}"))?;
++        }
+         let legacy_runtime = match &options.legacy_tools {
+             Some(tooling) => {
+                 Some(activate_legacy_tooling(tooling, tool_registry.clone(), &cwd).await?)
+@@ -2631,7 +2638,7 @@ impl BrowserBackend {
+         let composition =
+             dsh_api_session_controller::units::u002::composition::NativeSessionComposition::compose_with_preset_binding(
+                 services,
+-                |agents| live_presets.map(|registry| match preset_dispatcher {
++                |agents| live_presets.clone().map(|registry| match preset_dispatcher {
+                     Some(dispatcher) => dsh_api_session_controller::units::u002::presets::register_live_agent_preset_remote(dispatcher, registry, agents),
+                     None => dsh_api_session_controller::units::u002::presets::LiveAgentPresetRegistryFacade::new(registry, agents),
+                 }),
+@@ -2665,13 +2672,13 @@ impl BrowserBackend {
+             projections,
+             projection_tokens: SyncMutex::new(HashMap::new()),
+             projection_session_ids,
+-            next_projection_token: AtomicU64::new(1),
+             session_create_lock: AsyncMutex::new(()),
+             command_serving: SyncMutex::new(None),
+             skills: crate::skills::BrowserSkills::new()?,
+             command_runtime: Arc::new(CommandRuntime::new()),
+             plugin_manager: SyncMutex::new(plugin_manager),
+             agent_host,
++            agent_presets: live_presets,
+             default_model,
+             default_model_service,
+             model_registry,
+@@ -2782,7 +2789,7 @@ impl BrowserBackend {
+         if let Some(token) = tokens.get(session_id) {
+             return *token;
+         }
+-        let token = self.next_projection_token.fetch_add(1, Ordering::Relaxed);
++        let token = self.projections.allocate_facade_token();
+         tokens.insert(session_id.to_owned(), token);
+         self.projection_session_ids
+             .lock()
+@@ -4252,12 +4259,24 @@ impl BrowserBackend {
+                 current_agent_preset,
+             } => (id, true, current_agent_preset),
+         };
+-        let mut response_agent_preset = request.agent_preset.clone();
+-        if reused {
+-            if response_agent_preset.is_none() {
+-                response_agent_preset = current_agent_preset.clone();
++        let target_preset = if let Some(registry) = &self.agent_presets {
++            let resolved = registry
++                .resolve(request.agent_preset.as_deref())
++                .await
++                .map_err(|error| failure("session/create-failed", error.to_string()))?;
++            if let Some(error) = resolved.broken {
++                return Err(failure(
++                    "session/create-failed",
++                    format!("Agent preset {} is unavailable: {error}", resolved.id),
++                ));
+             }
+-            if let Some(target) = request.agent_preset.as_deref()
++            Some(resolved.id)
++        } else {
++            request.agent_preset.clone()
++        };
++        let response_agent_preset = target_preset.clone().or(current_agent_preset.clone());
++        if reused {
++            if let Some(target) = target_preset.as_deref()
+                 && current_agent_preset.as_deref() != Some(target)
+             {
+                 let (_, events) = self.read_session(id.as_str()).await?;
+@@ -4267,13 +4286,12 @@ impl BrowserBackend {
+                     json!({"agentPreset": target}),
+                 )?;
+                 self.append_events(id.as_str(), vec![item]).await?;
+-                response_agent_preset = Some(target.to_owned());
+             }
+         }
+         if !reused {
+             let mut header = CoreSessionHeader::new(id.clone(), now_ms() as u64);
+             header.cwd = Some(cwd);
+-            header.agent_preset = request.agent_preset.clone();
++            header.agent_preset = target_preset;
+             if let Some(cwd) = &header.cwd {
+                 self.session_cwds
+                     .lock()
+@@ -6120,6 +6138,7 @@ fn finish_dispatcher(
+ mod tests {
+     use super::*;
+     use std::collections::{HashMap, HashSet};
++    use std::sync::atomic::Ordering;
+ 
+     use dsh_api_gateway::units::u001::types::{InvokeRemoteRequest, PeerScope};
+     use dsh_api_session_controller::units::u002::agent::{
+@@ -6149,6 +6168,115 @@ mod tests {
+         (backend, session_id, root)
+     }
+ 
++    #[tokio::test]
++    async fn profile_default_preset_reaches_the_new_session_projection() {
++        use dsh_preset_agent_preset_registry::units::u103b::{
++            AgentPresetRegistry, Definition, MountedPreset, PresetMounter,
++        };
++
++        struct TestMount;
++
++        #[async_trait]
++        impl MountedPreset for TestMount {
++            async fn diagnostic(&self) -> Option<String> {
++                None
++            }
++
++            fn bind(&self, _: &dsh_cordis::Context) -> dsh_prelude::anyhow::Result<()> {
++                Ok(())
++            }
++
++            async fn dispose(&self) {}
++        }
++
++        #[async_trait]
++        impl PresetMounter for TestMount {
++            async fn mount(
++                &self,
++                _: &dsh_cordis::Context,
++                _: &Definition,
++            ) -> dsh_prelude::anyhow::Result<Arc<dyn MountedPreset>> {
++                Ok(Arc::new(Self))
++            }
++        }
++
++        struct DeclaredPreset(Arc<AgentPresetRegistry>);
++
++        #[async_trait]
++        impl dsh_cordis::Plugin for DeclaredPreset {
++            fn name(&self) -> &'static str {
++                "test-profile-preset"
++            }
++
++            async fn apply(
++                &self,
++                ctx: &dsh_cordis::Context,
++            ) -> dsh_prelude::anyhow::Result<()> {
++                self.0
++                    .register(
++                        ctx,
++                        Definition {
++                            id: "standard".into(),
++                            name: None,
++                            description: None,
++                            order: None,
++                            plugins: json!([{"name":"test-tool"}]),
++                        },
++                    )
++                    .await
++            }
++        }
++
++        let root = test_root();
++        let presets = Arc::new(AgentPresetRegistry::new(Arc::new(TestMount), "standard".into(), None));
++        let mut profile = dsh_cordis::Runtime::new();
++        profile.mount(&DeclaredPreset(presets.clone())).await.unwrap();
++        let backend = BrowserBackend::open_with_options(
++            &root,
++            BrowserBackendOptions {
++                profile_tooling: Some(ProfileTooling {
++                    tools: Arc::new(ToolRegistry::new()),
++                    presets,
++                    agents: dsh_core_agent::LiveAgentRegistry::new(),
++                }),
++                ..BrowserBackendOptions::default()
++            },
++        )
++        .await
++        .expect("open profile backend");
++        let created = backend.session_create(SessionCreateRequest::default()).await.unwrap();
++        assert_eq!(created["agentPreset"], "standard");
++        let session_id = created["sessionId"].as_str().unwrap();
++        let (header, _) = backend.read_session(session_id).await.unwrap();
++        assert_eq!(header.agent_preset.as_deref(), Some("standard"));
++        let projection = backend
++            .session_projections(SessionProjectionsRequest { session_id: session_id.into() })
++            .await
++            .unwrap();
++        assert_eq!(projection["values"]["agentPreset"], "standard");
++
++        let blank = minted_session_id();
++        let mut header = CoreSessionHeader::new(blank.clone(), now_ms() as u64);
++        header.cwd = Some(backend.cwd.clone());
++        let session = backend.runtime.create_session(header).await.unwrap();
++        backend.runtime.flush_session(&session).await.unwrap();
++        let reused = backend
++            .session_create(SessionCreateRequest {
++                session_id: Some(blank.as_str().into()),
++                ..SessionCreateRequest::default()
++            })
++            .await
++            .unwrap();
++        assert_eq!(reused["sessionId"], blank.as_str());
++        assert_eq!(reused["agentPreset"], "standard");
++        let projection = backend
++            .session_projections(SessionProjectionsRequest { session_id: blank.as_str().into() })
++            .await
++            .unwrap();
++        assert_eq!(projection["values"]["agentPreset"], "standard");
++        let _ = std::fs::remove_dir_all(root);
++    }
++
+     #[tokio::test]
+     async fn concurrent_session_renames_are_last_write_wins_with_committed_seqs() {
+         let (backend, session_id, root) = backend_with_session().await;
+@@ -7970,6 +8098,53 @@ mod tests {
+         let _ = std::fs::remove_dir_all(root);
+     }
+ 
++    #[tokio::test]
++    async fn cold_catalog_projection_does_not_shadow_live_title_updates() {
++        let root = test_root();
++        let backend = BrowserBackend::open(&root).await.expect("open backend");
++        let cold = minted_session_id();
++        let cold_header = CoreSessionHeader::new(cold.clone(), 0);
++        let cold_event = event("session/title", 0, json!({"title": "Previous session"}))
++            .expect("cold title event");
++        let cold_hints = backend
++            .projection_hints_for_session(cold.as_str(), &cold_header, Arc::new(vec![cold_event]))
++            .expect("cold session summary");
++        assert_eq!(cold_hints.values["title"], json!("Previous session"));
++
++        let mut control = backend.session_control_stream().await.expect("control stream");
++        let baseline = control.next().await.unwrap().unwrap().unwrap();
++        assert_eq!(baseline["type"], "baseline");
++        let created = backend
++            .session_create(SessionCreateRequest::default())
++            .await
++            .expect("create live session");
++        let live = created["sessionId"].as_str().expect("live session id");
++        backend
++            .session_rename(SessionRenameRequest {
++                session_id: live.into(),
++                title: "Current session".into(),
++            })
++            .await
++            .expect("commit live title");
++
++        let changes = tokio::time::timeout(Duration::from_secs(2), async {
++            loop {
++                let frame = control.next().await.unwrap().unwrap().unwrap();
++                if frame["sessionId"] == live
++                    && let Some(title) = frame["changes"]
++                        .as_array()
++                        .and_then(|changes| changes.iter().find(|change| change["key"] == "title"))
++                {
++                    break title["val"].clone();
++                }
++            }
++        })
++        .await
++        .expect("live title reaches session/control after cold list read");
++        assert_eq!(changes, json!("Current session"));
++        let _ = std::fs::remove_dir_all(root);
++    }
++
+     #[tokio::test]
+     async fn live_model_selection_reaches_control_stream_and_exact_projection_read() {
+         let (backend, session_id, root) = backend_with_session().await;
+diff --git a/rust/crates/cordis/src/js_bridge/node_worker.rs b/rust/crates/cordis/src/js_bridge/node_worker.rs
+index e7bd54c87..54c746ff4 100644
+--- a/rust/crates/cordis/src/js_bridge/node_worker.rs
++++ b/rust/crates/cordis/src/js_bridge/node_worker.rs
+@@ -882,6 +882,35 @@ impl JsBridge for NodeJsBridge {
+         })
+     }
+ 
++    async fn unavailable_agent_tools(
++        &self,
++        agent_id: &str,
++        routing_key: Option<u64>,
++        model_selection: Value,
++    ) -> Result<Vec<String>, JsBridgeError> {
++        let response = self
++            .call_worker(
++                "resolveAgentTools",
++                json!({
++                    "agentId": agent_id,
++                    "routingKey": routing_key,
++                    "modelSelection": model_selection,
++                }),
++            )
++            .await?;
++        if !response.ok {
++            return Err(JsBridgeError::RuntimeTransport {
++                message: response.error.map_or_else(
++                    || "agent tool readiness check failed".to_owned(),
++                    |error| error.message,
++                ),
++            });
++        }
++        serde_json::from_value(response.result).map_err(|error| JsBridgeError::RuntimeTransport {
++            message: format!("malformed agent tool readiness response: {error}"),
++        })
++    }
++
+     async fn invoke_agent_pre_step(
+         &self,
+         invocation: crate::js_bridge::JsPreStepInvocation,
+@@ -900,6 +929,7 @@ impl JsBridge for NodeJsBridge {
+                     "agentId": invocation.agent_id,
+                     "sessionCwd": invocation.session_cwd,
+                     "parentSessionId": invocation.parent_session_id,
++                    "delegationDepth": invocation.delegation_depth,
+                     "nextStepInbox": invocation.next_step_inbox,
+                     "turn": invocation.turn,
+                     "step": invocation.step,
+@@ -2484,11 +2514,13 @@ function resolveServiceCall(frame) {
+ // ---------------------------------------------------------------------------
+ 
+ const agentMirror = new Map();
++const agentCreation = new WeakMap();
+ const agentFactsById = new Map();
+ const subagentMirror = {
+   links: new Map(),
+   providers: new Map(),
+   maxActive: 0,
++  maxDepth: undefined,
+ };
+ const residentMirror = new Map();
+ 
+@@ -2517,6 +2549,7 @@ function mirrorSessionFacts(agentId, invocation) {
+   session.header = {
+     ...session.header,
+     parentSession: invocation.parentSessionId ?? facts.parentSessionId ?? session.header.parentSession,
++    delegationDepth: invocation.delegationDepth ?? facts.delegationDepth ?? session.header.delegationDepth,
+     cwd: invocation.sessionCwd ?? facts.cwd ?? session.header.cwd,
+   };
+   return { agent, session };
+@@ -2564,9 +2597,12 @@ function mirrorAgent(id) {
+   const listeners = new Map();
+   const agent = {
+     id,
++    options: {},
+     session: {
++      id,
+       header: {
+         parentSession: facts.parentSessionId,
++        delegationDepth: facts.delegationDepth,
+         cwd: facts.cwd,
+         origin: facts.isSubagent ? 'subagent' : undefined,
+       },
+@@ -2580,6 +2616,13 @@ function mirrorAgent(id) {
+       snapshotEvents(from = 0, to = this.seq) {
+         return this.events.slice(from, to);
+       },
++      requestContext() {
++        const invocation = invocationContext.getStore();
++        if (invocation?.agentId === id && invocation.requestContext !== undefined) {
++          return invocation.requestContext;
++        }
++        return this.events.findLast((event) => event?.type === 'request/context')?.data;
++      },
+       append(kind, data) {
+         const invocation = invocationContext.getStore();
+         if (invocation?.agentId !== id || !invocation.appendSessionEvent) {
+@@ -2619,6 +2662,9 @@ function mirrorAgent(id) {
+       return () => listeners.get(event)?.delete(listener);
+     },
+     tools: {
++      get(name) {
++        return serviceRegistry.tools?.get(name, agent);
++      },
+       restrict(filter) {
+         const ask = hostServiceCall('agents/restrictTools', { agentId: id, filter }).catch(() => undefined);
+         let revoked = false;
+@@ -2634,6 +2680,40 @@ function mirrorAgent(id) {
+         };
+       },
+     },
++    inject(names, apply) {
++      this.fiber.assertActive();
++      const effects = [];
++      const scope = Object.fromEntries(names.map((name) => {
++        if (name === 'systemPrompt' && serviceRegistry.systemPrompt !== undefined) {
++          const registry = serviceRegistry.systemPrompt;
++          return [name, {
++            getSectionOrder: registry.getSectionOrder,
++            section(spec) {
++              const dispose = registry.sectionForAgent(agent, spec);
++              effects.push(dispose);
++              return dispose;
++            },
++          }];
++        }
++        if (name === 'tools' && serviceRegistry.tools !== undefined) return [name, this.tools];
++        throw new Error(`agent scope cannot inject "${name}"`);
++      }));
++      const release = () => {
++        disposers.delete(release);
++        for (const effect of effects.splice(0).reverse()) effect();
++      };
++      disposers.add(release);
++      try {
++        const ready = Promise.resolve(apply(scope)).catch((error) => {
++          release();
++          throw error;
++        });
++        return Object.assign(ready, { async dispose() { release(); } });
++      } catch (error) {
++        release();
++        throw error;
++      }
++    },
+     __dispose() {
+       this.fiber.uid = null;
+       for (const dispose of [...disposers]) {
+@@ -2647,16 +2727,46 @@ function mirrorAgent(id) {
+   return agent;
+ }
+ 
++function agentEventReceiver(agent) {
++  return {
++    [CORDIS_FILTER_SYMBOL](ctx) {
++      const scope = presetScopeOf(ctx);
++      return scope === undefined || scope.key === agent.routingKey;
++    },
++  };
++}
++
++function announceAgent(agent) {
++  let ready = agentCreation.get(agent);
++  if (ready === undefined) {
++    ready = Promise.resolve().then(() =>
++      workerEvents.parallel(agentEventReceiver(agent), 'agent/created', { agent }));
++    agentCreation.set(agent, ready);
++    void ready.catch((error) => console.error('profile agent/created', error));
++  }
++  return ready;
++}
++
++function disposeMirroredAgent(agent) {
++  agent.ctx.__dispose();
++  if (agentCreation.has(agent)) {
++    void workerEvents.parallel(agentEventReceiver(agent), 'agent/disposed', { agent })
++      .catch((error) => console.error('profile agent/disposed', error));
++  }
++}
++
+ function applyAgentFacts(facts) {
+   const previous = agentFactsById.get(facts.id);
+-  if (previous?.scopeKey !== facts.scopeKey) {
+-    agentMirror.get(facts.id)?.ctx.__dispose();
++  if (previous !== undefined && previous.scopeKey !== facts.scopeKey) {
++    const agent = agentMirror.get(facts.id);
++    if (agent !== undefined) disposeMirroredAgent(agent);
+     agentMirror.delete(facts.id);
+   }
+   agentFactsById.set(facts.id, facts);
+   const agent = agentMirror.get(facts.id);
+   if (agent !== undefined) {
+     agent.session.header.parentSession = facts.parentSessionId;
++    agent.session.header.delegationDepth = facts.delegationDepth;
+     agent.session.header.cwd = facts.cwd;
+     agent.session.header.origin = facts.isSubagent ? 'subagent' : undefined;
+   }
+@@ -2669,11 +2779,11 @@ function applyAgentSnapshot(roster) {
+     if (!facts || typeof facts.id !== 'string') continue;
+     seen.add(facts.id);
+     applyAgentFacts(facts);
+-    mirrorAgent(facts.id);
++    void announceAgent(mirrorAgent(facts.id));
+   }
+   for (const [id, agent] of [...agentMirror]) {
+     if (seen.has(id)) continue;
+-    agent.ctx.__dispose();
++    disposeMirroredAgent(agent);
+     agentMirror.delete(id);
+     agentFactsById.delete(id);
+   }
+@@ -2690,12 +2800,15 @@ function applySubagentSnapshot(snapshot) {
+       ancestors: Array.isArray(child.ancestors) ? [...child.ancestors] : [],
+     });
+   }
+-  subagentMirror.providers.clear();
++  const providers = new Map();
+   for (const provider of snapshot.providers ?? []) {
+     if (!provider || typeof provider.name !== 'string') continue;
+-    subagentMirror.providers.set(provider.name, provider);
++    const previous = subagentMirror.providers.get(provider.name);
++    providers.set(provider.name, sameJson(previous, provider) ? previous : provider);
+   }
++  subagentMirror.providers = providers;
+   subagentMirror.maxActive = typeof snapshot.maxActive === 'number' ? snapshot.maxActive : 0;
++  subagentMirror.maxDepth = snapshot.maxDepth;
+   residentMirror.clear();
+   for (const [childId, link] of subagentMirror.links) {
+     const root = agentMirror.get(link.rootId);
+@@ -2725,6 +2838,10 @@ function makeAgentsProjection() {
+     get(id) {
+       return agentMirror.get(agentIdOf(id) ?? '');
+     },
++    currentInitiator() {
++      const invocation = invocationContext.getStore();
++      return invocation?.exec?.agent ?? agentMirror.get(invocation?.agentId);
++    },
+   };
+ }
+ 
+@@ -2847,6 +2964,12 @@ function makeSubagentsProjection() {
+     getProvider(name) {
+       return subagentMirror.providers.get(name);
+     },
++    get maxActiveSubagents() {
++      return subagentMirror.maxActive;
++    },
++    resolveMaxDepth(configured) {
++      return configured === 'provider-managed' ? undefined : configured ?? subagentMirror.maxDepth;
++    },
+   };
+ }
+ 
+@@ -2939,11 +3062,21 @@ function makeToolsProjection() {
+   const global = new Map();
+   const scoped = new Map();
+   const executors = new Map();
++  const readyTools = new WeakMap();
++  const currentChecks = new WeakMap();
+   const scopeOf = (scope) => scope?.routingKey ?? scope ?? activationContext.getStore()?.commandScope;
+-  const definitions = (scope) => {
++  const registered = (scope) => {
+     const layer = scoped.get(scopeOf(scope));
+     return new Map([...global, ...(layer ?? [])]);
+   };
++  const definitions = (scope) => {
++    const entries = registered(scope);
++    const readiness = readyTools.get(scope);
++    for (const [name, record] of entries) {
++      if (record.when !== undefined && readiness?.get(record) !== true) entries.delete(name);
++    }
++    return entries;
++  };
+   const selectExecutor = (scope) => {
+     const key = scopeOf(scope);
+     const record = executors.get(key) ?? executors.get(undefined);
+@@ -2952,6 +3085,26 @@ function makeToolsProjection() {
+   };
+   return {
+     __bridgeProjection: 'tools',
++    async resolveRoute(agent, modelSelection) {
++      const readiness = new Map();
++      currentChecks.set(agent, readiness);
++      const conditional = [...registered(agent)].filter(([, record]) => record.when !== undefined);
++      const decisions = await Promise.all(conditional.map(async ([name, record]) => {
++        let available = false;
++        try {
++          available = await invocationContext.run(
++            { agentId: agent.id, requestContext: modelSelection },
++            () => record.when({ agent, modelSelection }),
++          ) === true;
++        } catch (error) {
++          console.error(`cannot resolve availability of ${name} on ${modelSelection.provider}`, error);
++        }
++        readiness.set(record, available);
++        return available ? undefined : name;
++      }));
++      if (currentChecks.get(agent) === readiness) readyTools.set(agent, readiness);
++      return decisions.filter((name) => name !== undefined);
++    },
+     register(definition, options) {
+       if (!definition || typeof definition !== 'object') {
+         throw new TypeError('tools.register expects a tool definition object');
+@@ -2967,7 +3120,7 @@ function makeToolsProjection() {
+       }
+       const callbackId = `tool-cb-${nextCallbackId++}`;
+       toolCallbacks.set(callbackId, definition);
+-      registrations.set(definition.name, { definition, callbackId });
++      registrations.set(definition.name, { definition, callbackId, when: options?.when });
+       if (key !== undefined) scoped.set(key, registrations);
+       const dispose = () => {
+         if (registrations.get(definition.name)?.callbackId !== callbackId) return;
+@@ -3540,6 +3693,7 @@ function makeSystemPromptProjection() {
+   const visibleNamed = (layers, scope) => new Map([
+     ...(layers.get(undefined) ?? []),
+     ...(layers.get(scopeOf(scope)) ?? []),
++    ...(typeof scope === 'object' && scope !== null ? layers.get(scope) ?? [] : []),
+   ]);
+   const variables = new Map();
+   const suppressed = new Set();
+@@ -3549,7 +3703,7 @@ function makeSystemPromptProjection() {
+     version += 1;
+     for (const listener of [...listeners]) listener(version);
+   };
+-  const registerNamed = (layers, kind, item) => {
++  const registerNamed = (layers, kind, item, agent) => {
+     if (!item || typeof item !== 'object') {
+       throw new TypeError(`systemPrompt.${kind} expects an object`);
+     }
+@@ -3559,8 +3713,8 @@ function makeSystemPromptProjection() {
+     if (!Number.isFinite(item.order)) {
+       throw new TypeError(`prompt ${kind} "${item.name}" order must be a finite number`);
+     }
+-    const activation = activationContext.getStore();
+-    const key = activation?.commandScope;
++    const activation = agent === undefined ? activationContext.getStore() : undefined;
++    const key = agent ?? activation?.commandScope;
+     let map = layers.get(key);
+     if (!map) {
+       map = new Map();
+@@ -3603,6 +3757,9 @@ function makeSystemPromptProjection() {
+   });
+   const registry = {
+     __bridgeProjection: 'systemPrompt',
++    sectionForAgent(agent, spec) {
++      return registerNamed(sections, 'section', spec, agent);
++    },
+     section(spec) {
+       const dispose = registerNamed(sections, 'section', spec);
+       const callbackId = `prompt-cb-${nextCallbackId++}`;
+@@ -5045,6 +5202,9 @@ function installBridgeProjections(scope, scopeServices) {
+     serviceRegistry.subagents = makeSubagentsProjection();
+     serviceOwners.set('subagents', 'bridge-projection');
+   }
++  if (scope?.services?.subagentSnapshot !== undefined) {
++    applySubagentSnapshot(scope.services.subagentSnapshot);
++  }
+   // Hydrate the agent/subagent mirror once per worker. Mutations arrive as
+   // host pushes afterwards; this pull covers everything admitted before the
+   // worker spawned.
+@@ -6994,6 +7154,7 @@ async function handleInvokePreStep(params) {
+   const session = applySessionEventsToMirror(params.agentId, params);
+   const agent = mirrorAgent(params.agentId);
+   agent.routingKey = params.routingKey ?? undefined;
++  await announceAgent(agent);
+   const controller = new AbortController();
+   const invocationId = params.invocationId;
+   let appends = Promise.resolve();
+@@ -7048,14 +7209,8 @@ async function handleInvokePreStep(params) {
+       messages: fallbackMessages,
+       startsRequestSeries: false,
+     });
+-    const receiver = {
+-      [CORDIS_FILTER_SYMBOL](ctx) {
+-        const scope = presetScopeOf(ctx);
+-        return scope === undefined || scope.key === agent.routingKey;
+-      },
+-    };
+     const decision = await invocationContext.run(invocation, () =>
+-      workerEvents.waterfall(receiver, 'agent/pre-step', payload, fallback));
++      workerEvents.waterfall(agentEventReceiver(agent), 'agent/pre-step', payload, fallback));
+     if (session?.seq !== undefined) {
+       // Ensure worker session projections observed the complete suffix before
+       // any listener state is serialized back through the decision path.
+@@ -7132,6 +7287,10 @@ rl.on('line', async (line) => {
+       result = await handleActivate(params);
+     } else if (method === 'dispose') {
+       result = await handleDispose(params);
++    } else if (method === 'resolveAgentTools') {
++      const agent = mirrorAgent(params.agentId);
++      agent.routingKey = params.routingKey ?? undefined;
++      result = await serviceRegistry.tools?.resolveRoute(agent, params.modelSelection) ?? [];
+     } else if (method === 'invokePreStep') {
+       result = await handleInvokePreStep(params);
+     } else if (method === 'setWebAppUrl') {
+@@ -7606,13 +7765,62 @@ try {
+     if (error.code !== 'INACTIVE_EFFECT') throw error;
+   }
+   if (commandCallbacks.has(callbackId) || presetScopes.has(1)) throw new Error('disposed preset leaked');
++  serviceRegistry.tools = makeToolsProjection();
++  serviceRegistry.systemPrompt = makeSystemPromptProjection();
++  let disposedAgent;
++  const stopCreated = registerEventListener('agent/created', ({ agent }) =>
++    agent.ctx.inject(['systemPrompt', 'tools'], ({ systemPrompt, tools }) => {
++      systemPrompt.section({
++        name: 'context:file-reference', order: 900,
++        text: () => tools.get('read') ? 'reference prompt' : '',
++        retirement: 'reference prompt retired',
++      });
++    }));
++  const stopDisposed = registerEventListener('agent/disposed', ({ agent }) => { disposedAgent = agent; });
+   applyAgentSnapshot([{ id: 'agent-fiber-test' }]);
++  const announced = mirrorAgent('agent-fiber-test');
++  await announceAgent(announced);
++  const sectionsFor = async (scope) => (await serviceRegistry.systemPrompt.assemble({ scope })).sections;
++  if ((await sectionsFor(announced))[0]?.text !== '' || (await sectionsFor(2)).length !== 0) {
++    throw new Error('file-reference prompts must be local and require read');
++  }
++  const removeRead = serviceRegistry.tools.register({ name: 'read' });
++  const section = (await sectionsFor(announced))[0];
++  if (section?.text !== 'reference prompt' || section?.retire !== undefined) {
++    throw new Error('file-reference prompt did not follow read availability');
++  }
++  removeRead();
++  const agents = makeAgentsProjection();
++  const removeSearch = serviceRegistry.tools.register({ name: 'web_search' }, {
++    when: async ({ agent, modelSelection }) => {
++      await Promise.resolve();
++      const initiator = agents.currentInitiator();
++      return initiator === agent && initiator.session.requestContext()?.provider === modelSelection.provider
++        && modelSelection.provider === 'ready-route';
++    },
++  });
++  const tools = serviceRegistry.tools;
++  const other = mirrorAgent('other-readiness-test');
++  if (!sameJson(await tools.resolveRoute(announced, { provider: 'unready-route' }), ['web_search'])
++      || tools.has('web_search', announced)
++      || (await tools.resolveRoute(other, { provider: 'ready-route' })).length !== 0
++      || !tools.has('web_search', other)
++      || tools.has('web_search', announced)
++      || (await tools.resolveRoute(announced, { provider: 'ready-route' })).length !== 0
++      || !tools.has('web_search', announced)
++      || agents.currentInitiator() !== undefined) {
++    throw new Error('conditional tools must follow each agent’s selected route');
++  }
++  removeSearch();
+   const agentFiber = mirrorAgent('agent-fiber-test').ctx.fiber;
+   agentFiber.assertActive();
+   const session = applySessionEventsToMirror('agent-fiber-test', { sessionCwd: '/session/workspace' });
+   if (session.header.cwd !== '/session/workspace') throw new Error('native session cwd was not mirrored');
+-  mirrorSessionFacts('agent-fiber-test', {});
++  mirrorSessionFacts('agent-fiber-test', { delegationDepth: 1 });
+   if (session.header.cwd !== '/session/workspace') throw new Error('mirrored session cwd was lost');
++  if (session.header.delegationDepth !== 1 || mirrorAgent('agent-fiber-test').options === undefined) {
++    throw new Error('delegation depth must be readable from the agent mirror');
++  }
+   applyAgentSnapshot([{ id: 'agent-fiber-test' }, { id: 'child-fiber-test', isSubagent: true }]);
+   applySubagentSnapshot({ children: [{
+     childId: 'child-fiber-test', parentId: 'agent-fiber-test', rootId: 'agent-fiber-test',
+@@ -7622,8 +7830,22 @@ try {
+       || !sameJson(subagents.namesOf(mirrorAgent('child-fiber-test')), { self: 'child-fiber-test', parent: 'lead' })) {
+     throw new Error('subagent names must be resolved synchronously from the mirror');
+   }
++  const snapshot = { providers: [{ name: 'spawn', capabilities: { depthLimit: true } }], maxActive: 8, maxDepth: 1 };
++  applySubagentSnapshot(snapshot);
++  const provider = subagents.getProvider('spawn');
++  applySubagentSnapshot(JSON.parse(JSON.stringify(snapshot)));
++  if (provider === undefined || provider !== subagents.getProvider('spawn')
++      || subagents.resolveMaxDepth() !== 1 || subagents.resolveMaxDepth('provider-managed') !== undefined
++      || subagents.maxActiveSubagents !== 8) {
++    throw new Error('subagent providers must retain their identity across mirror updates');
++  }
+   applySubagentSnapshot({});
+   applyAgentSnapshot([]);
++  if ((await sectionsFor(announced)).length !== 0 || disposedAgent === undefined) {
++    throw new Error('the removed agent must dispose its prompt and publish its disposal');
++  }
++  stopCreated();
++  stopDisposed();
+   try {
+     agentFiber.assertActive();
+     throw new Error('removed agent fiber remained active');

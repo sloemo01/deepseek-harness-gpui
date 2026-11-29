@@ -1,0 +1,29 @@
+   360	  const kill = (sig: 'SIGTERM' | 'SIGKILL', cancellationReason?: unknown): void => {
+   361	    if (rangeExitObserved) return
+   362	    launch.owner.signal(sig, cancellationReason)
+   363	  }
+   364	
+   365	  const terminateWithReason = (cancellationReason: unknown): void => {
+   366	    if (rangeExitObserved || terminationStarted) return
+   367	    terminationStarted = true
+   368	    // Keep the shared observation rejection available to waitForExit() without
+   369	    // leaking an unhandled rejection when a caller only invokes terminate().
+   370	    void observeRangeExit().catch(() => {})
+   371	    kill('SIGTERM', cancellationReason)
+   372	    graceTimer = setTimeout(() => {
+   373	      graceTimer = undefined
+   374	      kill('SIGKILL')
+   375	    }, spec.graceMs)
+   376	  }
+   377	
+   378	  const terminate = (): void => {
+   379	    terminateWithReason(new Error('subprocess terminated before target start'))
+   380	  }
+   381	
+   382	  const terminateForHostExit = (): void => {
+   383	    launch.owner.terminateForHostExit()
+   384	  }
+   385	
+   386	  // The caller owns timeout classification; this layer only reacts to abort.
+   387	  const onAbort = (): void => { terminateWithReason(spec.signal?.reason) }
+   388	  spec.signal?.addEventListener('abort', onAbort, { once: true })

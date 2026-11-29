@@ -1,0 +1,15 @@
+Exact-source identity comparison: fleet53 6839679c8d6163bd9a392e397c242a1b385b661f vs fleet54 candidate 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057
+rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs: byte_identical=True sha256=2ce0802eca02510f8f71609274d54cfd542adc75b0ef41c02c9435e675aa3dbf bytes=51015
+rust/crates/client/ui-attachment/src/units/u146a/view.rs: byte_identical=True sha256=d9816a4c59ec595bfee91b3152aaaf007f21136d19285332c21bc615cac2f3ab bytes=54388
+rust/crates/client/file-upload/src/units/u167a/client.rs: byte_identical=True sha256=3be2c71d56e38658b67493d36e7d101070c1ebd036e2306b3929b587661c292d bytes=18426
+rust/crates/client/file-upload/src/units/u167a/host.rs: byte_identical=True sha256=fcf5f778be938036776b78afe3729bf8a6f7ef730664f3e6fefa5a3e32ce8107 bytes=23457
+rust/crates/client/ui-conversation/src/units/u119a/service.rs: byte_identical=True sha256=b972f68bdd2677849c5cae9c56fe8e83e5e78826b8c3d2032f7474d634303d6b bytes=37351
+rust/crates/api/session-controller/src/units/u003/session.rs: byte_identical=True sha256=1e0c24f9ddd399d04023ae4d6cbde49c03ad85055f4003005142ebc925ad2fe6 bytes=71212
+rust/crates/api/session-controller/src/units/u002/commands.rs: byte_identical=True sha256=d2901a16417cd9bb83c6982b6a05fd1ad986d07034b638cfe42b6efdc3639a0a bytes=41302
+main.rs block native_composer_attachment_struct lines 1358-1387: byte_identical=True sha256=04a76fb0e116253d47a83e570324cfd0b9544674107caf9d23da0b9424707d3e
+main.rs block submit_composer_prompt lines 1710-1753: byte_identical=True sha256=61d862b05cd50db32356eaefd2b1a282550651808ca832e4cf798d06b40764bd
+main.rs block sync_composer_attachment_view lines 13031-13066: byte_identical=True sha256=6c083130220054410cf720b8d2eb0a5fe21dc1a3dbb3a41f063549b6fee1e1c2
+main.rs block intake_composer_paths lines 13096-13221: byte_identical=True sha256=d6bfbe00c9a9461083a90d90afe5d174cddc1cd743ae901e8b0ae193ac75209c
+main.rs block start_remove_retry_upload lines 13222-13351: byte_identical=True sha256=d30d344da172543933d0a08986dcc2a2a1ccbf0b5075c966ef9e7282731ac371
+main.rs block submit_composer_admission lines 13437-13573: byte_identical=True sha256=4641133c026295c904b38b0415a955ba8a939b67e59587c11fabf21663179df9
+main.rs block input_facts_literal lines 18925-18974: byte_identical=False sha256=09bde19cb66f66275dcfa0345e87420014778bb1e1b6cea5121ca09d21a42a2c

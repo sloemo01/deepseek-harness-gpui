@@ -1,0 +1,54 @@
+5078:                 InputBarEvent::Submit { draft, mode, .. } => {
+5079:                     let trimmed = draft.trim();
+5080:                     let command = trimmed
+5081:                         .strip_prefix('/')
+5082:                         .and_then(|line| line.split_whitespace().next())
+5083:                         .and_then(|name| {
+5084:                             let session_id = this.runtime.read(cx).active_session_id.clone()?;
+5085:                             this.command_catalog
+5086:                                 .get(session_id.as_str())
+5087:                                 .and_then(|commands| {
+5088:                                     commands.iter().find(|command| {
+5089:                                         command.name == name
+5090:                                             || (matches!(
+5091:                                                 command.name.as_str(),
+5092:                                                 "goal"
+5093:                                                     | "plan"
+5094:                                                     | "feedback"
+5095:                                                     | "compact"
+5096:                                                     | "permission"
+5097:                                                     | "export"
+5098:                                             ) && cx
+5099:                                                 .t("command", &format!("token.{}", command.name))
+5100:                                                 == name)
+5101:                                     })
+5102:                                 })
+5103:                                 .cloned()
+5104:                         });
+5105:                     if let Some(command) = command {
+5106:                         let canonical = format!("/{}", command.name);
+5107:                         let bare = trimmed == canonical
+5108:                             || (matches!(
+5109:                                 command.name.as_str(),
+5110:                                 "goal" | "plan" | "feedback" | "compact" | "permission" | "export"
+5111:                             ) && trimmed
+5112:                                 == format!(
+5113:                                     "/{}",
+5114:                                     cx.t("command", &format!("token.{}", command.name))
+5115:                                 ));
+5116:                         if bare || command.input.is_some() {
+5117:                             let separator = trimmed.find(char::is_whitespace);
+5118:                             let args = separator
+5119:                                 .map(|index| trimmed[index..].trim_start())
+5120:                                 .unwrap_or("");
+5121:                             let line = if args.is_empty() {
+5122:                                 canonical
+5123:                             } else {
+5124:                                 format!("{canonical} {args}")
+5125:                             };
+5126:                             this.execute_command_line(line, true, cx);
+5127:                             return;
+5128:                         }
+5129:                     }
+5130:                     this.submit_composer_admission(draft.clone(), *mode, cx);
+5131:                 }

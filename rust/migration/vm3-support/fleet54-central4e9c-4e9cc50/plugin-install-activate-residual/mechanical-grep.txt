@@ -1,0 +1,71 @@
+## gpui market composition
+$ git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'dsh-client-ui-plugin-market|PluginMarket|plugin_market' 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- rust/apps/dsh-gpui
+exit=1
+
+
+## gpui plugins.tab composition
+$ git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'plugins\.tab|discover' 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- rust/apps/dsh-gpui
+exit=0
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/dsh-gpui/src/main.rs:1974:/// returns an unreasonable discovery result.
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/dsh-gpui/src/main.rs:3749:        "llm/discoverModels" => named(method, args, &["settingsNs", "request"]),
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/dsh-gpui/src/main.rs:13690:    /// Start one menu-lifetime shell discovery. Like the oracle AbortSignal,
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/dsh-gpui/src/main.rs:22958:    fn shell_discovery_is_count_bounded() {
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/dsh-gpui/src/main.rs:22966:    fn shell_discovery_is_byte_bounded_without_splitting_entries() {
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/dsh-gpui/src/models_host.rs:5://! credential set and endpoint-discovery requests; no read path retains one.
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/dsh-gpui/src/models_host.rs:227:    async fn discover_models(
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/dsh-gpui/src/models_host.rs:232:        self.rpc("llm/discoverModels", vec![json!(ns), json!(request)])
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/dsh-gpui/src/models_host.rs:439:    fn discover(
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/dsh-gpui/src/models_host.rs:453:            match <Self as ModelsWriteHost>::discover_models(&host, &namespace, request).await {
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/dsh-gpui/src/models_host.rs:471:    fn discover_models(
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/dsh-gpui/src/models_host.rs:479:            match <Self as ModelsWriteHost>::discover_models(&host, &settings_ns, request).await {
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/dsh-gpui/src/models_settings.rs:598:fn discovered_to_native(model: projection::DiscoveredModel) -> deepseek_editor::DiscoveredModel {
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/dsh-gpui/src/models_settings.rs:699:    fn discover(
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/dsh-gpui/src/models_settings.rs:715:                    "llm/discoverModels",
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/dsh-gpui/src/models_settings.rs:722:            Ok(models.into_iter().map(discovered_to_native).collect())
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/dsh-gpui/src/models_settings.rs:740:    fn discover_models(
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/dsh-gpui/src/models_settings.rs:750:                    "llm/discoverModels",
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/dsh-gpui/src/models_settings.rs:759:                Err(error) if error.code == "llm/model-discovery-rejected" => {
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/dsh-gpui/src/models_settings.rs:780:            .map(discovered_to_native)
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/dsh-gpui/src/settings_integrations.rs:692:    async fn discover_models(
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/dsh-gpui/src/settings_integrations.rs:699:            "llm/discoverModels",
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/dsh-gpui/src/terminal.rs:27:/// Conservative Host-limit fallback used before environment discovery completes.
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/dsh-gpui/src/terminal.rs:29:/// Conservative row-limit fallback used before environment discovery completes.
+
+
+## manager install/update event uses
+$ git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'PLUGIN_MANAGER_(INSTALL_LOG|UPDATE_STATE|INSTALL_STATE)_EVENT' 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- rust/crates/boot/plugin-manager/src/units/u094b/manager.rs
+exit=0
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1089:                PLUGIN_MANAGER_INSTALL_STATE_EVENT,
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1330:            PLUGIN_MANAGER_INSTALL_STATE_EVENT,
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1906:pub const PLUGIN_MANAGER_INSTALL_LOG_EVENT: &str = "plugin-manager/install-log";
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1907:pub const PLUGIN_MANAGER_INSTALL_STATE_EVENT: &str = "plugin-manager/install-state";
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1908:pub const PLUGIN_MANAGER_UPDATE_STATE_EVENT: &str = "plugin-manager/update-state";
+
+
+## manager overridden result
+$ git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E ChangeApplication::Overridden 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- rust/crates/boot/plugin-manager/src/units/u094b/manager.rs
+exit=1
+
+
+## git transport use
+$ git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E choose_git_transport 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- rust/crates/boot/plugin-manager/src/units
+exit=0
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/boot/plugin-manager/src/units/u094a/git_transport.rs:52:pub async fn choose_git_transport_with<F, Fut>(spec: &ParsedInstallSpec, mut readable: F) -> String
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/boot/plugin-manager/src/units/u094a/mod.rs:25:pub use git_transport::{choose_git_transport_with, ssh_git_spec};
+
+
+## hmr boot composition
+$ git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'dsh-hmr|Hmr|hmr' 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- rust/crates/boot/app-boot/src/units/u093a
+exit=0
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/boot/app-boot/src/units/u093a/inventory.rs:79:        name: "@deepseek-ai/dsh-client-hmr",
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/boot/app-boot/src/units/u093a/inventory.rs:435:        name: "@deepseek-ai/dsh-hmr",
+
+
+## gpui generic ledger
+$ git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'ConfigLedgerSource|ConfigLedger::default|rebuild_official_items' 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- rust/apps/dsh-gpui/src/plugin_manager.rs
+exit=0
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/dsh-gpui/src/plugin_manager.rs:485:            ledger: ConfigLedger::default(),
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/dsh-gpui/src/plugin_manager.rs:553:        self.rebuild_official_items();
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/dsh-gpui/src/plugin_manager.rs:567:        self.rebuild_official_items();
+4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/dsh-gpui/src/plugin_manager.rs:777:    fn rebuild_official_items(&mut self) {
+

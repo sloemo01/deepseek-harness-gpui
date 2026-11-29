@@ -1,0 +1,197 @@
+  1588	        // Context menu: secondary click opens the structured Session menu at
+  1589	        // the pointer for this row; entries dispatch as plain intents.
+  1590	        if !node.blank {
+  1591	            let menu_target = node.id.clone();
+  1592	            row = row.on_mouse_down(
+  1593	                MouseButton::Right,
+  1594	                cx.listener(move |this, event: &gpui::MouseDownEvent, _, cx| {
+  1595	                    this.session_menu = Some((menu_target.clone(), event.position));
+  1596	                    this.clear_session_hover();
+  1597	                    cx.stop_propagation();
+  1598	                    cx.notify();
+  1599	                }),
+  1600	            );
+  1601	            if self
+  1602	                .session_menu
+  1603	                .as_ref()
+  1604	                .is_some_and(|(open, _)| open == &node.id)
+  1605	            {
+
+  2473	    fn render_session_menu(&self, node: &SessionNode, cx: &mut Context<Self>) -> AnyElement {
+  2474	        let p = cx.theme().palette;
+  2475	        let copy = self.copy;
+  2476	        let access = self
+  2477	            .snapshot
+  2478	            .session_access
+  2479	            .get(&node.id)
+  2480	            .cloned()
+  2481	            .unwrap_or_default();
+  2482	        let context = SessionMenuContext {
+  2483	            pinned: node.pinned,
+  2484	            archived: node.archived,
+  2485	            access,
+  2486	            unread: node.completed,
+  2487	            reading_ready: self.snapshot.session_reading_ready,
+  2488	        };
+  2489	        let items = resolve_session_menu(&context, copy);
+  2490	        let mut list = div()
+  2491	            .id(SharedString::from(format!("session-menu:{}", node.id)))
+  2492	            .flex()
+  2493	            .flex_col()
+  2494	            .min_w(px(180.0))
+  2495	            .py(px(4.0))
+  2496	            .rounded(px(radius::MD))
+  2497	            .bg(p.alias_bg_layer_2)
+  2498	            .border(px(0.5))
+  2499	            .border_color(p.alias_border_l3)
+  2500	            .shadow(cx.theme().elevation_soft(p.alias_border_l2))
+  2501	            .on_mouse_down(
+  2502	                MouseButton::Left,
+  2503	                cx.listener(|_, _, _, cx| cx.stop_propagation()),
+  2504	            );
+  2505	        for entry in items {
+  2506	            if entry.separator_before {
+  2507	                list = list.child(
+  2508	                    div()
+  2509	                        .h(px(1.0))
+  2510	                        .mx(px(8.0))
+  2511	                        .my(px(4.0))
+  2512	                        .bg(p.alias_border_l3),
+  2513	                );
+  2514	            }
+  2515	            let glyph = match entry.action {
+  2516	                SessionMenuAction::Pin => Some("pin-outline"),
+  2517	                SessionMenuAction::Unpin => Some("pin-fill"),
+  2518	                SessionMenuAction::Rename => Some("edit-outline"),
+  2519	                SessionMenuAction::Fork => Some("branch-outline"),
+  2520	                SessionMenuAction::CopySessionId => Some("copy-outline"),
+  2521	                SessionMenuAction::Archive => Some("archive-outline"),
+  2522	                SessionMenuAction::Unarchive => Some("unarchive-outline"),
+  2523	                SessionMenuAction::MarkRead => Some("mail-read-outline"),
+  2524	                SessionMenuAction::MarkUnread => Some("mail-unread-outline"),
+  2525	            };
+  2526	            let session_id = node.id.clone();
+  2527	            let title = node.title.clone();
+  2528	            let action = entry.action;
+  2529	            let disabled = entry.disabled;
+  2530	            let hover = p.alias_interactive_bg_hover;
+  2531	            list = list.child(
+  2532	                div()
+  2533	                    .id(SharedString::from(format!(
+  2534	                        "session-menu-{}-{}",
+  2535	                        node.id, entry.id
+  2536	                    )))
+  2537	                    .flex()
+  2538	                    .items_center()
+  2539	                    .gap(px(8.0))
+  2540	                    .h(px(28.0))
+  2541	                    .px(px(12.0))
+  2542	                    .text_size(px(13.0))
+  2543	                    .line_height(px(18.0))
+  2544	                    .text_color(if disabled {
+  2545	                        p.alias_label_caption
+  2546	                    } else {
+  2547	                        p.alias_label_primary
+  2548	                    })
+  2549	                    .when(!disabled, |frame| {
+  2550	                        frame
+  2551	                            .cursor_pointer()
+  2552	                            .hover(move |s| s.bg(hover))
+  2553	                            .on_click(cx.listener(move |this, _, _, cx| {
+  2554	                                cx.stop_propagation();
+  2555	                                this.session_menu = None;
+  2556	                                match action {
+  2557	                                    SessionMenuAction::Pin => {
+  2558	                                        cx.emit(WorkspaceBrowserEvent::PinSession(
+  2559	                                            session_id.clone(),
+  2560	                                        ));
+  2561	                                    }
+  2562	                                    SessionMenuAction::Unpin => {
+  2563	                                        cx.emit(WorkspaceBrowserEvent::UnpinSession(
+  2564	                                            session_id.clone(),
+  2565	                                        ));
+  2566	                                    }
+  2567	                                    SessionMenuAction::Archive => {
+  2568	                                        cx.emit(WorkspaceBrowserEvent::ArchiveSession(
+  2569	                                            session_id.clone(),
+  2570	                                        ));
+  2571	                                    }
+  2572	                                    SessionMenuAction::Unarchive => {
+  2573	                                        cx.emit(WorkspaceBrowserEvent::UnarchiveSession(
+  2574	                                            session_id.clone(),
+  2575	                                        ));
+  2576	                                    }
+  2577	                                    SessionMenuAction::Rename => {
+  2578	                                        cx.emit(WorkspaceBrowserEvent::RenameSessionRequest {
+  2579	                                            session_id: session_id.clone(),
+  2580	                                            current_title: title.clone(),
+  2581	                                        });
+  2582	                                    }
+  2583	                                    SessionMenuAction::CopySessionId => {
+  2584	                                        cx.emit(WorkspaceBrowserEvent::CopySessionId(
+  2585	                                            session_id.clone(),
+  2586	                                        ));
+  2587	                                    }
+  2588	                                    SessionMenuAction::Fork => {
+  2589	                                        cx.emit(WorkspaceBrowserEvent::ForkSession(
+  2590	                                            session_id.clone(),
+  2591	                                        ));
+  2592	                                    }
+  2593	                                    SessionMenuAction::MarkRead => {
+  2594	                                        cx.emit(WorkspaceBrowserEvent::MarkSessionUnread {
+  2595	                                            session_id: session_id.clone(),
+  2596	                                            unread: false,
+  2597	                                        });
+  2598	                                    }
+  2599	                                    SessionMenuAction::MarkUnread => {
+  2600	                                        cx.emit(WorkspaceBrowserEvent::MarkSessionUnread {
+  2601	                                            session_id: session_id.clone(),
+  2602	                                            unread: true,
+  2603	                                        });
+  2604	                                    }
+  2605	                                }
+  2606	                                cx.notify();
+  2607	                            }))
+  2608	                    })
+  2609	                    .child(div().flex_none().w(px(16.0)).children(
+  2610	                        glyph.map(|glyph| icon(glyph).size(14.0).color(p.alias_label_secondary)),
+  2611	                    ))
+  2612	                    .child(div().flex_1().min_w_0().child(entry.label.clone())),
+  2613	            );
+  2614	        }
+  2615	        // Deferred paint lifts the card above following rows; the captured
+  2616	        // pointer/trigger position is the portal anchor, exactly like the web
+  2617	        // context menu.
+  2618	        let anchor = self
+  2619	            .session_menu
+  2620	            .as_ref()
+  2621	            .filter(|(open, _)| open == &node.id)
+  2622	            .map(|(_, position)| *position)
+  2623	            .unwrap_or_else(|| gpui::point(px(0.0), px(0.0)));
+  2624	        gpui::deferred(
+  2625	            gpui::anchored()
+  2626	                .position(anchor)
+  2627	                .snap_to_window_with_margin(px(12.0))
+  2628	                .child(list),
+  2629	        )
+  2630	        .into_any_element()
+  2631	    }
+  2632	
+  2633	    // ---- list bodies ----------------------------------------------------------
+  2634	
+  2635	    fn render_empty_state(&self, cx: &mut Context<Self>) -> AnyElement {
+  2636	        let p = cx.theme().palette;
+  2637	        let copy = self.copy;
+  2638	        let archived_only = self.snapshot.archived_filter == ArchivedFilter::Only;
+  2639	        let mut frame = div()
+  2640	            .flex()
+  2641	            .flex_col()
+  2642	            .items_center()
+  2643	            .gap(px(8.0))
+  2644	            .mt(px(80.0))
+  2645	            .px(px(12.0))
+  2646	            .text_color(p.alias_label_tertiary)
+  2647	            .text_size(px(13.0))
+  2648	            .line_height(px(20.0));
+  2649	        frame = frame.child(
+  2650	            div().mb(px(4.0)).text_color(p.alias_label_caption).child(

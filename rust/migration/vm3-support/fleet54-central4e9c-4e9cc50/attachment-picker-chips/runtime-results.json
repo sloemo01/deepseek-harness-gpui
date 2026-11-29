@@ -1,0 +1,63 @@
+{
+  "binary_verification": {
+    "binary_built_at": "2026-11-29T11:33:17.537254+00:00",
+    "candidate_commit_matches": true,
+    "manifest_candidate_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+    "manifest_mtime": "2026-11-29T11:33:17.409582+00:00",
+    "manifest_sha256": "571c520073f6e8bc1aaa1321e83364e8793bad1cee06ce11ac979b7c0ac911c0",
+    "manifest_size": 59442784,
+    "mtime_epoch": 1795951997.4095821,
+    "mtime_matches_manifest": true,
+    "mtime_utc": "2026-11-29T11:33:17.409582Z",
+    "sha256": "571c520073f6e8bc1aaa1321e83364e8793bad1cee06ce11ac979b7c0ac911c0",
+    "sha256_matches": true,
+    "size": 59442784,
+    "size_matches": true,
+    "verified_at": "2026-11-29T11:55:29.712828Z"
+  },
+  "finished_utc": "2026-11-29T11:57:20Z",
+  "lock_owner_at_block": "lane=terminal-basic-lifecycle-residual\npid=28169\nacquired=2026-11-29T11:54:35Z\n",
+  "observed_lock_owners": [
+    {
+      "acquired": "2026-11-29T11:42:15Z",
+      "lane": "bash-jobs-lifecycle-residual",
+      "pid": 29721
+    },
+    {
+      "acquired": "2026-11-29T11:51:51Z",
+      "lane": "workspace-relaunch-autoselect-rpc",
+      "pid": 61960
+    },
+    {
+      "acquired": "2026-11-29T11:52:54Z",
+      "lane": "runtime-smoke-version-preview",
+      "pid": 14604
+    },
+    {
+      "acquired": "2026-11-29T11:53:11Z",
+      "lane": "hero-session-list-visual",
+      "pid": 44722
+    },
+    {
+      "acquired": "2026-11-29T11:53:39Z",
+      "lane": "right-sidebar-panels-residual",
+      "pid": 11163
+    },
+    {
+      "acquired": "2026-11-29T11:54:35Z",
+      "lane": "terminal-basic-lifecycle-residual",
+      "pid": 28169
+    }
+  ],
+  "runtime_limitation": "The shared mkdir lock /tmp/dsh54-runtime-lock was continuously owned by other fleet54 lanes from 11:42:15Z through the end of this lane attempt. Per instructions this lane never stole the lock and did not launch any dsh/dsh-gpui process. Runtime screenshots are therefore absent rather than stale; conclusions are exact-source mechanical findings.",
+  "runtime_processes_launched": 0,
+  "runtime_state_removed": true,
+  "runtime_status": "blocked-shared-runtime-lock-active",
+  "screenshots": [],
+  "started_utc": "2026-11-29T11:39:09Z",
+  "steps": {
+    "backend_ready": false,
+    "completed_drive": false,
+    "lock_acquired": false
+  }
+}

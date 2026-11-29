@@ -1,0 +1,14 @@
+{
+  "exists": true,
+  "interpretation": "Lock is owned by another lane; this lane did not steal or remove it. The visible owner is a detached waiter script with no dsh-gpui child at observation time, so runtime input measurement remained blocked.",
+  "lock_path": "/tmp/dsh54-runtime-lock",
+  "observed_utc": "2026-11-29T11:50:35.005871Z",
+  "owner": "lane=bash-jobs-lifecycle-residual fleet54\npid=29721\nacquired=2026-11-29T11:42:15Z\n",
+  "owner_children": [
+    "49854 29721    08:20 sleep 3600"
+  ],
+  "owner_pid": 29721,
+  "owner_process": "29721     1 10:45 /bin/bash /tmp/dsh54-lock-waiter-bash-jobs.sh",
+  "pid_text": "29721\n",
+  "waiter_script_excerpt": "#!/bin/bash\nend=$((SECONDS+1500))\nwhile [ $SECONDS -lt $end ]; do\n  if mkdir /tmp/dsh54-runtime-lock 2>/dev/null; then\n    printf 'lane=bash-jobs-lifecycle-residual fleet54\\npid=%s\\nacquired=%s\\n' $$ \"$(date -u +%Y-%m-%dT%H:%M:%SZ)\" > /tmp/dsh54-runtime-lock/owner\n    echo $$ > /tmp/dsh54-runtime-lock/pid\n    touch /tmp/dsh54-lock-bash-jobs-acquired\n    while true; do sleep 3600; done\n  fi\n  sleep 0.2\ndone\nexit 1"
+}

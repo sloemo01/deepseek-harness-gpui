@@ -1,0 +1,177 @@
+{
+  "generated_at": "2026-11-29T11:40:02.751967Z",
+  "facts": {
+    "candidate_commit_object_type": "commit",
+    "oracle_commit_object_type": "commit",
+    "blob_hashes": {
+      "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs": {
+        "candidate": "a3e09020d2877d028e9ae078e1d9ee4ad473c92f",
+        "fleet53": "a3e09020d2877d028e9ae078e1d9ee4ad473c92f",
+        "unchanged_from_fleet53": true
+      },
+      "rust/crates/ui-prelude/src/generated/icons.rs": {
+        "candidate": "7b83d0d96ea9e7baafdaedbd9a3b2ff760326b5d",
+        "fleet53": "7b83d0d96ea9e7baafdaedbd9a3b2ff760326b5d",
+        "unchanged_from_fleet53": true
+      },
+      "rust/apps/dsh-gpui/src/main.rs": {
+        "candidate": "7d61952304c5045d52e95c0dec5282f3979865ea",
+        "fleet53": "ce7f4304788b92e42ad23317d8f9a3a52360ff9d",
+        "unchanged_from_fleet53": false
+      },
+      "rust/crates/client/ui-conversation/src/units/u121a/apply.rs": {
+        "candidate": "d767caee7ea06b8b19dc7bc1cae1fb119c7b230e",
+        "fleet53": "d767caee7ea06b8b19dc7bc1cae1fb119c7b230e",
+        "unchanged_from_fleet53": true
+      },
+      "rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs": {
+        "candidate": "480d28d3ffc2fcef4ad9abc635f6c869016dd613",
+        "fleet53": "480d28d3ffc2fcef4ad9abc635f6c869016dd613",
+        "unchanged_from_fleet53": true
+      },
+      "rust/crates/client/ui-conversation/src/units/u121c/mod.rs": {
+        "candidate": "5f47b8913ff55c7815759afc2b836d6f3d37fdf2",
+        "fleet53": "5f47b8913ff55c7815759afc2b836d6f3d37fdf2",
+        "unchanged_from_fleet53": true
+      },
+      "rust/crates/client/ui-shortcuts/src/units/u142c/fixed.rs": {
+        "candidate": "51e26b1e0c35df23a39aa596af458d489095f899",
+        "fleet53": "51e26b1e0c35df23a39aa596af458d489095f899",
+        "unchanged_from_fleet53": true
+      }
+    },
+    "input_bar": {
+      "stop_fill_icon_occurrences": 2,
+      "stop_fill_lines": [
+        1109,
+        1116
+      ],
+      "composer_stop_exact_occurrences": 0,
+      "composer_tooltip_struct_lines": [
+        520
+      ],
+      "composer_tooltip_keylike_terms": [],
+      "circular_button_focus_terms": [],
+      "primary_stops_line": [
+        175
+      ],
+      "primary_disabled_line": [
+        187
+      ],
+      "interruptible_line": [
+        192
+      ],
+      "show_primary_line": [
+        123,
+        237
+      ],
+      "independent_stop_click_lines": [
+        641,
+        1110
+      ],
+      "on_mouse_down_occurrences": 1,
+      "input_escape_variant_occurrences": 0
+    },
+    "icons": {
+      "stop_fill_exact_rect": true,
+      "stop_fill_lines": [
+        337
+      ],
+      "composer_stop_exact_lines": [
+        785
+      ],
+      "composer_stop_exact_svg_exact": true
+    },
+    "main": {
+      "prompt_denied_false_lines": [
+        18959
+      ],
+      "cancel_denied_false_lines": [
+        18960
+      ],
+      "escape_key_down_lines": [
+        9610
+      ],
+      "remote_access_mentions": []
+    },
+    "shortcut_support": {
+      "fixed_stop_shortcut_definition_lines": [
+        395
+      ],
+      "fixed_stop_shortcut_esc_keys": true,
+      "escape_shortcut_definition_lines": [
+        75
+      ],
+      "u121c_mod_exports_shortcut": false,
+      "fixed_commands_contains_response_stop": false
+    },
+    "negative_grep": {
+      "composer_stop_exact_consumers": {
+        "count": 0,
+        "stdout": "",
+        "stderr": "",
+        "exit": 1
+      },
+      "fixed_stop_shortcut_references": {
+        "count": 1,
+        "stdout": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-conversation/src/units/u121a/apply.rs:395:pub fn fixed_stop_shortcut() -> FixedShortcutSpec {\n",
+        "stderr": "",
+        "exit": 0
+      },
+      "escape_shortcut_references": {
+        "count": 3,
+        "stdout": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:75:pub struct EscapeShortcut {\n4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:80:impl EscapeShortcut {\n4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:162:        let mut shortcut = EscapeShortcut::new(Duration::from_millis(800), Arc::new(Binding));\n",
+        "stderr": "",
+        "exit": 0
+      },
+      "input_escape_event_references": {
+        "count": 0,
+        "stdout": "",
+        "stderr": "",
+        "exit": 1
+      },
+      "main_access_projection": {
+        "count": 0,
+        "stdout": "",
+        "stderr": "",
+        "exit": 1
+      }
+    },
+    "oracle": {
+      "stop_rect_lines": [
+        559,
+        578
+      ],
+      "prompt_access_lines": [
+        63
+      ],
+      "cancel_access_lines": [
+        64
+      ],
+      "shortcut_keys_lines": [
+        549,
+        565
+      ],
+      "aria_label_lines": [
+        512,
+        553,
+        569
+      ],
+      "aria_busy_lines": [
+        570
+      ],
+      "on_mouse_down_keep_focus_lines": [
+        516,
+        555,
+        573
+      ],
+      "apply_response_stop_lines": [
+        291
+      ],
+      "tooltip_joined_aria_lines": [
+        220
+      ],
+      "tests_access_hiding_lines": []
+    }
+  }
+}

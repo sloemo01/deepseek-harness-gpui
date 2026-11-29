@@ -1,0 +1,775 @@
+diff 6839679c8d6163bd9a392e397c242a1b385b661f..4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 lane-relevant files; generated 2026-11-29T11:45:37.362688Z
+files:
+rust/crates/client/ui-chat/src/units/u115a/transcript.rs
+rust/crates/client/ui-chat/src/units/u116b/reasoning.rs
+rust/crates/client/ui-chat/src/units/u126a/running.rs
+rust/crates/client/ui-chat/src/units/u115a/assistant.rs
+rust/crates/client/ui-primitives/src/units/u131b/controls.rs
+rust/crates/client/ui-core/src/chat/format.rs
+rust/crates/client/ui-chat/src/browser.rs
+rust/apps/dsh-gpui/src/main.rs
+total unified hunks=32; hunks containing lane keywords=1
+All lane-relevant main.rs windows compare byte-identical in main-lane-window-comparison.json.
+
+=== keyword-containing hunks (model catalog overlap only; no lane behavior) ===
+@@ impl HarnessShell {
+         this.start_host_listener(host_rx, cx);
+         this.start_running_clock(cx);
+         this.start_account_stream(cx);
+         this.host_bridge
+             .spawn_events_stream(this.host_events.clone());
+         let initial_backend_state = this.runtime.read(cx).backend_state.clone();
+         this.apply_backend_state(initial_backend_state, cx);
+         this
+     }
+ 
+-    /// Load the host-generation model catalog once it has an endpoint. The
+-    /// snapshot is one catalog per shell, not one per Session, and provider
+-    /// catalog sizes are already host-bounded.
+-    fn ensure_model_catalog(&mut self, cx: &mut Context<Self>) {
+-        if self.composer_model_catalog.is_some() || self.composer_model_catalog_loading {
+-            return;
+-        }
+-        self.composer_model_catalog_loading = true;
+-        let bridge = self.host_bridge.clone();
+-        cx.spawn(async move |entity, cx| {
+-            let result = bridge
+-                .rpc_local_object("session/modelCatalog", json!({}))
+-                .await
+-                .ok()
+-                .and_then(|value| serde_json::from_value::<SessionModelCatalog>(value).ok());
+-            let _ = entity.update(cx, |this, cx| {
+-                this.composer_model_catalog_loading = false;
+-                if let Some(catalog) = result {
+-                    this.composer_model_catalog = Some(catalog);
+-                    cx.notify();
+-                }
+-            });
+-        })
+-        .detach();
+-    }
+-
+     /// Backend readiness owns the first RPC. The oracle connection layer does
+     /// not probe services before its endpoint exists; doing so produced a sticky
+     /// transport failure and a permanent red disconnected indicator here.
+     fn apply_backend_state(&mut self, state: Option<launch::BackendState>, cx: &mut Context<Self>) {
+         match state {
+             Some(launch::BackendState::Starting) => {
+                 if self.host_bridge.backend_error.is_none() {
+                     self.connection_indicator = Some(ConnectionIndicatorState::Connecting);
+                 }
+             }
+             Some(launch::BackendState::Ready) => {
+                 self.connection_indicator = Some(ConnectionIndicatorState::Connecting);
+                 self.request_settings_describe(cx);
+                 self.refresh_account_data(cx);
+                 // A ready backend is a new Host generation; oracle clients
+                 // clear Host-specific catalog state before loading its replacement.
+-                self.composer_model_catalog = None;
+-                self.ensure_model_catalog(cx);
++                self.refresh_model_catalog(cx);
+             }
+             Some(launch::BackendState::Error { message }) => {
+                 self.settings_loading = false;
+                 self.connection_indicator = Some(ConnectionIndicatorState::Disconnected);
+                 self.settings_error = Some(message.clone());
+                 self.settings_document.apply_describe(None, Some(message));
+             }
+             None => {
+                 if let Some(error) = self.host_bridge.backend_error.clone() {
+                     self.settings_loading = false;
+
+=== full diff output follows ===
+diff --git a/rust/apps/dsh-gpui/src/main.rs b/rust/apps/dsh-gpui/src/main.rs
+index ce7f43047..7d6195230 100644
+--- a/rust/apps/dsh-gpui/src/main.rs
++++ b/rust/apps/dsh-gpui/src/main.rs
+@@ -13,23 +13,20 @@ mod terminal;
+ mod workspace_files;
+ 
+ use std::cell::{Cell, RefCell};
+ use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
+ use std::rc::Rc;
+ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+ use std::sync::{Arc, mpsc};
+ use std::time::Duration;
+ 
+ use async_trait::async_trait;
+-use dsh_api_session_controller::units::u003::wire::{
+-    ModelCatalog as SessionModelCatalog, ModelSelection as SessionModelSelection,
+-};
+ use dsh_api_session_controller::units::u003::{
+     self as api, BeginSubmissionInput, ClientSessions, PromptMode, SessionReference, SessionTarget,
+ };
+ use dsh_api_session_controller::units::u010b::select_session_directory;
+ use dsh_api_terminal_controller::units::u004b::signal::CancelToken as TerminalCancelToken;
+ use dsh_api_terminal_controller::units::u004b::types::{
+     TerminalParty as HostTerminalParty, TerminalProcessState as HostTerminalProcessState,
+     TerminalSandboxMode as HostSandboxMode, TerminalShell as HostTerminalShell, WebTerminalInfo,
+ };
+ use dsh_api_terminal_controller::units::u004c::client::{ClientTerminals, TerminalOpenTab};
+@@ -187,23 +184,24 @@ use dsh_client_ui_primitives::units::u146c::shortcut_keys as render_shortcut_key
+ use dsh_client_ui_reference::units::u147c::{
+     CandidateKind as ReferenceCandidateKind, CandidateRow as ReferenceCandidateRow,
+     FileCandidateInput, Kind as ReferenceKind, RowIcon as ReferenceRowIcon, SessionCandidateInput,
+     Translator as ReferenceTranslator, absolute_mention, crumbs_for, file_candidate,
+     format_mention, next_mention, parse_candidate, session_candidate,
+ };
+ use dsh_client_ui_schedule::units::u148a::copy::ScheduleCopy;
+ use dsh_client_ui_schedule::units::u148d::TaskManagerCopy;
+ use dsh_client_ui_schedule::units::u149a::{StatusFilter, render_task_manager_list};
+ use dsh_client_ui_session_panel::units::u126b::{
+-    ENVIRONMENT_SECTION_ID, SessionPanelSectionEntry, SessionPanelState, SessionPanelVisibility,
++    ENVIRONMENT_SECTION_ID, ProjectContextMenuOpen, SessionPanelCopy, SessionPanelSectionEntry,
++    SessionPanelState, SessionPanelVisibility, WorkingDirectoryProjection,
+     copy_for_locale as session_panel_copy, presentation_of as session_panel_presentation_of,
+-    project_row as session_panel_project_row, session_panel, session_panel_toggle,
++    project_row as session_panel_project_row, resolve_project_path, session_panel, session_panel_toggle,
+ };
+ use dsh_client_ui_settings_account::units::u152b::{
+     AccountUi, Balance as AccountBalanceUi, Command as AccountCommand,
+     Identity as AccountIdentityUi, Phase as AccountPhaseUi, Profile as AccountProfileUi,
+     Query as AccountQuery, SignOutImpact, Wallet as AccountWalletUi,
+ };
+ use dsh_client_ui_settings_account::units::u152c::links::{
+     ContactConfig, ContactContext, authorize_url_with_theme, contact_url,
+ };
+ use dsh_client_ui_settings_account::units::u152c::locales::copy as account_copy;
+@@ -798,72 +796,20 @@ fn native_session_markdown(snapshot: &BrowserTranscriptSnapshot) -> String {
+                 out.push_str("\n\n```json\n");
+                 out.push_str(&row.call.args_raw);
+                 out.push_str("\n```\n\n");
+             }
+             _ => {}
+         }
+     }
+     out
+ }
+ 
+-fn native_session_project_row(path: &str, cx: &App) -> AnyElement {
+-    let p = cx.theme().palette;
+-    let home = std::env::var("HOME").ok();
+-    let shown =
+-        dsh_client_ui_session_panel::units::u126b::abbreviate_home_path(path, home.as_deref());
+-    let (directory, name) = dsh_client_ui_session_panel::units::u126b::path_parts_of(&shown);
+-    div()
+-        .id("session-panel-project")
+-        .flex()
+-        .items_center()
+-        .gap(px(8.0))
+-        .min_h(px(36.0))
+-        .px(px(10.0))
+-        .rounded(px(radius::SM))
+-        .child(
+-            icon("folder-close")
+-                .size(16.0)
+-                .color(p.alias_label_secondary),
+-        )
+-        .child(
+-            div()
+-                .flex()
+-                .min_w_0()
+-                .flex_1()
+-                .items_baseline()
+-                .gap(px(4.0))
+-                .child(
+-                    div()
+-                        .text_color(p.alias_label_primary)
+-                        .text_size(px(13.0))
+-                        .font_weight(FontWeight::MEDIUM)
+-                        .child(name),
+-                )
+-                .child(
+-                    div()
+-                        .min_w_0()
+-                        .overflow_hidden()
+-                        .text_ellipsis()
+-                        .whitespace_nowrap()
+-                        .text_color(p.alias_label_tertiary)
+-                        .text_size(px(12.0))
+-                        .child(directory),
+-                ),
+-        )
+-        .child(
+-            icon("ellipsis-outline")
+-                .size(16.0)
+-                .color(p.alias_label_tertiary),
+-        )
+-        .into_any_element()
+-}
+-
+ fn native_header_menu_row(
+     id: impl Into<ElementId>,
+     glyph: &'static str,
+     label: impl Into<SharedString>,
+     action: impl Fn(&gpui::ClickEvent, &mut Window, &mut App) + 'static,
+     cx: &App,
+ ) -> gpui::Stateful<Div> {
+     let p = cx.theme().palette;
+     div()
+         .id(id)
+@@ -981,74 +927,40 @@ impl Drop for RetainedRecentSession {
+ 
+ /// Composer projections retained in typed wire form. Cloning only these
+ /// bounded composer-facing views keeps projection residency independent of the
+ /// rest of the Session projection store (inbox, catalogs, and other variable-size keys).
+ #[derive(Clone, Debug, Default, PartialEq, Eq)]
+ struct ComposerProjectionValues {
+     session_stats: Option<SessionStatsWireProjection>,
+     token_usage: Option<TokenUsageWireProjection>,
+     context_pressure: Option<ContextPressureProjection>,
+     context_breakdown: Option<ContextBreakdown>,
+-    model_selection: Option<SessionModelSelection>,
+ }
+ 
+ fn composer_projection_values(session: &api::Session) -> ComposerProjectionValues {
+     let projections = &session.projections;
+     ComposerProjectionValues {
+         session_stats: projections
+             .get(SESSION_STATS_KEY)
+             .and_then(|value| decode_session_stats(&value)),
+         token_usage: projections
+             .get(TOKEN_USAGE_KEY)
+             .and_then(|value| decode_token_usage(&value)),
+         context_pressure: projections
+             .get(CONTEXT_PRESSURE_KEY)
+             .and_then(|value| decode_context_pressure(&value)),
+         context_breakdown: projections
+             .get(CONTEXT_BREAKDOWN_KEY)
+             .and_then(|value| decode_context_breakdown(&value)),
+-        model_selection: projections
+-            .get("modelSelection")
+-            .and_then(|value| value.get("next").cloned())
+-            .and_then(|value| serde_json::from_value(value).ok()),
+     }
+ }
+ 
+-/// Resolve the composer selection exactly in the oracle's order: the Session
+-/// projection first, then the host-generation catalog default. The returned
+-/// label prefers the catalog row's display name and falls back to the model id
+-/// when provider catalogs are partial.
+-fn composer_model_label(
+-    projections: &ComposerProjectionValues,
+-    catalog: Option<&SessionModelCatalog>,
+-) -> Option<String> {
+-    let selection = projections
+-        .model_selection
+-        .clone()
+-        .or_else(|| catalog.map(|catalog| catalog.default.clone()))?;
+-    catalog
+-        .and_then(|catalog| {
+-            catalog.groups.iter().find_map(|group| {
+-                (group.id == selection.provider)
+-                    .then(|| {
+-                        group
+-                            .models
+-                            .iter()
+-                            .find(|model| model.id == selection.model)
+-                            .map(|model| model.name.clone())
+-                    })
+-                    .flatten()
+-            })
+-        })
+-        .or(Some(selection.model))
+-}
+-
+ #[derive(Clone, Debug, PartialEq, Eq)]
+ struct WorkspaceSessionHint {
+     session_id: api::SessionId,
+     workspace_id: String,
+     path: String,
+ }
+ 
+ /// Composer placeholder posture. `Hero` is only the new/blank-session home
+ /// posture; any evidence that the active conversation already exists uses the
+ /// ordinary session prompt even if transcript replay is still catching up.
+@@ -4579,26 +4491,20 @@ struct HarnessShell {
+     model_catalog_error: Option<String>,
+     model_catalog_generation: u64,
+     model_selection_generation: u64,
+     model_selection_pending: Option<ModelSelection>,
+     permission_error: Option<String>,
+     permission_descriptor_error: Option<String>,
+     permission_refresh_after_pending: bool,
+     permission_invalidation_pending: Arc<AtomicBool>,
+     settings_invalidation_pending: Arc<AtomicBool>,
+     models_store: Arc<ModelsSettingsStore>,
+-    /// One bounded host-generation catalog snapshot. The composer uses it only
+-    /// for the oracle's `projected.next ?? catalog.default` fallback and for
+-    /// display names; it is refreshed on backend readiness rather than retained
+-    /// per Session.
+-    composer_model_catalog: Option<SessionModelCatalog>,
+-    composer_model_catalog_loading: bool,
+     settings_account_section: Option<SettingsSectionRegistration>,
+     _browser_settings_report: BrowserActivationReport,
+     account_watch: Option<remote::NativeAccountWatch>,
+     notification_client: NotificationClient,
+     notice_stack: Entity<NoticeStack>,
+     _notice_store_subscription: NoticeSubscription,
+     account_state: Option<Value>,
+     account_profile: Option<AccountQuery<AccountProfileUi>>,
+     account_balance: Option<AccountQuery<AccountBalanceUi>>,
+     account_stream_failed: bool,
+@@ -4737,20 +4643,21 @@ struct HarnessShell {
+     terminal_scrolls: HashMap<(String, String), ScrollHandle>,
+     terminal_pump_started: bool,
+     browser_store: SharedBrowserStore,
+     browser_views: HashMap<String, Entity<BrowserTabView>>,
+     right_tab_menu: Option<String>,
+     right_more_menu_open: bool,
+     right_unpinned_guide_entries: BTreeSet<String>,
+     runtime: Entity<ChatRuntime>,
+     session_view: NativeSessionView,
+     header_menu: Option<NativeHeaderMenu>,
++    project_menu: Option<(String, gpui::Point<gpui::Pixels>)>,
+     session_panel_state: SessionPanelState,
+     trajectory_table: Entity<TrajectoryTable>,
+     pending_trajectory_inspect_call_id: Option<String>,
+     session_open_target: Entity<OpenTargetButton>,
+     usage_open_turns: BTreeSet<u32>,
+     copied_turn: Option<(u32, u64)>,
+     backend_revision: u64,
+     transcript_list: ListState,
+     transcript_scrolled_up: bool,
+     transcript_limits: ResidencyLimits,
+@@ -6216,22 +6123,20 @@ impl HarnessShell {
+             model_catalog_error: None,
+             model_catalog_generation: 0,
+             model_selection_generation: 0,
+             model_selection_pending: None,
+             permission_error: None,
+             permission_descriptor_error: None,
+             permission_refresh_after_pending: false,
+             permission_invalidation_pending,
+             settings_invalidation_pending,
+             models_store,
+-            composer_model_catalog: None,
+-            composer_model_catalog_loading: false,
+             settings_account_section: None,
+             _browser_settings_report: browser_settings_report,
+             models_section,
+             account_ui,
+             account_watch: None,
+             notification_client,
+             notice_stack,
+             _notice_store_subscription: notice_store_subscription,
+             account_state: None,
+             account_profile: None,
+@@ -6363,20 +6268,21 @@ impl HarnessShell {
+             terminal_scrolls: HashMap::new(),
+             terminal_pump_started: false,
+             browser_store: Rc::new(RefCell::new(BrowserState::default())),
+             browser_views: HashMap::new(),
+             right_tab_menu: None,
+             right_more_menu_open: false,
+             right_unpinned_guide_entries: BTreeSet::new(),
+             runtime,
+             session_view: NativeSessionView::Chat,
+             header_menu: None,
++            project_menu: None,
+             session_panel_state: SessionPanelState::default(),
+             trajectory_table,
+             pending_trajectory_inspect_call_id: None,
+             session_open_target,
+             usage_open_turns: BTreeSet::new(),
+             copied_turn: None,
+             backend_revision: initial_backend_revision,
+             transcript_list: ListState::new(0, ListAlignment::Bottom, px(600.0)),
+             transcript_scrolled_up: false,
+             transcript_limits: ResidencyLimits::default(),
+@@ -6507,64 +6413,37 @@ impl HarnessShell {
+         this.start_host_listener(host_rx, cx);
+         this.start_running_clock(cx);
+         this.start_account_stream(cx);
+         this.host_bridge
+             .spawn_events_stream(this.host_events.clone());
+         let initial_backend_state = this.runtime.read(cx).backend_state.clone();
+         this.apply_backend_state(initial_backend_state, cx);
+         this
+     }
+ 
+-    /// Load the host-generation model catalog once it has an endpoint. The
+-    /// snapshot is one catalog per shell, not one per Session, and provider
+-    /// catalog sizes are already host-bounded.
+-    fn ensure_model_catalog(&mut self, cx: &mut Context<Self>) {
+-        if self.composer_model_catalog.is_some() || self.composer_model_catalog_loading {
+-            return;
+-        }
+-        self.composer_model_catalog_loading = true;
+-        let bridge = self.host_bridge.clone();
+-        cx.spawn(async move |entity, cx| {
+-            let result = bridge
+-                .rpc_local_object("session/modelCatalog", json!({}))
+-                .await
+-                .ok()
+-                .and_then(|value| serde_json::from_value::<SessionModelCatalog>(value).ok());
+-            let _ = entity.update(cx, |this, cx| {
+-                this.composer_model_catalog_loading = false;
+-                if let Some(catalog) = result {
+-                    this.composer_model_catalog = Some(catalog);
+-                    cx.notify();
+-                }
+-            });
+-        })
+-        .detach();
+-    }
+-
+     /// Backend readiness owns the first RPC. The oracle connection layer does
+     /// not probe services before its endpoint exists; doing so produced a sticky
+     /// transport failure and a permanent red disconnected indicator here.
+     fn apply_backend_state(&mut self, state: Option<launch::BackendState>, cx: &mut Context<Self>) {
+         match state {
+             Some(launch::BackendState::Starting) => {
+                 if self.host_bridge.backend_error.is_none() {
+                     self.connection_indicator = Some(ConnectionIndicatorState::Connecting);
+                 }
+             }
+             Some(launch::BackendState::Ready) => {
+                 self.connection_indicator = Some(ConnectionIndicatorState::Connecting);
+                 self.request_settings_describe(cx);
+                 self.refresh_account_data(cx);
+                 // A ready backend is a new Host generation; oracle clients
+                 // clear Host-specific catalog state before loading its replacement.
+-                self.composer_model_catalog = None;
+-                self.ensure_model_catalog(cx);
++                self.refresh_model_catalog(cx);
+             }
+             Some(launch::BackendState::Error { message }) => {
+                 self.settings_loading = false;
+                 self.connection_indicator = Some(ConnectionIndicatorState::Disconnected);
+                 self.settings_error = Some(message.clone());
+                 self.settings_document.apply_describe(None, Some(message));
+             }
+             None => {
+                 if let Some(error) = self.host_bridge.backend_error.clone() {
+                     self.settings_loading = false;
+@@ -6986,22 +6865,28 @@ impl HarnessShell {
+     }
+ 
+     fn project_model_picker(&mut self, locked: bool, cx: &mut Context<Self>) {
+         let state = self.model_directory_state(cx);
+         let locale = cx.global::<Catalog>().locale();
+         self.model_picker.update(cx, |picker, cx| {
+             picker.project(state, locked, locale, cx);
+         });
+     }
+ 
++    fn refresh_model_catalog(&mut self, cx: &mut Context<Self>) {
++        self.model_catalog = None;
++        self.model_catalog_status = ModelDirectoryStatus::Idle;
++        self.request_model_catalog(cx);
++    }
++
+     fn request_model_catalog(&mut self, cx: &mut Context<Self>) {
+-        if self.model_catalog_status == ModelDirectoryStatus::Loading {
++        if self.model_catalog.is_some() || self.model_catalog_status == ModelDirectoryStatus::Loading {
+             return;
+         }
+         self.model_catalog_generation = self.model_catalog_generation.saturating_add(1);
+         let generation = self.model_catalog_generation;
+         self.model_catalog_status = ModelDirectoryStatus::Loading;
+         self.model_catalog_error = None;
+         let bridge = self.host_bridge.clone();
+         cx.spawn(async move |entity, cx| {
+             let result = bridge
+                 .rpc_local_object("session/modelCatalog", json!({}))
+@@ -7256,23 +7141,21 @@ impl HarnessShell {
+                 let name = value.get("event").and_then(Value::as_str).unwrap_or("");
+                 let args = value.get("args").cloned().unwrap_or(Value::Null);
+                 if matches!(
+                     name,
+                     "llm/adapters-updated"
+                         | "llm/models-updated"
+                         | "settings/document-updated"
+                         | "credentials/record-updated"
+                         | "credentials/reference-updated"
+                 ) {
+-                    self.model_catalog = None;
+-                    self.composer_model_catalog = None;
+-                    self.ensure_model_catalog(cx);
++                    self.refresh_model_catalog(cx);
+                 }
+                 if name == "goal/activation-changed" {
+                     let event = args.as_array().and_then(|args| args.first());
+                     let session_matches = event
+                         .and_then(|event| event.get("sessionId"))
+                         .and_then(Value::as_str)
+                         .is_some_and(|session_id| {
+                             session_id == self.goal_session_id.borrow().as_str()
+                         });
+                     if session_matches {
+@@ -19082,22 +18965,20 @@ impl HarnessShell {
+             notice: None,
+             toast: None,
+             owner_placeholder: Some(cx.t(ns::CONVERSATION, placeholder_key)),
+             session_present,
+             column_width: column,
+             user_width: None,
+             activity_expanded: false,
+             context_pressure: projections.context_pressure,
+             context_breakdown: projections.context_breakdown,
+         };
+-        let model_label = composer_model_label(&projections, self.composer_model_catalog.as_ref())
+-            .unwrap_or_else(|| cx.t("model", "trigger.fallback").to_string());
+         let permission_current = self.permission_session_current(cx);
+         self.project_permission_session_picker(derive_input_bar(&facts).locked, cx);
+         self.project_model_picker(derive_input_bar(&facts).locked, cx);
+         let permission_seat = self.permission_session_picker.clone();
+         let model_seat = self.model_picker.clone();
+         let attachment_seat = self.composer_attachment_view.clone();
+         let command_menu = if reference_trigger_open {
+             self.reference_menu
+                 .borrow()
+                 .clone()
+@@ -19263,20 +19144,139 @@ impl HarnessShell {
+                         .h_full()
+                         .bg(cx.theme().palette.alias_bg_base)
+                         .child(list)
+                         .into_any_element(),
+                 )
+             }
+             _ => None,
+         }
+     }
+ 
++    fn environment_project_row(
++        &mut self,
++        session_id: &api::SessionId,
++        copy: SessionPanelCopy,
++        locale: Locale,
++        cx: &mut Context<Self>,
++    ) -> Option<AnyElement> {
++        let runtime = self.runtime.read(cx);
++        let current = runtime
++            .session
++            .as_ref()
++            .and_then(|session| session.projections.get("workingDirectory"));
++        let list = runtime.sessions.as_ref().map(|sessions| sessions.list_snapshot());
++        let created_in = list
++            .as_ref()
++            .and_then(|list| list.by_id.get(session_id))
++            .and_then(|row| row.cwd.as_deref());
++        let workspaces = runtime.workspaces.as_ref().map(|model| model.snapshot());
++        let workspace_path = workspaces
++            .as_ref()
++            .and_then(|snapshot| {
++                snapshot.items.iter().find(|item| {
++                    item.session_ids.iter().any(|id| id == session_id.as_str())
++                })
++            })
++            .map(|item| item.path.as_str());
++        let path = resolve_project_path(
++            current.as_ref().map_or(WorkingDirectoryProjection::Unknown, |value| {
++                WorkingDirectoryProjection::Known(value.as_str())
++            }),
++            created_in,
++            workspace_path,
++        )?
++        .to_owned();
++        let session = session_id.as_str().to_owned();
++        let trigger_session = session.clone();
++        let shell = cx.weak_entity();
++        let open_menu: ProjectContextMenuOpen = Rc::new(move |activation, _, app| {
++            let _ = shell.update(app, |this, cx| {
++                this.project_menu = Some((
++                    trigger_session.clone(),
++                    point(px(activation.client_x as f32), px(activation.client_y as f32)),
++                ));
++                cx.notify();
++            });
++        });
++        let trigger_session = session.clone();
++        let label = SharedString::from(copy.project_actions);
++        let button = icon_button("session-project-actions", "ellipsis-outline", 16.0, cx)
++            .tooltip(move |_, cx| cx.new(|_| Tooltip(label.clone())).into())
++            .on_click(cx.listener(move |this, event: &gpui::ClickEvent, window, cx| {
++                let position = event.mouse_position().unwrap_or_else(|| window.mouse_position());
++                this.project_menu = Some((trigger_session.clone(), position));
++                cx.notify();
++            }))
++            .into_any_element();
++        let row = session_panel_project_row(
++            &session,
++            &path,
++            std::env::var("HOME").ok().as_deref(),
++            copy.project_label,
++            Some(button),
++            open_menu,
++            cx,
++        );
++        let Some((_, position)) = self.project_menu.as_ref().filter(|(id, _)| id == &session) else {
++            return Some(row);
++        };
++        let reveal_path = path.clone();
++        let palette = cx.theme().palette;
++        let menu = div()
++            .id("session-project-menu")
++            .flex()
++            .flex_col()
++            .p(px(4.0))
++            .rounded(px(radius::MD))
++            .border(px(1.0))
++            .border_color(palette.alias_border_l2)
++            .bg(palette.alias_bg_layer_2)
++            .shadow_lg()
++            .on_mouse_down_out(cx.listener(|this, _, _, cx| {
++                this.project_menu = None;
++                cx.notify();
++            }))
++            .child(native_header_menu_row(
++                "session-project-reveal",
++                "folder-open-outline",
++                open_in_app_message(locale, if cfg!(target_os = "macos") { "menu.finder" } else { "menu.reveal" }),
++                cx.listener(move |this, _, _, cx| {
++                    this.project_menu = None;
++                    let path = reveal_path.clone();
++                    let source = this.open_toast_source.clone();
++                    cx.spawn(async move |_, _| {
++                        source.report(open_target_path(&path, OpenTargetOperation::Reveal).await);
++                    })
++                    .detach();
++                    cx.notify();
++                }),
++                cx,
++            ))
++            .child(native_header_menu_row(
++                "session-project-copy",
++                "copy-outline",
++                open_in_app_message(locale, "menu.copyDirectoryPath"),
++                cx.listener(move |this, _, _, cx| {
++                    this.project_menu = None;
++                    cx.write_to_clipboard(ClipboardItem::new_string(path.clone()));
++                    cx.notify();
++                }),
++                cx,
++            ));
++        Some(
++            div()
++                .child(row)
++                .child(deferred(anchored().position(*position).snap_to_window_with_margin(px(12.0)).child(menu)))
++                .into_any_element(),
++        )
++    }
++
+     fn conversation(
+         &mut self,
+         column: f32,
+         window: &mut Window,
+         cx: &mut Context<Self>,
+     ) -> impl IntoElement {
+         let theme = cx.theme();
+         let p = theme.palette;
+         let platform = theme.platform;
+         let typography = theme.typography.clone();
+@@ -19444,20 +19444,21 @@ impl HarnessShell {
+         let panel_open = panel_presentation
+             != dsh_client_ui_session_panel::units::u126b::SessionPanelPresentation::Hidden;
+         let panel_toggle = {
+             let entity = cx.weak_entity();
+             let toggle_session_key = session_key.clone();
+             let toggle: Rc<dyn Fn(&str, &mut Window, &mut App)> =
+                 Rc::new(move |_session, _, cx| {
+                     let session_key = toggle_session_key.clone();
+                     let _ = entity.update(cx, |this, cx| {
+                         this.session_panel_state.toggle(&session_key);
++                        this.project_menu = None;
+                         cx.notify();
+                     });
+                 });
+             let toggle_available = session_present && self.session_view == NativeSessionView::Chat;
+             session_panel_toggle(
+                 &session_key,
+                 toggle_available,
+                 panel_open,
+                 panel_copy.panel_name,
+                 if panel_open {
+@@ -20410,36 +20411,33 @@ impl HarnessShell {
+                             .rounded(px(radius::MD))
+                             .border(px(1.0))
+                             .border_color(p.alias_border_l2)
+                             .bg(p.alias_bg_layer_2)
+                             .shadow(cx.theme().elevation_prominent(p.alias_border_l1)),
+                     )
+                     .into_any_element(),
+             )
+         });
+         let session_panel_overlay = (panel_open && session_present).then(|| {
+-            let path = self
+-                .session_open_path_cell
+-                .borrow()
+-                .clone()
+-                .unwrap_or_else(|| session_key.clone());
+             let entry = SessionPanelSectionEntry {
+                 id: ENVIRONMENT_SECTION_ID.to_owned(),
+                 label: panel_copy.section_environment.to_owned(),
+                 order: 0,
+             };
+-            let row = native_session_project_row(&path, cx);
++            let row = compaction_session.as_ref().and_then(|session_id| {
++                self.environment_project_row(session_id, panel_copy, chat_locale, cx)
++            });
+             let mut sections = vec![
+                 dsh_client_ui_session_panel::units::u126b::SessionPanelSectionView {
+                     entry,
+                     actions: None,
+-                    body: Some(row),
++                    body: row,
+                 },
+             ];
+             if let Some(list) = self
+                 .runtime
+                 .read(cx)
+                 .sessions
+                 .as_ref()
+                 .map(|sessions| sessions.list_snapshot())
+             {
+                 let (catalogs, summaries) = native_subagent_catalogs_and_summaries(&list);
+@@ -21771,20 +21769,48 @@ mod tests {
+             let style = window.text_style();
+             let title = SharedString::from("A long session title that must not clip mid-word");
+             let full = fit_session_title(title.clone(), px(500.0), &style, window, cx);
+             assert_eq!(full.text, title);
+             let short = fit_session_title(title, px(100.0), &style, window, cx);
+             assert!(short.text.ends_with('…'));
+             assert!(short.width <= px(100.0));
+         });
+     }
+ 
++    #[gpui::test]
++    async fn desktop_host_ready_loads_the_visible_model_picker_catalog(
++        cx: &mut gpui::TestAppContext,
++    ) {
++        let tokio_runtime = tokio::runtime::Runtime::new().expect("tokio runtime");
++        cx.update(|cx| dsh_ui_prelude::init(cx, Appearance::Light, Locale::En));
++        let runtime = cx.update(|cx| cx.new(|_| ChatRuntime::default()));
++        let host_bridge = HostBridge {
++            backend: None,
++            backend_error: None,
++            runtime: tokio_runtime.handle().clone(),
++            http: reqwest::Client::new(),
++        };
++        let (view, cx) = cx.add_window_view(|window, cx| {
++            HarnessShell::new(window, cx, runtime.clone(), host_bridge.clone())
++        });
++        view.update(cx, |this, cx| {
++            this.apply_backend_state(Some(launch::BackendState::Ready), cx);
++            assert_eq!(
++                this.model_directory_state(cx).status,
++                ModelDirectoryStatus::Loading
++            );
++            let generation = this.model_catalog_generation;
++            this.request_model_catalog(cx);
++            assert_eq!(this.model_catalog_generation, generation);
++        });
++    }
++
+     #[gpui::test]
+     async fn session_transcript_has_room_above_the_composer(cx: &mut gpui::TestAppContext) {
+         let tokio_runtime = tokio::runtime::Runtime::new().expect("tokio runtime");
+         cx.update(|cx| dsh_ui_prelude::init(cx, Appearance::Light, Locale::En));
+         let runtime = cx.update(|cx| {
+             cx.new(|_| {
+                 let mut runtime = ChatRuntime {
+                     active_session_id: Some(api::SessionId::new("test-session")),
+                     active_session_blank: Some(false),
+                     ..ChatRuntime::default()

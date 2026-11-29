@@ -1,0 +1,62 @@
+{
+  "fleet53_commit": "6839679c8d6163bd9a392e397c242a1b385b661f",
+  "fleet54_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+  "comparison": "The relevant disconnected-registry seam is unchanged at fleet54. backend.rs changed elsewhere (projection/agent preset additions), but the private construction and endpoint read remain exact; desktop composition still passes only tools+agents.",
+  "file_comparison": [
+    {
+      "path": "rust/apps/web/src/backend.rs",
+      "fleet53_sha256": "ed4913e3decca7eb5d9c360032937ffeccd54a132afa2321957a7ebe5f64f899",
+      "fleet54_sha256": "6bc8cf5942dbdc944e6f3ea6b9cdae5236e04d3e75b3c19f82d1302c160bd0d9",
+      "byte_identical": false,
+      "fleet53_bytes": 394366,
+      "fleet54_bytes": 401405
+    },
+    {
+      "path": "rust/apps/dsh/src/desktop.rs",
+      "fleet53_sha256": "ceeee96ead76982a0eb378b2e4368cf1db931ef09284c5ed83ecdbec442c9ab9",
+      "fleet54_sha256": "ceeee96ead76982a0eb378b2e4368cf1db931ef09284c5ed83ecdbec442c9ab9",
+      "byte_identical": true,
+      "fleet53_bytes": 17648,
+      "fleet54_bytes": 17648
+    },
+    {
+      "path": "rust/apps/dsh/src/desktop_remote.rs",
+      "fleet53_sha256": "584039d1bbd36a53a7f1b9c6c0a02daa924e190c566543a24cb02d5978d5de16",
+      "fleet54_sha256": "584039d1bbd36a53a7f1b9c6c0a02daa924e190c566543a24cb02d5978d5de16",
+      "byte_identical": true,
+      "fleet53_bytes": 101404,
+      "fleet54_bytes": 101404
+    },
+    {
+      "path": "rust/crates/interaction/commands/src/units/u007c/runtime.rs",
+      "fleet53_sha256": "08e433dd005c3b15918b9bd8145256f78826055ffa8e782041c73cc7ac57a5f6",
+      "fleet54_sha256": "08e433dd005c3b15918b9bd8145256f78826055ffa8e782041c73cc7ac57a5f6",
+      "byte_identical": true,
+      "fleet53_bytes": 41850,
+      "fleet54_bytes": 41850
+    },
+    {
+      "path": "rust/crates/interaction/commands/src/units/u007c/js_mirror.rs",
+      "fleet53_sha256": "0fd2a9e5f8aa772df184abbf3bbe90a7976d14b080df097657033b1fc1eef9f6",
+      "fleet54_sha256": "0fd2a9e5f8aa772df184abbf3bbe90a7976d14b080df097657033b1fc1eef9f6",
+      "byte_identical": true,
+      "fleet53_bytes": 14177,
+      "fleet54_bytes": 14177
+    },
+    {
+      "path": "rust/crates/boot/app-boot/src/units/u093a/factories.rs",
+      "fleet53_sha256": "947ee814e2ecd2b94974b6f455f85cb265762d3affd117fb30e0dcd4682127e5",
+      "fleet54_sha256": "947ee814e2ecd2b94974b6f455f85cb265762d3affd117fb30e0dcd4682127e5",
+      "byte_identical": true,
+      "fleet53_bytes": 75016,
+      "fleet54_bytes": 75016
+    }
+  ],
+  "fleet54_invariants": {
+    "backend_private_empty_registry_constructed": true,
+    "endpoint_reads_backend_runtime": true,
+    "desktop_extracts_tools_agents_only": true,
+    "desktop_extracts_commands_service": false
+  },
+  "classification": "residual fleet53 defect, not fixed by post-fleet53 native agent-plane sharing"
+}

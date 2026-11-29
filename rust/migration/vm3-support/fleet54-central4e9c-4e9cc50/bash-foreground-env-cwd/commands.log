@@ -1,0 +1,50 @@
+# Exact/representative commands run for fleet54 bash-foreground-env-cwd
+# Working directories shown explicitly; no product source files were modified.
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/bash-foreground-env-cwd
+ls -la /Users/devin/dsh-fleet54-runtime/build-manifest.json /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679
+find /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet53-central6839-6839679/bash-foreground-env-cwd -maxdepth 2 -type f -print
+cat /Users/devin/dsh-fleet54-runtime/build-manifest.json
+
+# Oracle state inspection (read-only):
+cd /Users/devin/repos/deepseek-harness && git rev-parse HEAD
+cd /Users/devin/repos/deepseek-harness && nl -ba packages/shell/tool-bash/src/index.ts | sed -n '30,60p;168,205p;420,440p;465,500p;530,605p'
+cd /Users/devin/repos/deepseek-harness && grep -nE 'workingDirectory|ensure\(|spillPath|maxSpillBytes|exitCode|null|promoteOnTimeout|run_in_background|kills the command|integer|DSH_PROFILE|nodeExecutable|profileDir|installDir|collect' <oracle files>
+
+# Exact-candidate static inspection (read-only git object access; mutable checkout state not used as evidence):
+cd /Users/devin/repos/deepseek-harness-gpui
+git show -s --format='%H%n%an%n%ad%n%s' 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 --date=iso-strict
+git show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs | nl -ba | sed -n '<focused ranges>p'
+git show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/shell/bash-sandbox/src/units/u112b/mod.rs | nl -ba | sed -n '650,682p;1288,1304p'
+git show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/subprocess/subprocess/src/execution.rs | nl -ba | sed -n '1,150p'
+git show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/shell/shell-env/src/units/u114a/mod.rs | nl -ba | sed -n '130,165p;320,390p'
+git show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/core/agent/src/live.rs | nl -ba | sed -n '462,471p'
+git diff --unified=8 6839679c8d6163bd9a392e397c242a1b385b661f 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- rust/apps/dsh/src/runtime_boot.rs
+
+# Mechanical extraction script (artifact-only writes):
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/bash-foreground-env-cwd/extract_static.py \
+  > /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/bash-foreground-env-cwd/static-extract.stdout.json \
+  2> /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/bash-foreground-env-cwd/static-extract.stderr.log
+
+# Binary freshness check:
+python3 - <<'PY'
+import json,hashlib,os,datetime
+m=json.load(open('/Users/devin/dsh-fleet54-runtime/build-manifest.json'))
+for n in ['dsh','dsh-gpui']:
+ p='/Users/devin/dsh-fleet54-runtime/'+n
+ h=hashlib.sha256(open(p,'rb').read()).hexdigest(); st=os.stat(p)
+ print(n,h,h==m['files'][n]['sha256'],st.st_size,m['files'][n]['size'],datetime.datetime.fromtimestamp(st.st_mtime,datetime.timezone.utc).isoformat(),m['files'][n]['mtime'])
+print('commit',m['candidate_commit'],'built',m['built_at'])
+PY
+
+# Runtime probe driver (DEEPSEEK_API_KEY supplied only as a process environment secret; not written):
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/bash-foreground-env-cwd/runtime_probe.py \
+  > /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/bash-foreground-env-cwd/runtime-logs/runtime-probe-driver.stdout.log \
+  2> /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/bash-foreground-env-cwd/runtime-logs/runtime-probe-driver.stderr.log
+
+# Constraints observed: no product-source edits; no commits/pushes/PRs; no branch switches; no cargo builds;
+# no broad test suites; no dependency installs; no extra worktrees; artifact contains no binaries,node_modules,
+# payload caches,.tmp extraction trees,target dirs,or large runtime state.
+
+# Runtime queue termination after 324 seconds while lock was still owned by another lane (no product process had launched):
+kill 25491

@@ -1,0 +1,13 @@
+{
+  "generated_at": "2026-11-29T11:48:22.430506Z",
+  "probe": {
+    "generationKey": "0fbfbaab0731e7a9442e6a3a",
+    "sourceRoot": "/Users/devin/dsh-central-baea",
+    "requestedEntriesCount": 172
+  },
+  "payload_root": "/Users/devin/.dsh/legacy-plugin-payload/0fbfbaab0731e7a9442e6a3a",
+  "payload_root_exists": true,
+  "node_modules_exists": true,
+  "marker_exists": true,
+  "note": "Hash probe is the exact candidate materializer copy patched to exit immediately after generationKey computation; it performs no dependency installation or payload mutation."
+}

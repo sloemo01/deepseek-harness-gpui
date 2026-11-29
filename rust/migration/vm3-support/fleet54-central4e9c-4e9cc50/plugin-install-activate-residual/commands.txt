@@ -1,0 +1,26 @@
+git -C /Users/devin/repos/deepseek-harness-gpui show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/dsh-gpui/Cargo.toml
+git -C /Users/devin/repos/deepseek-harness-gpui show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/dsh-gpui/src/plugin_manager.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/dsh-gpui/src/main.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/boot/plugin-manager/src/units/u094b/manager.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/boot/plugin-manager/src/units/u094c/operations.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/boot/plugin-manager/src/units/u094c/patch.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/boot/plugin-manager/src/units/u094a/git_transport.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/boot/app-boot/src/units/u093a/inventory.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/boot/app-boot/src/units/u093a/mod.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/boot/app-boot/src/units/u093a/profile_plugins.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-plugin-manager/src/units/u153a/config_ledger.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/client/ui-plugin-market/src/units/u157c/integration.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/dsh/src/desktop_remote.rs
+git -C /Users/devin/repos/deepseek-harness show HEAD:packages/boot/plugin-manager/src/index.ts
+git -C /Users/devin/repos/deepseek-harness show HEAD:packages/client/ui-plugin-market/src/client/index.ts
+git -C /Users/devin/repos/deepseek-harness show HEAD:packages/client/ui-plugin-manager/src/client/config-ledger.ts
+git -C /Users/devin/repos/deepseek-harness show HEAD:packages/bundle/base/cordis.patch.yml
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'dsh-client-ui-plugin-market|PluginMarket|plugin_market' 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- rust/apps/dsh-gpui
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'plugins\.tab|discover' 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- rust/apps/dsh-gpui
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'PLUGIN_MANAGER_(INSTALL_LOG|UPDATE_STATE|INSTALL_STATE)_EVENT' 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- rust/crates/boot/plugin-manager/src/units/u094b/manager.rs
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E ChangeApplication::Overridden 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- rust/crates/boot/plugin-manager/src/units/u094b/manager.rs
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E choose_git_transport 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- rust/crates/boot/plugin-manager/src/units
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'dsh-hmr|Hmr|hmr' 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- rust/crates/boot/app-boot/src/units/u093a
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'ConfigLedgerSource|ConfigLedger::default|rebuild_official_items' 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- rust/apps/dsh-gpui/src/plugin_manager.rs
+sh acquire-and-run.sh   # waits for atomic mkdir /tmp/dsh54-runtime-lock, writes owner/pid, runs runtime_validate.py, removes lock
+python3 finalize.py   # assemble result/evidence/pass-fail matrix; rerun after runtime if lock is acquired

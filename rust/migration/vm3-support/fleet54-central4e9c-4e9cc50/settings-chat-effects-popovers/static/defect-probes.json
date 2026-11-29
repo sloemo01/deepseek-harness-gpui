@@ -1,0 +1,20 @@
+{
+ "generated_at": "2026-11-29T11:36:06Z",
+ "candidate": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+ "probes": {
+  "policy_aware_view_exists_but_no_shell_reference": true,
+  "transcript_settings_only_mirror_rows": true,
+  "transcript_user_fixed_14_22": true,
+  "assistant_markdown_handler_none": true,
+  "font_fallback_first_only": true,
+  "transcript_direct_rpc_no_revision": true,
+  "enter_direct_rpc_no_revision": true,
+  "popupselect_absent": true,
+  "compact_false_count": 2,
+  "permission_error_appended_below_row": true,
+  "language_selector_mouse_only": true,
+  "enter_row_no_keydown_or_outside_dismiss": true,
+  "transcript_row_no_keydown": true,
+  "font_family_rows_static_text": true
+ }
+}

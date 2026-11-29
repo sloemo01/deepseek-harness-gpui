@@ -1,0 +1,32 @@
+--- rust/crates/interaction/commands/src/units/u007c/types.rs:176-191 @ 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057
+   176	/// Handler-free immutable command view returned to UI adapters.
+   177	#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+   178	#[serde(rename_all = "camelCase")]
+   179	pub struct CommandDescriptor {
+   180	    /// Stable plugin-owned identity; absent for definitions without
+   181	    /// identity-based client behavior.
+   182	    #[serde(skip_serializing_if = "Option::is_none", default)]
+   183	    pub definition_id: Option<CommandDefinitionId>,
+   184	    /// Lowercase command name without the leading slash.
+   185	    pub name: String,
+   186	    /// Human-readable summary used in discovery UI.
+   187	    pub description: String,
+   188	    /// Optional free-form input hint advertised to capable clients.
+   189	    #[serde(skip_serializing_if = "Option::is_none", default)]
+   190	    pub input: Option<CommandInputDescriptor>,
+   191	}
+--- rust/apps/web/src/backend.rs:5423-5436 @ 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057
+  5423	    // Oracle anchor: `packages/interaction/commands/src/index.ts` `list` —
+  5424	    // name-sorted effective descriptors of the receiving agent's scope after
+  5425	    // scoped shadowing, read live from the one backend-owned registry.
+  5426	    register_unary(&mut dispatcher, "commands", "list", vec!["agentId"], {
+  5427	        let backend = backend.clone();
+  5428	        Arc::new(move |args, _invocation| {
+  5429	            let backend = backend.clone();
+  5430	            Box::pin(async move {
+  5431	                let agent_id: String = decode(&args, 0, "commands/list agentId")?;
+  5432	                let scope = ScopeKey::new(agent_id);
+  5433	                encode(backend.command_runtime().list(Some(&scope)))
+  5434	            })
+  5435	        })
+  5436	    });

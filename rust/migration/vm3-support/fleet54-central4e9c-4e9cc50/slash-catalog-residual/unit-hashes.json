@@ -1,0 +1,50 @@
+[
+  {
+    "path": "rust/apps/dsh-gpui/src/main.rs",
+    "fleet53_blob": "ce7f4304788b92e42ad23317d8f9a3a52360ff9d",
+    "candidate_blob": "7d61952304c5045d52e95c0dec5282f3979865ea",
+    "same_as_fleet53": false
+  },
+  {
+    "path": "rust/apps/dsh-gpui/Cargo.toml",
+    "fleet53_blob": "b83341eec7d1700ba415b2c289ff916dafce8fc8",
+    "candidate_blob": "b83341eec7d1700ba415b2c289ff916dafce8fc8",
+    "same_as_fleet53": true
+  },
+  {
+    "path": "rust/crates/client/ui-commands/src/units/u144b/mod.rs",
+    "fleet53_blob": "7c5c2cff12c401e247acf332c0804adf8132cd84",
+    "candidate_blob": "7c5c2cff12c401e247acf332c0804adf8132cd84",
+    "same_as_fleet53": true
+  },
+  {
+    "path": "rust/crates/client/ui-commands/src/units/u144b/catalog.rs",
+    "fleet53_blob": "5d8afe86505de0a643b3fd864602a7718f8058d5",
+    "candidate_blob": "5d8afe86505de0a643b3fd864602a7718f8058d5",
+    "same_as_fleet53": true
+  },
+  {
+    "path": "rust/crates/client/ui-commands/src/units/u144b/surface.rs",
+    "fleet53_blob": "a73e5bd7db9b450071b7d104114df1db3561ab09",
+    "candidate_blob": "a73e5bd7db9b450071b7d104114df1db3561ab09",
+    "same_as_fleet53": true
+  },
+  {
+    "path": "rust/crates/client/ui-commands/src/units/u144b/skill_menu.rs",
+    "fleet53_blob": "2fbda6b0806d612abce4419e900db65715e80116",
+    "candidate_blob": "2fbda6b0806d612abce4419e900db65715e80116",
+    "same_as_fleet53": true
+  },
+  {
+    "path": "rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs",
+    "fleet53_blob": "2848873687416144ba3775a4aa57ae4655b06ff6",
+    "candidate_blob": "2848873687416144ba3775a4aa57ae4655b06ff6",
+    "same_as_fleet53": true
+  },
+  {
+    "path": "rust/crates/util/text-search/src/units/u078a/mod.rs",
+    "fleet53_blob": "5df148962edf73efddae020c6b7ff452f0ecd517",
+    "candidate_blob": "5df148962edf73efddae020c6b7ff452f0ecd517",
+    "same_as_fleet53": true
+  }
+]

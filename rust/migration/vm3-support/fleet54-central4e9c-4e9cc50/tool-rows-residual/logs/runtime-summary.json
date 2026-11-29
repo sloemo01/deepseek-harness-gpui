@@ -1,0 +1,64 @@
+{
+  "backend_ready": true,
+  "backend_ready_event": {
+    "action": "backend_ready",
+    "exit": null,
+    "observed_at": "2026-11-29T11:41:18.452759Z",
+    "ready": true,
+    "utc": "2026-11-29T11:41:18.452893Z"
+  },
+  "binary_built_at": "2026-11-29T11:33:17.537254+00:00",
+  "exit": null,
+  "final_launch": {
+    "action": "launch",
+    "binary": "/Users/devin/dsh-fleet54-runtime/dsh-gpui",
+    "binary_built_at": "2026-11-29T11:33:17.537254+00:00",
+    "launched_at": "2026-11-29T11:41:05.281234Z",
+    "pid": 43306,
+    "utc": "2026-11-29T11:41:05.283034Z"
+  },
+  "final_lock": {
+    "checked_at": "2026-11-29T11:44:38.309542Z",
+    "owner": "lane=bash-jobs-lifecycle-residual fleet54\npid=29721\nacquired=2026-11-29T11:42:15Z\n",
+    "path": "/tmp/dsh54-runtime-lock",
+    "pid": "29721",
+    "present": true
+  },
+  "foreground_note": "the full-screen screenshots show the System Settings menu bar rather than the DSH app menu bar, so synthetic clicks may not have selected the session row; this is a probe limitation, not a product finding",
+  "interaction_screenshots_byte_identical": true,
+  "launch_performed": true,
+  "launched_at": "2026-11-29T11:41:05.281234Z",
+  "lock": "/tmp/dsh54-runtime-lock",
+  "lock_timeout_count": 1,
+  "lock_wait_count": 243,
+  "note": "serialized launch plus seeded-session row clicks; transcript row verdicts remain static-mechanical unless screenshots document hydration",
+  "observed_at": "2026-11-29T11:44:38.310038Z",
+  "process_tree_finished": {
+    "action": "process_tree_finished",
+    "exit": -15,
+    "finished_at": "2026-11-29T11:41:27.783369Z",
+    "pid": 43306,
+    "utc": "2026-11-29T11:41:27.783543Z"
+  },
+  "screenshots": [
+    {
+      "bytes": 1499467,
+      "captured_at": "2026-11-29T11:41:18.645037Z",
+      "file": "screenshots/00-launch.png",
+      "sha256": "8e23df7b735352b8b68da96609dce29179381c4bd9aa37e18df391bc9cf41e52"
+    },
+    {
+      "bytes": 1498084,
+      "captured_at": "2026-11-29T11:41:23.357266Z",
+      "file": "screenshots/02-first-session-row.png",
+      "sha256": "b86f28518f11753cd7d4e1e116aa6a72b829af1ac8c0e45c4433936ee784aca3"
+    },
+    {
+      "bytes": 1498084,
+      "captured_at": "2026-11-29T11:41:27.579911Z",
+      "file": "screenshots/02-second-session-row.png",
+      "sha256": "b86f28518f11753cd7d4e1e116aa6a72b829af1ac8c0e45c4433936ee784aca3"
+    }
+  ],
+  "status": "fresh-binary launch completed; seeded-session click probe was hydration/selection-inconclusive (interaction screenshots byte-identical and transcript did not appear), so row verdicts are static-mechanical"
+}

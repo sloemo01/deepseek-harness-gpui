@@ -1,0 +1,1122 @@
+diff --git a/rust/apps/web/src/backend.rs b/rust/apps/web/src/backend.rs
+index 59d829cab..092d8c9be 100644
+--- a/rust/apps/web/src/backend.rs
++++ b/rust/apps/web/src/backend.rs
+@@ -1,47 +1,46 @@
+ //! Browser product backend composition.
+ //!
+ //! This module is the composition root between the canonical Typert gateway and
+ //! the migrated Workspace/Session domain implementations. It registers real
+ //! Remote methods; it does not implement a parallel browser protocol.
+ 
+ use std::collections::{BTreeMap, BTreeSet, HashMap};
+ use std::future::Future;
+ use std::io::Write as _;
+ use std::path::{Path, PathBuf};
+ use std::pin::Pin;
+-use std::sync::atomic::{AtomicU64, Ordering};
+ use std::sync::{Arc, Mutex as SyncMutex};
+ use std::time::Duration;
+ 
+ use async_stream::stream;
+ use async_trait::async_trait;
+ use dsh_api_gateway::units::u001::error::RemoteFailure;
+ use dsh_api_gateway::units::u001::gateway::{
+     GatewayInvocation, LookupProvider, RegisteredRemoteMethod, RemoteMethodHandler,
+     TypertGatewayDispatcher,
+ };
+ use dsh_api_gateway::units::u001::host_events::RemoteEventBroker;
+ use dsh_api_gateway::units::u001::types::{
+     InvocationDescriptor, InvocationParameterDescriptor, InvocationParameterSource,
+     InvocationReceiver, RemoteMethodMode, StrictCodec, TypertCodec, UplinkDescriptor,
+ };
+ use dsh_api_session_controller::units::u002::catalog::{
+     LlmModelListEntry, LlmRegistryFacade, LlmResolvedModel, LlmResolvedReasoning,
+     build_model_catalog,
+ };
+ use dsh_api_session_controller::units::u002::commands::CommandAgentResolver;
+ use dsh_api_session_controller::units::u002::composer::{
+     ModelApiKeyResolver, TurnCompositionServices,
+ };
+ use dsh_api_session_controller::units::u002::live::{LiveAgentHost, StaticDefaultModel};
+ use dsh_api_session_controller::units::u002::wire::ModelSelection as AgentModelSelection;
+ use dsh_api_session_controller::units::u002::wire::{ModelReasoningEffort, ModelSelection};
+ use dsh_api_session_controller::units::u003::host::SessionCommandServing;
+ use dsh_api_session_controller::units::u003::wire::{
+     AssistantStreamOutcome, LlmAttemptId, SESSION_SEARCH_RESULT_LIMIT,
+     SESSION_SEARCH_SNIPPET_MAX_CODE_POINTS, SessionAddress, SessionAssistantStreamFrame,
+     SessionControlBaseline, SessionControlFrame, SessionCreateRequest, SessionCreateValue,
+     SessionFollowFrame, SessionFollowRequest, SessionId as WireSessionId, SessionListValue,
+     SessionProjectionBaseline, SessionProjectionChangeValue, SessionProjectionHints,
+     SessionProjectionHintsKind, SessionProjectionsRequest, SessionProjectionsValue,
+     SessionPromptRequest, SessionRenameRequest, SessionRenameValue, SessionSearchItem,
+@@ -103,71 +102,71 @@ use dsh_host_directory_picker_browse::units::u005c::{
+     DirectoryPickerBrowseCapability, DirectoryPickerErrorCode,
+ };
+ use dsh_host_directory_picker_native::units::u008c::{
+     DirectoryPickerNativeCapability, NativeDirectoryPicker,
+ };
+ use dsh_interaction_commands::units::u007c::{CommandRuntime, ScopeKey};
+ use dsh_llm_llm::units::u085b::types::LlmModelDiscoveryRequest;
+ use dsh_llm_llm::units::u085c::runtime::LlmRuntime;
+ use dsh_session_session_persistence::{
+     SessionPersistence, SessionPersistenceRuntime, SessionPersistenceRuntimeError,
+ };
+ use dsh_session_session_persistence_jsonl::JsonlCompression;
+ use dsh_session_session_persistence_jsonl::units::u020b::JsonlSessionPersistence;
+ use dsh_session_session_projection::integration::{SessionProjectionRuntime, projection_event};
+ use dsh_session_session_projection::units::u038a::{ProjectionEvent, ProjectionSession};
+ use dsh_session_session_title::units::u037c::normalize::normalize_session_title;
+ use dsh_util_native_command::units::u082c::NativeCommandSignal;
+ use dsh_workspace_workspace::units::u036b::{
+     ArchiveSessionOptions, MemorySessionCatalog, SessionCatalog,
+     SessionHeader as WorkspaceSessionHeader, SessionId as WorkspaceSessionId, WorkspaceDomainState,
+     WorkspaceError, WorkspacePersistence, WorkspaceRecord, WorkspaceRegistry,
+     WorkspaceRegistrySnapshot,
+ };
+ use futures::stream::{BoxStream, StreamExt};
+ use serde::{Deserialize, Serialize};
+ use serde::de::DeserializeOwned;
+ use serde_json::{Value, json};
+ use tokio::io::AsyncReadExt;
+ use tokio::sync::{Mutex as AsyncMutex, Mutex, broadcast};
+ use tokio::time::MissedTickBehavior;
+ use tokio_util::sync::CancellationToken as TokioCancellationToken;
+ 
+ use crate::account_backend::AccountBackend;
+ use crate::shortcuts::{
+     BrowserShortcutsBackend, MAX_SHORTCUT_DEFINITIONS, MAX_SHORTCUT_DEFINITIONS_BYTES,
+-    MAX_SHORTCUT_EDIT_BYTES,
++    MAX_SHORTCUT_EDIT_BYTES, SHORTCUTS_SETTINGS_NAMESPACE,
+ };
+ use crate::terminal::{LocalTerminalRuntime, TerminalSessionCwdMap};
+ use crate::workspace_files::{
+     ByteReadOptions, PageRange, WorkspaceFileScopeWire, WorkspaceFilesConfig, WorkspaceFilesHost,
+ };
+ 
+ fn failure(code: &str, message: impl Into<String>) -> RemoteFailure {
+     RemoteFailure::with_details(code, message.into(), serde_json::Map::new())
+ }
+ 
+ fn failure_with_details(code: &str, message: impl Into<String>, details: Value) -> RemoteFailure {
+     let details = match details {
+         Value::Object(details) => details,
+         _ => serde_json::Map::new(),
+     };
+     RemoteFailure::with_details(code, message.into(), details)
+ }
+ 
+ fn bad_request(message: impl Into<String>) -> RemoteFailure {
+     failure("gateway/bad-request", message)
+ }
+ 
+ fn internal(message: impl Into<String>) -> RemoteFailure {
+     failure("gateway/internal", message)
+ }
+ 
+ fn plugin_manager_remote_failure(
+     error: dsh_boot_plugin_manager::units::u094b::manager::PluginManagerRemoteFailure,
+ ) -> RemoteFailure {
+     RemoteFailure::with_details(&error.code, error.message, error.details)
+ }
+ 
+ /// Rebuild the oracle service's named argument object from the Typert gateway's
+ /// positional invocation vector. Missing trailing optional arguments stay absent;
+ /// explicit null remains visible so required-argument validation stays owned by
+@@ -826,70 +825,71 @@ impl SettingsFileWatch {
+             watch_settings_file(file, state, events, io).await;
+         });
+         Self { task }
+     }
+ }
+ 
+ impl Drop for SettingsFileWatch {
+     fn drop(&mut self) {
+         self.task.abort();
+     }
+ }
+ 
+ #[derive(Clone)]
+ pub(crate) struct SettingsBackend {
+     file: Arc<PathBuf>,
+     pub(crate) state: Arc<SyncMutex<Value>>,
+     events: Arc<SyncMutex<Option<RemoteEventBroker>>>,
+     io: Arc<AsyncMutex<()>>,
+     _watch: Arc<SettingsFileWatch>,
+ }
+ 
+ fn settings_defaults() -> Value {
+     json!({
+         "ui-settings-general": {"welcomeNoticeVersion": null},
+         "ui-settings-models": {"credentialOnboarding": null},
+         "ui-settings-account": {"version": 1, "step": "welcome", "purpose": null, "process": null, "completion": null, "usage": "compact", "developerTools": false},
+         "ui-chat": {"transcriptView": null, "collapseTiming": "completion", "foldedReplies": "all", "performanceUsage": "detailed", "linkOpening": "sidebar"},
+         "ui-conversation": {"busyEnter": "queue"},
+         "ui-settings": {"enabled": false},
+         "locale": {"preference": null},
+         "ui-theme": {"preference": "system"},
+         "permission": {"defaultPreset": null},
+         "action-cards": {"enabled": true},
+         "session-log-deepseek": {"enabled": false},
+         "llm": {"providers": {}},
++        (SHORTCUTS_SETTINGS_NAMESPACE): null,
+     })
+ }
+ 
+ fn merge_json(target: &mut Value, patch: Value) {
+     match (target, patch) {
+         (Value::Object(target), Value::Object(patch)) => {
+             for (key, value) in patch {
+                 merge_json(target.entry(key).or_insert(Value::Null), value);
+             }
+         }
+         (target, patch) => *target = patch,
+     }
+ }
+ 
+ async fn read_settings_document_bytes(path: &Path) -> Result<Option<Vec<u8>>, String> {
+     let file = match tokio::fs::File::open(path).await {
+         Ok(file) => file,
+         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+         Err(error) => return Err(error.to_string()),
+     };
+     let mut bytes = Vec::new();
+     file.take((SETTINGS_DOCUMENT_MAX_BYTES + 1) as u64)
+         .read_to_end(&mut bytes)
+         .await
+         .map_err(|error| error.to_string())?;
+     if bytes.len() > SETTINGS_DOCUMENT_MAX_BYTES {
+         return Err(format!(
+             "settings document exceeds the {} byte budget",
+             SETTINGS_DOCUMENT_MAX_BYTES
+         ));
+     }
+     Ok(Some(bytes))
+ }
+ 
+ /// Project the durable document into the complete namespace value set it
+@@ -2241,83 +2241,83 @@ async fn activate_legacy_tooling(
+                 .or_insert_with(|| Value::String(cwd.to_owned()));
+         }
+         let spec = JsPluginSpec::new(&entry.id, &entry.specifier)
+             .with_base_url(base_url.clone())
+             .with_config(config);
+         runtime
+             .mount(&JsBridgePlugin::new(spec))
+             .await
+             .map_err(|error| {
+                 format!("legacy tool entry {} failed to activate: {error}", entry.id)
+             })?;
+     }
+     Ok(LegacyToolingRuntime {
+         runtime: Some(runtime),
+     })
+ }
+ 
+ pub struct BrowserBackend {
+     workspace: WorkspaceRegistry,
+     persistence: JsonlSessionPersistence,
+     runtime: SessionPersistenceRuntime,
+     catalog: Arc<MemorySessionCatalog>,
+     session_cwds: TerminalSessionCwdMap,
+     terminals: Arc<TerminalController<LocalTerminalRuntime>>,
+     workspace_events: broadcast::Sender<WorkspaceFollowFrame>,
+     session_events: broadcast::Sender<(String, SessionWireEvent)>,
+     control_events: broadcast::Sender<SessionControlFrame>,
+     workspace_mutations: Mutex<()>,
+     directory_picker: ComposedDirectoryPicker,
+     documents_directory: Option<String>,
+     documents_lookup_timeout: Duration,
+     workspace_file_max_entries: usize,
+     projections: Arc<SessionProjectionRuntime>,
+     projection_tokens: SyncMutex<HashMap<String, u64>>,
+     projection_session_ids: Arc<SyncMutex<HashMap<u64, String>>>,
+-    next_projection_token: AtomicU64,
+     session_create_lock: AsyncMutex<()>,
+     command_serving: SyncMutex<Option<Arc<SessionCommandServing>>>,
+     /// Canonical slash-command registry owning the `commands/list` Remote
+     /// surface. Command plugins register into this one runtime as their
+     /// migration units land; the endpoint reads the live registry, so the
+     /// catalog is never a second handwritten copy.
+     command_runtime: Arc<CommandRuntime>,
+     skills: crate::skills::BrowserSkills,
+     /// Late-bound profile manager. One Arc cell only; inventory is read live on
+     /// every Remote call, never cached into a second growing authority.
+     plugin_manager: SyncMutex<Option<Arc<PluginManager>>>,
+     agent_host: LiveAgentHost,
++    agent_presets: Option<Arc<dsh_preset_agent_preset_registry::units::u103b::AgentPresetRegistry>>,
+     default_model: AgentModelSelection,
+     default_model_service: Arc<crate::command_plane::SettingsDefaultModel>,
+     model_registry: Arc<dyn LlmRegistryFacade>,
+     session_event_objects: SyncMutex<HashMap<String, (u64, CoreSessionStatusConnector)>>,
+     reading: SessionStatusService,
+     feedback_mutations: AsyncMutex<()>,
+     account: AccountBackend,
+     settings: SettingsBackend,
+     shortcuts: BrowserShortcutsBackend,
+     credentials: CredentialsBackend,
+     home: String,
+     cwd: String,
+     _builtin_tool_registrations: Vec<ToolRegistration>,
+     _legacy_runtime: Option<LegacyToolingRuntime>,
+     _title_plane: crate::title_plane::TitlePlane,
+ }
+ 
+ fn truncate_code_points(text: &str, limit: usize) -> String {
+     text.chars().take(limit).collect()
+ }
+ 
+ fn event_content_text(data: &Value) -> String {
+     data.get("content")
+         .or_else(|| {
+             data.get("message")
+                 .and_then(|message| message.get("content"))
+         })
+         .and_then(Value::as_array)
+         .into_iter()
+         .flatten()
+         .filter_map(|part| {
+             (part.get("type").and_then(Value::as_str) == Some("text"))
+                 .then(|| part.get("text").and_then(Value::as_str).unwrap_or_default())
+         })
+         .collect::<Vec<_>>()
+@@ -2541,169 +2541,176 @@ impl BrowserBackend {
+         let default_model = AgentModelSelection {
+             provider: std::env::var("DSH_BROWSER_MODEL_PROVIDER")
+                 .unwrap_or_else(|_| "nvidia-nim".to_owned()),
+             model: std::env::var("DSH_BROWSER_MODEL")
+                 .unwrap_or_else(|_| "nvidia/nemotron-3.5-bolt-e4b".to_owned()),
+             reasoning_effort: std::env::var("DSH_BROWSER_REASONING_EFFORT").ok(),
+         };
+         let api_key_resolver = Arc::new(BackendModelApiKeyResolver::new(
+             credentials.provider.clone(),
+         ));
+         let attachments = crate::command_plane::open_attachment_store(state_root);
+         let standalone_tooling = profile.as_ref().map(|(profile, _)| {
+             Ok::<_, String>(ProfileTooling {
+                 tools: profile.get::<ToolRegistry>("tools").ok_or("web profile has no tools service")?,
+                 presets: profile.get("agentPresets").ok_or("web profile has no agentPresets service")?,
+                 agents: runtime.agents(),
+             })
+         }).transpose()?;
+         let (tool_registry, live_presets, builtin_tool_registrations) =
+             match standalone_tooling.or(options.profile_tooling) {
+                 Some(profile) => {
+                     if options.legacy_tools.is_some() {
+                         return Err(
+                             "profile tooling and standalone legacy tooling are mutually exclusive"
+                                 .into(),
+                         );
+                     }
+                     (profile.tools, Some(profile.presets), Vec::new())
+                 }
+                 None => {
+                     let registry = Arc::new(ToolRegistry::new());
+                     let bash = register_native_bash_tool(&registry)?;
+                     (registry, None, vec![bash])
+                 }
+             };
++        if live_presets.is_some() {
++            projections
++                .register_projection(Arc::new(
++                    dsh_preset_agent_preset_registry::units::u103b::types::AgentPresetProjection,
++                ))
++                .map_err(|error| format!("agentPreset projection registration failed: {error}"))?;
++        }
+         let legacy_runtime = match &options.legacy_tools {
+             Some(tooling) => {
+                 Some(activate_legacy_tooling(tooling, tool_registry.clone(), &cwd).await?)
+             }
+             None => None,
+         };
+         // The session-title plane composes over the same live-agent registry
+         // the persistence runtime hands to the session host, so titles
+         // generate and stream for every agent the composition activates.
+         let title_plane = crate::title_plane::install_title_plane(
+             projections.as_ref(),
+             runtime.agents(),
+             api_key_resolver.clone(),
+         )?;
+         let titles = Arc::new(crate::title_plane::ServiceTitleFacade::new(
+             title_plane.service(),
+             runtime.agents(),
+         ));
+         let mut turn_composition = TurnCompositionServices::nvidia_nim_with_api_key_resolver(
+             tool_registry,
+             api_key_resolver.clone(),
+         );
+         let preset_dispatcher = if let Some((profile, dispatcher)) = profile {
+             let system_prompt = profile.get::<SystemPrompt>("systemPrompt").ok_or("web profile has no systemPrompt service")?;
+             turn_composition = turn_composition.with_system_prompt(system_prompt);
+             let bridge = profile.get::<dsh_cordis::js_bridge::JsCompatFacade>(dsh_cordis::js_bridge::JS_BRIDGE_SERVICE_KEY)
+                 .ok_or("web profile has no JS compatibility bridge")?;
+             turn_composition = turn_composition.with_js_bridge(bridge.bridge().clone());
+             let registry = live_presets.as_ref().ok_or("web profile has no agentPresets service")?;
+             turn_composition = turn_composition.with_preset_registry(registry.clone());
+             let default = registry.resolve(None).await.map_err(|error| error.to_string())?;
+             if let Some(error) = default.broken {
+                 return Err(format!("Agent preset {} is unavailable: {error}", default.id));
+             }
+             Some(dispatcher)
+         } else {
+             None
+         };
+         let (services, shared) = crate::command_plane::command_plane_services(
+             workspace.clone(),
+             projections.clone(),
+             settings.clone(),
+             api_key_resolver.clone(),
+             attachments,
+             runtime.clone(),
+             turn_composition,
+             crate::command_plane::ComposedModelRoute {
+                 provider: default_model.provider.clone(),
+                 model: default_model.model.clone(),
+             },
+             cwd.clone(),
+             Some(titles),
+         );
+         runtime.install_projection_runtime(projections.clone());
+         let model_registry = services.llm.clone();
+         let composition =
+             dsh_api_session_controller::units::u002::composition::NativeSessionComposition::compose_with_preset_binding(
+                 services,
+-                |agents| live_presets.map(|registry| match preset_dispatcher {
++                |agents| live_presets.clone().map(|registry| match preset_dispatcher {
+                     Some(dispatcher) => dsh_api_session_controller::units::u002::presets::register_live_agent_preset_remote(dispatcher, registry, agents),
+                     None => dsh_api_session_controller::units::u002::presets::LiveAgentPresetRegistryFacade::new(registry, agents),
+                 }),
+             );
+         // The fork-query and upload facades late-bind exactly this one host;
+         // composition is fully assembled before any command can execute.
+         let _ = shared.host.set(composition.host.clone());
+         let default_model_service = shared.default_model.clone();
+         let agent_host = composition.host.clone();
+         let command_port = composition.command_port.clone();
+         let plugin_manager = if options.compose_plugin_manager {
+             Some(open_web_plugin_manager(state_root)?)
+         } else {
+             None
+         };
+         let backend = Arc::new(Self {
+             workspace,
+             persistence,
+             runtime,
+             catalog,
+             session_cwds,
+             terminals,
+             workspace_events,
+             session_events,
+             control_events,
+             workspace_mutations: Mutex::new(()),
+             directory_picker,
+             documents_directory: options.documents_directory,
+             documents_lookup_timeout: options.documents_lookup_timeout,
+             workspace_file_max_entries: options.workspace_file_max_entries,
+             projections,
+             projection_tokens: SyncMutex::new(HashMap::new()),
+             projection_session_ids,
+-            next_projection_token: AtomicU64::new(1),
+             session_create_lock: AsyncMutex::new(()),
+             command_serving: SyncMutex::new(None),
+             skills: crate::skills::BrowserSkills::new()?,
+             command_runtime: Arc::new(CommandRuntime::new()),
+             plugin_manager: SyncMutex::new(plugin_manager),
+             agent_host,
++            agent_presets: live_presets,
+             default_model,
+             default_model_service,
+             model_registry,
+             session_event_objects: SyncMutex::new(HashMap::new()),
+             reading: SessionStatusService::new(),
+             feedback_mutations: AsyncMutex::new(()),
+             account,
+             settings,
+             shortcuts,
+             credentials,
+             home,
+             cwd,
+             _builtin_tool_registrations: builtin_tool_registrations,
+             _legacy_runtime: legacy_runtime,
+             _title_plane: title_plane,
+         });
+         backend.install_command_serving(Arc::new(SessionCommandServing::new(command_port)));
+         let weak = Arc::downgrade(&backend);
+         backend.agent_host.live_registry().observe_lifecycle(move |agent, edge| {
+             if edge == dsh_core_agent::AgentLifecycleEdge::Created
+                 && let Some(backend) = weak.upgrade()
+             {
+                 backend.observe_live_session(agent.session());
+             }
+         });
+         Ok(backend)
+     }
+ 
+     /// Install the production Session command-plane serving adapter. When a
+     /// full command plane is present it owns the oracle command semantics;
+     /// otherwise this backend still executes prompt and cancel through the
+     /// directly composed live agent host while fork, attachment, and queued
+     /// update operations fail loudly rather than fabricating those writes.
+     pub fn install_command_serving(&self, serving: Arc<SessionCommandServing>) {
+         *self.command_serving.lock().expect("poisoned") = Some(serving);
+@@ -2750,71 +2757,71 @@ impl BrowserBackend {
+                 management_available: Some(true),
+                 entries,
+                 agent_presets: None,
+             },
+         )
+     }
+ 
+     /// Forward committed settings and credential revisions through the Host's
+     /// Remote event owner. Both projections keep no subscriber task or cache:
+     /// settings publishes at its commit point, while credential writes forward
+     /// the store events observed by their serialized write generation.
+     pub fn install_settings_event_broker(&self, broker: RemoteEventBroker) {
+         self.settings.set_event_broker(broker.clone());
+         self.credentials.set_event_broker(broker);
+     }
+ 
+     fn command_serving(&self) -> Option<Arc<SessionCommandServing>> {
+         self.command_serving.lock().expect("poisoned").clone()
+     }
+ 
+     /// The backend-owned slash-command registry. Mirrors the oracle
+     /// `commands` service: one runtime every command plugin registers into.
+     pub fn command_runtime(&self) -> Arc<CommandRuntime> {
+         self.command_runtime.clone()
+     }
+ 
+     /// Stable runtime token for one session id. Tokens are never reused across
+     /// distinct sessions, so watermark cells of different sessions cannot
+     /// alias; the maps grow only with the number of distinct sessions served,
+     /// which the durable session set already bounds.
+     fn projection_token(&self, session_id: &str) -> u64 {
+         let mut tokens = self.projection_tokens.lock().expect("poisoned");
+         if let Some(token) = tokens.get(session_id) {
+             return *token;
+         }
+-        let token = self.next_projection_token.fetch_add(1, Ordering::Relaxed);
++        let token = self.projections.allocate_facade_token();
+         tokens.insert(session_id.to_owned(), token);
+         self.projection_session_ids
+             .lock()
+             .expect("poisoned")
+             .insert(token, session_id.to_owned());
+         token
+     }
+ 
+     /// One cold projection facade over a session's already-read events.
+     fn projection_facade(
+         &self,
+         session_id: &str,
+         header: &CoreSessionHeader,
+         events: Arc<Vec<EventEnvelope>>,
+     ) -> BackendProjectionSession {
+         BackendProjectionSession {
+             token: self.projection_token(session_id),
+             header_json: serde_json::to_value(header).unwrap_or(Value::Null),
+             inherited: find_inherited_event_count(&events).get(),
+             events,
+         }
+     }
+ 
+     /// Exact projection baseline for one Session, preferring the live
+     /// attachment facade so baseline reads and event-driven updates share one
+     /// watermark cell. Cold Sessions keep the backend-owned stable facade;
+     /// live Sessions never duplicate projection state under a second token.
+     fn projection_baseline_for_session(
+         &self,
+         session_id: &str,
+         header: &CoreSessionHeader,
+         events: Arc<Vec<EventEnvelope>>,
+     ) -> SessionProjectionBaseline {
+         let id = CoreSessionId::from(session_id);
+         if let Some(facade) = self.projections.facade_of(&id) {
+@@ -4220,92 +4227,103 @@ impl BrowserBackend {
+             .map_err(|error| internal(format!("session cwd '{cwd}' is unavailable: {error}")))?
+             .is_dir()
+         {
+             return Err(internal(format!(
+                 "failed to ensure project directory \"{cwd}\": path is not a directory"
+             )));
+         }
+         let _create_guard = self.session_create_lock.lock().await;
+         let reusable = |session_id: &str| {
+             !self
+                 .workspace
+                 .archived_session_ids()
+                 .iter()
+                 .any(|id| id.as_str() == session_id)
+                 && workspace.as_ref().is_none_or(|workspace| {
+                     workspace
+                         .session_ids()
+                         .iter()
+                         .any(|id| id.as_str() == session_id)
+                 })
+         };
+         let resolution = self
+             .resolve_session_create(
+                 request.session_id.as_ref().map(|id| id.as_str()),
+                 &cwd,
+                 reusable,
+             )
+             .await?;
+         let (id, reused, current_agent_preset) = match resolution {
+             SessionCreateResolution::Create(id) => (id, false, None),
+             SessionCreateResolution::Reuse {
+                 id,
+                 current_agent_preset,
+             } => (id, true, current_agent_preset),
+         };
+-        let mut response_agent_preset = request.agent_preset.clone();
+-        if reused {
+-            if response_agent_preset.is_none() {
+-                response_agent_preset = current_agent_preset.clone();
++        let target_preset = if let Some(registry) = &self.agent_presets {
++            let resolved = registry
++                .resolve(request.agent_preset.as_deref())
++                .await
++                .map_err(|error| failure("session/create-failed", error.to_string()))?;
++            if let Some(error) = resolved.broken {
++                return Err(failure(
++                    "session/create-failed",
++                    format!("Agent preset {} is unavailable: {error}", resolved.id),
++                ));
+             }
+-            if let Some(target) = request.agent_preset.as_deref()
++            Some(resolved.id)
++        } else {
++            request.agent_preset.clone()
++        };
++        let response_agent_preset = target_preset.clone().or(current_agent_preset.clone());
++        if reused {
++            if let Some(target) = target_preset.as_deref()
+                 && current_agent_preset.as_deref() != Some(target)
+             {
+                 let (_, events) = self.read_session(id.as_str()).await?;
+                 let item = event(
+                     "agent-preset/selected",
+                     events.len() as u64,
+                     json!({"agentPreset": target}),
+                 )?;
+                 self.append_events(id.as_str(), vec![item]).await?;
+-                response_agent_preset = Some(target.to_owned());
+             }
+         }
+         if !reused {
+             let mut header = CoreSessionHeader::new(id.clone(), now_ms() as u64);
+             header.cwd = Some(cwd);
+-            header.agent_preset = request.agent_preset.clone();
++            header.agent_preset = target_preset;
+             if let Some(cwd) = &header.cwd {
+                 self.session_cwds
+                     .lock()
+                     .expect("terminal session cwd map poisoned")
+                     .insert(id.as_str().to_owned(), cwd.clone());
+             }
+             header
+                 .validate(Some(&id))
+                 .map_err(|error| bad_request(error.to_string()))?;
+             let session = self
+                 .runtime
+                 .create_session(header.clone())
+                 .await
+                 .map_err(|error| failure("session/create-failed", error.to_string()))?;
+             self.runtime
+                 .flush_session(&session)
+                 .await
+                 .map_err(|error| failure("session/create-failed", error.to_string()))?;
+             self.forward_live_session_events(id.as_str());
+             self.remember_stored_header(&header);
+         }
+ 
+         if let Some(workspace) = &workspace {
+             workspace
+                 .attach_session(WorkspaceSessionId::from(id.as_str()))
+                 .await
+                 .map_err(|error| {
+                     let mut details = serde_json::Map::new();
+                     details.insert("sessionId".into(), json!(id.as_str()));
+                     details.insert("workspaceId".into(), json!(workspace.id.as_str()));
+                     RemoteFailure::with_details(
+                         "session/workspace-attach-failed",
+                         format!(
+                             "session \"{}\" was created but could not attach to workspace \"{}\": {error}",
+                             id.as_str(),
+@@ -6088,99 +6106,209 @@ fn finish_dispatcher(
+                 backend
+                     .account
+                     .get_balance(request)
+                     .await
+                     .map_err(|e| failure("account/unauthorized", e))
+             })
+         })
+     });
+     register_unary(
+         &mut dispatcher,
+         "account",
+         "hasRunningAccountTasks",
+         vec![],
+         {
+             let backend = backend.clone();
+             Arc::new(move |_args, _invocation| {
+                 let backend = backend.clone();
+                 Box::pin(async move {
+                     backend
+                         .account
+                         .has_running_account_tasks()
+                         .await
+                         .map_err(|e| internal(e))
+                 })
+             })
+         },
+     );
+ 
+     dispatcher
+ }
+ 
+ #[cfg(test)]
+ mod tests {
+     use super::*;
+     use std::collections::{HashMap, HashSet};
++    use std::sync::atomic::Ordering;
+ 
+     use dsh_api_gateway::units::u001::types::{InvokeRemoteRequest, PeerScope};
+     use dsh_api_session_controller::units::u002::agent::{
+         AgentCompositionRequest, AgentHostFacade,
+     };
+ 
+     fn test_root() -> PathBuf {
+         std::env::temp_dir().join(format!("dsh-web-projection-test-{}", uuid::Uuid::new_v4()))
+     }
+ 
+     async fn backend_with_session() -> (Arc<BrowserBackend>, String, PathBuf) {
+         let root = test_root();
+         let backend = BrowserBackend::open(&root).await.expect("open backend");
+         let created = backend
+             .session_create(SessionCreateRequest {
+                 workspace_id: None,
+                 cwd: Some(std::env::temp_dir().display().to_string()),
+                 session_id: None,
+                 agent_preset: None,
+             })
+             .await
+             .expect("create session");
+         let session_id = created["sessionId"]
+             .as_str()
+             .expect("session id")
+             .to_owned();
+         (backend, session_id, root)
+     }
+ 
++    #[tokio::test]
++    async fn profile_default_preset_reaches_the_new_session_projection() {
++        use dsh_preset_agent_preset_registry::units::u103b::{
++            AgentPresetRegistry, Definition, MountedPreset, PresetMounter,
++        };
++
++        struct TestMount;
++
++        #[async_trait]
++        impl MountedPreset for TestMount {
++            async fn diagnostic(&self) -> Option<String> {
++                None
++            }
++
++            fn bind(&self, _: &dsh_cordis::Context) -> dsh_prelude::anyhow::Result<()> {
++                Ok(())
++            }
++
++            async fn dispose(&self) {}
++        }
++
++        #[async_trait]
++        impl PresetMounter for TestMount {
++            async fn mount(
++                &self,
++                _: &dsh_cordis::Context,
++                _: &Definition,
++            ) -> dsh_prelude::anyhow::Result<Arc<dyn MountedPreset>> {
++                Ok(Arc::new(Self))
++            }
++        }
++
++        struct DeclaredPreset(Arc<AgentPresetRegistry>);
++
++        #[async_trait]
++        impl dsh_cordis::Plugin for DeclaredPreset {
++            fn name(&self) -> &'static str {
++                "test-profile-preset"
++            }
++
++            async fn apply(
++                &self,
++                ctx: &dsh_cordis::Context,
++            ) -> dsh_prelude::anyhow::Result<()> {
++                self.0
++                    .register(
++                        ctx,
++                        Definition {
++                            id: "standard".into(),
++                            name: None,
++                            description: None,
++                            order: None,
++                            plugins: json!([{"name":"test-tool"}]),
++                        },
++                    )
++                    .await
++            }
++        }
++
++        let root = test_root();
++        let presets = Arc::new(AgentPresetRegistry::new(Arc::new(TestMount), "standard".into(), None));
++        let mut profile = dsh_cordis::Runtime::new();
++        profile.mount(&DeclaredPreset(presets.clone())).await.unwrap();
++        let backend = BrowserBackend::open_with_options(
++            &root,
++            BrowserBackendOptions {
++                profile_tooling: Some(ProfileTooling {
++                    tools: Arc::new(ToolRegistry::new()),
++                    presets,
++                    agents: dsh_core_agent::LiveAgentRegistry::new(),
++                }),
++                ..BrowserBackendOptions::default()
++            },
++        )
++        .await
++        .expect("open profile backend");
++        let created = backend.session_create(SessionCreateRequest::default()).await.unwrap();
++        assert_eq!(created["agentPreset"], "standard");
++        let session_id = created["sessionId"].as_str().unwrap();
++        let (header, _) = backend.read_session(session_id).await.unwrap();
++        assert_eq!(header.agent_preset.as_deref(), Some("standard"));
++        let projection = backend
++            .session_projections(SessionProjectionsRequest { session_id: session_id.into() })
++            .await
++            .unwrap();
++        assert_eq!(projection["values"]["agentPreset"], "standard");
++
++        let blank = minted_session_id();
++        let mut header = CoreSessionHeader::new(blank.clone(), now_ms() as u64);
++        header.cwd = Some(backend.cwd.clone());
++        let session = backend.runtime.create_session(header).await.unwrap();
++        backend.runtime.flush_session(&session).await.unwrap();
++        let reused = backend
++            .session_create(SessionCreateRequest {
++                session_id: Some(blank.as_str().into()),
++                ..SessionCreateRequest::default()
++            })
++            .await
++            .unwrap();
++        assert_eq!(reused["sessionId"], blank.as_str());
++        assert_eq!(reused["agentPreset"], "standard");
++        let projection = backend
++            .session_projections(SessionProjectionsRequest { session_id: blank.as_str().into() })
++            .await
++            .unwrap();
++        assert_eq!(projection["values"]["agentPreset"], "standard");
++        let _ = std::fs::remove_dir_all(root);
++    }
++
+     #[tokio::test]
+     async fn concurrent_session_renames_are_last_write_wins_with_committed_seqs() {
+         let (backend, session_id, root) = backend_with_session().await;
+         let mut broadcasts = backend.session_events.subscribe();
+         while broadcasts.try_recv().is_ok() {}
+         let (_header, before) = backend
+             .read_session(&session_id)
+             .await
+             .expect("read empty log");
+         let base_len = before.len();
+         let first = backend.session_rename(SessionRenameRequest {
+             session_id: session_id.as_str().into(),
+             title: "  first   writer  ".into(),
+         });
+         let second = backend.session_rename(SessionRenameRequest {
+             session_id: session_id.as_str().into(),
+             title: "second writer".into(),
+         });
+         let (first, second) = tokio::join!(first, second);
+         let first = first.expect("first rename is last-write-wins, not a conflict");
+         let second = second.expect("second rename is last-write-wins, not a conflict");
+         assert_eq!(first["title"], json!("first writer"));
+         assert_eq!(second["title"], json!("second writer"));
+         let mut response_seqs = vec![
+             first["seq"].as_i64().expect("first seq"),
+             second["seq"].as_i64().expect("second seq"),
+         ];
+         response_seqs.sort_unstable();
+         assert_eq!(response_seqs, vec![base_len as i64, base_len as i64 + 1]);
+ 
+         let (_header, events) = backend.read_session(&session_id).await.expect("read log");
+         assert_eq!(events.len(), base_len + 2);
+         let title_events = &events[base_len..];
+         assert_eq!(title_events[0].kind, "session/title");
+         assert_eq!(title_events[1].kind, "session/title");
+@@ -7938,70 +8066,117 @@ mod tests {
+             frame["value"]["projections"][&session_id].is_object(),
+             "live session carries a projection baseline block"
+         );
+         // A rename commits a session/title event; driving it through the
+         // registry emits a per-event control frame when any view changes.
+         backend
+             .session_rename(SessionRenameRequest {
+                 session_id: session_id.as_str().into(),
+                 title: "renamed".into(),
+             })
+             .await
+             .expect("rename");
+         // session/title may not change any client-visible view; a projection
+         // frame is emitted only when a view changed, so absence is legal too.
+         // If one arrives it must carry the committed event's seq.
+         if let Ok(Some(Ok(Some(frame)))) =
+             tokio::time::timeout(std::time::Duration::from_millis(500), stream.next()).await
+             && frame["type"] == json!("projection")
+         {
+             assert_eq!(frame["sessionId"], json!(session_id.as_str()));
+             assert_eq!(frame["seq"], json!(0));
+             assert!(frame["changes"].is_array());
+         }
+         // What must hold regardless: the committed event drove the registry,
+         // so the exact read covers seq 0.
+         let value = backend
+             .session_projections(SessionProjectionsRequest {
+                 session_id: session_id.as_str().into(),
+             })
+             .await
+             .expect("projections read");
+         assert_eq!(value["asOfSeq"], json!(0));
+         let _ = std::fs::remove_dir_all(root);
+     }
+ 
++    #[tokio::test]
++    async fn cold_catalog_projection_does_not_shadow_live_title_updates() {
++        let root = test_root();
++        let backend = BrowserBackend::open(&root).await.expect("open backend");
++        let cold = minted_session_id();
++        let cold_header = CoreSessionHeader::new(cold.clone(), 0);
++        let cold_event = event("session/title", 0, json!({"title": "Previous session"}))
++            .expect("cold title event");
++        let cold_hints = backend
++            .projection_hints_for_session(cold.as_str(), &cold_header, Arc::new(vec![cold_event]))
++            .expect("cold session summary");
++        assert_eq!(cold_hints.values["title"], json!("Previous session"));
++
++        let mut control = backend.session_control_stream().await.expect("control stream");
++        let baseline = control.next().await.unwrap().unwrap().unwrap();
++        assert_eq!(baseline["type"], "baseline");
++        let created = backend
++            .session_create(SessionCreateRequest::default())
++            .await
++            .expect("create live session");
++        let live = created["sessionId"].as_str().expect("live session id");
++        backend
++            .session_rename(SessionRenameRequest {
++                session_id: live.into(),
++                title: "Current session".into(),
++            })
++            .await
++            .expect("commit live title");
++
++        let changes = tokio::time::timeout(Duration::from_secs(2), async {
++            loop {
++                let frame = control.next().await.unwrap().unwrap().unwrap();
++                if frame["sessionId"] == live
++                    && let Some(title) = frame["changes"]
++                        .as_array()
++                        .and_then(|changes| changes.iter().find(|change| change["key"] == "title"))
++                {
++                    break title["val"].clone();
++                }
++            }
++        })
++        .await
++        .expect("live title reaches session/control after cold list read");
++        assert_eq!(changes, json!("Current session"));
++        let _ = std::fs::remove_dir_all(root);
++    }
++
+     #[tokio::test]
+     async fn live_model_selection_reaches_control_stream_and_exact_projection_read() {
+         let (backend, session_id, root) = backend_with_session().await;
+         assert!(
+             backend
+                 .projections
+                 .facade_of(&CoreSessionId::from(session_id.as_str()))
+                 .is_some(),
+             "session creation retains the production live projection attachment"
+         );
+         let mut stream = backend
+             .session_control_stream()
+             .await
+             .expect("control stream");
+         let first = stream
+             .next()
+             .await
+             .expect("baseline frame")
+             .expect("frame ok")
+             .expect("frame value");
+         assert_eq!(first["type"], json!("baseline"));
+         assert_eq!(
+             first["value"]["projections"][&session_id]["values"]["modelSelection"],
+             json!({ "lastUsed": null, "next": null }),
+             "opening baseline uses the live facade's modelSelection wire view"
+         );
+ 
+         let selection = event(
+             "model/selection",
+             0,
+             json!({ "provider": "nvidia-nim", "model": "nemotron", "reasoningEffort": "high" }),
+         )
+         .expect("model selection event");
+         backend
+             .append_events(&session_id, vec![selection])
+diff --git a/rust/crates/session/session-projection/src/integration.rs b/rust/crates/session/session-projection/src/integration.rs
+index 2f9ea38dd..5f1f84d7e 100644
+--- a/rust/crates/session/session-projection/src/integration.rs
++++ b/rust/crates/session/session-projection/src/integration.rs
+@@ -158,138 +158,143 @@ impl AttachedSession {
+ 
+ impl Drop for AttachedSession {
+     fn drop(&mut self) {
+         self.session.unobserve(self.observer_id);
+         self.registry.drop_session(self.facade.as_ref());
+     }
+ }
+ 
+ /// The integration owner: one registry, token allocation, live-session
+ /// attachments, and the registration records of every wired unit.
+ pub struct SessionProjectionRuntime {
+     registry: Arc<SessionProjectionRegistry>,
+     next_token: AtomicU64,
+     sessions: Mutex<HashMap<SessionId, Weak<LiveProjectionSession>>>,
+     attachments: Mutex<HashMap<SessionId, AttachedSession>>,
+     registrations: Mutex<Vec<ProjectionRegistration>>,
+ }
+ 
+ impl SessionProjectionRuntime {
+     /// A runtime over a fresh registry with nothing registered yet.
+     pub fn new() -> Arc<Self> {
+         Arc::new(Self {
+             registry: SessionProjectionRegistry::new(),
+             next_token: AtomicU64::new(1),
+             sessions: Mutex::new(HashMap::new()),
+             attachments: Mutex::new(HashMap::new()),
+             registrations: Mutex::new(Vec::new()),
+         })
+     }
+ 
+     /// The owned registry.
+     pub fn registry(&self) -> &Arc<SessionProjectionRegistry> {
+         &self.registry
+     }
+ 
++    /// Allocate a registry-wide identity for a live or cold projection facade.
++    pub fn allocate_facade_token(&self) -> u64 {
++        self.next_token.fetch_add(1, Ordering::Relaxed)
++    }
++
+     /// Register one definition, recording the registration for the runtime's
+     /// lifetime. Sharing/conflict failures propagate unchanged.
+     pub fn register(
+         &self,
+         definition: ProjectionDefinition,
+     ) -> Result<ProjectionRegistration, String> {
+         let registration = self.registry.register(definition)?;
+         self.registrations
+             .lock()
+             .expect("poisoned")
+             .push(registration.clone());
+         Ok(registration)
+     }
+ 
+     /// Register one canonical trait-implementing unit. This is the host
+     /// composition path for owner crates whose folds implement
+     /// `SessionProjection` directly; their validation predicates survive
+     /// registration unchanged.
+     pub fn register_projection(
+         &self,
+         definition: Arc<dyn SessionProjection>,
+     ) -> Result<ProjectionRegistration, String> {
+         let registration = self.registry.register_projection(definition)?;
+         self.registrations
+             .lock()
+             .expect("poisoned")
+             .push(registration.clone());
+         Ok(registration)
+     }
+ 
+     /// Register every implementation-ready projection unit: `workingDirectory`
+     /// (working-directory `u030c`), `todos` (tool-todo `u026c`), `turnOutline`
+     /// (session-turn-outline `u032b`), `sessionStats` (session-stats `u028c`),
+     /// `timeline` (timeline `u057a`), token-meter's measurement/usage/pressure/
+     /// breakdown units, `sessionListMetadata` (session-query), and
+     /// `modelSelection` (core-agent `u031b`). Returns the registered keys in
+     /// registration order.
+     pub fn register_ready_units(&self) -> Result<Vec<String>, String> {
+         let mut keys = Vec::new();
+         for definition in [
+             working_directory_definition(),
+             todos_definition(),
+             turn_outline_definition(),
+             session_stats_definition(),
+             timeline_definition(),
+             token_measurement_definition(),
+             token_usage_definition(),
+             context_pressure_definition(),
+             context_breakdown_definition(),
+             session_list_metadata_definition(),
+             title_definition(),
+             model_selection_definition(),
+         ] {
+             keys.push(self.register(definition)?.key);
+         }
+         Ok(keys)
+     }
+ 
+     /// Attach one live session: seed its cells (`session/created` forwarding)
+     /// and forward every committed event into the drive (`session/event`
+     /// forwarding) until the returned handle drops.
+     ///
+     /// Attaching a session that already carries events — a resumed or forked
+     /// log — is correct without a separate path: `session_created` declines
+     /// non-empty logs and the first driven event lazily folds the backlog in
+     /// commit order before the live event, exactly the oracle's catch-up.
+     pub fn attach(self: &Arc<Self>, session: &LiveSession) -> AttachedSession {
+-        let token = self.next_token.fetch_add(1, Ordering::Relaxed);
++        let token = self.allocate_facade_token();
+         let facade = Arc::new(LiveProjectionSession {
+             token,
+             session: session.clone(),
+         });
+         self.sessions
+             .lock()
+             .expect("poisoned")
+             .insert(session.id(), Arc::downgrade(&facade));
+         self.registry.session_created(facade.as_ref());
+         let registry = Arc::clone(&self.registry);
+         let weak = Arc::downgrade(&facade);
+         let observer_id = session.observe(Arc::new(move |event: &EventEnvelope| {
+             if let Some(facade) = weak.upgrade() {
+                 registry.drive(facade.as_ref(), &projection_event(event));
+             }
+         }));
+         AttachedSession {
+             facade,
+             session: session.clone(),
+             observer_id,
+             registry: Arc::clone(&self.registry),
+         }
+     }
+ 
+     /// Attach a session and retain the attachment on this runtime. Production
+     /// composition uses this path; tests that need explicit ownership can still
+     /// use [`Self::attach`] and hold the returned handle themselves.
+     pub fn attach_retained(self: &Arc<Self>, session: &LiveSession) {
+         let attachment = self.attach(session);
+         self.attachments
+             .lock()
+             .expect("poisoned")
+             .insert(session.id(), attachment);
+         self.sessions
+             .lock()

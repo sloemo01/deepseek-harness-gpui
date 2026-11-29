@@ -1,0 +1,297 @@
+{
+  "lane": "commands-goal-plan-permission-residual",
+  "status": "fail",
+  "central_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/commands-goal-plan-permission-residual",
+  "generated_at": "2026-11-29T11:50:10.453236Z",
+  "binary_built_at": "",
+  "manifest_binary_built_at": "2026-11-29T11:33:17.537254+00:00",
+  "binary_verification": {
+    "verified_at": "2026-11-29T11:34:03Z",
+    "dsh_sha256": "694fafc98efc8008d6109e12cfacbee27c808d8d3ca8ed21ce19aa149c188c58",
+    "dsh_gpui_sha256": "571c520073f6e8bc1aaa1321e83364e8793bad1cee06ce11ac979b7c0ac911c0",
+    "manifest_sha256_match": true,
+    "dsh_mtime_utc": "2026-11-29T11:33:17.313430Z",
+    "dsh_gpui_mtime_utc": "2026-11-29T11:33:17.409582Z",
+    "runtime_launched": false,
+    "reason_not_launched": "foreign /tmp/dsh54-runtime-lock wedge; see runtime-blocked.json"
+  },
+  "runtime_facts": {
+    "runtime_status": "blocked_not_launched",
+    "current_runtime_evidence_used": false,
+    "launch_at": null,
+    "ready_at": null,
+    "probe_end_at": null,
+    "foreign_lock_owner": "bash-jobs-lifecycle-residual fleet54 pid 29721 acquired 2026-11-29T11:42:15Z",
+    "foreign_lock_behavior": "owner script enters while true/sleep 3600 after mkdir and never releases the lock",
+    "prepared_probe": "logs/desktop_probe.py",
+    "note": "No current runtime response is quoted as proof. All fail conclusions are exact-candidate static/propositional evidence; fleet53 runtime evidence is only prior-candidate context."
+  },
+  "defect_count": 5,
+  "defects": [
+    {
+      "id": "GPPR-F54-001",
+      "fleet53_id": "GPPR-F53-001",
+      "title": "commands/execute Remote endpoint remains absent, so slash commands cannot execute",
+      "classification": "residual",
+      "severity": "critical",
+      "oracle_reference": "packages/interaction/commands/src/index.ts:360-430 declares @Remote execute, resolves the command, appends command/run, invokes the exact handler, and appends command/done",
+      "candidate_static_evidence": [
+        "rust/apps/dsh-gpui/src/remote.rs:350-391 posts every slash command to commands/execute and expects a JSON Remote envelope",
+        "exact-candidate production grep finds register_unary only for commands/list, never commands/execute (src/fleet53-to-fleet54-diff.txt)",
+        "rust/migration/validation/gpui-desktop-backend-contract.md:35 still explicitly marks commands/execute consumed but not composed, residual gap GPUI-BC-004",
+        "exact grep finds no production implementation of the interaction CommandAgent adapter; only test implementations exist"
+      ],
+      "runtime_evidence": "Not rerun at 4e9cc501 because the serialized runtime lock was wedged by a foreign lane. The route absence is nevertheless exact and deterministic; fleet53 runtime 404s are prior-candidate context only.",
+      "state_effect": "No command/run or command/done lifecycle event and no goal/change, plan/mode, permission/preset, sandbox-mode, or approval state mutation can occur through the GPUI shell command path.",
+      "error_surfacing": "A missing route produces plain transport 404 rather than the JSON Remote envelope remote.rs:375-391 requires, so oracle domain errors cannot surface.",
+      "reproduction_steps": [
+        "git grep -n register_unary 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- rust/apps/dsh/src rust/apps/web/src | grep commands",
+        "observe only commands/list; compare rust/apps/dsh-gpui/src/remote.rs:350",
+        "when runtime serialization is available, run logs/desktop_probe.py and POST /api/commands/execute with /goal runtime probe; expected current behavior from static composition is HTTP 404 not found"
+      ]
+    },
+    {
+      "id": "GPPR-F54-002",
+      "fleet53_id": "GPPR-F53-002",
+      "title": "commands/list still reads a disconnected, permanently empty CommandRuntime",
+      "classification": "residual",
+      "severity": "critical",
+      "oracle_reference": "packages/interaction/commands/src/index.ts:314-319 returns the receiving agent effective name-sorted descriptors; byte-identical oracle registrations include compact/export/feedback/goal/permission/plan (src/oracle-equality.json)",
+      "candidate_static_evidence": [
+        "rust/apps/web/src/backend.rs:2678 constructs BrowserBackend.command_runtime with Arc::new(CommandRuntime::new())",
+        "all backend.rs command_runtime occurrences are only the field, constructor, accessor, and list call; no registration exists (exact grep in evidence.md)",
+        "rust/crates/boot/app-boot/src/units/u093a/factories.rs:1225-1228 constructs a separate profile CommandsPlugin runtime",
+        "rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:147-150 commits mirrored legacy JS registrations to that mirror-owned runtime, not BrowserBackend.command_runtime",
+        "rust/apps/web/src/backend.rs:5426-5434 serves commands/list from backend.command_runtime() using ScopeKey::new(agent_id)"
+      ],
+      "runtime_evidence": "Not rerun at 4e9cc501 because of the foreign lock wedge. Static ownership is decisive: the backend registry has no production registrations, so the live catalog is empty even though the endpoint itself is registered.",
+      "state_effect": "The shell cannot even enumerate goal, plan, or permission commands; fixing only the execute transport would leave an empty catalog.",
+      "additional_mismatch": "The endpoint treats the wire agentId string as a command ScopeKey and performs no live Agent lookup, whereas the oracle Remote parameter is the resolved exact live Agent. Scoped preset registrations use preset:{routing_key}, so this is also not a faithful scoped view.",
+      "reproduction_steps": [
+        "git show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/web/src/backend.rs | grep -n command_runtime",
+        "compare factories.rs:1225-1228 and js_mirror.rs:147-150",
+        "when runtime is available, POST commands/list for a live session; expected current behavior from static composition is HTTP 200 with []"
+      ]
+    },
+    {
+      "id": "GPPR-F54-003",
+      "fleet45_id": "GPPR-002-goal-command-activation-is-not-connected-to-oracle-goal-service-or-round-driver",
+      "title": "Mirrored command invocation still does not supply the exact live Agent/Session, so goal/plan/permission handlers cannot produce oracle state effects even if transport is repaired",
+      "classification": "residual-latent; reclassified from fleet53 changed/subsumed",
+      "severity": "high",
+      "oracle_reference": [
+        "packages/interaction/commands/src/index.ts:333-358 and 421-428 require invocation.agent to be the exact receiving Agent and invoke the handler with it",
+        "packages/goal/goal/src/index.ts:472-475 requires object identity in ctx.agents; lines 608-625 append durable goal/change through agent.session",
+        "packages/plan/plan-mode/src/index.ts:255-292 uses agent/session/inbox methods to commit or queue plan mode",
+        "packages/interaction/permission-presets/src/index.ts:271-281 reads and mutates agent.session"
+      ],
+      "candidate_static_evidence": [
+        "rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:71-89 fabricates a JSON-only agent containing id/sessionId/session.id, no live object identity or methods",
+        "rust/crates/cordis/src/js_bridge/node_worker.rs:6462-6470 passes commandFacts.agent directly into the legacy handler instead of rehydrating mirrorAgent or the registered live Agent",
+        "node_worker.rs:2626-2632 shows even the real mirror session append is only available during a mirrored pre-step, while handleInvokeCommand installs no such invocation context",
+        "post-fleet53 native agent-plane sharing does not repair this command-invocation boundary"
+      ],
+      "runtime_evidence": "Unreachable in the current runtime because GPPR-F54-001/002 fail upstream; counted as latent exact-source divergence, same evidentiary standard as the U+FEFF parser defect.",
+      "state_effect": "/goal would hit GOAL_AGENT_NOT_LIVE or lack session.append; /plan and /permission cannot read/mutate the real Session. No oracle durable state effect or round-driver continuity is possible through this mirror as written.",
+      "error_surfacing": "Failures would be handler exceptions surfaced as command errors rather than correct oracle state results; currently they are masked by the missing transport.",
+      "reproduction_steps": [
+        "inspect js_mirror.rs:71-89 and node_worker.rs:6462-6470",
+        "compare oracle goal assertLive at packages/goal/goal/src/index.ts:472-475",
+        "no faithful live Agent rehydration exists on the command invocation path"
+      ]
+    },
+    {
+      "id": "GPPR-F54-004",
+      "fleet53_id": "GPPR-F53-003",
+      "fleet45_id": "GPPR-001-permissionPresets-set-remains-unregistered-404",
+      "title": "permissionPresets/set remains unregistered and cannot resolve a live session",
+      "classification": "residual",
+      "severity": "high",
+      "oracle_reference": "packages/interaction/permission-presets/src/index.ts:325-355 exposes @Remote({name:\"set\"}) setPreset; lines 364-369 resolve the exact live Session or raise gateway/bad-request; lines 488-521 append permission/preset and knob events",
+      "candidate_static_evidence": [
+        "rust/apps/dsh/src/desktop_remote.rs:812-819 registers permissionPresets/catalog only",
+        "rust/migration/validation/gpui-desktop-backend-contract.md:37 still explicitly marks permissionPresets/set consumed but not composed, residual gap GPUI-BC-005",
+        "desktop_remote.rs:693-699 defines CatalogLiveSessions.get as always None",
+        "rust/crates/interaction/permission-presets/src/units/u006b/service.rs:697-701 contains set_preset but no live-session bridge exposes it"
+      ],
+      "runtime_evidence": "Not rerun at 4e9cc501 because of the foreign lock wedge. Static router composition is exact; fleet53 404 is prior-candidate context only.",
+      "state_effect": "No permission/preset, sandbox mode, or approval policy mutation can be written through the Remote API.",
+      "reproduction_steps": [
+        "inspect desktop_remote.rs:693-699 and 812-819",
+        "git grep permissionPresets/set in production rust/apps rust/crates; only consumer/classification references exist, no registration",
+        "when runtime is available, POST permissionPresets/set with a live session id; expected current behavior from static composition is HTTP 404 not found"
+      ]
+    },
+    {
+      "id": "GPPR-F54-005",
+      "fleet53_id": "GPPR-F53-004",
+      "fleet45_id": "GPPR-003-javascript-whitespace-u-feff-semantics-still-diverge-in-goal-and-permission-parsing",
+      "title": "U+FEFF whitespace semantics still diverge in native Rust goal/permission parsing",
+      "classification": "residual-latent",
+      "severity": "medium",
+      "oracle_reference": [
+        "packages/goal/command-goal/src/index.ts:37,44 uses JavaScript trim() and /^edit(?=\\s)/iu; JavaScript treats U+FEFF as whitespace",
+        "packages/interaction/permission-presets/src/index.ts:271-277 uses JavaScript rawInput.trim() before empty/current/unknown preset behavior"
+      ],
+      "candidate_static_evidence": [
+        "rust/crates/goal/command-goal/src/units/u035b/mod.rs:278-309 uses char::is_whitespace and str::trim",
+        "rust/crates/interaction/permission-presets/src/units/u006b/service.rs:639 uses raw_input.trim()",
+        "logs/js-whitespace-check.log: JavaScript feffTrimLength=0/editRegex=true; rustc feff_trim_length=1/feff_is_whitespace=false/edit_feff_matches=false"
+      ],
+      "production_path_note": "command-goal, permission-presets, and plan-mode remain intentional legacy-JS admissions (inventory.rs:351-356,479-484), so this is latent in native replacement implementations and masked upstream by the broken command plane.",
+      "runtime_evidence": "Not independently reachable because commands/execute is absent.",
+      "reproduction_steps": [
+        "run the exact node/rustc whitespace probe recorded in logs/js-whitespace-check.log",
+        "compare oracle edit regex and trim call sites to Rust edit_rest and raw_input.trim"
+      ]
+    }
+  ],
+  "fleet45_overlap": [
+    {
+      "fleet45_id": "GPPR-001-permissionPresets-set-remains-unregistered-404",
+      "classification": "residual",
+      "current_defect": "GPPR-F54-004"
+    },
+    {
+      "fleet45_id": "GPPR-002-goal-command-activation-is-not-connected-to-oracle-goal-service-or-round-driver",
+      "classification": "residual-latent",
+      "current_defect": "GPPR-F54-003",
+      "note": "fleet53 called this changed/subsumed because the old private bypass was deleted. Revalidation at 4e9cc501 shows the replacement mirror still passes a shallow JSON object rather than the exact live Agent and therefore cannot satisfy oracle activation/state semantics."
+    },
+    {
+      "fleet45_id": "GPPR-003-javascript-whitespace-u-feff-semantics-still-diverge-in-goal-and-permission-parsing",
+      "classification": "residual-latent",
+      "current_defect": "GPPR-F54-005"
+    }
+  ],
+  "fleet53_revalidation": [
+    {
+      "fleet53_defect": "GPPR-F53-001 commands/execute absent",
+      "classification": "still residual",
+      "current_defect": "GPPR-F54-001",
+      "changed_by_post_fleet53_work": false
+    },
+    {
+      "fleet53_defect": "GPPR-F53-002 disconnected empty commands/list registry",
+      "classification": "still residual",
+      "current_defect": "GPPR-F54-002",
+      "changed_by_post_fleet53_work": false
+    },
+    {
+      "fleet53_defect": "GPPR-F53-003 permissionPresets/set absent",
+      "classification": "still residual",
+      "current_defect": "GPPR-F54-004",
+      "changed_by_post_fleet53_work": false
+    },
+    {
+      "fleet53_defect": "GPPR-F53-004 U+FEFF parser divergence",
+      "classification": "still residual-latent",
+      "current_defect": "GPPR-F54-005",
+      "changed_by_post_fleet53_work": false
+    },
+    {
+      "fleet53_note": "GPPR-002 changed/subsumed",
+      "classification": "reclassified residual-latent",
+      "current_defect": "GPPR-F54-003",
+      "changed_by_post_fleet53_work": "native agent-plane sharing landed but did not rehydrate command invocation agents"
+    }
+  ],
+  "pass_fail_matrix": [
+    {
+      "check": "exact candidate static source read without switching parent checkout",
+      "result": "pass",
+      "evidence": "src/rust-excerpts.txt"
+    },
+    {
+      "check": "oracle mechanical comparison",
+      "result": "pass",
+      "evidence": "src/oracle-equality.json; oracle files byte-identical for this lane"
+    },
+    {
+      "check": "fleet53-to-fleet54 mechanical source comparison",
+      "result": "pass",
+      "evidence": "src/file-equality.txt: decisive desktop_remote/factories/parser/mirror/contract files byte-identical; backend command-runtime lines unchanged"
+    },
+    {
+      "check": "binary sha256 equals fleet54 manifest before any launch",
+      "result": "pass",
+      "evidence": "logs/binary-verification.log"
+    },
+    {
+      "check": "runtime serialization respected",
+      "result": "pass_blocked",
+      "evidence": "runtime-blocked.json; foreign lock wedge, no process launched, no lock stolen"
+    },
+    {
+      "check": "current runtime probe",
+      "result": "blocked",
+      "evidence": "runtime-blocked.json and prepared logs/desktop_probe.py"
+    },
+    {
+      "check": "commands/list exposes oracle command descriptors",
+      "result": "fail_static",
+      "expected": "compact/export/feedback/goal/permission/plan",
+      "observed": "backend registry has zero production registration path"
+    },
+    {
+      "check": "commands/execute endpoint exists",
+      "result": "fail_static",
+      "observed": "no production registration; migration contract still labels not composed"
+    },
+    {
+      "check": "/goal creates/persists goal/change state",
+      "result": "fail_static",
+      "observed": "unreachable transport plus shallow mirrored agent violates live-Agent contract"
+    },
+    {
+      "check": "/plan mutates durable plan mode",
+      "result": "fail_static",
+      "observed": "unreachable transport plus shallow mirrored agent lacks real session/inbox"
+    },
+    {
+      "check": "/permission mutates preset/sandbox/approval state",
+      "result": "fail_static",
+      "observed": "unreachable transport, shallow mirrored agent, and missing permissionPresets/set composition"
+    },
+    {
+      "check": "command/run and command/done lifecycle events",
+      "result": "fail_static",
+      "observed": "no commands/execute composition"
+    },
+    {
+      "check": "permissionPresets/set endpoint exists and resolves live session",
+      "result": "fail_static",
+      "observed": "catalog only; CatalogLiveSessions.get always None"
+    },
+    {
+      "check": "native Rust U+FEFF whitespace semantics match JavaScript oracle",
+      "result": "fail_static",
+      "observed": "Rust trim/is_whitespace exclude U+FEFF; JavaScript trim/\\s include it"
+    },
+    {
+      "check": "oracle typed command/domain error surfacing",
+      "result": "fail_static",
+      "observed": "missing route produces transport 404; mirrored handler boundary cannot produce correct domain outcomes"
+    }
+  ],
+  "artifact_files": [
+    "result.json",
+    "evidence.md",
+    "commands.txt",
+    "runtime-blocked.json",
+    "src/rust-excerpts.txt",
+    "src/oracle-excerpts.txt",
+    "src/oracle-equality.json",
+    "src/fleet53-to-fleet54-diff.txt",
+    "src/file-equality.txt",
+    "logs/build-manifest.json",
+    "logs/binary-verification.log",
+    "logs/runtime-blocked.log",
+    "logs/runtime-lock.log",
+    "logs/desktop_probe.py",
+    "logs/js-whitespace-check.log",
+    "run-probe-when-lock-free.sh"
+  ]
+}

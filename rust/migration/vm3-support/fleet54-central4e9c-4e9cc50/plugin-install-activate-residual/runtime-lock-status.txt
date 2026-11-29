@@ -1,0 +1,1 @@
+runtime-lock-acquisition-stopped-at-2026-11-29T11:51Z; lock continuously occupied by other fleet54 lanes; last observed owner: lane=bash-jobs-lifecycle-residual fleet54 pid=29721 acquired=2026-11-29T11:42:15Z ; lock never stolen and no host process launched

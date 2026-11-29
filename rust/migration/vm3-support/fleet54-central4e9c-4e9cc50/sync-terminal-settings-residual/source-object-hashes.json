@@ -1,0 +1,59 @@
+{
+  "rust/apps/dsh-gpui/src/remote.rs": {
+    "git_blob": "3959d17a23977bc097f5b113131bdd0982f20dfa",
+    "sha256": "228669a9eda7456caee63f969319809677e76e28ded5c278052bbd099df2e6b8",
+    "bytes": 67113
+  },
+  "rust/crates/api/session-controller/src/units/u003/session.rs": {
+    "git_blob": "dfd57c353bd19342c9e35c36e1d3ac628546c486",
+    "sha256": "1e0c24f9ddd399d04023ae4d6cbde49c03ad85055f4003005142ebc925ad2fe6",
+    "bytes": 71212
+  },
+  "rust/crates/api/session-controller/src/units/u003/manager.rs": {
+    "git_blob": "f7ab825369fea7d87d908c266be81b6ce1cced6a",
+    "sha256": "1d8a43446eba10eabcef2dc46f8b8cf5a174d8664e7d2370362a42b458d1a97a",
+    "bytes": 45332
+  },
+  "rust/crates/api/session-controller/src/units/u003/assistant_stream.rs": {
+    "git_blob": "eab04e47b0b988bee5d0ac646cf7bac06313ec6f",
+    "sha256": "e5d66b4c4104f398bad22a6b1637b086f2d12709fb5392e9ce43ac4cc68f383b",
+    "bytes": 13909
+  },
+  "rust/crates/api/session-controller/src/units/u003/wire.rs": {
+    "git_blob": "06c8415936b14c02f23e9d08ae3ff0d5debd22fe",
+    "sha256": "06b217146521aa80231e77edae567925fdd762e97573559e68b16f711cb12a0f",
+    "bytes": 34029
+  },
+  "rust/crates/api/terminal-controller/src/units/u004c/model.rs": {
+    "git_blob": "2386c0e1cadc295ba92fb035c9ca73c140035971",
+    "sha256": "80771a0fe376d53b419234d6a787132dd0eaa0105eafccf7fa517a4e1a77d2e3",
+    "bytes": 43877
+  },
+  "rust/crates/api/terminal-controller/src/units/u004b/terminal.rs": {
+    "git_blob": "82133660cf63e82668b6978e8a8961c4d2bebfa0",
+    "sha256": "9fae55f55260b4a6cb08681f2e482464f02b9caf16e8b227001cd65cb9137d04",
+    "bytes": 41220
+  },
+  "rust/apps/dsh-gpui/src/main.rs": {
+    "git_blob": "7d61952304c5045d52e95c0dec5282f3979865ea",
+    "sha256": "70f3a28b810165f33cfed46efe314c299cf9878a08771c2b6946bd0bc1d200a2",
+    "bytes": 948148
+  },
+  "rust/apps/dsh-gpui/src/models_host.rs": {
+    "git_blob": "53c87b7597a65c04caf781d1c2cb3f8f36d07bbe",
+    "sha256": "334e3ccf5396bbfd983d4348f3b4001d768881aa0258b03f90443e0a78598800",
+    "bytes": 19127
+  },
+  "rust/crates/client/ui-model-selection/src/units/u142b/mod.rs": {
+    "git_blob": "1d45fd7592e43c7ffb4481f5f11b6651fbc3f067",
+    "sha256": "5ad1aa31d9bed67c3bcd6a3e15399ce33d3378c0f19397da24f01df83d9f9297",
+    "bytes": 138891
+  },
+  "rust/apps/dsh-gpui/src/model_picker.rs": {
+    "git_blob": "a5e4dca818e3663ac4c61125d424ca1174a207d7",
+    "sha256": "48918e6d6a6c8d6816763cd7885ea4c01c8001fa1ea16c60698aeb20601828b5",
+    "bytes": 29147
+  },
+  "generated_at": "2026-11-29T11:35:35.071839+00:00",
+  "commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057"
+}

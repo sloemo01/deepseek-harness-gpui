@@ -1,0 +1,99 @@
+{
+  "after_scroll": {
+    "candidate_count": 1,
+    "center_x": 849,
+    "center_y": 469,
+    "detected": true,
+    "max_fill_pixels": 120,
+    "rows": 36,
+    "x0": 802,
+    "x1": 897,
+    "y0": 452,
+    "y1": 487
+  },
+  "screenshot_metrics": {
+    "04-settled-preview-modal.png": {
+      "exists": true,
+      "file": "screenshots/04-settled-preview-modal.png",
+      "height": 820,
+      "mask_exact_fraction": 0.58328,
+      "modal_presence_mask_heuristic": true,
+      "primary_fill_exact_fraction": 0.000243,
+      "white_exact_fraction": 0.10393,
+      "width": 1280
+    },
+    "05-after-escape.png": {
+      "exists": true,
+      "file": "screenshots/05-after-escape.png",
+      "height": 820,
+      "mask_exact_fraction": 0.58328,
+      "modal_presence_mask_heuristic": true,
+      "primary_fill_exact_fraction": 0.000243,
+      "white_exact_fraction": 0.10393,
+      "width": 1280
+    },
+    "06-after-backdrop-click.png": {
+      "exists": true,
+      "file": "screenshots/06-after-backdrop-click.png",
+      "height": 820,
+      "mask_exact_fraction": 0.58328,
+      "modal_presence_mask_heuristic": true,
+      "primary_fill_exact_fraction": 0.000243,
+      "white_exact_fraction": 0.10393,
+      "width": 1280
+    },
+    "07-after-tab.png": {
+      "exists": true,
+      "file": "screenshots/07-after-tab.png",
+      "height": 820,
+      "mask_exact_fraction": 0.58328,
+      "modal_presence_mask_heuristic": true,
+      "primary_fill_exact_fraction": 0.000243,
+      "white_exact_fraction": 0.10393,
+      "width": 1280
+    },
+    "08-after-enter.png": {
+      "exists": true,
+      "file": "screenshots/08-after-enter.png",
+      "height": 820,
+      "mask_exact_fraction": 0.75044,
+      "modal_presence_mask_heuristic": true,
+      "primary_fill_exact_fraction": 0.000238,
+      "white_exact_fraction": 0.10393,
+      "width": 1280
+    },
+    "09-after-modal-scroll.png": {
+      "exists": true,
+      "file": "screenshots/09-after-modal-scroll.png",
+      "height": 820,
+      "mask_exact_fraction": 0.75044,
+      "modal_presence_mask_heuristic": true,
+      "primary_fill_exact_fraction": 0.003634,
+      "white_exact_fraction": 0.10348,
+      "width": 1280
+    },
+    "10-after-continue-click.png": {
+      "exists": true,
+      "file": "screenshots/10-after-continue-click.png",
+      "height": 820,
+      "mask_exact_fraction": 0.0,
+      "modal_presence_mask_heuristic": false,
+      "primary_fill_exact_fraction": 0.001144,
+      "white_exact_fraction": 0.88127,
+      "width": 1280
+    },
+    "11-after-composer-probe.png": {
+      "exists": true,
+      "file": "screenshots/11-after-composer-probe.png",
+      "height": 820,
+      "mask_exact_fraction": 0.0,
+      "modal_presence_mask_heuristic": false,
+      "primary_fill_exact_fraction": 0.001203,
+      "white_exact_fraction": 0.88263,
+      "width": 1280
+    }
+  },
+  "settled": {
+    "detected": false
+  }
+}

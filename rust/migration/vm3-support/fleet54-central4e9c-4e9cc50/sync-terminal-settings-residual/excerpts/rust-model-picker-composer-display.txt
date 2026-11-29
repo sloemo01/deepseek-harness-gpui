@@ -1,0 +1,67 @@
+--- rust/apps/dsh-gpui/src/model_picker.rs:560-625 at 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 ---
+  560|fn render_model_alert(
+  561|    alert: &dsh_client_ui_model_selection::units::u142b::ModelMenuAlertView,
+  562|    fg: Hsla,
+  563|    bg: Hsla,
+  564|) -> impl IntoElement {
+  565|    div()
+  566|        .flex()
+  567|        .items_start()
+  568|        .justify_between()
+  569|        .gap(px(6.0))
+  570|        .mb(px(3.0))
+  571|        .px(px(7.0))
+  572|        .py(px(6.0))
+  573|        .rounded(px(radius::MD))
+  574|        .bg(bg)
+  575|        .text_color(fg)
+  576|        .text_size(px(11.0))
+  577|        .line_height(px(16.0))
+  578|        .child(div().flex_1().min_w_0().child(alert.text.clone()))
+  579|        .child(
+  580|            div()
+  581|                .flex_none()
+  582|                .font_weight(FontWeight::SEMIBOLD)
+  583|                .child(alert.retry_label.clone()),
+  584|        )
+  585|}
+  586|
+  587|fn composer_display_choice<'a>(
+  588|    choices: &'a [ModelChoice],
+  589|    selection: Option<&ModelSelection>,
+  590|) -> Option<&'a ModelChoice> {
+  591|    current_model_choice(choices, selection).or_else(|| {
+  592|        let selection = selection.filter(|selected| selected.provider == "nvidia-nim")?;
+  593|        choices
+  594|            .iter()
+  595|            .find(|choice| choice.provider_id == "nvidia" && choice.model.id == selection.model)
+  596|    })
+  597|}
+  598|
+  599|impl Render for ModelPicker {
+  600|    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+  601|        let p = cx.theme().palette;
+  602|        let choices = self.choices();
+  603|        let current_choice = current_model_choice(&choices, self.state.current.as_ref());
+  604|        let dictionary = self.dictionary();
+  605|        let trigger = trigger_view(
+  606|            &self.state,
+  607|            composer_display_choice(&choices, self.state.current.as_ref()),
+  608|            self.locked,
+  609|            self.menu.open,
+  610|            dictionary,
+  611|        );
+  612|        let locale_chain: Vec<&str> = match self.locale.code() {
+  613|            "zh-CN" => vec!["zh-CN", "zh", "en"],
+  614|            code if code.starts_with("zh") => vec!["zh", "en"],
+  615|            code => vec![code, "en"],
+  616|        };
+  617|        let filtered_groups = self.display_groups();
+  618|        let visible_len: usize = filtered_groups.iter().map(|(_, rows)| rows.len()).sum();
+  619|        let current_visible = filtered_groups
+  620|            .iter()
+  621|            .flat_map(|(group, rows)| {
+  622|                rows.iter()
+  623|                    .map(move |model| (group.id.as_str(), model.id.as_str()))
+  624|            })
+  625|            .position(|(provider, model)| {

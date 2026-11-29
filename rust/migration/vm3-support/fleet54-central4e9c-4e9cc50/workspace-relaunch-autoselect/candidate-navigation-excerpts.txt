@@ -1,0 +1,208 @@
+Exact candidate ui-core navigation excerpts
+     1	//! Workspace archive, directory, selection-restoration, and navigation policy.
+     2	//!
+     3	//! Controller references and RPC calls stay behind narrow traits. This module
+     4	//! owns the externally visible ordering, supersession, reusable-blank, archive,
+     5	//! pin-order, draft-routing, and startup-restoration decisions from
+     6	//! `client/navigation.ts` without depending on a JavaScript service container.
+     7	
+     8	use std::collections::HashMap;
+     9	
+    10	use async_trait::async_trait;
+    11	use serde::{Deserialize, Serialize};
+    12	
+    13	use crate::workspace::model::{
+    14	    SessionId, SessionListState, WorkspaceId, WorkspaceSnapshot, WorkspaceView,
+    15	};
+    16	use crate::workspace::recent_views::RecentSessionViews;
+    17	use crate::workspace::stores::{SessionOrderSource, pin_order_accounts, pin_order_source};
+    18	
+    19	#[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
+    20	#[serde(crate = "serde", default, rename_all = "camelCase")]
+    21	pub struct MainSelection {
+    22	    pub session_id: Option<SessionId>,
+    23	    /// Durable direct-parent subagent address. Kept as its wire string because
+    24	    /// selection restoration must never interpret it.
+    25	    pub subagent_address: Option<String>,
+    26	}
+    27	
+    28	#[derive(Clone, Debug, Default, PartialEq)]
+    29	pub struct StartSessionOptions {
+    30	    pub agent_preset: Option<String>,
+    31	    pub prompt: Option<String>,
+    32	    pub clear_previous_draft: Option<bool>,
+    33	    /// `keep`, `replace`, or host-defined extension values. Draft ownership is
+    34	    /// in conversation UI; navigation passes it through uninterpreted.
+    35	    pub when_draft_exists: Option<String>,
+    36	}
+    37	
+    38	#[derive(Clone, Debug, PartialEq)]
+    39	pub enum SessionTarget {
+    40	    Session(SessionId),
+    41	    Subagent(String),
+    42	}
+    43	
+    44	#[derive(Clone, Debug, PartialEq)]
+    45	pub struct SessionReference {
+   150	    Waiting,
+   151	    Connecting,
+   152	    Done,
+   153	}
+   154	
+   155	#[derive(Clone, Debug)]
+   156	pub enum RowToast {
+   157	    DefaultWorkspaceFailed,
+   158	    CreateFailed { message: String },
+   159	}
+   160	
+   161	/// Navigation policy state. Snapshot subscriptions in the integration layer
+   162	/// call `restore_once` when both controller snapshots become ready.
+   163	pub struct UiWorkspaceNavigator<B: SessionBackend> {
+   164	    sessions: B,
+   165	    selection: MainSelection,
+   166	    main_reference: Option<SessionReference>,
+   167	    recent_views: RecentSessionViews,
+   168	    connecting_presets: HashMap<WorkspaceId, Option<String>>,
+   169	    restoration_phase: RestorationPhase,
+   170	}
+   171	
+   172	impl<B: SessionBackend> UiWorkspaceNavigator<B> {
+   173	    pub fn new(sessions: B) -> Self {
+   174	        Self {
+   175	            sessions,
+   176	            selection: MainSelection::default(),
+   177	            main_reference: None,
+   178	            recent_views: RecentSessionViews::new(),
+   179	            connecting_presets: HashMap::new(),
+   180	            restoration_phase: RestorationPhase::Waiting,
+   181	        }
+   182	    }
+   183	
+   184	    pub fn selection(&self) -> &MainSelection {
+   185	        &self.selection
+   186	    }
+   187	    pub fn restoration_phase(&self) -> RestorationPhase {
+   188	        self.restoration_phase
+   189	    }
+   190	    pub fn main_reference(&self) -> Option<&SessionReference> {
+   191	        self.main_reference.as_ref()
+   192	    }
+   193	    pub fn recent_views(&self) -> &RecentSessionViews {
+   194	        &self.recent_views
+   195	    }
+   196	
+   197	    /// Synchronously select a target. Reference acquisition/release is handled
+   198	    /// by the integration session controller; this method owns ordering: recent
+   199	    /// view admission happens before the old reference is dropped.
+   200	    pub fn replace_main(&mut self, target: SessionTarget, panel_reveal: bool) -> SessionReference {
+   201	        let (session_id, explicit_address) = match target {
+   202	            SessionTarget::Session(id) => (id, None),
+   203	            SessionTarget::Subagent(address) => {
+   204	                // Durable addresses use the leaf id for the top-level reference;
+   205	                // the uninterpreted address is retained for restoration.
+   206	                let leaf = address.rsplit('/').next().unwrap_or(&address).to_owned();
+   207	                (leaf, Some(address))
+   208	            }
+   209	        };
+   210	        let reference = SessionReference {
+   211	            session_id: session_id.clone(),
+   212	            subagent_address: explicit_address,
+   213	        };
+   214	        self.selection = MainSelection {
+   215	            session_id: Some(session_id.clone()),
+   216	            subagent_address: reference.subagent_address.clone(),
+   217	        };
+   218	        self.recent_views.show(Some(session_id));
+   219	        self.main_reference = Some(reference.clone());
+   220	        if panel_reveal {
+   221	            // Panel clearing is an integration effect; keeping this decision in
+   222	            // the return value's caller-visible state is deliberate.
+   223	        }
+   224	        reference
+   225	    }
+   226	
+   227	    pub fn clear_main(&mut self) {
+   228	        self.main_reference = None;
+   229	        self.selection = MainSelection::default();
+   230	        self.recent_views.show(None);
+   231	    }
+   232	
+   233	    /// Name the first reusable blank member: listed in the Workspace, matching
+   234	    /// its path, not archived, and listing no conflicting preset.
+   235	    pub fn reusable_blank(
+   236	        workspace: &WorkspaceView,
+   237	        list: &SessionListState,
+   238	        archived: &[SessionId],
+   239	        agent_preset: Option<&str>,
+   240	    ) -> Option<SessionId> {
+   241	        list.ids
+   242	            .iter()
+   243	            .find(|id| {
+   244	                let Some(summary) = list.by_id.get(*id) else {
+   245	                    return false;
+   320	                self.create_named(request).await
+   321	            }
+   322	            Err(error) => Err(error),
+   323	        }
+   324	    }
+   325	
+   326	    /// Selection restoration decision for one ready pair of snapshots.
+   327	    pub fn restoration_plan(
+   328	        &self,
+   329	        workspaces: &WorkspaceSnapshot,
+   330	        sessions: &SessionListState,
+   331	    ) -> RestorationPlan {
+   332	        if let Some(address) = &self.selection.subagent_address {
+   333	            return RestorationPlan::RestoreSubagent(address.clone());
+   334	        }
+   335	        let summary = self
+   336	            .selection
+   337	            .session_id
+   338	            .as_ref()
+   339	            .and_then(|id| sessions.by_id.get(id));
+   340	        let workspace = summary.and_then(|summary| {
+   341	            workspaces
+   342	                .items
+   343	                .iter()
+   344	                .find(|item| item.session_ids.contains(&summary.id))
+   345	        });
+   346	        if let Some(summary) = summary {
+   347	            if !summary.blank || workspace.is_none() {
+   348	                return RestorationPlan::RestoreSession(summary.id.clone());
+   349	            }
+   350	        }
+   351	        let blank = match (summary, workspace) {
+   352	            (Some(summary), Some(workspace))
+   353	                if summary.cwd.as_deref() == Some(workspace.path.as_str())
+   354	                    && !workspaces.archived_session_ids.contains(&summary.id) =>
+   355	            {
+   356	                Some((workspace.workspace_id.clone(), summary.id.clone()))
+   357	            }
+   358	            _ => None,
+   359	        };
+   360	        let target_workspace = workspace
+   361	            .map(|w| w.workspace_id.clone())
+   362	            .or_else(|| recent_workspace(&workspaces.items, sessions));
+   363	        let initialize_default =
+   364	            target_workspace.is_none() && workspaces.items.is_empty() && sessions.ids.is_empty();
+   365	        RestorationPlan::ConnectWorkspace {
+   366	            blank,
+   367	            target_workspace,
+   368	            initialize_default,
+   369	        }
+   370	    }
+   371	
+   372	    pub fn archived_current_cleared(&mut self, workspaces: &WorkspaceSnapshot) -> bool {
+   373	        let Some(current) = self.main_reference.as_ref().map(|r| r.session_id.clone()) else {
+   374	            return false;
+   375	        };
+   376	        if !workspaces.archived_session_ids.contains(&current) {
+   377	            return false;
+   378	        }
+   379	        self.clear_main();
+   380	        true
+   381	    }
+   382	
+   383	    pub fn fork_request(
+   384	        &self,
+   385	        session_id: &str,

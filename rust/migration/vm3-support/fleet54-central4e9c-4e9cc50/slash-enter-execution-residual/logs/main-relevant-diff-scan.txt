@@ -1,0 +1,11 @@
+# main.rs fleet53-to-candidate relevant-diff scan
+$ git diff -U3 6839679c..4e9cc501 -- rust/apps/dsh-gpui/src/main.rs | grep -E ...
+scan_exit=0
+
+# relevant exact-block sha256 comparison
+typed_submit_command_resolution fleet53 (5171, 'aec6099e6db9bb59174361a41fc872517ee8e098b8bea78f4d09d38a3685c63b', 53) candidate (5078, 'aec6099e6db9bb59174361a41fc872517ee8e098b8bea78f4d09d38a3685c63b', 53) identical_block True
+ensure_command_catalog fleet53 (12200, '58c372342ccb44977a3455c0c7db4cea44d2970aabfd307e1c89ea65d2223ac5', 41) candidate (12083, '58c372342ccb44977a3455c0c7db4cea44d2970aabfd307e1c89ea65d2223ac5', 41) identical_block True
+execute_command_line fleet53 (12295, '6e54da208fb919bd8be187d3b817b5b7e176fe6d4d2c3f880407bd9d0ec67b93', 24) candidate (12178, '6e54da208fb919bd8be187d3b817b5b7e176fe6d4d2c3f880407bd9d0ec67b93', 24) identical_block True
+handle_command_menu_key fleet53 (12318, 'c258c259aacc175bccdb832bdf76c0a53ab2b998134513bd1f4cb6805ebf71f6', 71) candidate (12201, 'c258c259aacc175bccdb832bdf76c0a53ab2b998134513bd1f4cb6805ebf71f6', 71) identical_block True
+trigger_fact_projection fleet53 (18851, '8eb8a81654a18f3dcf8dfbdc326a84fc01b4286b9efb5bfc8e28414ba7e10ec9', 49) candidate (18734, '8eb8a81654a18f3dcf8dfbdc326a84fc01b4286b9efb5bfc8e28414ba7e10ec9', 49) identical_block True
+input_facts_menu_claim fleet53 (19071, 'e1271c3601505120aa27a606f11d902e931db77ea0570a26aba449635cf6699b', 3) candidate (18954, 'e1271c3601505120aa27a606f11d902e931db77ea0570a26aba449635cf6699b', 3) identical_block True

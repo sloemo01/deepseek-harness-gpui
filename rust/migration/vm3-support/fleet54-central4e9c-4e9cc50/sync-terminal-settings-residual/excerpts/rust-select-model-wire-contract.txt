@@ -1,0 +1,67 @@
+--- rust/crates/client/ui-model-selection/src/units/u142b/mod.rs:681-707 at 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 ---
+  681|/// Exact flattened `session/selectModel` request body. Integrators must send
+  682|/// these top-level fields rather than nesting the selection object.
+  683|#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+  684|#[serde(crate = "dsh_prelude::serde", rename_all = "camelCase")]
+  685|pub struct SelectModelRequest {
+  686|    /// Owning Session id.
+  687|    pub session_id: String,
+  688|    /// Provider route id.
+  689|    pub provider: String,
+  690|    /// Provider-owned model id.
+  691|    pub model: String,
+  692|    /// Optional adapter-owned reasoning effort.
+  693|    #[serde(default, skip_serializing_if = "Option::is_none")]
+  694|    pub reasoning_effort: Option<String>,
+  695|}
+  696|
+  697|impl SelectModelRequest {
+  698|    /// Construct the exact wire body for one session and selection.
+  699|    pub fn new(session_id: impl Into<String>, selection: &ModelSelection) -> Self {
+  700|        Self {
+  701|            session_id: session_id.into(),
+  702|            provider: selection.provider.clone(),
+  703|            model: selection.model.clone(),
+  704|            reasoning_effort: selection.reasoning_effort.clone(),
+  705|        }
+  706|    }
+  707|}
+--- rust/crates/client/ui-model-selection/src/units/u142b/mod.rs:2094-2131 at 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 ---
+ 2094|/// Composer model-row semantics: picking the current route only closes. A
+ 2095|/// different route submits provider/model with no effort field; the adapter's
+ 2096|/// default is resolved host-side rather than pinned by the composer row.
+ 2097|pub fn composer_model_decision(
+ 2098|    current: Option<&ModelSelection>,
+ 2099|    provider: &str,
+ 2100|    model: &str,
+ 2101|) -> ComposerSelectionDecision {
+ 2102|    if current.is_some_and(|current| current.provider == provider && current.model == model) {
+ 2103|        return ComposerSelectionDecision::CloseOnly;
+ 2104|    }
+ 2105|    ComposerSelectionDecision::Submit(ModelSelection {
+ 2106|        provider: provider.into(),
+ 2107|        model: model.into(),
+ 2108|        reasoning_effort: None,
+ 2109|    })
+ 2110|}
+ 2111|
+ 2112|/// Composer effort-row semantics: the effective effort (explicit or adapter
+ 2113|/// default) is the comparison value; a changed row submits the current route
+ 2114|/// with the row's optional effort. `None` omits `reasoningEffort` on the wire.
+ 2115|pub fn composer_effort_decision(
+ 2116|    current: Option<&ModelSelection>,
+ 2117|    effective: Option<&str>,
+ 2118|    chosen: Option<&str>,
+ 2119|) -> ComposerSelectionDecision {
+ 2120|    let Some(current) = current else {
+ 2121|        return ComposerSelectionDecision::Ignore;
+ 2122|    };
+ 2123|    if effective == chosen {
+ 2124|        return ComposerSelectionDecision::CloseOnly;
+ 2125|    }
+ 2126|    ComposerSelectionDecision::Submit(ModelSelection {
+ 2127|        provider: current.provider.clone(),
+ 2128|        model: current.model.clone(),
+ 2129|        reasoning_effort: chosen.map(ToOwned::to_owned),
+ 2130|    })
+ 2131|}

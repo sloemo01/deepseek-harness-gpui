@@ -1,0 +1,42 @@
+{
+  "status": "blocked",
+  "blocked_reason": "runtime lock continuously owned by other lanes during bounded collection window; validator stopped waiting before launch",
+  "lock_owner": {
+    "owner": "lane=terminal-basic-lifecycle-residual\npid=28169\nacquired=2026-11-29T11:54:35Z",
+    "pid": null
+  },
+  "binary_facts": {
+    "candidate_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+    "expected_candidate": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+    "built_at": "2026-11-29T11:33:17.537254+00:00",
+    "verified_at": "2026-11-29T11:44:22.637433Z",
+    "files": {
+      "dsh": {
+        "path": "/Users/devin/dsh-fleet54-runtime/dsh",
+        "sha256": "694fafc98efc8008d6109e12cfacbee27c808d8d3ca8ed21ce19aa149c188c58",
+        "manifest_sha256": "694fafc98efc8008d6109e12cfacbee27c808d8d3ca8ed21ce19aa149c188c58",
+        "size": 59126688,
+        "manifest_size": 59126688,
+        "mtime_epoch": 1795951997.31343,
+        "manifest_mtime": "2026-11-29T11:33:17.313430+00:00",
+        "exact_match": true
+      },
+      "dsh-gpui": {
+        "path": "/Users/devin/dsh-fleet54-runtime/dsh-gpui",
+        "sha256": "571c520073f6e8bc1aaa1321e83364e8793bad1cee06ce11ac979b7c0ac911c0",
+        "manifest_sha256": "571c520073f6e8bc1aaa1321e83364e8793bad1cee06ce11ac979b7c0ac911c0",
+        "size": 59442784,
+        "manifest_size": 59442784,
+        "mtime_epoch": 1795951997.4095821,
+        "manifest_mtime": "2026-11-29T11:33:17.409582+00:00",
+        "exact_match": true
+      }
+    },
+    "verified_exact_manifest_match": true
+  },
+  "lock_wait evidence": "runtime-evidence.jsonl",
+  "started_wait_at": "2026-11-29T11:55:43.282499Z",
+  "stopped_wait_at": "2026-11-29T11:57:06.225607Z",
+  "launched_process": false,
+  "finished_at": "2026-11-29T11:57:06.225607Z"
+}

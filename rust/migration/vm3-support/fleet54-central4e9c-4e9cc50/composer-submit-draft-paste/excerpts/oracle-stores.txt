@@ -1,0 +1,18 @@
+18	/**
+19	 * Declare per-session draft persistence and View selection.
+20	 * @returns the store handle.
+21	 */
+22	export function createConversationStore(): EngineStoreHandle<ConversationStoreState, ConversationActions> {
+23	  return defineStore({
+24	    init: (): ConversationStoreState => ({ draft: '', view: null, viewRequest: null }),
+25	    persist: CONVERSATION_STORE_KEY,
+26	    actions: {
+27	      setDraft: (d, text: DraftInput) => { d.draft = text },
+28	      setView: (d, view: string) => { d.view = view },
+29	      openView: (d, view: string, focus: string) => {
+30	        d.view = view
+31	        d.viewRequest = { view, focus }
+32	      },
+33	      completeViewRequest: (d) => { d.viewRequest = null },
+34	    },
+35	  })

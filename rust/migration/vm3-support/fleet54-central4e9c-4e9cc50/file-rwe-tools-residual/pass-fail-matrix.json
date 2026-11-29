@@ -1,0 +1,144 @@
+{
+  "candidate_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "updated_at": "2026-11-29T11:57:16.895081Z",
+  "rows": [
+    {
+      "surface": "production read/write/edit tool wire presence",
+      "oracle_expectation": "read/write/edit registered by @deepseek-ai/dsh-tool-fs and advertised in request/header",
+      "candidate_result": "PASS / fixed",
+      "evidence": [
+        "cross-lane-runtime-wire-extraction.json request_header seq 7: tool_count 42; read/write/edit present"
+      ],
+      "defect": null
+    },
+    {
+      "surface": "write/edit sandbox escalation schema",
+      "oracle_expectation": "write.ts:84 and edit.ts:98 append sandbox.schemaFields() whenever sandbox modes exist; bash wire proves modes exist",
+      "candidate_result": "FAIL / residual",
+      "evidence": [
+        "cross-lane-runtime-wire-extraction.json: write properties [content,file_path], edit [file_path,new_string,old_string,replace_all], neither has sandbox_permissions/justification",
+        "same extraction: bash has both escalation fields"
+      ],
+      "defect": "RWE-NEW-01"
+    },
+    {
+      "surface": "read/write/edit system-prompt guidance",
+      "oracle_expectation": "read.ts:69-76, write.ts:63-72, edit.ts:77-84 dynamic guidance",
+      "candidate_result": "FAIL / residual",
+      "evidence": [
+        "cross-lane-runtime-wire-extraction.json: first system/message seq 4 content_count 0, sections [], all RWE guidance false",
+        "candidate merge plumbing exists at composer.rs:1045-1096 but did not produce effective runtime content"
+      ],
+      "defect": "RWE-04"
+    },
+    {
+      "surface": "durable presentation metadata",
+      "oracle_expectation": "read.ts:125-132, write.ts:104-110, edit.ts:114-118 presentationMeta persist path/lines/lang/diffs",
+      "candidate_result": "FAIL / residual",
+      "evidence": [
+        "node_worker.rs:3132-3142 capture serializes only output.schema/render existence",
+        "js_mirror.rs:296-313 hardcodes presentation_meta None",
+        "pipeline.rs:909-919 can only write meta when presentation_meta exists"
+      ],
+      "defect": "RWE-03"
+    },
+    {
+      "surface": "write/edit presenters",
+      "oracle_expectation": "write.ts:136-151 and edit.ts:153-167 presentCall/presentResult diff views",
+      "candidate_result": "FAIL / residual",
+      "evidence": [
+        "capture omits presenter functions; js_mirror.rs:296-313 hardcodes present_call/present_result None"
+      ],
+      "defect": "RWE-03"
+    },
+    {
+      "surface": "read concurrency classification",
+      "oracle_expectation": "read.ts:137 isConcurrencySafe true",
+      "candidate_result": "FAIL / residual",
+      "evidence": [
+        "capture omits isConcurrencySafe; js_mirror.rs:296-313 hardcodes is_concurrency_safe None"
+      ],
+      "defect": "RWE-NEW-02"
+    },
+    {
+      "surface": "ordinary read/write/edit execution and filesystem effects",
+      "oracle_expectation": "mutations execute through oracle closures and final file content matches operations",
+      "candidate_result": "UNPROVEN / owned runtime blocked by lock contention",
+      "evidence": [
+        "runtime-summary.json: no launch; lock continuously owned by other lanes during bounded wait",
+        "exact-candidate cross-lane wire evidence does not exercise these tools"
+      ],
+      "defect": null
+    },
+    {
+      "surface": "large-file streaming, 10 MiB cap, continuation footer, astral truncation",
+      "oracle_expectation": "oracle fs-local/read behavior through production composition",
+      "candidate_result": "UNPROVEN / owned runtime blocked by lock contention",
+      "evidence": [
+        "runtime-summary.json: no launch; lock continuously owned by other lanes during bounded wait",
+        "exact-candidate cross-lane wire evidence does not exercise these tools"
+      ],
+      "defect": null
+    },
+    {
+      "surface": "actual sandbox enforcement and one-shot escalation",
+      "oracle_expectation": "denials are shared [sandbox: …] outcomes and escalation fields drive one-shot approval",
+      "candidate_result": "UNPROVEN / owned runtime blocked; schema defect already proven",
+      "evidence": [
+        "runtime-summary.json: no launch; lock continuously owned by other lanes during bounded wait"
+      ],
+      "defect": null
+    },
+    {
+      "surface": "fleet45 RWE-01 cap drift",
+      "oracle_expectation": "oracle implementation semantics",
+      "candidate_result": "STALE ARCHITECTURE / not current proof",
+      "evidence": [
+        "production composition injects oracle legacy @deepseek-ai/dsh-tool-fs; fleet45 native module is not the production implementation"
+      ],
+      "defect": null
+    },
+    {
+      "surface": "fleet45 RWE-02 astral drift",
+      "oracle_expectation": "oracle implementation semantics",
+      "candidate_result": "STALE ARCHITECTURE / not current proof",
+      "evidence": [
+        "same production-composition evidence"
+      ],
+      "defect": null
+    },
+    {
+      "surface": "fleet45 RWE-07 large-file drift",
+      "oracle_expectation": "oracle implementation semantics",
+      "candidate_result": "STALE ARCHITECTURE / not current proof",
+      "evidence": [
+        "same production-composition evidence"
+      ],
+      "defect": null
+    },
+    {
+      "surface": "fleet45 RWE-05 mutation serialization",
+      "oracle_expectation": "oracle implementation semantics",
+      "candidate_result": "STALE ARCHITECTURE / not current proof",
+      "evidence": [
+        "same production-composition evidence; runtime mutation effects unproven"
+      ],
+      "defect": null
+    },
+    {
+      "surface": "fleet45 RWE-06 observation owner identity",
+      "oracle_expectation": "production fs observation policy row remains disabled; agent mirrors stable",
+      "candidate_result": "CHANGED / static improvement, no direct runtime proof",
+      "evidence": [
+        "node_worker.rs mirrorAgent memoizes by id; production fs-observation-policy row remains disabled at candidate and oracle"
+      ],
+      "defect": null
+    }
+  ],
+  "owned_runtime": {
+    "status": "blocked-no-launch",
+    "reason": "lock contention",
+    "summary": "runtime-summary.json"
+  }
+}

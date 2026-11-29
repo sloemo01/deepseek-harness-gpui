@@ -1,0 +1,21 @@
+{
+  "binary_built_at": "2026-11-29T11:33:17.537254+00:00",
+  "binary_verified_at": "2026-11-29T11:33:59Z",
+  "checks": {},
+  "failed_checks": [],
+  "generated_at": "2026-11-29T11:51:40Z",
+  "launch_times": {},
+  "note": "Behavioral runtime checks are blocked, not failed: the only exact-candidate launch was invalidated by harness payload-cache contamination; the repaired second attempt could not acquire the fleet lock.",
+  "observed": {},
+  "passed_checks": [
+    "binary_freshness"
+  ],
+  "runtime_lock": {
+    "acquired": false,
+    "checked_at": "2026-11-29T11:51:40Z",
+    "owner_observed_or_written": "lane=bash-jobs-lifecycle-residual fleet54\npid=29721\nacquired=2026-11-29T11:42:15Z\n",
+    "path": "/tmp/dsh54-runtime-lock",
+    "waited_seconds": "stopped manually after orphan evidence; no product process launched in second attempt"
+  },
+  "runtime_status": "blocked"
+}

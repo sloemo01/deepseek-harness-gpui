@@ -1,0 +1,36 @@
+# Exact validation commands and source-inspection forms used by lane thinking-rows-residual (fleet54).
+# Shell cwd was /Users/devin unless a command carries an explicit -C/path. No branch was switched.
+# Timestamps are in validation-started-at.txt, generated JSON files, runtime-actions.jsonl, and evidence.md.
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/thinking-rows-residual
+cat /Users/devin/dsh-fleet54-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet54-runtime/dsh /Users/devin/dsh-fleet54-runtime/dsh-gpui
+stat -f '%N %m %Sm %z bytes' /Users/devin/dsh-fleet54-runtime/dsh /Users/devin/dsh-fleet54-runtime/dsh-gpui
+
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057
+git -C /Users/devin/repos/deepseek-harness-gpui show -s --format='%H%n%ci%n%s' 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057
+git -C /Users/devin/repos/deepseek-harness log -1 --format='%H%n%ci%n%s'
+
+# Exact candidate source authority (executed inside static_validate.py and delta/wiring scripts):
+git -C /Users/devin/repos/deepseek-harness-gpui show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:<path>
+# Exact oracle files were read from /Users/devin/repos/deepseek-harness at 4b399c39a6d1479cd84ca591b4d7c88e24d38a96.
+
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/thinking-rows-residual/mechanical_compare.py
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/thinking-rows-residual/static_validate.py
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/thinking-rows-residual/generate_delta_evidence.py
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/thinking-rows-residual/generate_production_wiring_check.py
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/thinking-rows-residual/verify_binaries_complete.py
+
+# Supporting exact-commit inspections used for line/window classification:
+git -C /Users/devin/repos/deepseek-harness-gpui log --oneline 6839679c8d6163bd9a392e397c242a1b385b661f..4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-chat/src/units/u115a/transcript.rs rust/crates/client/ui-chat/src/units/u116b/reasoning.rs rust/crates/client/ui-chat/src/units/u126a/running.rs rust/crates/client/ui-chat/src/units/u115a/assistant.rs rust/crates/client/ui-primitives/src/units/u131b/controls.rs rust/crates/client/ui-core/src/chat/format.rs rust/crates/client/ui-chat/src/browser.rs
+git -C /Users/devin/repos/deepseek-harness-gpui diff --unified=10 6839679c8d6163bd9a392e397c242a1b385b661f..4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-chat/src/units/u115a/transcript.rs rust/crates/client/ui-chat/src/units/u116b/reasoning.rs rust/crates/client/ui-chat/src/units/u126a/running.rs rust/crates/client/ui-chat/src/units/u115a/assistant.rs rust/crates/client/ui-primitives/src/units/u131b/controls.rs rust/crates/client/ui-core/src/chat/format.rs rust/crates/client/ui-chat/src/browser.rs
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n 'render_chat(' 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- rust
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n 'render_chat_node(' 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 -- rust
+
+# Serialized runtime probe. It polled/waited for mkdir lock /tmp/dsh54-runtime-lock, never acquired it,
+# therefore never launched /Users/devin/dsh-fleet54-runtime/dsh-gpui and never created lane temp state.
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/thinking-rows-residual/run-runtime.py > /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/thinking-rows-residual/run-runtime.stdout.log 2> /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/thinking-rows-residual/run-runtime.stderr.log
+
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/thinking-rows-residual/finalize_artifacts.py
+python3 -m json.tool /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/thinking-rows-residual/result.json
+python3 -m json.tool /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/thinking-rows-residual/pass-fail-matrix.json

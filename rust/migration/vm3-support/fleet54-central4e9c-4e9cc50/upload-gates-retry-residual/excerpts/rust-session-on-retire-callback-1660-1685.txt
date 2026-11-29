@@ -1,0 +1,26 @@
+1660:    ) {
+1661:        let callback = {
+1662:            let mut state = self.lock();
+1663:            let Some(settlement) = state.submission_settlements.remove(request_id) else {
+1664:                return;
+1665:            };
+1666:            state
+1667:                .pending_submissions
+1668:                .retain(|echo| &echo.request_id != request_id);
+1669:            if settlement.accepted {
+1670:                refresh_accepted_submissions(&mut state);
+1671:            }
+1672:            settlement.on_retire
+1673:        };
+1674:        self.mark_dirty();
+1675:        if let Some(callback) = callback {
+1676:            callback(retirement);
+1677:        }
+1678:    }
+1679:
+1680:    /// Publish a terminal background failure only while this stream still owns the Session.
+1681:    fn fail_event_stream(&self, generation: u64, error: RemoteFailure) {
+1682:        let stream = {
+1683:            let mut state = self.lock();
+1684:            if generation != state.open_generation {
+1685:                return;

@@ -1,0 +1,25 @@
+Exact command/evidence trail (all inspection used `git show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:<path>`; no branch checkout or product-source edits):
+
+1. mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/workspace-ownership-race
+2. cat /Users/devin/dsh-fleet54-runtime/build-manifest.json
+3. cp /Users/devin/dsh-fleet54-runtime/build-manifest.json build-manifest-copy.json
+4. ls -l /Users/devin/dsh-fleet54-runtime/dsh /Users/devin/dsh-fleet54-runtime/dsh-gpui; shasum -a 256 both binaries; stat -f 'mtime=%Sm size=%z' both binaries > binary-verification.txt
+5. Copied the fleet53 lane probe to runtime_validate.py and mechanically replaced fleet53 paths/commit/lock with fleet54 paths, 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057, and /tmp/dsh54-runtime-lock.
+6. python3 runtime_validate.py > runtime-validate.stdout.log 2> runtime-validate.stderr.log
+   - acquired /tmp/dsh54-runtime-lock at 2026-11-29T11:42:11Z after 492.1128430366516s
+   - launched exact verified dsh three times, but all session/create calls failed before session creation because the shared legacy payload cache key 9bce444b3404b5740db83363 had .dsh-payload-complete.json rooted in deleted /tmp/dsh50-workspace-ownership-race-runtime. Preserved as runtime-result-first-stale-payload-cache.json; not counted as a product defect.
+7. Patched only the lane-local runtime_validate.py harness setup to shadow stale payload-cache metadata inside /tmp/dsh54-workspace-ownership-race-runtime using symlinks plus a small root-rewritten metadata JSON; no node_modules/payload content copied into artifacts.
+8. python3 -m py_compile runtime_validate.py
+9. python3 runtime_validate.py > runtime-validate-second.stdout.log 2> runtime-validate-second.stderr.log (second serialized run)
+10. python3 analyze_runtime.py (writes runtime-assessment.json from runtime-result.json)
+11. git show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/apps/web/src/backend.rs | nl -ba | sed -n '4070,4375p;5437,5472p;2778,2832p;8101,8146p' > candidate-excerpts.txt
+12. git show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/api/session-controller/src/units/u002/agent.rs | nl -ba | sed -n '260,325p;420,670p;740,770p' >> candidate-excerpts.txt
+13. git show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/api/session-controller/src/units/u002/{composition.rs,commands.rs,live.rs} selected exact ranges >> candidate-excerpts.txt
+14. git show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/session/session-persistence/src/runtime.rs selected exact ranges >> candidate-excerpts.txt
+15. git show 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057:rust/crates/session/session-projection/src/{integration.rs,units/u038a/mod.rs} selected exact ranges >> candidate-excerpts.txt
+16. nl -ba oracle files under /Users/devin/repos/deepseek-harness selected exact ranges > oracle-excerpts.txt; oracle HEAD recorded in oracle-commit.txt as clean 4b399c39a6d1479cd84ca591b4d7c88e24d38a96.
+17. Python static analyzer ran git show for the exact candidate and fleet53 baseline, hashed the relevant files, scanned exact production wiring/patterns, and wrote static-analysis.json.
+python3 write_result.py (assembles result.json, evidence.md, pass-fail-matrix.json)
+second runtime attempt stopped before product launch because bash-jobs lane lock remained held; runtime-lock-blocker.json recorded; no lock theft
+lock released by prior lane at about 2026-11-29T11:51:51Z after blocked record; restarted runtime_validate.py for a third serialized attempt
+third runtime attempt acquired lock at 2026-11-29T11:52:48Z after 30.608015060424805s and completed successfully; python3 analyze_runtime.py; python3 write_result.py

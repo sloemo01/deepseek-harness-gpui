@@ -1,0 +1,14 @@
+binary built_at (manifest): 2026-11-29T11:33:17.537254+00:00
+binary sha256/mtime verification: 2026-11-29T11:34:20Z
+runtime lock acquired by this lane: 2026-11-29T11:43:27Z (owner pid 29721)
+headless admission probe launch: 2026-11-29T11:43:27Z
+headless admission probe exit: 2026-11-29T11:46:03Z code=0
+gpui exact-binary launch: 2026-11-29T11:46:57Z
+gpui backend Ready observation: 2026-11-29T11:47:05Z
+gpui process tree killed: 2026-11-29T11:49:07Z
+controlled desktop-host admission probe launch: 2026-11-29T11:49:57Z
+controlled desktop-host admission probe exit: 2026-11-29T11:50:17Z code=0
+runtime lock loss observed: 2026-11-29T11:51:51Z (owner had become lane=workspace-relaunch-autoselect-rpc pid=61960; this lane did not remove or steal another lane's lock)
+desktop lifecycle probe attempted: 2026-11-29T11:52:33Z
+desktop lifecycle probe refused before launch: 2026-11-29T11:52:33Z code=1 because this lane no longer owned the cooperative lock
+lane lock-waiter process/temp files cleaned: 2026-11-29T11:53:58.660692Z

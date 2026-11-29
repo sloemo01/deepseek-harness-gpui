@@ -1,0 +1,51 @@
+ 20935	            if focus_panel {
+ 20936	                initial_focus.focus(window);
+ 20937	            }
+ 20938	            self.settings_panel_focus
+ 20939	                .scroll_to_new_focus(&rows, &self.settings_nav_scroll, window);
+ 20940	            root = root.child(render_settings_panel(
+ 20941	                &self.settings_sections,
+ 20942	                &rows,
+ 20943	                active.as_deref(),
+ 20944	                Some(&self.settings_document),
+ 20945	                &self.settings_nav_scroll,
+ 20946	                &self.settings_options_scroll,
+ 20947	                body,
+ 20948	                f32::from(window.viewport_size().width),
+ 20949	                f32::from(window.viewport_size().height),
+ 20950	                window.is_fullscreen(),
+ 20951	                &self.settings_panel_focus,
+ 20952	                cx.global::<Catalog>().locale(),
+ 20953	                &self.settings_dispatch,
+ 20954	                cx,
+ 20955	            ));
+ 20956	        }
+ 20957	        if let Some(mount) = &self.onboarding_mount {
+ 20958	            match mount {
+ 20959	                SettingsOnboardingMount::Welcome { entity, .. } => {
+ 20960	                    root = root.child(entity.clone());
+ 20961	                }
+ 20962	                SettingsOnboardingMount::DeepSeek { entity, .. } => {
+ 20963	                    root = root.child(entity.clone());
+ 20964	                }
+ 20965	            }
+ 20966	        }
+ 20967	        root = root.child(
+ 20968	            self.account_ui
+ 20969	                .update(cx, |ui, cx| ui.render_shell_overlay(window, cx)),
+ 20970	        );
+ 20971	        if drawer && self.sidebar_open {
+ 20972	            let width = layout::SIDEBAR_DEFAULT.min(viewport);
+ 20973	            root = root
+ 20974	                .child(
+ 20975	                    div()
+ 20976	                        .id("drawer-mask")
+ 20977	                        .absolute()
+ 20978	                        .inset_0()
+ 20979	                        .bg(p.alias_bg_mask_1)
+ 20980	                        .on_click(cx.listener(|this, _, _, cx| {
+ 20981	                            this.sidebar_open = false;
+ 20982	                            cx.notify();
+ 20983	                        })),
+ 20984	                )
+ 20985	                .child(

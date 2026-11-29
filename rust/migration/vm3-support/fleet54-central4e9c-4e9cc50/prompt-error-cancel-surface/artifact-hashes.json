@@ -1,0 +1,109 @@
+{
+  "files": {
+    "01-initial.png": {
+      "bytes": 76126,
+      "sha256": "16842446fa63e4e892d1758deb0536e8c177b6a50420d18da2e3a69690b12ded"
+    },
+    "02-streaming-before-host-kill.png": {
+      "bytes": 87287,
+      "sha256": "e9b05cab7f66761d0ac3eb194cf5542c616c1c3cf45b39f8d427de5fe6e390bd"
+    },
+    "03-immediately-after-failed-stop.png": {
+      "bytes": 253209,
+      "sha256": "339523d937c0daa108784c22b0c4dade01af3816af9df9293e1e3f711791077d"
+    },
+    "04-after-toast-window.png": {
+      "bytes": 253209,
+      "sha256": "339523d937c0daa108784c22b0c4dade01af3816af9df9293e1e3f711791077d"
+    },
+    "binary-verification.json": {
+      "bytes": 1118,
+      "sha256": "46271f25b2da71c27c8ad01ff97e969713cd0ddd7aa5a90b4474d263daa5236d"
+    },
+    "commands.log": {
+      "bytes": 2568,
+      "sha256": "4c0bcda34f041e25c95e75ce9387a7a2fe9ce4c8df594f244eaff806c6556317"
+    },
+    "evidence.md": {
+      "bytes": 9411,
+      "sha256": "17f46928a891e4588bd30a74bf17e335ff7186f9bbf551296d068f16ab4d22ed"
+    },
+    "excerpts/oracle.txt": {
+      "bytes": 12396,
+      "sha256": "0e53ef9ed567315a5f1f50a178eed0c0ed359792b5097e462a260e067a17849d"
+    },
+    "excerpts/rust-candidate.txt": {
+      "bytes": 11899,
+      "sha256": "1102ccc019d3fa866305fb5b6daf77f615e5233c03aa0a0a81068b006168c630"
+    },
+    "find-window.swift": {
+      "bytes": 734,
+      "sha256": "bacf32470e4ba270bb519e26be1f3d951c0b5212ae0bb337e10ae97436db1285"
+    },
+    "gpui-stderr.log": {
+      "bytes": 69661,
+      "sha256": "2bdcf4f356129b0d1cf17be1e7d7c6a1e3b62cced4422df76739b3d355435935"
+    },
+    "gpui-stdout.log": {
+      "bytes": 83,
+      "sha256": "83c19dc0b0876c4e69ca0f3cedd3f73bc74407ef447042caca9e4ee0b94ed62c"
+    },
+    "gpui.pid": {
+      "bytes": 5,
+      "sha256": "3753ed3651c1bc8b4f674c68c3c4ec05cdbe730c5188ff0c86e0199b8129bd87"
+    },
+    "logs/binary-verification.json": {
+      "bytes": 1118,
+      "sha256": "46271f25b2da71c27c8ad01ff97e969713cd0ddd7aa5a90b4474d263daa5236d"
+    },
+    "logs/build-manifest.snapshot.json": {
+      "bytes": 764,
+      "sha256": "39bc3078229b4114355bbfa34edf7ab2352840ca3d04294a60c92c72d051ef61"
+    },
+    "logs/focused-diff-fleet53-to-candidate.log": {
+      "bytes": 391,
+      "sha256": "6541be7d41580b2c35cf6c0edae688c1e7a7b9de6cd5ed821680956452d2ff95"
+    },
+    "logs/static-grep.log": {
+      "bytes": 2996,
+      "sha256": "247ceb978a62fc961a682f10f7c67c6f77ea4ddcb65e04de131c30acfce9066e"
+    },
+    "macgui.py": {
+      "bytes": 3085,
+      "sha256": "b1172c58c662efd28f16864d3a9ac99da3d750808a0f6ce0109901674e6d0390"
+    },
+    "pass-fail-matrix.json": {
+      "bytes": 4922,
+      "sha256": "eb0eadb87bcd59c96a3fc0e19091a0da13dca3fd7d292c6358384d5028952ec7"
+    },
+    "result.json": {
+      "bytes": 5266,
+      "sha256": "ddc81a772e7567ba5874db3f80028a1044fc3bdc368e239c974308fd170db88f"
+    },
+    "run-runtime.py": {
+      "bytes": 18061,
+      "sha256": "13accb5ef5d72686280b9db946f9d47ea3d15c0aae12fe80348cc04667c5464c"
+    },
+    "runtime-actions.jsonl": {
+      "bytes": 4884,
+      "sha256": "27c151cdc63a07c9a8e3d4500b01b2cb42f3a78cdcb0ca7d92125dc74bf12818"
+    },
+    "runtime-driver.exitcode": {
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    "runtime-summary.json": {
+      "bytes": 2418,
+      "sha256": "f88edef908af609c7c1795e66730649303b0194e8d1698cf4e59ce6bf48264e6"
+    },
+    "session-analysis.json": {
+      "bytes": 798,
+      "sha256": "5f5aa22941fed77f815b087f70da00bee0769ae8f68114e3f3db0323bb4772a2"
+    },
+    "session-events-excerpt.txt": {
+      "bytes": 42101,
+      "sha256": "234a5ce79c6c253deb205f2d745b2d6db126366588254ee402fee645b01e15d9"
+    }
+  },
+  "generated_at": "2026-11-29T11:41:49.306250Z"
+}

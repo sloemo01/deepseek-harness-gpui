@@ -1,0 +1,24 @@
+--- candidate rust/crates/interaction/commands/src/units/u007c/runtime.rs lines 562-584
+  562	impl CommandRuntime {
+  563	    pub fn new() -> Self {
+  564	        // First 8 characters of a randomUUID, mirroring the TypeScript token.
+  565	        let instance_token = dsh_prelude::uuid::Uuid::new_v4()
+  566	            .to_string()
+  567	            .chars()
+  568	            .take(8)
+  569	            .collect();
+  570	        Self {
+  571	            state: Arc::new(RwLock::new(RegistryState {
+  572	                global: Layer {
+  573	                    commands: HashMap::new(),
+  574	                },
+  575	                scoped: HashMap::new(),
+  576	                file_receipt_resolver: None,
+  577	                attachment_store: None,
+  578	            })),
+  579	            command_seq: AtomicU64::new(0),
+  580	            instance_token,
+  581	            listeners: Arc::new(Mutex::new(Vec::new())),
+  582	            next_listener_id: AtomicU64::new(0),
+  583	        }
+  584	    }

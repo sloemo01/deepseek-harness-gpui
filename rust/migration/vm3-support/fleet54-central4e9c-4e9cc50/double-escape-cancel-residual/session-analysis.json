@@ -1,0 +1,39 @@
+{
+  "assistant_interrupted": false,
+  "collected_at": "2026-11-29T11:38:01.786477Z",
+  "collected_files": [
+    {
+      "chars": 41637,
+      "path": "--Users-devin-Documents-deepseek-harness-default-workspace--/session-7110c1ab-d4fc-477d-ae85-3d8657f96fd9/session.v4.jsonl.zstd"
+    }
+  ],
+  "files": [
+    {
+      "bytes": 41637,
+      "path": "--Users-devin-Documents-deepseek-harness-default-workspace--/session-7110c1ab-d4fc-477d-ae85-3d8657f96fd9/session.v4.jsonl.zstd"
+    }
+  ],
+  "first_turn_end_seq": null,
+  "primary_inserted": true,
+  "queue_insert_seq": null,
+  "queue_remove_seq": null,
+  "queued_inserted": false,
+  "queued_removed": false,
+  "queued_user_message": false,
+  "total_events": 13,
+  "turn1_end_before_queue_insert": null,
+  "turn2_start": false,
+  "turn_end_reasons": [],
+  "turn_start": 1,
+  "type_counts": {
+    "agent/inbox/spliced": 2,
+    "request/header": 1,
+    "session": 1,
+    "session/title": 3,
+    "session/title-llm-request": 2,
+    "step/start": 1,
+    "system/message": 1,
+    "turn/start": 1,
+    "user/message": 1
+  }
+}

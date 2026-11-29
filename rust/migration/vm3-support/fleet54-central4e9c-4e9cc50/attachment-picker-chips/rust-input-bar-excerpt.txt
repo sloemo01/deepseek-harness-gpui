@@ -1,0 +1,290 @@
+Exact candidate 4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 excerpt: rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+
+### owner facts lines 35-92
+35: /// Reactive facts projected by the owner. They intentionally mirror the
+36: /// useInput/useSession/useProjection reads in `InputBar.tsx`; all branching is
+37: /// pure and testable through [`derive_input_bar`].
+38: #[derive(Clone, Debug, Default)]
+39: pub struct InputBarFacts {
+40:     pub live_input: bool,
+41:     pub live_keyboard: bool,
+42:     pub live_actions: bool,
+43:     pub draft: String,
+44:     pub draft_rev: u64,
+45:     pub attachment_count: usize,
+46:     pub queue_len: usize,
+47:     pub phase: InputPhase,
+48:     pub claim: Option<CommandClaim>,
+49:     pub inert: bool,
+50:     pub blocked: bool,
+51:     pub removed: bool,
+52:     pub running: bool,
+53:     pub retryable_failure: bool,
+54:     /// Whether the owner can execute the retry continuation. The oracle tests
+55:     /// `retry !== undefined`; retryable failure alone does not offer Continue.
+56:     pub retry_available: bool,
+57:     pub pending_human_input: bool,
+58:     pub history_open: bool,
+59:     pub submission_pending: bool,
+60:     pub subagent: bool,
+61:     pub continuable_subagent: bool,
+62:     pub plan_active: bool,
+63:     pub has_goal: bool,
+64:     pub command_menu_open: bool,
+65:     /// Live result of the trigger/menu arbitration for Enter. The owner computes
+66:     /// highlight-sensitive arbitration; the native input consumes Enter when set.
+67:     pub enter_claimed: bool,
+68:     pub busy_enter: InputSubmitMode,
+69:     pub workspace_trigger_available: bool,
+70:     pub workspace_picker_open: bool,
+71:     pub prompt_denied: bool,
+72:     pub cancel_denied: bool,
+73:     pub upload_denied: bool,
+74:     /// Whether the owner has an add-files operation. The oracle includes
+75:     /// `addFiles !== undefined` in the drop gate; capability denial alone is
+76:     /// not enough to accept files.
+77:     pub file_intake_available: bool,
+78:     pub uploads_pending: bool,
+79:     /// Exact localized explanation shown when Enter is held by pending uploads.
+80:     pub uploads_held_text: SharedString,
+81:     pub notice: Option<(NoticeKind, SharedString, u64)>,
+82:     pub toast: Option<(SharedString, u64)>,
+83:     pub owner_placeholder: Option<SharedString>,
+84:     pub session_present: bool,
+85:     pub column_width: f32,
+86:     pub user_width: Option<f32>,
+87:     pub activity_expanded: bool,
+88:     /// Canonical `contextPressure` projection consumed by the oracle meter.
+89:     pub context_pressure: Option<crate::units::u117c::ContextPressureProjection>,
+90:     /// Canonical `contextBreakdown` projection consumed by the oracle meter.
+91:     pub context_breakdown: Option<crate::units::u117c::ContextBreakdown>,
+92: }
+
+### exact UI state derivation lines 152-248
+152: /// Derive every boolean branch and primary-button mode exactly as the TSX does.
+153: pub fn derive_input_bar(facts: &InputBarFacts) -> InputBarDecision {
+154:     let live = facts.live_input && facts.live_keyboard && facts.live_actions;
+155:     let empty = facts.draft.trim().is_empty() && facts.attachment_count == 0;
+156:     let disabled = facts.removed || facts.inert || !live || facts.blocked;
+157:     let locked = disabled;
+158:     let model_seat_locked = facts.removed || facts.inert || !live;
+159:     let machine_busy = matches!(
+160:         facts.phase,
+161:         InputPhase::Adjudicating | InputPhase::Submitting | InputPhase::Sending
+162:     );
+163:     let sending = facts.phase == InputPhase::Sending;
+164:     let workspace_trigger = facts.inert && !facts.removed && facts.workspace_trigger_available;
+165:     let editor_disabled = facts.removed || (locked && !workspace_trigger);
+166:     let editable = live && !locked && !machine_busy;
+167:     let steering_available = !facts.subagent || facts.continuable_subagent;
+168:     let can_steer_queue = !locked
+169:         && !machine_busy
+170:         && !facts.command_menu_open
+171:         && empty
+172:         && facts.running
+173:         && steering_available
+174:         && facts.queue_len > 0;
+175:     let primary_stops = facts.running && !facts.subagent && !sending && (empty || facts.blocked);
+176:     let primary_retries = !facts.running
+177:         && !facts.subagent
+178:         && empty
+179:         && facts.retryable_failure
+180:         && facts.retry_available
+181:         && !facts.pending_human_input
+182:         && facts.history_open
+183:         && !facts.submission_pending
+184:         && !disabled
+185:         && facts.queue_len == 0
+186:         && facts.phase == InputPhase::Plain;
+187:     let primary_disabled = if primary_stops {
+188:         facts.cancel_denied
+189:     } else {
+190:         (!primary_retries && empty) || disabled || machine_busy || facts.uploads_pending
+191:     };
+192:     let interruptible =
+193:         facts.running && (facts.continuable_subagent || (sending && !facts.subagent));
+194:     let primary_submit_mode =
+195:         resolve_submit_mode(facts.busy_enter, facts.running, false, steering_available);
+196:     let plain_message_draft =
+197:         !empty && facts.phase == InputPhase::Plain && !facts.draft.trim_start().starts_with('/');
+198:     let primary_label_key = if primary_stops {
+199:         "input.stop"
+200:     } else if sending {
+201:         "input.sending"
+202:     } else if primary_retries {
+203:         "input.continue"
+204:     } else if facts.running
+205:         && steering_available
+206:         && !disabled
+207:         && !facts.uploads_pending
+208:         && plain_message_draft
+209:     {
+210:         match primary_submit_mode {
+211:             InputSubmitMode::Steer => "input.send.steer",
+212:             InputSubmitMode::Queue => "input.send.queue",
+213:         }
+214:     } else {
+215:         "input.send"
+216:     };
+217:     InputBarDecision {
+218:         live,
+219:         empty,
+220:         disabled,
+221:         locked,
+222:         model_seat_locked,
+223:         machine_busy,
+224:         sending,
+225:         workspace_trigger,
+226:         editor_disabled,
+227:         editable,
+228:         steering_available,
+229:         can_steer_queue,
+230:         primary_stops,
+231:         primary_retries,
+232:         primary_disabled,
+233:         interruptible,
+234:         primary_submit_mode,
+235:         plain_message_draft,
+236:         primary_label_key,
+237:         show_primary: !(if primary_stops {
+238:             facts.cancel_denied
+239:         } else {
+240:             facts.prompt_denied
+241:         }),
+242:         can_accept_drop: !facts.upload_denied
+243:             && facts.file_intake_available
+244:             && (!facts.subagent || facts.continuable_subagent)
+245:             && !locked
+246:             && !machine_busy,
+247:     }
+248: }
+
+### intake rejection lines 330-377
+330: /// Refuse a would-be image-limit-breaking batch as a whole and return its copy key/args.
+331: pub fn intake_rejection(
+332:     language: &str,
+333:     files: &[IntakeFile],
+334:     existing_image_count: usize,
+335:     existing_image_bytes: u64,
+336:     continuable_child: bool,
+337:     limits: Option<ImageAttachmentLimits>,
+338: ) -> Option<String> {
+339:     if continuable_child
+340:         && files
+341:             .iter()
+342:             .any(|file| file.directory || !is_image_media_type(&file.media_type))
+343:     {
+344:         return Some(l10n::t(language, "image.unsupportedType", &[]));
+345:     }
+346:     let limits = limits?;
+347:     let images = files
+348:         .iter()
+349:         .filter(|file| limits.media_types.contains(&file.media_type.as_str()))
+350:         .collect::<Vec<_>>();
+351:     if existing_image_count + images.len() > limits.max_images_per_message {
+352:         return Some(l10n::t(
+353:             language,
+354:             "image.tooMany",
+355:             &[("count", &limits.max_images_per_message.to_string())],
+356:         ));
+357:     }
+358:     if images
+359:         .iter()
+360:         .any(|file| file.bytes > limits.max_image_bytes)
+361:     {
+362:         return Some(l10n::t(
+363:             language,
+364:             "image.fileTooLarge",
+365:             &[("size", &image_size_text(limits.max_image_bytes))],
+366:         ));
+367:     }
+368:     let total = existing_image_bytes + images.iter().map(|file| file.bytes).sum::<u64>();
+369:     if total > limits.max_message_image_bytes {
+370:         return Some(l10n::t(
+371:             language,
+372:             "image.totalTooLarge",
+373:             &[("size", &image_size_text(limits.max_message_image_bytes))],
+374:         ));
+375:     }
+376:     None
+377: }
+
+### unused refusal copy helper lines 379-415
+379: /// Localized host attachment rejection copy (`attachmentErrorText`).
+380: pub fn attachment_error_text(
+381:     language: &str,
+382:     reason: &str,
+383:     limits: Option<ImageAttachmentLimits>,
+384: ) -> String {
+385:     match reason {
+386:         "MODEL_DOES_NOT_SUPPORT_IMAGES" => l10n::t(language, "image.modelUnsupported", &[]),
+387:         "FILE_NOT_STAGED" => l10n::t(language, "file.notStaged", &[]),
+388:         "IMAGE_TOO_MANY_PIXELS" => l10n::t(language, "image.tooManyPixels", &[]),
+389:         "IMAGE_DIMENSION_TOO_LARGE" if limits.is_some() => l10n::t(
+390:             language,
+391:             "image.dimensionTooLarge",
+392:             &[("size", &limits.unwrap().max_image_dimension.to_string())],
+393:         ),
+394:         "INVALID_IMAGE" | "IMAGE_TYPE_MISMATCH" => l10n::t(language, "image.unsupportedType", &[]),
+395:         "TOO_MANY_IMAGES" if limits.is_some() => l10n::t(
+396:             language,
+397:             "image.tooMany",
+398:             &[("count", &limits.unwrap().max_images_per_message.to_string())],
+399:         ),
+400:         "IMAGE_TOO_LARGE" if limits.is_some() => l10n::t(
+401:             language,
+402:             "image.fileTooLarge",
+403:             &[("size", &image_size_text(limits.unwrap().max_image_bytes))],
+404:         ),
+405:         "IMAGES_TOO_LARGE" if limits.is_some() => l10n::t(
+406:             language,
+407:             "image.totalTooLarge",
+408:             &[(
+409:                 "size",
+410:                 &image_size_text(limits.unwrap().max_message_image_bytes),
+411:             )],
+412:         ),
+413:         _ => l10n::t(language, "image.sendFailed", &[("reason", reason)]),
+414:     }
+415: }
+
+### enter upload hold effect lines 433-455
+433: pub fn enter_submission_effect(
+434:     facts: &InputBarFacts,
+435:     decision: &InputBarDecision,
+436:     accelerated: bool,
+437: ) -> EnterSubmissionEffect {
+438:     if !decision.editable {
+439:         return EnterSubmissionEffect::Ignore;
+440:     }
+441:     if accelerated && decision.can_steer_queue {
+442:         return EnterSubmissionEffect::SteerQueue;
+443:     }
+444:     if facts.uploads_pending {
+445:         return EnterSubmissionEffect::UploadsHeld;
+446:     }
+447:     EnterSubmissionEffect::Submit {
+448:         mode: resolve_submit_mode(
+449:             facts.busy_enter,
+450:             facts.running,
+451:             accelerated,
+452:             decision.steering_available,
+453:         ),
+454:     }
+455: }
+
+### plus command-menu button lines 1036-1049
+1036:         let mut add = Self::circular_button(
+1037:             "composer-add",
+1038:             command_label,
+1039:             decision.locked,
+1040:             false,
+1041:             false,
+1042:             cx,
+1043:         )
+1044:         .child(icon("plus-outline").weight(IconWeight::Medium).size(14.0));
+1045:         if !decision.locked {
+1046:             add = add.on_click(cx.listener(|_, _, _, cx| {
+1047:                 cx.emit(InputBarEvent::ToggleCommandMenu);
+1048:             }));
+1049:         }

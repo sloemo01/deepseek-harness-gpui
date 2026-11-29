@@ -1,0 +1,46 @@
+{
+  "source_lane": "memory-payload-node-attribution",
+  "source_screenshot": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet54-central4e9c-4e9cc50/memory-payload-node-attribution/screenshot-boot.png",
+  "source_sha256": "75bf5ff0d3639a7e554e5a97fea58017869f288ce14ed019c94cbb31573c25a6",
+  "source_launch_meta": "../memory-payload-node-attribution/launch-meta.json",
+  "launch_at": "2026-11-29T11:33:59.847857Z",
+  "screenshot_at": "2026-11-29T11:34:35.603927Z",
+  "binary_sha256": "571c520073f6e8bc1aaa1321e83364e8793bad1cee06ce11ac979b7c0ac911c0",
+  "binary_built_at": "2026-11-29T11:33:17.537254+00:00",
+  "candidate_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+  "crop_command_template": "ffmpeg -y -loglevel error -i SOURCE -vf crop=W:H:X:Y OUTPUT",
+  "crops": {
+    "exact-candidate-hero-model-trigger-memory-boot-crop.png": {
+      "xywh": [
+        1060,
+        650,
+        260,
+        90
+      ],
+      "sha256": "f0b809367dbdd5ad703b11541a954bea44c8c8d7bd14b34762ec277209f675bd",
+      "bytes": 7358
+    },
+    "exact-candidate-hero-composer-memory-boot-crop.png": {
+      "xywh": [
+        470,
+        430,
+        850,
+        280
+      ],
+      "sha256": "6543a7cdddc90c158ae500d94d50f63e1979c9361a530263cdc27d1454c49bb0",
+      "bytes": 56639
+    },
+    "exact-candidate-hero-workspace-modal-context-crop.png": {
+      "xywh": [
+        470,
+        400,
+        850,
+        170
+      ],
+      "sha256": "dd33de0058f024669973bd245dfaa8aa2bfae4d2262afbe0e935063208973e49",
+      "bytes": 17089
+    }
+  },
+  "caveat": "Preview Notice modal covers part of the hero composer/workspace row; the uncovered right-side model trigger is direct visual evidence.",
+  "generated_at": "2026-11-29T11:37:15.009136Z"
+}

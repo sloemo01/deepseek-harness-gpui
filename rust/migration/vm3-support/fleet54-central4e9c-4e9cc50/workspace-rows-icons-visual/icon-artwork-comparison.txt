@@ -1,0 +1,65 @@
+{
+  "folder-close": {
+    "status": "pass",
+    "oracle_size": 16.0,
+    "rust_size": 16.0,
+    "regular_byte_identical": true,
+    "medium_byte_identical": true
+  },
+  "folder-open": {
+    "status": "pass",
+    "oracle_size": 16.0,
+    "rust_size": 16.0,
+    "regular_byte_identical": true,
+    "medium_byte_identical": true
+  },
+  "triangle-right-fill": {
+    "status": "pass",
+    "oracle_size": 14.0,
+    "rust_size": 14.0,
+    "regular_byte_identical": true,
+    "medium_byte_identical": true
+  },
+  "ellipsis-outline": {
+    "status": "pass",
+    "oracle_size": 16.0,
+    "rust_size": 16.0,
+    "regular_byte_identical": true,
+    "medium_byte_identical": true
+  },
+  "new-chat-outline": {
+    "status": "pass",
+    "oracle_size": 16.0,
+    "rust_size": 16.0,
+    "regular_byte_identical": true,
+    "medium_byte_identical": true
+  },
+  "pin-fill": {
+    "status": "pass",
+    "oracle_size": 16.0,
+    "rust_size": 16.0,
+    "regular_byte_identical": true,
+    "medium_byte_identical": true
+  },
+  "pin-outline": {
+    "status": "pass",
+    "oracle_size": 16.0,
+    "rust_size": 16.0,
+    "regular_byte_identical": true,
+    "medium_byte_identical": true
+  },
+  "archive-outline": {
+    "status": "pass",
+    "oracle_size": 20.0,
+    "rust_size": 20.0,
+    "regular_byte_identical": true,
+    "medium_byte_identical": true
+  },
+  "unarchive-outline": {
+    "status": "pass",
+    "oracle_size": 20.0,
+    "rust_size": 20.0,
+    "regular_byte_identical": true,
+    "medium_byte_identical": true
+  }
+}

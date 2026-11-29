@@ -1,0 +1,43 @@
+{
+  "comparison": "fleet53 exact commit vs fleet54 exact candidate, workspace file-search host integration functions",
+  "old_commit": "6839679c8d6163bd9a392e397c242a1b385b661f",
+  "candidate_commit": "4e9cc5011a648ce53bcf7f3de5bf58f6454b7057",
+  "functions": {
+    "apply_file_entries": {
+      "same_as_fleet53": true,
+      "candidate_sha256": "f9a26283d477e7a76fb0fed462bee033e053aee6733c3cad7a8a54c5894762d3",
+      "fleet53_sha256": "f9a26283d477e7a76fb0fed462bee033e053aee6733c3cad7a8a54c5894762d3",
+      "candidate_lines": 30
+    },
+    "handle_workspace_watch_event": {
+      "same_as_fleet53": true,
+      "candidate_sha256": "ceee17f7d29abe3124eaac83d197690068505732a8794e1e7526134d6e41289e",
+      "fleet53_sha256": "ceee17f7d29abe3124eaac83d197690068505732a8794e1e7526134d6e41289e",
+      "candidate_lines": 22
+    },
+    "navigator_changed": {
+      "same_as_fleet53": true,
+      "candidate_sha256": "dd91e1b5a65ec71eaa49fd42b5ea5a5ca2162317e1133a9c39b34c2bb6e97d2e",
+      "fleet53_sha256": "dd91e1b5a65ec71eaa49fd42b5ea5a5ca2162317e1133a9c39b34c2bb6e97d2e",
+      "candidate_lines": 41
+    },
+    "refresh_workspace": {
+      "same_as_fleet53": true,
+      "candidate_sha256": "56569dd912f4482b90ba5616126cbfcca5f9e651bd5138f7a1584e2f269a42c3",
+      "fleet53_sha256": "56569dd912f4482b90ba5616126cbfcca5f9e651bd5138f7a1584e2f269a42c3",
+      "candidate_lines": 54
+    },
+    "spawn_workspace_search": {
+      "same_as_fleet53": true,
+      "candidate_sha256": "7dc08a126cd43bba7fc84bbfd44044234d574825f0d67d11809338ab0c26b8ef",
+      "fleet53_sha256": "7dc08a126cd43bba7fc84bbfd44044234d574825f0d67d11809338ab0c26b8ef",
+      "candidate_lines": 52
+    },
+    "sync_workspace_watch": {
+      "same_as_fleet53": true,
+      "candidate_sha256": "9246124d7a6544d0875f02023d8704ab30a7f1c3eaeea0b2f55a6de9212b03e7",
+      "fleet53_sha256": "9246124d7a6544d0875f02023d8704ab30a7f1c3eaeea0b2f55a6de9212b03e7",
+      "candidate_lines": 71
+    }
+  }
+}

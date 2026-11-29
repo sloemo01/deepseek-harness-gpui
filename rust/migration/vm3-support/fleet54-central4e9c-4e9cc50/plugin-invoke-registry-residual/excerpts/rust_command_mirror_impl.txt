@@ -1,0 +1,53 @@
+--- candidate rust/crates/interaction/commands/src/units/u007c/js_mirror.rs lines 1-16
+    1	//! Mirror of captured legacy-JS command registrations into the canonical
+    2	//! native [`CommandRuntime`].
+    3	//!
+    4	//! In the TypeScript oracle a command plugin registers its handler against the
+    5	//! live `commands` service inside `apply`. Hybrid execution keeps that handler
+    6	//! closure inside the Node compatibility worker; this module is the native
+    7	//! half of the seam. Registration metadata commits to the one canonical
+    8	//! registry, while execution dispatches back to the exact JavaScript closure.
+    9	//!
+   10	//! Memory/lifetime: one registration handle is retained per captured command
+   11	//! for the activating fiber's lifetime. No per-invocation state is retained after the
+   12	//! invocation settles; cancellation only sends the worker the invocation
+   13	//! correlation id. The bounded registration set is therefore the set of
+   14	//! commands the composed profile actually registers.
+   15	
+   16	use std::error::Error;
+--- candidate rust/crates/interaction/commands/src/units/u007c/js_mirror.rs lines 121-155
+  121	impl JsCommandMirror for CommandRuntimeMirror {
+  122	    fn mirror_command(
+  123	        &self,
+  124	        capture: &JsCommandCapture,
+  125	        bridge: Arc<dyn JsBridge>,
+  126	    ) -> Result<Box<dyn FnOnce() + Send>, String> {
+  127	        let input = capture
+  128	            .input
+  129	            .clone()
+  130	            .filter(|value| !value.is_null())
+  131	            .map(|value| {
+  132	                serde_json::from_value::<CommandInputDescriptor>(value)
+  133	                    .map_err(|error| format!("malformed command input descriptor: {error}"))
+  134	            })
+  135	            .transpose()?;
+  136	        let definition = CommandDefinition {
+  137	            definition_id: capture.definition_id.clone().map(CommandDefinitionId::new),
+  138	            name: capture.name.clone(),
+  139	            description: capture.description.clone(),
+  140	            input,
+  141	            record_input: capture.record_input,
+  142	            handler: Arc::new(MirroredCommandHandler {
+  143	                callback_id: capture.callback_id.clone(),
+  144	                bridge,
+  145	            }),
+  146	        };
+  147	        let registration = self
+  148	            .runtime
+  149	            .register(definition, capture.routing_key.map(ScopeKey::preset))
+  150	            .map_err(|error| error.to_string())?;
+  151	        Ok(Box::new(move || drop(registration)))
+  152	    }
+  153	}
+  154	
+  155	#[cfg(test)]

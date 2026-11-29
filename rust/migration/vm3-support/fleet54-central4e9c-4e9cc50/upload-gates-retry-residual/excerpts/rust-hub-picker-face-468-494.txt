@@ -1,0 +1,27 @@
+468:    /// Query file intake without creating a session input.
+469:    pub fn can_pick_files(&self, session_id: &str) -> bool {
+470:        let Some(binding) = self.sessions.binding(session_id) else {
+471:            return false;
+472:        };
+473:        self.shells
+474:            .lock()
+475:            .expect("input hub shells poisoned")
+476:            .get(binding.session_id())
+477:            .is_some_and(|shell| shell.lock().expect("input shell poisoned").can_pick_files())
+478:    }
+479:
+480:    /// Open the target composer's file dialog under its live intake policy.
+481:    pub fn pick_files(&self, session_id: &str) {
+482:        let Some(binding) = self.sessions.binding(session_id) else {
+483:            return;
+484:        };
+485:        if let Some(shell) = self
+486:            .shells
+487:            .lock()
+488:            .expect("input hub shells poisoned")
+489:            .get(binding.session_id())
+490:            .cloned()
+491:        {
+492:            shell.lock().expect("input shell poisoned").pick_files();
+493:        }
+494:    }
