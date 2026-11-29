@@ -10,14 +10,22 @@ use dsh_prelude::{
     serde_json::{Value, json},
 };
 use std::{
-    collections::{HashMap, HashSet},
-    sync::{Arc, OnceLock, RwLock},
+    collections::{BTreeMap, HashMap, HashSet},
+    sync::{
+        Arc, OnceLock, RwLock,
+        atomic::{AtomicU64, Ordering},
+    },
 };
+
+static NEXT_REALM_NAMESPACE: AtomicU64 = AtomicU64::new(1);
 
 pub trait NativeFactory: Send + Sync {
     fn required_services(&self) -> &[String];
     /// Declarative containers can defer interpolation to their child activations.
     fn defers_config_interpolation(&self) -> bool {
+        false
+    }
+    fn requires_settled_host(&self) -> bool {
         false
     }
     fn create(&self, config: Value) -> Result<Arc<dyn Plugin>>;
@@ -247,11 +255,12 @@ struct Row {
     disabled: Option<Value>,
     config: Value,
     inject: Vec<String>,
+    realms: BTreeMap<String, String>,
     children: Option<Vec<Row>>,
 }
 
 impl Row {
-    fn parse(value: Value) -> Result<Self> {
+    fn parse(value: Value, namespace: u64, inherited: &BTreeMap<String, String>) -> Result<Self> {
         let issues = dsh_cordis::js_bridge::validate_entry_options(&value, false);
         if let Some(issue) = issues.first() {
             bail!(
@@ -267,6 +276,15 @@ impl Row {
             .ok_or_else(|| anyhow!("loader entry requires id after composition"))?
             .to_owned();
         let name = value["name"].as_str().expect("validated name").to_owned();
+        let mut realms = inherited.clone();
+        for realm in super::resolve_isolate_realms(&id, value.get("isolate")) {
+            let label = if realm.suffix.starts_with('#') {
+                format!("{namespace}{}", realm.suffix)
+            } else {
+                realm.suffix
+            };
+            realms.insert(realm.service, label);
+        }
         let inject = match &value["inject"] {
             Value::Array(names) => names
                 .iter()
@@ -283,7 +301,7 @@ impl Row {
             Some(
                 rows.iter()
                     .cloned()
-                    .map(Self::parse)
+                    .map(|row| Self::parse(row, namespace, &realms))
                     .collect::<Result<_>>()?,
             )
         } else {
@@ -295,6 +313,7 @@ impl Row {
             disabled: value.get("disabled").cloned(),
             config: value.get("config").cloned().unwrap_or_else(|| json!({})),
             inject,
+            realms,
             children,
         })
     }
@@ -449,7 +468,11 @@ async fn activate_with_bridge_provider(
     providers: &[&dyn Plugin],
     bridge_lifetime: BridgeProviderLifetime,
 ) -> Result<Booted> {
-    let rows: Vec<Row> = entries.into_iter().map(Row::parse).collect::<Result<_>>()?;
+    let namespace = NEXT_REALM_NAMESPACE.fetch_add(1, Ordering::Relaxed);
+    let rows: Vec<Row> = entries
+        .into_iter()
+        .map(|value| Row::parse(value, namespace, &base_scope.isolation_realms))
+        .collect::<Result<_>>()?;
     let mut ids = HashSet::new();
     for row in &rows {
         row.validate_ids(&mut ids)?;
@@ -491,6 +514,8 @@ async fn activate_with_bridge_provider(
     // or disabled do not affect startup; only an enabled listed entry that
     // failed to activate rejects boot.
     let mut seen_ids: HashSet<String> = HashSet::new();
+    let mut deferred = Vec::new();
+    let mut host_settled = false;
     loop {
         let mut progress = false;
         let mut waiting = Vec::new();
@@ -508,6 +533,7 @@ async fn activate_with_bridge_provider(
             seen_ids.insert(row.id.clone());
             let mut scope = base_scope.clone();
             scope.merge_context(context);
+            scope.isolation_realms.clone_from(&row.realms);
             // `loader` is a native service object, so the generic bridge scope
             // records only its presence. The oracle evaluates `!!js` against the
             // live loader entry tree; project the serializable entry facts here
@@ -551,11 +577,21 @@ async fn activate_with_bridge_provider(
                     }
                 },
             };
+            if !host_settled
+                && matches!(&resolved, Resolved::Native(factory) if factory.requires_settled_host())
+            {
+                deferred.push(Pending {
+                    row,
+                    resolved: Some(resolved),
+                    disabled,
+                });
+                continue;
+            }
             if row
                 .inject
                 .iter()
                 .chain(resolved.services())
-                .any(|service| !runtime.has(service))
+                .any(|service| !context.has(&scope.service_key(service)))
             {
                 waiting.push(Pending {
                     row,
@@ -620,13 +656,23 @@ async fn activate_with_bridge_provider(
             }
         }
         if !progress {
+            if !deferred.is_empty() {
+                host_settled = true;
+                deferred.append(&mut waiting);
+                pending = std::mem::take(&mut deferred);
+                continue;
+            }
             for item in waiting {
-                let Row { inject, .. } = &item.row;
+                let Row { inject, realms, .. } = &item.row;
                 let resolved = item.resolved.expect("waiting entry resolved");
+                let scope = EvalScope {
+                    isolation_realms: realms.clone(),
+                    ..EvalScope::default()
+                };
                 let missing: Vec<_> = inject
                     .iter()
                     .chain(resolved.services())
-                    .filter(|key| !runtime.has(key))
+                    .filter(|key| !context.has(&scope.service_key(key)))
                     .map(String::as_str)
                     .collect();
                 warnings.push(
@@ -839,6 +885,127 @@ mod tests {
         assert_eq!(boot.activations[1].kind, ActivationKind::Group);
         assert_eq!(boot.warnings[0].id, "optional");
         boot.runtime.shutdown().await;
+    }
+
+    #[tokio::test]
+    async fn host_settled_factory_sees_services_from_later_groups() {
+        struct SnapshotFactory;
+        struct Snapshot;
+
+        impl NativeFactory for SnapshotFactory {
+            fn required_services(&self) -> &[String] {
+                &[]
+            }
+
+            fn requires_settled_host(&self) -> bool {
+                true
+            }
+
+            fn create(&self, _: Value) -> Result<Arc<dyn Plugin>> {
+                Ok(Arc::new(Snapshot))
+            }
+        }
+
+        #[async_trait]
+        impl Plugin for Snapshot {
+            fn name(&self) -> &'static str {
+                "snapshot"
+            }
+
+            async fn apply(&self, ctx: &Context) -> Result<()> {
+                ctx.provide("captured", ctx.get::<u32>("data").expect("settled provider"))?;
+                Ok(())
+            }
+        }
+
+        let mut registry = Registry::default();
+        registry.register("snapshot", Arc::new(SnapshotFactory)).unwrap();
+        registry.register("provider", Arc::new(Factory)).unwrap();
+        let boot = activate(
+            vec![
+                json!({"id": "snapshot", "name": "snapshot"}),
+                json!({"id": "group", "name": "cordis:group", "group": true, "config": [
+                    {"id": "provider", "name": "provider"}
+                ]}),
+            ],
+            &registry,
+            Arc::new(DisabledJsBridge::default()),
+            EvalScope::default(),
+            &[],
+        )
+        .await
+        .unwrap();
+        assert_eq!(*boot.runtime.get::<u32>("captured").unwrap(), 21);
+        boot.runtime.shutdown().await;
+    }
+
+    #[tokio::test]
+    async fn legacy_groups_share_services_only_within_their_loader_realm() {
+        use dsh_cordis::js_bridge::{JsServiceValue, NodeJsBridge};
+
+        struct Resolver(String);
+
+        impl LegacyResolver for Resolver {
+            fn resolve(&self, _: &str, name: &str) -> Result<Option<LegacyModule>> {
+                Ok(Some(LegacyModule {
+                    specifier: name.to_owned(),
+                    base_url: Some(self.0.clone()),
+                }))
+            }
+        }
+
+        let dir = std::env::temp_dir().join(format!("dsh-loader-group-realms-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("provider.mjs"),
+            "export function apply(ctx, config) { ctx.provide('value', { get: () => config.value }); }",
+        )
+        .unwrap();
+        std::fs::write(
+            dir.join("consumer.mjs"),
+            "export const inject = ['value']; export function apply(ctx) { ctx.provide('observed', ctx.value.get()); }",
+        )
+        .unwrap();
+        let mut registry = Registry::default();
+        registry.set_legacy_resolver(Arc::new(Resolver(dir.to_string_lossy().into_owned())));
+        let bridge = Arc::new(NodeJsBridge::default());
+        let boot = async |value: u32| {
+            activate_scoped_with(
+                vec![json!({
+                    "id": "group",
+                    "name": "cordis:group",
+                    "group": true,
+                    "isolate": {"value": true, "observed": true},
+                    "config": [
+                        {"id": "consumer", "name": "./consumer.mjs"},
+                        {"id": "provider", "name": "./provider.mjs", "config": {"value": value}},
+                    ],
+                })],
+                &registry,
+                bridge.clone(),
+                EvalScope::default(),
+                &[],
+                &[],
+            ).await.unwrap()
+        };
+        let first = boot(1).await;
+        let second = boot(2).await;
+        for (boot, value) in [(first, 1), (second, 2)] {
+            assert!(boot.warnings.is_empty(), "{:?}", boot.warnings);
+            assert!(!boot.runtime.has("value"));
+            let observed = boot
+                .runtime
+                .service_names()
+                .into_iter()
+                .find(|name| name.ends_with(":observed"))
+                .unwrap();
+            assert_eq!(
+                boot.runtime.get_str::<JsServiceValue>(&observed).unwrap().0,
+                json!(value)
+            );
+            boot.runtime.shutdown().await;
+        }
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[tokio::test]
