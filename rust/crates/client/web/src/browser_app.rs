@@ -8031,34 +8031,82 @@ fn CurrentVersionSettingsRow(state: ShellState) -> impl IntoView {
 }
 
 #[component]
+fn GeneralSettingsGroup(state: ShellState, group: GeneralSettingsGroupKind, children: Children) -> impl IntoView {
+    view! {
+        <section class="st-generalGroup">
+            <h3 class="st-generalGroupTitle">{move || group.label(&state.locale.get())}</h3>
+            <div class="st-generalCard">{children()}</div>
+        </section>
+    }
+}
+
+#[derive(Clone, Copy)]
+enum GeneralSettingsGroupKind {
+    Preferences,
+    Chat,
+    Interaction,
+    Updates,
+}
+
+impl GeneralSettingsGroupKind {
+    fn label(self, locale: &str) -> &'static str {
+        let labels = match locale {
+            "zh" => ["常规", "会话偏好", "交互与快捷键", "版本与更新"],
+            "ja" => ["環境設定", "チャット体験", "操作とキーボードショートカット", "バージョンと更新"],
+            "es" => ["Preferencias", "Experiencia de chat", "Interacción y atajos de teclado", "Versión y actualizaciones"],
+            "fr" => ["Préférences", "Expérience de chat", "Interaction et raccourcis clavier", "Version et mises à jour"],
+            "de" => ["Voreinstellungen", "Chat-Erlebnis", "Interaktion und Tastaturkürzel", "Version und Updates"],
+            "ru" => ["Предпочтения", "Работа с чатом", "Взаимодействие и сочетания клавиш", "Версия и обновления"],
+            "pt" => ["Preferências", "Experiência de chat", "Interação e atalhos de teclado", "Versão e atualizações"],
+            _ => ["Preferences", "Chat experience", "Interaction and shortcuts", "Version and updates"],
+        };
+        labels[match self {
+            Self::Preferences => 0,
+            Self::Chat => 1,
+            Self::Interaction => 2,
+            Self::Updates => 3,
+        }]
+    }
+}
+
+#[component]
 fn GeneralSettingsSection(state: ShellState) -> impl IntoView {
     let fonts_open = RwSignal::new(false);
     view! {
-        <div class="st-section" data-settings-section-view="general">
-            <PermissionSettingsRow state=state/>
-            <GeneralSelectSettingRow state=state kind=GeneralSettingKind::Language/>
-            <AppearanceCubesRow state=state/>
-            <div class="st-fontGroup">
-                <FontSizeSettingRow state=state role=FontRole::Text expanded=Some((fonts_open, "st-font-details"))/>
-                <div id="st-font-details" hidden=move || !fonts_open.get()>
-                    <FontFamilySettingRow state=state role=FontRole::Text/>
-                    <FontFamilySettingRow state=state role=FontRole::Code/>
-                    <FontSizeSettingRow state=state role=FontRole::Code expanded=None/>
-                    <FontFamilySettingRow state=state role=FontRole::Terminal/>
-                    <FontSizeSettingRow state=state role=FontRole::Terminal expanded=None/>
+        <div class="st-section st-generalSection" data-settings-section-view="general">
+            <h2 class="st-generalTitle">{move || settings_copy(&state.locale.get(), "settings", "general.nav")}</h2>
+            <GeneralSettingsGroup state=state group=GeneralSettingsGroupKind::Preferences>
+                <GeneralSelectSettingRow state=state kind=GeneralSettingKind::Language/>
+                <AppearanceCubesRow state=state/>
+                <div class="st-fontGroup">
+                    <FontSizeSettingRow state=state role=FontRole::Text expanded=Some((fonts_open, "st-font-details"))/>
+                    <div id="st-font-details" hidden=move || !fonts_open.get()>
+                        <FontFamilySettingRow state=state role=FontRole::Text/>
+                        <FontFamilySettingRow state=state role=FontRole::Code/>
+                        <FontSizeSettingRow state=state role=FontRole::Code expanded=None/>
+                        <FontFamilySettingRow state=state role=FontRole::Terminal/>
+                        <FontSizeSettingRow state=state role=FontRole::Terminal expanded=None/>
+                    </div>
                 </div>
-            </div>
-            <GeneralSelectSettingRow state=state kind=GeneralSettingKind::TranscriptView/>
-            <GeneralSelectSettingRow state=state kind=GeneralSettingKind::CollapseTiming/>
-            <Show when=move || state.transcript_mode.get() != TranscriptViewMode::Verbose>
-                <GeneralSelectSettingRow state=state kind=GeneralSettingKind::FoldedReplies/>
-            </Show>
-            <DeveloperToolsSettingsRow state=state/>
-            <ShortcutsSettingsRow state=state/>
-            <GeneralSelectSettingRow state=state kind=GeneralSettingKind::LinkOpening/>
-            <GeneralSelectSettingRow state=state kind=GeneralSettingKind::EnterBehavior/>
-            <GeneralSelectSettingRow state=state kind=GeneralSettingKind::PerformanceUsage/>
-            <CurrentVersionSettingsRow state=state/>
+            </GeneralSettingsGroup>
+            <GeneralSettingsGroup state=state group=GeneralSettingsGroupKind::Chat>
+                <PermissionSettingsRow state=state/>
+                <GeneralSelectSettingRow state=state kind=GeneralSettingKind::TranscriptView/>
+                <GeneralSelectSettingRow state=state kind=GeneralSettingKind::CollapseTiming/>
+                <Show when=move || state.transcript_mode.get() != TranscriptViewMode::Verbose>
+                    <GeneralSelectSettingRow state=state kind=GeneralSettingKind::FoldedReplies/>
+                </Show>
+                <GeneralSelectSettingRow state=state kind=GeneralSettingKind::LinkOpening/>
+                <DeveloperToolsSettingsRow state=state/>
+                <GeneralSelectSettingRow state=state kind=GeneralSettingKind::PerformanceUsage/>
+            </GeneralSettingsGroup>
+            <GeneralSettingsGroup state=state group=GeneralSettingsGroupKind::Interaction>
+                <GeneralSelectSettingRow state=state kind=GeneralSettingKind::EnterBehavior/>
+                <ShortcutsSettingsRow state=state/>
+            </GeneralSettingsGroup>
+            <GeneralSettingsGroup state=state group=GeneralSettingsGroupKind::Updates>
+                <CurrentVersionSettingsRow state=state/>
+            </GeneralSettingsGroup>
         </div>
     }
 }
