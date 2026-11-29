@@ -253,18 +253,28 @@ impl WorkflowRunPanel {
             } else {
                 advanced_run
             };
+        let run_hides = self.disclosures.run.open && !run.open;
         self.disclosures = WorkflowDisclosureState { run, phases };
+        if run_hides {
+            self.settle_hidden_phase_pendings();
+        }
+    }
+
+    /// Outer hiding unmounts all phase content in the React oracle. Since that
+    /// content can no longer retain focus, pending completion settles now; the
+    /// oracle reaches the same state when its effect re-fires after the run's
+    /// open flag flips, regardless of which edge hid the run.
+    fn settle_hidden_phase_pendings(&mut self) {
+        for state in self.disclosures.phases.values_mut() {
+            *state = collapse_pending(*state);
+        }
     }
 
     fn toggle_run(&mut self, cx: &mut Context<Self>) {
         self.disclosures.run.open = !self.disclosures.run.open;
         self.disclosures.run.pending_clean_collapse = false;
         if !self.disclosures.run.open {
-            // Outer hiding unmounts all phase content in the React oracle. Since
-            // that content can no longer retain focus, pending completion settles now.
-            for state in self.disclosures.phases.values_mut() {
-                *state = collapse_pending(*state);
-            }
+            self.settle_hidden_phase_pendings();
         }
         cx.notify();
     }
@@ -281,7 +291,11 @@ impl WorkflowRunPanel {
     fn settle_run_pending(&mut self, cx: &mut Context<Self>) {
         let next = collapse_pending(self.disclosures.run);
         if next != self.disclosures.run {
+            let run_hides = self.disclosures.run.open && !next.open;
             self.disclosures.run = next;
+            if run_hides {
+                self.settle_hidden_phase_pendings();
+            }
             cx.notify();
         }
     }
