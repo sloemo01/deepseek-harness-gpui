@@ -77,27 +77,65 @@ pub struct State {
 }
 
 fn format(value: Option<f64>) -> String {
-    match value {
-        Some(0.) => "0".into(),
-        Some(value) if value.abs() >= 1e21 || value.abs() < 1e-6 => {
-            let exponent = format!("{value:e}");
-            if let Some((base, exp)) = exponent
-                .split_once('e')
-                .filter(|(_, exp)| !exp.starts_with('-'))
-            {
-                format!("{base}e+{exp}")
-            } else {
-                exponent
-            }
-        }
-        Some(value) => value.to_string(),
-        None => String::new(),
-    }
+    value.map_or_else(String::new, |value| {
+        ryu_js::Buffer::new().format(value).to_owned()
+    })
 }
 
 fn ecmascript_whitespace(ch: char) -> bool {
     matches!(ch, '\u{0009}'..='\u{000d}' | '\u{0020}' | '\u{00a0}' | '\u{1680}' | '\u{2000}'..='\u{200a}'
         | '\u{2028}' | '\u{2029}' | '\u{202f}' | '\u{205f}' | '\u{3000}' | '\u{feff}')
+}
+
+fn parse_power_of_two_radix(digits: &str, radix: u32) -> Option<f64> {
+    let digit_bits = radix.trailing_zeros();
+    let mut significand = 0u64;
+    let mut significand_bits = 0u32;
+    let mut extra_bits = 0u64;
+    let mut round = false;
+    let mut sticky = false;
+    for digit in digits.chars() {
+        let digit = u64::from(digit.to_digit(radix)?);
+        for bit_index in (0..digit_bits).rev() {
+            let bit = (digit >> bit_index) & 1;
+            if significand_bits == 0 {
+                if bit == 0 {
+                    continue;
+                }
+                significand = 1;
+                significand_bits = 1;
+                continue;
+            }
+            if significand_bits < 53 {
+                significand = (significand << 1) | bit;
+                significand_bits += 1;
+            } else {
+                if extra_bits == 0 {
+                    round = bit != 0;
+                } else {
+                    sticky |= bit != 0;
+                }
+                extra_bits += 1;
+            }
+        }
+    }
+    if significand_bits == 0 {
+        return Some(0.);
+    }
+    if round && (sticky || significand & 1 != 0) {
+        significand += 1;
+        if significand == 1u64 << 53 {
+            significand >>= 1;
+            extra_bits += 1;
+        }
+    }
+    let width = 64 - significand.leading_zeros();
+    let exponent = extra_bits.checked_add(u64::from(width - 1))?;
+    if exponent > 1023 {
+        return Some(f64::INFINITY);
+    }
+    let fraction = (significand << (53 - width)) & ((1u64 << 52) - 1);
+    Some(f64::from_bits(((exponent + 1023) << 52) | fraction))
 }
 
 fn parse(text: &str) -> Option<Operation> {
@@ -116,9 +154,7 @@ fn parse(text: &str) -> Option<Operation> {
         if digits.is_empty() {
             return None;
         }
-        digits.chars().try_fold(0.0, |total, digit| {
-            Some(total * f64::from(radix) + f64::from(digit.to_digit(radix)?))
-        })?
+        parse_power_of_two_radix(digits, radix)?
     } else {
         text.parse::<f64>().ok()?
     };
@@ -317,18 +353,30 @@ fn action(
     cx: &App,
 ) -> dsh_ui_prelude::gpui::Stateful<Div> {
     let click = dispatch.clone();
-    let key = dispatch.clone();
-    let key_gesture = gesture.clone();
+    let key_down = dispatch.clone();
+    let key_up = dispatch.clone();
+    let click_gesture = gesture.clone();
+    let key_down_gesture = gesture.clone();
     body.id(id)
         .focusable()
         .tab_index(0)
         .focus_ring(cx)
         .cursor_pointer()
-        .on_click(move |_, window, cx| click(gesture.clone(), window, cx))
-        .on_key_down(move |event, window, cx| {
-            if !event.is_held && matches!(event.keystroke.key.as_str(), "enter" | "space") {
+        .on_click(move |_, window, cx| click(click_gesture.clone(), window, cx))
+        .on_key_down(
+            move |event, window, cx| match event.keystroke.key.as_str() {
+                "enter" => {
+                    cx.stop_propagation();
+                    key_down(key_down_gesture.clone(), window, cx);
+                }
+                "space" => cx.stop_propagation(),
+                _ => {}
+            },
+        )
+        .on_key_up(move |event, window, cx| {
+            if event.keystroke.key.as_str() == "space" {
                 cx.stop_propagation();
-                key(key_gesture.clone(), window, cx);
+                key_up(gesture.clone(), window, cx);
             }
         })
 }
@@ -396,12 +444,19 @@ pub fn render_page(
     );
     let mut head = div().flex().items_center().gap(px(8.)).child(
         div()
+            .flex()
+            .items_center()
+            .gap(px(4.))
             .flex_1()
             .min_w_0()
-            .font_weight(FontWeight::MEDIUM)
-            .text_size(px(13.))
-            .line_height(px(19.5))
-            .child(t("maxParallel")),
+            .child(
+                div()
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_size(px(13.))
+                    .line_height(px(19.5))
+                    .text_color(p.alias_label_primary)
+                    .child(t("maxParallel")),
+            ),
     );
     if state.overridden {
         let reset = div()
@@ -416,10 +471,17 @@ pub fn render_page(
                 .gap(px(8.))
                 .child(
                     div()
-                        .px(px(6.))
+                        .flex()
+                        .items_center()
+                        .px(px(8.))
+                        .py(px(1.))
                         .rounded_full()
                         .bg(p.alias_bg_module_platform)
                         .text_size(px(11.))
+                        .line_height(px(17.))
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(p.alias_label_secondary)
+                        .whitespace_nowrap()
                         .child(t("overridden")),
                 )
                 .child(if state.writable {
@@ -427,7 +489,7 @@ pub fn render_page(
                         .hover(move |s| s.text_color(p.alias_label_primary))
                         .into_any_element()
                 } else {
-                    reset.into_any_element()
+                    reset.cursor_default().into_any_element()
                 }),
         );
     }
@@ -436,7 +498,7 @@ pub fn render_page(
         .items_center()
         .justify_center()
         .px(px(15.))
-        .h(px(32.))
+        .h(px(31.5))
         .rounded(px(12.))
         .text_size(px(13.))
         .line_height(px(19.5))
@@ -444,7 +506,7 @@ pub fn render_page(
         .text_color(p.alias_bg_layer_3)
         .child(t(if state.saving { "saving" } else { "save" }));
     let save = if !state.dirty || state.invalid || state.saving {
-        save.opacity(0.4).into_any_element()
+        save.opacity(0.4).cursor_default().into_any_element()
     } else {
         action("agent-loop-save", save, Gesture::Save, dispatch, cx).into_any_element()
     };
@@ -488,6 +550,223 @@ pub fn render_page(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn ready(value: Option<f64>, base: Option<f64>, user_has_field: bool) -> Snapshot {
+        Snapshot {
+            availability: Availability::Ready,
+            writable: true,
+            revision: Some(1),
+            value,
+            base,
+            user_has_field,
+        }
+    }
+
+    #[test]
+    fn every_locale_covers_every_owned_key_and_the_summary_is_the_description() {
+        const KEYS: [&str; 12] = [
+            "title",
+            "description",
+            "maxParallel",
+            "maxParallelHint",
+            "overridden",
+            "reset",
+            "readOnly",
+            "unavailable",
+            "save",
+            "saving",
+            "saveFailed",
+            "invalidNumber",
+        ];
+        for locale in [
+            Locale::En,
+            Locale::Zh,
+            Locale::Ja,
+            Locale::Es,
+            Locale::Fr,
+            Locale::De,
+            Locale::Ru,
+            Locale::Pt,
+        ] {
+            for key in KEYS {
+                assert!(locales::lookup(locale, key).is_some(), "{locale:?} {key}");
+            }
+        }
+        assert_eq!(
+            render_summary(Locale::En),
+            "Control how the Agent dispatches tool calls."
+        );
+        assert_eq!(
+            render_summary(Locale::Zh),
+            "控制 Agent 派发工具调用的方式。"
+        );
+    }
+
+    #[test]
+    fn mount_registers_the_plugins_item_contract_while_served() {
+        #[derive(Default)]
+        struct Harness {
+            locales: Vec<&'static str>,
+            scopes: Vec<&'static str>,
+            served: Vec<(&'static str, &'static str, i32, &'static str)>,
+        }
+        impl Registry for Harness {
+            type Registration = ();
+            fn register_locale(
+                &mut self,
+                namespace: &'static str,
+                _lookup: fn(Locale, &str) -> Option<&'static str>,
+            ) {
+                self.locales.push(namespace);
+            }
+            fn bind_scope(&mut self, namespace: &'static str) {
+                self.scopes.push(namespace);
+            }
+            fn while_served(&mut self, namespace: &'static str, entry: Entry) {
+                self.served
+                    .push((namespace, entry.id, entry.order, entry.locale));
+            }
+        }
+        let mut harness = Harness::default();
+        mount(&mut harness);
+        assert_eq!(harness.locales, [LOCALE_NAMESPACE]);
+        assert_eq!(harness.scopes, [NAMESPACE]);
+        assert_eq!(
+            harness.served,
+            [(NAMESPACE, NAMESPACE, ORDER, LOCALE_NAMESPACE)]
+        );
+    }
+
+    #[test]
+    fn number_formatting_is_ecmascript_string_conversion() {
+        assert_eq!(format(None), "");
+        assert_eq!(format(Some(0.)), "0");
+        assert_eq!(format(Some(-0.)), "0");
+        assert_eq!(format(Some(1e20)), "100000000000000000000");
+        assert_eq!(format(Some(1e21)), "1e+21");
+        assert_eq!(format(Some(1.234e21)), "1.234e+21");
+        assert_eq!(format(Some(1e-6)), "0.000001");
+        assert_eq!(format(Some(1e-7)), "1e-7");
+        assert_eq!(format(Some(5e-324)), "5e-324");
+        assert_eq!(
+            format(Some(1.7976931348623157e308)),
+            "1.7976931348623157e+308"
+        );
+        assert_eq!(
+            format(Some(f64::from_bits(0xc2322400ce518400))),
+            "-77913443921.51562"
+        );
+    }
+
+    #[test]
+    fn number_parsing_is_ecmascript_number_conversion_before_the_finite_check() {
+        assert_eq!(parse(""), Some(Operation::Unset));
+        assert_eq!(parse("\u{feff} \t\r\n\u{3000}"), Some(Operation::Unset));
+        assert_eq!(parse(" +12.5e2 "), Some(Operation::Set(1250.)));
+        assert_eq!(parse("0x10"), Some(Operation::Set(16.)));
+        assert_eq!(parse("0Xf"), Some(Operation::Set(15.)));
+        assert_eq!(parse("0b11"), Some(Operation::Set(3.)));
+        assert_eq!(parse("0o10"), Some(Operation::Set(8.)));
+        assert_eq!(parse("+0x10"), None);
+        assert_eq!(parse("0x"), None);
+        assert_eq!(parse("0b102"), None);
+        assert_eq!(parse("Infinity"), None);
+        assert_eq!(parse("1e309"), None);
+    }
+
+    #[test]
+    fn power_of_two_radix_rounds_once_to_nearest_even() {
+        let Some(Operation::Set(tie_down)) = parse("0x20000000000001") else {
+            panic!("hex integer parses")
+        };
+        assert_eq!(tie_down.to_bits(), 0x4340000000000000);
+        let Some(Operation::Set(tie_up)) = parse("0x20000000000003") else {
+            panic!("hex integer parses")
+        };
+        assert_eq!(tie_up.to_bits(), 0x4340000000000002);
+        let Some(Operation::Set(long)) = parse("0x369c4596c8da1964b2d2bc815a47c5f0dfb4a5d8a064df")
+        else {
+            panic!("long hex integer parses")
+        };
+        assert_eq!(long.to_bits(), 0x4b4b4e22cb646d0d);
+    }
+
+    #[test]
+    fn effective_value_is_shown_clean_and_user_presence_marks_the_override() {
+        let form = Controller::new(ready(Some(10.), Some(10.), true));
+        let state = form.state();
+        assert!(state.available);
+        assert!(!state.dirty);
+        assert!(!state.invalid);
+        assert_eq!(state.text, "10");
+        assert!(state.overridden);
+    }
+
+    #[test]
+    fn settling_back_to_the_shown_value_leaves_no_write() {
+        let mut form = Controller::new(ready(Some(10.), Some(10.), false));
+        form.edit("4".into());
+        assert!(form.state().dirty);
+        form.edit("10".into());
+        assert!(!form.state().dirty);
+        assert!(form.begin_save().is_none());
+    }
+
+    #[test]
+    fn an_invalid_draft_blocks_the_write_without_being_dropped() {
+        let mut form = Controller::new(ready(Some(10.), Some(10.), false));
+        form.edit("soon".into());
+        assert!(form.state().dirty);
+        assert!(form.state().invalid);
+        assert!(!form.state().overridden);
+        assert!(form.begin_save().is_none());
+        assert_eq!(form.state().text, "soon");
+    }
+
+    #[test]
+    fn emptying_the_control_stages_an_unset_even_without_an_existing_override() {
+        let mut form = Controller::new(ready(Some(10.), Some(10.), false));
+        form.edit("   ".into());
+        assert!(!form.state().overridden);
+        assert!(!form.state().invalid);
+        assert_eq!(form.begin_save().unwrap().op, Operation::Unset);
+    }
+
+    #[test]
+    fn resetting_an_inherited_field_is_no_change() {
+        let mut form = Controller::new(ready(Some(10.), Some(10.), false));
+        form.reset();
+        assert!(!form.state().dirty);
+        assert!(form.begin_save().is_none());
+    }
+
+    #[test]
+    fn discard_restores_the_accepted_value_and_a_second_save_is_not_started() {
+        let mut form = Controller::new(ready(Some(10.), Some(10.), false));
+        form.edit("4".into());
+        assert!(form.begin_save().is_some());
+        assert!(form.begin_save().is_none());
+        form.finish_save(false);
+        assert!(form.state().failed);
+        form.discard();
+        assert_eq!(form.state().text, "10");
+        assert!(!form.state().dirty);
+        assert!(!form.state().failed);
+    }
+
+    #[test]
+    fn read_only_and_unavailable_snapshots_do_not_write() {
+        let mut form = Controller::new(Snapshot {
+            writable: false,
+            ..ready(Some(10.), Some(10.), false)
+        });
+        form.edit("4".into());
+        assert!(form.begin_save().is_none());
+
+        let unavailable = Controller::new(Snapshot::default()).state();
+        assert!(!unavailable.available);
+        assert!(!unavailable.writable);
+    }
 
     #[test]
     fn revision_is_captured_at_edit_and_a_refusal_preserves_the_draft() {
