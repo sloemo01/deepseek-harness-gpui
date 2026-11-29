@@ -1052,6 +1052,25 @@ pub(crate) fn mux_request(
     Ok(request)
 }
 
+pub(crate) fn open_mux_stream<Down, Up>(
+    client: HostUnaryClient,
+    endpoint: &str,
+    args: Value,
+    cancellation: dsh_api_terminal_controller::units::u004b::signal::CancelToken,
+    uplink: tokio::sync::mpsc::UnboundedReceiver<Up>,
+) -> RemoteOutput<Down>
+where
+    Down: DeserializeOwned + Send + 'static,
+    Up: Serialize + Send + 'static,
+{
+    let (output, receiver) = tokio::sync::mpsc::channel(TERMINAL_STREAM_CHANNEL_FRAMES);
+    let endpoint = endpoint.to_owned();
+    tokio::spawn(async move {
+        run_mux_stream(client, endpoint, args, cancellation, uplink, output).await;
+    });
+    receiver
+}
+
 async fn run_mux_stream<Down, Up>(
     client: HostUnaryClient,
     endpoint: String,
