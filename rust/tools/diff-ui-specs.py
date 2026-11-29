@@ -6,6 +6,15 @@ geometry and computed style — no human eyeballing. Exit code 1 if any mismatch
 exceeds tolerance, so it can gate CI/fleet validation.
 
 Usage: diff-ui-specs.py oracle.json clone.json [--tol-px 2] [--report out.md]
+       [--region all|surface|shell|header|chrome] [--strict]
+
+Region segregation: spec rows carry a `region` tag (shell = sidebar/navigation
+chrome, header = top bar, surface = actual surface content). Shell and header
+content is dominated by backend STATE (session/workspace inventories) that no
+capture pair can reproduce — it is noise, not a style defect. The report splits
+deltas into surface deltas (real findings) vs shell/header noise, and the exit
+code is nonzero only when real findings exist. --strict restores the old
+behavior (any delta fails). --region filters rows before matching entirely.
 """
 import json
 import re
@@ -76,6 +85,8 @@ def main():
     tol = 2.0
     report_path = None
     min_x = None
+    region = "all"
+    strict = False
     args = sys.argv[3:]
     for i, a in enumerate(args):
         if a == "--tol-px" and i + 1 < len(args):
@@ -84,17 +95,27 @@ def main():
             report_path = args[i + 1]
         if a == "--min-x" and i + 1 < len(args):
             min_x = float(args[i + 1])
+        if a == "--region" and i + 1 < len(args):
+            region = args[i + 1]
+        if a == "--strict":
+            strict = True
     oracle = load(oracle_path)
     clone = load(clone_path)
     if min_x is not None:
-        # Surface-scoped comparison: drop rows outside the region (e.g. the
-        # sidebar, whose session-list content is backend-state noise no capture
-        # pair can reproduce) before any matching or counting.
+        # Positional fallback for specs captured before region tagging existed.
         for spec in (oracle, clone):
             spec["elements"] = [
                 row for row in spec["elements"]
                 if row["rect"]["x"] + row["rect"]["w"] / 2 >= min_x
             ]
+    if region != "all":
+        def region_match(row):
+            r = row.get("region", "unknown")
+            if region == "chrome":
+                return r in ("shell", "header")
+            return r == region
+        for spec in (oracle, clone):
+            spec["elements"] = [row for row in spec["elements"] if region_match(row)]
     # identity key: normalized text. Duplicate texts (sidebar session titles,
     # nav labels repeated in page headings) resolve to the positionally nearest
     # oracle row so cross-context collisions do not fabricate geometry deltas.
@@ -108,10 +129,11 @@ def main():
         t = norm(row.get("text"))
         if not t:
             continue
+        row_region = row.get("region", "unknown")
         candidates = oracle_texts.get(t)
         if not candidates:
             missing += 1
-            diffs.append({"text": t, "issue": "missing-in-oracle-or-unmatched", "clone_rect": row["rect"]})
+            diffs.append({"text": t, "issue": "missing-in-oracle-or-unmatched", "clone_rect": row["rect"], "region": row_region})
             continue
         if len(candidates) == 1:
             oracle_row = candidates[0]
@@ -123,7 +145,7 @@ def main():
             )
         matched += 1
         for prop, ov, cv, mag in compare_rows(oracle_row, row, tol):
-            diffs.append({"text": t, "prop": prop, "oracle": ov, "clone": cv, "delta": mag})
+            diffs.append({"text": t, "prop": prop, "oracle": ov, "clone": cv, "delta": mag, "region": row_region})
     oracle_only = len(oracle_texts) - matched
     # state-landmark check: mismatched captures produce noise, not findings.
     # warn loudly when element counts diverge strongly or landmark text overlap is poor.
@@ -139,31 +161,47 @@ def main():
         if overlap < 0.4:
             state_warnings.append(
                 f"landmark-text overlap only {overlap:.0%} — specs likely captured in different states; do not chase these deltas")
+    # When the caller explicitly scopes the comparison at shell/header/chrome,
+    # those rows ARE the subject of the comparison — count them as real.
+    noise_regions = {"shell", "header"} if region == "all" else set()
+    real = [d for d in diffs if d.get("region") not in noise_regions]
+    noise = [d for d in diffs if d.get("region") in noise_regions]
+    def fmt(d):
+        if "issue" in d:
+            return f"- `{d['text'][:50]}`: {d['issue']}"
+        mag = f" (delta {d['delta']:.1f}px)" if isinstance(d.get("delta"), (int, float)) else ""
+        return f"- `{d['text'][:50]}` {d['prop']}: oracle={d['oracle']} clone={d['clone']}{mag}"
     lines = [
         f"# UI spec diff",
         f"",
         f"- matched elements: {matched}",
         f"- clone-only/unmatched: {missing}",
         f"- oracle-only text rows: {max(oracle_only, 0)}",
-        f"- numeric/style deltas: {len(diffs)}",
+        f"- numeric/style deltas: {len(diffs)} (surface/real: {len(real)}, shell/header noise: {len(noise)})",
         f"",
     ]
     for w in state_warnings:
         lines.append(f"**STATE-MISMATCH WARNING**: {w}")
     if state_warnings:
         lines.append("")
-    for d in diffs[:200]:
-        if "issue" in d:
-            lines.append(f"- `{d['text'][:50]}`: {d['issue']}")
-        else:
-            mag = f" (delta {d['delta']:.1f}px)" if isinstance(d.get("delta"), (int, float)) else ""
-            lines.append(f"- `{d['text'][:50]}` {d['prop']}: oracle={d['oracle']} clone={d['clone']}{mag}")
+    lines.append(f"## Surface deltas (real findings — fix these): {len(real)}")
+    lines.append("")
+    for d in real[:200]:
+        lines.append(fmt(d))
+    lines.append("")
+    lines.append(f"## Shell/header noise (state-dependent — do NOT chase): {len(noise)}")
+    lines.append("")
+    for d in noise[:100]:
+        lines.append(fmt(d))
     report = "\n".join(lines)
     if report_path:
         with open(report_path, "w") as f:
             f.write(report)
     print(report[:1500])
-    sys.exit(1 if diffs else 0)
+    failing = diffs if strict else real
+    if noise and not strict:
+        print(f"note: {len(noise)} shell/header deltas segregated as state noise (exit code ignores them; --strict to include)")
+    sys.exit(1 if failing else 0)
 
 
 if __name__ == "__main__":
