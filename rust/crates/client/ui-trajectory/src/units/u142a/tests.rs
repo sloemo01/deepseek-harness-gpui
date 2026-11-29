@@ -4,6 +4,7 @@ use crate::units::u132a::{
     TrajectoryCellKind, TrajectoryCellProps, TrajectoryGroupModel, TrajectoryTurnModel,
 };
 
+use super::tooltip::{TimelineRecordDetail, timeline_tooltip_label};
 use super::view_state::{
     TrajectoryViewState, collapsible_assistant_ids, collapsible_tool_ids, collapsible_turn_ids,
     timeline_mode,
@@ -135,4 +136,35 @@ fn timeline_mode_resolution_matches_the_oracle_matrix() {
     assert_eq!(timeline_mode(false, true), TrajectoryTimelineMode::Time);
     assert_eq!(timeline_mode(true, false), TrajectoryTimelineMode::Duration);
     assert_eq!(timeline_mode(true, true), TrajectoryTimelineMode::Actual);
+}
+
+#[test]
+fn tooltip_label_composes_heading_range_and_timing() {
+    let translator = crate::units::u132a::Translator::new(crate::units::u132a::TrajectoryLocale::En);
+    let detail = TimelineRecordDetail {
+        duration_ms: Some(1_500.0),
+        started_at: Some(1_700_000_000_000.0),
+        ttft_ms: Some(500.0),
+        decoding_ms: Some(1_000.0),
+    };
+    let label = timeline_tooltip_label(
+        crate::units::u132a::TrajectoryCellKind::Message,
+        Some(&detail),
+        &translator,
+    );
+    let lines: Vec<&str> = label.split('\n').collect();
+    assert_eq!(lines.len(), 3);
+    assert!(lines[1].contains('→'));
+    assert!(lines[2].contains('·'));
+}
+
+#[test]
+fn tooltip_label_without_detail_is_only_the_heading() {
+    let translator = crate::units::u132a::Translator::new(crate::units::u132a::TrajectoryLocale::En);
+    let label = timeline_tooltip_label(
+        crate::units::u132a::TrajectoryCellKind::Tool,
+        None,
+        &translator,
+    );
+    assert!(!label.contains('\n'));
 }

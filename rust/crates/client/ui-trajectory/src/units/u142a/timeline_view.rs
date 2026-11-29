@@ -16,13 +16,14 @@
 use std::cell::RefCell;
 use std::collections::BTreeSet;
 use std::rc::Rc;
+use std::time::Duration;
 
 use dsh_ui_prelude::ActiveTheme;
 use dsh_ui_prelude::gpui::prelude::*;
 use dsh_ui_prelude::gpui::{
     self, App, Bounds, Context, Corners, EventEmitter, FocusHandle, KeyDownEvent, MouseButton,
-    MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Render, Rgba, Window, canvas, div, fill,
-    point, px, size,
+    MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Render, Rgba, Timer, Window, canvas, div,
+    fill, point, px, size,
 };
 
 use crate::units::u132a::{
@@ -31,6 +32,7 @@ use crate::units::u132a::{
 };
 
 use super::timeline_style as style;
+use super::tooltip::{timeline_record_detail, timeline_tooltip_label};
 
 const MINIMUM_DRAG_PX: f32 = 3.0;
 const MINIMUM_ZOOM_OPERATIONS: f64 = 4.0;
@@ -177,6 +179,9 @@ pub struct TrajectoryTimelineView {
     panning: bool,
     focus_handle: FocusHandle,
     track_bounds: Rc<RefCell<Bounds<Pixels>>>,
+    hover_generation: u64,
+    tooltip_visible: bool,
+    armed_record: Option<Option<u32>>,
 }
 
 impl EventEmitter<TrajectoryTimelineEvent> for TrajectoryTimelineView {}
@@ -198,6 +203,9 @@ impl TrajectoryTimelineView {
                 origin: point(px(0.0), px(0.0)),
                 size: size(px(1.0), px(1.0)),
             })),
+            hover_generation: 0,
+            tooltip_visible: false,
+            armed_record: None,
         }
     }
 
@@ -334,6 +342,33 @@ impl TrajectoryTimelineView {
 
     fn commit_range(&mut self, range: Option<TrajectoryTimeRange>, cx: &mut Context<Self>) {
         cx.emit(TrajectoryTimelineEvent::RangeChange(range));
+    }
+
+    /// Arm the 500ms hover tooltip (`TIMELINE_TOOLTIP_DELAY_MS`) when the
+    /// hovered record changes; moving off the record disarms it.
+    fn arm_tooltip(&mut self, record_index: Option<u32>, cx: &mut Context<Self>) {
+        if self.armed_record == Some(record_index) {
+            return;
+        }
+        self.armed_record = Some(record_index);
+        self.tooltip_visible = false;
+        self.hover_generation += 1;
+        let generation = self.hover_generation;
+        if record_index.is_some() {
+            cx.spawn(async move |this, cx| {
+                Timer::after(Duration::from_millis(500)).await;
+                this.update(cx, |this, cx| {
+                    if this.hover_generation == generation
+                        && this.hover.and_then(|hover| hover.record_index).is_some()
+                    {
+                        this.tooltip_visible = true;
+                        cx.notify();
+                    }
+                })
+                .ok();
+            })
+            .detach();
+        }
     }
 
     fn on_left_down(&mut self, event: &MouseDownEvent, model: &TrajectoryTimelineModel) {
@@ -796,6 +831,7 @@ impl Render for TrajectoryTimelineView {
                     record_index,
                     position_x: x,
                 });
+                this.arm_tooltip(record_index, cx);
                 let (_, domain_start, domain_duration, _) = this.domain(&move_model);
                 if let Some(mut pan) = this.pan {
                     if (x - pan.anchor_client_x).abs() >= MINIMUM_DRAG_PX {
@@ -1020,6 +1056,62 @@ impl Render for TrajectoryTimelineView {
                 );
             }
             track = track.child(button);
+        }
+
+        // Hover tooltip (`Tooltip` side="bottom", 500ms delay): anchored
+        // under the hovered span, one row per label line.
+        if self.tooltip_visible {
+            if let Some(hover) = self.hover {
+                if let (Some(index), Some(model)) = (hover.record_index, &model) {
+                    if let Some(span) = model.spans.iter().find(|span| span.index == index) {
+                        let cell = self
+                            .snapshot
+                            .turns
+                            .iter()
+                            .flat_map(|turn| turn.groups.iter())
+                            .flat_map(|group| group.cells.iter())
+                            .find(|cell| cell.index == index);
+                        let detail = cell.map(timeline_record_detail);
+                        let label = timeline_tooltip_label(span.kind, detail.as_ref(), &t);
+                        let (_, domain_start, domain_duration, _) = self.domain(model);
+                        let center_fraction =
+                            ((span.start + span.end) / 2.0 - domain_start) / domain_duration;
+                        let width = self.track_width();
+                        let x = (center_fraction as f32 * width).clamp(0.0, width - 8.0);
+                        let top = style::LANES_TOP
+                            + span.lane as f32 * style::LANE_PITCH
+                            + style::SPAN_HEIGHT
+                            + 4.0;
+                        let lines: Vec<_> = label
+                            .split('\n')
+                            .map(|line| {
+                                div()
+                                    .flex_none()
+                                    .whitespace_nowrap()
+                                    .child(line.to_owned())
+                                    .into_any_element()
+                            })
+                            .collect();
+                        track = track.child(
+                            div()
+                                .absolute()
+                                .left(px(x))
+                                .top(px(top))
+                                .flex()
+                                .flex_col()
+                                .max_w(px(360.0))
+                                .px(px(8.0))
+                                .py(px(4.0))
+                                .rounded(px(6.0))
+                                .bg(palette.alias_tooltip_bg)
+                                .text_color(palette.alias_tooltip_label)
+                                .text_size(px(11.0))
+                                .line_height(px(16.0))
+                                .children(lines),
+                        );
+                    }
+                }
+            }
         }
 
         div()
