@@ -2333,6 +2333,7 @@ dependencies = [
  "dsh-client-connection",
  "dsh-client-connection-trust",
  "dsh-client-modules",
+ "dsh-client-remote-connection",
  "dsh-cordis",
  "dsh-core",
  "dsh-core-agent",

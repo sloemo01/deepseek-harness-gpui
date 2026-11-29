@@ -1755,6 +1755,10 @@ pub fn register_core_factories(registry: &mut Registry) {
         Arc::new(WebRuntimeFactory(["webServer".into()])),
     );
     registry.register_default(
+        "@deepseek-ai/dsh-client-remote-connection",
+        Arc::new(super::remote_connection::RemoteConnectionFactory::new()),
+    );
+    registry.register_default(
         "@deepseek-ai/dsh-client-modules",
         Arc::new(ClientModulesFactory),
     );
@@ -1821,6 +1825,11 @@ mod tests {
                 }
             }),
             json!({
+                "id": "remote-connection",
+                "name": "@deepseek-ai/dsh-client-remote-connection",
+                "config": { "pollIntervalMs": 750 }
+            }),
+            json!({
                 "id": "modules",
                 "name": "@deepseek-ai/dsh-client-modules"
             }),
@@ -1863,6 +1872,7 @@ mod tests {
             &[
                 "webserver".into(),
                 "web-runtime".into(),
+                "remote-connection".into(),
                 "modules".into(),
                 "connection".into(),
                 "credentials-local".into(),
@@ -1902,6 +1912,17 @@ mod tests {
             .runtime
             .get::<WebServer>("webServer")
             .expect("webServer service mounted");
+        webserver.set_listened_port(3081);
+        let remote = booted
+            .runtime
+            .get::<super::super::RemoteConnectionService>("remoteConnection")
+            .expect("remoteConnection service mounted");
+        let status = remote.status(None).expect("deployment is available after bind");
+        assert_eq!(status["url"], "http://127.0.0.1:3081/");
+        assert_eq!(status["availability"], "unreachable-host");
+        assert_eq!(status["ticket"], "none");
+        assert_eq!(status["pollIntervalMs"], 750);
+        assert_eq!(remote.pairing_requests(), json!({"requests": [], "pollIntervalMs": 2000}));
         let guard = webserver
             .register(dsh_host_webserver::units::u007c::WebResourceRoute {
                 kind: dsh_host_webserver::units::u007c::WebRouteKind::Exact,
