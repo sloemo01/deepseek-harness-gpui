@@ -2,7 +2,6 @@
 
 use super::signal::CancelToken;
 use super::types::{SubprocessPlatform, SubprocessTerminalEnvironment, TerminalShell};
-use std::collections::BTreeMap;
 use std::error::Error;
 use std::fmt::{Display, Formatter};
 
@@ -126,17 +125,22 @@ pub async fn discover_shells(
     cancellation: &CancelToken,
 ) -> Result<Vec<TerminalShell>, ShellResolutionError> {
     let preferred = resolve_shell(runtime, configured, cancellation).await?;
-    let mut shells = BTreeMap::new();
-    shells.insert(shell_kind(&preferred.path), preferred);
+    // Oracle Map insertion order is observable through the terminal picker:
+    // the preferred shell stays first and each surviving candidate keeps the
+    // declared candidate order rather than alphabetical executable order.
+    let mut shells = vec![(shell_kind(&preferred.path), preferred)];
     for candidate in candidates {
         let result = resolve_shell(runtime, Some(&shell_profile(candidate)), cancellation).await;
         if is_not_found(&result) {
             continue;
         }
         let shell = result?;
-        shells.entry(shell_kind(&shell.path)).or_insert(shell);
+        let kind = shell_kind(&shell.path);
+        if !shells.iter().any(|(existing, _)| existing == &kind) {
+            shells.push((kind, shell));
+        }
     }
-    Ok(shells.into_values().collect())
+    Ok(shells.into_iter().map(|(_, shell)| shell).collect())
 }
 
 #[cfg(test)]
@@ -161,5 +165,47 @@ mod tests {
         ];
         assert_eq!(find_shell(&shells, "ZSH.EXE").unwrap().path, "/bin/zsh");
         assert_eq!(find_shell(&shells, "cMd").unwrap().name, "cmd.exe");
+    }
+
+    struct SuccessfulLookup;
+
+    #[dsh_prelude::async_trait]
+    impl TerminalShellRuntime for SuccessfulLookup {
+        async fn terminal_environment(
+            &self,
+            _cancellation: &CancelToken,
+        ) -> Result<SubprocessTerminalEnvironment, ShellResolutionError> {
+            Ok(SubprocessTerminalEnvironment {
+                platform: SubprocessPlatform::Posix,
+                default_shell: Some("/bin/zsh".to_owned()),
+            })
+        }
+
+        async fn resolve_executable(
+            &self,
+            executable: &str,
+            _cancellation: &CancelToken,
+        ) -> Result<Option<String>, ShellResolutionError> {
+            Ok(Some(executable.to_owned()))
+        }
+    }
+
+    #[tokio::test]
+    async fn discovery_preserves_preferred_then_candidate_order() {
+        let shells = discover_shells(
+            &SuccessfulLookup,
+            None,
+            &["sh".to_owned(), "bash".to_owned()],
+            &CancelToken::new(),
+        )
+        .await
+        .unwrap();
+        assert_eq!(
+            shells
+                .iter()
+                .map(|shell| shell.path.as_str())
+                .collect::<Vec<_>>(),
+            vec!["/bin/zsh", "sh", "bash"]
+        );
     }
 }

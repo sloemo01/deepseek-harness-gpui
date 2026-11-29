@@ -1,17 +1,15 @@
 //! Canonical child-environment scrubbing shared by local spawners.
 
 use std::collections::BTreeMap;
+use std::ffi::OsString;
 
 pub const DSH_ENV_PREFIX: &str = "DSH_";
 
 /// Whether a name is credential-shaped (`KEY`, `PASSWORD`, `SECRET`, or
-/// `TOKEN`, ASCII case-insensitive). Deliberately supplied explicit entries
+/// `TOKEN`, Unicode case-insensitive). Deliberately supplied explicit entries
 /// merge after this scrub and therefore survive.
 pub fn sensitive_env_name(key: &str) -> bool {
-    let upper = key.to_ascii_uppercase();
-    ["KEY", "PASSWORD", "SECRET", "TOKEN"]
-        .iter()
-        .any(|needle| upper.contains(needle))
+    dsh_subprocess_subprocess::units::u111c::sensitive_env_name(key)
 }
 
 /// Scrub one ambient environment: credential-shaped names and every `DSH_*`
@@ -21,14 +19,23 @@ pub fn scrub_env(parent: impl IntoIterator<Item = (String, String)>) -> BTreeMap
     parent
         .into_iter()
         .filter(|(key, _)| {
-            !sensitive_env_name(key) && !key.to_ascii_uppercase().starts_with(DSH_ENV_PREFIX)
+            !sensitive_env_name(key) && !key.to_uppercase().starts_with(DSH_ENV_PREFIX)
         })
         .collect()
 }
 
-/// The current process's canonical child base environment.
+/// The current process's canonical child base environment, including the
+/// active proxy overlay owned by the subprocess crate.
 pub fn scrubbed_parent_env() -> BTreeMap<String, String> {
-    scrub_env(std::env::vars())
+    dsh_subprocess_subprocess::units::u111c::scrubbed_parent_env()
+        .into_iter()
+        .map(|(key, value)| {
+            (
+                key.to_string_lossy().into_owned(),
+                value.to_string_lossy().into_owned(),
+            )
+        })
+        .collect()
 }
 
 /// Merge explicit target environment entries over the scrubbed parent. On
@@ -36,17 +43,29 @@ pub fn scrubbed_parent_env() -> BTreeMap<String, String> {
 /// removes every inherited spelling of that name; POSIX preserves exact names.
 pub fn child_env(
     extra: impl IntoIterator<Item = (String, String)>,
-    windows: bool,
+    _windows: bool,
 ) -> BTreeMap<String, String> {
-    let mut env = scrubbed_parent_env();
-    for (key, value) in extra {
-        if windows {
-            let normalized = key.to_ascii_uppercase();
-            env.retain(|inherited, _| inherited.to_ascii_uppercase() != normalized);
-        }
-        env.insert(key, value);
-    }
-    env
+    // Delegate the ambient scrub, proxy overlay, and platform key folding to
+    // the canonical subprocess implementation; this adapter only narrows the
+    // migration crate's stringly terminal boundary.
+    let merged = dsh_subprocess_subprocess::units::u111c::merge_child_env(
+        scrubbed_parent_env()
+            .into_iter()
+            .map(|(key, value)| (OsString::from(key), OsString::from(value)))
+            .collect(),
+        extra
+            .into_iter()
+            .map(|(key, value)| (OsString::from(key), Some(OsString::from(value)))),
+    );
+    merged
+        .into_iter()
+        .map(|(key, value)| {
+            (
+                key.to_string_lossy().into_owned(),
+                value.to_string_lossy().into_owned(),
+            )
+        })
+        .collect()
 }
 
 #[cfg(test)]
