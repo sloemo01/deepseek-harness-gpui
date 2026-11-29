@@ -55,10 +55,7 @@ pub const INSERT_OPERATION: &[InsertedPlugin] = &[
 /// `dsh.bundle.patch` field, with file contents preserved verbatim.
 pub const PATCHES: &[(&str, &str)] = &[(
     "cordis.patch.yml",
-    include_str!(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../../../packages/experimental/cot-translation-bundle/cordis.patch.yml"
-    )),
+    include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/cordis.patch.yml")),
 )];
 
 /// Entries passed to tsdown, verbatim from the oracle configuration.
