@@ -2183,6 +2183,7 @@ dependencies = [
 name = "dsh-app-web"
 version = "0.0.0"
 dependencies = [
+ "anyhow",
  "async-stream",
  "async-trait",
  "axum",
@@ -2215,6 +2216,8 @@ dependencies = [
  "dsh-fs-fs-observation-policy",
  "dsh-fs-tool-fs",
  "dsh-fs-tool-fs-search",
+ "dsh-goal-command-goal",
+ "dsh-goal-goal",
  "dsh-host",
  "dsh-host-authentication-token",
  "dsh-host-directory-picker-auto",
@@ -2223,7 +2226,9 @@ dependencies = [
  "dsh-host-frontend-static",
  "dsh-host-webserver",
  "dsh-interaction-commands",
+ "dsh-interaction-permission-presets",
  "dsh-llm-llm",
+ "dsh-plan-plan-mode",
  "dsh-prelude",
  "dsh-session-session-persistence",
  "dsh-session-session-persistence-jsonl",

@@ -23,6 +23,10 @@ dsh-host-frontend-static = { path = "../../crates/host/frontend-static" }
 dsh-host-webserver = { path = "../../crates/host/webserver" }
 dsh-interaction-commands = { path = "../../crates/interaction/commands" }
 dsh-feedback-command-feedback = { path = "../../crates/feedback/command-feedback" }
+dsh-goal-command-goal = { path = "../../crates/goal/command-goal" }
+dsh-goal-goal = { path = "../../crates/goal/goal" }
+dsh-interaction-permission-presets = { path = "../../crates/interaction/permission-presets" }
+dsh-plan-plan-mode = { path = "../../crates/plan/plan-mode" }
 dsh-fs-fs = { path = "../../crates/fs/fs" }
 dsh-fs-fs-local = { path = "../../crates/fs/fs-local" }
 dsh-fs-fs-observation-policy = { path = "../../crates/fs/fs-observation-policy" }
@@ -64,6 +68,7 @@ tracing = { workspace = true }
 tracing-subscriber = { workspace = true }
 async-trait = { workspace = true }
 thiserror = { workspace = true }
+anyhow = { workspace = true }
 url = "2.5.9"
 uuid = { workspace = true }
 rand = "0.8"
