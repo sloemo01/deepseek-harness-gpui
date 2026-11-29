@@ -247,8 +247,10 @@ use dsh_client_ui_sidebar_documentpreview::units::u164a::{
     zoom::ZoomPreference,
 };
 use dsh_client_ui_sidebar_files::units::u162a::{
-    EntryKind as FileEntryKind, FilesController, FilesNavigatorView, WorkspaceEntry, files_copy,
+    EntryKind as FileEntryKind, FilesController, FilesNavigatorEvent, FilesNavigatorView,
+    WorkspaceEntry, files_copy,
 };
+use dsh_client_ui_sidebar_files::units::u162c::default_search_preferences;
 use dsh_client_ui_sidebar_right::units::u161a::{
     SidebarPaneKind, SidebarPaneState, SidebarRightController, SidebarRightLayout,
     SidebarRightView, SidebarTabState, clamp_floating_position, clamp_split_ratio, close_tab,
@@ -3188,6 +3190,12 @@ struct FileOperationState {
     draft: String,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct FileContextMenuState {
+    path: String,
+    directory: bool,
+}
+
 enum SettingsOnboardingMount {
     Welcome {
         entity: Entity<WelcomeNotice>,
@@ -3751,6 +3759,9 @@ struct HarnessShell {
     workspace_status: Option<String>,
     base_entries: Vec<WorkspaceEntry>,
     files_query: String,
+    files_search_excluded_paths: Vec<String>,
+    files_search_include_hidden: bool,
+    files_search_respect_gitignore: bool,
     loaded_dirs: BTreeSet<String>,
     scan_generation: u64,
     scan_in_flight: bool,
@@ -3769,6 +3780,7 @@ struct HarnessShell {
     preview_zoom: ZoomPreference,
     operation: Option<FileOperationState>,
     operation_focus: FocusHandle,
+    file_context_menu: Option<FileContextMenuState>,
     open_apps: Vec<String>,
     open_path_cell: Rc<RefCell<Option<String>>>,
     open_execute: Execute,
@@ -4705,6 +4717,15 @@ impl HarnessShell {
         let files_events = cx.observe(&files_navigator, |this, navigator, cx| {
             this.navigator_changed(navigator, cx);
         });
+        let files_context_events = cx.subscribe(&files_navigator, |this, _, event, cx| {
+            if let FilesNavigatorEvent::ContextMenu { path, kind } = event {
+                this.file_context_menu = Some(FileContextMenuState {
+                    path: path.clone(),
+                    directory: *kind == FileEntryKind::Directory,
+                });
+                cx.notify();
+            }
+        });
         let document_events = cx.subscribe(&document_preview, |this, _, event, cx| {
             this.document_event(event, cx);
         });
@@ -5232,6 +5253,14 @@ impl HarnessShell {
             workspace_status: None,
             base_entries: Vec::new(),
             files_query: String::new(),
+            files_search_excluded_paths: default_search_preferences()
+                .rules
+                .into_iter()
+                .filter(|rule| rule.enabled)
+                .map(|rule| rule.path)
+                .collect(),
+            files_search_include_hidden: default_search_preferences().show_hidden,
+            files_search_respect_gitignore: default_search_preferences().respect_gitignore,
             loaded_dirs: BTreeSet::new(),
             scan_generation: 0,
             scan_in_flight: false,
@@ -5250,6 +5279,7 @@ impl HarnessShell {
             preview_zoom: ZoomPreference::default(),
             operation: None,
             operation_focus: cx.focus_handle().tab_index(5).tab_stop(true),
+            file_context_menu: None,
             open_apps: Vec::new(),
             open_path_cell,
             open_execute: execute.clone(),
@@ -5277,6 +5307,7 @@ impl HarnessShell {
                 runtime_subscription,
                 terminal_shutdown,
                 files_events,
+                files_context_events,
                 document_events,
                 appearance_events,
                 font_events,
@@ -8564,19 +8595,28 @@ impl HarnessShell {
     }
 
     fn navigator_changed(&mut self, navigator: Entity<FilesNavigatorView>, cx: &mut Context<Self>) {
-        let (selected, query, expanded) = {
+        let (selected, query, expanded, excluded_paths, include_hidden, respect_gitignore) = {
             let view = navigator.read(cx);
             (
                 view.controller.state().selected.clone(),
                 view.controller.state().query.clone(),
                 view.controller.state().expanded.clone(),
+                view.search_excluded_paths(),
+                view.controller.state().show_hidden,
+                view.respect_gitignore(),
             )
         };
+        let search_preferences_changed = excluded_paths != self.files_search_excluded_paths
+            || include_hidden != self.files_search_include_hidden
+            || respect_gitignore != self.files_search_respect_gitignore;
+        self.files_search_excluded_paths = excluded_paths;
+        self.files_search_include_hidden = include_hidden;
+        self.files_search_respect_gitignore = respect_gitignore;
         if expanded != self.loaded_dirs {
             self.loaded_dirs = expanded;
             self.refresh_workspace(cx);
         }
-        if query != self.files_query {
+        if query != self.files_query || search_preferences_changed {
             self.files_query = query.clone();
             if query.trim().is_empty() {
                 self.search_generation = self.search_generation.wrapping_add(1);
@@ -8613,6 +8653,7 @@ impl HarnessShell {
                 Vec::new()
             };
             view.controller.replace_entries(entries);
+            view.controller.set_truncated(truncated);
             for path in expand {
                 view.controller.expand(&path);
             }
@@ -8761,6 +8802,9 @@ impl HarnessShell {
             return;
         }
         self.search_in_flight = true;
+        let excluded_paths = self.files_search_excluded_paths.clone();
+        let include_hidden = self.files_search_include_hidden;
+        let respect_gitignore = self.files_search_respect_gitignore;
         cx.spawn(async move |this, cx| {
             cx.background_executor()
                 .timer(Duration::from_millis(150))
@@ -8769,7 +8813,14 @@ impl HarnessShell {
             let search_query = query.clone();
             let scan = cx
                 .background_executor()
-                .spawn(async move { search_backend.search_entries(&search_query) })
+                .spawn(async move {
+                    search_backend.search_entries_with_options(
+                        &search_query,
+                        &excluded_paths,
+                        include_hidden,
+                        respect_gitignore,
+                    )
+                })
                 .await;
             let _ = this.update(cx, |this, cx| {
                 this.search_in_flight = false;
@@ -9052,6 +9103,40 @@ impl HarnessShell {
         .detach();
     }
 
+    fn spawn_open_workspace_path(
+        &mut self,
+        workspace_path: &str,
+        operation: OpenTargetOperation,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(backend) = self.workspace.clone() else {
+            return;
+        };
+        let path = match backend.absolute_child(workspace_path) {
+            Ok(path) => path.display().to_string(),
+            Err(error) => {
+                self.workspace_error = Some(error);
+                cx.notify();
+                return;
+            }
+        };
+        let handle = self.runtime_handle.clone();
+        let source = self.open_toast_source.clone();
+        cx.spawn(async move |this, cx| {
+            let (tx, rx) = tokio::sync::oneshot::channel();
+            handle.spawn(async move {
+                let outcome = open_target_path(&path, operation).await;
+                let _ = tx.send(outcome);
+            });
+            let outcome = rx
+                .await
+                .unwrap_or(OpenInAppOutcome::Failed(OpenInAppPathFailure::OpenError));
+            source.report(outcome);
+            let _ = this.update(cx, |_, cx| cx.notify());
+        })
+        .detach();
+    }
+
     fn spawn_open_selected(&mut self, operation: OpenTargetOperation, cx: &mut Context<Self>) {
         let Some(path) = self.open_path_cell.borrow().clone() else {
             return;
@@ -9118,31 +9203,22 @@ impl HarnessShell {
         cx.notify();
     }
 
-    fn begin_file_operation(
+    fn begin_file_operation_at(
         &mut self,
         kind: FileOperationKind,
+        target: String,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let selected = self.selected_file.clone();
-        let (target, draft) = match kind {
-            FileOperationKind::NewFile | FileOperationKind::NewFolder => {
-                let base = selected
-                    .as_deref()
-                    .and_then(|path| path.rsplit_once('/').map(|(parent, _)| parent.to_string()))
-                    .unwrap_or_default();
-                (base, String::new())
-            }
-            FileOperationKind::Rename | FileOperationKind::Delete => {
-                let Some(path) = selected else {
-                    self.workspace_status = Some("Select a file first".into());
-                    cx.notify();
-                    return;
-                };
-                let name = path.rsplit('/').next().unwrap_or(&path).to_string();
-                (path, name)
-            }
+        let draft = match kind {
+            FileOperationKind::NewFile | FileOperationKind::NewFolder => String::new(),
+            FileOperationKind::Rename | FileOperationKind::Delete => target
+                .rsplit('/')
+                .next()
+                .unwrap_or(target.as_str())
+                .to_string(),
         };
+        self.file_context_menu = None;
         self.operation = Some(FileOperationState {
             kind,
             target,
@@ -9150,6 +9226,30 @@ impl HarnessShell {
         });
         window.focus(&self.operation_focus);
         cx.notify();
+    }
+
+    fn begin_file_operation(
+        &mut self,
+        kind: FileOperationKind,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let selected = self.selected_file.clone();
+        let target = match kind {
+            FileOperationKind::NewFile | FileOperationKind::NewFolder => selected
+                .as_deref()
+                .and_then(|path| path.rsplit_once('/').map(|(parent, _)| parent.to_string()))
+                .unwrap_or_default(),
+            FileOperationKind::Rename | FileOperationKind::Delete => {
+                let Some(path) = selected else {
+                    self.workspace_status = Some("Select a file first".into());
+                    cx.notify();
+                    return;
+                };
+                path
+            }
+        };
+        self.begin_file_operation_at(kind, target, window, cx);
     }
 
     fn commit_file_operation(&mut self, cx: &mut Context<Self>) {
@@ -12623,6 +12723,21 @@ impl HarnessShell {
         self.sync_terminal_retention();
     }
 
+    fn right_tab_closeable(&self, key: &str) -> bool {
+        let Some(tab) = self.right_tab(key) else {
+            return false;
+        };
+        if !(tab.guide || tab.id == "guide") {
+            return true;
+        }
+        let docked_count = [&self.terminal_sidebar.layout.primary]
+            .into_iter()
+            .chain(self.terminal_sidebar.layout.secondary.iter())
+            .map(|pane| pane.tabs.len())
+            .sum::<usize>();
+        docked_count != 1
+    }
+
     fn right_tab(&self, key: &str) -> Option<SidebarTabState> {
         [&self.terminal_sidebar.layout.primary]
             .into_iter()
@@ -15081,7 +15196,7 @@ impl HarnessShell {
                                         .line_height(px(19.6))
                                         .text_color(p.alias_label_primary)
                                         .truncate()
-                                        .child("Workspace files"),
+                                        .child(files_copy(cx, "guide.title", &[])),
                                 )
                                 .child(
                                     div()
@@ -15089,7 +15204,7 @@ impl HarnessShell {
                                         .line_height(px(15.4))
                                         .text_color(p.alias_label_tertiary)
                                         .truncate()
-                                        .child("Browse files in this session's workspace"),
+                                        .child(files_copy(cx, "guide.description", &[])),
                                 ),
                         )
                         .child(render_shortcut_keys(&files_shortcut_keys, false, cx)),
@@ -15338,6 +15453,132 @@ impl HarnessShell {
                         ),
                 );
         }
+        if let Some(file_menu) = self.file_context_menu.clone() {
+            #[derive(Clone, Copy)]
+            enum FileMenuAction {
+                Open,
+                OpenExternal,
+                Reveal,
+                NewFile,
+                NewFolder,
+                Rename,
+                Delete,
+                CopyPath,
+            }
+
+            let items: Vec<(usize, &str, FileMenuAction)> = vec![
+                (0, "Open", FileMenuAction::Open),
+                (1, "Open in app", FileMenuAction::OpenExternal),
+                (2, "Reveal in Finder", FileMenuAction::Reveal),
+                (3, "New file", FileMenuAction::NewFile),
+                (4, "New folder", FileMenuAction::NewFolder),
+                (5, "Rename", FileMenuAction::Rename),
+                (6, "Delete", FileMenuAction::Delete),
+                (7, "Copy path", FileMenuAction::CopyPath),
+            ];
+            let mut menu = div()
+                .id("workspace-file-context-menu")
+                .absolute()
+                .top(px(42.0))
+                .right(px(8.0))
+                .flex()
+                .flex_col()
+                .min_w(px(160.0))
+                .p(px(4.0))
+                .rounded(px(6.0))
+                .border(px(0.5))
+                .border_color(p.alias_border_l2)
+                .bg(p.alias_bg_layer_2)
+                .shadow_lg();
+            for (index, label, action) in items {
+                let menu_path = file_menu.path.clone();
+                let directory = file_menu.directory;
+                menu = menu.child(
+                    div()
+                        .id(SharedString::from(format!("file-menu-item-{index}")))
+                        .h(px(28.0))
+                        .px(px(8.0))
+                        .flex()
+                        .items_center()
+                        .rounded(px(4.0))
+                        .cursor_pointer()
+                        .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            this.file_context_menu = None;
+                            match action {
+                                FileMenuAction::Open => {
+                                    if directory {
+                                        this.files_navigator.update(cx, |view, cx| {
+                                            view.controller.toggle(&menu_path);
+                                            cx.notify();
+                                        });
+                                    } else {
+                                        this.select_workspace_file(menu_path.clone(), cx);
+                                    }
+                                }
+                                FileMenuAction::OpenExternal => {
+                                    this.spawn_open_workspace_path(
+                                        &menu_path,
+                                        OpenTargetOperation::Default,
+                                        cx,
+                                    );
+                                }
+                                FileMenuAction::Reveal => {
+                                    this.spawn_open_workspace_path(
+                                        &menu_path,
+                                        OpenTargetOperation::Reveal,
+                                        cx,
+                                    );
+                                }
+                                FileMenuAction::NewFile | FileMenuAction::NewFolder => {
+                                    let base = if directory {
+                                        menu_path.clone()
+                                    } else {
+                                        menu_path
+                                            .rsplit_once('/')
+                                            .map(|(parent, _)| parent.to_string())
+                                            .unwrap_or_default()
+                                    };
+                                    let kind = if matches!(action, FileMenuAction::NewFile) {
+                                        FileOperationKind::NewFile
+                                    } else {
+                                        FileOperationKind::NewFolder
+                                    };
+                                    this.begin_file_operation_at(kind, base, window, cx);
+                                }
+                                FileMenuAction::Rename => {
+                                    this.begin_file_operation_at(
+                                        FileOperationKind::Rename,
+                                        menu_path.clone(),
+                                        window,
+                                        cx,
+                                    );
+                                }
+                                FileMenuAction::Delete => {
+                                    this.begin_file_operation_at(
+                                        FileOperationKind::Delete,
+                                        menu_path.clone(),
+                                        window,
+                                        cx,
+                                    );
+                                }
+                                FileMenuAction::CopyPath => {
+                                    if let Some(backend) = &this.workspace
+                                        && let Ok(path) = backend.absolute_child(&menu_path)
+                                    {
+                                        cx.write_to_clipboard(ClipboardItem::new_string(
+                                            path.display().to_string(),
+                                        ));
+                                    }
+                                }
+                            }
+                            cx.notify();
+                        }))
+                        .child(label),
+                );
+            }
+            surface = surface.child(menu);
+        }
         if let Some(menu_key) = self.right_tab_menu.clone()
             && pane.tabs.iter().any(|tab| occurrence_key(tab) == menu_key)
         {
@@ -15350,6 +15591,7 @@ impl HarnessShell {
                 .collect();
             let right_keys: Vec<String> = keys.iter().skip(position + 1).cloned().collect();
             let close_target = menu_key.clone();
+            let close_enabled = self.right_tab_closeable(&menu_key);
             let mut menu = div()
                 .id("right-dock-tab-menu")
                 .absolute()
@@ -15373,10 +15615,21 @@ impl HarnessShell {
                         .items_center()
                         .rounded(px(4.0))
                         .cursor_pointer()
-                        .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+                        .when(!close_enabled, |this| {
+                            this.opacity(0.45).cursor(CursorStyle::Arrow)
+                        })
+                        .hover(move |style| {
+                            if close_enabled {
+                                style.bg(p.alias_interactive_bg_hover)
+                            } else {
+                                style
+                            }
+                        })
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.right_tab_menu = None;
-                            this.close_terminal_tab(&close_target);
+                            if close_enabled {
+                                this.close_terminal_tab(&close_target);
+                            }
                             cx.notify();
                         }))
                         .child(sidebar_copy(cx, "menu.close", &[])),
@@ -15394,7 +15647,9 @@ impl HarnessShell {
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.right_tab_menu = None;
                             for key in other_keys.clone() {
-                                this.close_terminal_tab(&key);
+                                if this.right_tab_closeable(&key) {
+                                    this.close_terminal_tab(&key);
+                                }
                             }
                             cx.notify();
                         }))
@@ -15414,7 +15669,9 @@ impl HarnessShell {
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.right_tab_menu = None;
                             for key in right_keys.clone() {
-                                this.close_terminal_tab(&key);
+                                if this.right_tab_closeable(&key) {
+                                    this.close_terminal_tab(&key);
+                                }
                             }
                             cx.notify();
                         }))

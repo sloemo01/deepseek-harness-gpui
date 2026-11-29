@@ -4210,5 +4210,239 @@
       "ru": "Субагенты",
       "pt": "Subagentes"
     }
+  },
+  "open-in-app": {
+    "menu.openIn": {
+      "en": "Open in",
+      "zh": "在应用中打开",
+      "ja": "アプリケーションで開く",
+      "es": "Abrir con",
+      "fr": "Ouvrir avec",
+      "de": "Öffnen mit",
+      "ru": "Открыть с помощью",
+      "pt": "Abrir com"
+    },
+    "menu.openInSidebar": {
+      "en": "Open in sidebar",
+      "zh": "在侧边栏打开",
+      "ja": "サイドバーで開く",
+      "es": "Abrir en la barra lateral",
+      "fr": "Ouvrir dans la barre latérale",
+      "de": "In der Seitenleiste öffnen",
+      "ru": "Открыть на боковой панели",
+      "pt": "Abrir na barra lateral"
+    },
+    "menu.openInFloat": {
+      "en": "Open in floating panel",
+      "zh": "在浮窗中打开",
+      "ja": "フローティングパネルで開く",
+      "es": "Abrir en un panel flotante",
+      "fr": "Ouvrir dans un panneau flottant",
+      "de": "In schwebendem Panel öffnen",
+      "ru": "Открыть на плавающей панели",
+      "pt": "Abrir em painel flutuante"
+    },
+    "menu.finder": {
+      "en": "Show in Finder",
+      "zh": "在 Finder 中显示",
+      "ja": "Finder に表示",
+      "es": "Mostrar en Finder",
+      "fr": "Afficher dans le Finder",
+      "de": "Im Finder anzeigen",
+      "ru": "Показать в Finder",
+      "pt": "Mostrar no Finder"
+    },
+    "menu.reveal": {
+      "en": "Show in folder",
+      "zh": "在文件夹显示",
+      "ja": "フォルダーに表示",
+      "es": "Mostrar en la carpeta",
+      "fr": "Afficher dans le dossier",
+      "de": "Im Ordner anzeigen",
+      "ru": "Показать в папке",
+      "pt": "Mostrar na pasta"
+    },
+    "menu.defaultApp": {
+      "en": "Open in default application",
+      "zh": "使用默认应用打开",
+      "ja": "既定のアプリで開く",
+      "es": "Abrir en la aplicación predeterminada",
+      "fr": "Ouvrir dans l’application par défaut",
+      "de": "In der Standardanwendung öffnen",
+      "ru": "Открыть в приложении по умолчанию",
+      "pt": "Abrir no aplicativo padrão"
+    },
+    "menu.external": {
+      "en": "Open in external browser",
+      "zh": "外部浏览器打开",
+      "ja": "外部ブラウザーで開く",
+      "es": "Abrir en un navegador externo",
+      "fr": "Ouvrir dans un navigateur externe",
+      "de": "In einem externen Browser öffnen",
+      "ru": "Открыть во внешнем браузере",
+      "pt": "Abrir em um navegador externo"
+    },
+    "menu.copyLink": {
+      "en": "Copy link address",
+      "zh": "复制链接地址",
+      "ja": "リンクアドレスをコピー",
+      "es": "Copiar dirección del enlace",
+      "fr": "Copier l’adresse du lien",
+      "de": "Linkadresse kopieren",
+      "ru": "Копировать адрес ссылки",
+      "pt": "Copiar endereço do link"
+    },
+    "menu.copyPath": {
+      "en": "Copy file path",
+      "zh": "复制文件路径",
+      "ja": "ファイルパスをコピー",
+      "es": "Copiar ruta del archivo",
+      "fr": "Copier le chemin du fichier",
+      "de": "Dateipfad kopieren",
+      "ru": "Копировать путь к файлу",
+      "pt": "Copiar caminho do arquivo"
+    },
+    "menu.copyDirectoryPath": {
+      "en": "Copy folder path",
+      "zh": "复制文件夹路径",
+      "ja": "フォルダーパスをコピー",
+      "es": "Copiar ruta de la carpeta",
+      "fr": "Copier le chemin du dossier",
+      "de": "Ordnerpfad kopieren",
+      "ru": "Копировать путь к папке",
+      "pt": "Copiar caminho da pasta"
+    },
+    "menu.copied": {
+      "en": "Copied",
+      "zh": "已复制",
+      "ja": "コピーしました",
+      "es": "Copiado",
+      "fr": "Copié",
+      "de": "Kopiert",
+      "ru": "Скопировано",
+      "pt": "Copiado"
+    },
+    "menu.copyFailed": {
+      "en": "Could not copy. Check that the content is available, then retry.",
+      "zh": "无法复制，请检查内容是否可用后重试",
+      "ja": "コピーできません。内容を確認して再試行してください。",
+      "es": "No se pudo copiar. Compruebe que el contenido esté disponible e inténtelo de nuevo.",
+      "fr": "Impossible de copier. Vérifiez que le contenu est disponible, puis réessayez.",
+      "de": "Kopieren fehlgeschlagen. Prüfen Sie, ob der Inhalt verfügbar ist, und versuchen Sie es erneut.",
+      "ru": "Не удалось скопировать. Проверьте доступность содержимого и повторите попытку.",
+      "pt": "Não foi possível copiar. Verifique se o conteúdo está disponível e tente novamente."
+    }
+  },
+  "fileActions": {
+    "menu.finder": {
+      "en": "Show in Finder",
+      "zh": "在 Finder 显示",
+      "ja": "Finder に表示",
+      "es": "Mostrar en Finder",
+      "fr": "Afficher dans le Finder",
+      "de": "Im Finder anzeigen",
+      "ru": "Показать в Finder",
+      "pt": "Mostrar no Finder"
+    },
+    "menu.reveal": {
+      "en": "Show in folder",
+      "zh": "在文件夹显示",
+      "ja": "フォルダーに表示",
+      "es": "Mostrar en la carpeta",
+      "fr": "Afficher dans le dossier",
+      "de": "Im Ordner anzeigen",
+      "ru": "Показать в папке",
+      "pt": "Mostrar na pasta"
+    },
+    "menu.saveAs": {
+      "en": "Save as…",
+      "zh": "另存为…",
+      "ja": "名前を付けて保存…",
+      "es": "Guardar como…",
+      "fr": "Enregistrer sous…",
+      "de": "Speichern unter…",
+      "ru": "Сохранить как…",
+      "pt": "Salvar como…"
+    },
+    "menu.copied": {
+      "en": "Copied",
+      "zh": "已复制",
+      "ja": "コピーしました",
+      "es": "Copiado",
+      "fr": "Copié",
+      "de": "Kopiert",
+      "ru": "Скопировано",
+      "pt": "Copiado"
+    },
+    "menu.copyImage": {
+      "en": "Copy image",
+      "zh": "复制图片",
+      "ja": "画像をコピー",
+      "es": "Copiar imagen",
+      "fr": "Copier l’image",
+      "de": "Bild kopieren",
+      "ru": "Копировать изображение",
+      "pt": "Copiar imagem"
+    },
+    "menu.download": {
+      "en": "Download",
+      "zh": "下载",
+      "ja": "ダウンロード",
+      "es": "Descargar",
+      "fr": "Télécharger",
+      "de": "Herunterladen",
+      "ru": "Скачать",
+      "pt": "Baixar"
+    },
+    "menu.saveFailed": {
+      "en": "Could not save. Check the source and destination, then retry.",
+      "zh": "无法保存文件，请检查源文件和目标位置后重试",
+      "ja": "保存できません。元のファイルと保存先を確認して再試行してください。",
+      "es": "No se pudo guardar. Compruebe el origen y el destino e inténtelo de nuevo.",
+      "fr": "Impossible d’enregistrer. Vérifiez la source et la destination, puis réessayez.",
+      "de": "Speichern fehlgeschlagen. Prüfen Sie Quelle und Ziel und versuchen Sie es erneut.",
+      "ru": "Не удалось сохранить. Проверьте источник и место сохранения и повторите попытку.",
+      "pt": "Não foi possível salvar. Verifique a origem e o destino e tente novamente."
+    },
+    "menu.copyFailed": {
+      "en": "Could not copy. Check that the content is available, then retry.",
+      "zh": "无法复制，请检查内容是否可用后重试",
+      "ja": "コピーできません。内容を確認して再試行してください。",
+      "es": "No se pudo copiar. Compruebe que el contenido esté disponible e inténtelo de nuevo.",
+      "fr": "Impossible de copier. Vérifiez que le contenu est disponible, puis réessayez.",
+      "de": "Kopieren fehlgeschlagen. Prüfen Sie, ob der Inhalt verfügbar ist, und versuchen Sie es erneut.",
+      "ru": "Не удалось скопировать. Проверьте доступность содержимого и повторите попытку.",
+      "pt": "Não foi possível copiar. Verifique se o conteúdo está disponível e tente novamente."
+    },
+    "menu.saved": {
+      "en": "Saved",
+      "zh": "已保存",
+      "ja": "保存しました",
+      "es": "Guardado",
+      "fr": "Enregistré",
+      "de": "Gespeichert",
+      "ru": "Сохранено",
+      "pt": "Salvo"
+    },
+    "menu.downloadStarted": {
+      "en": "Download started",
+      "zh": "已开始下载",
+      "ja": "ダウンロードを開始しました",
+      "es": "Descarga iniciada",
+      "fr": "Téléchargement démarré",
+      "de": "Download gestartet",
+      "ru": "Скачивание началось",
+      "pt": "Download iniciado"
+    },
+    "menu.downloaded": {
+      "en": "Download complete",
+      "zh": "下载完成",
+      "ja": "ダウンロードしました",
+      "es": "Descarga completada",
+      "fr": "Téléchargement terminé",
+      "de": "Download abgeschlossen",
+      "ru": "Скачивание завершено",
+      "pt": "Download concluído"
+    }
   }
 }

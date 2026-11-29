@@ -23,4 +23,4 @@ pub use model::{
     matches_search_rule, navigator_geometry, parse_files_resource, sibling_paths, tree_rows,
     validate_search_rule,
 };
-pub use view::{FilesNavigatorView, files_copy, occurrence_label};
+pub use view::{FilesNavigatorEvent, FilesNavigatorView, files_copy, occurrence_label};
