@@ -12,7 +12,10 @@
 //! validation, execution, and rendering behavior byte-for-byte because the
 //! same JavaScript closures perform them.
 
-use std::sync::{Arc, Mutex};
+use std::sync::{
+    Arc,
+    atomic::{AtomicUsize, Ordering},
+};
 
 use dsh_cordis::js_bridge::{
     JsBridge, JsToolCapture, JsToolExecFacts, JsToolInvocationHost, JsToolMirror,
@@ -28,21 +31,14 @@ use dsh_session_working_directory::units::u030c::{
     WorkingDirectoryService,
 };
 
-use super::{ToolRegistration, ToolRegistry};
+use super::ToolRegistry;
+use dsh_core_scope::units::u041a::ScopeKey;
 use crate::units::u022b::{HarnessError, TOOL_ABORTED, ToolDefinition, ToolOutputDefinition};
 
 /// Native mirror sink bound to one [`ToolRegistry`].
-///
-/// Registrations are retained for exactly the registry composition lifetime:
-/// the oracle disposes tool registrations with the owning plugin fiber, but
-/// the native runtime's shutdown already disposes every fiber before the
-/// registry is dropped, so mirrored registrations never outlive the runtime
-/// that serves them. Per-capture removal on plugin disposal remains a
-/// documented interop gap; a disposed callback fails loud on invocation
-/// instead of serving stale behavior.
 pub struct ToolRegistryMirror {
     registry: ToolRegistry,
-    registrations: Mutex<Vec<ToolRegistration>>,
+    registrations: Arc<AtomicUsize>,
     working_directory: Arc<WorkingDirectoryService>,
 }
 
@@ -64,14 +60,14 @@ impl ToolRegistryMirror {
         .expect("absolute launch directory constructs the working-directory service");
         Arc::new(Self {
             registry,
-            registrations: Mutex::new(Vec::new()),
+            registrations: Arc::new(AtomicUsize::new(0)),
             working_directory,
         })
     }
 
     /// Number of live mirrored registrations, exposed for interop diagnostics.
     pub fn mirrored_count(&self) -> usize {
-        self.registrations.lock().expect("mirror poisoned").len()
+        self.registrations.load(Ordering::Relaxed)
     }
 }
 
@@ -124,7 +120,7 @@ impl JsToolMirror for ToolRegistryMirror {
         &self,
         capture: &JsToolCapture,
         bridge: Arc<dyn JsBridge>,
-    ) -> Result<(), String> {
+    ) -> Result<Box<dyn FnOnce() + Send>, String> {
         let callback_id = capture.callback_id.clone();
         let execute_bridge = bridge.clone();
         let execute_callback = callback_id.clone();
@@ -288,15 +284,18 @@ impl JsToolMirror for ToolRegistryMirror {
             present_call: None,
             present_result: None,
         };
-        let registration = self
-            .registry
-            .register(Arc::new(definition))
-            .map_err(|error| error.message)?;
-        self.registrations
-            .lock()
-            .expect("mirror poisoned")
-            .push(registration);
-        Ok(())
+        let definition = Arc::new(definition);
+        let registration = match capture.routing_key {
+            Some(id) => self.registry.register_scoped(ScopeKey::from_routing_id(id), definition),
+            None => self.registry.register(definition),
+        }
+        .map_err(|error| error.message)?;
+        let count = self.registrations.clone();
+        count.fetch_add(1, Ordering::Relaxed);
+        Ok(Box::new(move || {
+            drop(registration);
+            count.fetch_sub(1, Ordering::Relaxed);
+        }))
     }
 }
 
@@ -396,6 +395,77 @@ mod tests {
             )?;
             Ok(())
         }
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn preset_tool_registrations_and_executor_selections_are_isolated() {
+        use dsh_cordis::js_bridge::EvalScope;
+
+        let dir = temp_dir("preset-tool");
+        std::fs::write(
+            dir.join("preset-tool.mjs"),
+            r#"
+export const inject = ['tools'];
+export async function apply(ctx, config) {
+  const dispose = ctx.tools.setExecutor({ execute: async () => config.label });
+  ctx.tools.register({
+    name: 'echo',
+    description: config.label,
+    parameters: { type: 'object' },
+    output: { schema: {} },
+    execute: () => config.label,
+  });
+  if (await ctx.tools.execute({}) !== config.label) throw new Error('wrong executor');
+  try {
+    ctx.tools.setExecutor({ execute: async () => 'duplicate' });
+    throw new Error('accepted duplicate executor');
+  } catch (error) {
+    if (!error.message.startsWith('Only one tool executor')) throw error;
+  }
+  if (config.retire) {
+    dispose();
+    try {
+      await ctx.tools.execute({});
+      throw new Error('retired executor fell back to root');
+    } catch (error) {
+      if (error.message !== 'Tool executor is unavailable') throw error;
+    }
+  }
+}
+"#,
+        )
+        .unwrap();
+        let registry = ToolRegistry::new();
+        let mirror = ToolRegistryMirror::new(registry.clone());
+        let mut runtime = Runtime::new();
+        runtime
+            .mount(&JsBridgeProvider::new(Arc::new(NodeJsBridge::default())))
+            .await
+            .unwrap();
+        runtime.mount(&NativeToolsPresence).await.unwrap();
+        runtime.mount(&MirrorProvider { mirror: mirror.clone() }).await.unwrap();
+        let first = ScopeKey::new();
+        let second = ScopeKey::new();
+        for (name, scope, retire) in [
+            ("root", None, false),
+            ("first", Some(first), false),
+            ("second", Some(second), true),
+        ] {
+            let mut eval = EvalScope::default();
+            if let Some(scope) = scope {
+                eval = eval.with_service("agentPresetRoutingScope", json!(scope.id()));
+            }
+            let spec = JsPluginSpec::new(name, "./preset-tool.mjs")
+                .with_base_url(dir.to_string_lossy().into_owned())
+                .with_config(json!({"label": name, "retire": retire}));
+            runtime.mount(&JsBridgePlugin::new(spec).with_scope(eval)).await.unwrap();
+            assert_eq!(registry.get("echo", scope).unwrap().description, name);
+        }
+        assert_eq!(mirror.mirrored_count(), 3);
+        runtime.shutdown().await;
+        assert_eq!(mirror.mirrored_count(), 0);
+        assert!(registry.get("echo", Some(first)).is_none());
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -972,6 +1042,7 @@ export function apply(ctx) {
         });
         let capture = JsToolCapture {
             callback_id: "tool-cb-1".into(),
+            routing_key: None,
             name: "write".into(),
             description: "Create or fully replace a UTF-8 text file.".into(),
             parameters: compiled.as_object().expect("object schema").clone(),
@@ -984,7 +1055,7 @@ export function apply(ctx) {
         let mirror = ToolRegistryMirror::new(registry.clone());
         let bridge: Arc<dyn JsBridge> = Arc::new(dsh_cordis::js_bridge::DisabledJsBridge::new());
 
-        mirror
+        let _dispose = mirror
             .mirror_tool(&capture, bridge)
             .expect("mirror registers");
 

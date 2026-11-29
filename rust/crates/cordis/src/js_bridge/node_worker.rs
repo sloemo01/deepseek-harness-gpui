@@ -2794,7 +2794,20 @@ function annotateWebPeer(req, peer) {
 }
 
 function makeToolsProjection() {
-  const registrations = new Map();
+  const global = new Map();
+  const scoped = new Map();
+  const executors = new Map();
+  const scopeOf = (scope) => scope?.routingKey ?? scope ?? activationContext.getStore()?.commandScope;
+  const definitions = (scope) => {
+    const layer = scoped.get(scopeOf(scope));
+    return new Map([...global, ...(layer ?? [])]);
+  };
+  const selectExecutor = (scope) => {
+    const key = scopeOf(scope);
+    const record = executors.get(key) ?? executors.get(undefined);
+    if (!record?.executor) throw new Error('Tool executor is unavailable');
+    return record.executor;
+  };
   return {
     __bridgeProjection: 'tools',
     register(definition, options) {
@@ -2804,16 +2817,26 @@ function makeToolsProjection() {
       if (typeof definition.name !== 'string' || definition.name.length === 0) {
         throw new TypeError('tools.register definition requires a name');
       }
+      const activation = activationContext.getStore();
+      const key = activation?.commandScope;
+      const registrations = key === undefined ? global : (scoped.get(key) ?? new Map());
       if (registrations.has(definition.name)) {
         throw new Error(`tool "${definition.name}" is already registered (for a per-agent variant, register through that agent's \`agent.ctx\` instead)`);
       }
       const callbackId = `tool-cb-${nextCallbackId++}`;
       toolCallbacks.set(callbackId, definition);
       registrations.set(definition.name, { definition, callbackId });
-      const activation = activationContext.getStore();
+      if (key !== undefined) scoped.set(key, registrations);
+      const dispose = () => {
+        if (registrations.get(definition.name)?.callbackId !== callbackId) return;
+        toolCallbacks.delete(callbackId);
+        registrations.delete(definition.name);
+        if (key !== undefined && !registrations.size) scoped.delete(key);
+      };
       if (activation) {
         activation.toolCaptures.push({
           callbackId,
+          routingKey: key,
           name: definition.name,
           description: typeof definition.description === 'string' ? definition.description : '',
           parameters: sanitizeJson(definition.parameters ?? {}),
@@ -2822,26 +2845,55 @@ function makeToolsProjection() {
           deferLoading: definition.deferLoading === true ? true : undefined,
           hasRender: typeof definition.output?.render === 'function',
         });
-        activation.disposers.push(() => {
-          toolCallbacks.delete(callbackId);
-          registrations.delete(definition.name);
-        });
+        activation.disposers.push(dispose);
       }
-      return () => {
-        toolCallbacks.delete(callbackId);
-        registrations.delete(definition.name);
-      };
+      return dispose;
     },
     get(name, scope) {
-      return registrations.get(name)?.definition;
+      return definitions(scope).get(name)?.definition;
     },
-    has(name) {
-      return registrations.has(name);
+    has(name, scope) {
+      return definitions(scope).has(name);
     },
-    *entries() {
-      for (const [name, record] of registrations) {
+    *entries(scope) {
+      for (const [name, record] of definitions(scope)) {
         yield [name, record.definition];
       }
+    },
+    setExecutor(executor) {
+      const activation = activationContext.getStore();
+      const key = activation?.commandScope;
+      if (executors.get(key)?.executor) throw new Error('Only one tool executor may be registered in each scope');
+      const disposers = [];
+      try {
+        for (const section of executor.sections ?? []) {
+          disposers.push(serviceRegistry.systemPrompt.section({
+            ...section,
+            text: ({ scope, toolSet }) => {
+              if (selectExecutor(scope) !== executor) return '';
+              return typeof section.text === 'function'
+                ? section.text(toolSet?.definitions ?? [...definitions(scope).values()].map(record => record.definition))
+                : section.text;
+            },
+          }));
+        }
+      } catch (error) {
+        for (const dispose of disposers.reverse()) dispose();
+        throw error;
+      }
+      const record = { executor };
+      executors.set(key, record);
+      const dispose = () => {
+        if (!record.executor) return;
+        record.executor = undefined;
+        for (const dispose of disposers.reverse()) dispose();
+      };
+      activation?.disposers.push(dispose);
+      return dispose;
+    },
+    selectExecutor,
+    async execute(input) {
+      return selectExecutor(input.agent).execute(input);
     },
   };
 }
