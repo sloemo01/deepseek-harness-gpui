@@ -1,0 +1,15 @@
+# commands
+2026-11-29T04:45:41Z
+git rev-parse HEAD
+57a22bc1c9747bb065bf72aa8a7435697f503641
+shasum manifest binaries
+shasum: /Users/devin/dsh-fleet42-runtime/bin/dsh: No such file or directory
+shasum: /Users/devin/dsh-fleet42-runtime/bin/dsh-gpui: No such file or directory
+stat: /Users/devin/dsh-fleet42-runtime/bin/dsh: stat: No such file or directory
+stat: /Users/devin/dsh-fleet42-runtime/bin/dsh-gpui: stat: No such file or directory
+
+correct runtime root verification
+533f4859f22ba7a955ec58e102970d9f13d4808da4fc8f082356d0aad3d70e76  /Users/devin/dsh-fleet42-runtime/dsh
+886330ae2d4dcca74d11f603db4fa8ff2618810a13637ea2a1d52e1f0a255e95  /Users/devin/dsh-fleet42-runtime/dsh-gpui
+/Users/devin/dsh-fleet42-runtime/dsh mtime=2026-11-28T20:45:21Z size=59590240
+/Users/devin/dsh-fleet42-runtime/dsh-gpui mtime=2026-11-28T20:45:21Z size=54903120

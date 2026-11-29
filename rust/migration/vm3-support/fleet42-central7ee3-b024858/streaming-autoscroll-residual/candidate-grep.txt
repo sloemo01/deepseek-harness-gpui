@@ -1,0 +1,109 @@
+--- grep candidate ---
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-chat/src/units/u115a/view.rs:155:    pub following_tail: bool,
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-chat/src/units/u115a/view.rs:170:            following_tail: true,
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-chat/src/units/u115a/view.rs:1955:        .when(!chrome.following_tail, |root| {
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-chat/src/units/u115b/scroll.rs:10:    ChatNavigationState, ChatReading, ChatReadingState, ChatScrollPosition, FollowBehavior,
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-chat/src/units/u115b/scroll.rs:11:    HistoryAction, HistoryIntent, HistoryLoadStatus, JumpDecision, ReadingSample, ScrollCommand,
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-chat/src/units/u115b/scroll.rs:37:    pub following_tail: bool,
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-chat/src/units/u115b/scroll.rs:69:                && !facts.following_tail
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-chat/src/units/u115b/scroll.rs:80:            let behavior = if facts.following_tail {
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-chat/src/units/u115b/scroll.rs:87:        if facts.following_tail {
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-chat/src/units/u115b/scroll.rs:92:    if facts.initialized && !facts.following_tail {
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-chat/src/units/u115b/scroll.rs:119:    following_tail: bool,
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-chat/src/units/u115b/scroll.rs:134:        return automatic_history_action(following_tail, edge_visible, has_more, status);
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-chat/src/units/u115b/scroll.rs:148:    reading: &mut ChatReading,
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-chat/src/units/u115b/scroll.rs:151:) -> ScrollCommand {
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-chat/src/units/u115b/scroll.rs:169:            following_tail: false,
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-chat/src/units/u115b/scroll.rs:283:    following_tail: bool,
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-chat/src/units/u115b/scroll.rs:312:    if tip_changed(current, previous) && following_tail {
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-chat/src/units/u116c/process_scroll.rs:7:use crate::units::u115a::scroll::{FollowBehavior, ScrollCommand, ScrollFollow, ViewportMetrics};
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-chat/src/units/u116c/process_scroll.rs:40:    pub command: ScrollCommand,
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-chat/src/units/u116c/process_scroll.rs:87:    ) -> ScrollCommand {
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-chat/src/units/u116c/process_scroll.rs:100:    pub fn interrupt(&mut self, metrics: ViewportMetrics) -> ScrollCommand {
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-chat/src/units/u116c/process_scroll.rs:118:    ) -> ScrollCommand {
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-chat/src/units/u116c/process_scroll.rs:122:            ScrollCommand::None
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-chat/src/units/u116c/process_scroll.rs:139:                command: ScrollCommand::None,
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-chat/src/units/u116c/process_scroll.rs:143:        let mut command = ScrollCommand::None;
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-chat/src/units/u116c/process_scroll.rs:174:                if let ScrollCommand::Jump { top }
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-chat/src/units/u116c/process_scroll.rs:175:                | ScrollCommand::Smooth { top }
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-chat/src/units/u116c/process_scroll.rs:176:                | ScrollCommand::RetargetSmooth { top } = command
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-chat/src/units/u116c/process_scroll.rs:209:        assert_eq!(update.command, ScrollCommand::Jump { top: 200.0 });
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-chat/src/units/u116c/process_scroll.rs:213:        assert_eq!(second.command, ScrollCommand::None);
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-chat/src/units/u122a/mod.rs:116:    "chat.toBottom",
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-core/src/chat/locale_data.rs:99:    ("chat.toBottom", "回到底部"),
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-core/src/chat/locale_data.rs:402:    ("chat.toBottom", "Back to bottom"),
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-core/src/chat/locale_data.rs:744:    ("chat.toBottom", "最下部へ戻る"),
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-core/src/chat/locale_data.rs:1107:    ("chat.toBottom", "Volver al fondo"),
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-core/src/chat/locale_data.rs:1494:    ("chat.toBottom", "Retour en bas"),
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-core/src/chat/locale_data.rs:1887:    ("chat.toBottom", "Zurück nach unten"),
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-core/src/chat/locale_data.rs:2286:    ("chat.toBottom", "Вернуться к низу"),
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-core/src/chat/locale_data.rs:2655:    ("chat.toBottom", "De volta ao fundo"),
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-core/src/locale/generated.rs:13527:    ("chat", "en", "chat.toBottom", "Back to bottom"),
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-core/src/locale/generated.rs:14212:    ("chat", "zh", "chat.toBottom", "回到底部"),
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-core/src/locale/generated.rs:14937:    ("chat", "ja", "chat.toBottom", "最下部へ戻る"),
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-core/src/locale/generated.rs:15817:    ("chat", "es", "chat.toBottom", "Volver al fondo"),
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-core/src/locale/generated.rs:16757:    ("chat", "fr", "chat.toBottom", "Retour en bas"),
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-core/src/locale/generated.rs:17677:    ("chat", "de", "chat.toBottom", "Zurück nach unten"),
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-core/src/locale/generated.rs:18602:    ("chat", "ru", "chat.toBottom", "Вернуться к низу"),
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-core/src/locale/generated.rs:19522:    ("chat", "pt", "chat.toBottom", "De volta ao fundo"),
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-core/src/scroll/mod.rs:29:pub enum ScrollCommand {
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-core/src/scroll/mod.rs:108:    pub fn jump(&mut self, metrics: ViewportMetrics, top: f64) -> (ViewportMetrics, ScrollCommand) {
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-core/src/scroll/mod.rs:113:            ScrollCommand::Jump { top: target }
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-core/src/scroll/mod.rs:115:            ScrollCommand::None
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-core/src/scroll/mod.rs:133:    ) -> ScrollCommand {
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-core/src/scroll/mod.rs:141:                return ScrollCommand::RetargetSmooth { top: metrics.floor };
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-core/src/scroll/mod.rs:143:            return ScrollCommand::None;
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-core/src/scroll/mod.rs:153:            return ScrollCommand::Smooth { top: metrics.floor };
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-core/src/scroll/mod.rs:155:        ScrollCommand::None
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-core/src/scroll/mod.rs:160:    pub fn interrupt(&mut self, metrics: ViewportMetrics) -> ScrollCommand {
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-core/src/scroll/mod.rs:162:            return ScrollCommand::None;
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-core/src/scroll/mod.rs:166:        ScrollCommand::Interrupt { top: metrics.top }
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-core/src/scroll/mod.rs:186:pub struct ChatReadingState {
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-core/src/scroll/mod.rs:188:    pub following_tail: bool,
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-core/src/scroll/mod.rs:197:    pub following_tail: bool,
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-core/src/scroll/mod.rs:202:pub struct ChatReading {
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-core/src/scroll/mod.rs:203:    pub state: ChatReadingState,
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-core/src/scroll/mod.rs:208:impl ChatReading {
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-core/src/scroll/mod.rs:212:        let following_tail = saved_position.is_none();
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-core/src/scroll/mod.rs:214:            state: ChatReadingState {
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-core/src/scroll/mod.rs:216:                following_tail,
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-core/src/scroll/mod.rs:219:            follow: ScrollFollow::new(following_tail, Self::FOLLOW_THRESHOLD),
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-core/src/scroll/mod.rs:231:        self.state.following_tail = false;
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-core/src/scroll/mod.rs:239:        self.state = ChatReadingState {
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-core/src/scroll/mod.rs:241:            following_tail: true,
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-core/src/scroll/mod.rs:256:        self.state = ChatReadingState {
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-core/src/scroll/mod.rs:258:            following_tail: following,
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-core/src/scroll/mod.rs:274:        if (!moved_by_reader && self.state.following_tail)
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-core/src/scroll/mod.rs:278:            self.state.following_tail = true;
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-core/src/scroll/mod.rs:296:        let following_tail = self.follow.sample(metrics, Some(moved_by_reader));
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-core/src/scroll/mod.rs:298:        if !following_tail {
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-core/src/scroll/mod.rs:307:        self.state = ChatReadingState {
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-core/src/scroll/mod.rs:309:            following_tail,
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-core/src/scroll/mod.rs:315:            following_tail,
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-core/src/scroll/mod.rs:324:        if self.state.following_tail {
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-core/src/scroll/mod.rs:486:    following_tail: bool,
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-core/src/scroll/mod.rs:491:    if following_tail || !edge_visible || !has_more {
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-core/src/scroll/mod.rs:515:            ScrollCommand::Smooth { top: 500.0 }
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-core/src/scroll/mod.rs:523:            ScrollCommand::RetargetSmooth { top: 700.0 }
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-core/src/scroll/mod.rs:560:    fn automatic_history_never_loads_while_following_tail() {
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/web/src/browser_shell.css:2764:     TurnNavigator.cr-module.cr-css) in ui-chat, and the back-to-bottom control (8,
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/web/src/webclient/locale.rs:69:            ToBottom => ("chat", "chat.toBottom"),
+--- reset/list ---
+b024858aee29f794a675b88dd5b05c44c17287db:rust/apps/dsh-gpui/src/main.rs:5476:            transcript_list: ListState::new(0, ListAlignment::Bottom, px(600.0)),
+b024858aee29f794a675b88dd5b05c44c17287db:rust/apps/dsh-gpui/src/main.rs:14702:            scroll.scroll_to_bottom();
+b024858aee29f794a675b88dd5b05c44c17287db:rust/apps/dsh-gpui/src/main.rs:19001:                self.transcript_list.reset(row_count);
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-attachment/src/units/u146a/view.rs:1234:            self.rail_scroll.scroll_to_item(self.items.len() - 1);
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-chat/src/units/u122b/viewport.rs:1079:    pub fn scroll_to_bottom<S: ChatSurface>(
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-settings-general/src/units/u158b/views.rs:878:            nav_scroll.scroll_to_item(idx);
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-settings-models/src/units/u155c/welcome_view.rs:157:                        self.scroll.scroll_to_bottom();
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-trajectory/src/units/u136b/view.rs:3237:            self.table_scroll.scroll_to_bottom();
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-trajectory/src/units/u136b/view.rs:3239:            self.table_scroll.scroll_to_bottom();
+--- streaming refs ---
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-chat/src/units/u115a/transcript.rs:270:            AssistantBlock::Reasoning(r) if !r.trim().is_empty() => rows.push(Row::Reasoning {
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-chat/src/units/u115a/transcript.rs:537:                        out(Row::Reasoning {
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-chat/src/units/u115a/transcript.rs:810:        Row::Reasoning { text, language, .. } => {
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1035:        Row::Reasoning { text, language, .. } => text.len() + language.len(),
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1587:    let model = reasoning_row_model(text, false, open, true);
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1854:            .child(markdown_document(text, None, cx))
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1856:        Row::Reasoning {
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-chat/src/units/u115a/transcript.rs:2399:            matches!(&projected[0], Row::Reasoning { language, .. } if language == "zh"),

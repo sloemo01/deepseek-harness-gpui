@@ -1,0 +1,127 @@
+--- HEAD/catalog ---
+57a22bc1c9747bb065bf72aa8a7435697f503641
+commit
+b024858aee29f794a675b88dd5b05c44c17287db 2026-11-28 20:45:08 -0800 Merge remote-tracking branch 'origin/gpui-rust-rewrite' into vm3rem27/central7ee3-integration-validation
+--- commands/list exact ---
+b024858aee29f794a675b88dd5b05c44c17287db:rust/apps/dsh-gpui/src/main.rs:11380:                    "commands/list",
+b024858aee29f794a675b88dd5b05c44c17287db:rust/apps/dsh/src/desktop_remote.rs:709:        "commands/list",
+b024858aee29f794a675b88dd5b05c44c17287db:rust/apps/dsh/src/desktop_remote.rs:882:        let listed = unary(state, "commands/list", json!({ "agentId": session_id })).await;
+b024858aee29f794a675b88dd5b05c44c17287db:rust/apps/dsh/src/desktop_remote.rs:885:            "commands/list failed through the Host unary carrier: {listed}"
+b024858aee29f794a675b88dd5b05c44c17287db:rust/apps/dsh/src/desktop_remote.rs:889:            .expect("commands/list value is an array")
+b024858aee29f794a675b88dd5b05c44c17287db:rust/apps/web/src/backend.rs:638:                    let agent_id = decode(&args, 0, "commands/list agentId")?;
+b024858aee29f794a675b88dd5b05c44c17287db:rust/apps/web/src/backend.rs:6533:            .expect("commands/list dispatches");
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/web/src/browser_app.rs:911:/// Host-published slash command row (`commands/list`), the dynamic half of
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/web/src/browser_app.rs:1310:    /// `(session id, rows)` of the host command catalog once `commands/list`
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/web/src/browser_app.rs:8200:/// Parse the host `commands/list` answer into descriptor rows, bounded like
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/web/src/browser_app.rs:8322:    let result = unary_call("commands/list", json!({"agentId": session_id.clone()})).await;
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/experimental/liveshare/src/units/u049d/endpoint_classification.rs:61:        "commands/list" => ViewerEndpointClass::ReaderSessionRead,
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/experimental/liveshare/src/units/u049d/endpoint_classification.rs:305:    ("commands/list", ViewerEndpointClass::ReaderSessionRead),
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/experimental/liveshare/src/units/u058d/viewer_access_policy.rs:124:            "commands/list",
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/experimental/liveshare/src/units/u058d/viewer_access_policy.rs:152:            "commands/list",
+--- commands/execute exact ---
+b024858aee29f794a675b88dd5b05c44c17287db:rust/apps/dsh-gpui/src/main.rs:11599:                        "commands/execute",
+b024858aee29f794a675b88dd5b05c44c17287db:rust/apps/dsh-gpui/src/remote.rs:339:        let endpoint = "commands/execute";
+b024858aee29f794a675b88dd5b05c44c17287db:rust/apps/dsh-gpui/src/remote.rs:379:                "commands/execute returned an invalid result",
+b024858aee29f794a675b88dd5b05c44c17287db:rust/apps/dsh/src/desktop_remote.rs:710:        "commands/execute",
+b024858aee29f794a675b88dd5b05c44c17287db:rust/apps/web/src/backend.rs:676:                    let agent_id = decode(&args, 0, "commands/execute agentId")?;
+b024858aee29f794a675b88dd5b05c44c17287db:rust/apps/web/src/backend.rs:677:                    let line = decode(&args, 1, "commands/execute line")?;
+b024858aee29f794a675b88dd5b05c44c17287db:rust/apps/web/src/backend.rs:679:                        decode(&args, 2, "commands/execute submittedAttachments")?;
+b024858aee29f794a675b88dd5b05c44c17287db:rust/apps/web/src/backend.rs:3337:                    failure("commands/execute-failed", error.message)
+b024858aee29f794a675b88dd5b05c44c17287db:rust/apps/web/src/backend.rs:8203:            .expect("commands/execute dispatches");
+b024858aee29f794a675b88dd5b05c44c17287db:rust/apps/web/src/backend.rs:8266:                .expect("commands/execute dispatches")
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/web/src/browser_app.rs:3599:/// Execute one Host command through the same `commands/execute` admission
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/web/src/browser_app.rs:3608:        "commands/execute",
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/experimental/liveshare/src/units/u049d/endpoint_classification.rs:108:        "commands/execute" => ViewerEndpointClass::OwnerOnly,
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/experimental/liveshare/src/units/u049d/endpoint_classification.rs:385:    ("commands/execute", ViewerEndpointClass::OwnerOnly),
+b024858aee29f794a675b88dd5b05c44c17287db:rust/migration/vm5-remediation-overlaps/D12-workspace-ownership-file-context/rust/apps/dsh-gpui/src/remote.rs.integration-base:321:        let endpoint = "commands/execute";
+b024858aee29f794a675b88dd5b05c44c17287db:rust/migration/vm5-remediation-overlaps/D12-workspace-ownership-file-context/rust/apps/dsh-gpui/src/remote.rs.integration-base:359:                "commands/execute returned an invalid result",
+b024858aee29f794a675b88dd5b05c44c17287db:rust/migration/vm5-remediation-overlaps/D12-workspace-ownership-file-context/rust/apps/dsh-gpui/src/remote.rs.lane:320:        let endpoint = "commands/execute";
+b024858aee29f794a675b88dd5b05c44c17287db:rust/migration/vm5-remediation-overlaps/D12-workspace-ownership-file-context/rust/apps/dsh-gpui/src/remote.rs.lane:358:                "commands/execute returned an invalid result",
+b024858aee29f794a675b88dd5b05c44c17287db:rust/migration/vm5-remediation-overlaps/D14-terminal-controller-integration/rust/apps/dsh-gpui/src/remote.rs.integration-base:320:        let endpoint = "commands/execute";
+b024858aee29f794a675b88dd5b05c44c17287db:rust/migration/vm5-remediation-overlaps/D14-terminal-controller-integration/rust/apps/dsh-gpui/src/remote.rs.integration-base:358:                "commands/execute returned an invalid result",
+b024858aee29f794a675b88dd5b05c44c17287db:rust/migration/vm5-remediation-overlaps/D14-terminal-controller-integration/rust/apps/dsh-gpui/src/remote.rs.lane:318:        let endpoint = "commands/execute";
+b024858aee29f794a675b88dd5b05c44c17287db:rust/migration/vm5-remediation-overlaps/D14-terminal-controller-integration/rust/apps/dsh-gpui/src/remote.rs.lane:356:                "commands/execute returned an invalid result",
+b024858aee29f794a675b88dd5b05c44c17287db:rust/migration/vm5-remediation-overlaps/W02-web-boot-routing-assets/rust/crates/client/web/src/webclient/app.rs.integration-base:733:                "commands/execute",
+b024858aee29f794a675b88dd5b05c44c17287db:rust/migration/vm5-remediation-overlaps/W07-web-files-terminal-openinapp/rust/apps/dsh-gpui/src/remote.rs.integration-base:318:        let endpoint = "commands/execute";
+b024858aee29f794a675b88dd5b05c44c17287db:rust/migration/vm5-remediation-overlaps/W07-web-files-terminal-openinapp/rust/apps/dsh-gpui/src/remote.rs.integration-base:356:                "commands/execute returned an invalid result",
+b024858aee29f794a675b88dd5b05c44c17287db:rust/migration/vm5-remediation-overlaps/W07-web-files-terminal-openinapp/rust/apps/dsh-gpui/src/remote.rs.lane:328:        let endpoint = "commands/execute";
+b024858aee29f794a675b88dd5b05c44c17287db:rust/migration/vm5-remediation-overlaps/W07-web-files-terminal-openinapp/rust/apps/dsh-gpui/src/remote.rs.lane:366:                "commands/execute returned an invalid result",
+--- CommandRuntime composition ---
+b024858aee29f794a675b88dd5b05c44c17287db:rust/apps/web/src/backend.rs:112:use dsh_interaction_commands::units::u007c::{
+b024858aee29f794a675b88dd5b05c44c17287db:rust/apps/web/src/backend.rs:115:    CommandRegistration as InteractionCommandRegistration, CommandResult, CommandRuntime,
+b024858aee29f794a675b88dd5b05c44c17287db:rust/apps/web/src/backend.rs:2609:        event: dsh_interaction_commands::units::u007c::CommandRunEvent,
+b024858aee29f794a675b88dd5b05c44c17287db:rust/apps/web/src/backend.rs:2620:        event: dsh_interaction_commands::units::u007c::CommandDoneEvent,
+b024858aee29f794a675b88dd5b05c44c17287db:rust/apps/web/src/backend.rs:2720:    command_runtime: Arc<CommandRuntime>,
+b024858aee29f794a675b88dd5b05c44c17287db:rust/apps/web/src/backend.rs:3175:        let command_runtime = Arc::new(CommandRuntime::new());
+b024858aee29f794a675b88dd5b05c44c17287db:rust/apps/web/src/command_handlers.rs:19:use dsh_interaction_commands::units::u007c::{
+b024858aee29f794a675b88dd5b05c44c17287db:rust/apps/web/src/command_handlers.rs:22:    CommandRuntime,
+b024858aee29f794a675b88dd5b05c44c17287db:rust/apps/web/src/command_handlers.rs:764:    runtime: &Arc<CommandRuntime>,
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/api/session-controller/src/units/u002/commands.rs:204:pub struct SessionCommandRuntime {
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/interaction/commands/src/units/u007c/mod.rs:16:    CommandRegistration, CommandRuntime, CommandSessionLog, FileReceiptResolverRegistration,
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/interaction/commands/src/units/u007c/runtime.rs:560:pub struct CommandRuntime {
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/interaction/commands/src/units/u007c/runtime.rs:571:impl Default for CommandRuntime {
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/interaction/commands/src/units/u007c/runtime.rs:577:impl CommandRuntime {
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/interaction/commands/src/units/u007c/runtime.rs:1066:    runtime: Weak<CommandRuntime>,
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/interaction/commands/src/units/u007c/runtime.rs:1127:    runtime: Weak<CommandRuntime>,
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/interaction/commands/src/units/u007c/tests.rs:150:    let runtime = Arc::new(CommandRuntime::new());
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/interaction/commands/src/units/u007c/tests.rs:173:    let runtime = Arc::new(CommandRuntime::new());
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/interaction/commands/src/units/u007c/tests.rs:202:    let runtime = Arc::new(CommandRuntime::new());
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/interaction/commands/src/units/u007c/tests.rs:237:    let runtime = Arc::new(CommandRuntime::new());
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/interaction/commands/src/units/u007c/tests.rs:256:    let runtime = Arc::new(CommandRuntime::new());
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/interaction/commands/src/units/u007c/tests.rs:279:    let runtime = Arc::new(CommandRuntime::new());
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/interaction/commands/src/units/u007c/tests.rs:318:    let runtime = Arc::new(CommandRuntime::new());
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/interaction/commands/src/units/u007c/tests.rs:339:    let runtime = Arc::new(CommandRuntime::new());
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/interaction/commands/src/units/u007c/tests.rs:357:    let runtime = Arc::new(CommandRuntime::new());
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/interaction/commands/src/units/u007c/tests.rs:377:    let runtime = Arc::new(CommandRuntime::new());
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/interaction/commands/src/units/u007c/tests.rs:399:    let runtime = Arc::new(CommandRuntime::new());
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/interaction/commands/src/units/u007c/tests.rs:428:    let runtime = Arc::new(CommandRuntime::new());
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/interaction/commands/src/units/u007c/tests.rs:485:    let runtime = Arc::new(CommandRuntime::new());
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/interaction/commands/src/units/u007c/tests.rs:532:    let runtime = Arc::new(CommandRuntime::new());
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/interaction/commands/src/units/u007c/tests.rs:566:    let runtime = Arc::new(CommandRuntime::new());
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/interaction/commands/src/units/u007c/tests.rs:602:    let runtime = Arc::new(CommandRuntime::new());
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/interaction/commands/src/units/u007c/tests.rs:632:    let runtime = Arc::new(CommandRuntime::new());
+--- JS command capture ---
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-core/src/workspace/shortcuts.rs:1://! Workspace command registrations and browser-owned opening requests.
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-sidebar-right/src/units/u161b/shortcuts.rs:1://! Sidebar-owned command registrations and resolution policy.
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/ui-sidebar-right/src/units/u161b/shortcuts.rs:31:/// The five command registrations in declaration order.
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/goal/command-goal/src/units/u035b/mod.rs:41:/// Registration metadata exactly as `apply()` passes it to `ctx.commands.register`.
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/interaction/commands/src/units/u007c/runtime.rs:40:/// Opaque key isolating one agent's scoped command registrations.
+--- JsToolMirrorService/legacy tools ---
+b024858aee29f794a675b88dd5b05c44c17287db:rust/apps/web/src/backend.rs:1555:    pub legacy_tools: Option<LegacyToolingConfig>,
+b024858aee29f794a675b88dd5b05c44c17287db:rust/apps/web/src/backend.rs:1564:            legacy_tools: None,
+b024858aee29f794a675b88dd5b05c44c17287db:rust/apps/web/src/backend.rs:1580:pub struct LegacyToolingConfig {
+b024858aee29f794a675b88dd5b05c44c17287db:rust/apps/web/src/backend.rs:1582:    pub entries: Vec<LegacyToolingEntry>,
+b024858aee29f794a675b88dd5b05c44c17287db:rust/apps/web/src/backend.rs:1586:pub struct LegacyToolingEntry {
+b024858aee29f794a675b88dd5b05c44c17287db:rust/apps/web/src/backend.rs:2486:pub struct LegacyToolingRuntime {
+b024858aee29f794a675b88dd5b05c44c17287db:rust/apps/web/src/backend.rs:2490:impl Drop for LegacyToolingRuntime {
+b024858aee29f794a675b88dd5b05c44c17287db:rust/apps/web/src/backend.rs:2502:struct LegacyToolsPresence;
+b024858aee29f794a675b88dd5b05c44c17287db:rust/apps/web/src/backend.rs:2505:impl dsh_cordis::Plugin for LegacyToolsPresence {
+b024858aee29f794a675b88dd5b05c44c17287db:rust/apps/web/src/backend.rs:2538:            Arc::new(dsh_cordis::js_bridge::JsToolMirrorService(mirror)),
+b024858aee29f794a675b88dd5b05c44c17287db:rust/apps/web/src/backend.rs:2550:    tooling: &LegacyToolingConfig,
+b024858aee29f794a675b88dd5b05c44c17287db:rust/apps/web/src/backend.rs:2553:) -> Result<LegacyToolingRuntime, String> {
+b024858aee29f794a675b88dd5b05c44c17287db:rust/apps/web/src/backend.rs:2562:        .map_err(|error| format!("legacy tooling bridge mount failed: {error}"))?;
+b024858aee29f794a675b88dd5b05c44c17287db:rust/apps/web/src/backend.rs:2564:        .mount(&LegacyToolsPresence)
+b024858aee29f794a675b88dd5b05c44c17287db:rust/apps/web/src/backend.rs:2566:        .map_err(|error| format!("legacy tooling presence mount failed: {error}"))?;
+b024858aee29f794a675b88dd5b05c44c17287db:rust/apps/web/src/backend.rs:2570:        .map_err(|error| format!("legacy tooling mirror mount failed: {error}"))?;
+b024858aee29f794a675b88dd5b05c44c17287db:rust/apps/web/src/backend.rs:2585:                format!("legacy tool entry {} failed to activate: {error}", entry.id)
+b024858aee29f794a675b88dd5b05c44c17287db:rust/apps/web/src/backend.rs:2588:    Ok(LegacyToolingRuntime {
+b024858aee29f794a675b88dd5b05c44c17287db:rust/apps/web/src/backend.rs:2736:    _legacy_runtime: Option<LegacyToolingRuntime>,
+b024858aee29f794a675b88dd5b05c44c17287db:rust/apps/web/src/backend.rs:3142:        let legacy_runtime = match &options.legacy_tools {
+b024858aee29f794a675b88dd5b05c44c17287db:rust/apps/web/src/backend.rs:6383:                legacy_tools: Some(LegacyToolingConfig {
+b024858aee29f794a675b88dd5b05c44c17287db:rust/apps/web/src/backend.rs:6386:                        LegacyToolingEntry {
+b024858aee29f794a675b88dd5b05c44c17287db:rust/apps/web/src/backend.rs:6391:                        LegacyToolingEntry {
+b024858aee29f794a675b88dd5b05c44c17287db:rust/apps/web/src/backend.rs:6402:        .expect("open backend with legacy tooling");
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/api/session-controller/src/units/u002/composer.rs:2396:    /// advertise a mirrored legacy tool exactly as the oracle compiled it —
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/cordis/src/js_bridge/mod.rs:120:pub struct JsToolMirrorService(pub Arc<dyn JsToolMirror>);
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/cordis/src/js_bridge/mod.rs:1340:            && let Some(mirror) = ctx.get_str::<JsToolMirrorService>(JS_TOOL_MIRROR_SERVICE_KEY)
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/core/tools/src/units/u022a/js_mirror.rs:340:                Arc::new(dsh_cordis::js_bridge::JsToolMirrorService(mirror)),
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/interaction/tool-ask-user/src/units/u008c/legacy.rs:16:/// Model-facing description of the legacy tool: the fixed lead plus the
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/interaction/tool-ask-user/src/units/u008c/legacy.rs:24:/// Build the legacy tool definition bound to a user-questions service.
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/interaction/tool-ask-user/src/units/u008c/mod.rs:32:/// `Config`). Defaults to the blocking legacy tool.
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/interaction/tool-ask-user/src/units/u008c/mod.rs:36:    /// Blocking legacy tool with no timeout parameter.
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/interaction/tool-ask-user/src/units/u008c/timed.rs:105:                // closed panel from the tool call. The legacy tool keeps its
+--- PluginManagerAuthorization ---
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:382:pub trait PluginManagerAuthorization: Send + Sync {
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:391:pub struct PluginManagerAuthorizationService(pub std::sync::Arc<dyn PluginManagerAuthorization>);
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:407:    authorization: Option<std::sync::Arc<dyn PluginManagerAuthorization>>,
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:514:            .get::<PluginManagerAuthorizationService>(PLUGIN_MANAGER_AUTHORIZATION_SERVICE)

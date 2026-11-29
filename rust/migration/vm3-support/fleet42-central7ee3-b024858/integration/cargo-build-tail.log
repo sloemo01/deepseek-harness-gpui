@@ -1,0 +1,500 @@
+      = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+      = note: this warning originates in the macro `sel_impl` which comes from the expansion of the macro `msg_send` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+warning: unexpected `cfg` condition value: `cargo-clippy`
+     --> apps/dsh-gpui/src/main.rs:19913:30
+      |
+19913 |             let window: id = msg_send![windows, objectAtIndex: window_index];
+      |                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      |
+      = note: no expected values for `feature`
+      = note: using a cfg inside a macro will use the cfgs from the destination crate and not the ones from the defining crate
+      = help: try referring to `sel_impl` crate for guidance on how handle this unexpected cfg
+      = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+      = note: this warning originates in the macro `sel_impl` which comes from the expansion of the macro `msg_send` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+warning: unexpected `cfg` condition value: `cargo-clippy`
+     --> apps/dsh-gpui/src/main.rs:19918:32
+      |
+19918 |             let subviews: id = msg_send![content, subviews];
+      |                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      |
+      = note: no expected values for `feature`
+      = note: using a cfg inside a macro will use the cfgs from the destination crate and not the ones from the defining crate
+      = help: try referring to `sel_impl` crate for guidance on how handle this unexpected cfg
+      = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+      = note: this warning originates in the macro `sel_impl` which comes from the expansion of the macro `msg_send` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+warning: unexpected `cfg` condition value: `cargo-clippy`
+     --> apps/dsh-gpui/src/main.rs:19919:37
+      |
+19919 |             let view_count: usize = msg_send![subviews, count];
+      |                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^
+      |
+      = note: no expected values for `feature`
+      = note: using a cfg inside a macro will use the cfgs from the destination crate and not the ones from the defining crate
+      = help: try referring to `sel_impl` crate for guidance on how handle this unexpected cfg
+      = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+      = note: this warning originates in the macro `sel_impl` which comes from the expansion of the macro `msg_send` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+warning: unexpected `cfg` condition value: `cargo-clippy`
+     --> apps/dsh-gpui/src/main.rs:19921:32
+      |
+19921 |                 let view: id = msg_send![subviews, objectAtIndex: view_index];
+      |                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      |
+      = note: no expected values for `feature`
+      = note: using a cfg inside a macro will use the cfgs from the destination crate and not the ones from the defining crate
+      = help: try referring to `sel_impl` crate for guidance on how handle this unexpected cfg
+      = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+      = note: this warning originates in the macro `sel_impl` which comes from the expansion of the macro `msg_send` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+warning: unexpected `cfg` condition value: `cargo-clippy`
+     --> apps/dsh-gpui/src/main.rs:19923:21
+      |
+19923 |                     msg_send![view, isKindOfClass: class!(NSVisualEffectView)];
+      |                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      |
+      = note: no expected values for `feature`
+      = note: using a cfg inside a macro will use the cfgs from the destination crate and not the ones from the defining crate
+      = help: try referring to `sel_impl` crate for guidance on how handle this unexpected cfg
+      = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+      = note: this warning originates in the macro `sel_impl` which comes from the expansion of the macro `msg_send` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+warning: unexpected `cfg` condition value: `cargo-clippy`
+     --> apps/dsh-gpui/src/main.rs:19923:52
+      |
+19923 |                     msg_send![view, isKindOfClass: class!(NSVisualEffectView)];
+      |                                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^
+      |
+      = note: no expected values for `feature`
+      = note: using a cfg inside a macro will use the cfgs from the destination crate and not the ones from the defining crate
+      = help: try referring to `class` crate for guidance on how handle this unexpected cfg
+      = note: see <https://doc.rust-lang.org/nightly/rustc/check-cfg/cargo-specifics.html> for more information about checking conditional configuration
+      = note: this warning originates in the macro `class` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+warning: variable does not need to be mutable
+   --> apps/dsh-gpui/src/remote.rs:750:9
+    |
+750 |         mut stop: watch::Receiver<bool>,
+    |         ----^^^^
+    |         |
+    |         help: remove this `mut`
+    |
+    = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `editor`
+    --> apps/dsh-gpui/src/models_settings.rs:1319:60
+     |
+1319 |             subscriptions.push(cx.subscribe(editor, |view, editor, event, cx| match event {
+     |                                                            ^^^^^^ help: if this is intentional, prefix it with an underscore: `_editor`
+     |
+     = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `cx`
+    --> apps/dsh-gpui/src/models_settings.rs:1956:48
+     |
+1956 |                 let _ = view.update(cx, |view, cx| {
+     |                                                ^^ help: if this is intentional, prefix it with an underscore: `_cx`
+
+warning: variable does not need to be mutable
+    --> apps/dsh-gpui/src/models_settings.rs:2740:9
+     |
+2740 |     let mut node = div()
+     |         ----^^^^
+     |         |
+     |         help: remove this `mut`
+
+warning: unused variable: `watched_session_id`
+    --> apps/dsh-gpui/src/main.rs:1702:17
+     |
+1702 |             let watched_session_id = session_id.clone();
+     |                 ^^^^^^^^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_watched_session_id`
+
+warning: irrefutable `if let` pattern
+    --> apps/dsh-gpui/src/main.rs:4965:16
+     |
+4965 |             if let FilesNavigatorEvent::ContextMenu { path, kind, x, y } = event {
+     |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     |
+     = note: this pattern will always match, so the `if let` is useless
+     = help: consider replacing the `if let` with a `let`
+     = note: `#[warn(irrefutable_let_patterns)]` on by default
+
+warning: variable does not need to be mutable
+     --> apps/dsh-gpui/src/main.rs:14011:21
+      |
+14011 |                 let mut panel = div()
+      |                     ----^^^^^
+      |                     |
+      |                     help: remove this `mut`
+
+warning: unused variable: `navigation`
+     --> apps/dsh-gpui/src/main.rs:14159:13
+      |
+14159 |         let navigation = cx.t(ns::SIDEBAR, "navigation.label");
+      |             ^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_navigation`
+
+warning: variable does not need to be mutable
+     --> apps/dsh-gpui/src/main.rs:15168:17
+      |
+15168 |             let mut screen_rows = div()
+      |                 ----^^^^^^^^^^^
+      |                 |
+      |                 help: remove this `mut`
+
+warning: variable does not need to be mutable
+     --> apps/dsh-gpui/src/main.rs:15273:17
+      |
+15273 |             let mut header = div()
+      |                 ----^^^^^^
+      |                 |
+      |                 help: remove this `mut`
+
+warning: unused variable: `window`
+     --> apps/dsh-gpui/src/main.rs:17661:9
+      |
+17661 |         window: &mut Window,
+      |         ^^^^^^ help: if this is intentional, prefix it with an underscore: `_window`
+
+warning: unused variable: `terminal_header_button`
+     --> apps/dsh-gpui/src/main.rs:18475:13
+      |
+18475 |         let terminal_header_button = self.terminal_header_button(cx);
+      |             ^^^^^^^^^^^^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_terminal_header_button`
+
+warning: unused variable: `settings_sections`
+     --> apps/dsh-gpui/src/main.rs:19730:17
+      |
+19730 |             let settings_sections = self.settings_sections.clone();
+      |                 ^^^^^^^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_settings_sections`
+
+warning: field `reference` is never read
+    --> apps/dsh-gpui/src/main.rs:1215:5
+     |
+1180 | struct ChatRuntime {
+     |        ----------- field in this struct
+...
+1215 |     reference: Option<SessionReference>,
+     |     ^^^^^^^^^
+     |
+     = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `running_turn_start_ms` is never used
+    --> apps/dsh-gpui/src/main.rs:1292:4
+     |
+1292 | fn running_turn_start_ms(entries: &[api::SessionEventLikeEntry]) -> Option<i64> {
+     |    ^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `active_browser_session_orders` is never used
+    --> apps/dsh-gpui/src/main.rs:2061:4
+     |
+2061 | fn active_browser_session_orders(snapshot: &BrowserSnapshot) -> HashMap<String, Vec<String>> {
+     |    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: methods `rpc_local` and `spawn_boot_probe` are never used
+    --> apps/dsh-gpui/src/main.rs:2681:19
+     |
+2650 | impl HostBridge {
+     | --------------- methods in this implementation
+...
+2681 |     pub(crate) fn rpc_local(
+     |                   ^^^^^^^^^
+...
+2822 |     fn spawn_boot_probe(&self, events: mpsc::Sender<HostEvent>) {
+     |        ^^^^^^^^^^^^^^^^
+
+warning: constant `BOOT_PROBE_BUDGET` is never used
+    --> apps/dsh-gpui/src/main.rs:3109:7
+     |
+3109 | const BOOT_PROBE_BUDGET: usize = 1024 * 1024;
+     |       ^^^^^^^^^^^^^^^^^
+
+warning: function `host_boot_release` is never used
+    --> apps/dsh-gpui/src/main.rs:3114:10
+     |
+3114 | async fn host_boot_release(
+     |          ^^^^^^^^^^^^^^^^^
+
+warning: fields `kind`, `target`, and `draft` are never read
+    --> apps/dsh-gpui/src/main.rs:3452:5
+     |
+3451 | struct FileOperationState {
+     |        ------------------ fields in this struct
+3452 |     kind: FileOperationKind,
+     |     ^^^^
+3453 |     target: String,
+     |     ^^^^^^
+3454 |     draft: String,
+     |     ^^^^^
+
+warning: multiple fields are never read
+    --> apps/dsh-gpui/src/main.rs:3781:5
+     |
+3777 | struct HarnessShell {
+     |        ------------ fields in this struct
+...
+3781 |     sidebar_panel_actions: Vec<SidebarPanelActionsOccupant>,
+     |     ^^^^^^^^^^^^^^^^^^^^^
+...
+3791 |     desktop_channel_notice_timer: Option<u64>,
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+3792 |     desktop_update_source: DesktopUpdateSource,
+3793 |     desktop_carrier_subscriptions: DesktopCarrierSubscriptions,
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+3807 |     settings_trigger_focus: FocusHandle,
+     |     ^^^^^^^^^^^^^^^^^^^^^^
+...
+3944 |     context_meter_dispatch: ContextMeterDispatch,
+     |     ^^^^^^^^^^^^^^^^^^^^^^
+...
+3966 |     workspace_search_cancel: Option<api::CancelToken>,
+     |     ^^^^^^^^^^^^^^^^^^^^^^^
+...
+4010 |     sidebar_scroll: ScrollHandle,
+     |     ^^^^^^^^^^^^^^
+
+warning: multiple associated items are never used
+     --> apps/dsh-gpui/src/main.rs:8755:8
+      |
+ 4292 | impl HarnessShell {
+      | ----------------- associated items in this implementation
+...
+ 8755 |     fn open_settings_modal(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+      |        ^^^^^^^^^^^^^^^^^^^
+...
+ 8762 |     fn close_settings_modal(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+      |        ^^^^^^^^^^^^^^^^^^^^
+...
+ 8778 |     pub fn apply_session_events(
+      |            ^^^^^^^^^^^^^^^^^^^^
+...
+ 9521 |     fn begin_file_operation(
+      |        ^^^^^^^^^^^^^^^^^^^^
+...
+ 9545 |     fn commit_file_operation(&mut self, cx: &mut Context<Self>) {
+      |        ^^^^^^^^^^^^^^^^^^^^^
+...
+ 9591 |     fn file_operation_key(
+      |        ^^^^^^^^^^^^^^^^^^
+...
+ 9622 |     fn import_external_paths(&mut self, paths: &[std::path::PathBuf], cx: &mut Context<Self>) {
+      |        ^^^^^^^^^^^^^^^^^^^^^
+...
+ 9676 |     fn open_reference(&mut self, path: &str, cx: &mut Context<Self>) {
+      |        ^^^^^^^^^^^^^^
+...
+ 9689 |     fn file_mentions(text: &str) -> Vec<(String, String)> {
+      |        ^^^^^^^^^^^^^
+...
+10638 |     fn search_workspace_sessions(&mut self, query: &str, cx: &mut Context<Self>) {
+      |        ^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+10883 |     fn set_workspace_order_by(&mut self, mode: SessionOrderBy, cx: &mut Context<Self>) {
+      |        ^^^^^^^^^^^^^^^^^^^^^^
+...
+10890 |     fn set_workspace_session_order(
+      |        ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+10905 |     fn move_workspace(&mut self, workspace_id: &str, anchor: Option<&str>, cx: &mut Context<Self>) {
+      |        ^^^^^^^^^^^^^^
+...
+10977 |     fn rename_workspace_session(
+      |        ^^^^^^^^^^^^^^^^^^^^^^^^
+...
+12571 |     fn submit_composer(&mut self, accelerated: bool, cx: &mut Context<Self>) {
+      |        ^^^^^^^^^^^^^^^
+...
+13577 |     fn send(&mut self, _: &SendMessage, _: &mut Window, cx: &mut Context<Self>) {
+      |        ^^^^
+...
+14104 |     fn settings_trigger(&self, wide: bool, cx: &App) -> Div {
+      |        ^^^^^^^^^^^^^^^^
+...
+16209 |     fn cycle_locale(&mut self, cx: &mut Context<Self>) {
+      |        ^^^^^^^^^^^^
+...
+17630 |     fn agent_presets_settings_body(
+      |        ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+17658 |     fn workspace_panel(
+      |        ^^^^^^^^^^^^^^^
+
+warning: constant `PROBE_ROUTE` is never used
+  --> apps/dsh-gpui/src/models_settings.rs:42:7
+   |
+42 | const PROBE_ROUTE: &str = "\0probe";
+   |       ^^^^^^^^^^^
+
+warning: field `focuses` is never read
+    --> apps/dsh-gpui/src/models_settings.rs:1088:5
+     |
+1059 | struct NativeProviderEditor {
+     |        -------------------- field in this struct
+...
+1088 |     focuses: [FocusHandle; 4],
+     |     ^^^^^^^
+
+warning: field `focuses` is never read
+    --> apps/dsh-gpui/src/models_settings.rs:2463:5
+     |
+2444 | pub(crate) struct NativeModelsSection {
+     |                   ------------------- field in this struct
+...
+2463 |     focuses: [FocusHandle; 5],
+     |     ^^^^^^^
+
+warning: struct `CommandRequest` is never constructed
+   --> apps/dsh-gpui/src/remote.rs:320:16
+    |
+320 |         struct CommandRequest {
+    |                ^^^^^^^^^^^^^^
+
+warning: struct `Positional` is never constructed
+   --> apps/dsh-gpui/src/remote.rs:328:16
+    |
+328 |         struct Positional {
+    |                ^^^^^^^^^^
+
+warning: variant `Stopped` is never constructed
+   --> apps/dsh-gpui/src/remote.rs:558:5
+    |
+555 | enum WorkspaceFollowOutcome {
+    |      ---------------------- variant in this enum
+...
+558 |     Stopped,
+    |     ^^^^^^^
+
+warning: field `failed` is never read
+   --> apps/dsh-gpui/src/remote.rs:676:5
+    |
+672 | pub struct NativeSessionEventStream {
+    |            ------------------------ field in this struct
+...
+676 |     failed: StreamFailureListener,
+    |     ^^^^^^
+
+warning: method `websocket_url` is never used
+   --> apps/dsh-gpui/src/remote.rs:708:8
+    |
+682 | impl NativeSessionEventStream {
+    | ----------------------------- method in this implementation
+...
+708 |     fn websocket_url(&self) -> String {
+    |        ^^^^^^^^^^^^^
+
+warning: struct `Entry` is never constructed
+  --> apps/dsh-gpui/src/resilience.rs:30:8
+   |
+30 | struct Entry<T> {
+   |        ^^^^^
+
+warning: struct `EvictionStats` is never constructed
+  --> apps/dsh-gpui/src/resilience.rs:38:12
+   |
+38 | pub struct EvictionStats {
+   |            ^^^^^^^^^^^^^
+
+warning: struct `BoundedResidentHistory` is never constructed
+  --> apps/dsh-gpui/src/resilience.rs:46:12
+   |
+46 | pub struct BoundedResidentHistory<T> {
+   |            ^^^^^^^^^^^^^^^^^^^^^^
+
+warning: multiple associated items are never used
+   --> apps/dsh-gpui/src/resilience.rs:54:12
+    |
+ 53 | impl<T> BoundedResidentHistory<T> {
+    | --------------------------------- associated items in this implementation
+ 54 |     pub fn new(limits: ResidencyLimits) -> Self {
+    |            ^^^
+...
+ 72 |     pub fn push(&mut self, value: T, bytes: usize) {
+    |            ^^^^
+...
+ 91 |     pub fn clear(&mut self) {
+    |            ^^^^^
+...
+ 97 |     pub fn is_empty(&self) -> bool {
+    |            ^^^^^^^^
+...
+101 |     pub fn iter(&self) -> impl Iterator<Item = &T> {
+    |            ^^^^
+...
+105 |     pub fn len(&self) -> usize {
+    |            ^^^
+...
+109 |     pub fn resident_bytes(&self) -> usize {
+    |            ^^^^^^^^^^^^^^
+...
+113 |     pub fn max_item_bytes(&self) -> usize {
+    |            ^^^^^^^^^^^^^^
+...
+117 |     pub fn evicted(&self) -> EvictionStats {
+    |            ^^^^^^^
+
+warning: function `append_limited` is never used
+   --> apps/dsh-gpui/src/resilience.rs:124:8
+    |
+124 | pub fn append_limited(target: &mut String, input: &str, max_bytes: usize) -> bool {
+    |        ^^^^^^^^^^^^^^
+
+warning: function `binding` is never used
+   --> apps/dsh-gpui/src/shortcuts.rs:184:4
+    |
+184 | fn binding(code: &str) -> ShortcutBinding {
+    |    ^^^^^^^
+
+warning: constant `MAX_COLS` is never used
+  --> apps/dsh-gpui/src/terminal.rs:28:11
+   |
+28 | pub const MAX_COLS: u16 = 256;
+   |           ^^^^^^^^
+
+warning: constant `MAX_ROWS` is never used
+  --> apps/dsh-gpui/src/terminal.rs:30:11
+   |
+30 | pub const MAX_ROWS: u16 = 128;
+   |           ^^^^^^^^
+
+warning: method `cursor` is never used
+   --> apps/dsh-gpui/src/terminal.rs:395:12
+    |
+251 | impl TerminalPresentation {
+    | ------------------------- method in this implementation
+...
+395 |     pub fn cursor(&self) -> (usize, usize, bool) {
+    |            ^^^^^^
+
+warning: multiple associated items are never used
+   --> apps/dsh-gpui/src/workspace_files.rs:104:12
+    |
+ 62 | impl WorkspaceBackend {
+    | --------------------- associated items in this implementation
+...
+104 |     pub fn root_title(&self) -> String {
+    |            ^^^^^^^^^^
+...
+320 |     pub fn search_entries(&self, query: &str) -> Result<WorkspaceScan, String> {
+    |            ^^^^^^^^^^^^^^
+...
+457 |     pub fn exists(&self, workspace_path: &str) -> bool {
+    |            ^^^^^^
+...
+474 |     fn unique_destination(&self, directory: &Path, name: &str) -> PathBuf {
+    |        ^^^^^^^^^^^^^^^^^^
+...
+498 |     fn copy_recursive(source: &Path, destination: &Path) -> Result<(), String> {
+    |        ^^^^^^^^^^^^^^
+...
+529 |     pub fn import_paths(
+    |            ^^^^^^^^^^^^
+...
+557 |     pub fn perform_operation(
+    |            ^^^^^^^^^^^^^^^^^
+
+warning: `dsh-gpui` (bin "dsh-gpui") generated 64 warnings (run `cargo fix --bin "dsh-gpui" -p dsh-gpui` to apply 26 suggestions)
+    Finished `release` profile [optimized] target(s) in 1m 17s
+warning: the following packages contain code that will be rejected by a future version of Rust: block v0.1.6, proc-macro-error2 v2.0.1
+note: to see what the problems were, use the option `--future-incompat-report`, or run `cargo report future-incompatibilities --id 1`

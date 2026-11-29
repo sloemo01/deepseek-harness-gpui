@@ -1,0 +1,90 @@
+== endpoints ==
+b024858aee29f794a675b88dd5b05c44c17287db:rust/apps/dsh-gpui/src/main.rs:3260:        "permissionPresets/set" => named(method, args, &["request"]),
+b024858aee29f794a675b88dd5b05c44c17287db:rust/apps/dsh-gpui/src/main.rs:11380:                    "commands/list",
+b024858aee29f794a675b88dd5b05c44c17287db:rust/apps/dsh-gpui/src/main.rs:11599:                        "commands/execute",
+b024858aee29f794a675b88dd5b05c44c17287db:rust/apps/dsh-gpui/src/remote.rs:339:        let endpoint = "commands/execute";
+b024858aee29f794a675b88dd5b05c44c17287db:rust/apps/dsh-gpui/src/remote.rs:379:                "commands/execute returned an invalid result",
+b024858aee29f794a675b88dd5b05c44c17287db:rust/apps/dsh/src/desktop_remote.rs:709:        "commands/list",
+b024858aee29f794a675b88dd5b05c44c17287db:rust/apps/dsh/src/desktop_remote.rs:710:        "commands/execute",
+b024858aee29f794a675b88dd5b05c44c17287db:rust/apps/dsh/src/desktop_remote.rs:882:        let listed = unary(state, "commands/list", json!({ "agentId": session_id })).await;
+b024858aee29f794a675b88dd5b05c44c17287db:rust/apps/dsh/src/desktop_remote.rs:885:            "commands/list failed through the Host unary carrier: {listed}"
+b024858aee29f794a675b88dd5b05c44c17287db:rust/apps/dsh/src/desktop_remote.rs:889:            .expect("commands/list value is an array")
+b024858aee29f794a675b88dd5b05c44c17287db:rust/apps/web/src/backend.rs:638:                    let agent_id = decode(&args, 0, "commands/list agentId")?;
+b024858aee29f794a675b88dd5b05c44c17287db:rust/apps/web/src/backend.rs:676:                    let agent_id = decode(&args, 0, "commands/execute agentId")?;
+b024858aee29f794a675b88dd5b05c44c17287db:rust/apps/web/src/backend.rs:677:                    let line = decode(&args, 1, "commands/execute line")?;
+b024858aee29f794a675b88dd5b05c44c17287db:rust/apps/web/src/backend.rs:679:                        decode(&args, 2, "commands/execute submittedAttachments")?;
+b024858aee29f794a675b88dd5b05c44c17287db:rust/apps/web/src/backend.rs:3337:                    failure("commands/execute-failed", error.message)
+b024858aee29f794a675b88dd5b05c44c17287db:rust/apps/web/src/backend.rs:6533:            .expect("commands/list dispatches");
+b024858aee29f794a675b88dd5b05c44c17287db:rust/apps/web/src/backend.rs:8203:            .expect("commands/execute dispatches");
+b024858aee29f794a675b88dd5b05c44c17287db:rust/apps/web/src/backend.rs:8266:                .expect("commands/execute dispatches")
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/web/src/browser_app.rs:911:/// Host-published slash command row (`commands/list`), the dynamic half of
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/web/src/browser_app.rs:1310:    /// `(session id, rows)` of the host command catalog once `commands/list`
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/web/src/browser_app.rs:3599:/// Execute one Host command through the same `commands/execute` admission
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/web/src/browser_app.rs:3608:        "commands/execute",
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/web/src/browser_app.rs:8200:/// Parse the host `commands/list` answer into descriptor rows, bounded like
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/client/web/src/browser_app.rs:8322:    let result = unary_call("commands/list", json!({"agentId": session_id.clone()})).await;
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/experimental/liveshare/src/units/u049d/endpoint_classification.rs:61:        "commands/list" => ViewerEndpointClass::ReaderSessionRead,
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/experimental/liveshare/src/units/u049d/endpoint_classification.rs:108:        "commands/execute" => ViewerEndpointClass::OwnerOnly,
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/experimental/liveshare/src/units/u049d/endpoint_classification.rs:217:        "permissionPresets/set" => ViewerEndpointClass::OwnerOnly,
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/experimental/liveshare/src/units/u049d/endpoint_classification.rs:305:    ("commands/list", ViewerEndpointClass::ReaderSessionRead),
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/experimental/liveshare/src/units/u049d/endpoint_classification.rs:385:    ("commands/execute", ViewerEndpointClass::OwnerOnly),
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/experimental/liveshare/src/units/u049d/endpoint_classification.rs:584:    ("permissionPresets/set", ViewerEndpointClass::OwnerOnly),
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/experimental/liveshare/src/units/u058d/viewer_access_policy.rs:124:            "commands/list",
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/experimental/liveshare/src/units/u058d/viewer_access_policy.rs:152:            "commands/list",
+== handlers ==
+b024858aee29f794a675b88dd5b05c44c17287db:rust/apps/web/src/command_handlers.rs:624:                    .handle_permission_command(&session, &invocation.raw_input, |policy| {
+b024858aee29f794a675b88dd5b05c44c17287db:rust/apps/web/src/command_handlers.rs:660:                    .handle_plan_command(&mut session, &invocation.raw_input, attachments)
+b024858aee29f794a675b88dd5b05c44c17287db:rust/apps/web/src/command_handlers.rs:686:                let outcome = dsh_goal_command_goal::units::u035b::execute_goal_command(
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/goal/command-goal/src/units/u035b/mod.rs:418:pub fn execute_goal_command(
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/goal/command-goal/src/units/u035b/mod.rs:620:            execute_goal_command(domain, &CommandInvocation::new(suffix), &mut |message| {
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/goal/command-goal/src/units/u035b/mod.rs:870:            execute_goal_command(domain, &invocation, &mut |message| followups.push(message));
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/interaction/permission-presets/src/units/u006b/mod.rs:27://! [`service::PermissionPresetService::handle_permission_command`] under the
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/interaction/permission-presets/src/units/u006b/service.rs:633:    pub fn handle_permission_command(
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/interaction/permission-presets/src/units/u006b/service/tests.rs:795:        .handle_permission_command(session.as_ref(), "", |_| {})
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/interaction/permission-presets/src/units/u006b/service/tests.rs:813:        .handle_permission_command(session.as_ref(), " yolo", |_| {})
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/interaction/permission-presets/src/units/u006b/service/tests.rs:835:        .handle_permission_command(session.as_ref(), "danger-full-access", |policy| {
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:531:    pub fn handle_plan_command(
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/plan/plan-mode/src/units/u032b/tests.rs:382:        .handle_plan_command(&mut session, " sketch it", vec![json!({"type":"image"})])
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/plan/plan-mode/src/units/u032b/tests.rs:395:        .handle_plan_command(&mut session, "off", vec![json!({"type":"image"})])
+== pending activation ==
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/goal/goal/src/units/u039b/mod.rs:16:    GoalAgent, GoalAgentRegistry, GoalProjectionStore, GoalService, GoalServiceConfig,
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/goal/goal/src/units/u039b/service.rs:7://! - [`GoalAgent`]: the exact live agent whose session owns the goal log.
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/goal/goal/src/units/u039b/service.rs:16:pub trait GoalAgent: Send + Sync {
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/goal/goal/src/units/u039b/service.rs:25:pub trait GoalAgentRegistry: Send + Sync {
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/goal/goal/src/units/u039b/service.rs:26:    fn is_live(&self, agent: &Arc<dyn GoalAgent>) -> bool;
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/goal/goal/src/units/u039b/service.rs:114:    registry: Arc<dyn GoalAgentRegistry>,
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/goal/goal/src/units/u039b/service.rs:127:        registry: Arc<dyn GoalAgentRegistry>,
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/goal/goal/src/units/u039b/service.rs:160:    fn assert_live(&self, agent: &Arc<dyn GoalAgent>) -> Result<(), GoalError> {
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/goal/goal/src/units/u039b/service.rs:171:    fn state(&self, agent: &Arc<dyn GoalAgent>) -> Result<Option<GoalProjection>, GoalError> {
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/goal/goal/src/units/u039b/service.rs:188:    pub fn set_activation(&self, agent: &Arc<dyn GoalAgent>, activation: GoalActivation) {
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/goal/goal/src/units/u039b/service.rs:231:    pub fn get(&self, agent: &Arc<dyn GoalAgent>) -> Result<Option<GoalView>, GoalError> {
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/goal/goal/src/units/u039b/service.rs:238:    pub fn disarm(&self, agent: &Arc<dyn GoalAgent>) -> Result<Option<GoalView>, GoalError> {
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/goal/goal/src/units/u039b/service.rs:273:        agent: &Arc<dyn GoalAgent>,
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/goal/goal/src/units/u039b/service.rs:299:        agent: &Arc<dyn GoalAgent>,
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/goal/goal/src/units/u039b/service.rs:330:        agent: &Arc<dyn GoalAgent>,
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/goal/goal/src/units/u039b/service.rs:378:        agent: &Arc<dyn GoalAgent>,
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/goal/goal/src/units/u039b/service.rs:449:        agent: &Arc<dyn GoalAgent>,
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/goal/goal/src/units/u039b/service.rs:480:        agent: &Arc<dyn GoalAgent>,
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/goal/goal/src/units/u039b/service.rs:499:        agent: &Arc<dyn GoalAgent>,
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/goal/goal/src/units/u039b/service.rs:551:        agent: &Arc<dyn GoalAgent>,
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/goal/goal/src/units/u039b/service.rs:569:        agent: &Arc<dyn GoalAgent>,
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/goal/goal/src/units/u039b/service.rs:605:        agent: &Arc<dyn GoalAgent>,
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/goal/tool-goal/src/units/u037b/authority.rs:6:    AgentHandle, AgentStatus, GoalAgentAuthority, GoalDomain, GoalToolAuthority, GoalToolExecution,
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/goal/tool-goal/src/units/u037b/authority.rs:25:fn open_turn_events<A: GoalAgentAuthority + ?Sized>(
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/goal/tool-goal/src/units/u037b/authority.rs:40:pub fn goal_tool_execution<A: GoalAgentAuthority + ?Sized>(
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/goal/tool-goal/src/units/u037b/authority.rs:95:fn has_direct_human_input<A: GoalAgentAuthority + ?Sized>(
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/goal/tool-goal/src/units/u037b/authority.rs:123:pub fn require_direct_human<A: GoalAgentAuthority + ?Sized>(
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/goal/tool-goal/src/units/u037b/authority.rs:136:pub fn completion_authority<H: GoalAgentAuthority + GoalDomain + ?Sized>(
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/goal/tool-goal/src/units/u037b/authority.rs:154:pub(crate) fn direct_human_input_for_test<A: GoalAgentAuthority + ?Sized>(
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/goal/tool-goal/src/units/u037b/mod.rs:32:    GenericCallView, GoalActivation, GoalAgentAuthority, GoalBlockReason, GoalDomain, GoalPhase,
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/goal/tool-goal/src/units/u037b/tests.rs:89:impl GoalAgentAuthority for MemoryHost {
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/goal/tool-goal/src/units/u037b/types.rs:415:pub trait GoalAgentAuthority: Send + Sync {
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/goal/tool-goal/src/units/u037b/types.rs:464:pub trait GoalToolHost: GoalAgentAuthority + GoalDomain {}
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/goal/tool-goal/src/units/u037b/types.rs:466:impl<T> GoalToolHost for T where T: GoalAgentAuthority + GoalDomain {}
+== feff ==
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/goal/command-goal/src/units/u035b/mod.rs:278:        Some((_, c)) if c.is_whitespace() => {
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/goal/command-goal/src/units/u035b/mod.rs:291:    let input = raw_input.trim();
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/goal/command-goal/src/units/u035b/mod.rs:309:            objective: rest.trim().to_owned(),
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/interaction/permission-presets/src/units/u006b/service.rs:639:        let name = raw_input.trim();
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/plan/plan-mode/src/units/u032b/controller.rs:211:    ch.is_whitespace() || ch == '\u{feff}'
+b024858aee29f794a675b88dd5b05c44c17287db:rust/crates/plan/plan-mode/src/units/u032b/projection.rs:115:    value.trim_matches(|ch: char| ch.is_whitespace() || ch == '\u{feff}')
