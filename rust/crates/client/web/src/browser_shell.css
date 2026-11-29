@@ -10556,3 +10556,71 @@ body .dsh-ap-dialog-scrim { z-index: 1001; }
 .dsh-app-frame[data-rightbar-track] { grid-template-columns:280px minmax(400px,1fr) auto; }
 .dsh-app-frame[data-rightbar-track][data-sidebar-collapsed] { grid-template-columns:56px minmax(400px,1fr) auto; }
 .dsh-app-frame[data-rightbar-track][data-sidebar-drawer] { grid-template-columns:0px minmax(400px,1fr) auto; }
+
+/* Oracle schedule manual-create surface (ui-schedule TaskManagerPage). */
+.atm-createMenu { min-width:0; width:max-content; padding:4px; }
+.atm-createMenuItem { box-sizing:border-box; display:flex; width:100%; height:32px; min-height:32px; align-items:center; gap:10px; padding:6px 12px; }
+.atm-createMenuIcon { display:inline-flex; flex:none; width:14px; height:14px; color:var(--dsw-alias-label-tertiary); }
+.atm-createMenuLabel { display:block; height:20px; font-size:13px; line-height:20px; white-space:nowrap; }
+.atm-detail { --detail-gutter:24px; position:relative; display:flex; flex:0 0 47%; flex-direction:column; gap:0; min-width:0; min-height:0; overflow:hidden; padding:0; border-left:.5px solid var(--dsw-alias-border-l4); background:var(--dsw-alias-bg-base); }
+.atm-detail:focus-visible { outline:none; }
+.atm-detailTabsBar { display:flex; flex-shrink:0; align-items:center; justify-content:space-between; gap:20px; height:44px; min-height:44px; padding:0 var(--detail-gutter); border-bottom:.5px solid var(--dsw-alias-border-l3); }
+.atm-createTitle { margin:0; font:inherit; font-weight:500; }
+.atm-detailIconButton { flex:none; width:28px; height:28px; padding:0; color:var(--dsw-alias-label-tertiary); }
+.atm-detailScroll { flex:1; min-height:0; overflow:auto; padding:24px var(--detail-gutter) 28px; padding-right:max(0px,calc(var(--detail-gutter) - 7px)); scrollbar-gutter:stable; --dsh-scrollbar-width:9px; --dsh-scrollbar-thumb-border:2px; }
+.atm-taskEditor { display:grid; gap:20px; min-width:0; margin:0; padding:0; border:0; }
+.atm-editorField { display:grid; gap:8px; min-width:0; color:var(--dsw-alias-label-primary); font-size:14px; line-height:1.6; }
+.atm-editorField > h3 { margin:0; font:inherit; }
+.atm-editorField input::placeholder,.atm-instruction::placeholder { color:var(--dsw-alias-label-secondary); }
+.atm-instruction { box-sizing:border-box; display:block; width:100%; max-width:100%; min-height:112px; max-height:160px; field-sizing:content; margin:0; padding:12px; border:.5px solid var(--dsw-alias-border-l3); border-radius:var(--dsw-radius-lg); outline:0; background:var(--dsw-alias-bg-base); color:var(--dsw-alias-label-primary); font:inherit; font-size:14px; line-height:24px; resize:none; transition:border-color .15s; --dsh-scrollbar-width:9px; --dsh-scrollbar-thumb-border:2px; --dsh-scrollbar-track-margin:12px; }
+.atm-instruction:hover { border-color:var(--dsw-alias-border-l2); }
+.atm-instruction:focus { border-color:var(--dsw-alias-state-business-primary); }
+.atm-ruleRows { display:flex; flex-direction:column; min-width:0; padding:0 12px; border:.5px solid var(--dsw-alias-border-l3); border-radius:var(--dsw-radius-lg); }
+.atm-ruleRow,.atm-ruleRowMenu { display:flex; width:100%; border-bottom:.5px solid var(--dsw-alias-border-l3); }
+.atm-ruleRow { align-items:center; justify-content:space-between; gap:12px; min-height:48px; }
+.atm-ruleRows > :last-child { border-bottom:0; }
+.atm-ruleLabel { flex:none; color:var(--dsw-alias-label-primary); font-size:14px; line-height:1.6; }
+.atm-ruleControl { margin-right:0; }
+.atm-ruleValue { display:flex; align-items:center; justify-content:space-between; gap:12px; width:100%; min-height:48px; padding:0; margin:0; border:0; background:transparent; color:var(--dsw-alias-label-primary); font:inherit; font-size:14px; line-height:1.6; text-align:left; cursor:pointer; }
+.atm-ruleValueFace { display:flex; flex:0 1 auto; align-items:center; gap:6px; min-width:0; min-height:32px; padding:0 8px; border-radius:var(--dsw-radius-md); transition:background .15s; }
+.atm-ruleValue:not(:disabled):hover .atm-ruleValueFace { background:var(--dsw-alias-interactive-bg-hover); }
+.atm-ruleValue:focus-visible { outline:none; }
+.atm-ruleValue:focus-visible .atm-ruleValueFace { outline:2px solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary)); outline-offset:1px; }
+.atm-ruleValueFace > svg { flex:none; color:var(--dsw-alias-label-tertiary); }
+.atm-ruleCurrent { flex:0 1 auto; min-width:0; overflow:hidden; text-align:right; text-overflow:ellipsis; white-space:nowrap; }
+.atm-ruleInput { flex:0 1 58%; min-width:0; padding:5px 8px; margin-right:0; border:0; border-radius:var(--dsw-radius-md); background:transparent; color:var(--dsw-alias-label-primary); font:inherit; font-size:14px; text-align:right; transition:background .15s; }
+.atm-ruleInput:not(:disabled):hover { background:var(--dsw-alias-interactive-bg-hover); }
+.atm-pickerTrigger { display:inline-flex; flex:0 1 auto; align-items:center; justify-content:flex-end; gap:6px; cursor:pointer; }
+.atm-pickerTrigger > svg { flex:none; color:var(--dsw-alias-label-tertiary); }
+.atm-saveFooter { display:flex; flex-wrap:wrap; flex-shrink:0; align-items:center; justify-content:flex-end; gap:8px; padding:20px var(--detail-gutter); border-top:.5px solid var(--dsw-alias-border-l4); background:var(--dsw-alias-bg-base); }
+.atm-saveFooter > button { height:32px; font-size:13px; }
+.atm-saveNotice { flex:1; min-width:0; overflow:hidden; color:var(--dsw-alias-label-tertiary); font-size:12px; text-overflow:ellipsis; white-space:nowrap; }
+
+/* Oracle GeneralSection is one flat settings.general.item column: no page title,
+   group headings, nested cards, or card inline padding. */
+.st-generalSection { gap:0; padding:0; }
+.st-generalTitle[hidden],.st-generalGroupTitle { display:none !important; }
+.st-generalGroup,.st-generalCard { display:contents; }
+
+
+/* Oracle plugin-manager natural header: tab row follows the flex row gap directly. */
+.pg-pageTabs { margin-top:0; }
+
+/* Oracle schedule/preference primitive corrections. */
+.atm-createMenuLabel { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; }
+.atm-editorField > input { box-sizing:border-box; width:100%; height:32px; padding:1px 9px; border:1px solid var(--dsw-alias-border-l3); border-radius:var(--dsw-radius-md); background:var(--dsw-alias-bg-base); color:var(--dsw-alias-label-primary); font:inherit; font-size:14px; line-height:22px; outline:none; }
+.atm-editorField > input:focus { border-color:var(--dsw-alias-state-business-primary); }
+.atm-detailScroll { padding-right:15px; }
+.atm-detail { flex-basis:calc(47% + 1px); }
+.atm-emptyAction,.atm-saveFooter > button { display:flex; align-items:center; justify-content:center; gap:4px; height:32px; padding:0 14px; border:0; border-radius:var(--dsw-radius-lg); box-shadow:inset 0 0 0 1px rgba(0,0,0,.12); font-size:13px; line-height:22px; }
+body[data-ds-dark-theme] .atm-emptyAction,body[data-ds-dark-theme] .atm-saveFooter > button { box-shadow:inset 0 0 0 1px rgba(255,255,255,.16); }
+.atm-saveFooter > .st-primaryButton { box-shadow:none; }
+.st-generalSection .st-prefRow { min-height:0; }
+.st-generalSection .st-prefDescription { margin-top:0; color:var(--dsw-alias-label-tertiary); }
+.st-generalSection .st-prefRow { border-bottom-width:.5px; }
+.pg-segmentedTab { gap:4px; }
+.mk-emptyAction { display:flex; align-items:center; justify-content:center; gap:4px; line-height:18px; }
+.mk-emptyActionIcon { display:flex; width:16px; height:16px; align-items:center; justify-content:center; }
+.mk-emptyArtwork { height:48px; overflow:visible; font-size:0; line-height:0; }
+.mk-emptyArtwork svg { display:block; }
+.mk-emptyDescription { line-height:20px; }

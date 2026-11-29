@@ -19,8 +19,8 @@ use dsh_client_ui_agent_preset::browser_model::{
 use dsh_client_ui_core::chat::browser_transcript::{
     BrowserAssistantRow, BrowserChatRow, BrowserSurfaceRow, BrowserToolPhase, BrowserToolRow,
     BrowserTranscriptBudget, BrowserTranscriptProjection, BrowserTurnEndKind, BrowserTurnRow,
-    BrowserTurnUsage,
-    browser_running_status_label, browser_turn_status_content, project_browser_transcript,
+    BrowserTurnUsage, browser_running_status_label, browser_turn_status_content,
+    project_browser_transcript,
 };
 use dsh_client_ui_core::chat::format::{
     format_cache_hit_percent, format_exact_tokens, format_tokens,
@@ -100,6 +100,10 @@ fn plus_icon(size: u32) -> impl IntoView {
 fn new_chat_icon(size: u32) -> impl IntoView {
     view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke-width="1.3" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M2.37091 11.2501C1.58745 9.89288 1.32067 8.29835 1.61969 6.76006C1.91872 5.22177 2.76342 3.8433 3.99826 2.87846C5.2331 1.91362 6.77494 1.42737 8.33988 1.50925C9.90482 1.59113 11.3875 2.23562 12.5149 3.32406C13.6425 4.41269 14.3387 5.87206 14.4754 7.4334C14.612 8.99474 14.18 10.5529 13.2587 11.8209C12.3375 13.0888 10.9891 13.9813 9.46194 14.3337C8.18691 14.628 6.85895 14.5294 5.64989 14.0605C5.1712 13.8748 4.76962 13.4932 4.26534 13.3967C3.67413 13.2835 2.95257 13.5598 2.03794 14.3337" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M8 5V11" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M5 8H11" stroke="currentColor"></path></svg> }
 }
+fn reference_session_icon(size: u32) -> impl IntoView {
+    view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M5 6.75H11" stroke="currentColor"/><path vector-effect="non-scaling-stroke" d="M5 9H8" stroke="currentColor"/><path vector-effect="non-scaling-stroke" d="M2.37067 11.2497C1.5872 9.89252 1.32042 8.29798 1.61945 6.7597C1.91847 5.22141 2.76317 3.84293 3.99801 2.87809C5.23285 1.91325 6.7747 1.427 8.33964 1.50888C9.90458 1.59076 11.3873 2.23526 12.5147 3.32369C13.6422 4.41232 14.3384 5.8717 14.4751 7.43304C14.6118 8.99438 14.1797 10.5525 13.2585 11.8205C12.3372 13.0885 10.9889 13.9809 9.4617 14.3334C8.18666 14.6277 6.8587 14.529 5.64964 14.0601C5.17095 13.8745 4.76937 13.4929 4.26509 13.3963C3.67389 13.2832 2.95232 13.5595 2.0377 14.3334" stroke="currentColor"/></svg> }
+}
+
 fn search_icon(size: u32) -> impl IntoView {
     view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M6.58727 11.8586C9.55061 11.8586 11.9529 9.45637 11.9529 6.49304C11.9529 3.5297 9.55061 1.12744 6.58727 1.12744C3.62394 1.12744 1.22168 3.5297 1.22168 6.49304C1.22168 9.45637 3.62394 11.8586 6.58727 11.8586Z" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M10.2991 10.3933L14.7783 14.8725" stroke="currentColor"></path></svg> }
 }
@@ -228,6 +232,10 @@ fn archive_icon(size: u32) -> impl IntoView {
 }
 fn edit_icon(size: u32) -> impl IntoView {
     view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke-width="1" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M8.85596 2.19971H4.19971C3.09514 2.19971 2.19971 3.09514 2.19971 4.19971V11.8003C2.19971 12.9049 3.09514 13.8003 4.19971 13.8003H11.8003C12.9049 13.8003 13.8003 12.9049 13.8003 11.8003V7.89893" stroke="currentColor"></path><path vector-effect="non-scaling-stroke" d="M7.7849 8.23878L13.888 2.13574" stroke="currentColor"></path></svg> }
+}
+
+fn calendar_icon(size: u32) -> impl IntoView {
+    view! { <svg width=size height=size viewBox="0 0 14 14" fill="none" stroke-width="1" aria-hidden="true"><rect x="1.4" y="2.6" width="11.2" height="10" rx="1.6" stroke="currentColor"/><path d="M1.4 5.6H12.6" stroke="currentColor"/><path d="M4.4 1.4V3.6M9.6 1.4V3.6" stroke="currentColor"/></svg> }
 }
 fn copy_icon(size: u32) -> impl IntoView {
     view! { <svg width=size height=size viewBox="0 0 16 16" fill="none" stroke-width="1" aria-hidden="true"><rect vector-effect="non-scaling-stroke" x="1.52075" y="4.07373" width="10.3932" height="10.3932" rx="2" stroke="currentColor"></rect><path d="M11.9792 1.53296C13.36 1.53296 14.4792 2.65225 14.4792 4.03296V9.42847C14.4792 10.3756 13.9521 11.1987 13.1755 11.6228V10.3298C13.3652 10.0787 13.4792 9.7674 13.4792 9.42847V4.03296C13.4792 3.20453 12.8077 2.53296 11.9792 2.53296H6.58374C6.27966 2.53301 5.99684 2.6235 5.7605 2.77905H4.42358C4.85652 2.03463 5.66056 1.53304 6.58374 1.53296H11.9792Z" fill="currentColor"></path></svg> }
@@ -8517,12 +8525,6 @@ fn segment_process_groups(rows: Vec<BrowserChatRow>, lang: &str) -> Vec<ProcessR
                     }
                 }
             }
-            if pending.iter().all(is_context_row) {
-                counts.push(ProcessActivityCount {
-                    kind: ProcessActivity::Context,
-                    count: pending.len() as u32,
-                });
-            }
             // Stable sort keeps first-seen order among equal counts.
             counts.sort_by(|a, b| b.count.cmp(&a.count));
             let activity = counts
@@ -10466,7 +10468,7 @@ fn AppearanceCubesRow(state: ShellState) -> impl IntoView {
                     view! {
                         <button type="button" class=move || if state.theme_settings.get().preference.as_str() == preference { "st-themeCube st-selected" } else { "st-themeCube" } aria-pressed=move || (state.theme_settings.get().preference.as_str() == preference).to_string() disabled=move || settings_field_disabled(state, "ui-theme.preference") on:click=select>
                             <span class="st-themeCubeIcon" aria-hidden="true">{match preference { "light" => light_theme_icon(16).into_any(), "dark" => dark_theme_icon(16).into_any(), _ => system_theme_icon(16).into_any() }}</span>
-                            <span>{move || settings_copy(&state.locale.get(), "settings.theme", match preference { "light" => "appearance.light", "dark" => "appearance.dark", _ => "appearance.system" })}</span>
+                            {move || settings_copy(&state.locale.get(), "settings.theme", match preference { "light" => "appearance.light", "dark" => "appearance.dark", _ => "appearance.system" })}
                         </button>
                     }
                 }).collect_view()}
@@ -10590,6 +10592,43 @@ fn FontFamilySettingRow(state: ShellState, role: FontRole) -> impl IntoView {
     }
 }
 
+fn spawn_permission_default(state: ShellState, preset: &'static str) {
+    if preset == "danger-full-access" {
+        let message = settings_copy(
+            &state.locale.get_untracked(),
+            "settings.permission",
+            "confirm.description",
+        );
+        let confirmed = web_sys::window()
+            .and_then(|window| window.confirm_with_message(&message).ok())
+            .unwrap_or(false);
+        if !confirmed {
+            return;
+        }
+    }
+    let controller = state.settings_controller.get_value();
+    mark_settings_write_pending(state, "permission.defaultPreset");
+    wasm_bindgen_futures::spawn_local(async move {
+        let result = controller
+            .mutate_settings_path(
+                "permission.defaultPreset",
+                "permission",
+                vec!["defaultPreset".to_owned()],
+                json!(preset),
+            )
+            .await;
+        publish_settings_snapshot(state);
+        if result.is_ok() {
+            state.current_permission.set(preset.to_owned());
+            if let Ok(value) = unary_call("permissionPresets/catalog", json!({})).await {
+                state
+                    .permissions
+                    .set(parse_permissions(&value, &state.locale.get_untracked()));
+            }
+        }
+    });
+}
+
 #[component]
 fn PermissionSettingsRow(state: ShellState) -> impl IntoView {
     view! {
@@ -10598,12 +10637,38 @@ fn PermissionSettingsRow(state: ShellState) -> impl IntoView {
                 <div class="st-prefTitle">{move || settings_copy(&state.locale.get(), "settings.permission", "title")}</div>
                 <div class="st-prefDescription">{move || settings_copy(&state.locale.get(), "settings.permission", "description")}</div>
             </div>
-            <button type="button" class="st-selector" aria-label=move || settings_copy(&state.locale.get(), "settings.permission", "title") disabled=true>
-                <span class="st-selectorLabel">{move || permission_label(&state.current_permission.get(), &state.locale.get())}</span>
-                <span class="st-selectorChevron">{chevron_icon(14)}</span>
-            </button>
+            <span class="st-menuAnchor" data-menu-root data-menu-anchor-for="settings-permission">
+                <button type="button" class="st-selector" aria-label=move || settings_copy(&state.locale.get(), "settings.permission", "title") aria-haspopup="menu" aria-expanded=move || (state.active_menu.get() == Some("settings-permission")).to_string() disabled=move || settings_field_disabled(state, "permission.defaultPreset") on:click=move |_| open_menu(state, "settings-permission")>
+                    <span class="st-selectorLabel">{move || permission_label(&state.current_permission.get(), &state.locale.get())}</span>
+                    <span class="st-selectorChevron">{chevron_icon(14)}</span>
+                </button>
+                <Show when=move || state.active_menu.get() == Some("settings-permission")>
+                    <Portal><div class="st-menu" data-menu="settings-permission" role="menu" on:keydown=menu_keydown>
+                        {["read-only", "workspace-write", "danger-full-access"].into_iter().map(|preset| {
+                            view! { <div class="st-menuItemWrap"><button type="button" role="menuitem" class=move || if state.current_permission.get() == preset { "st-menuItem st-menuSelected" } else { "st-menuItem" } data-selected=move || (state.current_permission.get() == preset).then_some("true") on:click=move |_| { state.active_menu.set(None); spawn_permission_default(state, preset); }><span class="st-menuItemLabel">{move || permission_label(preset, &state.locale.get())}</span>{move || (state.current_permission.get() == preset).then(|| view! { <span class="st-menuCheck">{check_icon(14)}</span> })}</button></div> }
+                        }).collect_view()}
+                    </div></Portal>
+                </Show>
+            </span>
         </div>
     }
+}
+
+fn developer_tools_enabled(state: ShellState) -> bool {
+    state.settings_snapshot.with(|snapshot| {
+        snapshot
+            .settings
+            .as_ref()
+            .and_then(|settings| {
+                settings
+                    .namespaces
+                    .iter()
+                    .find(|row| row.ns == "ui-settings")
+            })
+            .and_then(|row| row.value.get("enabled"))
+            .and_then(Value::as_bool)
+            .unwrap_or(true)
+    })
 }
 
 #[component]
@@ -10611,7 +10676,16 @@ fn DeveloperToolsSettingsRow(state: ShellState) -> impl IntoView {
     view! {
         <div class="st-prefRow" data-settings-field="ui-settings.enabled">
             <div class="st-prefText"><div class="st-prefTitle">{move || settings_copy(&state.locale.get(),"settings","developerTools.title")}</div><div class="st-prefDescription">{move || settings_copy(&state.locale.get(),"settings","developerTools.description")}</div></div>
-            <button type="button" class="st-switch st-switchOn" role="switch" aria-checked="true" aria-label=move || settings_copy(&state.locale.get(),"settings","developerTools.title") disabled=true><span class="st-switchThumb"></span></button>
+            <button type="button" class=move || if developer_tools_enabled(state) { "st-switch st-switchOn" } else { "st-switch" } role="switch" aria-checked=move || developer_tools_enabled(state).to_string() aria-label=move || settings_copy(&state.locale.get(),"settings","developerTools.title") disabled=move || settings_field_disabled(state, "ui-settings.enabled") on:click=move |_| {
+                let enabled = !developer_tools_enabled(state);
+                let controller = state.settings_controller.get_value();
+                mark_settings_write_pending(state, "ui-settings.enabled");
+                wasm_bindgen_futures::spawn_local(async move {
+                    let result = controller.mutate_settings_path("ui-settings.enabled", "ui-settings", vec!["enabled".to_owned()], json!(enabled)).await;
+                    publish_settings_snapshot(state);
+                    if let Err(error) = result { state.notice.set(Some(error.message)); }
+                });
+            }><span class="st-switchThumb"></span></button>
         </div>
     }
 }
@@ -11025,42 +11099,32 @@ fn GeneralSettingsSection(state: ShellState) -> impl IntoView {
     let fonts_open = RwSignal::new(false);
     view! {
         <div class="st-section st-generalSection" data-settings-section-view="general">
-            <h2 class="st-generalTitle">{move || settings_copy(&state.locale.get(), "settings", "general.nav")}</h2>
-            <GeneralSettingsGroup state=state group=GeneralSettingsGroupKind::Preferences>
-                <GeneralSelectSettingRow state=state kind=GeneralSettingKind::Language/>
-                <AppearanceCubesRow state=state/>
-                <div class="st-fontGroup">
-                    <FontSizeSettingRow state=state role=FontRole::Text expanded=Some((fonts_open, "st-font-details"))/>
-                    <div id="st-font-details" hidden=move || !fonts_open.get()>
-                        <FontFamilySettingRow state=state role=FontRole::Text/>
-                        <FontFamilySettingRow state=state role=FontRole::Code/>
-                        <FontSizeSettingRow state=state role=FontRole::Code expanded=None/>
-                        <FontFamilySettingRow state=state role=FontRole::Terminal/>
-                        <FontSizeSettingRow state=state role=FontRole::Terminal expanded=None/>
-                    </div>
+            <h2 class="st-generalTitle" hidden>{move || settings_copy(&state.locale.get(), "settings", "general.nav")}</h2>
+            <PermissionSettingsRow state=state/>
+            <GeneralSelectSettingRow state=state kind=GeneralSettingKind::Language/>
+            <AppearanceCubesRow state=state/>
+            <div class="st-fontGroup">
+                <FontSizeSettingRow state=state role=FontRole::Text expanded=Some((fonts_open, "st-font-details"))/>
+                <div id="st-font-details" hidden=move || !fonts_open.get()>
+                    <FontFamilySettingRow state=state role=FontRole::Text/>
+                    <FontFamilySettingRow state=state role=FontRole::Code/>
+                    <FontSizeSettingRow state=state role=FontRole::Code expanded=None/>
+                    <FontFamilySettingRow state=state role=FontRole::Terminal/>
+                    <FontSizeSettingRow state=state role=FontRole::Terminal expanded=None/>
                 </div>
-            </GeneralSettingsGroup>
-            <GeneralSettingsGroup state=state group=GeneralSettingsGroupKind::Chat>
-                <PermissionSettingsRow state=state/>
-                <GeneralSelectSettingRow state=state kind=GeneralSettingKind::TranscriptView/>
-                <GeneralSelectSettingRow state=state kind=GeneralSettingKind::CollapseTiming/>
-                <Show when=move || state.transcript_mode.get() != TranscriptViewMode::Verbose>
-                    <GeneralSelectSettingRow state=state kind=GeneralSettingKind::FoldedReplies/>
-                </Show>
-                <PluginGeneralSwitchRow state=state namespace="action-cards" title="Personalized recommendations" description="Shows recommendation cards below the answer for what you want from DSH"/>
-                <DeveloperToolsSettingsRow state=state/>
-                <GeneralSelectSettingRow state=state kind=GeneralSettingKind::PerformanceUsage/>
-            </GeneralSettingsGroup>
-            <GeneralSettingsGroup state=state group=GeneralSettingsGroupKind::Interaction>
-                <GeneralSelectSettingRow state=state kind=GeneralSettingKind::EnterBehavior/>
-                <ShortcutsSettingsRow state=state/>
-            </GeneralSettingsGroup>
-            <GeneralSettingsGroup state=state group=GeneralSettingsGroupKind::Data>
-                <PluginGeneralSwitchRow state=state namespace="session-log-deepseek" title="Upload Session Log when using the official model API" description="Help improve DeepSeek models and products."/>
-            </GeneralSettingsGroup>
-            <GeneralSettingsGroup state=state group=GeneralSettingsGroupKind::Updates>
-                <CurrentVersionSettingsRow state=state/>
-            </GeneralSettingsGroup>
+            </div>
+            <GeneralSelectSettingRow state=state kind=GeneralSettingKind::TranscriptView/>
+            <GeneralSelectSettingRow state=state kind=GeneralSettingKind::CollapseTiming/>
+            <Show when=move || state.transcript_mode.get() != TranscriptViewMode::Verbose>
+                <GeneralSelectSettingRow state=state kind=GeneralSettingKind::FoldedReplies/>
+            </Show>
+            <DeveloperToolsSettingsRow state=state/>
+            <ShortcutsSettingsRow state=state/>
+            <GeneralSelectSettingRow state=state kind=GeneralSettingKind::EnterBehavior/>
+            <GeneralSelectSettingRow state=state kind=GeneralSettingKind::PerformanceUsage/>
+            <PluginGeneralSwitchRow state=state namespace="action-cards" title="Personalized recommendations" description="Shows recommendation cards below the answer for what you want from DSH"/>
+            <PluginGeneralSwitchRow state=state namespace="session-log-deepseek" title="Upload Session Log when using the official model API" description="Help improve DeepSeek models and products."/>
+            <CurrentVersionSettingsRow state=state/>
 
         </div>
     }
@@ -12319,6 +12383,46 @@ fn automation_open_manual(state: ShellState) {
     }
 }
 
+fn automation_default_start() -> (String, String) {
+    let date = js_sys::Date::new_0();
+    date.set_time(date.get_time() + 3_600_000.0);
+    (
+        format!(
+            "{}/{:02}/{:02}",
+            date.get_full_year(),
+            date.get_month() + 1,
+            date.get_date()
+        ),
+        format!(
+            "{:02}:{:02}:{:02}",
+            date.get_hours(),
+            date.get_minutes(),
+            date.get_seconds()
+        ),
+    )
+}
+
+fn automation_system_zone_label() -> String {
+    let zone = resolved_browser_client_time_zone().unwrap_or_else(|_| "UTC".to_owned());
+    let offset_minutes = -js_sys::Date::new_0().get_timezone_offset();
+    let sign = if offset_minutes < 0.0 { '-' } else { '+' };
+    let absolute = offset_minutes.abs() as u32;
+    let offset = format!("UTC{sign}{:02}:{:02}", absolute / 60, absolute % 60);
+    let name = match zone.as_str() {
+        "America/Los_Angeles" => "Pacific Time".to_owned(),
+        "America/New_York" => "Eastern Time".to_owned(),
+        "America/Chicago" => "Central Time".to_owned(),
+        "America/Denver" => "Mountain Time".to_owned(),
+        "UTC" => return "UTC (system)".to_owned(),
+        _ => zone
+            .rsplit('/')
+            .next()
+            .unwrap_or(zone.as_str())
+            .replace('_', " "),
+    };
+    format!("{offset} · {name} (system)")
+}
+
 fn automation_manual_timing(kind: &str) -> Value {
     match kind {
         "every" => json!({"kind":"every","every_seconds":86400}),
@@ -12354,7 +12458,7 @@ fn spawn_automation_create(state: ShellState) {
         let timing = automation_manual_timing(&state.automation_manual_frequency.get_untracked());
         let result = unary_call(
             "schedule/create",
-            json!({"request":{"title":title,"prompt":prompt,"timing":timing}}),
+            json!({"request":{"title":title,"prompt":prompt,"timing":timing,"target":{"kind":"new_once"}}}),
         )
         .await;
         state.automation_action_pending.set(None);
@@ -12519,8 +12623,8 @@ fn AutomationTasksPage(state: ShellState) -> impl IntoView {
               <button type="button" class="st-primaryButton atm-createMore" aria-label=move || copy_value(&state.locale.get(), "schedule.manager:host.createMethod") aria-haspopup="menu" aria-expanded=move || state.automation_create_menu_open.get().to_string() on:click=move |_| state.automation_create_menu_open.update(|open| *open = !*open)>{chevron_down_icon(12)}</button>
               {move || state.automation_create_menu_open.get().then(|| view! {
                 <div class="atm-createMenu" role="menu">
-                  <button type="button" role="menuitem" class="atm-createMenuItem" on:click=move |_| { state.automation_create_menu_open.set(false); automation_prefill_new_session(state, Some(copy_value(&state.locale.get(), "schedule.manager:host.createPrompt"))); }>{copy_value(&state.locale.get(), "schedule.manager:host.chatCreate")}</button>
-                  <button type="button" role="menuitem" class="atm-createMenuItem" on:click=move |_| automation_open_manual(state)>{copy_value(&state.locale.get(), "schedule.manager:host.manualCreate")}</button>
+                  <button type="button" role="menuitem" class="atm-createMenuItem" on:click=move |_| { state.automation_create_menu_open.set(false); automation_prefill_new_session(state, Some(copy_value(&state.locale.get(), "schedule.manager:host.createPrompt"))); }><span class="atm-createMenuIcon">{reference_session_icon(14)}</span><span class="atm-createMenuLabel">{copy_value(&state.locale.get(), "schedule.manager:host.chatCreate")}</span></button>
+                  <button type="button" role="menuitem" class="atm-createMenuItem" on:click=move |_| automation_open_manual(state)><span class="atm-createMenuIcon">{edit_icon(14)}</span><span class="atm-createMenuLabel">{copy_value(&state.locale.get(), "schedule.manager:host.manualCreate")}</span></button>
                 </div>
               })}
             </span></div>
@@ -12604,12 +12708,25 @@ fn AutomationTasksPage(state: ShellState) -> impl IntoView {
           let locale = state.locale.get();
           if state.automation_manual_open.get() {
             return view! {
-              <aside class="atm-detail" aria-label=copy_value(&locale, "schedule.manager:detail.label")>
-                <div class="atm-detailHead"><h2>{copy_value(&locale, "schedule.manager:host.manualCreate")}</h2><button type="button" class="st-dialogClose" aria-label=copy_value(&locale, "schedule.manager:host.closeCreate") on:click=move |_| state.automation_manual_open.set(false)>{close_icon(16)}</button></div>
-                <label class="atm-field"><span>{copy_value(&locale, "schedule.manager:detail.name")}</span><input type="text" prop:value=move || state.automation_manual_title.get() on:input=move |event| state.automation_manual_title.set(event_target_value(&event)) placeholder=copy_value(&locale, "schedule.manager:detail.namePlaceholder")/></label>
-                <label class="atm-field"><span>{copy_value(&locale, "schedule.manager:detail.instruction")}</span><textarea rows="6" prop:value=move || state.automation_manual_prompt.get() on:input=move |event| state.automation_manual_prompt.set(event_target_value(&event))></textarea></label>
-                <label class="atm-field"><span>{copy_value(&locale, "schedule.manager:detail.rule")}</span><select prop:value=move || state.automation_manual_frequency.get() on:change=move |event| state.automation_manual_frequency.set(event_target_value(&event))><option value="once">{copy_value(&locale, "schedule.manager:frequency.once")}</option><option value="daily">{copy_value(&locale, "schedule.manager:rule.daily")}</option><option value="weekly">{copy_value(&locale, "schedule.manager:rule.weekly")}</option><option value="every">{copy_value(&locale, "schedule.manager:host.interval")}</option></select></label>
-                <div class="atm-detailActions"><button type="button" class="st-primaryButton" disabled=move || state.automation_manual_title.get().trim().is_empty() || state.automation_manual_prompt.get().trim().is_empty() || state.automation_action_pending.get().is_some() on:click=move |_| spawn_automation_create(state)>{move || copy_value(&state.locale.get(), if state.automation_action_pending.get().is_some() { "schedule.manager:host.creating" } else { "schedule.manager:host.manualCreate" })}</button></div>
+              <aside class="atm-detail" aria-label=copy_value(&locale, "schedule.manager:host.manualCreate")>
+                <div class="atm-detailTabsBar"><h2 class="atm-createTitle">{copy_value(&locale, "schedule.manager:host.manualCreate")}</h2><button type="button" class="st-dialogClose atm-detailIconButton" aria-label=copy_value(&locale, "schedule.manager:host.closeCreate") on:click=move |_| state.automation_manual_open.set(false)>{close_icon(16)}</button></div>
+                <div class="atm-detailScroll">
+                  <fieldset class="atm-taskEditor">
+                    <label class="atm-editorField">{copy_value(&locale, "schedule.manager:detail.name")}<input type="text" maxlength="120" aria-required="true" prop:value=move || state.automation_manual_title.get() on:input=move |event| state.automation_manual_title.set(event_target_value(&event)) placeholder=copy_value(&locale, "schedule.manager:detail.namePlaceholder")/></label>
+                    <label class="atm-editorField">{copy_value(&locale, "schedule.manager:detail.instruction")}<textarea class="atm-instruction" aria-required="true" prop:value=move || state.automation_manual_prompt.get() on:input=move |event| state.automation_manual_prompt.set(event_target_value(&event)) placeholder=copy_value(&locale, "schedule.manager:detail.instructionPlaceholder")></textarea></label>
+                    <div class="atm-ruleRows">
+                      <span class="atm-ruleRowMenu"><button type="button" class="atm-ruleValue"><span class="atm-ruleLabel">{copy_value(&locale, "schedule.manager:host.target")}</span><span class="atm-ruleValueFace"><span class="atm-ruleCurrent">{copy_value(&locale, "schedule.manager:host.targetNewOnce")}</span>{chevron_down_icon(14)}</span></button></span>
+                      <span class="atm-ruleRowMenu"><button type="button" class="atm-ruleValue"><span class="atm-ruleLabel">{copy_value(&locale, "schedule.manager:host.project")}</span><span class="atm-ruleValueFace"><span class="atm-ruleCurrent">{copy_value(&locale, "workspace:defaultWorkspace")}</span>{chevron_down_icon(14)}</span></button></span>
+                    </div>
+                    <section class="atm-editorField" aria-label=copy_value(&locale, "schedule.manager:rule.title")><h3>{copy_value(&locale, "schedule.manager:rule.title")}</h3><div class="atm-ruleRows">
+                      <span class="atm-ruleRowMenu"><button type="button" class="atm-ruleValue"><span class="atm-ruleLabel">{copy_value(&locale, "schedule.manager:rule.repeat")}</span><span class="atm-ruleValueFace"><span class="atm-ruleCurrent">{move || copy_value(&state.locale.get(), match state.automation_manual_frequency.get().as_str() { "daily"=>"schedule.manager:rule.daily", "weekly"=>"schedule.manager:rule.weekly", "every"=>"schedule.manager:rule.everyHours", _=>"schedule.manager:rule.once" })}</span>{chevron_down_icon(14)}</span></button></span>
+                      <div class="atm-ruleRow"><span class="atm-ruleLabel">{copy_value(&locale, "schedule.manager:timing.date")}</span><button type="button" class="atm-ruleInput atm-ruleControl atm-pickerTrigger" aria-label=copy_value(&locale, "schedule.manager:timing.date")><span>{automation_default_start().0}</span>{calendar_icon(14)}</button></div>
+                      <div class="atm-ruleRow"><span class="atm-ruleLabel">{copy_value(&locale, "schedule.manager:timing.time")}</span><button type="button" class="atm-ruleInput atm-ruleControl atm-pickerTrigger" aria-label=copy_value(&locale, "schedule.manager:timing.time")><span>{automation_default_start().1}</span>{clock_icon(14)}</button></div>
+                      <span class="atm-ruleRowMenu"><button type="button" class="atm-ruleValue"><span class="atm-ruleLabel">{copy_value(&locale, "schedule.manager:timing.zone")}</span><span class="atm-ruleValueFace"><span class="atm-ruleCurrent">{automation_system_zone_label()}</span>{chevron_down_icon(14)}</span></button></span>
+                    </div></section>
+                  </fieldset>
+                </div>
+                <footer class="atm-saveFooter"><span class="atm-saveNotice"></span><button type="button" class="st-outlineButton atm-saveDiscard" on:click=move |_| state.automation_manual_open.set(false)>{copy_value(&locale, "schedule.manager:rule.cancel")}</button><button type="button" class="st-primaryButton atm-saveCreate" disabled=move || state.automation_manual_title.get().trim().is_empty() || state.automation_manual_prompt.get().trim().is_empty() || state.automation_action_pending.get().is_some() on:click=move |_| spawn_automation_create(state)>{move || copy_value(&state.locale.get(), if state.automation_action_pending.get().is_some() { "schedule.manager:host.creating" } else { "schedule.manager:host.create" })}</button></footer>
               </aside>
             }.into_any();
           }
@@ -13256,7 +13373,7 @@ fn plugin_market_discover(state: ShellState) -> impl IntoView {
                             <span class="mk-emptyArtwork" aria-hidden="true">{plugin_default_artwork(48)}</span>
                             <p class="mk-emptyTitle">{move || settings_copy(&locale.get(), "pluginMarket", "emptyTitle")}</p>
                             <p class="mk-emptyDescription">{move || settings_copy(&locale.get(), "pluginMarket", "emptyDescription")}</p>
-                            <button type="button" class="st-primaryButton mk-emptyAction">{plus_icon(13)}<span>{move || settings_copy(&locale.get(), "pluginMarket", "addFirstSource")}</span></button>
+                            <button type="button" class="st-primaryButton mk-emptyAction" on:click=move |_| { state.plugins_install_spec.set(String::new()); state.plugins_install_open.set(true); }>{plus_icon(13)}{move || settings_copy(&locale.get(), "pluginMarket", "addFirstSource")}</button>
                         </div>
                     }.into_any();
                 }
@@ -17811,7 +17928,7 @@ fn RightbarFiles(state: ShellState, tab_id: String) -> impl IntoView {
                             event.stop_propagation();
                             open_rightbar_file_menu(state, menu_tab_id.clone(), menu_path.clone(), menu_kind.clone(), event.client_x() as f64, event.client_y() as f64);
                           }>
-                            <span class="rs-fileIcon">{if directory { folder_icon(16).into_any() } else { sidebar_file_type_icon(&row.entry.name, 16) }}</span>
+                            <span class="rs-fileIcon">{if directory { if row.expanded { folder_open_icon(16).into_any() } else { folder_icon(16).into_any() } } else { sidebar_file_type_icon(&row.entry.name, 16) }}</span>
                             <span class="rs-fileName">{row.entry.name.clone()}</span>
                           </button>
                         </div>
@@ -18382,7 +18499,7 @@ fn RightSidebarTabButton(state: ShellState, tab: RightSidebarTab) -> impl IntoVi
           }
         }
       >
-        <div class="rs-tabTitle"><span class="rs-tabIcon">{match tab.kind { RightDockTabKind::Guide => compass_icon(15, "rs-tabCompass").into_any(), RightDockTabKind::Files => folder_icon(15).into_any(), RightDockTabKind::Terminal => api_variant_icon(16).into_any(), RightDockTabKind::Browser => guide_browser_artwork(15).into_any(), RightDockTabKind::Plan => plan_file_icon(15).into_any(), RightDockTabKind::ChangesReview | RightDockTabKind::ReviewFile => file_icon(15).into_any() }}</span>{move || {
+        <div class="rs-tabTitle"><span class="rs-tabIcon">{match tab.kind { RightDockTabKind::Guide => compass_icon(15, "rs-tabCompass").into_any(), RightDockTabKind::Files => colored_folder_icon(15).into_any(), RightDockTabKind::Terminal => api_variant_icon(16).into_any(), RightDockTabKind::Browser => guide_browser_artwork(15).into_any(), RightDockTabKind::Plan => plan_file_icon(15).into_any(), RightDockTabKind::ChangesReview | RightDockTabKind::ReviewFile => file_icon(15).into_any() }}</span>{move || {
           let current = state.rightbar_tabs.get().into_iter().find(|candidate| candidate.id == title_tab_id).unwrap_or_else(|| title_tab.clone());
           if current.kind != RightDockTabKind::Terminal {
             return view! { <span class="rs-tabTitleText">{current.title.clone()}</span> }.into_any();
