@@ -3,10 +3,12 @@ mod config;
 mod desktop;
 mod desktop_remote;
 mod runtime_boot;
+mod startup_surface;
 
 use crate::runtime_boot::{
     RuntimeBoot, RuntimeBootOptions, boot_profile, discover_install_directory, harness_home,
 };
+use dsh_boot_app_boot::units::u093a::WebAppService;
 use dsh_boot_plugin_manager::units::u094c::{
     InstallLogStream, PackageOperationContext, PackageOperationOptions, run_plugin_command,
 };
@@ -182,6 +184,7 @@ async fn serve_web(
     let home = harness_home(None)?;
     let install_directory = discover_install_directory();
     let cwd = std::env::current_dir()?;
+    let launched_through_ssh = startup_surface::process_launched_through_ssh();
     let boot = tokio::spawn(boot_profile(RuntimeBootOptions {
         args,
         cwd,
@@ -212,9 +215,6 @@ async fn serve_web(
         .get::<JsServiceValue>(WEB_STARTUP_SERVICE)
         .map(|stored| serde_json::from_value::<WebStartup>(stored.0.clone()))
         .transpose()?;
-    let public_url = startup
-        .as_ref()
-        .and_then(|values| values.public_url.clone());
     let listen = web_listen(startup)?;
     if let Some(warning) = &listen.exposure_warning {
         tracing::warn!("{warning}");
@@ -233,36 +233,46 @@ async fn serve_web(
         None => HostState::default(),
     });
     let options = listen.options;
-    let entry_protocol = if options.tls.is_some() {
-        "https:"
-    } else {
-        "http:"
-    };
-    let entry_bind = options.bind;
     let lifecycle = state.lifecycle().subscribe();
     let mut server = tokio::spawn(serve_until(options, state, async move {
         let _ = stopped.await;
     }));
-    if dsh_host::lifecycle::wait_ready(lifecycle).await.is_err() {
-        runtime.mark_transport_failed();
-        runtime.shutdown().await;
-        return match server.await {
-            Ok(Err(error)) => Err(anyhow::anyhow!("dsh web host could not listen: {error}")),
-            Ok(Ok(())) => Err(anyhow::anyhow!("dsh web host stopped before it was ready")),
-            Err(error) => Err(anyhow::anyhow!("dsh web host task failed to join: {error}")),
-        };
-    }
-    runtime.mark_transport_ready();
-    if let Some(webserver) = entry_webserver {
-        let advertised = public_url.unwrap_or_else(|| {
-            let host = match entry_bind.ip() {
-                std::net::IpAddr::V6(address) => format!("[{address}]"),
-                address => address.to_string(),
+    let bound_address = match dsh_host::lifecycle::wait_ready(lifecycle).await {
+        Ok(address) => address,
+        Err(_) => {
+            runtime.mark_transport_failed();
+            runtime.shutdown().await;
+            return match server.await {
+                Ok(Err(error)) => Err(anyhow::anyhow!("dsh web host could not listen: {error}")),
+                Ok(Ok(())) => Err(anyhow::anyhow!("dsh web host stopped before it was ready")),
+                Err(error) => Err(anyhow::anyhow!("dsh web host task failed to join: {error}")),
             };
-            format!("{}//{}:{}", entry_protocol, host, entry_bind.port())
-        });
-        for entry in webserver.collect_entry_urls(&advertised) {
-            println!("{}: {}", entry.label, entry.url);
+        }
+    };
+    runtime.mark_transport_ready();
+    let web_app = runtime.booted.runtime.get::<WebAppService>("webApp");
+    let mut startup_surface = None;
+    if let (Some(webserver), Some(web_app)) = (entry_webserver, web_app) {
+        webserver.set_listened_port(bound_address.port());
+        match web_app.advertised_url() {
+            Ok(advertised) => {
+                let config = web_app.startup_config();
+                startup_surface = Some(startup_surface::publish_startup_surface(
+                    &config,
+                    &advertised,
+                    &webserver,
+                    launched_through_ssh,
+                ));
+            }
+            Err(error) => {
+                runtime.mark_transport_failed();
+                drop(stop);
+                let _ = server.await;
+                runtime.shutdown().await;
+                return Err(anyhow::anyhow!(
+                    "web-runtime advertised URL is unavailable after the web listener became ready: {error}"
+                ));
+            }
         }
     }
     let trigger = loop {
@@ -278,6 +288,7 @@ async fn serve_web(
             }
             result = &mut server => {
                 result??;
+                drop(startup_surface);
                 runtime.shutdown().await;
                 return Ok(ExitCode::SUCCESS);
             }
@@ -291,6 +302,7 @@ async fn serve_web(
                 .await
                 .map_err(|error| error.to_string())?
                 .map_err(|error| error.to_string());
+            drop(startup_surface);
             runtime.shutdown().await;
             drained
         },
