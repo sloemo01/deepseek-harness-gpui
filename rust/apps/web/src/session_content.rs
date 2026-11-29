@@ -241,6 +241,73 @@ fn user_text_message(text: String, source: Value) -> Message {
     }
 }
 
+/// JavaScript `\s`: ASCII whitespace, Unicode space separators, line
+/// terminators, and zero-width no-break space.
+fn is_js_regex_whitespace(c: char) -> bool {
+    matches!(
+        c,
+        '\t' | '\n' | '\u{000b}' | '\u{000c}' | '\r' | ' ' | '\u{00a0}' | '\u{1680}' | '\u{2000}'
+            ..='\u{200a}'
+                | '\u{2028}'
+                | '\u{2029}'
+                | '\u{202f}'
+                | '\u{205f}'
+                | '\u{3000}'
+                | '\u{feff}'
+    )
+}
+
+/// `/name` gesture tokens inside one user text, deduplicated in first-seen
+/// order. Direct port of the oracle whitespace-bounded global regular
+/// expression, including its lookahead.
+fn scan_invoked_skill_names(text: &str) -> Vec<String> {
+    let mut names = Vec::<String>::new();
+    let chars: Vec<(usize, char)> = text.char_indices().collect();
+    for (position, (byte, c)) in chars.iter().enumerate() {
+        if *c != '/' {
+            continue;
+        }
+        let boundary_before = position == 0
+            || chars
+                .get(position.wrapping_sub(1))
+                .is_some_and(|(_, previous)| is_js_regex_whitespace(*previous));
+        if !boundary_before {
+            continue;
+        }
+        let mut end = position + 1;
+        let mut last_hyphen = false;
+        while end < chars.len() {
+            let ch = chars[end].1;
+            if ch.is_ascii_lowercase() || ch.is_ascii_digit() {
+                last_hyphen = false;
+                end += 1;
+            } else if ch == '-' && !last_hyphen && end > position + 1 {
+                last_hyphen = true;
+                end += 1;
+            } else {
+                break;
+            }
+        }
+        if end == position + 1 || last_hyphen {
+            continue;
+        }
+        let boundary_after = end == chars.len() || is_js_regex_whitespace(chars[end].1);
+        if !boundary_after {
+            continue;
+        }
+        let byte_end = if end == chars.len() {
+            text.len()
+        } else {
+            chars[end].0
+        };
+        let name = &text[*byte + 1..byte_end];
+        if skill_registry::is_skill_name(name) && !names.iter().any(|existing| existing == name) {
+            names.push(name.to_owned());
+        }
+    }
+    names
+}
+
 fn fold_time_state(events: &[EventEnvelope]) -> TimeContextState {
     let mut state = TimeContextState::default();
     for event in events {
@@ -542,6 +609,73 @@ impl SessionContentPreStepListener {
     }
 }
 
+impl SessionContentPreStepListener {
+    /// Oracle `tool-skill` user-explicit invocation producer. Only the claimed
+    /// user batch is scanned — never externally sourced or downstream-injected
+    /// text — and each user-invocable skill body is appended after every
+    /// already-resolved background injection.
+    async fn skill_invocation_messages(&self, input: &PreStepHookInput) -> Vec<Message> {
+        let Some(registry) = self.skills.clone() else {
+            return Vec::new();
+        };
+        let mut names = Vec::<String>::new();
+        for message in &input.messages {
+            let Some(source) = message.source.as_ref() else {
+                continue;
+            };
+            if source.get("kind").and_then(Value::as_str) != Some("user") {
+                continue;
+            }
+            let Some(blocks) = message.content.as_array() else {
+                continue;
+            };
+            for block in blocks {
+                if block.get("type").and_then(Value::as_str) != Some("text") {
+                    continue;
+                }
+                let Some(text) = block.get("text").and_then(Value::as_str) else {
+                    continue;
+                };
+                for name in scan_invoked_skill_names(text) {
+                    if !names.iter().any(|existing| *existing == name) {
+                        names.push(name);
+                    }
+                }
+            }
+        }
+        if names.is_empty() {
+            return Vec::new();
+        }
+        let cwd = self.scope_cwd();
+        let options = skill_registry::SkillViewOptions {
+            cwd: Some(cwd),
+            ..Default::default()
+        };
+        let mut injections = Vec::new();
+        for name in names {
+            let skill = match registry.get(&name, &options).await {
+                Ok(Some(skill)) => skill,
+                _ => continue,
+            };
+            if !skill.summary.invocation.user_invocable {
+                continue;
+            }
+            let text = skill_registry::render_skill_content(
+                &skill.summary.name,
+                &skill.summary.provider,
+                skill.summary.resource_base.as_ref(),
+                &skill.content,
+            );
+            injections.push(user_text_message(
+                text,
+                serde_json::to_value(skill_registry::SkillInvocationSource::new(name))
+                    .unwrap_or_else(|_| json!({"kind":"skill-invocation","form":"instructions"})),
+            ));
+        }
+        injections
+    }
+}
+
 #[async_trait]
 impl PreStepListener for SessionContentPreStepListener {
     async fn call(
@@ -565,6 +699,9 @@ impl PreStepListener for SessionContentPreStepListener {
         }
         if let Some(time) = self.time_message(&input)? {
             messages.push(time);
+        }
+        for invocation in self.skill_invocation_messages(&input).await {
+            messages.push(invocation);
         }
         Ok(PreStepDecision::Enter {
             messages,
