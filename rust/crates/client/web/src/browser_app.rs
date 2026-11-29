@@ -1508,6 +1508,14 @@ struct ShellState {
     terminal_shell: RwSignal<String>,
     preset_dialog_open: RwSignal<bool>,
     preset_guide: RwSignal<Option<(String, String)>>,
+    plugins_main_open: RwSignal<bool>,
+    plugins_tab: RwSignal<String>,
+    plugins_selected: RwSignal<Option<String>>,
+    plugins_bundles: RwSignal<Option<Vec<Value>>>,
+    plugins_entries: RwSignal<Vec<Value>>,
+    plugins_management_available: RwSignal<Option<bool>>,
+    plugins_loading: RwSignal<bool>,
+    plugins_error: RwSignal<bool>,
     layout: RwSignal<ShellLayout>,
 }
 
@@ -1815,6 +1823,11 @@ async fn load_host_settings(state: ShellState) -> Result<(), String> {
 }
 
 fn select_settings_section(state: ShellState, section: SettingsSectionId) {
+    if section == SettingsSectionId::Plugins {
+        state.settings_open.set(false);
+        open_plugins_page(state);
+        return;
+    }
     let controller = state.settings_controller.get_value();
     controller.select_section(section);
     publish_settings_snapshot(state);
@@ -3952,6 +3965,7 @@ async fn cancel_session_prompt(state: ShellState) {
 }
 
 fn select_session(state: ShellState, session_id: String) {
+    state.plugins_main_open.set(false);
     state.conversation_view.set("chat".to_owned());
     state.session_panel_overlay.set(false);
     state.optimistic_model_selection.set(None);
@@ -8125,7 +8139,7 @@ fn ModelsSettingsSection(state: ShellState) -> impl IntoView {
         <div class="st-section st-models" data-settings-section-view="models">
             <SettingsSectionHeading title=settings_copy(&state.locale.get_untracked(), "settings.models", "title") intro=settings_copy(&state.locale.get_untracked(), "settings.models", "intro")/>
             <section class="st-modelCard" aria-label="DeepSeek API">
-                <header class="st-modelCardHeader"><div class="st-modelProviderHeading"><span class="st-modelProviderIcon">{fish(28, "st-modelFish")}</span><div><h3 class="st-modelProviderName">"DeepSeek API"</h3><span class="st-modelProviderId">"deepseek-official"</span></div></div></header>
+                <header class="st-modelCardHeader"><div class="st-modelProviderHeading"><h3 class="st-modelProviderName">"DeepSeek API"</h3><span class="st-modelProviderId">"deepseek-official"</span></div></header>
                 <div class="st-modelField"><span class="st-modelFieldLabel">{move || settings_copy(&state.locale.get(), "settings.models", "keyInput")}<button type="button" class="st-helpButton" aria-label=move || settings_copy(&state.locale.get(), "settings.models", "authHelp")>"?"</button></span>
                     <input class="st-modelInput" type="password" autocomplete="off" spellcheck="false" readonly=move || credential().configured && !editing.get() placeholder=move || settings_copy(&state.locale.get(), "settings.models", "keyPlaceholderFallback").replace("{hint}", "DEEPSEEK_API_KEY") aria-label=move || settings_copy(&state.locale.get(), "settings.models", "keyInput") prop:value=move || if credential().configured && !editing.get() { credential().masked.unwrap_or_default() } else { key_value.get() } on:input=move |event| key_value.set(event_target_value(&event))/>
                     <p class="st-modelNotice">{move || if credential().configured { settings_copy(&state.locale.get(), "settings.models", "keySaved") } else { settings_copy(&state.locale.get(), "settings.models", "keyFallbackMissing").replace("{hint}", "DEEPSEEK_API_KEY") }}</p>
@@ -8302,6 +8316,309 @@ fn AgentPresetsSettingsSection(state: ShellState) -> impl IntoView {
     }
 }
 
+fn open_plugins_page(state: ShellState) {
+    state.plugins_main_open.set(true);
+    state.plugins_tab.set("installed".to_owned());
+    state.plugins_selected.set(None);
+    state.plugins_loading.set(true);
+    state.plugins_error.set(false);
+    wasm_bindgen_futures::spawn_local(async move {
+        let inventory = unary_call("pluginInventory/list", json!({})).await;
+        let management = inventory
+            .as_ref()
+            .ok()
+            .and_then(|value| value.get("managementAvailable"))
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
+        state.plugins_management_available.set(Some(management));
+        if !management {
+            state.plugins_bundles.set(Some(Vec::new()));
+            state.plugins_entries.set(Vec::new());
+            state.plugins_loading.set(false);
+            return;
+        }
+        let bundles = unary_call("pluginManager/listBundles", json!({})).await;
+        let plugins = unary_call("pluginManager/listPlugins", json!({})).await;
+        match (bundles, plugins) {
+            (Ok(Value::Array(bundle_rows)), Ok(Value::Array(plugin_rows))) => {
+                state.plugins_bundles.set(Some(bundle_rows));
+                state.plugins_entries.set(plugin_rows);
+                state.plugins_error.set(false);
+            }
+            (Ok(Value::Array(bundle_rows)), Ok(_)) => {
+                state.plugins_bundles.set(Some(bundle_rows));
+                state.plugins_entries.set(Vec::new());
+            }
+            _ => state.plugins_error.set(true),
+        }
+        state.plugins_loading.set(false);
+    });
+}
+
+fn plugin_hidden_bundle(name: &str) -> bool {
+    matches!(
+        name,
+        "@deepseek-ai/dsh-base"
+            | "@deepseek-ai/dsh-web-app"
+            | "@deepseek-ai/dsh-headless"
+            | "@deepseek-ai/dsh-sdk-app"
+            | "@deepseek-ai/dsh-acp-app"
+            | "@deepseek-ai/dsh-sdk-minimal"
+            | "@deepseek-ai/dsh-experimental-tool-worktree"
+            | "@deepseek-ai/dsh-cua-mcp"
+    )
+}
+
+fn plugin_more_bundle(name: &str) -> bool {
+    matches!(
+        name,
+        "@deepseek-ai/dsh-experimental-inspector-profile"
+            | "@deepseek-ai/dsh-cua-bundle"
+            | "@deepseek-ai/dsh-timeline"
+            | "@deepseek-ai/dsh-experimental-terminal-bundle"
+            | "@deepseek-ai/dsh-experimental-cot-translation-bundle"
+            | "@deepseek-ai/dsh-experimental-session-search"
+            | "@deepseek-ai/dsh-experimental-session-titles-bundle"
+            | "@deepseek-ai/dsh-experimental-badge-skill-bundle"
+            | "@deepseek-ai/dsh-experimental-ralph-bundle"
+            | "@deepseek-ai/dsh-deepseek-chat-import"
+            | "@deepseek-ai/dsh-subagent-codex"
+            | "@deepseek-ai/dsh-subagent-claude-code"
+    )
+}
+
+fn plugin_bundle_rank(name: &str) -> usize {
+    match name {
+        "@deepseek-ai/dsh-experimental-voice-input-bundle" => 0,
+        "@deepseek-ai/dsh-experimental-plugin-market-bundle" => 1,
+        "@deepseek-ai/dsh-experimental-auto-review" => 2,
+        _ => 3,
+    }
+}
+
+fn plugin_bool(value: &Value, key: &str) -> bool {
+    value.get(key).and_then(Value::as_bool).unwrap_or(false)
+}
+
+fn plugin_text(value: Option<&Value>, locale: &str, fallback: &str) -> String {
+    let Some(value) = value else {
+        return fallback.to_owned();
+    };
+    if let Some(text) = value.as_str() {
+        return text.to_owned();
+    }
+    value
+        .get(locale)
+        .or_else(|| value.get("en"))
+        .and_then(Value::as_str)
+        .or_else(|| {
+            value
+                .as_object()
+                .and_then(|object| object.values().find_map(Value::as_str))
+        })
+        .unwrap_or(fallback)
+        .to_owned()
+}
+
+fn plugin_package_title(package: &Value, locale: &str) -> String {
+    let fallback = package
+        .get("name")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    plugin_text(
+        package.get("meta").and_then(|meta| meta.get("title")),
+        locale,
+        fallback,
+    )
+}
+
+fn plugin_package_description(package: &Value, locale: &str) -> String {
+    let fallback = package
+        .get("description")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    plugin_text(
+        package.get("meta").and_then(|meta| meta.get("description")),
+        locale,
+        fallback,
+    )
+}
+
+fn plugin_row_title(row: &Value, locale: &str) -> String {
+    let fallback = row
+        .get("moduleName")
+        .and_then(Value::as_str)
+        .or_else(|| row.get("rowId").and_then(Value::as_str))
+        .unwrap_or_default();
+    plugin_text(
+        row.get("meta").and_then(|meta| meta.get("title")),
+        locale,
+        fallback,
+    )
+}
+
+fn plugin_row_live<'a>(row: &Value, entries: &'a [Value]) -> Option<&'a Value> {
+    let entry_id = row.get("entryId").and_then(Value::as_str)?;
+    entries
+        .iter()
+        .find(|entry| entry.get("entryId").and_then(Value::as_str) == Some(entry_id))
+}
+
+fn plugin_row_enabled(row: &Value, entries: &[Value]) -> bool {
+    plugin_row_live(row, entries)
+        .map(|entry| plugin_bool(entry, "enabled"))
+        .unwrap_or(false)
+}
+
+fn plugin_rows_running(package: &Value, entries: &[Value]) -> bool {
+    package
+        .get("rows")
+        .and_then(Value::as_array)
+        .is_some_and(|rows| rows.iter().any(|row| plugin_row_enabled(row, entries)))
+}
+
+fn plugin_listed_packages(state: ShellState) -> Vec<Value> {
+    let entries = state.plugins_entries.get();
+    let mut packages = state
+        .plugins_bundles
+        .get()
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|package| {
+            let name = package
+                .get("name")
+                .and_then(Value::as_str)
+                .unwrap_or_default();
+            !plugin_hidden_bundle(name)
+                && (package.get("listedByDefault").and_then(Value::as_bool) != Some(false)
+                    || plugin_bool(package, "enabled")
+                    || plugin_bool(package, "installed")
+                    || plugin_rows_running(package, &entries))
+                && (plugin_bool(package, "installed")
+                    || plugin_bool(package, "official")
+                    || package.get("error").is_some())
+        })
+        .collect::<Vec<_>>();
+    packages.sort_by_key(|package| {
+        plugin_bundle_rank(
+            package
+                .get("name")
+                .and_then(Value::as_str)
+                .unwrap_or_default(),
+        )
+    });
+    packages
+}
+
+fn plugin_package_card(state: ShellState, package: Value) -> impl IntoView {
+    let locale = state.locale;
+    let name = package
+        .get("name")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_owned();
+    let title = plugin_package_title(&package, &locale.get_untracked());
+    let description = plugin_package_description(&package, &locale.get_untracked());
+    let enabled = plugin_bool(&package, "enabled");
+    let click_name = name.clone();
+    view! {
+        <li class="pg-card" data-plugin-package=name.clone()>
+            <button type="button" class="pg-cardMain" on:click=move |_| state.plugins_selected.set(Some(click_name.clone()))>
+                <span class="pg-artwork" aria-hidden="true">{plugin_icon(30)}</span>
+                <span class="pg-cardText"><span class="pg-cardTitleRow"><span class="pg-cardTitle">{title}</span>{enabled.then(|| view!{<span class="pg-stateDot">{state_dot("done")}</span>})}</span><span class="pg-cardDescription">{description}</span></span>
+            </button>
+            <label class="pg-switchWrap"><input type="checkbox" class="pg-switch" checked=enabled disabled=true/><span class="st-hiddenLabel">{name.clone()}</span></label>
+        </li>
+    }
+}
+
+#[component]
+fn PluginManagerPage(state: ShellState) -> impl IntoView {
+    let locale = state.locale;
+    let refresh = move |_| open_plugins_page(state);
+    view! {
+        <section class="pg-page" data-plugin-panel aria-busy=move || state.plugins_loading.get().to_string()>
+            <div class="pg-pageBody">
+                <header class="pg-pageHead" data-window-drag>
+                    <div class="pg-pageHeading">
+                        <h1 class="pg-pageTitle">{move || settings_copy(&locale.get(), "pluginManager", "title")}</h1>
+                        <p class="pg-pageIntro">{move || settings_copy(&locale.get(), "pluginManager", "intro")}</p>
+                    </div>
+                    <div class="pg-toolbar">
+                        <button type="button" class="st-outlineButton pg-toolbarButton" disabled=move || state.plugins_loading.get() on:click=refresh>{refresh_icon(13)}<span>{move || settings_copy(&locale.get(), "pluginManager", "refresh")}</span></button>
+                        <button type="button" class="st-primaryButton pg-toolbarButton" disabled=move || state.plugins_loading.get()>{plus_icon(13)}<span>{move || settings_copy(&locale.get(), "pluginManager", "addPlugin")}</span></button>
+                    </div>
+                    <div class="pg-pageTabs" role="tablist" aria-label=move || settings_copy(&locale.get(), "pluginManager", "tabsLabel")>
+                        <button type="button" role="tab" aria-selected=move || (state.plugins_tab.get() == "installed").to_string() class=move || if state.plugins_tab.get() == "installed" { "pg-tab pg-tabActive" } else { "pg-tab" } on:click=move |_| { state.plugins_tab.set("installed".to_owned()); state.plugins_selected.set(None); }>{move || settings_copy(&locale.get(), "pluginManager", "installedTab")}</button>
+                        {move || {
+                            let discover = state.plugins_bundles.get().unwrap_or_default().iter().any(|package| {
+                                package.get("name").and_then(Value::as_str) == Some("@deepseek-ai/dsh-experimental-plugin-market-bundle") && plugin_bool(package, "enabled")
+                            });
+                            discover.then(|| view! {
+                                <button type="button" role="tab" aria-selected=move || (state.plugins_tab.get() == "discover").to_string() class=move || if state.plugins_tab.get() == "discover" { "pg-tab pg-tabActive" } else { "pg-tab" } on:click=move |_| { state.plugins_tab.set("discover".to_owned()); state.plugins_selected.set(None); }>{move || settings_copy(&locale.get(), "pluginMarket", "title")}</button>
+                            })
+                        }}
+                    </div>
+                </header>
+                {move || {
+                    if state.plugins_tab.get() == "discover" {
+                        return view! { <div class="pg-tabPanel"><p class="pg-empty">{move || settings_copy(&locale.get(), "pluginMarket", "emptyTitle")}</p></div> }.into_any();
+                    }
+                    if state.plugins_loading.get() && state.plugins_bundles.get().is_none() {
+                        return view! { <div class="pg-loading" role="status">{state_dot("ongoing")}<span>{move || settings_copy(&locale.get(), "pluginManager", "loading")}</span></div> }.into_any();
+                    }
+                    if state.plugins_management_available.get() == Some(false) {
+                        return view! { <div class="pg-loading" role="status">{state_dot("idle")}<span>{move || settings_copy(&locale.get(), "pluginManager", "unavailable")}</span></div> }.into_any();
+                    }
+                    if let Some(selected) = state.plugins_selected.get() {
+                        let entries = state.plugins_entries.get();
+                        if let Some(package) = plugin_listed_packages(state).into_iter().find(|package| package.get("name").and_then(Value::as_str) == Some(selected.as_str())) {
+                            let title = plugin_package_title(&package, &locale.get());
+                            let rows = package.get("rows").and_then(Value::as_array).cloned().unwrap_or_default();
+                            return view! {
+                                <div class="pg-detail">
+                                    <header class="pg-detailHead"><button type="button" class="pg-backButton" aria-label=move || settings_copy(&locale.get(), "pluginManager", "backToList") on:click=move |_| state.plugins_selected.set(None)>{chevron_icon(18)}</button><div><h2 class="pg-detailTitle">{title}</h2><p class="pg-detailName">{selected.clone()}</p></div></header>
+                                    <section class="pg-detailSection"><h3 class="pg-groupTitle">{move || settings_copy(&locale.get(), "pluginManager", "partsLabel")}</h3><ul class="pg-rowList">{rows.into_iter().map(|row| {
+                                        let row_title = plugin_row_title(&row, &locale.get());
+                                        let description = plugin_text(row.get("meta").and_then(|meta| meta.get("description")), &locale.get(), "");
+                                        let enabled = plugin_row_enabled(&row, &entries);
+                                        let phase = plugin_row_live(&row, &entries).and_then(|entry| entry.get("fiberPhase")).and_then(Value::as_str).unwrap_or("pending").to_owned();
+                                        view! { <li class="pg-pluginRow"><span class="pg-rowArtwork">{plugin_icon(22)}</span><span class="pg-rowText"><span class="pg-rowTitle">{row_title}</span><span class="pg-rowDescription">{description}</span></span><span class="pg-rowPhase" data-phase=phase.clone()>{phase.clone()}</span><input type="checkbox" class="pg-switch" checked=enabled disabled=true/></li> }
+                                    }).collect_view()}</ul></section>
+                                </div>
+                            }.into_any();
+                        }
+                    }
+                    let packages = plugin_listed_packages(state);
+                    let official = packages.iter().filter(|package| plugin_bool(package, "official")).cloned().collect::<Vec<_>>();
+                    let mine = packages.iter().filter(|package| !plugin_bool(package, "official")).cloned().collect::<Vec<_>>();
+                    let extensions = official.iter().filter(|package| {
+                        let name = package.get("name").and_then(Value::as_str).unwrap_or_default();
+                        !plugin_more_bundle(name) || plugin_bool(package, "enabled")
+                    }).cloned().collect::<Vec<_>>();
+                    view! {
+                        <div class="pg-installedPanel" role="tabpanel">
+                            {move || if packages.is_empty() {
+                                view! { <p class="pg-empty">{move || settings_copy(&locale.get(), "pluginManager", "empty")}</p> }.into_any()
+                            } else {
+                                view! {
+                                    {(!extensions.is_empty()).then(|| view! {
+                                        <section class="pg-group" data-plugin-group="extensions"><div class="pg-groupHead"><h3 class="pg-groupTitle">{move || settings_copy(&locale.get(), "pluginManager", "extensionsTitle")}</h3></div><ul class="pg-cards">{extensions.iter().cloned().map(|package| plugin_package_card(state, package)).collect_view()}</ul></section>
+                                    })}
+                                    {(!mine.is_empty()).then(|| view! {
+                                        <section class="pg-group" data-plugin-group="bundles"><div class="pg-groupHead"><h3 class="pg-groupTitle">{move || settings_copy(&locale.get(), "pluginManager", "bundlesTitle")}</h3></div><ul class="pg-cards">{mine.iter().cloned().map(|package| plugin_package_card(state, package)).collect_view()}</ul></section>
+                                    })}
+                                }.into_any()
+                            }}
+                            {move || state.plugins_error.get().then(|| view! { <div class="pg-failure"><p role="alert">{state_dot("error")}{move || settings_copy(&locale.get(), "pluginManager", "error")}</p><button type="button" class="st-outlineButton" on:click=move |_| open_plugins_page(state)>{move || settings_copy(&locale.get(), "pluginManager", "retry")}</button></div> })}
+                        </div>
+                    }.into_any()
+                }}
+            </div>
+        </section>
+    }
+}
+
 #[component]
 fn PluginsSettingsSection(state: ShellState) -> impl IntoView {
     view! {
@@ -8315,20 +8632,148 @@ fn PluginsSettingsSection(state: ShellState) -> impl IntoView {
 #[component]
 fn RemoteConnectionSettingsSection(state: ShellState) -> impl IntoView {
     let copied = RwSignal::new(false);
+    let copying = RwSignal::new(false);
+    let deployment = RwSignal::new(None::<Value>);
+    let deployment_loading = RwSignal::new(true);
+    let login_url = RwSignal::new(None::<String>);
+    let pairing_requests = RwSignal::new(None::<Vec<Value>>);
+    let pairing_failed = RwSignal::new(false);
+    let pairing_retry = RwSignal::new(0_u32);
+    let locale_for_copy = state.locale;
+    let link_text = move || {
+        if let Some(url) = login_url.get() {
+            return url;
+        }
+        deployment
+            .get()
+            .and_then(|value| value.get("url").and_then(Value::as_str).map(str::to_owned))
+            .or_else(|| web_sys::window().and_then(|window| window.location().origin().ok()))
+            .unwrap_or_default()
+    };
     let copy_link = move |_| {
+        if copying.get_untracked() {
+            return;
+        }
+        let link = link_text();
+        if link.is_empty() {
+            return;
+        }
+        copying.set(true);
         if let Some(window) = web_sys::window() {
-            let link = window.location().href().unwrap_or_default();
             let clipboard = window.navigator().clipboard();
             let _ = clipboard.write_text(&link);
-            copied.set(true);
         }
+        copied.set(true);
+        copying.set(false);
+    };
+    Effect::new(move |_| {
+        let retry = pairing_retry.get();
+        deployment_loading.set(true);
+        pairing_failed.set(false);
+        pairing_requests.set(None);
+        wasm_bindgen_futures::spawn_local(async move {
+            let status = unary_call("remoteConnection/status", json!({"id": null})).await;
+            let status_value = status.ok().filter(|value| value.is_object());
+            let login_allowed = status_value
+                .as_ref()
+                .and_then(|value| value.get("loginUrlAllowed"))
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
+            deployment.set(status_value);
+            deployment_loading.set(false);
+            if login_allowed {
+                if let Ok(Value::String(url)) =
+                    unary_call("remoteConnection/loginUrl", json!({})).await
+                {
+                    login_url.set(Some(url));
+                }
+            }
+            match unary_call("remoteConnection/pairingRequests", json!({})).await {
+                Ok(value) => {
+                    let rows = value
+                        .get("requests")
+                        .and_then(Value::as_array)
+                        .cloned()
+                        .unwrap_or_default();
+                    pairing_requests.set(Some(rows));
+                }
+                Err(_) if retry == 0 => pairing_failed.set(true),
+                Err(_) => pairing_failed.set(true),
+            }
+        });
+    });
+    let availability = move || {
+        deployment
+            .get()
+            .and_then(|value| {
+                value
+                    .get("availability")
+                    .and_then(Value::as_str)
+                    .map(str::to_owned)
+            })
+            .unwrap_or_default()
+    };
+    let http = move || link_text().starts_with("http:");
+    let warning_lines = move || {
+        let key = availability();
+        if key.is_empty() || key == "available" {
+            return Vec::new();
+        }
+        settings_copy(&state.locale.get(), "remoteConnection", &key)
+            .split('\n')
+            .map(str::to_owned)
+            .collect::<Vec<_>>()
     };
     view! {
         <div class="st-section st-remote" data-settings-section-view="remote-connection">
-            <SettingsSectionHeading title=settings_copy(&state.locale.get_untracked(), "remoteConnection", "title") intro="".to_owned()/>
-            <div class="st-remoteCaution" role="note"><span class="st-cautionIcon">{warning_icon(18)}</span><p>{move || settings_copy(&state.locale.get(), "remoteConnection", "unreachable-host")}</p></div>
-            <section class="st-remoteCard"><h3>{move || settings_copy(&state.locale.get(), "remoteConnection", "addressTitle")}</h3><p class="st-remoteDescription">{move || settings_copy(&state.locale.get(), "remoteConnection", "addressDescription")}</p><div class="st-remoteAddressRow"><code>{move || web_sys::window().and_then(|window| window.location().href().ok()).unwrap_or_default()}</code><button type="button" class="st-outlineButton" on:click=copy_link>{move || if copied.get() { settings_copy(&state.locale.get(), "remoteConnection", "linkCopied") } else { settings_copy(&state.locale.get(), "remoteConnection", "copyLink") }}</button></div></section>
-            <section class="st-remoteCard"><h3>{move || settings_copy(&state.locale.get(), "remoteConnection", "pairing.title")}</h3><p class="st-remoteDescription">{move || settings_copy(&state.locale.get(), "remoteConnection", "pairing.description")}</p><div class="st-remoteEmpty" role="status">{state_dot("ongoing")}</div></section>
+            {move || if deployment_loading.get() {
+                view! { <div class="st-remoteLoading" role="status" aria-label=settings_copy(&state.locale.get(), "remoteConnection", "loading")>{state_dot("ongoing")}</div> }.into_any()
+            } else {
+                view! {
+                    <SettingsSectionHeading title=settings_copy(&state.locale.get_untracked(), "remoteConnection", "title") intro="".to_owned()/>
+                    {move || if availability() == "available" {
+                        view! { <p class="st-remoteIntro">{move || settings_copy(&state.locale.get(), "remoteConnection", "addressDescription")}</p> }.into_any()
+                    } else {
+                        view! { <div class="st-remoteCaution" role="status"><span class="st-cautionIcon" aria-hidden="true">{warning_icon(18)}</span><div class="st-remoteCautionBody">{move || {
+                            let mut lines = warning_lines();
+                            let first = if lines.is_empty() { String::new() } else { lines.remove(0) };
+                            view! {
+                                <p class="st-remoteWarning">{first}</p>
+                                {(!lines.is_empty()).then(|| view! { <ol class="st-remoteWarning st-remoteWarningList">{lines.into_iter().map(|line| view!{<li>{line}</li>}).collect_view()}</ol> })}
+                            }
+                        }}</div></div> }.into_any()
+                    }}
+                    <section class="st-remoteCard" aria-label=move || settings_copy(&state.locale.get(), "remoteConnection", "addressTitle")>
+                        <header class="st-remoteCardHeader"><h3>{move || settings_copy(&state.locale.get(), "remoteConnection", "addressTitle")}</h3></header>
+                        <div class="st-remoteAddressRow"><div class="st-remoteLinkPreview"><code class="st-remoteLinkUrl">{link_text}</code></div><button type="button" class="st-outlineButton" disabled=move || copying.get() on:click=copy_link>{move || settings_copy(&state.locale.get(), "remoteConnection", "copyLink")}</button></div>
+                        {move || (copied.get() && login_url.get().is_some()).then(|| view! {
+                            <div class="st-remoteCaution st-remoteCredentialCaution"><span class="st-cautionIcon" aria-hidden="true">{warning_icon(18)}</span><div class="st-remoteCautionBody">
+                                <p class="st-remoteCautionTitle">{move || settings_copy(&state.locale.get(), "remoteConnection", "linkWarningTitle")}</p>
+                                <p class="st-remoteWarning">{move || settings_copy(&state.locale.get(), "remoteConnection", "linkWarning")}</p>
+                                {http().then(|| view! { <p class="st-remoteWarning">{move || settings_copy(&state.locale.get(), "remoteConnection", "httpWarning")}</p> })}
+                            </div></div>
+                        })}
+                    </section>
+                    <section class="st-remoteCard st-pairingCard" aria-label=move || settings_copy(&state.locale.get(), "remoteConnection", "pairing.title")>
+                        <header class="st-remoteCardHeader"><h3>{move || settings_copy(&state.locale.get(), "remoteConnection", "pairing.title")}</h3></header>
+                        <p class="st-remoteDescription">{move || settings_copy(&state.locale.get(), "remoteConnection", "pairing.description")}</p>
+                        {move || {
+                            if pairing_failed.get() {
+                                view! { <div class="st-pairingNotice"><p class="st-pairingError" role="alert">{move || settings_copy(&state.locale.get(), "remoteConnection", "pairing.readFailed")}</p><button type="button" class="st-outlineButton" on:click=move |_| pairing_retry.update(|retry| *retry += 1)>{move || settings_copy(&state.locale.get(), "remoteConnection", "pairing.retry")}</button></div> }.into_any()
+                            } else if pairing_requests.get().is_none() {
+                                view! { <div class="st-remoteEmpty" role="status" aria-label=move || settings_copy(&locale_for_copy.get(), "remoteConnection", "pairing.loading")>{state_dot("ongoing")}</div> }.into_any()
+                            } else {
+                                view! { <div class="st-pairingRequests">{move || pairing_requests.get().unwrap_or_default().into_iter().map(|request| {
+                                    let code = request.get("code").and_then(Value::as_str).unwrap_or_default().to_owned();
+                                    let grouped = if code.len() > 4 { format!("{} {}", &code[..4], &code[4..]) } else { code };
+                                    let source = request.get("sourceIp").and_then(Value::as_str).unwrap_or("").to_owned();
+                                    view! { <div class="st-pairingRequest"><div class="st-pairingDetails"><div class="st-pairingIdentity"><span class="st-pairingLabel">{move || settings_copy(&state.locale.get(), "remoteConnection", "pairing.code")}</span><code class="st-pairingCode">{grouped}</code></div><p class="st-pairingSource"><span>{move || settings_copy(&state.locale.get(), "remoteConnection", "pairing.sourceIp")}</span><span>{if source.is_empty() { settings_copy(&state.locale.get(), "remoteConnection", "pairing.sourceIpUnknown") } else { source.clone() }}</span></p></div></div> }
+                                }).collect_view()}</div> }.into_any()
+                            }
+                        }}
+                    </section>
+                }.into_any()
+            }}
         </div>
     }
 }
@@ -12934,7 +13379,9 @@ fn RightSidebarPane(state: ShellState, pane: u8) -> impl IntoView {
             {move || state.rightbar_tabs.get().into_iter().filter(|tab| tab.pane == pane).map(|tab| view! { <RightSidebarTabButton state=state tab=tab/> }).collect_view()}
           </div>
           <div class="rs-stripFill"></div>
-          <button type="button" class="rs-iconButton rs-addTab" aria-label=move || copy_value(&locale.get(), "sidebarRight:dock.addTab") on:click=move |_| add_or_focus_guide(state, pane)>{plus_icon(14)}</button>
+          {move || (!state.rightbar_tabs.get().iter().any(|tab| tab.pane == pane && tab.kind == RightDockTabKind::Guide)).then(|| view! {
+            <button type="button" class="rs-iconButton rs-addTab" data-dockkit-add-tab aria-label=move || copy_value(&locale.get(), "sidebarRight:dock.addTab") on:click=move |_| add_or_focus_guide(state, pane)>{plus_icon(14)}</button>
+          })}
           {if pane == 0 {
             view! { <button type="button" class="rs-iconButton" aria-label=move || copy_value(&locale.get(), "sidebarRight:dock.splitPane") aria-keyshortcuts="Meta+Backslash" disabled=move || state.rightbar_split.get() on:click=move |_| split_rightbar(state)>{split_icon(15)}</button> }.into_any()
           } else {
@@ -13810,6 +14257,14 @@ fn BrowserApp() -> impl IntoView {
         terminal_shell: RwSignal::new(load_terminal_shell_preference()),
         preset_dialog_open: RwSignal::new(false),
         preset_guide: RwSignal::new(None),
+        plugins_main_open: RwSignal::new(false),
+        plugins_tab: RwSignal::new("installed".to_owned()),
+        plugins_selected: RwSignal::new(None),
+        plugins_bundles: RwSignal::new(None),
+        plugins_entries: RwSignal::new(Vec::new()),
+        plugins_management_available: RwSignal::new(None),
+        plugins_loading: RwSignal::new(false),
+        plugins_error: RwSignal::new(false),
         layout,
     };
     wasm_bindgen_futures::spawn_local(async move {
@@ -14055,6 +14510,10 @@ fn BrowserApp() -> impl IntoView {
           copy=chrome_copy
           sidebar=std::sync::Arc::new(move || view! { <Sidebar collapsed=sidebar_collapsed on_toggle=sidebar_toggle state=state/> }.into_any())
           main=std::sync::Arc::new(move || view! {
+            {move || if state.plugins_main_open.get() {
+              view! { <PluginManagerPage state=state/> }.into_any()
+            } else {
+              view! {
             <div class="cr-root" data-phase=move || conversation_phase(state)>
               <ConversationHeader state=state/>
               <div node_ref=conversation_body_ref class="cr-body" data-conversation-content=""><div node_ref=conversation_scroll_ref class="cr-scrollBody" data-conversation-scroll="">{move || if conversation_phase(state) != "hero" {
@@ -14169,6 +14628,8 @@ fn BrowserApp() -> impl IntoView {
                 view! { <div class="cr-composerSeat"><Hero state=state/></div> }.into_any()
               }}</div></div>
             </div>
+              }.into_any()
+            }}
           }.into_any())
           rightbar=std::sync::Arc::new(move || view! { <RightSidebar state=state/> }.into_any())
           overlay=std::sync::Arc::new(move || view! { <WelcomeNotice state=state/><SessionContextMenu state=state/><WorkspaceContextMenu state=state/><WorkspaceHoverCard state=state/><SessionRenameDialog state=state/><WorkspaceActionDialog state=state/><SettingsModal state=state/> }.into_any())
