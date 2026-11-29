@@ -41,6 +41,24 @@ pub enum FilesNavigatorEvent {
         x: f32,
         y: f32,
     },
+    /// The failed search's retry control was pressed; the host runs it again.
+    RetrySearch,
+}
+
+struct Tooltip(SharedString);
+
+impl Render for Tooltip {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let p = cx.theme().palette;
+        div()
+            .rounded(px(8.))
+            .px(px(8.))
+            .py(px(4.))
+            .text_size(px(12.))
+            .bg(p.alias_tooltip_bg)
+            .text_color(p.alias_tooltip_label)
+            .child(self.0.clone())
+    }
 }
 
 /// Native file navigator. The controller supplies host-normalized rows; this
@@ -128,6 +146,7 @@ impl FilesNavigatorView {
         let query = self.controller.state().query.clone();
         let show_hidden = self.controller.state().show_hidden;
         let settings_open = self.settings_open;
+        let settings_tip = files_copy(cx, "search.settings", &[]);
         let settings_button = div()
             .id("files-search-settings-toggle")
             .flex_none()
@@ -144,6 +163,7 @@ impl FilesNavigatorView {
             })
             .when(settings_open, |this| this.bg(p.alias_interactive_bg_active))
             .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+            .tooltip(move |_, cx| cx.new(|_| Tooltip(settings_tip.clone())).into())
             .on_click(cx.listener(|this, _, window, cx| {
                 cx.stop_propagation();
                 this.toggle_settings();
@@ -155,6 +175,7 @@ impl FilesNavigatorView {
                 cx.notify();
             }))
             .child(icon("search-outline").size(14.0));
+        let hidden_tip = files_copy(cx, "search.showHidden", &[]);
         let hidden_button = div()
             .id("files-show-hidden")
             .flex_none()
@@ -166,6 +187,7 @@ impl FilesNavigatorView {
             .cursor_pointer()
             .text_color(p.alias_label_secondary)
             .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+            .tooltip(move |_, cx| cx.new(|_| Tooltip(hidden_tip.clone())).into())
             .on_click(cx.listener(|this, _, _, cx| {
                 cx.stop_propagation();
                 this.controller.toggle_show_hidden();
@@ -257,6 +279,7 @@ impl FilesNavigatorView {
             .child(input)
             .child(hidden_button);
         if !query.is_empty() {
+            let clear_tip = files_copy(cx, "search.clear", &[]);
             field = field.child(
                 div()
                     .id("files-search-clear")
@@ -269,6 +292,7 @@ impl FilesNavigatorView {
                     .cursor_pointer()
                     .text_color(p.alias_label_secondary)
                     .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+                    .tooltip(move |_, cx| cx.new(|_| Tooltip(clear_tip.clone())).into())
                     .on_click(cx.listener(|this, _, _, cx| {
                         cx.stop_propagation();
                         this.controller.set_query("");
@@ -332,6 +356,7 @@ impl FilesNavigatorView {
                 .child(files_copy(cx, "settings.title", &[])),
         );
         if restore_visible {
+            let restore_tip = files_copy(cx, "settings.restore", &[]);
             header = header.child(
                 div()
                     .id("files-settings-restore")
@@ -344,6 +369,7 @@ impl FilesNavigatorView {
                     .cursor_pointer()
                     .text_color(p.alias_label_secondary)
                     .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+                    .tooltip(move |_, cx| cx.new(|_| Tooltip(restore_tip.clone())).into())
                     .on_click(cx.listener(|this, _, _, cx| {
                         cx.stop_propagation();
                         this.settings_rules = default_rules();
@@ -352,6 +378,7 @@ impl FilesNavigatorView {
                     .child(icon("refresh-outline").size(14.0)),
             );
         }
+        let close_tip = files_copy(cx, "settings.close", &[]);
         header = header.child(
             div()
                 .id("files-settings-close")
@@ -364,6 +391,7 @@ impl FilesNavigatorView {
                 .cursor_pointer()
                 .text_color(p.alias_label_secondary)
                 .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+                .tooltip(move |_, cx| cx.new(|_| Tooltip(close_tip.clone())).into())
                 .on_click(cx.listener(|this, _, window, cx| {
                     cx.stop_propagation();
                     this.close_settings(true);
@@ -500,6 +528,7 @@ impl FilesNavigatorView {
                             .child(path.clone()),
                     ),
             );
+            let remove_tip = files_copy(cx, "settings.remove", &[("path", &path)]);
             row = row.child(
                 div()
                     .id(SharedString::from(format!("files-rule-remove-{path}")))
@@ -513,6 +542,7 @@ impl FilesNavigatorView {
                     .cursor_pointer()
                     .text_color(p.alias_label_secondary)
                     .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+                    .tooltip(move |_, cx| cx.new(|_| Tooltip(remove_tip.clone())).into())
                     .on_click(cx.listener(move |this, _, _, cx| {
                         cx.stop_propagation();
                         this.settings_rules = remove_rule(&this.settings_rules, &remove_path);
@@ -651,21 +681,37 @@ impl Render for FilesNavigatorView {
         }
         let rows = self.controller.rows();
         if searching {
+            // The oracle's status line: the settled count, and the spinner
+            // while a search is under way; both share one 18px row.
             let count = rows
                 .iter()
                 .filter(|row| row.kind == EntryKind::File)
                 .count()
                 .to_string();
-            root = root.child(
-                div()
-                    .flex_none()
-                    .min_h(px(18.0))
-                    .px(px(18.0))
-                    .pt(px(2.0))
-                    .text_size(px(12.0))
-                    .text_color(p.alias_label_tertiary)
-                    .child(files_copy(cx, "search.results", &[("count", &count)])),
-            );
+            let pending = self.controller.state().search_pending;
+            let mut status = div()
+                .flex_none()
+                .flex()
+                .items_center()
+                .gap(px(6.0))
+                .min_h(px(18.0))
+                .px(px(18.0))
+                .pt(px(2.0))
+                .text_size(px(12.0))
+                .text_color(p.alias_label_tertiary);
+            if !pending || !rows.is_empty() {
+                status = status.child(files_copy(cx, "search.results", &[("count", &count)]));
+            }
+            if pending {
+                status = status.child(
+                    div()
+                        .flex_none()
+                        .size(px(6.0))
+                        .rounded_full()
+                        .bg(p.alias_state_business_primary),
+                );
+            }
+            root = root.child(status);
         }
         let mut list = div()
             .id("files-body")
@@ -678,38 +724,120 @@ impl Render for FilesNavigatorView {
             .pb(px(8.0))
             .pl(px(8.0))
             .pr(px(2.0));
+        let note = |text: SharedString, depth: usize| {
+            div()
+                .pl(px(10.0 + depth as f32 * 22.0))
+                .pr(px(10.0))
+                .py(px(3.0))
+                .text_size(px(12.0))
+                .text_color(p.alias_label_tertiary)
+                .child(text)
+        };
+        let search_failure = if searching {
+            self.controller.state().search_failure.clone()
+        } else {
+            None
+        };
         if self.controller.state().root_loading {
+            list = list.child(note(files_copy(cx, "loading", &[]), 0));
+        } else if let Some(message) = search_failure {
+            // A search the host could not run: why, and a control that runs it again.
+            let failure_line = files_copy(cx, "search.failed", &[("message", &message)]);
+            list = list.child(note(failure_line, 0));
             list = list.child(
-                div()
-                    .px(px(10.0))
-                    .py(px(3.0))
-                    .text_size(px(12.0))
-                    .text_color(p.alias_label_tertiary)
-                    .child(files_copy(cx, "loading", &[])),
+                div().pl(px(10.0)).pt(px(6.0)).child(
+                    div()
+                        .id("files-search-retry")
+                        .flex_none()
+                        .h(px(24.0))
+                        .px(px(10.0))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .rounded(px(radius::MD))
+                        .border(px(0.5))
+                        .border_color(p.alias_border_l2)
+                        .cursor_pointer()
+                        .text_size(px(12.0))
+                        .text_color(p.alias_label_primary)
+                        .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+                        .on_click(cx.listener(|_this, _, _, cx| {
+                            cx.emit(FilesNavigatorEvent::RetrySearch);
+                            cx.notify();
+                        }))
+                        .child(files_copy(cx, "search.retry", &[])),
+                ),
             );
         } else if rows.is_empty() {
-            list = list.child(
-                div()
-                    .px(px(10.0))
+            if searching {
+                // "No matches" with the information button whose tooltip names
+                // the filters that left entries out.
+                let hint = self.controller.state().search_omissions.hint_key();
+                let mut empty_row = div()
+                    .flex()
+                    .items_center()
+                    .gap(px(2.0))
+                    .pl(px(10.0))
                     .py(px(3.0))
                     .text_size(px(12.0))
                     .text_color(p.alias_label_tertiary)
-                    .child(files_copy(
+                    .child(files_copy(cx, "search.empty", &[]));
+                if let Some(hint_key) = hint {
+                    let hint_text = files_copy(cx, hint_key, &[]);
+                    empty_row = empty_row.child(
+                        div()
+                            .id("files-search-hint")
+                            .flex_none()
+                            .size(px(20.0))
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .rounded(px(radius::SM))
+                            .cursor_pointer()
+                            .text_color(p.alias_label_caption)
+                            .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+                            .tooltip(move |_, cx| cx.new(|_| Tooltip(hint_text.clone())).into())
+                            .on_click(cx.listener(|_, _, _, cx| {
+                                cx.stop_propagation();
+                            }))
+                            .child(icon("info-outline").size(11.0)),
+                    );
+                }
+                list = list.child(empty_row);
+            } else {
+                list = list.child(note(
+                    files_copy(
                         cx,
-                        if self.controller.state().query.is_empty() {
-                            "empty"
+                        if self.controller.hidden_only() {
+                            "emptyHidden"
                         } else {
-                            "search.empty"
+                            "empty"
                         },
                         &[],
-                    )),
-            );
+                    ),
+                    0,
+                ));
+            }
         } else {
-            let row_count = rows.len();
-            for row in rows {
+            // Expanded directories whose listing notes close a level: each is
+            // flushed where its level ends, as the oracle lists them.
+            let mut pending_truncated: Vec<(usize, String)> = Vec::new();
+            for (index, row) in rows.iter().enumerate() {
+                while let Some((depth, path)) = pending_truncated.last().cloned() {
+                    if row.depth > depth {
+                        break;
+                    }
+                    pending_truncated.pop();
+                    let _ = path;
+                    list = list.child(note(files_copy(cx, "truncated", &[]), depth + 1));
+                }
                 let path = row.path.clone();
                 let menu_path = row.path.clone();
                 let menu_kind = row.kind;
+                let row_kind = row.kind;
+                let row_depth = row.depth;
+                let row_expanded = row.expanded;
+                let row_name = row.name.clone();
                 let selected = row.selected;
                 let mut item = div()
                     .id(SharedString::from(format!("file-row-{path}")))
@@ -722,11 +850,8 @@ impl Render for FilesNavigatorView {
                     .cursor_pointer()
                     .rounded(px(radius::MD))
                     .text_color(p.alias_label_primary)
-                    .bg(if selected {
-                        p.alias_interactive_bg_active
-                    } else {
-                        p.alias_bg_base
-                    })
+                    // Oracle rows are transparent; only the current file fills.
+                    .when(selected, |this| this.bg(p.alias_interactive_bg_active))
                     .hover(move |style| {
                         if selected {
                             style.bg(p.alias_interactive_bg_active)
@@ -737,7 +862,7 @@ impl Render for FilesNavigatorView {
                     .on_mouse_down(
                         MouseButton::Left,
                         cx.listener(move |this, _, _, cx| {
-                            match row.kind {
+                            match row_kind {
                                 EntryKind::Directory => this.controller.toggle(&path),
                                 EntryKind::File => this.controller.select(&path),
                             }
@@ -757,9 +882,9 @@ impl Render for FilesNavigatorView {
                             cx.notify();
                         }),
                     );
-                item = match row.kind {
+                item = match row_kind {
                     EntryKind::Directory => item.child(
-                        icon(if row.expanded {
+                        icon(if row_expanded {
                             "folder-open"
                         } else {
                             "folder-close"
@@ -768,12 +893,12 @@ impl Render for FilesNavigatorView {
                         .color(p.alias_label_tertiary),
                     ),
                     EntryKind::File => {
-                        item.child(FileTypeIcon::path(row.name.clone()).size(16.0).render(cx))
+                        item.child(FileTypeIcon::path(row_name.clone()).size(16.0).render(cx))
                     }
                 };
                 let query = self.controller.state().query.clone();
                 let ranges = if searching {
-                    match_ranges(&row.name, &query)
+                    match_ranges(&row_name, &query)
                 } else {
                     Vec::new()
                 };
@@ -784,41 +909,102 @@ impl Render for FilesNavigatorView {
                     .overflow_hidden()
                     .whitespace_nowrap();
                 if ranges.is_empty() {
-                    name = name.child(row.name.clone());
+                    name = name.child(row_name.clone());
                 } else {
                     let mut at = 0usize;
                     for range in ranges {
                         if range.start > at {
-                            name = name.child(row.name[at..range.start].to_string());
+                            name = name.child(row_name[at..range.start].to_string());
                         }
                         let end = range.start + range.length;
                         name = name.child(
                             div()
                                 .text_color(p.alias_state_business_primary)
-                                .child(row.name[range.start..end].to_string()),
+                                .child(row_name[range.start..end].to_string()),
                         );
                         at = end;
                     }
-                    if at < row.name.len() {
-                        name = name.child(row.name[at..].to_string());
+                    if at < row_name.len() {
+                        name = name.child(row_name[at..].to_string());
                     }
                 }
                 list = list.child(item.child(name));
+                // One expanded directory's listing notes: a loading line until
+                // its first listing settles, then its latest failure before
+                // the entries; a truncated listing says so where its level
+                // ends. An expanded directory without visible children says
+                // why, unless a search left it nameless matches only.
+                if row_kind == EntryKind::Directory && row_expanded {
+                    let state = self
+                        .controller
+                        .state()
+                        .directory_states
+                        .get(&row.path)
+                        .cloned();
+                    let mut loading = false;
+                    let mut has_entries = false;
+                    if let Some(state) = &state {
+                        if state.loading {
+                            loading = true;
+                            list = list.child(note(files_copy(cx, "loading", &[]), row_depth + 1));
+                        }
+                        if let Some(failure) = &state.failure {
+                            has_entries = true;
+                            list = list
+                                .child(note(SharedString::from(failure.clone()), row_depth + 1));
+                        }
+                        if state.truncated && !state.loading {
+                            pending_truncated.push((row_depth, row.path.clone()));
+                        }
+                    }
+                    if !loading && !searching && !has_entries {
+                        let child_prefix = format!("{}/", row.path);
+                        let has_visible_child = rows
+                            .get(index + 1)
+                            .is_some_and(|next| next.depth > row_depth);
+                        if !has_visible_child {
+                            let has_any_child = self
+                                .controller
+                                .entries()
+                                .iter()
+                                .any(|entry| entry.path.starts_with(&child_prefix));
+                            list = list.child(note(
+                                files_copy(
+                                    cx,
+                                    if has_any_child {
+                                        "emptyHidden"
+                                    } else {
+                                        "empty"
+                                    },
+                                    &[],
+                                ),
+                                row_depth + 1,
+                            ));
+                        }
+                    }
+                }
+            }
+            while let Some((depth, _)) = pending_truncated.pop() {
+                list = list.child(note(files_copy(cx, "truncated", &[]), depth + 1));
             }
             if self.controller.state().truncated {
-                let count = row_count.to_string();
-                list = list.child(
-                    div()
-                        .px(px(10.0))
-                        .py(px(3.0))
-                        .text_size(px(12.0))
-                        .text_color(p.alias_label_tertiary)
-                        .child(if searching {
-                            files_copy(cx, "search.truncated", &[("count", &count)])
-                        } else {
-                            files_copy(cx, "truncated", &[])
-                        }),
-                );
+                // The root listing's own truncation note sits at the top level.
+                let count = rows
+                    .iter()
+                    .filter(|row| row.kind == EntryKind::File)
+                    .count()
+                    .to_string();
+                list = list.child(note(
+                    if searching {
+                        files_copy(cx, "search.truncated", &[("count", &count)])
+                    } else {
+                        files_copy(cx, "truncated", &[])
+                    },
+                    0,
+                ));
+            }
+            if searching && self.controller.state().search_incomplete {
+                list = list.child(note(files_copy(cx, "search.incomplete", &[]), 0));
             }
         }
         root = root.child(list);
