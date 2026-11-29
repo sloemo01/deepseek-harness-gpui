@@ -130,3 +130,177 @@ pub fn message(locale: Locale, key: &str) -> &'static str {
     };
     row[index]
 }
+
+#[cfg(test)]
+mod tests {
+    use super::message;
+    use dsh_ui_prelude::Locale;
+
+    #[test]
+    fn dictionaries_match_the_oracle_in_every_locale() {
+        let rows: [(&str, [&str; 8]); 12] = [
+            (
+                "phase.active",
+                [
+                    "Ongoing Goal",
+                    "进行中的目标",
+                    "進行中の目標",
+                    "Meta en curso",
+                    "Objectif continu",
+                    "Fortlaufendes Ziel",
+                    "Текущая цель",
+                    "Meta contínua",
+                ],
+            ),
+            (
+                "phase.active.disarmed",
+                [
+                    "Inactive Goal",
+                    "待继续的目标",
+                    "非アクティブな目標",
+                    "Meta inactiva",
+                    "Objectif inactif",
+                    "Inaktives Ziel",
+                    "Неактивная цель",
+                    "Meta inativa",
+                ],
+            ),
+            (
+                "phase.paused",
+                [
+                    "Paused Goal",
+                    "已暂停的目标",
+                    "一時停止中の目標",
+                    "Objetivo en pausa",
+                    "Objectif suspendu",
+                    "Pausiertes Ziel",
+                    "Приостановленная цель",
+                    "Meta pausada",
+                ],
+            ),
+            (
+                "phase.blocked",
+                [
+                    "Blocked Goal",
+                    "受阻的目标",
+                    "ブロックされた目標",
+                    "Meta bloqueada",
+                    "Objectif bloqué",
+                    "Blockiertes Ziel",
+                    "Заблокированная цель",
+                    "Meta bloqueada",
+                ],
+            ),
+            (
+                "objective.aria",
+                [
+                    "Goal objective",
+                    "目标内容",
+                    "目標の目的",
+                    "Objetivo de meta",
+                    "Objectif du but",
+                    "Zielziel",
+                    "Цель Цель",
+                    "Objetivo da meta",
+                ],
+            ),
+            (
+                "commandInput.aria",
+                [
+                    "Command input",
+                    "指令输入",
+                    "コマンド入力",
+                    "Entrada de comando",
+                    "Entrée de commande",
+                    "Befehlseingabe",
+                    "Ввод команды",
+                    "Entrada de comando",
+                ],
+            ),
+            (
+                "action.save",
+                [
+                    "Save goal",
+                    "保存目标",
+                    "目標を保存",
+                    "Guardar gol",
+                    "Sauvegarder l'objectif",
+                    "Ziel speichern",
+                    "Сохранить цель",
+                    "Salvar meta",
+                ],
+            ),
+            (
+                "action.cancel",
+                [
+                    "Cancel edit",
+                    "取消编辑",
+                    "編集をキャンセル",
+                    "Cancelar edición",
+                    "Annuler la modification",
+                    "Bearbeitung abbrechen",
+                    "Отменить редактирование",
+                    "Cancelar edição",
+                ],
+            ),
+            (
+                "action.pause",
+                [
+                    "Pause goal",
+                    "暂停目标",
+                    "目標を一時停止",
+                    "Pausar objetivo",
+                    "Suspendre l'objectif",
+                    "Ziel pausieren",
+                    "Приостановить цель",
+                    "Pausar meta",
+                ],
+            ),
+            (
+                "action.resume",
+                [
+                    "Resume goal",
+                    "恢复目标",
+                    "目標を再開",
+                    "Reanudar objetivo",
+                    "Reprendre l'objectif",
+                    "Ziel fortsetzen",
+                    "Возобновить цель",
+                    "Retomar meta",
+                ],
+            ),
+            (
+                "action.edit",
+                [
+                    "Edit goal",
+                    "编辑目标",
+                    "目標を編集",
+                    "Editar objetivo",
+                    "Modifier l'objectif",
+                    "Ziel bearbeiten",
+                    "Изменить цель",
+                    "Editar meta",
+                ],
+            ),
+            (
+                "action.clear",
+                [
+                    "Clear goal",
+                    "清除目标",
+                    "目標をクリア",
+                    "Objetivo claro",
+                    "Objectif clair",
+                    "Klares Ziel",
+                    "Четкая цель",
+                    "Objetivo claro",
+                ],
+            ),
+        ];
+        for (key, expected) in rows {
+            for (locale, copy) in Locale::ALL.into_iter().zip(expected) {
+                assert_eq!(message(locale, key), copy, "{key} in {}", locale.code());
+            }
+        }
+        assert_eq!(message(Locale::En, "unknown"), "");
+    }
+}

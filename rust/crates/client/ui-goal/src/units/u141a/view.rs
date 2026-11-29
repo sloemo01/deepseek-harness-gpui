@@ -3,8 +3,8 @@ use dsh_ui_prelude::{
     components::truncated,
     composer::{ComposerInput, ComposerInputEvent, Draft},
     gpui::{
-        App, Context, Div, Entity, EventEmitter, Focusable, FontWeight, IntoElement, Render,
-        SharedString, Stateful, Subscription, Window, div, prelude::*, px,
+        App, Context, Div, Entity, EntityInputHandler, EventEmitter, Focusable, FontWeight,
+        IntoElement, Render, SharedString, Stateful, Subscription, Window, div, prelude::*, px,
     },
     icon,
 };
@@ -12,6 +12,83 @@ use dsh_ui_prelude::{
 use super::{
     Activation, ActivationSnapshot, Command, Goal, GoalRef, Phase, Strip, Verb, copy::message,
 };
+
+/// Geometry projected from the conversation root's composer axis. The field
+/// names mirror the CSS custom properties whose arithmetic the oracle uses.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct GoalStripGeometry {
+    /// `--dsh-composer-card-max-width`.
+    pub composer_card_max_width: f32,
+    /// `--dsh-composer-side-clearance`.
+    pub side_clearance: f32,
+    /// `--dsh-composer-dock-inset`.
+    pub dock_inset: f32,
+}
+
+impl GoalStripGeometry {
+    /// Largest adaptive desktop axis; hosts replace this with their measured or
+    /// preferred width whenever the conversation width setting changes.
+    pub const fn adaptive_default() -> Self {
+        Self {
+            composer_card_max_width: 912.0,
+            side_clearance: 16.0,
+            dock_inset: 8.0,
+        }
+    }
+
+    /// Horizontal margin of the dock: side clearance plus two dock insets.
+    pub fn horizontal_inset(self) -> f32 {
+        self.side_clearance + 2.0 * self.dock_inset
+    }
+
+    /// `calc(var(--dsh-composer-card-max-width) - 4 * var(--dsh-composer-dock-inset))`.
+    pub fn bar_max_width(self) -> f32 {
+        (self.composer_card_max_width - 4.0 * self.dock_inset).max(0.0)
+    }
+
+    /// `calc(100% - 2 * side-clearance - 4 * dock-inset)` at a measured parent width.
+    pub fn dock_width(self, parent_width: f32) -> f32 {
+        (parent_width - 2.0 * self.side_clearance - 4.0 * self.dock_inset).max(0.0)
+    }
+}
+
+impl Default for GoalStripGeometry {
+    fn default() -> Self {
+        Self::adaptive_default()
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum EditorEnterAction {
+    DelegateToInput,
+    InsertNewline,
+    Submit,
+    Pass,
+}
+
+/// Split the oracle's InlineEditor Enter policy with the shared input's own
+/// handling. Plain Shift+Enter already reaches the shared input's newline arm;
+/// modified Shift+Enter is one of its pass-through combinations, so the strip
+/// supplies the textarea-default newline itself.
+fn editor_enter_action(
+    shift: bool,
+    control: bool,
+    platform: bool,
+    alt: bool,
+    composing: bool,
+) -> EditorEnterAction {
+    if composing {
+        EditorEnterAction::Pass
+    } else if shift {
+        if control || platform || alt {
+            EditorEnterAction::InsertNewline
+        } else {
+            EditorEnterAction::DelegateToInput
+        }
+    } else {
+        EditorEnterAction::Submit
+    }
+}
 
 struct Tooltip(SharedString);
 
@@ -46,6 +123,7 @@ pub struct GoalStrip {
     goal: Option<Goal>,
     activation: ActivationSnapshot,
     locale: Locale,
+    geometry: GoalStripGeometry,
     editor: Option<(Entity<ComposerInput>, Subscription)>,
 }
 
@@ -58,6 +136,7 @@ impl GoalStrip {
             goal: None,
             activation: ActivationSnapshot::default(),
             locale,
+            geometry: GoalStripGeometry::default(),
             editor: None,
         }
     }
@@ -77,6 +156,15 @@ impl GoalStrip {
         self.activation = activation;
         self.locale = locale;
         cx.notify();
+    }
+
+    /// Update the live composer axis. Width settings and embedded/main layout
+    /// changes alter the rendered strip through this value rather than a constant.
+    pub fn set_geometry(&mut self, geometry: GoalStripGeometry, cx: &mut Context<Self>) {
+        if self.geometry != geometry {
+            self.geometry = geometry;
+            cx.notify();
+        }
     }
 
     pub fn settle(
@@ -115,8 +203,8 @@ impl GoalStrip {
                 Gesture::Edit => {
                     if self.strip.begin_edit(goal) {
                         let draft = Draft::new(&goal.objective);
-                        let label = message(self.locale, "objective.aria");
-                        let input = cx.new(|cx| ComposerInput::new(draft, label, cx));
+                        let _objective_aria = message(self.locale, "objective.aria");
+                        let input = cx.new(|cx| ComposerInput::new(draft, "", cx));
                         let sub =
                             cx.subscribe_in(&input, window, |this, input, event, window, cx| {
                                 match event {
@@ -125,10 +213,8 @@ impl GoalStrip {
                                             Some(input.read(cx).draft().text().to_owned());
                                         cx.notify();
                                     }
-                                    ComposerInputEvent::Submit { modified } => {
-                                        if !modified {
-                                            this.perform(Gesture::Save, window, cx)
-                                        }
+                                    ComposerInputEvent::Submit { modified: _ } => {
+                                        this.perform(Gesture::Save, window, cx)
                                     }
                                 }
                             });
@@ -217,7 +303,7 @@ impl Render for GoalStrip {
             .pr(px(5.))
             .py(px(4.))
             .rounded(px(12.))
-            .bg(p.specific_menu)
+            .bg(p.alias_bg_base.blend(p.menu_surface_fill))
             .shadow(theme.elevation_panel(p.alias_border_l1));
         let actions = div().flex().items_center().gap(px(8.)).flex_none();
         let error = self.strip.error.clone().map(|error| {
@@ -235,57 +321,101 @@ impl Render for GoalStrip {
                 .draft
                 .as_deref()
                 .is_none_or(|draft| draft.trim().is_empty());
-            return div().w_full().px(px(32.)).flex().justify_center().child(
-                bar.max_w(px(880.))
-                    .items_end()
-                    .on_key_down(cx.listener(
-                        |this, event: &dsh_ui_prelude::gpui::KeyDownEvent, window, cx| {
-                            if event.keystroke.key == "escape" {
-                                this.perform(Gesture::Cancel, window, cx);
-                                cx.stop_propagation();
-                            }
-                        },
-                    ))
-                    .child(
-                        div()
-                            .id("goal-editor-scroll")
-                            .min_w_0()
-                            .flex_1()
-                            .min_h(px(28.))
-                            .max_h(px(127.))
-                            .overflow_y_scroll()
-                            .px(px(8.))
-                            .py(px(3.))
-                            .border(px(0.5))
-                            .border_color(if editor_focused {
-                                p.alias_state_business_primary
-                            } else {
-                                p.alias_border_l4
-                            })
-                            .rounded(px(8.))
-                            .bg(p.alias_bg_base)
-                            .opacity(if pending { 0.4 } else { 1. })
-                            .child(input.clone()),
-                    )
-                    .children(error)
-                    .child(
-                        actions
-                            .child(self.button(
-                                "action.save",
-                                "check-outline",
-                                Gesture::Save,
-                                pending || empty,
-                                cx,
-                            ))
-                            .child(self.button(
-                                "action.cancel",
-                                "close-outline",
-                                Gesture::Cancel,
-                                pending,
-                                cx,
-                            )),
-                    ),
-            );
+            return div()
+                .w_full()
+                .px(px(self.geometry.horizontal_inset()))
+                .flex()
+                .justify_center()
+                .child(
+                    bar.max_w(px(self.geometry.bar_max_width()))
+                        .items_end()
+                        .on_key_down(cx.listener(
+                            |this, event: &dsh_ui_prelude::gpui::KeyDownEvent, window, cx| {
+                                let key = event.keystroke.key.as_str();
+                                let modifiers = event.keystroke.modifiers;
+                                if key == "escape" {
+                                    this.perform(Gesture::Cancel, window, cx);
+                                    cx.stop_propagation();
+                                    return;
+                                }
+                                if key != "enter" {
+                                    return;
+                                }
+                                let Some(input) =
+                                    this.editor.as_ref().map(|(input, _)| input.clone())
+                                else {
+                                    return;
+                                };
+                                match editor_enter_action(
+                                    modifiers.shift,
+                                    modifiers.control,
+                                    modifiers.platform,
+                                    modifiers.alt,
+                                    input.read(cx).draft().composition_guard(),
+                                ) {
+                                    EditorEnterAction::Pass
+                                    | EditorEnterAction::DelegateToInput => {}
+                                    EditorEnterAction::InsertNewline => {
+                                        input.update(cx, |input, input_cx| {
+                                            let selection = input
+                                                .draft()
+                                                .range_to_utf16(input.draft().selection());
+                                            input.replace_text_in_range(
+                                                Some(selection),
+                                                "\n",
+                                                window,
+                                                input_cx,
+                                            );
+                                        });
+                                        cx.stop_propagation();
+                                    }
+                                    EditorEnterAction::Submit => {
+                                        this.perform(Gesture::Save, window, cx);
+                                        cx.stop_propagation();
+                                    }
+                                }
+                            },
+                        ))
+                        .child(
+                            div()
+                                .id("goal-editor-scroll")
+                                .min_w_0()
+                                .flex_1()
+                                .min_h(px(28.))
+                                .max_h(px(127.))
+                                .overflow_y_scroll()
+                                .px(px(8.))
+                                .py(px(3.))
+                                .border(px(0.5))
+                                .border_color(if editor_focused {
+                                    p.alias_state_business_primary
+                                } else {
+                                    p.alias_border_l4
+                                })
+                                .rounded(px(8.))
+                                .bg(p.alias_bg_base)
+                                .text_color(p.alias_label_primary)
+                                .child(input.clone()),
+                        )
+                        .children(error)
+                        .child(
+                            actions
+                                .child(self.button(
+                                    "action.save",
+                                    "check-outline",
+                                    Gesture::Save,
+                                    pending || empty,
+                                    cx,
+                                ))
+                                .child(self.button(
+                                    "action.cancel",
+                                    "close-outline",
+                                    Gesture::Cancel,
+                                    pending,
+                                    cx,
+                                )),
+                        ),
+                );
         }
         let activation = self.activation_for(goal);
         let label = match (goal.phase, activation) {
@@ -311,58 +441,117 @@ impl Render for GoalStrip {
         } else {
             bar
         };
-        div().w_full().px(px(32.)).flex().justify_center().child(
-            bar.max_w(px(880.))
-                .h(px(36.))
-                .items_center()
-                .child(
-                    div()
-                        .flex_none()
-                        .text_color(p.alias_label_tertiary)
-                        .child(icon("goal-outline").size(14.)),
-                )
-                .child(
-                    div()
-                        .flex_none()
-                        .text_size(px(13.))
-                        .line_height(px(24.))
-                        .font_weight(FontWeight::MEDIUM)
-                        .text_color(p.alias_label_primary)
-                        .child(message(self.locale, label)),
-                )
-                .child(
-                    truncated(goal.objective.clone())
-                        .flex_1()
-                        .min_w_0()
-                        .text_size(px(13.))
-                        .line_height(px(20.))
-                        .text_color(p.alias_label_primary_dimmed),
-                )
-                .children(error)
-                .child(
-                    actions
-                        .child(self.button(
-                            "action.edit",
-                            "edit-outline",
-                            Gesture::Edit,
-                            pending,
-                            cx,
-                        ))
-                        .child(self.button(
-                            "action.clear",
-                            "trash-outline",
-                            Gesture::Clear,
-                            pending,
-                            cx,
-                        ))
-                        .child(self.button(
-                            key,
-                            glyph,
-                            Gesture::Toggle,
-                            pending || toggle.is_none(),
-                            cx,
-                        )),
-                ),
-        )
+        div()
+            .w_full()
+            .px(px(self.geometry.horizontal_inset()))
+            .flex()
+            .justify_center()
+            .child(
+                bar.max_w(px(self.geometry.bar_max_width()))
+                    .h(px(36.))
+                    .items_center()
+                    .child(
+                        div()
+                            .flex_none()
+                            .text_color(p.alias_label_tertiary)
+                            .child(icon("goal-outline").size(14.)),
+                    )
+                    .child(
+                        div()
+                            .flex_none()
+                            .text_size(px(13.))
+                            .line_height(px(24.))
+                            .font_weight(FontWeight::MEDIUM)
+                            .text_color(p.alias_label_primary)
+                            .child(message(self.locale, label)),
+                    )
+                    .child(
+                        truncated(goal.objective.clone())
+                            .flex_1()
+                            .min_w_0()
+                            .text_size(px(13.))
+                            .line_height(px(20.))
+                            .text_color(p.alias_label_primary_dimmed),
+                    )
+                    .children(error)
+                    .child(
+                        actions
+                            .child(self.button(
+                                "action.edit",
+                                "edit-outline",
+                                Gesture::Edit,
+                                pending,
+                                cx,
+                            ))
+                            .child(self.button(
+                                "action.clear",
+                                "trash-outline",
+                                Gesture::Clear,
+                                pending,
+                                cx,
+                            ))
+                            .child(self.button(
+                                key,
+                                glyph,
+                                Gesture::Toggle,
+                                pending || toggle.is_none(),
+                                cx,
+                            )),
+                    ),
+            )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{EditorEnterAction, GoalStripGeometry, editor_enter_action};
+
+    #[test]
+    fn enter_policy_preserves_inline_editor_modifier_behavior() {
+        assert_eq!(
+            editor_enter_action(false, false, false, false, false),
+            EditorEnterAction::Submit
+        );
+        assert_eq!(
+            editor_enter_action(false, true, false, false, false),
+            EditorEnterAction::Submit
+        );
+        assert_eq!(
+            editor_enter_action(false, false, true, false, false),
+            EditorEnterAction::Submit
+        );
+        assert_eq!(
+            editor_enter_action(true, false, false, false, false),
+            EditorEnterAction::DelegateToInput
+        );
+        assert_eq!(
+            editor_enter_action(true, true, false, false, false),
+            EditorEnterAction::InsertNewline
+        );
+        assert_eq!(
+            editor_enter_action(true, false, true, false, false),
+            EditorEnterAction::InsertNewline
+        );
+        assert_eq!(
+            editor_enter_action(false, false, false, false, true),
+            EditorEnterAction::Pass
+        );
+    }
+
+    #[test]
+    fn geometry_preserves_the_oracle_composer_dock_arithmetic() {
+        let desktop = GoalStripGeometry::adaptive_default();
+        assert_eq!(desktop.horizontal_inset(), 32.0);
+        assert_eq!(desktop.bar_max_width(), 880.0);
+        assert_eq!(desktop.dock_width(1_000.0), 936.0);
+
+        let embedded = GoalStripGeometry {
+            composer_card_max_width: 484.0,
+            side_clearance: 8.0,
+            dock_inset: 8.0,
+        };
+        assert_eq!(embedded.horizontal_inset(), 24.0);
+        assert_eq!(embedded.bar_max_width(), 452.0);
+        assert_eq!(embedded.dock_width(500.0), 452.0);
     }
 }
