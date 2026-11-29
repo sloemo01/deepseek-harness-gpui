@@ -10563,8 +10563,9 @@ body .dsh-ap-dialog-scrim { z-index: 1001; }
 .atm-creationActions { display:flex; flex:none; align-items:center; gap:16px; white-space:nowrap; }
 .atm-headerAction { height:32px; font-size:13px; line-height:20px; padding:0 12px; border-radius:var(--dsw-radius-md); }
 .atm-createGroup { display:inline-flex; align-items:stretch; }
-.atm-createPrimary { border-top-right-radius:0; border-bottom-right-radius:0; display:inline-flex; align-items:center; gap:6px; }
-.atm-createMore { height:32px; width:32px; padding:0; border-radius:0 var(--dsw-radius-md) var(--dsw-radius-md) 0; border-left:.5px solid color-mix(in srgb, var(--dsw-alias-label-primary-foreground) 30%, transparent); display:inline-flex; align-items:center; justify-content:center; }
+.atm-createPrimary { border-top-right-radius:0; border-bottom-right-radius:0; display:inline-flex; align-items:center; justify-content:center; gap:4px; }
+.atm-buttonIcon { display:inline-flex; flex:none; align-items:center; justify-content:center; width:16px; height:16px; }
+.atm-createMore { height:32px; width:32px; padding:0; border-radius:0 var(--dsw-radius-md) var(--dsw-radius-md) 0; border-left:1px solid color-mix(in srgb, var(--dsw-alias-label-primary-foreground) 30%, transparent); display:inline-flex; align-items:center; justify-content:center; }
 .atm-createGroup { position:relative; }
 .atm-createMenu { position:absolute; z-index:60; top:36px; right:0; min-width:190px; padding:4px; border:.5px solid var(--dsw-alias-border-l2); border-radius:var(--dsw-radius-md); background:var(--dsw-alias-bg-layer-3,var(--dsw-alias-bg-base)); box-shadow:var(--dsw-elevation-panel,0 8px 28px rgba(0,0,0,.2)); }
 .atm-createMenuItem { display:flex; width:100%; min-height:32px; align-items:center; padding:4px 10px; border:0; border-radius:var(--dsw-radius-sm); background:transparent; color:var(--dsw-alias-label-primary); font-size:13px; text-align:left; cursor:pointer; }
@@ -10609,7 +10610,7 @@ body .dsh-ap-dialog-scrim { z-index: 1001; }
 .atm-empty { display:flex; flex-direction:column; align-items:center; padding:48px 20px; text-align:center; color:var(--dsw-alias-label-tertiary); font-size:14px; line-height:22.4px; }
 .atm-list:not(.atm-listWithRecommendations) > .atm-empty { flex:1; justify-content:center; min-height:280px; box-sizing:border-box; }
 .atm-emptyIllustration { flex:none; width:110px; max-width:100%; height:auto; margin-bottom:12px; }
-.atm-empty h2 { margin:0 0 8px; color:var(--dsw-alias-label-primary); font-size:14px; font-weight:500; }
+.atm-empty h2 { margin:0 0 8px; font-size:14px; font-weight:400; }
 .atm-emptyAction { height:36px; margin-top:16px; padding:0 14px; font-size:14px; line-height:22px; }
 .atm-recommendations { container-type:inline-size; margin-top:8px; }
 .atm-recommendationsHeading { margin:0 0 6px; padding:0 12px; color:var(--dsw-alias-label-tertiary); font-size:13px; line-height:20px; font-weight:500; }
@@ -10621,7 +10622,7 @@ body .dsh-ap-dialog-scrim { z-index: 1001; }
 .atm-tile [data-fill] { fill:currentColor; fill-opacity:.16; }
 .atm-tileGlyph { flex:none; width:20px; height:20px; }
 .atm-tilePlus { display:none; flex:none; }
-.atm-recommendation:focus-visible .atm-tileGlyphSeat, .atm-recommendation:hover .atm-tileGlyphSeat { display:none; }
+.atm-recommendation:focus-visible .atm-tileGlyph, .atm-recommendation:hover .atm-tileGlyph { display:none; }
 .atm-recommendation:focus-visible .atm-tilePlus, .atm-recommendation:hover .atm-tilePlus { display:block; }
 .atm-recommendationContent,.atm-recommendationDetails { display:flex; flex-direction:column; min-width:0; }
 .atm-recommendationContent { flex:1; }
@@ -10699,7 +10700,8 @@ body .dsh-ap-dialog-scrim { z-index: 1001; }
 .atm-editorField > input:focus { border-color:var(--dsw-alias-state-business-primary); }
 .atm-detailScroll { padding-right:15px; }
 .atm-detail { flex-basis:calc(47% + 1px); }
-.atm-emptyAction,.atm-saveFooter > button { display:flex; align-items:center; justify-content:center; gap:4px; height:32px; padding:0 14px; border:0; border-radius:var(--dsw-radius-lg); box-shadow:inset 0 0 0 1px rgba(0,0,0,.12); font-size:13px; line-height:22px; }
+.atm-saveFooter > button { display:flex; align-items:center; justify-content:center; gap:4px; height:32px; padding:0 14px; border:0; border-radius:var(--dsw-radius-lg); box-shadow:inset 0 0 0 1px rgba(0,0,0,.12); font-size:13px; line-height:22px; }
+.atm-emptyAction { display:flex; align-items:center; justify-content:center; gap:4px; height:36px; padding:0 14px; border:1px solid transparent; border-radius:var(--dsw-radius-md); box-shadow:inset 0 0 0 1px rgba(0,0,0,.12); font-size:14px; line-height:22px; }
 body[data-ds-dark-theme] .atm-emptyAction,body[data-ds-dark-theme] .atm-saveFooter > button { box-shadow:inset 0 0 0 1px rgba(255,255,255,.16); }
 .atm-saveFooter > .st-primaryButton { box-shadow:none; }
 .st-generalSection .st-prefRow { min-height:0; }

@@ -12666,8 +12666,8 @@ fn AutomationTasksPage(state: ShellState) -> impl IntoView {
           <div class="atm-pageHeading">
             <h1 tabindex="-1">{move || copy_value(&state.locale.get(), "schedule.manager:title")}</h1>
             <div class="atm-creationActions"><span class="atm-createGroup" role="group" aria-label=move || copy_value(&state.locale.get(), "schedule.manager:host.create")>
-              <button type="button" class="st-primaryButton atm-headerAction atm-createPrimary" on:click=move |_| automation_prefill_new_session(state, Some(copy_value(&state.locale.get(), "schedule.manager:host.createPrompt")))>{plus_icon(13)}<span>{move || copy_value(&state.locale.get(), "schedule.manager:new.action")}</span></button>
-              <button type="button" class="st-primaryButton atm-createMore" aria-label=move || copy_value(&state.locale.get(), "schedule.manager:host.createMethod") aria-haspopup="menu" aria-expanded=move || state.automation_create_menu_open.get().to_string() on:click=move |_| state.automation_create_menu_open.update(|open| *open = !*open)>{chevron_down_icon(12)}</button>
+              <button type="button" class="st-primaryButton atm-headerAction atm-createPrimary" on:click=move |_| automation_prefill_new_session(state, Some(copy_value(&state.locale.get(), "schedule.manager:host.createPrompt")))><span class="atm-buttonIcon">{plus_icon(13)}</span>{move || copy_value(&state.locale.get(), "schedule.manager:new.action")}</button>
+              <button type="button" class="st-primaryButton atm-createMore" aria-label=move || copy_value(&state.locale.get(), "schedule.manager:host.createMethod") aria-haspopup="menu" aria-expanded=move || state.automation_create_menu_open.get().to_string() on:click=move |_| state.automation_create_menu_open.update(|open| *open = !*open)><span class="atm-buttonIcon">{chevron_down_icon(12)}</span></button>
               {move || state.automation_create_menu_open.get().then(|| view! {
                 <div class="atm-createMenu" role="menu">
                   <button type="button" role="menuitem" class="atm-createMenuItem" on:click=move |_| { state.automation_create_menu_open.set(false); automation_prefill_new_session(state, Some(copy_value(&state.locale.get(), "schedule.manager:host.createPrompt"))); }><span class="atm-createMenuIcon">{reference_session_icon(14)}</span><span class="atm-createMenuLabel">{copy_value(&state.locale.get(), "schedule.manager:host.chatCreate")}</span></button>
@@ -12722,7 +12722,7 @@ fn AutomationTasksPage(state: ShellState) -> impl IntoView {
                         let prompt = copy_value(&locale, &format!("schedule.manager:recommend.{id}.prompt"));
                         view! {
                           <li><button type="button" class="atm-recommendation" aria-label=title_label on:click=move |_| automation_prefill_new_session(state, Some(prompt.clone()))>
-                            <span class="atm-tile"><span class="atm-tileGlyphSeat">{recommendation_glyph(id)}</span><span class="atm-tilePlus">{plus_icon(18)}</span></span>
+                            <span class="atm-tile">{recommendation_glyph(id)}<span class="atm-tilePlus">{plus_icon(18)}</span></span>
                             <span class="atm-recommendationContent"><span class="atm-recommendationTitle">{title}</span><span class="atm-recommendationDetails"><span class="atm-recommendationDescription">{copy_value(&locale, &format!("schedule.manager:recommend.{id}.description"))}</span><span class="atm-recommendationWhen">{clock_icon(14)}{copy_value(&locale, &format!("schedule.manager:recommend.{id}.schedule"))}</span></span></span>
                           </button></li>
                         }
