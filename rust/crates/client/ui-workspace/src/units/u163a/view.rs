@@ -610,6 +610,9 @@ impl WorkspacePicker {
     }
 
     pub fn replace_choices(&mut self, choices: Vec<WorkspaceChoice>, cx: &mut Context<Self>) {
+        if self.choices == choices {
+            return;
+        }
         self.choices = choices;
         self.refresh_rows(cx);
     }
