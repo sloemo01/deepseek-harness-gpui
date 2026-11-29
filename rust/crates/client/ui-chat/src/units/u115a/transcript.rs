@@ -73,6 +73,7 @@ pub struct SystemPromptInteraction {
 pub struct ProcessRowInteraction {
     pub open: bool,
     pub toggle: RowCallback,
+    pub inspect: Option<RowCallback>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -1771,7 +1772,7 @@ fn native_tool_row(
             }
         }),
         open_file: None,
-        inspect: None,
+        inspect: interaction.and_then(|state| state.inspect.clone()),
         open_url: None,
         panel: None,
     };
