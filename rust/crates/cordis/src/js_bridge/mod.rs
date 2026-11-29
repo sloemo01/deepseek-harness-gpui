@@ -97,6 +97,23 @@ pub trait JsApprovalHandler: Send + Sync {
     fn cancel(&self, _request_id: &str) {}
 }
 
+/// Native owner answering worker-originated oracle service operations outside
+/// mirrored tool executions.
+///
+/// Oracle service surfaces such as `ctx.subagents` and `ctx.agents` are live
+/// in-process objects in the TypeScript runtime; inside the isolated worker
+/// they appear as projections whose operations cross the transport here.
+/// `service` names the projection operation (`subagents/startActivation`, for
+/// example). Implementations resolve live Agent/Session identity facts —
+/// which cannot cross the JSON transport as objects — against the canonical
+/// native registries, preserving the oracle's exact-live authority rule.
+#[async_trait]
+pub trait JsHostServiceHandler: Send + Sync {
+    /// Invoke one projection operation, or return `Ok(None)` when this handler
+    /// does not own the named operation.
+    async fn call(&self, service: &str, params: Value) -> Result<Option<Value>, String>;
+}
+
 /// Sized service wrapper publishing one [`JsToolMirror`] on a native
 /// [`crate::Context`] (trait objects cannot be provided directly).
 pub struct JsToolMirrorService(pub Arc<dyn JsToolMirror>);

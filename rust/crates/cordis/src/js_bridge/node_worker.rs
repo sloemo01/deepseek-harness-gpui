@@ -12,9 +12,9 @@
 
 use crate::js_bridge::{
     EvalScope, EvalValue, JsActivation, JsApprovalHandler, JsApprovalRequest, JsBridge,
-    JsBridgeError, JsDisposeReport, JsLogLevel, JsLogRecord, JsPluginMetadata, JsPluginSpec,
-    JsToolExecFacts, JsToolInvocationHost, JsToolInvokeOutcome, JsWebIndexTapCapture,
-    JsWebRouteRequest, JsWebRouteResponse,
+    JsBridgeError, JsDisposeReport, JsHostServiceHandler, JsLogLevel, JsLogRecord,
+    JsPluginMetadata, JsPluginSpec, JsToolExecFacts, JsToolInvocationHost, JsToolInvokeOutcome,
+    JsWebIndexTapCapture, JsWebRouteRequest, JsWebRouteResponse,
 };
 use dsh_prelude::{
     async_trait,
@@ -95,6 +95,7 @@ pub struct NodeJsBridge {
     next_id: AtomicU64,
     invocation_hosts: Arc<Mutex<HashMap<String, Arc<dyn JsToolInvocationHost>>>>,
     approval_handler: Arc<std::sync::Mutex<Option<Arc<dyn JsApprovalHandler>>>>,
+    host_service_handler: Arc<std::sync::Mutex<Option<Arc<dyn JsHostServiceHandler>>>>,
 }
 
 impl Default for NodeJsBridge {
@@ -111,6 +112,7 @@ impl NodeJsBridge {
             next_id: AtomicU64::new(1),
             invocation_hosts: Arc::new(Mutex::new(HashMap::new())),
             approval_handler: Arc::new(std::sync::Mutex::new(None)),
+            host_service_handler: Arc::new(std::sync::Mutex::new(None)),
         }
     }
 
@@ -122,6 +124,41 @@ impl NodeJsBridge {
             .approval_handler
             .lock()
             .expect("js approval handler poisoned") = handler;
+    }
+
+    /// Install the native owner answering worker-projection service operations
+    /// (`subagents/…`, `agents/…`). Composition installs it after boot, ahead
+    /// of every plugin operation that crosses the bridge.
+    pub fn set_host_service_handler(&self, handler: Option<Arc<dyn JsHostServiceHandler>>) {
+        *self
+            .host_service_handler
+            .lock()
+            .expect("js host service handler poisoned") = handler;
+    }
+
+    /// Push one mirror-maintenance event into the worker outside any
+    /// request/response pair. Worker projections apply these to their local
+    /// mirror so oracle-synchronous reads (`agents.list`, tree residency)
+    /// observe the same state the native registries publish. No-op when the
+    /// worker has not been spawned.
+    pub async fn push_event(&self, name: &str, args: Value) {
+        let frame = {
+            let worker = self.worker.lock().await;
+            let Some(worker) = worker.as_ref() else {
+                return;
+            };
+            (worker.stdin.clone(),)
+        };
+        let Ok(mut line) =
+            serde_json::to_string(&json!({"pushEvent": {"name": name, "args": args}}))
+        else {
+            return;
+        };
+        line.push('\n');
+        let mut stdin = frame.0.lock().await;
+        if stdin.write_all(line.as_bytes()).await.is_ok() {
+            let _ = stdin.flush().await;
+        }
     }
 
     fn spawn_worker(&self) -> Result<WorkerProcess, JsBridgeError> {
@@ -167,6 +204,7 @@ impl NodeJsBridge {
         let reader_stdin = stdin.clone();
         let reader_hosts = self.invocation_hosts.clone();
         let approval_handler = self.approval_handler.clone();
+        let host_service_handler = self.host_service_handler.clone();
         let reader = tokio::spawn(async move {
             // Frames are newline-delimited JSON. The worker bounds its own
             // serialized output, but the host must never buffer an unbounded
@@ -247,9 +285,13 @@ impl NodeJsBridge {
                         .lock()
                         .expect("js approval handler poisoned")
                         .clone();
+                    let host_handler = host_service_handler
+                        .lock()
+                        .expect("js host service handler poisoned")
+                        .clone();
                     let stdin = reader_stdin.clone();
                     tokio::spawn(async move {
-                        answer_service_call(frame, handler, stdin).await;
+                        answer_service_call(frame, handler, host_handler, stdin).await;
                     });
                     continue;
                 }
@@ -933,6 +975,7 @@ async fn answer_host_invoke(
 async fn answer_service_call(
     frame: Value,
     handler: Option<Arc<dyn JsApprovalHandler>>,
+    host_handler: Option<Arc<dyn JsHostServiceHandler>>,
     stdin: Arc<Mutex<ChildStdin>>,
 ) {
     let Some(call_id) = frame
@@ -976,8 +1019,24 @@ async fn answer_service_call(
             }
             json!({"serviceCall": call_id, "ok": true, "result": Value::Null})
         }
-        _ => {
-            json!({"serviceCall": call_id, "ok": false, "error": {"message": "unknown worker service call"}})
+        other => {
+            let service = other.unwrap_or("").to_owned();
+            let params = frame.get("params").cloned().unwrap_or(Value::Null);
+            let outcome = match &host_handler {
+                Some(host) => host.call(&service, params).await,
+                None => Ok(None),
+            };
+            match outcome {
+                Ok(Some(result)) => {
+                    json!({"serviceCall": call_id, "ok": true, "result": result})
+                }
+                Ok(None) => {
+                    json!({"serviceCall": call_id, "ok": false, "error": {"message": "unknown worker service call"}})
+                }
+                Err(message) => {
+                    json!({"serviceCall": call_id, "ok": false, "error": {"message": message}})
+                }
+            }
         }
     };
     let Ok(mut line) = serde_json::to_string(&response) else {
@@ -1277,6 +1336,286 @@ function resolveServiceCall(frame) {
     pending.reject(new Error(frame.error?.message ?? 'native service call failed'));
   }
   return true;
+}
+
+// ---------------------------------------------------------------------------
+// Agent-plane and subagent-plane mirror projections.
+//
+// In the oracle both services are live in-process objects: `ctx.agents` is the
+// canonical live-Agent registry and `ctx.subagents` the activation-owned tree
+// runtime. Object identity and oracle-synchronous reads (`rootOf`,
+// `manager.resident`, `agents.list`) cannot cross the JSON transport, so the
+// native host pushes roster/tree snapshots (`pushEvent` frames) whenever the
+// canonical registries change and these projections maintain a local mirror.
+// Operations forward to the native service, which re-resolves exact live
+// identity facts against the canonical registry — preserving the oracle's
+// authority rule that stale or forged Agent references are rejected.
+// ---------------------------------------------------------------------------
+
+const agentMirror = new Map();
+const agentFactsById = new Map();
+const subagentMirror = {
+  links: new Map(),
+  providers: new Map(),
+  maxActive: 0,
+};
+const residentMirror = new Map();
+
+function agentIdOf(value) {
+  if (typeof value === 'string') return value;
+  if (value && typeof value.id === 'string') return value.id;
+  return undefined;
+}
+
+function mirrorAgent(id) {
+  const existing = agentMirror.get(id);
+  if (existing !== undefined) return existing;
+  const facts = agentFactsById.get(id) ?? {};
+  const disposers = new Set();
+  const listeners = new Map();
+  const agent = {
+    id,
+    session: {
+      header: {
+        parentSession: facts.parentSessionId,
+        cwd: facts.cwd,
+      },
+      seq: 0,
+      events: [],
+    },
+    followup(message) {
+      return hostServiceCall('agents/message', { agentId: id, kind: 'followup', message });
+    },
+    steer(message) {
+      return hostServiceCall('agents/message', { agentId: id, kind: 'steer', message });
+    },
+    inject(message) {
+      return hostServiceCall('agents/message', { agentId: id, kind: 'inject', message });
+    },
+    whenIdle() {
+      return hostServiceCall('agents/whenIdle', { agentId: id }).then(() => undefined);
+    },
+  };
+  agent.ctx = {
+    effect(disposer) {
+      if (typeof disposer === 'function') disposers.add(disposer);
+    },
+    on(event, listener) {
+      if (!listeners.has(event)) listeners.set(event, new Set());
+      listeners.get(event).add(listener);
+      return () => listeners.get(event)?.delete(listener);
+    },
+    tools: {
+      restrict(filter) {
+        const ask = hostServiceCall('agents/restrictTools', { agentId: id, filter }).catch(() => undefined);
+        let revoked = false;
+        return () => {
+          if (revoked) return;
+          revoked = true;
+          void ask.then((revocationId) => {
+            if (typeof revocationId === 'string') {
+              return hostServiceCall('agents/revokeToolsRestriction', { agentId: id, revocationId }).catch(() => undefined);
+            }
+            return undefined;
+          });
+        };
+      },
+    },
+    __dispose() {
+      for (const dispose of [...disposers]) {
+        try { dispose(); } catch { /* disposal containment */ }
+      }
+      disposers.clear();
+      listeners.clear();
+    },
+  };
+  agentMirror.set(id, agent);
+  return agent;
+}
+
+function applyAgentFacts(facts) {
+  agentFactsById.set(facts.id, facts);
+  const agent = agentMirror.get(facts.id);
+  if (agent !== undefined) {
+    agent.session.header.parentSession = facts.parentSessionId;
+    agent.session.header.cwd = facts.cwd;
+  }
+}
+
+function applyAgentSnapshot(roster) {
+  if (!Array.isArray(roster)) return;
+  const seen = new Set();
+  for (const facts of roster) {
+    if (!facts || typeof facts.id !== 'string') continue;
+    seen.add(facts.id);
+    applyAgentFacts(facts);
+    mirrorAgent(facts.id);
+  }
+  for (const [id, agent] of [...agentMirror]) {
+    if (seen.has(id)) continue;
+    agent.ctx.__dispose();
+    agentMirror.delete(id);
+    agentFactsById.delete(id);
+  }
+}
+
+function applySubagentSnapshot(snapshot) {
+  if (!snapshot || typeof snapshot !== 'object') return;
+  subagentMirror.links.clear();
+  for (const child of snapshot.children ?? []) {
+    if (!child || typeof child.childId !== 'string') continue;
+    subagentMirror.links.set(child.childId, {
+      parentId: child.parentId,
+      rootId: child.rootId,
+      ancestors: Array.isArray(child.ancestors) ? [...child.ancestors] : [],
+    });
+  }
+  subagentMirror.providers.clear();
+  for (const provider of snapshot.providers ?? []) {
+    if (!provider || typeof provider.name !== 'string') continue;
+    subagentMirror.providers.set(provider.name, provider);
+  }
+  subagentMirror.maxActive = typeof snapshot.maxActive === 'number' ? snapshot.maxActive : 0;
+  residentMirror.clear();
+  for (const [childId, link] of subagentMirror.links) {
+    const root = agentMirror.get(link.rootId);
+    if (root === undefined) continue;
+    residentMirror.set(childId, {
+      root,
+      childId,
+      ancestors: [...link.ancestors],
+      path: childId,
+    });
+  }
+}
+
+function applyPushEvent(event) {
+  if (!event || typeof event.name !== 'string') return;
+  if (event.name === 'agents/snapshot') applyAgentSnapshot(event.args);
+  else if (event.name === 'subagents/snapshot') applySubagentSnapshot(event.args);
+}
+
+function makeAgentsProjection() {
+  return {
+    __bridgeProjection: 'agents',
+    list() {
+      return [...agentMirror.values()];
+    },
+    get(id) {
+      return agentMirror.get(agentIdOf(id) ?? '');
+    },
+  };
+}
+
+function makeSubagentsProjection() {
+  const manager = {
+    resident: residentMirror,
+    deliverToMember(root, childId, content, options) {
+      return hostServiceCall('subagents/deliverToMember', {
+        rootId: agentIdOf(root),
+        childId: agentIdOf(childId),
+        content,
+        source: options?.source,
+        delivery: options?.delivery,
+      });
+    },
+    dispose(activation) {
+      const childId = typeof activation === 'string'
+        ? activation
+        : activation?.childId ?? activation?.id;
+      return hostServiceCall('subagents/disposeMember', { childId: agentIdOf(childId) });
+    },
+  };
+  return {
+    __bridgeProjection: 'subagents',
+    manager,
+    rootOf(caller) {
+      const callerId = agentIdOf(caller);
+      if (callerId === undefined || !agentMirror.has(callerId)) {
+        throw new Error('subagent tree access requires the exact live caller');
+      }
+      let current = callerId;
+      const seen = new Set();
+      while (!seen.has(current)) {
+        seen.add(current);
+        const link = subagentMirror.links.get(current);
+        if (link === undefined) {
+          const agent = agentMirror.get(current);
+          if (agent === undefined) {
+            throw new Error('subagent tree access requires the exact live caller');
+          }
+          return agent;
+        }
+        current = link.parentId;
+      }
+      throw new Error('subagent parent cycle detected');
+    },
+    capacityOf(caller) {
+      const root = this.rootOf(caller);
+      let active = 0;
+      for (const link of subagentMirror.links.values()) {
+        if (link.rootId === root.id) active += 1;
+      }
+      return { active, max: subagentMirror.maxActive };
+    },
+    prompt(request) {
+      return hostServiceCall('subagents/prompt', { request });
+    },
+    startActivation(spec) {
+      return hostServiceCall('subagents/startActivation', { spec }).then((facts) => {
+        const childId = typeof facts?.id === 'string' ? facts.id : undefined;
+        const activation = Object.assign({}, facts, {
+          result: childId === undefined
+            ? Promise.reject(new Error('subagent activation receipt lacks a child id'))
+            : hostServiceCall('subagents/activationResult', { childId }),
+          dispose: () => hostServiceCall('subagents/disposeMember', { childId }),
+        });
+        void activation.result.catch(() => undefined);
+        return activation;
+      });
+    },
+    sendMessage(sender, targetId, content, options) {
+      return hostServiceCall('subagents/sendMessage', {
+        senderId: agentIdOf(sender),
+        targetId: agentIdOf(targetId),
+        content,
+        options,
+      });
+    },
+    interrupt(targetSessionId, authority) {
+      void hostServiceCall('subagents/interrupt', {
+        targetId: agentIdOf(targetSessionId),
+        authority: authority?.kind,
+        agentId: agentIdOf(authority?.agent),
+      }).catch(() => undefined);
+    },
+    drainDescendants(parents) {
+      return hostServiceCall('subagents/drainDescendants', {
+        parentIds: (Array.isArray(parents) ? parents : [parents]).map(agentIdOf),
+      });
+    },
+    drainChildren(parent, ids) {
+      return hostServiceCall('subagents/drainChildren', {
+        parentId: agentIdOf(parent),
+        childIds: (Array.isArray(ids) ? ids : []).map(agentIdOf),
+      });
+    },
+    waitForTreeWork(root) {
+      return hostServiceCall('subagents/waitForTreeWork', { rootId: agentIdOf(root) });
+    },
+    resolveName(caller, name) {
+      return hostServiceCall('subagents/resolveName', { callerId: agentIdOf(caller), name });
+    },
+    namesOf(agent) {
+      return hostServiceCall('subagents/namesOf', { agentId: agentIdOf(agent) });
+    },
+    list() {
+      return [...subagentMirror.providers.keys()];
+    },
+    getProvider(name) {
+      return subagentMirror.providers.get(name);
+    },
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -2352,7 +2691,29 @@ function installBridgeProjections(scope, scopeServices) {
     serviceRegistry.loader = getWorkerRootContext().loader;
     serviceOwners.set('loader', 'bridge-projection');
   }
+  if (names.includes('agents') && serviceRegistry.agents === undefined) {
+    serviceRegistry.agents = makeAgentsProjection();
+    serviceOwners.set('agents', 'bridge-projection');
+  }
+  if (names.includes('subagents') && serviceRegistry.subagents === undefined) {
+    serviceRegistry.subagents = makeSubagentsProjection();
+    serviceOwners.set('subagents', 'bridge-projection');
+  }
+  // Hydrate the agent/subagent mirror once per worker. Mutations arrive as
+  // host pushes afterwards; this pull covers everything admitted before the
+  // worker spawned.
+  if ((serviceRegistry.agents !== undefined || serviceRegistry.subagents !== undefined) && !mirrorHydrationRequested) {
+    mirrorHydrationRequested = true;
+    void hostServiceCall('mirror/snapshot', {}).then((snapshot) => {
+      if (snapshot && typeof snapshot === 'object') {
+        applyAgentSnapshot(snapshot.agents);
+        applySubagentSnapshot(snapshot.subagents);
+      }
+    }).catch(() => undefined);
+  }
 }
+
+let mirrorHydrationRequested = false;
 
 function makeContextView(scope, effectiveEnv) {
   const { dshHomePath, dshPath } = makePathHelpers(scope, effectiveEnv);
@@ -3409,6 +3770,10 @@ rl.on('line', async (line) => {
     req = JSON.parse(line);
   } catch (error) {
     writeRaw(JSON.stringify({ id: 0, ok: false, error: { kind: 'protocol', message: String(error) } }) + '\n');
+    return;
+  }
+  if (req.pushEvent) {
+    applyPushEvent(req.pushEvent);
     return;
   }
   if (req.hostResult) {
