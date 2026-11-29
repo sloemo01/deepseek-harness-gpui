@@ -1,0 +1,10 @@
+{"action": "runtime_lock_observed", "owner": "lane=file-glob-grep-tools-residual; pid=95719; acquired=2026-11-29T09:36:57Z", "utc": "2026-11-29T09:39:00.475967Z"}
+{"action": "runtime_lock_observed", "owner": "lane=file-glob-grep-tools-residual; pid=95719; acquired=2026-11-29T09:36:57Z", "utc": "2026-11-29T09:39:20.606193Z"}
+{"action": "runtime_lock_observed", "owner": "lane=file-glob-grep-tools-residual; pid=95719; acquired=2026-11-29T09:36:57Z", "utc": "2026-11-29T09:39:40.759453Z"}
+{"action": "runtime_lock_observed", "owner": "lane=file-glob-grep-tools-residual; pid=95719; acquired=2026-11-29T09:36:57Z", "utc": "2026-11-29T09:40:00.889650Z"}
+{"action": "runtime_lock_observed", "owner": "lane=composer-icons-geometry-residual; pid=98014; acquired=2026-11-29T09:40:13.062267Z", "utc": "2026-11-29T09:40:20.016978Z"}
+{"action": "runtime_lock_observed", "owner": "lane=slash-enter-execution-residual; pid=597; acquired_at=2026-11-29T09:40:30.266824Z", "utc": "2026-11-29T09:40:40.115364Z"}
+{"action": "runtime_lock_observed", "owner": "lane=runtime-smoke-version-preview; pid=98905; acquired=2026-11-29T09:40:46.681147Z", "utc": "2026-11-29T09:41:00.207609Z"}
+{"action": "runtime_lock_observed", "owner": "lane=file-glob-grep-tools-residual; pid=10282; acquired=2026-11-29T09:41:16Z", "utc": "2026-11-29T09:41:20.283554Z"}
+{"action": "runtime_lock_observed", "owner": "lane=file-glob-grep-tools-residual; pid=10282; acquired=2026-11-29T09:41:16Z", "utc": "2026-11-29T09:41:40.467925Z"}
+second-wait-terminated-before-acquisition

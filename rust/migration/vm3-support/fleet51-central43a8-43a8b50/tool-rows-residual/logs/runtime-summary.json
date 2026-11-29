@@ -1,0 +1,9 @@
+{
+  "status": "runtime-blocked-lock-contention",
+  "binary_built_at": "2026-11-29T09:24:01.185045+00:00",
+  "binary_verified_at": "2026-11-29T09:24:50.782452+00:00",
+  "lock": "/tmp/dsh51-runtime-lock",
+  "launched_at": "",
+  "screenshot_time": "",
+  "note": "fresh exact binary sha256 verified, but the lane never acquired the mandatory shared runtime lock; other fleet lanes continuously owned it for >7 minutes. No dsh/dsh-gpui process was launched and no runtime screenshot was taken. Static oracle comparison is decisive independently."
+}

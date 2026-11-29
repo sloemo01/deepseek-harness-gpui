@@ -1,0 +1,49 @@
+330: /// Refuse a would-be image-limit-breaking batch as a whole and return its copy key/args.
+331: pub fn intake_rejection(
+332:     language: &str,
+333:     files: &[IntakeFile],
+334:     existing_image_count: usize,
+335:     existing_image_bytes: u64,
+336:     continuable_child: bool,
+337:     limits: Option<ImageAttachmentLimits>,
+338: ) -> Option<String> {
+339:     if continuable_child
+340:         && files
+341:             .iter()
+342:             .any(|file| file.directory || !is_image_media_type(&file.media_type))
+343:     {
+344:         return Some(l10n::t(language, "image.unsupportedType", &[]));
+345:     }
+346:     let limits = limits?;
+347:     let images = files
+348:         .iter()
+349:         .filter(|file| limits.media_types.contains(&file.media_type.as_str()))
+350:         .collect::<Vec<_>>();
+351:     if existing_image_count + images.len() > limits.max_images_per_message {
+352:         return Some(l10n::t(
+353:             language,
+354:             "image.tooMany",
+355:             &[("count", &limits.max_images_per_message.to_string())],
+356:         ));
+357:     }
+358:     if images
+359:         .iter()
+360:         .any(|file| file.bytes > limits.max_image_bytes)
+361:     {
+362:         return Some(l10n::t(
+363:             language,
+364:             "image.fileTooLarge",
+365:             &[("size", &image_size_text(limits.max_image_bytes))],
+366:         ));
+367:     }
+368:     let total = existing_image_bytes + images.iter().map(|file| file.bytes).sum::<u64>();
+369:     if total > limits.max_message_image_bytes {
+370:         return Some(l10n::t(
+371:             language,
+372:             "image.totalTooLarge",
+373:             &[("size", &image_size_text(limits.max_message_image_bytes))],
+374:         ));
+375:     }
+376:     None
+377: }
+378: 

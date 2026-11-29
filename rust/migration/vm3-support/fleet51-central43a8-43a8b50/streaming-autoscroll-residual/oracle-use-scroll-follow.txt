@@ -1,0 +1,33 @@
+--- packages/client/ui-chat/src/client/chat/use-scroll-follow.ts:27-31
+    27	  /**
+    28	   * @param following - initial follow intent.
+    29	   * @param threshold - accepted distance from the floor, in pixels.
+    30	   */
+    31	  constructor(private following: boolean, private readonly threshold: number) {}
+--- packages/client/ui-chat/src/client/chat/use-scroll-follow.ts:62-68
+    62	  /**
+    63	   * Classify bottom arrivals using this scrollport's own tolerance.
+    64	   * @param metrics - current scroll geometry.
+    65	   * @returns whether the position is within the follow threshold.
+    66	   */
+    67	  nearBottom(metrics: ViewportMetrics): boolean { return Math.abs(metrics.floor - metrics.top) <= this.threshold }
+    68	
+--- packages/client/ui-chat/src/client/chat/use-scroll-follow.ts:90-107
+    90	  sample(metrics: ViewportMetrics, movedByReader = this.sampledTop === undefined
+    91	    || Math.abs(metrics.top - this.sampledTop) > 0.5): boolean {
+    92	    this.sampledTop = metrics.top
+    93	    if (!this.animating && movedByReader) this.following = this.nearBottom(metrics)
+    94	    return this.active
+    95	  }
+    96	
+    97	  /**
+    98	   * Settle native scrolling; an off-target stop releases follow intent.
+    99	   * @param metrics - actual geometry delivered at scrollend.
+   100	   * @returns follow intent after completing or interrupting native motion.
+   101	   */
+   102	  settle(metrics: ViewportMetrics): boolean {
+   103	    const target = this.target
+   104	    this.target = null
+   105	    return this.sample(metrics, target === null ? undefined
+   106	      : Math.abs(metrics.top - Math.min(target, metrics.floor)) > this.threshold)
+   107	  }

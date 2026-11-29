@@ -1,0 +1,79 @@
+## session.rs running snapshot lines 389-406
+   389	        SessionSnapshot {
+   390	            session_id: self.session_id.clone(),
+   391	            pending_submissions: state.accepted_submissions.clone(),
+   392	            running: state.running,
+   393	            subagent,
+   394	            removed: state.removed,
+   395	            open_state: state.open_state,
+   396	            open_error: state.open_error.clone(),
+   397	            has_more: state.has_more,
+   398	            history_was_partial: state.history_was_partial,
+   399	            loading_older: state.history_load_status == HistoryLoadStatus::Loading,
+   400	            history_load_status: state.history_load_status,
+   401	            prompt_error: state.prompt_error.clone(),
+   402	            blank: state.blank,
+   403	            last_agent_error: state.last_agent_error.clone(),
+   404	            prompt_attempted: state.prompt_attempted,
+   405	            awaiting_first_turn: state.first_prompt_pending_turn && !state.blank,
+   406	        }
+
+## session.rs handle_running lines 1008-1032
+  1008	    pub fn handle_running(&self, running: bool) {
+  1009	        let changed = {
+  1010	            let mut state = self.lock();
+  1011	            let mut changed = false;
+  1012	            if running && state.blank {
+  1013	                state.blank = false;
+  1014	                changed = true;
+  1015	            }
+  1016	            if running {
+  1017	                state.first_prompt_pending_turn = false;
+  1018	            }
+  1019	            if state.running != running {
+  1020	                state.running = running;
+  1021	                changed = true;
+  1022	            }
+  1023	            changed
+  1024	        };
+  1025	        if changed {
+  1026	            self.mark_dirty();
+  1027	        }
+  1028	    }
+  1029	
+  1030	    /// Install or clear the catalog-discovered transport address.
+  1031	    pub fn configure_subagent(self: &Arc<Self>, address: Option<SubagentAddress>) {
+  1032	        let same = {
+
+## main.rs composer running projection lines 18912-18942
+ 18912	        ) = {
+ 18913	            let runtime = self.runtime.read(cx);
+ 18914	            let session_facts = runtime.session.as_ref().map(|session| {
+ 18915	                let snapshot = session.snapshot();
+ 18916	                let inbox = session
+ 18917	                    .projections
+ 18918	                    .get("inbox")
+ 18919	                    .map(|inbox| decode_inbox_projection(&inbox));
+ 18920	                let plan_active = session
+ 18921	                    .projections
+ 18922	                    .get("plan")
+ 18923	                    .and_then(|plan| {
+ 18924	                        let active = plan.get("active").and_then(Value::as_bool)?;
+ 18925	                        let pending = plan
+ 18926	                            .get("pending")
+ 18927	                            .and_then(Value::as_bool)
+ 18928	                            .unwrap_or(false);
+ 18929	                        Some(if pending { !active } else { active })
+ 18930	                    })
+ 18931	                    .unwrap_or(false);
+ 18932	                (
+ 18933	                    snapshot.running,
+ 18934	                    snapshot.subagent,
+ 18935	                    snapshot.removed,
+ 18936	                    Some(snapshot.open_state),
+ 18937	                    !snapshot.pending_submissions.is_empty(),
+ 18938	                    inbox.as_ref().map_or(0, |inbox| inbox.next_turn.len()),
+ 18939	                    inbox.as_ref().is_some_and(|inbox| {
+ 18940	                        inbox.next_step.iter().any(HubQueuedMessage::is_user_source)
+ 18941	                    }),
+ 18942	                    session

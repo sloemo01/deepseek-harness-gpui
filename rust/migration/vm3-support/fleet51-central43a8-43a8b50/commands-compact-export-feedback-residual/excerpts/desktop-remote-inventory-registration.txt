@@ -1,0 +1,19 @@
+# exact commit 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 rust/apps/dsh/src/desktop_remote.rs:806-823
+   806	    // The desktop owner client may name every unary endpoint the composed
+   807	    // dispatcher implements, exactly as the oracle desktop Host exposes its
+   808	    // full gateway surface to the owner. Deriving the route set from the
+   809	    // dispatcher inventory — instead of a second handwritten copy — is the
+   810	    // durable fix for the missing-route defect class (`commands/list`,
+   811	    // `terminal/create` 404s): an implemented endpoint can never again be
+   812	    // left unregistered. The inventory is bounded by the dispatcher's
+   813	    // registered method set, and each registration is an Arc-owned endpoint
+   814	    // dropped with the router.
+   815	    for endpoint in dispatcher_unary_endpoints {
+   816	        let target: Arc<dyn RemoteEndpoint> = Arc::new(GatewayEndpoint {
+   817	            endpoint: endpoint.clone(),
+   818	            gateway: gateway.clone(),
+   819	        });
+   820	        register(router, &endpoint, target)?;
+   821	    }
+   822	
+   823	    Ok(gateway)

@@ -1,0 +1,12 @@
+{"action": "probe_started", "pid": 96796, "utc": "2026-11-29T09:29:00.812793Z"}
+{"action": "lock_busy", "owner": "lane=composer-icons-geometry-residual\npid=79237\nacquired=2026-11-29T09:29:00.784057Z\n", "utc": "2026-11-29T09:29:00.813174Z"}
+{"action": "lock_busy", "owner": "lane=workspace-relaunch-autoselect\npid=99131\nacquired=2026-11-29T09:29:12.916611Z\n", "utc": "2026-11-29T09:29:12.919444Z"}
+{"action": "lock_busy", "owner": "lane=memory-payload-node-attribution\npid=79016\nacquired=2026-11-29T09:29:33Z\n", "utc": "2026-11-29T09:29:34.046363Z"}
+{"action": "lock_busy", "owner": "lane=workspace-relaunch-autoselect\npid=24210\nacquired=2026-11-29T09:31:38.756487Z\n", "utc": "2026-11-29T09:31:38.816460Z"}
+{"action": "lock_busy", "owner": "lane=workspace-ownership-race\npid=41244\nacquired=2026-11-29T09:32:00Z\n", "utc": "2026-11-29T09:32:00.420496Z"}
+{"action": "lock_busy", "owner": "lane=workspace-rows-icons-visual pid=36155 token=1795944693192449000\nacquired=2026-11-29T09:32:03.720262Z\n", "utc": "2026-11-29T09:32:03.770677Z"}
+{"action": "lock_busy", "owner": "lane=stop-click-cancel-residual\npid=48842\nacquired_at=2026-11-29T09:32:25.355655Z\n", "utc": "2026-11-29T09:32:25.363690Z"}
+{"action": "lock_busy", "owner": "lane=terminal-basic-lifecycle-residual\npid=56879\nacquired=2026-11-29T09:32:58Z\n", "utc": "2026-11-29T09:32:58.553173Z"}
+{"action": "lock_busy", "owner": "lane=file-rwe-tools-residual\npid=28225\nacquired_at=2026-11-29T09:33:17Z\n", "utc": "2026-11-29T09:33:18.035660Z"}
+{"action": "lock_busy", "owner": "memory-base-light pid=59795 created_utc=2026-11-29T09:33:22.045418Z\n", "utc": "2026-11-29T09:33:22.076674Z"}
+{"action": "lock_unavailable_after_seconds", "seconds": 300, "utc": "2026-11-29T09:34:00.837048Z"}

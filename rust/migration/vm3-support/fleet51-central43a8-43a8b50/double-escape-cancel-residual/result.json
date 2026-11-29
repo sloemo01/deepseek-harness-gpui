@@ -1,0 +1,204 @@
+{
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/double-escape-cancel-residual",
+  "artifacts": [
+    "all-escape-grep.txt",
+    "binary-shasum.txt",
+    "binary-stat.txt",
+    "binary-verification.json",
+    "build-manifest-copy.json",
+    "candidate-excerpts.txt",
+    "commands.log",
+    "commit-metadata.txt",
+    "exact-commit-grep.json",
+    "exact-commit-grep.txt",
+    "finalize.py",
+    "finalize.stdout.log",
+    "find-window.swift",
+    "fleet45-file-comparison.json",
+    "fleet45-removal-evidence.txt",
+    "fleet50-comparison-evidence.txt",
+    "isolated-cordis.patch.yml.copy",
+    "lock-observations.json",
+    "macgui.py",
+    "mock-openai-server.py",
+    "module-inclusion-grep.txt",
+    "oracle-excerpts.txt",
+    "oracle-revision.txt",
+    "pass-fail-matrix.json",
+    "run_runtime.py",
+    "runtime-actions.jsonl",
+    "runtime-driver.exitcode",
+    "runtime-driver.stderr.log",
+    "runtime-driver.stdout.log",
+    "seed-settings.json",
+    "static-checks.json",
+    "static-validate.stdout.log",
+    "static_validate.py"
+  ],
+  "binary_built_at": "2026-11-29T09:24:01.185045+00:00",
+  "candidate_commit": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+  "central_commit": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+  "defect_count": 4,
+  "defects": [
+    {
+      "classification": "unchanged regression at 43a8b500 / fleet50 D1 residual; fleet44 D1 reopened relative to fleet45",
+      "id": "F51-D1",
+      "oracle_evidence": [
+        "packages/client/ui-conversation/tests/stop-shortcut.client.spec.ts:75-82",
+        "packages/client/ui-conversation/src/client/stop-shortcut.ts:31-64",
+        "packages/client/ui-conversation/README.md:159"
+      ],
+      "reproduction": "Start a live streaming turn, focus the composer or chat region, press Escape twice independently within 500 ms. Oracle consumes the first press, then invokes the same scoped cancellation as the Stop button on the second. At this candidate there is no production sequence or cancellation route, so the stream continues.",
+      "rust_evidence": [
+        "git diff fleet45..candidate deletes rust/apps/dsh-gpui/src/stop_sequence.rs (202 lines) and removes mod stop_sequence; see fleet45-removal-evidence.txt and fleet45-file-comparison.json",
+        "rust/apps/dsh-gpui/src/main.rs:5218-5250 handles InputBarEvent::Stop but has no Escape event path",
+        "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:479-496 InputBarEvent has no Escape variant",
+        "rust/apps/dsh-gpui/src/main.rs:9727-9737 Escape only calls close_drawer_surface and stops propagation",
+        "exact-commit grep finds no production cancel_active_session or session/cancel-request route"
+      ],
+      "severity": "blocker",
+      "title": "Production double-Escape cancellation path is absent"
+    },
+    {
+      "classification": "unchanged regression at 43a8b500 / fleet50 D2 residual; changed latent port relative to fleet45",
+      "id": "F51-D2",
+      "oracle_evidence": [
+        "packages/client/shortcuts/src/index.ts:9-12",
+        "packages/client/shortcuts/README.md:32",
+        "packages/client/ui-conversation/src/client/stop-sequence.ts:38-52",
+        "packages/client/ui-conversation/src/client/stop-shortcut.ts:58-62",
+        "packages/client/shortcuts/src/client/dom.ts:95-101"
+      ],
+      "reproduction": "Configure shortcuts.stopSequenceMs to a non-default value and repeat the live double-Escape probe with presses inside/outside that interval; oracle timing changes on the next first press. In GPUI no press is armed at all. Likewise, a binding replacement or an ordinary key/pointer interaction cannot invalidate a sequence because none exists.",
+      "rust_evidence": [
+        "rust/crates/client/shortcuts/src/units/u144a/mod.rs:22-35 defines stop_sequence_ms default 500, but exact-commit grep finds no use outside that definition",
+        "rust/crates/client/ui-conversation/src/units/u121c/mod.rs:1-5 exports only contracts; stop.rs and shortcut.rs are not compiled through the unit and have no production references",
+        "orphan rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:80-85 captures a fixed interval once and uses an empty release closure",
+        "orphan rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:116-122 hardcodes generation: 0 instead of the oracle binding identity",
+        "no production watcher/reset path exists for non-Escape input, pointer/focus/blur/composition/modal changes, lifecycle, or pending interactions"
+      ],
+      "severity": "major",
+      "title": "stopSequenceMs timing, reset invalidation, and generation identity semantics have no production implementation; the remaining port is orphaned and incomplete"
+    },
+    {
+      "classification": "residual from fleet45 R4",
+      "id": "F51-D3",
+      "oracle_evidence": [
+        "packages/client/ui-conversation/src/client/apply.ts:286-296",
+        "packages/client/ui-conversation/README.md:159"
+      ],
+      "reproduction": "Open the keyboard shortcut reference or inspect fixed-command metadata while streaming. Oracle publishes response.stop as an input fixed action with keys Esc Esc and reserves plain Escape; GPUI fixed registration omits it.",
+      "rust_evidence": [
+        "rust/apps/dsh-gpui/src/shortcuts.rs:238-267 production registry registers only ui::fixed_commands(locale)",
+        "rust/crates/client/ui-shortcuts/src/units/u142c/fixed.rs:27-52 contains only fixed.move, fixed.select, and fixed.dismiss",
+        "rust/crates/client/ui-conversation/src/units/u121a/apply.rs:394-406 fixed_stop_shortcut/response.stop exists only as a dead helper",
+        "exact-commit grep finds response.stop only in that dead helper and row-sort metadata, never in production registration"
+      ],
+      "severity": "major",
+      "title": "Fixed response.stop registration and Esc Esc shortcut reference remain absent"
+    },
+    {
+      "classification": "residual from fleet45 R5",
+      "id": "F51-D4",
+      "oracle_evidence": [
+        "packages/api/session-controller/src/client/sessions/session.ts:371-388",
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:123-141"
+      ],
+      "reproduction": "Force session cancellation or subagent interruption failure while streaming, then use Stop (or double-Escape where implemented). Oracle composer toast shows the diagnostic message and wire code or localized writer-held copy; GPUI leaves the composer toast absent and diverts text to runtime error presentation.",
+      "rust_evidence": [
+        "rust/crates/api/session-controller/src/units/u003/session.rs:625-630 lower layer records prompt_error with PromptOperation::Stop",
+        "rust/apps/dsh-gpui/src/main.rs:13691-13704 writes cancellation failure to runtime.error",
+        "rust/apps/dsh-gpui/src/main.rs:19082-19083 projects notice None and toast None into InputBarFacts",
+        "rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:55-74 implements oracle toast copy but exact-commit grep shows no production caller in main.rs"
+      ],
+      "severity": "major",
+      "title": "Cancellation failure is recorded but not projected into the oracle composer toast slot"
+    }
+  ],
+  "fleet45_overlap": [
+    {
+      "classification": "changed/regressed",
+      "item": "fleet45 R1 non-Escape/pointer/focus/blur/composition/modal/lifecycle invalidation missing",
+      "note": "No production armed sequence remains, so the prior stale-cancel false positive is superseded by total feature loss. The orphaned port still has an empty release closure and no production watchers; not fixed."
+    },
+    {
+      "classification": "changed/regressed",
+      "item": "fleet45 R2 Conversation target/region containment missing",
+      "note": "No production Escape target resolution remains. EscapeTargetFacts exists only in the orphaned u121c file."
+    },
+    {
+      "classification": "fixed narrowly / moot",
+      "item": "fleet45 R3 capture/menu/defaultPrevented ordering",
+      "note": "The shell Escape fallback is now bubble-phase and the composer menu child can stop propagation first, so the specific capture preemption is removed. This is not a functional fix because no fixed stop sequence runs after arbitration."
+    },
+    {
+      "classification": "changed/regressed",
+      "item": "fleet45 R6 pending-interaction source mismatch",
+      "note": "The wrong inbox predicate is gone with the production path. The orphan trait names has_pending_interaction but has no production adapter or watcher."
+    },
+    {
+      "classification": "residual",
+      "item": "fleet45 R4 response.stop fixed registration missing",
+      "note": "Production fixed registry still omits response.stop."
+    },
+    {
+      "classification": "residual",
+      "item": "fleet45 R5 cancellation failure composer toast missing",
+      "note": "InputBarFacts.toast remains hardcoded None."
+    },
+    {
+      "classification": "new regression/reopened",
+      "item": "fleet44 D1 no production double-Escape cancellation path",
+      "note": "Fleet45 had a production path, however defective; 43a8b500 still deletes it."
+    },
+    {
+      "classification": "changed/regressed",
+      "item": "fleet44 D2 timing/config/generation semantics absent or dead",
+      "note": "A stop_sequence_ms data field remains, but there is no operational consumer; orphan generation is hardcoded zero."
+    }
+  ],
+  "generated_at": "2026-11-29T09:38:27.717814Z",
+  "lane": "double-escape-cancel-residual",
+  "oracle": {
+    "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+    "references": [
+      "packages/client/ui-conversation/src/client/stop-sequence.ts:14-52",
+      "packages/client/ui-conversation/src/client/stop-shortcut.ts:18-64",
+      "packages/client/ui-conversation/src/client/apply.ts:262-296",
+      "packages/client/shortcuts/src/index.ts:9-12",
+      "packages/client/shortcuts/src/client/dom.ts:31-101",
+      "packages/client/shortcuts/src/client/native.ts:15-31",
+      "packages/api/session-controller/src/client/sessions/session.ts:371-388",
+      "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:123-141",
+      "packages/client/ui-conversation/tests/stop-shortcut.client.spec.ts:74-223",
+      "packages/client/ui-conversation/README.md:159"
+    ],
+    "repository": "/Users/devin/repos/deepseek-harness"
+  },
+  "runtime": {
+    "binary_built_at": "2026-11-29T09:24:01.185045+00:00",
+    "binary_verified": true,
+    "binary_verified_at": "2026-11-29T09:28:13.668783Z",
+    "driver_exitcode": 4,
+    "dsh_gpui_sha256": "cf5f032354012adb096204fa55e91c0b5eb1c6f6888c5e52fa1d6a26abd49a67",
+    "dsh_sha256": "be62aee2580458e204500ab219d94e7d59dcc6fd544984ff34e035013b6ecea3",
+    "launched_at": "",
+    "lock_acquired": false,
+    "lock_path": "/tmp/dsh51-runtime-lock",
+    "manifest_candidate_commit": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+    "manifest_path": "/Users/devin/dsh-fleet51-runtime/build-manifest.json",
+    "note": "Runtime used the exact fresh manifest binary under the shared lock. The lane-local mock OpenAI server was present, but this candidate backend composes its turn runtime through the NVIDIA NIM adapter, so the completed live probe used real configured NVIDIA NIM streaming. Exact static evidence remains decisive.",
+    "process_launched": false,
+    "runtime_status": "blocked_lock_contention",
+    "screenshot_at": "",
+    "verdict": {}
+  },
+  "static": {
+    "fail_check_count": 11,
+    "matrix": "pass-fail-matrix.json",
+    "method": "git show exact candidate source; mechanical greps and block comparisons",
+    "pass_count": 2
+  },
+  "status": "fail",
+  "summary": "Exact-candidate validation fails: 43a8b500 still deletes the production double-Escape StopSequence path, leaving Escape as only a drawer-close fallback. stopSequenceMs/reset/generation machinery is absent or orphaned and internally incomplete; response.stop metadata and composer cancellation-failure surfacing remain residual. Runtime status: blocked_lock_contention."
+}

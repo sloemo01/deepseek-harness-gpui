@@ -1,0 +1,162 @@
+{
+  "lane": "commands-compact-export-feedback-residual",
+  "status": "fail",
+  "summary": "Fresh exact-candidate runtime plus mechanical exact-source comparison revalidate eight defects. commands/execute is still not composed and runtime returns HTTP 404 for /compact, /export, /feedback, and unmatched input; backend and boot command registries remain disconnected (corroborating commands/list is empty). Compact and feedback also remain latent non-oracle through hollow legacy mirroring. GPUI still discards unmatched Ok(false), lacks the export download hook, and writes fixed JSON from the session menu. The active hybrid export archive route is nonfunctional: with an independently minted signed web-owner cookie it returns HEAD/GET 500, the GET body is exactly \"session log export failed to read the stored log\", and there is no ZIP; static exact source shows no faithful projections for native sessionPersistence/sessions (with methodless-placeholder fallback) plus full arrayBuffer response buffering instead of oracle bounded streaming. Export HEAD/GET with the private desktop owner cookie still return 401. Fleet45 direct command_handlers.rs and inactive-archive evidence is stale/superseded, but the user-visible defects are not fixed.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/commands-compact-export-feedback-residual",
+  "defect_count": 8,
+  "central_commit": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+  "candidate_commit": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "binary_built_at": "2026-11-29T09:24:01.185045+00:00",
+  "runtime": {
+    "executed": true,
+    "lock": "/tmp/dsh51-runtime-lock acquired fairly at 2026-11-29T09:41:01Z owner pid 1366; released 2026-11-29T09:41:16Z without stealing",
+    "launch_at": "2026-11-29T09:41:01.545720Z",
+    "ready_at": "2026-11-29T09:41:14.092548Z",
+    "measurement_at": "2026-11-29T09:41:14Z",
+    "screenshot_time": null,
+    "screenshot_reason": "HTTP/Remote backend validation; no GUI pixel surface required",
+    "shutdown_returncode": 0,
+    "binary_facts": {
+      "path": "/Users/devin/dsh-fleet51-runtime/dsh",
+      "manifest_candidate_commit": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+      "manifest_built_at": "2026-11-29T09:24:01.185045+00:00",
+      "manifest_dsh_sha256": "be62aee2580458e204500ab219d94e7d59dcc6fd544984ff34e035013b6ecea3",
+      "actual_sha256": "be62aee2580458e204500ab219d94e7d59dcc6fd544984ff34e035013b6ecea3",
+      "actual_size": 58126752,
+      "verified_exact_manifest_match": true
+    },
+    "observations": {
+      "session_create_status": 200,
+      "commands_execute_status_by_case": {
+        "compact-bare": 404,
+        "export-bare": 404,
+        "export-args": 404,
+        "feedback-empty": 404,
+        "feedback-text": 404,
+        "unmatched": 404
+      },
+      "command_response_body": "not found",
+      "feedback_event_count": 0,
+      "command_run_event_count": 0,
+      "command_done_event_count": 0,
+      "export_head_status": 401,
+      "export_get_status": 401,
+      "export_zip_entries": [],
+      "corroborating_commands_list_runtime": "cross-lane exact-candidate runtime returned HTTP 200 value []",
+      "authenticated_export_token_signin_status": 303,
+      "authenticated_export_head_status": 500,
+      "authenticated_export_get_status": 500,
+      "authenticated_export_get_body": "session log export failed to read the stored log",
+      "authenticated_export_zip_magic": false
+    },
+    "temp_cleanup": "successful lane-private temporary /tmp/dsh51-cef-residual-* removed by script; pattern absent after cleanup"
+  },
+  "defects": [
+    {
+      "id": "CEF51-01",
+      "severity": "critical",
+      "classification": "residual",
+      "title": "commands/execute is not composed and the two production command registries are disconnected"
+    },
+    {
+      "id": "CEF51-02",
+      "severity": "major",
+      "classification": "residual-changed",
+      "title": "/compact cannot reach the oracle compaction seam through the hollow legacy command mirror"
+    },
+    {
+      "id": "CEF51-03",
+      "severity": "major",
+      "classification": "residual-changed",
+      "title": "/feedback cannot append feedback/record through the mirrored hollow Session"
+    },
+    {
+      "id": "CEF51-04",
+      "severity": "major",
+      "classification": "residual",
+      "title": "Detached/no-input unmatched command admission remains silent in GPUI"
+    },
+    {
+      "id": "CEF51-05",
+      "severity": "major",
+      "classification": "residual",
+      "title": "Successful /export has no GPUI download/modal hook"
+    },
+    {
+      "id": "CEF51-06",
+      "severity": "major",
+      "classification": "residual",
+      "title": "Session-menu download writes fixed JSON instead of oracle ZIP flow"
+    },
+    {
+      "id": "CEF51-07",
+      "severity": "major",
+      "classification": "residual-changed",
+      "title": "Production hybrid export archive path is unavailable and response streaming/backpressure is lost"
+    },
+    {
+      "id": "CEF51-08",
+      "severity": "major",
+      "classification": "residual",
+      "title": "Export route desktop-owner authentication remains uncomposed for the GPUI private credential"
+    }
+  ],
+  "fleet45_overlap": [
+    {
+      "fleet45_id": "CEF-01",
+      "status": "residual-changed",
+      "current_id": "CEF51-01/CEF51-02",
+      "reason": "direct unsupported implementation deleted, but runtime now proves endpoint absence and mirror cannot reach compaction"
+    },
+    {
+      "fleet45_id": "CEF-02",
+      "status": "residual-changed",
+      "current_id": "CEF51-01/CEF51-03",
+      "reason": "wrong direct feedback implementation deleted, but mirrored hollow Session cannot append feedback/record"
+    },
+    {
+      "fleet45_id": "CEF-03",
+      "status": "residual",
+      "current_id": "CEF51-04",
+      "reason": "GPUI execute_command_line block byte-identical to fleet50 and still discards Ok(false)"
+    },
+    {
+      "fleet45_id": "CEF-04",
+      "status": "residual",
+      "current_id": "CEF51-05",
+      "reason": "no production command/executed listener or export route use in GPUI"
+    },
+    {
+      "fleet45_id": "CEF-05",
+      "status": "residual",
+      "current_id": "CEF51-06",
+      "reason": "fixed-JSON download block byte-identical to fleet50"
+    },
+    {
+      "fleet45_id": "CEF-06",
+      "status": "stale-superseded-residual",
+      "current_id": "CEF51-07",
+      "reason": "inactive Rust-native archive port is no longer primary evidence; hybrid production path is unavailable and non-streaming"
+    },
+    {
+      "fleet45_id": "CEF-07",
+      "status": "residual",
+      "current_id": "CEF51-08",
+      "reason": "fresh runtime export HEAD/GET still 401 with private desktop cookie"
+    }
+  ],
+  "fixed_since_fleet45": [],
+  "artifacts": {
+    "evidence": "evidence.md",
+    "defects": "defects.json",
+    "matrix": "pass-fail-matrix.json",
+    "static": "static-analysis.json",
+    "runtime_summary": "runtime-summary.json",
+    "runtime_analysis": "runtime-command-analysis.json",
+    "runtime_interpretation": "runtime-interpretation.json",
+    "commands": "commands.log",
+    "binary_verification": "binary-verification.txt",
+    "authenticated_export": "authenticated-export-archive-observation.json"
+  }
+}

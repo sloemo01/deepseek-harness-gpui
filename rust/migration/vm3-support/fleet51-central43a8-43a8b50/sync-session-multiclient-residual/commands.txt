@@ -1,0 +1,54 @@
+# fleet51 sync-session-multiclient-residual command transcript
+# All times UTC.
+
+2026-11-29T09:24:14Z
+cat /Users/devin/dsh-fleet51-runtime/build-manifest.json
+# observed candidate_commit 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0, built_at 2026-11-29T09:24:01.185045+00:00
+
+2026-11-29T09:25:21Z
+cp fleet50 runtime_validate.py run_runtime_locked.py verify_binary.py interpret_runtime.py into this artifact directory
+python3 - <<'PY'
+# mechanically replaced only fleet50->fleet51 artifact/runtime path, dsh50->dsh51 lock path,
+# f50->f51 temp path, and old commit->43a8b500b647d1f89bd4100fd6a8a2da04bec9a0
+PY
+
+2026-11-29T09:25:32Z
+cd /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/sync-session-multiclient-residual
+python3 verify_binary.py | tee verify-binary.stdout
+# result: candidate_exact=true runtime_exact=true hashes_match=true
+
+2026-11-29T09:25:33Z
+cd /Users/devin/repos/deepseek-harness-gpui
+git cat-file -e 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0^{commit}
+git show --no-patch --format='%H%n%ci%n%s' 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0
+# exact-source excerpts were generated only through:
+git show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:<path>
+
+2026-11-29T09:26:50Z
+python3 run_runtime_locked.py
+# acquired /tmp/dsh51-runtime-lock as pid 72178, ran runtime_validate.py, released at 2026-11-29T09:27:17Z exit=0
+
+2026-11-29T09:28:07Z
+python3 interpret_runtime.py | tee interpret-runtime.stdout
+python3 - <<'PY'
+# artifact-only canonicalization correction: macOS realpath(/tmp)=/private/tmp;
+# updated runtime-interpretation.json canonical workingDirectory booleans
+PY
+
+2026-11-29T09:28:45Z
+python3 static_validate.py | tee static-validate.stdout
+# exact git-show extraction; compared candidate blobs mechanically with fleet50 candidate
+
+2026-11-29T09:30:05Z
+# cleanup check; see cleanup-check.txt
+if [ -d /tmp/dsh51-runtime-lock ]; then cat /tmp/dsh51-runtime-lock/owner; fi
+if [ -e /tmp/sync-session-multiclient-residual-f51-runtime ]; then echo exists; else echo absent; fi
+pgrep -fl 'sync-session-multiclient-residual-f51|dsh-central-baea.*desktop-host' || true
+
+2026-11-29T09:32:12Z
+python3 - <<'PY'
+# assembled pass-fail-matrix.json and result.json from runtime/static JSON evidence
+PY
+
+# Forbidden actions not run: cargo build/test, broad suite, dependency install, source edit,
+# commit, push, PR creation, branch switch, worktree creation, binary copying into artifacts.

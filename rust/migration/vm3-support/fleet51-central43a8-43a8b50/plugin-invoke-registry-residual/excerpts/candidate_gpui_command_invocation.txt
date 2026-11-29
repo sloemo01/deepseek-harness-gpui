@@ -1,0 +1,101 @@
+--- candidate rust/apps/dsh-gpui/src/main.rs lines 12200-12239
+12200	    fn ensure_command_catalog(&mut self, cx: &mut Context<Self>) {
+12201	        let (client, session_id) = {
+12202	            let runtime = self.runtime.read(cx);
+12203	            match (&runtime.session_client, &runtime.active_session_id) {
+12204	                (Some(client), Some(session_id)) => (client.clone(), session_id.clone()),
+12205	                _ => return,
+12206	            }
+12207	        };
+12208	        let key = session_id.as_str().to_owned();
+12209	        if self.command_catalog.contains_key(&key) || self.command_catalog_loading.contains(&key) {
+12210	            return;
+12211	        }
+12212	        self.command_catalog_loading.insert(key.clone());
+12213	        cx.spawn(async move |this, cx| {
+12214	            let result = client
+12215	                .unary_args::<Vec<NativeCommandDescriptor>>(
+12216	                    "commands/list",
+12217	                    json!({ "agentId": session_id }),
+12218	                )
+12219	                .await;
+12220	            let _ = this.update(cx, |this, cx| {
+12221	                this.command_catalog_loading.remove(&key);
+12222	                match result {
+12223	                    Ok(commands) => {
+12224	                        this.command_catalog.insert(key, commands);
+12225	                    }
+12226	                    Err(error) => {
+12227	                        this.command_catalog.insert(key, Vec::new());
+12228	                        this.runtime.update(cx, |runtime, cx| {
+12229	                            runtime.error = Some(error.to_string());
+12230	                            cx.notify();
+12231	                        });
+12232	                    }
+12233	                }
+12234	                cx.notify();
+12235	            });
+12236	        })
+12237	        .detach();
+12238	    }
+12239	
+--- candidate rust/apps/dsh-gpui/src/main.rs lines 12295-12317
+12295	    fn execute_command_line(&mut self, line: String, clear_draft: bool, cx: &mut Context<Self>) {
+12296	        let Some(session) = self.runtime.read(cx).session.clone() else {
+12297	            return;
+12298	        };
+12299	        if clear_draft {
+12300	            self.composer.update(cx, |bar, cx| {
+12301	                bar.editor().update(cx, |input, cx| {
+12302	                    input.set_draft(Draft::new(""), cx);
+12303	                });
+12304	            });
+12305	        }
+12306	        let runtime_entity = self.runtime.clone();
+12307	        cx.spawn(async move |_, cx| {
+12308	            if let Err(error) = session.command(line).await {
+12309	                let _ = runtime_entity.update(cx, |runtime, cx| {
+12310	                    runtime.error = Some(error.to_string());
+12311	                    cx.notify();
+12312	                });
+12313	            }
+12314	        })
+12315	        .detach();
+12316	    }
+12317	
+--- candidate rust/apps/dsh-gpui/src/main.rs lines 19112-19146
+19112	                    let key = session_id.as_str();
+19113	                    let loading = self.command_catalog_loading.contains(key)
+19114	                        || self.skill_catalog_loading.contains(key);
+19115	                    let mut commands = self.command_catalog.get(key).cloned().unwrap_or_default();
+19116	                    if let Some(skills) = self.skill_catalog.get(key) {
+19117	                        for skill in skills {
+19118	                            if commands.iter().any(|command| command.name == skill.name) {
+19119	                                continue;
+19120	                            }
+19121	                            let description = if skill.model_invocable {
+19122	                                skill.description.clone()
+19123	                            } else {
+19124	                                format!(
+19125	                                    "{} · {}",
+19126	                                    skill_message(locale, SkillKey::UserOnly),
+19127	                                    skill.description
+19128	                                )
+19129	                            };
+19130	                            commands.push(NativeCommandDescriptor {
+19131	                                name: skill.name.clone(),
+19132	                                description,
+19133	                                input: Some(NativeCommandInputDescriptor {
+19134	                                    hint: String::new(),
+19135	                                    attachments: false,
+19136	                                }),
+19137	                            });
+19138	                        }
+19139	                    }
+19140	                    if !loading && commands.is_empty() {
+19141	                        return None;
+19142	                    }
+19143	                    Some(self.command_menu_overlay(hit, commands, loading, cx.entity(), cx))
+19144	                })
+19145	        } else {
+19146	            None

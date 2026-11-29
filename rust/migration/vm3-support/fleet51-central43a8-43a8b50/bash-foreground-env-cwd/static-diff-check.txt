@@ -1,0 +1,97 @@
+# diff name-status fleet45 central028 -> fleet51 exact candidate for relevant trees
+M	rust/apps/dsh/src/assets/legacy-payload-materializer.mjs
+M	rust/apps/dsh/src/config.rs
+M	rust/apps/dsh/src/desktop.rs
+M	rust/apps/dsh/src/desktop_remote.rs
+M	rust/apps/dsh/src/main.rs
+M	rust/apps/dsh/src/runtime_boot.rs
+A	rust/apps/dsh/src/startup_surface.rs
+M	rust/crates/boot/app-boot/src/units/u093a/authentication_token.rs
+D	rust/crates/boot/app-boot/src/units/u093a/desktop_plane.rs
+M	rust/crates/boot/app-boot/src/units/u093a/factories.rs
+M	rust/crates/boot/app-boot/src/units/u093a/host_factories.rs
+M	rust/crates/boot/app-boot/src/units/u093a/inventory.rs
+M	rust/crates/boot/app-boot/src/units/u093a/jobs_factories.rs
+M	rust/crates/boot/app-boot/src/units/u093a/mod.rs
+M	rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs
+M	rust/crates/session/working-directory/src/units/u030c/projection.rs
+M	rust/crates/shell/tool-bash/Cargo.toml
+A	rust/crates/shell/tool-bash/src/units/u111a/background.rs
+M	rust/crates/shell/tool-bash/src/units/u111a/mod.rs
+M	rust/crates/shell/tool-pwsh/src/units/u113b/mod.rs
+
+# sandbox_factories complete diff (only unrelated validation/text/trim changes)
+diff --git a/rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs b/rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs
+index 8954b724e..800dfc360 100644
+--- a/rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs
++++ b/rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs
+@@ -739,6 +739,33 @@ impl ShellToolKind {
+     }
+ }
+ 
++/// JavaScript `trim` whitespace: the exact Unicode set `String.prototype.trim`
++/// strips, which excludes characters Rust's `char::is_whitespace` treats as
++/// whitespace (such as NEL U+0085). Mirrors the sandbox crate's crate-private
++/// helper for the bash escalation-argument normalization.
++fn is_javascript_trim_whitespace(c: char) -> bool {
++    matches!(
++        c,
++        '\t' | '\n' | '\u{000b}'
++            | '\u{000c}'
++            | '\r'
++            | '\u{0020}'
++            | '\u{00a0}'
++            | '\u{1680}'
++            | '\u{2000}'..='\u{200a}'
++            | '\u{2028}'
++            | '\u{2029}'
++            | '\u{202f}'
++            | '\u{205f}'
++            | '\u{3000}'
++            | '\u{feff}'
++    )
++}
++
++fn javascript_trim(value: &str) -> &str {
++    value.trim_matches(is_javascript_trim_whitespace)
++}
++
+ fn shell_tool_description(kind: ShellToolKind) -> String {
+     let shell = match kind {
+         ShellToolKind::Bash => "bash",
+@@ -1850,7 +1877,7 @@ async fn execute_composed_shell(
+         .unwrap_or(false);
+     if run_in_background && !tool_config.enable_run_in_background {
+         return Err(shell_arg_error(
+-            "invalid run_in_background: background execution is disabled by tool configuration",
++            "run_in_background is disabled for this deployment (enableRunInBackground: false)",
+         ));
+     }
+     if kind == ShellToolKind::Bash && run_in_background && jobs.is_none() {
+@@ -1871,7 +1898,18 @@ async fn execute_composed_shell(
+     let bash_effective_mode_noop =
+         kind == ShellToolKind::Bash && requested_mode == Some(policy.mode.as_str());
+     if !bash_effective_mode_noop {
+-        validate_escalation_args(requested_mode, justification)
++        // Oracle `validateBashArgs` normalization (bash only — pwsh validates
++        // the raw justification): a blank orphan justification is treated as
++        // absent before the pairing checks, so it neither errors nor forces one.
++        let validation_justification = if kind == ShellToolKind::Bash
++            && requested_mode.is_none()
++            && justification.is_some_and(|text| javascript_trim(text).is_empty())
++        {
++            None
++        } else {
++            justification
++        };
++        validate_escalation_args(requested_mode, validation_justification)
+             .map_err(harness_from_sandbox_error)?;
+     }
+     if let Some(requested) = requested_mode {
+
+# exact candidate dependency/use proof for rust shell tool-bash crate
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/shell/tool-bash-persistent/Cargo.toml:2:name = "dsh-shell-tool-bash-persistent"
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/shell/tool-bash/Cargo.toml:2:name = "dsh-shell-tool-bash"
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/shell/tool-pwsh-persistent/Cargo.toml:11:dsh-shell-tool-bash-persistent = { path = "../tool-bash-persistent" }
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/shell/tool-pwsh-persistent/src/units/u114a/mod.rs:2:use dsh_shell_tool_bash_persistent::units::u113a::{BashOptions, Dialect, PersistentBash};
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/shell/tool-pwsh-persistent/src/units/u114a/mod.rs:132:        use dsh_shell_tool_bash_persistent::units::u113a::PersistentBash;

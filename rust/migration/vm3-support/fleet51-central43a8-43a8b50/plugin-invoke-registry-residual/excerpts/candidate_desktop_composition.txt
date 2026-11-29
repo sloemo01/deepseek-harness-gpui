@@ -1,0 +1,53 @@
+--- candidate rust/apps/dsh/src/desktop.rs lines 166-193
+  166	    let admission = DesktopAdmission::new(secret, DESKTOP_PEER.into());
+  167	    let mut router = RpcRouter::new(Arc::new(admission));
+  168	    let llm_runtime = runtime.booted.runtime.get::<LlmRuntime>("llm");
+  169	    let default_model = runtime
+  170	        .booted
+  171	        .runtime
+  172	        .get::<AgentDefaultModelConfig>("agentDefaultModel");
+  173	    let agent_presets =
+  174	        runtime
+  175	            .booted
+  176	            .runtime
+  177	            .get::<dsh_preset_agent_preset_registry::units::u103b::Registry>("agentPresets");
+  178	    let permission_presets = runtime.permission_presets.clone();
+  179	    let plugin_manager = runtime
+  180	        .booted
+  181	        .runtime
+  182	        .get::<dsh_boot_plugin_manager::units::u094b::manager::PluginManager>(
+  183	        dsh_boot_plugin_manager::units::u094b::manager::PLUGIN_MANAGER_SERVICE_KEY,
+  184	    );
+  185	    let gateway = match install_desktop_remote(
+  186	        &mut router,
+  187	        &backend_state_root,
+  188	        llm_runtime,
+  189	        default_model,
+  190	        agent_presets,
+  191	        permission_presets,
+  192	        plugin_manager,
+  193	    )
+--- candidate rust/apps/dsh/src/desktop.rs lines 210-232
+  210	    if let Some(authorization) = runtime
+  211	        .booted
+  212	        .runtime
+  213	        .get::<dsh_credentials_authorization::units::u005b::AuthorizationService>(
+  214	        "authorization",
+  215	    ) && let Err(error) = install_authorization_remote(&mut router, authorization)
+  216	    {
+  217	        runtime.mark_transport_failed();
+  218	        let message = format!("dsh desktop host authorization composition failed: {error:#}");
+  219	        runtime.shutdown().await;
+  220	        events
+  221	            .send(HostEvent::Fatal {
+  222	                message,
+  223	                diagnostic: None,
+  224	            })
+  225	            .await?;
+  226	        return Ok(ExitCode::FAILURE);
+  227	    }
+  228	    // The booted profile owns the plugin-manager service; the Host exposes its
+  229	    // exact oracle Remote namespace and forwards its Cordis lifecycle events to
+  230	    // subscribed clients before the transport opens.
+  231	    let plugin_composition =
+  232	        compose_plugin_manager_surface(&mut router, &mut runtime, &gateway).await;

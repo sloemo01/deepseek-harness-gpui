@@ -1,0 +1,60 @@
+{
+ "total_diffs": 0,
+ "locales": {
+  "en": {
+   "oracle_count": 4,
+   "rust_count": 4,
+   "diff_count": 0,
+   "diffs": []
+  },
+  "zh": {
+   "oracle_count": 4,
+   "rust_count": 4,
+   "diff_count": 0,
+   "diffs": []
+  },
+  "ja": {
+   "oracle_count": 4,
+   "rust_count": 4,
+   "diff_count": 0,
+   "diffs": []
+  },
+  "es": {
+   "oracle_count": 4,
+   "rust_count": 4,
+   "diff_count": 0,
+   "diffs": []
+  },
+  "fr": {
+   "oracle_count": 4,
+   "rust_count": 4,
+   "diff_count": 0,
+   "diffs": []
+  },
+  "de": {
+   "oracle_count": 4,
+   "rust_count": 4,
+   "diff_count": 0,
+   "diffs": []
+  },
+  "ru": {
+   "oracle_count": 4,
+   "rust_count": 4,
+   "diff_count": 0,
+   "diffs": []
+  },
+  "pt": {
+   "oracle_count": 4,
+   "rust_count": 4,
+   "diff_count": 0,
+   "diffs": []
+  }
+ },
+ "oracle_path": "packages/client/ui-settings-session-log/src/client/locales.ts",
+ "rust_path": "rust/crates/client/ui-settings-session-log/src/units/u152c/locales.rs",
+ "prefix": "",
+ "oracle_sha256": "d9596d5dbce012af756beb604085c3b64cbf77dcde696d7704407978aaaf794d",
+ "rust_sha256": "ea855fd95b28106b35739debe1b1c6b6f019633e853d4ab8b4320bb4a5e4ba06",
+ "oracle_blob": "aeb0d22bbd39e278d3b08c47a63fc74cbf9e3ea9",
+ "rust_blob": "f89fec62d86303844a70584fae26205fa617dc29"
+}

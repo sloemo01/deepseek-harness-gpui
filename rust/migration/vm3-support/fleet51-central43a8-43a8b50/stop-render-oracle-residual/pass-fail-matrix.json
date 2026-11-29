@@ -1,0 +1,58 @@
+[
+  {
+    "check": "Exact square stop SVG rect x3/y3/w10/h10/rx3 in both stop seats",
+    "oracle_ref": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:558-560,577-579",
+    "candidate_ref": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1109,1116; rust/crates/ui-prelude/src/generated/icons.rs:337-341,785-789",
+    "result": "FAIL",
+    "fleet45_overlap": "residual; exact asset still exists but both seats still consume stop-fill"
+  },
+  {
+    "check": "primaryStops derivation",
+    "oracle_ref": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:376",
+    "candidate_ref": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:175",
+    "result": "PASS",
+    "fleet45_overlap": "still passing as a pure derivation; owner fact projection remains defective below"
+  },
+  {
+    "check": "interruptible independent-stop derivation",
+    "oracle_ref": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:383",
+    "candidate_ref": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:192-193,1100",
+    "result": "PASS",
+    "fleet45_overlap": "still passing as a pure derivation"
+  },
+  {
+    "check": "Stop/Send hidden when session access excludes cancel/prompt",
+    "oracle_ref": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:63-65,548,564; packages/client/ui-conversation/tests/input-bar.client.spec.tsx:1419-1445",
+    "candidate_ref": "rust/apps/dsh-gpui/src/main.rs:19059,19076-19078; rust/crates/api/remote-access/src/units/u009a/mod.rs:556-561; rust/apps/dsh-gpui/src/remote.rs:195-200,217-218",
+    "result": "FAIL",
+    "fleet45_overlap": "residual; surrounding upload-access wiring changed/regressed, but prompt/cancel facts remain hardcoded false and no session access lookup exists"
+  },
+  {
+    "check": "primaryDisabled stop availability",
+    "oracle_ref": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:66,381-382; packages/client/ui-conversation/src/client/apply.ts:469-480,559",
+    "candidate_ref": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:187-191,1145-1156",
+    "result": "PASS-WITH-CAVEAT",
+    "fleet45_overlap": "pure expression remains equivalent for visible Session-backed states, but cancel_denied is unreachable because the owner hardcodes it false"
+  },
+  {
+    "check": "Stop tooltip renders stopKeys keycaps and joined tooltip name",
+    "oracle_ref": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:59,549,565; packages/client/ui-conversation/src/client/apply.ts:286-295; packages/client/ui-primitives/src/Tooltip.tsx:217-224; packages/client/ui-conversation/tests/input-bar.client.spec.tsx:1161-1178",
+    "candidate_ref": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:520-535,663,699-702; rust/crates/client/ui-conversation/src/units/u121a/apply.rs:394-405; rust/apps/dsh-gpui/src/shortcuts.rs:238-267",
+    "result": "FAIL",
+    "fleet45_overlap": "residual; fixed stop spec exists in a platform-neutral unit but the composer tooltip has no keys input and GPUI fixed registration does not expose response.stop"
+  },
+  {
+    "check": "Native button aria/keyboard semantics: focusable, Enter/Space activation, aria-label/aria-busy",
+    "oracle_ref": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:550-556,566-574; packages/client/ui-conversation/tests/input-bar.client.spec.tsx:822-828,1163-1174",
+    "candidate_ref": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:654-703,1100-1111,1145-1156",
+    "result": "FAIL",
+    "fleet45_overlap": "residual; controls remain click-only Stateful Divs"
+  },
+  {
+    "check": "Mouse-down editor-focus preservation and click-to-Stop event",
+    "oracle_ref": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:324-329,332-334,555,573",
+    "candidate_ref": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:929-936,1100-1111,1145-1156",
+    "result": "PASS-WITH-CAVEAT",
+    "fleet45_overlap": "changed implementation at 43a8b500: explicit mouse-down suppression was removed, but the stop controls are non-focusable Stateful Divs and retain independent on_click handlers; not counted as a defect without runtime evidence of click loss"
+  }
+]

@@ -1,0 +1,15 @@
+{
+  "binary": "/Users/devin/dsh-fleet51-runtime/dsh-gpui",
+  "binary_built_at": "2026-11-29T09:24:01.185045+00:00",
+  "candidate_commit": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+  "candidate_matches": true,
+  "manifest_mtime": "2026-11-29T09:24:01.073174+00:00",
+  "mtime_epoch": 1795944241.0731745,
+  "mtime_matches": true,
+  "mtime_ns": 1795944241073174446,
+  "sha256": "cf5f032354012adb096204fa55e91c0b5eb1c6f6888c5e52fa1d6a26abd49a67",
+  "sha256_matches": true,
+  "size_bytes": 59335840,
+  "size_matches": true,
+  "verified_at": "2026-11-29T09:29:13.834454Z"
+}

@@ -1,0 +1,90 @@
+    fn command_menu_overlay(
+        &self,
+        hit: dsh_client_ui_input_trigger::units::u141b::TriggerHit,
+        commands: Vec<NativeCommandDescriptor>,
+        loading: bool,
+        shell: Entity<Self>,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let p = cx.theme().palette;
+        let mut rows: Vec<(NativeCommandDescriptor, String, String, Option<String>)> = commands
+            .into_iter()
+            .filter(|command| {
+                hit.position == dsh_client_ui_input_trigger::units::u141b::TriggerPosition::Leading
+                    || command.input.is_none()
+            })
+            .map(|command| {
+                let localized = matches!(
+                    command.name.as_str(),
+                    "goal" | "plan" | "feedback" | "compact" | "permission" | "export"
+                );
+                let label = if localized {
+                    cx.t("command", &format!("label.{}", command.name))
+                        .to_string()
+                } else {
+                    command.name.clone()
+                };
+                let description = if localized {
+                    cx.t("command", &format!("description.{}", command.name))
+                        .to_string()
+                } else {
+                    command.description.clone()
+                };
+                let section = if hit.query.is_empty() {
+                    Some(
+                        if matches!(command.name.as_str(), "goal" | "plan" | "feedback" | "file") {
+                            cx.t("command", "section.add").to_string()
+                        } else {
+                            cx.t("command", "section.commands").to_string()
+                        },
+                    )
+                } else {
+                    None
+                };
+                (command, label, description, section)
+            })
+            .collect();
+        if !hit.query.is_empty() {
+            let index = dsh_util_text_search::units::u078a::TextSearchIndex::new(
+                rows,
+                |(command, label, _, _)| dsh_util_text_search::units::u078a::SearchKeys {
+                    fuzzy: vec![Some(command.name.clone()), Some(label.clone())],
+                    substring: Vec::new(),
+                },
+            );
+            rows = index.search(&hit.query).into_iter().cloned().collect();
+        }
+        rows.sort_by_key(|(command, _, _, _)| {
+            if hit.query.is_empty() {
+                match command.name.as_str() {
+                    "file" => 0,
+                    "goal" => 1,
+                    "plan" => 2,
+                    "feedback" => 3,
+                    "compact" => 10,
+                    "permission" => 11,
+                    "model" => 12,
+                    "export" => 13,
+                    _ => 20,
+                }
+            } else {
+                0
+            }
+        });
+        *self.command_menu_candidates.borrow_mut() = rows
+            .iter()
+            .map(|(command, _, _, _)| (command.clone(), hit.clone()))
+            .collect();
+        if self.command_menu_highlight >= rows.len() {
+            // Rendering is immutable here; the next key/render normalizes this
+            // value. Keeping the stored index monotonic mirrors the oracle's
+            // clamped active row without mutating during layout.
+        }
+        let mut list = div()
+            .flex()
+            .flex_col()
+            .min_h_0()
+            .overflow_hidden()
+            .max_h(px(400.0));
+        let mut last_section: Option<String> = None;
+        if loading && rows.is_empty() {

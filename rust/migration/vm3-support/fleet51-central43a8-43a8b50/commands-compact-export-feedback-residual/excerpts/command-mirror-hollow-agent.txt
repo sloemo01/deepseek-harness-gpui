@@ -1,0 +1,40 @@
+# exact commit 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:74-112
+    74	#[async_trait]
+    75	impl CommandHandler for MirroredCommandHandler {
+    76	    async fn invoke(
+    77	        &self,
+    78	        invocation: CommandInvocation,
+    79	    ) -> Result<CommandResult, Box<dyn Error + Send + Sync>> {
+    80	        if let Some(message) = invocation.signal.cancellation() {
+    81	            return Err(command_error(message));
+    82	        }
+    83	        let scope_identity = invocation.agent.scope_key().as_str().to_owned();
+    84	        // `CommandAgent` deliberately exposes only scoped identity and the log
+    85	        // sink across migration lanes. The identity string is the session-scoped
+    86	        // identity used by production adapters, so project it in every oracle
+    87	        // position legacy plugins read (`agent.sessionId` and `agent.session.id`).
+    88	        let agent = Value::Object(serde_json::Map::from_iter([
+    89	            ("id".to_owned(), Value::String(scope_identity.clone())),
+    90	            (
+    91	                "sessionId".to_owned(),
+    92	                Value::String(scope_identity.clone()),
+    93	            ),
+    94	            (
+    95	                "session".to_owned(),
+    96	                Value::Object(serde_json::Map::from_iter([(
+    97	                    "id".to_owned(),
+    98	                    Value::String(scope_identity),
+    99	                )])),
+   100	            ),
+   101	        ]));
+   102	        let attachments = serde_json::to_value(&invocation.attachments).map_err(|error| {
+   103	            command_error(format!("command attachments cannot serialize: {error}"))
+   104	        })?;
+   105	        let facts = JsCommandInvocationFacts {
+   106	            command_id: invocation.command_id.as_str().to_owned(),
+   107	            raw_input: invocation.raw_input.clone(),
+   108	            attachments,
+   109	            agent,
+   110	        };
+   111	        let invocation_id = dsh_prelude::uuid::Uuid::new_v4().to_string();
+   112	        let invoke = self

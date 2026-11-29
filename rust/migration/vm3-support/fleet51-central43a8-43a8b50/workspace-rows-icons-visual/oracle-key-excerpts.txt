@@ -1,0 +1,1984 @@
+     1	/**
+     2	 * Workspace browser tree row components (figma Cell set 14:3080): pure presentational —
+     3	 * all data and callbacks arrive via props. Hover swaps (folder->chevron,
+     4	 * time->ellipsis, action buttons) are CSS-only, and a session row's clipped
+     5	 * title marquees while the row is hovered or its menu is open. Workspace row
+     6	 * menus share captured Workspace actions with right-click. Both row types
+     7	 * render the shared `contextMenu.button` factory for their menu trigger.
+     8	 * Session hover buttons use the browser's `renderSlot` for the
+     9	 * `sidebar.workspaces.session.row.action` list. Session and Workspace
+    10	 * hover cards are suppressed while their menu is open.
+    11	 */
+    12	import { useEffect, useRef } from 'react'
+    13	import clsx from 'clsx'
+    14	import type { PropsRenderSlots } from '@deepseek-ai/dsh-client-ui-slots'
+    15	import {
+    16	  HoverCard, IconArchiveOutlineRegular, MarqueeText,
+    17	  IconFolderCloseRegular, IconFolderOpenRegular,
+    18	  IconNewChatOutlineRegular, IconPinFillRegular,
+    19	  IconTriangleRightFillRegular, IconUnarchiveOutlineRegular, relativeTime, StateDot, Tooltip, useHoverMarquee, useRowDragPreview,
+    20	} from '@deepseek-ai/dsh-client-ui-primitives'
+    21	import type { ShortcutCatalogEntry } from '@deepseek-ai/dsh-client-shortcuts/client'
+    22	import type { StateDotState } from '@deepseek-ai/dsh-client-ui-primitives'
+    23	import { abbreviateHomePath } from '@deepseek-ai/dsh-util-workspace-path'
+    24	import type { WorkspaceId } from '@deepseek-ai/dsh-api-workspace-controller/client'
+    25	import type { SessionDragType, WorkspaceBrowserProps } from '../contract/slots.ts'
+    26	import type { GroupNode, SearchResultNode, SessionNode } from '../tree.ts'
+    27	import css from './Rows.module.css'
+    28	
+    29	/** Sidebar-owned layout values needed by row copies mounted outside the sidebar. */
+    30	const DRAG_PREVIEW_PROPERTIES = [
+    31	  '--dsh-sidebar-row-padding',
+    32	  '--dsh-sidebar-label-gap',
+    33	  '--dsh-sidebar-paint-inset',
+    34	] as const
+    35	
+    36	/** Drag data type carrying a dragged Session row's id. */
+    37	const SESSION_DRAG_TYPE: SessionDragType = 'application/x-dsh-session'
+    38	
+    39	/** The standard locale seat, prop-passed from the browser root. */
+    40	type RowTranslate = WorkspaceBrowserProps['t']
+    41	
+    42	/**
+    43	 * Child-seat renderer threaded from the browser root: the row's action lists,
+    44	 * its leading and trailing decorations, and its hover-card section. The leading
+    45	 * seat is rendered only while the row's primary state is idle, so a status dot and a
+    46	 * leading occupant never share the row; the hover seat only while the row's
+    47	 * card is open.
+    48	 */
+    49	type RowRenderSlots = PropsRenderSlots<
+    50	  | 'sidebar.workspaces.session.row.action'
+    51	  | 'sidebar.session.row.trailing'
+    52	  | 'sidebar.session.row.leading'
+    53	  | 'sidebar.session.row.hover'
+    54	>['renderSlot']
+    55	
+    56	/** Row display title: blank rows show the localized New Session label. */
+    57	function displayTitle(node: SessionNode, t: RowTranslate): string {
+    58	  return node.blank ? t('session.new') : (node.title || t('session.untitled'))
+    59	}
+    60	
+    61	/** Localized compact relative time ("刚刚"/"5分钟" in zh, "now"/"5min" in en). */
+    62	function timeLabel(updatedAt: number, now: number, t: RowTranslate): string {
+    63	  const { unit, n } = relativeTime(updatedAt, now)
+    64	  return unit === 'now' ? t('time.now') : t(`time.${unit}`, { n })
+    65	}
+    66	
+    67	/** Hover-card variant: distances wrap in the ago template; the now bucket stays bare (no "now ago"). */
+    68	function hoverTimeLabel(updatedAt: number, now: number, t: RowTranslate): string {
+    69	  const { unit, n } = relativeTime(updatedAt, now)
+    70	  return unit === 'now' ? t('time.now') : t('time.ago', { t: t(`time.${unit}`, { n }) })
+    71	}
+    72	
+    73	/**
+    74	 * Absolute creation time through the dictionary's date template (the message
+    75	 * clock pattern): `toLocaleString` would follow the browser language, not the
+    76	 * app locale, and produce mixed-language text after a switch.
+    77	 */
+    78	function createdLabel(createdAt: number, t: RowTranslate): string {
+    79	  const d = new Date(createdAt)
+    80	  const pad2 = (v: number): string => String(v).padStart(2, '0')
+    81	  const date = t('date.ymd', { y: d.getFullYear(), m: d.getMonth() + 1, d: d.getDate() })
+    82	  return t('hover.created', { time: `${date} ${pad2(d.getHours())}:${pad2(d.getMinutes())}` })
+    83	}
+    84	
+    85	/** Hover-card body: workspace title, display directory path, absolute creation time. */
+    86	function WorkspaceHoverContent({ label, cwd, createdAt, t }: {
+    87	  label: string
+    88	  cwd: string | undefined
+    89	  createdAt: number
+    90	  t: RowTranslate
+    91	}) {
+    92	  return (
+    93	    <div className={css.hoverContent}>
+    94	      <div className={css.hoverTitle}>{label}</div>
+    95	      <div className={css.hoverPath}>{cwd}</div>
+    96	      <div className={css.hoverTime}>{createdLabel(createdAt, t)}</div>
+    97	    </div>
+    98	  )
+    99	}
+   100	
+   101	/**
+   102	 * Row drag wiring supplied by the tree owner. `drop` reports the half of the
+   103	 * row where the pointer released so the owner can resolve an insert anchor.
+   104	 */
+   105	export interface RowDragProps {
+   106	  /** Start dragging this row. */
+   107	  start: () => void
+   108	  /** A compatible row drag is in flight. */
+   109	  active: boolean
+   110	  /** Current marker on this row: insert line above, below, or none. */
+   111	  marker: 'before' | 'after' | null
+   112	  /** Report the hovered half while a compatible drag passes over this row. */
+   113	  hover: (half: 'before' | 'after') => void
+   114	  drop: (half: 'before' | 'after') => void
+   115	  /**
+   116	   * End the drag.
+   117	   * @param claimed - another drop target accepted the Session as a copy; the owner discards the insert marker.
+   118	   */
+   119	  end: (claimed: boolean) => void
+   120	}
+   121	
+   122	/** Drag lifecycle owned by a workspace row; its enclosing group owns hit testing. */
+   123	interface WorkspaceRowDragProps {
+   124	  start: () => void
+   125	  end: () => void
+   126	}
+   127	
+   128	/** Pointer-position half of a row (insert line above or below). */
+   129	function rowHalf(e: { clientY: number; currentTarget: HTMLElement }): 'before' | 'after' {
+   130	  const rect = e.currentTarget.getBoundingClientRect()
+   131	  return e.clientY < rect.top + rect.height / 2 ? 'before' : 'after'
+   132	}
+   133	
+   134	/** Owner props of one Workspace header row; the access Hooks are the browser root's own standard seats. */
+   135	type ProjectRowItemProps = {
+   136	  group: GroupNode
+   137	  newShortcut?: ShortcutCatalogEntry | undefined
+   138	  containsCurrentDescendant?: boolean
+   139	  onToggle: () => void
+   140	  onCreate: (workspaceId: WorkspaceId) => void
+   141	  /** Present only for real Workspace rows in the grouped view. */
+   142	  drag?: WorkspaceRowDragProps | undefined
+   143	  /** Host account home; POSIX home-rooted hover paths display as `~`. */
+   144	  home?: string | undefined
+   145	  t: RowTranslate
+   146	} & Pick<WorkspaceBrowserProps, 'useWorkspaceAccess' | 'renderFactorySlot' | 'useContextMenuTarget' | 'useContextMenu'>
+   147	
+   148	/** The header actions one row offers; an absent create offers no New Session button. */
+   149	interface ProjectRowActions {
+   150	  readonly create?: (() => void) | undefined
+   151	  readonly reorder: boolean
+   152	}
+   153	
+   154	/**
+   155	 * Project (workspace) header row: folder + title;
+   156	 * hover reveals the chevron and, on a real Workspace, the create button;
+   157	 * dwelling on a real Workspace shows its hover card. The ungrouped bucket
+   158	 * has neither, because it has no backing Workspace to start a Session in.
+   159	 * `containsCurrent` arrives on the node (derivation fact, no renderer scan).
+   160	 * Create and drag follow the Workspace access snapshot. Menu providers own
+   161	 * their access checks; the ungrouped bucket has no Workspace menu.
+   162	 * @param props.group - derived group node.
+   163	 * @param props.containsCurrentDescendant - highlight an ancestor even when its subtree is collapsed.
+   164	 * @param props.onToggle - expand/collapse the group.
+   165	 * @param props.onCreate - start a frontend Session inside the given Workspace.
+   166	 * @param props.drag - optional workspace-row drag wiring.
+   167	 * @param props.home - host account home for POSIX hover-path abbreviation.
+   168	 * @param props.t - the browser root's locale seat.
+   169	 * @returns the row element.
+   170	 */
+   171	export function ProjectRowItem(props: ProjectRowItemProps) {
+   172	  const workspaceId = props.group.workspaceId
+   173	  return workspaceId === undefined
+   174	    ? <UngroupedProjectRow {...props} />
+   175	    : <WorkspaceProjectRow {...props} workspaceId={workspaceId} />
+   176	}
+   177	
+   178	/** The ungrouped bucket's header: no backing Workspace to start a Session in or reorder. */
+   179	function UngroupedProjectRow(props: ProjectRowItemProps) {
+   180	  return <ProjectRow {...props} actions={{ reorder: false }} />
+   181	}
+   182	
+   183	/** A real Workspace's header: every action asks that Workspace's resource. */
+   184	function WorkspaceProjectRow({ workspaceId, ...props }: ProjectRowItemProps & { workspaceId: WorkspaceId }) {
+   185	  const { useWorkspaceAccess } = props
+   186	  const create = useWorkspaceAccess(workspaceId, 'session/create')
+   187	  const actions: ProjectRowActions = {
+   188	    create: create ? () => { props.onCreate(workspaceId) } : undefined,
+   189	    reorder: useWorkspaceAccess(workspaceId, 'workspace/insertBefore'),
+   190	  }
+   191	  return <ProjectRow {...props} actions={actions} />
+   192	}
+   193	
+   194	function ProjectRow({
+   195	  group, containsCurrentDescendant = false, onToggle, drag: offeredDrag, home, newShortcut, t, actions,
+   196	  renderFactorySlot, useContextMenuTarget, useContextMenu,
+   197	}: Omit<ProjectRowItemProps, 'onCreate'> & { actions: ProjectRowActions }) {
+   198	  const { getTriggerProps } = useContextMenu()
+   199	  const drag = actions.reorder ? offeredDrag : undefined
+   200	  const create = actions.create
+   201	  const row = group
+   202	  // The ungrouped bucket has no workspace title: its label is dictionary copy.
+   203	  const label = row.workspaceId === undefined ? t('group.ungrouped') : row.label
+   204	  const active = containsCurrentDescendant || (group.expanded && group.containsCurrent)
+   205	  const menuOpen = useContextMenuTarget(target => target?.kind === 'workspace' && target.value.workspaceId === row.workspaceId)
+   206	  const dragPreview = useRowDragPreview(css.dragPreview as string, DRAG_PREVIEW_PROPERTIES)
+   207	  const workspaceMenuTarget = row.workspaceId !== undefined && row.cwd !== undefined
+   208	    ? { workspaceId: row.workspaceId, path: row.cwd } : undefined
+   209	  const ownRow = (
+   210	    <div
+   211	      className={clsx(css.projectRow, menuOpen && css.menuOpen)}
+   212	      data-row-key={`workspace:${group.key}`}
+   213	      role="treeitem"
+   214	      aria-expanded={row.expanded}
+   215	      onClick={onToggle}
+   216	      {...getTriggerProps(workspaceMenuTarget === undefined ? undefined : { kind: 'workspace', value: { ...workspaceMenuTarget, displayTitle: label } })}
+   217	      draggable={drag !== undefined}
+   218	      onDragStart={drag === undefined
+   219	        ? undefined
+   220	        : (e) => {
+   221	          e.dataTransfer.effectAllowed = 'move'
+   222	          e.dataTransfer.setData('text/plain', row.key)
+   223	          drag.start()
+   224	          dragPreview.start(e)
+   225	        }}
+   226	      onDragEnd={() => { if (dragPreview.clear()) drag?.end() }}
+   227	    >
+   228	      <span className={clsx(css.slot, css.folder, active && css.folderActive)}>
+   229	        {row.expanded ? <IconFolderOpenRegular /> : <IconFolderCloseRegular />}
+   230	      </span>
+   231	      <span className={clsx(css.slot, css.chevron)}>
+   232	        <IconTriangleRightFillRegular className={clsx(css.arrow, row.expanded && css.arrowOpen)} />
+   233	      </span>
+   234	      <span className={css.projectText}>
+   235	        <span className={css.title}>{label}</span>
+   236	      </span>
+   237	      <span className={css.rowActions}>
+   238	        {workspaceMenuTarget !== undefined && (
+   239	          renderFactorySlot('contextMenu.button', {
+   240	            target: { kind: 'workspace', value: { ...workspaceMenuTarget, displayTitle: label } },
+   241	            label: t('actions.workspace.aria', { name: label }),
+   242	            className: css.iconButton,
+   243	          })
+   244	        )}
+   245	        {create !== undefined && (
+   246	          <Tooltip label={t('actions.newSession')} shortcutKeys={newShortcut?.keys} side="bottom" align="end" delayMs={500} portal>
+   247	            <button
+   248	              type="button"
+   249	              className={css.iconButton}
+   250	              aria-keyshortcuts={newShortcut?.aria}
+   251	              aria-label={t('actions.newSession.aria', { name: label })}
+   252	              onClick={(e) => { e.stopPropagation(); create() }}
+   253	            >
+   254	              <IconNewChatOutlineRegular size={14} />
+   255	            </button>
+   256	          </Tooltip>
+   257	        )}
+   258	      </span>
+   259	    </div>
+   260	  )
+   261	  // The ungrouped bucket has no backing Workspace: no card to show.
+   262	  if (row.createdAt === undefined) return ownRow
+   263	  return (
+   264	    <HoverCard
+   265	      anchor={ownRow}
+   266	      content={<WorkspaceHoverContent
+   267	        label={row.label}
+   268	        cwd={row.cwd === undefined ? undefined : abbreviateHomePath(row.cwd, home)}
+   269	        createdAt={row.createdAt}
+   270	        t={t}
+   271	      />}
+   272	      openDelayMs={800}
+   273	      grouped
+   274	      disabled={menuOpen}
+   275	      copyText={row.cwd}
+   276	      copyLabel={t('copy')}
+   277	      copiedLabel={t('hover.copied')}
+   278	    />
+   279	  )
+   280	}
+   281	
+   282	/* v8 ignore next 3 -- closed-union backstop; only reached if the status is forged */
+   283	function assertNever(value: never): never {
+   284	  throw new Error(`unknown pending interaction: ${String(value)}`)
+   285	}
+   286	
+   287	interface SessionStatus {
+   288	  state: StateDotState
+   289	  label: string
+   290	  /** Compact text that replaces the Session row's update time. */
+   291	  trailingLabel?: string
+   292	}
+   293	
+   294	/**
+   295	 * Session status presentation; pending interaction is primary and live activity
+   296	 * outranks completion reminders.
+   297	 */
+   298	function sessionStatuses(
+   299	  node: Pick<SessionNode, 'pendingInteraction' | 'running' | 'runningSubagentCount' | 'completed' | 'failed'>,
+   300	  t: RowTranslate,
+   301	): readonly [SessionStatus, ...SessionStatus[]] {
+   302	  const subagents: SessionStatus | undefined = node.runningSubagentCount === 0
+   303	    ? undefined
+   304	    : {
+   305	      state: 'ongoing',
+   306	      label: t(
+   307	        node.runningSubagentCount === 1
+   308	          ? 'status.subagentsRunning.one'
+   309	          : 'status.subagentsRunning.other',
+   310	        { n: node.runningSubagentCount },
+   311	      ),
+   312	    }
+   313	  let pending: SessionStatus | undefined
+   314	  switch (node.pendingInteraction) {
+   315	    case 'approval':
+   316	      pending = {
+   317	        state: 'warning',
+   318	        label: t('status.waitingApproval'),
+   319	        trailingLabel: t('status.compact.approval'),
+   320	      }
+   321	      break
+   322	    case 'plan-review':
+   323	      pending = {
+   324	        state: 'warning',
+   325	        label: t('status.planReview'),
+   326	        trailingLabel: t('status.compact.planReview'),
+   327	      }
+   328	      break
+   329	    case 'question':
+   330	      pending = {
+   331	        state: 'warning',
+   332	        label: t('status.waitingAnswer'),
+   333	        trailingLabel: t('status.compact.answer'),
+   334	      }
+   335	      break
+   336	    case undefined: break
+   337	    /* v8 ignore next -- closed PendingInteractionStatus union */
+   338	    default: return assertNever(node.pendingInteraction)
+   339	  }
+   340	  const completion: SessionStatus = node.failed
+   341	    ? { state: 'error', label: t('status.failed') }
+   342	    : { state: 'done', label: t('status.unread') }
+   343	  const unread: SessionStatus[] = node.completed ? [completion] : []
+   344	  if (pending !== undefined) return subagents === undefined ? [pending, ...unread] : [pending, subagents, ...unread]
+   345	  if (node.running) {
+   346	    const primary: SessionStatus = { state: 'ongoing', label: t('status.running') }
+   347	    return subagents === undefined ? [primary, ...unread] : [primary, subagents, ...unread]
+   348	  }
+   349	  if (subagents !== undefined) return [subagents, ...unread]
+   350	  if (node.completed) return [completion]
+   351	  return [{ state: 'idle', label: t('status.idle') }]
+   352	}
+   353	
+   354	/** Primary status dot plus every status's screen-reader label, shared by the search and session rows. */
+   355	function SessionStatusDots({ statuses }: { statuses: readonly [SessionStatus, ...SessionStatus[]] }) {
+   356	  return (
+   357	    <>
+   358	      <StateDot state={statuses[0].state} />
+   359	      {statuses.map(status => (
+   360	        <span className={css.visuallyHidden} key={status.label}>{status.label}</span>
+   361	      ))}
+   362	    </>
+   363	  )
+   364	}
+   365	
+   366	/** Non-interactive pinned-row marker; the enclosing row remains the only action. */
+   367	function PinnedIndicator({ t }: { t: RowTranslate }) {
+   368	  const label = t('row.pinned')
+   369	  return (
+   370	    <span className={css.pinIndicator} role="img" aria-label={label} title={label}>
+   371	      <IconPinFillRegular size={14} />
+   372	    </span>
+   373	  )
+   374	}
+   375	
+   376	/**
+   377	 * Hover-card body: full title, display working directory, relative time, the Session's own scheduled-task
+   378	 * section, and every relevant live status. The task section sits above the
+   379	 * status lines so they stay the card's trailing status line.
+   380	 */
+   381	function SessionHoverContent({ node, cwd, now, renderSlot, t }: {
+   382	  node: SessionNode
+   383	  /** Display working directory; absent omits the line. */
+   384	  cwd: string | undefined
+   385	  now: number
+   386	  renderSlot: RowRenderSlots
+   387	  t: RowTranslate
+   388	}) {
+   389	  // Archived rows show live activity but suppress idle and unread reminders.
+   390	  const statuses = sessionStatuses(node.archived ? { ...node, completed: false } : node, t)
+   391	    .filter(status => !(node.archived && status.state === 'idle'))
+   392	  return (
+   393	    <div className={css.hoverContent}>
+   394	      <div className={css.hoverTitle}>{displayTitle(node, t)}</div>
+   395	      {cwd !== undefined && <div className={css.hoverPath}>{cwd}</div>}
+   396	      {/* Same placeholder rule as the row's trailing cell: no timestamp
+   397	          before the first prompt. */}
+   398	      {!node.blank && <div className={css.hoverTime}>{hoverTimeLabel(node.updatedAt, now, t)}</div>}
+   399	      {renderSlot('sidebar.session.row.hover', { sessionId: node.id })}
+   400	      {statuses.map(status => (
+   401	        <div className={css.hoverStatus} key={status.label}>
+   402	          <StateDot state={status.state} />
+   403	          <span>{status.label}</span>
+   404	        </div>
+   405	      ))}
+   406	      {node.archived && (
+   407	        <div className={clsx(css.hoverStatus, css.hoverArchived)}>
+   408	          <IconArchiveOutlineRegular size={14} />
+   409	          <span>{t('row.archived')}</span>
+   410	        </div>
+   411	      )}
+   412	    </div>
+   413	  )
+   414	}
+   415	
+   416	/**
+   417	 * One flat search result: title, Workspace context, and optional content
+   418	 * excerpt. Search navigation opens the session only; it does not address an
+   419	 * event inside the conversation. Archived rows carry a hover unarchive
+   420	 * button, because search is where the filter surfaces them for recovery.
+   421	 * @param props.result - merged local/content search row.
+   422	 * @param props.currentId - selected session id.
+   423	 * @param props.onOpen - open the selected session.
+   424	 * @param props.onUnarchive - unarchive an archived result row.
+   425	 * @param props.useSessionAccess - the browser root's Session access Hook; the restore control
+   426	 * appears only while the snapshot allows `workspace/unarchiveSession` for that Session.
+   427	 * @param props.t - Workspace-browser translation seat.
+   428	 * @returns the result row.
+   429	 */
+   430	export function SearchResultItem({
+   431	  result, currentId, onOpen, onUnarchive, useSessionAccess, t,
+   432	}: {
+   433	  result: SearchResultNode
+   434	  currentId: string | undefined
+   435	  onOpen: (id: SearchResultNode['id']) => void
+   436	  onUnarchive: (id: SearchResultNode['id']) => void
+   437	  t: RowTranslate
+   438	} & Pick<WorkspaceBrowserProps, 'useSessionAccess'>) {
+   439	  const selected = result.id === currentId
+   440	  const canUnarchive = useSessionAccess(result.id, 'workspace/unarchiveSession')
+   441	  const statuses = sessionStatuses(result, t)
+   442	  const primaryStatus = statuses[0]
+   443	  return (
+   444	    <div
+   445	      className={clsx(css.searchResultRow, selected && css.selected, result.archived && css.archived)}
+   446	      role="treeitem"
+   447	      aria-selected={selected}
+   448	      aria-description={result.archived ? t('toast.archivedNotOpenable') : undefined}
+   449	      onClick={() => { onOpen(result.id) }}
+   450	    >
+   451	      <span className={css.searchResultHeading}>
+   452	        {/* Like session rows, the leading slot owns every row marker; on
+   453	            archived rows it stays blank — the grayed row carries the
+   454	            archived look. */}
+   455	        <span className={css.slot}>
+   456	          {!result.archived && primaryStatus.state !== 'idle' && (
+   457	            <SessionStatusDots statuses={statuses} />
+   458	          )}
+   459	        </span>
+   460	        <span className={css.searchResultTitle}>{result.title || t('session.untitled')}</span>
+   461	        {result.archived && canUnarchive && (
+   462	          <span className={css.rowActions}>
+   463	            <Tooltip label={t('actions.unarchive')} side="bottom" align="end" delayMs={500} portal>
+   464	              <button
+   465	                type="button"
+   466	                className={css.iconButton}
+   467	                aria-label={t('menu.unarchiveSession')}
+   468	                onClick={(e) => { e.stopPropagation(); onUnarchive(result.id) }}
+   469	              >
+   470	                <IconUnarchiveOutlineRegular size={14} />
+   471	              </button>
+   472	            </Tooltip>
+   473	          </span>
+   474	        )}
+   475	      </span>
+   476	      <span className={css.searchResultMeta}>
+   477	        <span className={css.searchResultWorkspace}>{result.workspace || t('group.ungrouped')}</span>
+   478	        {result.snippet !== undefined && (
+   479	          <span className={css.searchResultSnippet}>{result.snippet}</span>
+   480	        )}
+   481	      </span>
+   482	    </div>
+   483	  )
+   484	}
+   485	
+   486	/**
+   487	 * One top-level 32px session row: leading 16px cell (status dot, or the
+   488	 * leading seat while the row's primary state is idle), title, relative time or
+   489	 * compact pending label, and the row actions menu. A row that owns a state dot
+   490	 * keeps that cell and renders no seat, so an ambient automation mark never
+   491	 * appears beside the row's own state dot. An archived row keeps the cell blank:
+   492	 * neither marker renders there, and its live status stays on the hover card.
+   493	 * The row accepts Tab focus and opens with unmodified Enter or Space; descendant controls
+   494	 * handle their own activation without opening the row.
+   495	 * @param props.node - derived session node.
+   496	 * @param props.currentId - selected session id (row highlight).
+   497	 * @param props.now - epoch ms for relative-time formatting.
+   498	 * @param props.onOpen - open a session by id.
+   499	 * @param props.onRenameRequest - open the rename dialog from a title double-click (id + current title);
+   500	 * called only after a single press on the title since the window last lost focus.
+   501	 * @param props.renderSlot - child-seat renderer for the row's action lists
+   502	 * (`sidebar.workspaces.session.menu.item` / `sidebar.workspaces.session.row.action`),
+   503	 * its leading and trailing decorations, and its hover-card section.
+   504	 * @param props.onReveal - scroll this row into view after search navigation, then acknowledge it.
+   505	 * @param props.drag - optional row-drag target wiring; blank rows, and rows whose access excludes
+   506	 * `workspace/insertSessionBefore`, cannot start a drag.
+   507	 * @param props.home - host account home for POSIX hover-path abbreviation.
+   508	 * @param props.useSessionAccess - the browser root's Session access Hook; the title double-click
+   509	 * renames only while it allows `session/rename`.
+   510	 * @param props.t - the browser root's locale seat.
+   511	 * @returns the session row.
+   512	 */
+   513	export function SessionNodeItem({
+   514	  node, currentId, now, onOpen, onRenameRequest, renderSlot, renderFactorySlot, useContextMenuTarget,
+   515	  useContextMenu, onReveal, drag, home, useSessionAccess, t,
+   516	}: {
+   517	  useContextMenu: WorkspaceBrowserProps['useContextMenu']
+   518	  renderFactorySlot: WorkspaceBrowserProps['renderFactorySlot']
+   519	  useContextMenuTarget: WorkspaceBrowserProps['useContextMenuTarget']
+   520	  node: SessionNode
+   521	  currentId: string | undefined
+   522	  now: number
+   523	  onOpen: (id: SessionNode['id']) => void
+   524	  /** Open the rename dialog from a title double-click (id + current title); see the function JSDoc for the press precondition. */
+   525	  onRenameRequest: (id: SessionNode['id'], currentTitle: string) => void
+   526	  /** Scroll this row into view after search navigation, then acknowledge it. */
+   527	  onReveal?: (() => void) | undefined
+   528	  /** Present on reorderable-list rows so every row can remain a drop target. */
+   529	  drag?: RowDragProps | undefined
+   530	  /** Host account home; POSIX home-rooted hover paths display as `~`. */
+   531	  home?: string | undefined
+   532	  t: RowTranslate
+   533	} & Pick<WorkspaceBrowserProps, 'useSessionAccess'> & PropsRenderSlots<
+   534	  | 'sidebar.workspaces.session.row.action'
+   535	  | 'sidebar.session.row.trailing'
+   536	  | 'sidebar.session.row.leading'
+   537	  | 'sidebar.session.row.hover'
+   538	>) {
+   539	  const { getTriggerProps } = useContextMenu()
+   540	  const row = node
+   541	  const title = displayTitle(node, t)
+   542	  const selected = node.id === currentId
+   543	  const statuses = sessionStatuses(node, t)
+   544	  const primaryStatus = statuses[0]
+   545	  const showStatus = primaryStatus.state !== 'idle'
+   546	  // Archived rows hold their in-place grayed slot, so manual reorder cannot
+   547	  // move them. Pinned rows drag within the pinned block: the browser gates
+   548	  // their drop targets to fellow pinned rows.
+   549	  const renamable = useSessionAccess(node.id, 'session/rename')
+   550	  const reorderable = useSessionAccess(node.id, 'workspace/insertSessionBefore')
+   551	  const draggable = !row.blank && !row.archived
+   552	  const reorderDraggable = draggable && drag !== undefined && reorderable
+   553	  const menuOpen = useContextMenuTarget(target => target?.kind === 'session' && target.value.sessionId === node.id)
+   554	  const dragPreview = useRowDragPreview(css.dragPreview as string, DRAG_PREVIEW_PROPERTIES)
+   555	  const rowRef = useRef<HTMLDivElement>(null)
+   556	  const titleRef = useRef<HTMLSpanElement>(null)
+   557	  // On macOS the click that activates the window is not delivered, but the
+   558	  // next click arrives with detail 2 and fires dblclick, so rename requires a
+   559	  // detail-1 press on this title since the window last lost focus.
+   560	  const renameArmed = useRef(false)
+   561	  const disarmRename = useRef(() => { renameArmed.current = false }).current
+   562	  const marquee = useHoverMarquee(titleRef, { hold: menuOpen })
+   563	  useEffect(() => {
+   564	    if (onReveal === undefined) return
+   565	    rowRef.current?.scrollIntoView({ block: 'nearest' })
+   566	    onReveal()
+   567	  }, [onReveal])
+   568	  const ownRow = (
+   569	    <div
+   570	      ref={rowRef}
+   571	      data-row-key={`session:${node.id}`}
+   572	      className={clsx(
+   573	        css.sessionRow, selected && css.selected, menuOpen && css.menuOpen,
+   574	        row.archived && css.archived,
+   575	        drag?.marker === 'before' && css.dropBefore, drag?.marker === 'after' && css.dropAfter,
+   576	      )}
+   577	      role="treeitem"
+   578	      aria-selected={selected}
+   579	      aria-description={row.archived ? t('toast.archivedNotOpenable') : undefined}
+   580	      tabIndex={0}
+   581	
+   582	      onClick={() => { onOpen(node.id) }}
+   583	      {...getTriggerProps(row.blank ? undefined : { kind: 'session', value: { sessionId: node.id, displayTitle: row.title } }, { onKeyDown: (event) => {
+   584	        if (event.target !== event.currentTarget || (event.key !== 'Enter' && event.key !== ' ')) return
+   585	        if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+   586	        event.preventDefault()
+   587	        onOpen(node.id)
+   588	      } })}
+   589	      onPointerEnter={marquee.onPointerEnter}
+   590	      onPointerLeave={marquee.onPointerLeave}
+   591	      draggable={draggable}
+   592	      onDragStart={!draggable
+   593	        ? undefined
+   594	        : (e) => {
+   595	          e.dataTransfer.effectAllowed = reorderDraggable ? 'copyMove' : 'copy'
+   596	          e.dataTransfer.setData(SESSION_DRAG_TYPE, node.id)
+   597	          if (reorderDraggable) {
+   598	            e.dataTransfer.setData('text/plain', node.id)
+   599	            drag.start()
+   600	          }
+   601	          dragPreview.start(e)
+   602	        }}
+   603	      onDragEnd={(e) => { if (dragPreview.clear()) drag?.end(e.dataTransfer.dropEffect === 'copy') }}
+   604	      onDragOver={drag === undefined
+   605	        ? undefined
+   606	        : (e) => {
+   607	          if (!drag.active) return
+   608	          e.preventDefault()
+   609	          e.dataTransfer.dropEffect = 'move'
+   610	          drag.hover(rowHalf(e))
+   611	        }}
+   612	      onDrop={drag === undefined
+   613	        ? undefined
+   614	        : (e) => {
+   615	          if (!drag.active) return
+   616	          e.preventDefault()
+   617	          drag.drop(rowHalf(e))
+   618	        }}
+   619	    >
+   620	      {/* Pending interaction and own or descendant activity outrank the
+   621	          unread reminder, which returns after activity stops
+   622	          and clears after the visible content is acknowledged. Archived rows keep the slot
+   623	          blank — the grayed row carries the archived look — and their live
+   624	          status stays on the hover card only. */}
+   625	      <span className={css.slot}>
+   626	        {!row.archived && !row.blank && (showStatus
+   627	          ? <SessionStatusDots statuses={statuses} />
+   628	          : renderSlot('sidebar.session.row.leading', { sessionId: node.id }))}
+   629	      </span>
+   630	      <MarqueeText
+   631	        ref={titleRef}
+   632	        className={css.title}
+   633	        onMouseDown={(e) => {
+   634	          if (e.detail !== 1) return
+   635	          renameArmed.current = true
+   636	          // One shared function and options: repeated presses add one listener.
+   637	          window.addEventListener('blur', disarmRename, { once: true })
+   638	        }}
+   639	        onDoubleClick={row.blank || !renamable
+   640	          ? undefined
+   641	          : (e) => {
+   642	            e.stopPropagation()
+   643	            if (!renameArmed.current) return
+   644	            renameArmed.current = false
+   645	            onRenameRequest(node.id, row.title)
+   646	          }}
+   647	      >
+   648	        {title}
+   649	      </MarqueeText>
+   650	      {/* Blank rows have no first prompt, so neither trailing details nor
+   651	          actions for existing content are available. */}
+   652	      {!row.blank && (
+   653	        <span className={css.rowResting}>
+   654	          <span
+   655	            className={clsx(css.time, primaryStatus.trailingLabel === undefined && css.timestamp)}
+   656	            aria-hidden={primaryStatus.trailingLabel === undefined ? undefined : true}
+   657	          >
+   658	            {primaryStatus.trailingLabel ?? timeLabel(row.updatedAt, now, t)}
+   659	          </span>
+   660	          {renderSlot('sidebar.session.row.trailing', { sessionId: node.id })}
+   661	          {row.pinned && !row.archived && <PinnedIndicator t={t} />}
+   662	        </span>
+   663	      )}
+   664	      {/* The strip's clicks stay in the strip: the trigger and every
+   665	          row.action entry act without also opening the row, so an entry's
+   666	          button needs no propagation handling of its own. */}
+   667	      {!row.blank && (
+   668	        <span className={css.rowActions} onClick={(e) => { e.stopPropagation() }}>
+   669	          {renderFactorySlot('contextMenu.button', {
+   670	            target: { kind: 'session', value: { sessionId: node.id, displayTitle: row.title } },
+   671	            label: t('actions.session.aria', { name: title }),
+   672	            className: css.iconButton,
+   673	          })}
+   674	          <span className={css.rowQuickActions}>
+   675	            {renderSlot('sidebar.workspaces.session.row.action', { sessionId: node.id, displayTitle: row.title })}
+   676	          </span>
+   677	        </span>
+   678	      )}
+   679	    </div>
+   680	  )
+   681	  return (
+   682	    <HoverCard
+   683	      anchor={ownRow}
+   684	      content={<SessionHoverContent
+   685	        node={node}
+   686	        cwd={row.cwd === undefined ? undefined : abbreviateHomePath(row.cwd, home)}
+   687	        now={now}
+   688	        renderSlot={renderSlot}
+   689	        t={t}
+   690	      />}
+   691	      openDelayMs={800}
+   692	      grouped
+   693	      disabled={menuOpen || drag?.active === true}
+   694	      copyText={row.blank || row.title === '' ? undefined : row.title}
+   695	      copyLabel={t('copy')}
+   696	      copiedLabel={t('hover.copied')}
+   697	    />
+   698	  )
+   699	}
+--- Rows.module.css ---
+     1	.projectRow,
+     2	.sessionRow {
+     3	  display: flex;
+     4	  align-items: center;
+     5	  gap: var(--dsh-sidebar-label-gap);
+     6	  border-radius: var(--dsw-radius-md);
+     7	  border-inline: var(--dsh-sidebar-paint-inset) solid transparent;
+     8	  background-clip: padding-box;
+     9	  box-sizing: border-box;
+    10	  padding: 0 8px;
+    11	  padding-inline-start: calc(var(--dsh-sidebar-row-padding) - var(--dsh-sidebar-paint-inset) + var(--dsh-workspace-indent, 0px));
+    12	  cursor: pointer;
+    13	  -webkit-user-select: none;
+    14	  user-select: none;
+    15	  color: var(--dsw-alias-label-primary);
+    16	}
+    17	
+    18	@media (hover: hover) {
+    19	  .projectRow:hover {
+    20	    background-color: var(--dsw-alias-interactive-bg-hover);
+    21	  }
+    22	}
+    23	
+    24	.sessionRow.selected {
+    25	  background-color: var(--dsw-alias-interactive-bg-hover);
+    26	}
+    27	
+    28	.dragPreview {
+    29	  background: var(--dsw-specific-sidebar-fill);
+    30	}
+    31	
+    32	.searchResultRow {
+    33	  display: flex;
+    34	  flex-direction: column;
+    35	  align-items: stretch;
+    36	  width: 100%;
+    37	  min-height: 48px;
+    38	  box-sizing: border-box;
+    39	  border: none;
+    40	  border-radius: var(--dsw-radius-lg);
+    41	  padding: 4px calc(var(--dsh-sidebar-row-padding) - var(--dsh-sidebar-paint-inset));
+    42	  border-inline: var(--dsh-sidebar-paint-inset) solid transparent;
+    43	  background: transparent;
+    44	  background-clip: padding-box;
+    45	  cursor: pointer;
+    46	  text-align: left;
+    47	  color: var(--dsw-alias-label-primary);
+    48	}
+    49	
+    50	@media (hover: hover) {
+    51	  .searchResultRow:hover {
+    52	    background-color: var(--dsw-alias-interactive-bg-hover);
+    53	  }
+    54	}
+    55	
+    56	.searchResultRow.selected {
+    57	  background-color: var(--dsw-alias-interactive-bg-hover);
+    58	}
+    59	
+    60	.searchResultHeading {
+    61	  display: flex;
+    62	  align-items: center;
+    63	  min-width: 0;
+    64	}
+    65	
+    66	.searchResultTitle {
+    67	  flex: 0 1 auto;
+    68	  min-width: 0;
+    69	  margin: 0 var(--dsh-sidebar-label-gap);
+    70	  overflow: hidden;
+    71	  text-overflow: ellipsis;
+    72	  white-space: nowrap;
+    73	  font-size: 14px;
+    74	  line-height: 20px;
+    75	}
+    76	
+    77	.searchResultMeta {
+    78	  display: flex;
+    79	  align-items: center;
+    80	  gap: 6px;
+    81	  min-width: 0;
+    82	  margin-left: calc(16px + var(--dsh-sidebar-label-gap));
+    83	}
+    84	
+    85	.searchResultWorkspace,
+    86	.searchResultSnippet {
+    87	  overflow: hidden;
+    88	  text-overflow: ellipsis;
+    89	  white-space: nowrap;
+    90	  font-size: 12px;
+    91	  line-height: 17px;
+    92	}
+    93	
+    94	.searchResultWorkspace {
+    95	  flex: none;
+    96	  max-width: 40%;
+    97	  color: var(--dsw-alias-label-tertiary);
+    98	}
+    99	
+   100	/* The 40% share only protects a snippet; a snippetless match keeps the row. */
+   101	.searchResultWorkspace:only-child {
+   102	  max-width: 100%;
+   103	}
+   104	
+   105	.searchResultSnippet {
+   106	  flex: 1;
+   107	  min-width: 0;
+   108	  color: var(--dsw-alias-label-secondary);
+   109	}
+   110	
+   111	/* Compact one-line Workspace row after removing the session-count subtitle. */
+   112	.projectRow {
+   113	  height: 32px;
+   114	  align-items: center;
+   115	  box-sizing: border-box;
+   116	}
+   117	
+   118	.projectRow .rowActions {
+   119	  height: 20px;
+   120	}
+   121	
+   122	/* Session titles share the workspace icon slot and compact label gap. */
+   123	.sessionRow {
+   124	  height: 32px;
+   125	  gap: 0;
+   126	}
+   127	
+   128	.sessionRow .title {
+   129	  margin: 0 12px 0 var(--dsh-sidebar-label-gap);
+   130	}
+   131	
+   132	.slot {
+   133	  flex: none;
+   134	  width: 16px;
+   135	  height: 20px;
+   136	  display: inline-flex;
+   137	  align-items: center;
+   138	  justify-content: center;
+   139	  color: var(--dsw-alias-label-tertiary);
+   140	}
+   141	
+   142	.visuallyHidden {
+   143	  position: absolute;
+   144	  width: 1px;
+   145	  height: 1px;
+   146	  overflow: hidden;
+   147	  clip: rect(0 0 0 0);
+   148	  white-space: nowrap;
+   149	}
+   150	
+   151	.folderActive {
+   152	  color: var(--dsw-alias-state-business-primary);
+   153	}
+   154	
+   155	
+   156	/* Project leading slot: folder by default, expand arrow on row hover. */
+   157	.projectRow .chevron { display: none; }
+   158	@media (hover: hover) {
+   159	  .projectRow:hover .chevron { display: inline-flex; }
+   160	
+   161	  .projectRow:hover .folder { display: none; }
+   162	}
+   163	
+   164	/* Expand arrow (filled triangle): points right closed, rotates to point down open. */
+   165	.arrow {
+   166	  transition: transform 150ms var(--ds-ease-in-out);
+   167	}
+   168	
+   169	.arrowOpen {
+   170	  transform: rotate(90deg);
+   171	}
+   172	
+   173	.projectText {
+   174	  flex: 1;
+   175	  min-width: 0;
+   176	  display: flex;
+   177	  flex-direction: column;
+   178	  gap: 2px;
+   179	}
+   180	
+   181	.title {
+   182	  min-width: 0;
+   183	  overflow: hidden;
+   184	  text-overflow: ellipsis;
+   185	  white-space: nowrap;
+   186	  font-size: 14px;
+   187	  line-height: 20px;
+   188	}
+   189	
+   190	.renameInput {
+   191	  min-width: 0;
+   192	  font-size: 14px;
+   193	  line-height: 20px;
+   194	  padding: 0 2px;
+   195	  border: 0.5px solid var(--dsw-alias-border-l4);
+   196	  border-radius: var(--dsw-radius-sm);
+   197	  background: var(--dsw-alias-button-elevated-fill);
+   198	  color: inherit;
+   199	  outline: none;
+   200	}
+   201	
+   202	/* Hovering a session row marquees a title wider than its cell: the shared
+   203	   hover marquee carries it at a constant speed to its far edge while the
+   204	   pointer rests on the row, holds it there, fades the edges that still hide
+   205	   text, and returns it to the start in one step when the pointer leaves. */
+   206	.sessionRow .title {
+   207	  flex: 1;
+   208	}
+   209	
+   210	.meta {
+   211	  overflow: hidden;
+   212	  text-overflow: ellipsis;
+   213	  white-space: nowrap;
+   214	  font-size: 12px;
+   215	  line-height: 20px;
+   216	  color: var(--dsw-alias-label-tertiary);
+   217	}
+   218	
+   219	.time {
+   220	  flex: none;
+   221	  font-size: 10px;
+   222	  line-height: 16px;
+   223	  color: var(--dsw-alias-label-tertiary);
+   224	  margin-inline-end: -1px;
+   225	}
+   226	
+   227	.pinIndicator {
+   228	  display: inline-flex;
+   229	  flex: none;
+   230	  width: 16px;
+   231	  height: 20px;
+   232	  align-items: center;
+   233	  justify-content: center;
+   234	  margin-left: 6px;
+   235	  color: var(--dsw-alias-label-caption);
+   236	}
+   237	
+   238	/* Archived rows stay in place but read as inactive: titles drop to
+   239	   the caption label step (one step above dimmed, which reads as too faint
+   240	   over the sidebar fill). Archived search rows drop their meta line to the
+   241	   same step so both lines read as one unit. */
+   242	.sessionRow.archived .title,
+   243	.searchResultRow.archived .searchResultTitle,
+   244	.searchResultRow.archived .searchResultWorkspace,
+   245	.searchResultRow.archived .searchResultSnippet {
+   246	  color: var(--dsw-alias-label-caption);
+   247	}
+   248	
+   249	.dot {
+   250	  flex: none;
+   251	}
+   252	
+   253	/* The trailing strip keeps a shared gap between its fixed-size control boxes. */
+   254	.rowActions {
+   255	  flex: none;
+   256	  display: none;
+   257	  align-items: center;
+   258	  gap: 12px;
+   259	}
+   260	
+   261	/* Keep 14px between the Session title and the first glyph, including its slot inset. */
+   262	.sessionRow .rowActions {
+   263	  margin-left: 1px;
+   264	}
+   265	
+   266	@media (hover: hover) {
+   267	  .projectRow:hover .rowActions,
+   268	  .searchResultRow:hover .rowActions {
+   269	    display: inline-flex;
+   270	  }
+   271	}
+   272	
+   273	.projectRow.menuOpen .rowActions {
+   274	  display: inline-flex;
+   275	}
+   276	
+   277	.rowQuickActions {
+   278	  display: contents;
+   279	}
+   280	
+   281	/* The search heading has no trailing time cell, so the unarchive action
+   282	   right-aligns itself. */
+   283	.searchResultHeading .rowActions {
+   284	  margin-left: auto;
+   285	}
+   286	
+   287	.rowResting {
+   288	  flex: none;
+   289	  display: inline-flex;
+   290	  align-items: center;
+   291	  gap: 6px;
+   292	  color: var(--dsw-alias-label-tertiary);
+   293	}
+   294	
+   295	.rowResting .pinIndicator {
+   296	  margin-left: 0;
+   297	}
+   298	
+   299	/* The unclipped hover state drops the ellipsis, which would otherwise cover
+   300	   the characters the marquee reached. Guarded because a touch tap
+   301	   latches `:hover` on the row after the title has already returned: an
+   302	   unguarded rule would strand that row without its ellipsis. */
+   303	@media (hover: hover) {
+   304	  .sessionRow:hover {
+   305	    background-color: var(--dsw-alias-interactive-bg-hover);
+   306	  }
+   307	
+   308	  .sessionRow:hover .rowActions,
+   309	  .sessionRow.menuOpen .rowActions,
+   310	  :global(html[data-input-modality='keyboard']) .sessionRow:focus-within .rowActions {
+   311	    display: inline-flex;
+   312	  }
+   313	
+   314	  .sessionRow:hover .rowResting,
+   315	  .sessionRow.menuOpen .rowResting,
+   316	  :global(html[data-input-modality='keyboard']) .sessionRow:focus-within .rowResting {
+   317	    display: none;
+   318	  }
+   319	
+   320	  .sessionRow:hover .title,
+   321	  .sessionRow.menuOpen .title {
+   322	    text-overflow: clip;
+   323	  }
+   324	}
+   325	
+   326	@media (hover: none) {
+   327	  .projectRow .rowActions,
+   328	  .searchResultRow .rowActions,
+   329	  .sessionRow .rowActions {
+   330	    display: inline-flex;
+   331	  }
+   332	
+   333	  /* Only update timestamps disappear; pending-interaction labels remain visible. */
+   334	  .sessionRow .timestamp,
+   335	  .sessionRow:has(.pinnedAction) .pinIndicator,
+   336	  .sessionRow .rowQuickActions > :global([data-slot]) > :not(.pinnedAction),
+   337	  .projectRow[aria-expanded='false'] .rowActions {
+   338	    display: none;
+   339	  }
+   340	
+   341	  .sessionRow .pinnedAction {
+   342	    /* Keep More aligned across rows. Tab order remains More, then Unpin. */
+   343	    order: -1;
+   344	  }
+   345	}
+   346	
+   347	/* An open row menu pins the hover affordances (figma: the row keeps its
+   348	   hover fill while its dropdown is up). */
+   349	.projectRow.menuOpen,
+   350	.sessionRow.menuOpen {
+   351	  background-color: var(--dsw-alias-interactive-bg-hover);
+   352	}
+   353	
+   354	/* Session drag insert marker: a leading chevron and 2px rule between rows,
+   355	   absolutely positioned so it neither resembles a row border nor changes layout. */
+   356	.sessionRow.dropBefore,
+   357	.sessionRow.dropAfter {
+   358	  position: relative;
+   359	}
+   360	
+   361	.sessionRow.dropBefore::before,
+   362	.sessionRow.dropAfter::after {
+   363	  content: '';
+   364	  position: absolute;
+   365	  z-index: 1;
+   366	  left: calc(-1 * var(--dsh-sidebar-paint-inset));
+   367	  right: calc(4px - var(--dsh-sidebar-paint-inset));
+   368	  height: 12px;
+   369	  background:
+   370	    linear-gradient(
+   371	      55deg,
+   372	      transparent calc(50% - 1px),
+   373	      var(--dsw-alias-state-business-primary) calc(50% - 1px) calc(50% + 1px),
+   374	      transparent calc(50% + 1px)
+   375	    ) 0 0 / 5px 7px no-repeat,
+   376	    linear-gradient(
+   377	      125deg,
+   378	      transparent calc(50% - 1px),
+   379	      var(--dsw-alias-state-business-primary) calc(50% - 1px) calc(50% + 1px),
+   380	      transparent calc(50% + 1px)
+   381	    ) 0 5px / 5px 7px no-repeat,
+   382	    linear-gradient(
+   383	      var(--dsw-alias-state-business-primary) 0 0
+   384	    ) 4px 5px / calc(100% - 4px) 2px no-repeat;
+   385	  pointer-events: none;
+   386	}
+   387	
+   388	.sessionRow.dropBefore::before {
+   389	  top: -7px;
+   390	}
+   391	
+   392	.sessionRow.dropAfter::after {
+   393	  bottom: -7px;
+   394	}
+   395	
+   396	/* Hover-card body (figma 169:16903): dark surface in both themes. */
+   397	.hoverContent {
+   398	  display: flex;
+   399	  flex-direction: column;
+   400	  gap: 8px;
+   401	}
+   402	
+   403	.hoverTitle {
+   404	  font-size: 14px;
+   405	  line-height: 20px;
+   406	  color: var(--dsw-alias-hovercard-label-primary);
+   407	  overflow-wrap: break-word;
+   408	}
+   409	
+   410	.hoverPath {
+   411	  font-size: 12px;
+   412	  line-height: 16px;
+   413	  color: var(--dsw-alias-hovercard-label-secondary);
+   414	  word-break: break-all;
+   415	}
+   416	
+   417	.hoverTime {
+   418	  font-size: 12px;
+   419	  line-height: 16px;
+   420	  color: var(--dsw-alias-hovercard-label-secondary);
+   421	}
+   422	
+   423	.hoverStatus {
+   424	  display: flex;
+   425	  align-items: center;
+   426	  gap: 8px;
+   427	  font-size: 12px;
+   428	  line-height: 20px;
+   429	  color: var(--dsw-alias-hovercard-label-tertiary);
+   430	}
+   431	
+   432	/* Archive glyph rides the status row's text color; slight inset aligns it with the 6px status dots. */
+   433	.hoverArchived svg {
+   434	  flex-shrink: 0;
+   435	  margin: 0 -4px;
+   436	}
+   437	
+   438	/* Compensated margins keep the 24px target on the compact icon's center. */
+   439	.iconButton {
+   440	  flex: none;
+   441	  display: inline-flex;
+   442	  align-items: center;
+   443	  justify-content: center;
+   444	  width: 24px;
+   445	  height: 24px;
+   446	  margin: -4px;
+   447	  border: none;
+   448	  border-radius: var(--dsw-radius-xs);
+   449	  padding: 0;
+   450	  background: transparent;
+   451	  cursor: pointer;
+   452	  color: var(--dsw-alias-label-tertiary);
+   453	}
+   454	
+   455	.iconButton > svg {
+   456	  width: 14px;
+   457	  height: 14px;
+   458	}
+   459	
+   460	/* Keep the focus ring on its original compact outline. */
+   461	.iconButton:focus-visible {
+   462	  outline-offset: -2px;
+   463	}
+   464	
+   465	@media (hover: hover) {
+   466	  .iconButton:hover {
+   467	    color: var(--dsw-alias-label-primary);
+   468	  }
+   469	}
+   470	
+   471	/* Chevrons ride the caption grey (#ADB2B8); the folder glyph stays one step
+   472	   darker (tertiary, #81858C) per the cell spec. */
+   473	.chevron {
+   474	  color: var(--dsw-alias-label-caption);
+   475	}
+   476	
+   477	@media (prefers-reduced-motion: reduce) {
+   478	  .arrow {
+   479	    animation: none;
+   480	    transition: none;
+   481	  }
+   482	}
+--- WorkspaceBrowser.tsx ---
+     1	/**
+     2	 * The workspace/session browsing region filling the sidebar shell's
+     3	 * `sidebar.workspaces` hole: section header (title + view options + add
+     4	 * workspace), search, the grouped tree or flat list, and the workspace
+     5	 * dialogs. Wide state renders the full browser; rail state renders the two
+     6	 * region icons (search / add workspace) as 36px controls on the shell's shared
+     7	 * rail entry path, each requesting expansion through the owner share. Adding
+     8	 * is the header button's one action, so it raises the directory flow with no
+     9	 * menu in between; the flow and its error dialog live in WorkspacePicker
+    10	 * (same package — direct composition, no slot between them). A Session row's
+    11	 * "..." menu and hover buttons are the `sidebar.workspaces.session.menu.item`
+    12	 * and `sidebar.workspaces.session.row.action` lists rendered through this
+    13	 * entry's `renderSlot`; the actions in them, this package's own included,
+    14	 * are slot entries with their own behavior, so this component threads no
+    15	 * action callbacks and hosts no action surface.
+    16	 */
+    17	import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+    18	import clsx from 'clsx'
+    19	import { WorkspaceDialogs } from './WorkspaceDialogs.tsx'
+    20	import {
+    21	  AnimatedRows, HoverCardGroup, IconArchiveCheckOutlineRegular, IconArchiveOffOutlineRegular, IconArchiveOutlineRegular,
+    22	  IconChevronsUpDownOutlineRegular, IconClockOutlineRegular, IconCloseFillRegular,
+    23	  IconFlatListOutlineRegular, IconFolderCloseRegular, IconProjectAddOutlineRegular,
+    24	  IconQueueOutlineRegular, IconSearchOutlineRegular, IconSlidersTwoOutlineRegular,
+    25	  IconWorkspaceTreeOutlineRegular, Menu, Tooltip,
+    26	} from '@deepseek-ai/dsh-client-ui-primitives'
+    27	import type {
+    28	  SessionListState, SessionSearchResultItem,
+    29	} from '@deepseek-ai/dsh-api-session-controller/client'
+    30	import type { WorkspaceId, WorkspaceView } from '@deepseek-ai/dsh-api-workspace-controller/client'
+    31	import { workspaceDisplayTitle } from '@deepseek-ai/dsh-api-workspace-controller/default-workspace'
+    32	import type { SessionId } from '@deepseek-ai/dsh-session/types'
+    33	import type { PropsRenderSlots } from '@deepseek-ai/dsh-client-ui-slots'
+    34	import type { WorkspaceBrowserProps } from '../contract/slots.ts'
+    35	import type { ArchivedFilter, GroupNode, SessionNode, SessionOrderBy, SessionRowState } from '../tree.ts'
+    36	import {
+    37	  deriveFlat, deriveGroups, deriveSearchResults, orderByRecency, sessionSearchIndex, owningGroupKey, owningParentFolder,
+    38	  pinCurrentBlank, reconcileManualOrder, sessionMemberIds, UNGROUPED_KEY,
+    39	} from '../tree.ts'
+    40	import { ProjectRowItem, SearchResultItem, SessionNodeItem } from './Rows.tsx'
+    41	import { FLAT_SESSION_ORDER_KEY, type SessionGroupBy } from '../stores.ts'
+    42	import { WorkspacePickFlow } from '../WorkspacePicker.tsx'
+    43	import css from './WorkspaceBrowser.module.css'
+    44	
+    45	/**
+    46	 * Column slide length (--ds-transition-duration-slow): rail-search focus waits it out —
+    47	 * focus() forces a synchronous layout and would jank the slide.
+    48	 */
+    49	const EXPAND_SLIDE_MS = 300
+    50	/** Pause between the latest keystroke and a Host content-search request. */
+    51	const SEARCH_DEBOUNCE_MS = 250
+    52	/** `session.search` wire bound, measured in JavaScript UTF-16 code units. */
+    53	const SEARCH_QUERY_MAX_CODE_UNITS = 500
+    54	/** Non-blank Session rows visible per Workspace while no Session raises its watermark. */
+    55	const SESSION_WATERMARK_BASE = 5
+    56	/** Highest watermark that attention-bearing Sessions raise automatically; Show more and search reveals may exceed it. */
+    57	const SESSION_WATERMARK_AUTO_MAX = 50
+    58	
+    59	/** Show the blank row plus the first `watermark` non-blank rows, in list order. */
+    60	function watermarkRows(sessions: readonly SessionNode[], watermark: number): {
+    61	  rows: readonly SessionNode[]
+    62	  hiddenCount: number
+    63	} {
+    64	  let count = 0
+    65	  const rows = sessions.filter((session) => {
+    66	    if (session.blank) return true
+    67	    count += 1
+    68	    return count <= watermark
+    69	  })
+    70	  return { rows, hiddenCount: sessions.length - rows.length }
+    71	}
+    72	
+    73	/**
+    74	 * Smallest watermark that covers every non-blank row within the automatic maximum that is running, has a running
+    75	 * child, awaits the user, carries an unread completion, or is current, and the reveal target at any position.
+    76	 */
+    77	function requiredWatermark(
+    78	  sessions: readonly SessionNode[],
+    79	  current: SessionId | undefined,
+    80	  revealSessionId: SessionId | undefined,
+    81	): number {
+    82	  let index = 0
+    83	  let required = 0
+    84	  for (const session of sessions) {
+    85	    if (session.blank) continue
+    86	    index += 1
+    87	    const attention = index <= SESSION_WATERMARK_AUTO_MAX && (
+    88	      session.running || session.runningSubagentCount > 0 || session.pendingInteraction !== undefined
+    89	      || session.completed || session.id === current
+    90	    )
+    91	    if (attention || session.id === revealSessionId) required = index
+    92	  }
+    93	  return required
+    94	}
+    95	
+    96	/** Raise each listed group's watermark to its requirement; returns `marks` itself when nothing rises. */
+    97	function raiseWatermarks(
+    98	  marks: Readonly<Record<string, number>>,
+    99	  required: ReadonlyMap<string, number>,
+   100	): Readonly<Record<string, number>> {
+   101	  let raised = marks
+   102	  for (const [key, watermark] of required) {
+   103	    if (watermark > (raised[key] ?? SESSION_WATERMARK_BASE)) raised = { ...raised, [key]: watermark }
+   104	  }
+   105	  return raised
+   106	}
+   107	
+   108	/** Keep controlled input and RPC payload inside the session.search wire contract. */
+   109	function sanitizeSearchQuery(value: string): string {
+   110	  const withoutNul = value.replaceAll('\0', '')
+   111	  if (withoutNul.length <= SEARCH_QUERY_MAX_CODE_UNITS) return withoutNul
+   112	  let end = SEARCH_QUERY_MAX_CODE_UNITS
+   113	  const last = withoutNul.charCodeAt(end - 1)
+   114	  const next = withoutNul.charCodeAt(end)
+   115	  if (last >= 0xD800 && last <= 0xDBFF && next >= 0xDC00 && next <= 0xDFFF) end--
+   116	  return withoutNul.slice(0, end)
+   117	}
+   118	
+   119	/**
+   120	 * Accept the native drag at document level while a row drag is active: row
+   121	 * hover still owns the insertion marker, and releasing outside the list must
+   122	 * not be rendered as a rejected drop before dragend commits that last marker.
+   123	 */
+   124	function useNativeDragAcceptance(active: boolean): void {
+   125	  useEffect(() => {
+   126	    if (!active) return
+   127	    const acceptDrag = (event: DragEvent): void => {
+   128	      event.preventDefault()
+   129	      if (event.dataTransfer !== null) event.dataTransfer.dropEffect = 'move'
+   130	    }
+   131	    const acceptDrop = (event: DragEvent): void => { event.preventDefault() }
+   132	    document.addEventListener('dragover', acceptDrag)
+   133	    document.addEventListener('drop', acceptDrop)
+   134	    return () => {
+   135	      document.removeEventListener('dragover', acceptDrag)
+   136	      document.removeEventListener('drop', acceptDrop)
+   137	    }
+   138	  }, [active])
+   139	}
+   140	
+   141	/** Grouping, ordering, and archived-filter menu; own open state so it resets with the wide chrome. */
+   142	function ViewOptionsMenu({ groupBy, orderBy, archivedFilter, onGroupPick, onOrderPick, onArchivedFilterPick, t }: {
+   143	  groupBy: SessionGroupBy
+   144	  orderBy: SessionOrderBy
+   145	  archivedFilter: ArchivedFilter
+   146	  onGroupPick: (mode: SessionGroupBy) => void
+   147	  onOrderPick: (mode: SessionOrderBy) => void
+   148	  onArchivedFilterPick: (filter: ArchivedFilter) => void
+   149	  t: WorkspaceBrowserProps['t']
+   150	}) {
+   151	  const [open, setOpen] = useState(false)
+   152	  return (
+   153	    <Menu
+   154	      open={open}
+   155	      onClose={() => { setOpen(false) }}
+   156	      items={[
+   157	        { type: 'label' as const, id: 'group-by', text: t('groupBy.label') },
+   158	        { id: 'workspace', label: t('groupBy.workspace'), icon: <IconFolderCloseRegular /> },
+   159	        { id: 'workspace-tree', label: t('groupBy.workspaceTree'), icon: <IconWorkspaceTreeOutlineRegular /> },
+   160	        { id: 'flat', label: t('groupBy.flat'), icon: <IconFlatListOutlineRegular /> },
+   161	        { type: 'separator' as const, id: 'order-by-separator' },
+   162	        { type: 'label' as const, id: 'order-by', text: t('orderBy.label') },
+   163	        { id: 'manual', label: t('orderBy.manual'), icon: <IconChevronsUpDownOutlineRegular /> },
+   164	        { id: 'updated', label: t('orderBy.updated'), icon: <IconClockOutlineRegular /> },
+   165	        { type: 'separator' as const, id: 'archived-filter-separator' },
+   166	        { type: 'label' as const, id: 'filter-by', text: t('filterBy.label') },
+   167	        { id: 'hide-archived', label: t('viewOptions.hideArchived'), icon: <IconArchiveOffOutlineRegular /> },
+   168	        { id: 'show-archived', label: t('viewOptions.showArchived'), icon: <IconQueueOutlineRegular /> },
+   169	        { id: 'only-archived', label: t('viewOptions.onlyArchived'), icon: <IconArchiveCheckOutlineRegular /> },
+   170	      ]}
+   171	      selectedIds={[
+   172	        groupBy,
+   173	        orderBy,
+   174	        { default: 'hide-archived', show: 'show-archived', only: 'only-archived' }[archivedFilter],
+   175	      ]}
+   176	      onSelect={(id) => {
+   177	        if (id === 'workspace' || id === 'workspace-tree' || id === 'flat') onGroupPick(id)
+   178	        else if (id === 'manual' || id === 'updated') onOrderPick(id)
+   179	        else if (id === 'hide-archived') onArchivedFilterPick('default')
+   180	        else if (id === 'show-archived') onArchivedFilterPick('show')
+   181	        else if (id === 'only-archived') onArchivedFilterPick('only')
+   182	        setOpen(false)
+   183	      }}
+   184	      align="end"
+   185	      dense
+   186	      listClassName={css.viewOptionsMenu}
+   187	      // Portal: the section header clips overflow, so an in-place list would
+   188	      // be cut off at the header's bounds.
+   189	      portal
+   190	      anchor={(
+   191	        <Tooltip label={t('viewOptions.label')} side="bottom" delayMs={500} portal>
+   192	          <button
+   193	            type="button"
+   194	            className={clsx(css.iconButton, css.wide)}
+   195	            aria-label={t('viewOptions.label')}
+   196	            onClick={() => { setOpen(v => !v) }}
+   197	          >
+   198	            <IconSlidersTwoOutlineRegular />
+   199	          </button>
+   200	        </Tooltip>
+   201	      )}
+   202	    />
+   203	  )
+   204	}
+   205	
+   206	/** In-flight root-row drag: source identity plus the current insert marker. */
+   207	interface DragState {
+   208	  /** Workspace id, or {@link UNGROUPED_KEY} for the browser-local loose-session account. */
+   209	  accountKey: string
+   210	  sessionId: SessionNode['id']
+   211	  /** Source row was pinned at drag start; drop targets share the pinned block. */
+   212	  pinned: boolean
+   213	  /** Row the marker sits on and which half (insert above/below it). */
+   214	  over: { id: SessionNode['id']; half: 'before' | 'after' } | null
+   215	}
+   216	
+   217	/** Apply a visible drop to the complete account without removing hidden members. */
+   218	function sessionDragOrder(
+   219	  order: readonly SessionId[],
+   220	  rows: readonly SessionNode[],
+   221	  drag: DragState,
+   222	  over: NonNullable<DragState['over']>,
+   223	): SessionId[] | undefined {
+   224	  const source = rows.find(row => row.id === drag.sessionId)
+   225	  const target = rows.find(row => row.id === over.id)
+   226	  if (source === undefined || target === undefined || source.blank
+   227	    || source.pinned !== drag.pinned || target.pinned !== drag.pinned
+   228	    || source.id === target.id || !order.includes(source.id)) return
+   229	  const section = rows.filter(row => row.pinned === drag.pinned)
+   230	  const sourceIndex = section.findIndex(row => row.id === source.id)
+   231	  const withoutSource = section.filter(row => row.id !== source.id)
+   232	  const insertAt = withoutSource.findIndex(row => row.id === target.id) + (over.half === 'after' ? 1 : 0)
+   233	  if (insertAt === sourceIndex) return
+   234	  const next = order.filter(id => id !== source.id)
+   235	  const targetIndex = next.indexOf(target.id)
+   236	  if (targetIndex === -1) return
+   237	  next.splice(targetIndex + (over.half === 'after' ? 1 : 0), 0, source.id)
+   238	  return pinCurrentBlank(next, rows.find(row => row.blank)?.id)
+   239	}
+   240	
+   241	/** In-flight Workspace-row drag: source identity plus the current marker. */
+   242	interface WorkspaceDragState {
+   243	  workspaceId: WorkspaceId
+   244	  over: { id: WorkspaceId; half: 'before' | 'after' } | null
+   245	}
+   246	
+   247	/** Resolve an insertion side across the Workspace header, descendants, and Sessions. */
+   248	function workspaceGroupHalf(e: { clientY: number; currentTarget: HTMLElement }): 'before' | 'after' {
+   249	  const rect = e.currentTarget.getBoundingClientRect()
+   250	  return e.clientY < rect.top + rect.height / 2 ? 'before' : 'after'
+   251	}
+   252	
+   253	type SessionTreeProps = Pick<
+   254	  WorkspaceBrowserProps,
+   255	  'useSessionStatus' | 'startSession' | 'open' | 'renderFactorySlot' | 'useContextMenuTarget' | 'useContextMenu'
+   256	  | 'insertWorkspaceBefore' | 't' | 'usePanelInfo'
+   257	  | 'useSessionAccess' | 'useWorkspaceAccess'
+   258	> & PropsRenderSlots<
+   259	  | 'sidebar.workspaces.session.row.action'
+   260	  | 'sidebar.session.row.trailing'
+   261	  | 'sidebar.session.row.leading'
+   262	  | 'sidebar.session.row.hover'
+   263	> & {
+   264	  shortcuts: readonly import('@deepseek-ai/dsh-client-shortcuts/client').ShortcutCatalogEntry[]
+   265	  /** Always-mounted Session list snapshot. */
+   266	  list: SessionListState
+   267	  /** Host account home for POSIX hover-path abbreviation. */
+   268	  home?: string | undefined
+   269	  /** Workspaces in Host group order with browser-projected Session order. */
+   270	  workspaces: readonly WorkspaceView[]
+   271	  /** Browser-projected order for Sessions outside every Workspace. */
+   272	  ungroupedSessionIds: readonly SessionId[]
+   273	  /** Whether the current Workspace stream has a complete Host baseline. */
+   274	  workspaceReady: boolean
+   275	  /** Grouping, ordering, and filter changes replace the view without row motion. */
+   276	  animationResetKey: string
+   277	  /** Nest Workspaces under their nearest registered ancestors. */
+   278	  nestWorkspaces: boolean
+   279	  /** Explicit persisted group expansion, including descendants in tree mode. */
+   280	  groupExpansion: Readonly<Record<string, boolean>>
+   281	  /** Persist one Workspace group's expansion. */
+   282	  setGroupExpanded: (key: string, expanded: boolean) => void
+   283	  /** Save a drag order and select Manual. */
+   284	  setSessionOrder: (accountKey: string, order: readonly string[]) => void
+   285	  /** Registry-global pin and archive sets plus the archived-visibility choice. */
+   286	  rowState: SessionRowState
+   287	  /** Switch the archived filter back to the default hide-archived view. */
+   288	  onLeaveArchivedOnly: () => void
+   289	  /** Open the rename dialog from a row title double-click. */
+   290	  onSessionRenameRequest: (sessionId: SessionNode['id'], currentTitle: string) => void
+   291	  /** One Session chosen from search that must be exposed and scrolled into view. */
+   292	  revealSessionId?: SessionId | undefined
+   293	  /** Acknowledge that the chosen Session row has been revealed. */
+   294	  onSessionRevealed: (sessionId: SessionId) => void
+   295	}
+   296	
+   297	/** The list-empty placeholder — a glyph over the text; the archived-only view names its filter and offers the way back. */
+   298	function EmptySessions({ rowState, onLeaveArchivedOnly, t }: Pick<SessionTreeProps, 'rowState' | 'onLeaveArchivedOnly' | 't'>) {
+   299	  const archivedOnly = rowState.archivedFilter === 'only'
+   300	  return (
+   301	    <div className={css.emptyState} data-row-key="empty">
+   302	      {archivedOnly ? <IconArchiveOutlineRegular size={24} /> : <IconQueueOutlineRegular size={24} />}
+   303	      <div>{archivedOnly ? t('empty.noneArchived') : t('empty.none')}</div>
+   304	      {archivedOnly && (
+   305	        <button type="button" className={css.emptyAction} onClick={onLeaveArchivedOnly}>
+   306	          {t('empty.viewOthers')}
+   307	        </button>
+   308	      )}
+   309	    </div>
+   310	  )
+   311	}
+   312	
+   313	/** The scrolling session tree; unmounting drops the sessions subscription and the session watermarks. */
+   314	function SessionTree({
+   315	  list, useSessionStatus, startSession, open, workspaces, ungroupedSessionIds,
+   316	  rowState, onLeaveArchivedOnly,
+   317	  workspaceReady, animationResetKey, usePanelInfo, useSessionAccess, useWorkspaceAccess,
+   318	  onSessionRenameRequest,
+   319	  renderSlot, renderFactorySlot, useContextMenuTarget, useContextMenu,
+   320	  insertWorkspaceBefore,
+   321	  nestWorkspaces, groupExpansion, setGroupExpanded,
+   322	  setSessionOrder, home, t,
+   323	  revealSessionId, onSessionRevealed, shortcuts,
+   324	}: SessionTreeProps) {
+   325	  const panelActive = usePanelInfo(info => info.activePanelId !== null)
+   326	  const statuses = useSessionStatus(s => s)
+   327	  const current = panelActive
+   328	    ? undefined
+   329	    : Object.values(list.byId).find(session => (session.retainedBy.mainView ?? 0) > 0)?.id
+   330	  const revealGroup = revealSessionId === undefined || !workspaceReady
+   331	    ? undefined
+   332	    : owningGroupKey(workspaces, revealSessionId)
+   333	  // Per-group raised watermarks; an absent key means the base watermark.
+   334	  const [storedWatermarks, setStoredWatermarks] = useState<Readonly<Record<string, number>>>({})
+   335	  // Advances on user-driven watermark changes so AnimatedRows settles them; automatic raises animate.
+   336	  const [watermarkMotionKey, setWatermarkMotionKey] = useState(0)
+   337	  // Transient drag marker state; the selected mode owns the resulting order.
+   338	  const [drag, setDrag] = useState<DragState | null>(null)
+   339	  const sessionDropCommitted = useRef(false)
+   340	  const [workspaceDrag, setWorkspaceDrag] = useState<WorkspaceDragState | null>(null)
+   341	  const workspaceDropCommitted = useRef(false)
+   342	  const nativeDragActive = drag !== null || workspaceDrag !== null
+   343	  useNativeDragAcceptance(nativeDragActive)
+   344	  const currentGroup = current === undefined || !workspaceReady
+   345	    ? undefined
+   346	    : owningGroupKey(workspaces, current)
+   347	  useEffect(() => {
+   348	    if (current === undefined || currentGroup === undefined || Object.hasOwn(groupExpansion, currentGroup)) return
+   349	    setGroupExpanded(currentGroup, true)
+   350	  }, [current, currentGroup, setGroupExpanded, groupExpansion])
+   351	  const parents = useMemo(() => {
+   352	    if (!nestWorkspaces) return new Map<string, WorkspaceId | undefined>()
+   353	    const keysByPath = new Map(workspaces.map(workspace => [workspace.path, workspace.workspaceId]))
+   354	    const paths = [...keysByPath.keys()]
+   355	    return new Map<string, WorkspaceId | undefined>(workspaces.map((workspace) => {
+   356	      const path = owningParentFolder(workspace.path, paths)
+   357	      return [workspace.workspaceId, path === undefined ? undefined : keysByPath.get(path)]
+   358	    }))
+   359	  }, [nestWorkspaces, workspaces])
+   360	  const currentAncestors = useMemo(() => {
+   361	    const keys = new Set<string>()
+   362	    for (let key = currentGroup === undefined ? undefined : parents.get(currentGroup); key !== undefined; key = parents.get(key)) {
+   363	      keys.add(key)
+   364	    }
+   365	    return keys
+   366	  }, [currentGroup, parents])
+   367	  const expandedGroups = useMemo(() => {
+   368	    const ancestorKeys = new Set<string | undefined>(parents.values())
+   369	    return [...workspaces.map(workspace => workspace.workspaceId), UNGROUPED_KEY]
+   370	      .filter(key => groupExpansion[key] ?? ancestorKeys.has(key))
+   371	  }, [groupExpansion, parents, workspaces])
+   372	  const groups = useMemo(
+   373	    () => deriveGroups(list, workspaces, rowState, statuses, {
+   374	      expandedGroups,
+   375	      ungroupedOrder: ungroupedSessionIds,
+   376	    }),
+   377	    [list, workspaces, rowState, statuses, expandedGroups, ungroupedSessionIds],
+   378	  )
+   379	  useEffect(() => {
+   380	    for (let key = revealGroup; key !== undefined; key = parents.get(key)) {
+   381	      if (groupExpansion[key] === false || (key === revealGroup && groupExpansion[key] !== true)) {
+   382	        setGroupExpanded(key, true)
+   383	      }
+   384	    }
+   385	  }, [groupExpansion, parents, revealGroup, setGroupExpanded])
+   386	  const baselines = new Map(groups.map(group => [group.key, Math.max(SESSION_WATERMARK_BASE, requiredWatermark(
+   387	    group.sessions,
+   388	    current,
+   389	    group.key === revealGroup ? revealSessionId : undefined,
+   390	  ))]))
+   391	  const foldedKeys = new Set(groups.filter(group => !group.expanded).map(group => group.key))
+   392	  const underFoldedAncestor = (key: string): boolean => {
+   393	    for (let owner = parents.get(key); owner !== undefined; owner = parents.get(owner)) {
+   394	      if (foldedKeys.has(owner)) return true
+   395	    }
+   396	    return false
+   397	  }
+   398	  // A group hidden by a folded ancestor keeps its own expansion and rows but must not raise its watermark.
+   399	  const requiredWatermarks = new Map([...baselines].filter(([key]) => !underFoldedAncestor(key)))
+   400	  const sessionWatermarks = raiseWatermarks(storedWatermarks, requiredWatermarks)
+--- WorkspaceBrowser.module.css ---
+     1	.root {
+     2	  --workspace-toolbar-height: 36px;
+     3	  --workspace-toolbar-gap: 0px;
+     4	  position: relative;
+     5	  flex: 1;
+     6	  min-height: 0;
+     7	  display: flex;
+     8	  flex-direction: column;
+     9	  box-sizing: border-box;
+    10	}
+    11	
+    12	/* The expanded section is at most one shell viewport tall: once the shell has
+    13	   scrolled the navigation away, the toolbar sits at the top and the list below
+    14	   it scrolls on its own. A section that fits leaves the shell nothing to scroll.
+    15	   `flex: none` keeps the size; the parent column has no definite height, so a
+    16	   percentage flex basis would size it to content. */
+    17	.root:not(.rail) {
+    18	  flex: none;
+    19	  max-height: 100cqh;
+    20	}
+    21	
+    22	/* Search keeps the full viewport height, so few or no results do not shorten the
+    23	   section and pull the navigation back under a toolbar already at the top. */
+    24	.root:not(.rail):has(.searchExpanded) {
+    25	  height: 100cqh;
+    26	}
+    27	
+    28	.iconButton {
+    29	  flex: none;
+    30	  display: inline-flex;
+    31	  align-items: center;
+    32	  justify-content: center;
+    33	  width: 28px;
+    34	  height: 28px;
+    35	  border: none;
+    36	  border-radius: var(--dsw-radius-sm);
+    37	  padding: 0;
+    38	  background: transparent;
+    39	  cursor: pointer;
+    40	  color: var(--dsw-alias-label-secondary);
+    41	}
+    42	
+    43	/* The action cluster animates its width and the search pill rounds its corners,
+    44	 * so both clip an outer ring; these controls keep theirs inside instead. */
+    45	.iconButton:focus-visible,
+    46	.searchButton:focus-visible,
+    47	.clearButton:focus-visible {
+    48	  outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+    49	  outline-offset: -2px;
+    50	}
+    51	
+    52	@media (hover: hover) {
+    53	  .iconButton:hover {
+    54	    background: var(--dsw-alias-interactive-bg-hover);
+    55	  }
+    56	}
+    57	
+    58	/* View-options dropdown card: labels are short, so a content-sized card reads
+    59	   cramped and its width shifts with the locale — hold a stable floor. */
+    60	.viewOptionsMenu {
+    61	  min-width: 200px;
+    62	}
+    63	
+    64	/* Section header: title, an inline search control, and the two trailing
+    65	   actions. Expanding search collapses the action cluster and takes its room. */
+    66	.sectionHeader {
+    67	  flex: none;
+    68	  display: flex;
+    69	  align-items: center;
+    70	  justify-content: flex-end;
+    71	  gap: 4px;
+    72	  height: var(--workspace-toolbar-height);
+    73	  padding-left: var(--dsh-sidebar-row-padding);
+    74	  margin-bottom: var(--workspace-toolbar-gap);
+    75	  box-sizing: border-box;
+    76	  border-radius: var(--dsw-radius-md);
+    77	  overflow: hidden;
+    78	  color: var(--dsw-alias-label-tertiary);
+    79	}
+    80	
+    81	.root:not(.rail) .sectionHeader.searchSpacingMotion {
+    82	  transition:
+    83	    margin-right 180ms var(--ds-ease-in-out),
+    84	    padding-inline 180ms var(--ds-ease-in-out),
+    85	    gap 180ms var(--ds-ease-in-out);
+    86	}
+    87	
+    88	.root:not(.rail) .sectionHeader:not(:has(.searchExpanded)) {
+    89	  margin-right: -4px;
+    90	  padding-right: 1px;
+    91	}
+    92	
+    93	.sectionLabel {
+    94	  position: relative;
+    95	  left: -1px;
+    96	  flex: none;
+    97	  max-width: 45%;
+    98	  min-width: 0;
+    99	  overflow: hidden;
+   100	  white-space: nowrap;
+   101	  line-height: 20px;
+   102	  opacity: 1;
+   103	  visibility: visible;
+   104	  transition:
+   105	    max-width 180ms var(--ds-ease-in-out),
+   106	    margin-right 180ms var(--ds-ease-in-out),
+   107	    opacity 120ms var(--ds-ease-in-out),
+   108	    transform 180ms var(--ds-ease-in-out),
+   109	    visibility 0s linear;
+   110	}
+   111	
+   112	.sectionLabelHidden {
+   113	  max-width: 0;
+   114	  margin-right: -4px;
+   115	  opacity: 0;
+   116	  transform: translateX(-4px);
+   117	  visibility: hidden;
+   118	  transition-delay: 0s, 0s, 0s, 0s, 180ms;
+   119	}
+   120	
+   121	.searchSlot {
+   122	  flex: 1;
+   123	  max-width: 28px;
+   124	  min-width: 0;
+   125	  display: flex;
+   126	  align-items: center;
+   127	  margin-left: auto;
+   128	  padding-left: 0;
+   129	  box-sizing: border-box;
+   130	  transition:
+   131	    max-width 180ms var(--ds-ease-in-out),
+   132	    padding-left 180ms var(--ds-ease-in-out);
+   133	}
+   134	
+   135	.searchSlotExpanded {
+   136	  max-width: 100%;
+   137	  padding-left: 0;
+   138	}
+   139	
+   140	.headerActions {
+   141	  flex: none;
+   142	  display: flex;
+   143	  align-items: center;
+   144	  gap: 4px;
+   145	  max-width: 60px;
+   146	  opacity: 1;
+   147	  overflow: hidden;
+   148	  visibility: visible;
+   149	  transition:
+   150	    max-width 180ms var(--ds-ease-in-out),
+   151	    opacity 120ms var(--ds-ease-in-out),
+   152	    transform 180ms var(--ds-ease-in-out),
+   153	    visibility 0s linear;
+   154	}
+   155	
+   156	.headerActionsHidden {
+   157	  max-width: 0;
+   158	  opacity: 0;
+   159	  transform: translateX(4px);
+   160	  visibility: hidden;
+   161	  pointer-events: none;
+   162	  transition-delay: 0s, 0s, 0s, 180ms;
+   163	}
+   164	
+   165	/* Inline search always fills the room between the title and trailing actions;
+   166	   it grows farther right when the action cluster collapses. */
+   167	.search {
+   168	  flex: none;
+   169	  display: flex;
+   170	  align-items: center;
+   171	  gap: 0;
+   172	  width: 100%;
+   173	  height: 28px;
+   174	  margin: 0;
+   175	  padding: 0;
+   176	  box-sizing: border-box;
+   177	  border: none;
+   178	  border-radius: var(--dsw-radius-sm);
+   179	  background: transparent;
+   180	  cursor: text;
+   181	  color: var(--dsw-alias-label-secondary);
+   182	  overflow: hidden;
+   183	  transition:
+   184	    width 180ms var(--ds-ease-in-out),
+   185	    padding 180ms var(--ds-ease-in-out),
+   186	    border-color 180ms var(--ds-ease-in-out),
+   187	    background-color 180ms var(--ds-ease-in-out);
+   188	}
+   189	
+   190	.root:not(.rail) .sectionHeader:has(.searchExpanded) {
+   191	  margin-right: 0;
+   192	  padding-inline: calc(var(--dsh-sidebar-paint-inset) + 1px);
+   193	  gap: 0;
+   194	}
+   195	
+   196	.sectionHeader .wide.sectionLabelHidden {
+   197	  margin-right: 0;
+   198	}
+   199	
+   200	.searchExpanded {
+   201	  width: 100%;
+   202	  height: 32px;
+   203	  margin-inline: 0;
+   204	  padding: 0 4px 0 0;
+   205	  border: 0.5px solid var(--dsw-alias-border-l4);
+   206	  border-radius: var(--dsw-radius-md);
+   207	  background: transparent;
+   208	  color: var(--dsw-alias-label-tertiary);
+   209	}
+   210	
+   211	.searchButton {
+   212	  flex: none;
+   213	  display: inline-flex;
+   214	  align-items: center;
+   215	  justify-content: center;
+   216	  width: 28px;
+   217	  height: 28px;
+   218	  border: none;
+   219	  border-radius: var(--dsw-radius-sm);
+   220	  padding: 0;
+   221	  background: transparent;
+   222	  cursor: pointer;
+   223	  color: inherit;
+   224	}
+   225	
+   226	.searchExpanded .searchButton {
+   227	  width: 28px;
+   228	  height: 32px;
+   229	}
+   230	
+   231	@media (hover: hover) {
+   232	  .searchButton:hover {
+   233	    background: var(--dsw-alias-interactive-bg-hover);
+   234	  }
+   235	
+   236	  .searchExpanded .searchButton:hover {
+   237	    background: transparent;
+   238	  }
+   239	}
+   240	
+   241	.searchInput {
+   242	  flex: 1;
+   243	  width: 0;
+   244	  min-width: 0;
+   245	  border: none;
+   246	  outline: none;
+   247	  background: transparent;
+   248	  opacity: 0;
+   249	  pointer-events: none;
+   250	  font-size: 13px;
+   251	  line-height: 18px;
+   252	  color: var(--dsw-alias-label-primary);
+   253	  transition: opacity 120ms var(--ds-ease-in-out);
+   254	}
+   255	
+   256	.searchExpanded .searchInput {
+   257	  margin-left: -2px;
+   258	  opacity: 1;
+   259	  pointer-events: auto;
+   260	}
+   261	
+   262	.searchInput::placeholder {
+   263	  color: var(--dsw-alias-label-tertiary);
+   264	}
+   265	
+   266	.clearButton {
+   267	  flex: none;
+   268	  display: inline-flex;
+   269	  align-items: center;
+   270	  justify-content: center;
+   271	  width: 24px;
+   272	  height: 24px;
+   273	  border: none;
+   274	  border-radius: var(--dsw-radius-sm);
+   275	  padding: 0;
+   276	  background: transparent;
+   277	  cursor: pointer;
+   278	  color: var(--dsw-alias-label-secondary);
+   279	}
+   280	
+   281	@media (hover: hover) {
+   282	  .clearButton:hover {
+   283	    background: var(--dsw-alias-interactive-bg-hover);
+   284	  }
+   285	}
+   286	
+   287	/* Rail variant (own .rail class from the wide owner prop — the region never
+   288	   reads the shell's class names): the two icon controls stack as 36x36
+   289	   circles matching the shell's rail rhythm. Both use the rail's shared base
+   290	   left anchor so the outer shell can translate the whole region uniformly. */
+   291	.rail .sectionHeader {
+   292	  gap: 0;
+   293	  padding-left: 0;
+   294	  margin-bottom: 12px;
+   295	  justify-content: flex-start;
+   296	}
+   297	
+   298	.rail .headerActions {
+   299	  max-width: none;
+   300	}
+   301	
+   302	.rail .iconButton {
+   303	  width: 36px;
+   304	  height: 36px;
+   305	  /* Rail hovers share the shell rail's 12px rounding. */
+   306	  border-radius: var(--dsw-radius-md);
+   307	  color: var(--dsw-alias-label-primary);
+   308	}
+   309	
+   310	.rail .search {
+   311	  width: 36px;
+   312	  height: 36px;
+   313	  padding: 0;
+   314	  margin: 0 0 12px;
+   315	  gap: 0;
+   316	  /* The collapsed search frame clips its button's hover, so it must carry the
+   317	     rail's 12px rounding itself. */
+   318	  border-radius: var(--dsw-radius-md);
+   319	  border-color: transparent;
+   320	  background: transparent;
+   321	}
+   322	
+   323	.rail .searchButton {
+   324	  width: 36px;
+   325	  height: 36px;
+   326	  border-radius: var(--dsw-radius-md);
+   327	  color: var(--dsw-alias-label-primary);
+   328	}
+   329	
+   330	@media (hover: hover) {
+   331	  .rail .searchButton:hover {
+   332	    background: var(--dsw-alias-interactive-bg-hover);
+   333	  }
+   334	}
+   335	
+   336	/* List seat: always mounted so the shell foot never moves. */
+   337	.listArea {
+   338	  flex: 1;
+   339	  min-height: 0;
+   340	  display: flex;
+   341	  flex-direction: column;
+   342	  overflow: visible;
+   343	}
+   344	
+   345	/* Expanded, the seat is the section's own vertical scroller below the toolbar;
+   346	   its rows keep their natural height. The left margin and padding keep 4px of
+   347	   unclipped room for insertion markers. On the right, the seat reaches 2px from
+   348	   the sidebar edge, where its scrollbar sits, and its padding returns rows to the
+   349	   sidebar's inline padding. */
+   350	.root:not(.rail) .listArea {
+   351	  display: block;
+   352	  margin-left: -4px;
+   353	  margin-right: calc(2px - var(--dsh-sidebar-inline-padding));
+   354	  padding-left: 4px;
+   355	  padding-right: calc(var(--dsh-sidebar-inline-padding) - var(--dsh-scrollbar-width) - 2px);
+   356	  overflow-x: hidden;
+   357	  overflow-y: auto;
+   358	  scrollbar-gutter: stable;
+   359	}
+   360	
+   361	/* While the sidebar viewport can still scroll down, the seat does not take user
+   362	   scrolling, so touch and native scrolling move the navigation away first. */
+   363	@container scroll-state(scrollable: bottom) {
+   364	  .root:not(.rail) .listArea {
+   365	    overflow-y: hidden;
+   366	  }
+   367	}
+   368	
+   369	/* Positions the top insertion marker and the exit overlay of animated rows. */
+   370	.treeBody {
+   371	  flex: 1;
+   372	  min-height: 0;
+   373	  display: flex;
+   374	  flex-direction: column;
+   375	  position: relative;
+   376	}
+   377	
+   378	/* Wide-only content fades back in on expand remount (mirrors the shell). */
+   379	.wide {
+   380	  animation: wide-in 200ms var(--ds-ease-in-out);
+   381	}
+   382	
+   383	@keyframes wide-in {
+   384	  from { opacity: 0; }
+   385	}
+   386	
+   387	/* Rows keep their natural height inside the list seat's scroller. */
+   388	.list {
+   389	  flex: 1;
+   390	  min-height: 0;
+   391	  overflow: visible;
+   392	  /* Clears the shell's bottom fade at the end of the list. */
+   393	  padding-bottom: 16px;
+   394	}
+   395	
+   396	.flatList > * + *,
+   397	.searchTree > [role='treeitem'] + [role='treeitem'],
+   398	.groupSection > * + * {
+   399	  margin-top: 2px;
+   400	}

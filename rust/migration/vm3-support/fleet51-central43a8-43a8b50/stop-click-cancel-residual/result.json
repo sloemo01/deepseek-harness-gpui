@@ -1,0 +1,283 @@
+{
+  "binary_built_at": "2026-11-29T09:24:01.185045+00:00",
+  "candidate_commit": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+  "central_commit": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+  "defect_count": 2,
+  "defects": [
+    {
+      "classification": "new at central 43a8b500; fleet45 live Stop/queue/UI-reset path passed at 94dca891",
+      "exact_candidate_evidence": [
+        "runtime no-queue: turn/start seq1 at 2026-11-29T09:32:45.553Z; nq-02 screenshot at 09:32:48.407868Z shows active streamed output and an upward send arrow rather than stop-fill; zero saturated blue circular stop components detected",
+        "runtime no-queue: primary-control click at screen (1258,960) at 09:32:48.801829Z produced no turn/end, assistant interruption, or cancellation evidence through final collection at 09:32:58.455578Z",
+        "runtime queue: seq10 queued prompt inserted during unfinished turn1; click at 09:27:39.104880Z likewise produced no cancellation or queue consumption",
+        "main.rs:18914-18934 derives InputBarFacts.running only from session.snapshot().running; session.rs:389-393 projects state.running; session.rs:1008-1028 mutates it only in handle_running",
+        "manager.rs:846-861 exposes handle_session_status, but exact production grep finds no caller; u003 manager handle_control_frame only applies projection values; the candidate removed fleet45 observe_agent_running_status from u002/live.rs and has no oracle-equivalent Host agent/status -> api-session/status emission or GPUI subscription"
+      ],
+      "fleet45_overlap": "new regression / changed from pass",
+      "id": "SCC-2",
+      "oracle_refs": [
+        "packages/api/session-controller/src/index.ts:210-212 emits api-session/status from agent/status",
+        "packages/api/session-controller/src/client/index.ts:125-129 subscribes api-session/status and calls handleSessionStatus",
+        "packages/api/session-controller/src/client/sessions/manager.ts:707-710 records the status mutation and invokes session.handleRunning",
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:376-397 ordinary running empty composer makes primaryStops true and invokes stopAction"
+      ],
+      "reproduction": [
+        "Launch exact fleet51 dsh-gpui binary with NVIDIA_NIM_API_KEY in an isolated profile.",
+        "Submit a prompt asking for integers 1 through 5000 one per line without tools.",
+        "Wait until streaming numerals are visibly in progress (about 3 seconds after turn/start).",
+        "Observe the composer primary circular control: it remains a pale upward send arrow rather than a stop-fill control.",
+        "Click the primary control. Nothing is cancelled; no turn/end or interrupted assistant event appears, and the queued-message variant never consumes the queued inbox item."
+      ],
+      "severity": "critical user-visible cancellation regression",
+      "status": "open",
+      "title": "Active ordinary streaming sessions do not expose or honor the composer Stop control because live running state no longer reaches the GPUI session snapshot",
+      "validation": "proven by two independent live runtime runs at exact candidate plus exact-source static wiring inspection"
+    },
+    {
+      "classification": "residual from fleet45; central43a backend/stream remediation did not wire the failure surface",
+      "exact_candidate_evidence": [
+        "rust/crates/api/session-controller/src/units/u003/session.rs:625-631 correctly records object-state prompt_error on cancellation failure",
+        "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:81-82 and 787-805 can render facts.toast, but main.rs:19082-19083 hardcodes notice/toast to None",
+        "rust/apps/dsh-gpui/src/main.rs:13697-13700 stores cancellation failure in runtime.error",
+        "rust/apps/dsh-gpui/src/main.rs:19956-19960 appends runtime.error as transcript Row::Error",
+        "exact git grep found no prompt_error/promptError consumer under rust/apps"
+      ],
+      "fleet45_overlap": "residual",
+      "id": "SCC-1",
+      "oracle_refs": [
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:71 reads session.promptError",
+        "InputBar.tsx:131-141 derives toast copy including session/writer-held special copy",
+        "InputBar.tsx:439-447 renders keyed Toast",
+        "packages/client/ui-conversation/src/client/apply.ts:262-266 swallows cancel rejection because promptError is the surface",
+        "packages/client/ui-conversation/src/client/service.ts:553-558 documents queue preservation and promptError failure surfacing"
+      ],
+      "reproduction": [
+        "Open a live ordinary GPUI session and start a turn.",
+        "Make session cancellation fail or be rejected (for example writer-held/session-in-use or injected Host cancellation failure).",
+        "Click the composer Stop control.",
+        "Oracle expectation: transient composer promptError toast, with session-in-use copy for writer-held; no shell-created transcript error row.",
+        "Candidate exact-source routing: failure text is assigned to runtime.error and rendered as Row::Error in the transcript; InputBarFacts.toast is always None so the ported promptError surface cannot appear."
+      ],
+      "severity": "user-visible failure-reporting defect",
+      "status": "open",
+      "title": "Stop/cancel failures still bypass the InputBar promptError toast and are rendered as shell transcript error rows",
+      "validation": "proven statically at exact candidate; not runtime-reachable in this validation because SCC-2 prevents Stop from being presented"
+    }
+  ],
+  "files": {
+    "binary_verification": "binary-verification.json",
+    "noqueue_runtime_actions": "runtime-actions-noqueue.jsonl",
+    "noqueue_session_analysis": "session-analysis-noqueue.json",
+    "pass_fail_matrix": "pass-fail-matrix.json",
+    "queue_runtime_actions": "runtime-actions.jsonl",
+    "queue_session_analysis": "session-analysis.json",
+    "runtime_summary": "runtime-summary.json",
+    "screenshots": [
+      "01-initial.png",
+      "02-streaming-before-queue.png",
+      "03-after-queue-submit-streaming.png",
+      "04-immediately-after-stop-click.png",
+      "05-after-cancel-settle.png",
+      "06-after-second-stop-or-inert-click.png",
+      "07-final-ui-reset.png",
+      "nq-01-initial.png",
+      "nq-02-streaming-before-stop.png",
+      "nq-03-immediately-after-stop-click.png",
+      "nq-04-after-cancel-settle.png",
+      "nq-05-after-second-stop-or-inert-click.png",
+      "nq-06-final-ui-reset.png"
+    ],
+    "static_analysis": "static-analysis.json"
+  },
+  "fleet45_overlap": {
+    "SCC-1": "residual",
+    "fleet45 live streaming/queue/UI-reset pass": "changed to new SCC-2 regression at central43a; not stale evidence, revalidated live",
+    "queue-preserving backend cancel path": "still mechanically matches oracle statically"
+  },
+  "generated_at": "2026-11-29T09:36:21.097139Z",
+  "lane": "stop-click-cancel-residual",
+  "pass_fail_matrix": [
+    {
+      "check": "runtime binary manifest exactness and sha256/mtime freshness",
+      "evidence": "binary-verification.json; manifest candidate exactly matched 43a8b500; dsh/dsh-gpui sha256 and size matched; built_at 2026-11-29T09:24:01.185045+00:00",
+      "result": "pass"
+    },
+    {
+      "check": "Rust InputBar primary-stop derivation mechanically matches oracle shape",
+      "evidence": "candidate input_bar.rs:175-190 vs oracle InputBar.tsx:376-382; static/candidate-inputbar-excerpts.txt and static/oracle-excerpts.txt",
+      "result": "pass-static"
+    },
+    {
+      "check": "Rust primary click has a Stop event path to session.cancel",
+      "evidence": "input_bar.rs:635-642 emits Stop; main.rs:5233 routes InputBarEvent::Stop; main.rs:13691-13705 awaits session.cancel",
+      "result": "pass-static"
+    },
+    {
+      "check": "Cancel operation preserves queued inbox work",
+      "evidence": "commands.rs:837-860; live.rs:268-271; core agent live.rs:995-1023 keeps inbox when keep_inbox=true, matching oracle commands.ts:524-541",
+      "result": "pass-static"
+    },
+    {
+      "check": "Queued prompt admission while first turn is active",
+      "evidence": "queue run seq10 agent/inbox/spliced inserted STOPTEST QUEUED at 2026-11-29T09:27:38.464Z after seq1 turn/start at 09:27:37.663Z and before any turn/end",
+      "result": "pass-runtime"
+    },
+    {
+      "check": "Active streaming ordinary session presents Stop primary control",
+      "defect": "SCC-2",
+      "evidence": "nq-02-streaming-before-stop.png 2.854s after turn/start shows streaming output and a pale upward send arrow, not stop-fill; saturated-blue circular detector found zero components in both runs",
+      "result": "fail"
+    },
+    {
+      "check": "Live streaming Stop click cancellation",
+      "defect": "SCC-2",
+      "evidence": "no-queue run click at screen (1258,960) 2026-11-29T09:32:48.801829Z; queue run click at (1258,960) 2026-11-29T09:27:39.104880Z; neither produced turn/end, assistant interrupted, nor trace/cancel evidence",
+      "result": "fail"
+    },
+    {
+      "check": "Live queue preservation after Stop",
+      "defect": "SCC-2",
+      "evidence": "queue stayed inserted and was never consumed because Stop could not be invoked; backend keep-inbox path itself remains pass-static",
+      "result": "blocked-cascade"
+    },
+    {
+      "check": "Live UI reset after cancellation",
+      "defect": "SCC-2",
+      "evidence": "cancellation never occurred; post-click screenshots remained visually identical with the same pale send control",
+      "result": "blocked-cascade"
+    },
+    {
+      "check": "Cancellation failure uses composer promptError toast rather than shell transcript error row",
+      "defect": "SCC-1",
+      "evidence": "main.rs:13697-13700 writes failure to runtime.error; main.rs:19082-19083 hardcodes notice/toast None; main.rs:19956-19960 renders runtime.error as transcript Row::Error; no rust/apps prompt_error consumer",
+      "result": "fail"
+    }
+  ],
+  "runtime": {
+    "binary_built_at": "2026-11-29T09:24:01.185045+00:00",
+    "binary_verified_at": "2026-11-29T09:26:54.995965Z",
+    "interference": "none observed; lock ownership transferred only after release",
+    "noqueue_run": {
+      "backend_ready_at": "2026-11-29T09:32:41.458562Z",
+      "blue_detection_before_stop": {
+        "action": "blue_detection_before_stop",
+        "circular": [],
+        "components": [],
+        "height": 820,
+        "utc": "2026-11-29T09:32:48.801704Z",
+        "width": 1280
+      },
+      "final_blue_detection": {
+        "action": "blue_detection_final",
+        "circular": [],
+        "components": [],
+        "height": 820,
+        "utc": "2026-11-29T09:32:57.229324Z",
+        "width": 1280
+      },
+      "launch_time": "2026-11-29T09:32:25.356572Z",
+      "lock_acquired_at": "2026-11-29T09:32:25.355845Z",
+      "mid_cancel_analysis": {
+        "action": "mid_cancel_analysis",
+        "assistant_interrupted": false,
+        "first_turn_end_seq": null,
+        "primary_inserted": true,
+        "queue_insert_seq": null,
+        "queue_remove_seq": null,
+        "queued_inserted": false,
+        "queued_removed": false,
+        "queued_user_message": false,
+        "turn1_end_before_queue_insert": null,
+        "turn2_start": false,
+        "turn_end_reasons": [],
+        "turn_start": 1,
+        "utc": "2026-11-29T09:32:53.930531Z"
+      },
+      "outcome": "2.854 seconds after turn/start, streaming output was visible and the composer still showed a pale upward send arrow rather than stop-fill; click at the primary control produced no cancellation evidence",
+      "process_id": 50050,
+      "screenshot_times": {
+        "nq-01-initial.png": "2026-11-29T09:32:44.887151Z",
+        "nq-02-streaming-before-stop.png": "2026-11-29T09:32:48.407868Z",
+        "nq-03-immediately-after-stop-click.png": "2026-11-29T09:32:49.874325Z",
+        "nq-04-after-cancel-settle.png": "2026-11-29T09:32:53.927095Z",
+        "nq-05-after-second-stop-or-inert-click.png": "2026-11-29T09:32:54.586131Z",
+        "nq-06-final-ui-reset.png": "2026-11-29T09:32:56.832353Z"
+      },
+      "session_analysis_file": "session-analysis-noqueue.json",
+      "stop_click": {
+        "action": "click",
+        "label": "primary-square-stop-fallback",
+        "rx": 0.858,
+        "ry": 0.939,
+        "utc": "2026-11-29T09:32:48.801829Z",
+        "x": 1258,
+        "y": 960
+      },
+      "turn1_start_event_time": "2026-11-29T09:32:45.553000Z"
+    },
+    "queue_run": {
+      "backend_ready_at": "2026-11-29T09:27:33.461249Z",
+      "blue_detection_before_stop": {
+        "action": "blue_detection_before_stop",
+        "circular": [],
+        "components": [],
+        "height": 820,
+        "utc": "2026-11-29T09:27:39.104764Z",
+        "width": 1280
+      },
+      "final_blue_detection": {
+        "action": "blue_detection_final",
+        "circular": [],
+        "components": [],
+        "height": 820,
+        "utc": "2026-11-29T09:27:47.523142Z",
+        "width": 1280
+      },
+      "launch_time": "2026-11-29T09:27:17.290151Z",
+      "lock_acquired_at": "2026-11-29T09:27:17.289343Z",
+      "mid_cancel_analysis": {
+        "action": "mid_cancel_analysis",
+        "assistant_interrupted": false,
+        "first_turn_end_seq": null,
+        "primary_inserted": true,
+        "queue_insert_seq": 10,
+        "queue_insert_time": 1795944458464,
+        "queue_remove_seq": null,
+        "queued_inserted": true,
+        "queued_removed": false,
+        "queued_user_message": false,
+        "turn1_end_before_queue_insert": null,
+        "turn2_start": false,
+        "turn_end_reasons": [],
+        "turn_start": 1,
+        "utc": "2026-11-29T09:27:44.235718Z"
+      },
+      "outcome": "queued prompt inserted as seq10 during unfinished turn1; no Stop control was visible/actionable; click produced no turn/end, no interrupted assistant, no queue removal, and no turn2",
+      "process_id": 78802,
+      "queued_insert_event_time": "2026-11-29T09:27:38.464000Z",
+      "screenshot_times": {
+        "01-initial.png": "2026-11-29T09:27:36.948828Z",
+        "02-streaming-before-queue.png": "2026-11-29T09:27:37.933766Z",
+        "03-after-queue-submit-streaming.png": "2026-11-29T09:27:38.707490Z",
+        "04-immediately-after-stop-click.png": "2026-11-29T09:27:40.189125Z",
+        "05-after-cancel-settle.png": "2026-11-29T09:27:44.231837Z",
+        "06-after-second-stop-or-inert-click.png": "2026-11-29T09:27:44.886029Z",
+        "07-final-ui-reset.png": "2026-11-29T09:27:47.126082Z"
+      },
+      "session_analysis_file": "session-analysis.json",
+      "stop_click": {
+        "action": "click",
+        "label": "primary-square-stop-fallback",
+        "rx": 0.858,
+        "ry": 0.939,
+        "utc": "2026-11-29T09:27:39.104880Z",
+        "x": 1258,
+        "y": 960
+      },
+      "turn1_start_event_time": "2026-11-29T09:27:37.663000Z"
+    },
+    "runtime_serialization": "both runs used mkdir lock /tmp/dsh51-runtime-lock, wrote owner/pid, killed their process trees, released the lock, and removed /tmp/dsh51-stop-click-cancel-{residual,noqueue}"
+  },
+  "status": "fail",
+  "typescript_oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96"
+}

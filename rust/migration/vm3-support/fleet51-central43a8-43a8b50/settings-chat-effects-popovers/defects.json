@@ -1,0 +1,465 @@
+{
+ "candidate_commit": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+ "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+ "generated_at": "2026-11-29T09:39:01Z",
+ "defect_count": 19,
+ "defects": [
+  {
+   "id": "F51-SCE-D1",
+   "severity": "high",
+   "status": "open",
+   "fleet_overlap": "residual: fleet45 F45-SCE-D1 / fleet50 D1; a policy-aware u115a view exists but remains unwired in production",
+   "area": "chat-effects",
+   "title": "Transcript view setting still has no production GPUI transcript effect",
+   "reproduction": "Set Work details to Verbose or Compact and inspect completed process rows; production filtering/grouping does not change because the shell never consumes the saved policy.",
+   "oracle_refs": [
+    "packages/client/ui-chat/src/client/transcript-view.ts:42-45",
+    "packages/client/ui-chat/src/client/presentation-policy.ts:25-53,80-109",
+    "packages/client/ui-chat/src/client/apply.ts:190-195"
+   ],
+   "candidate_refs": [
+    "rust/apps/dsh-gpui/src/main.rs:7717-7738,7830-7852 (values mirror only the Settings row)",
+    "rust/apps/dsh-gpui/src/main.rs:19776-19830,20042-20086 (production rows/disclosure use turn facts/manual toggles only)",
+    "static/defect-probes.json: presentation_policy_not_referenced_by_production_shell=true"
+   ],
+   "evidence": [
+    "excerpts/",
+    "static/defect-probes.json",
+    "logs/static-grep.txt",
+    "copy-diff-summary.json",
+    "row-order.json"
+   ]
+  },
+  {
+   "id": "F51-SCE-D2",
+   "severity": "high",
+   "status": "open",
+   "fleet_overlap": "residual: fleet45 F45-SCE-D2 / fleet50 D2",
+   "area": "chat-effects",
+   "title": "Collapse timing setting still has no production GPUI transcript effect",
+   "reproduction": "Set When to collapse work details to On next input, complete a turn and send another prompt; production row logic has no collapseTiming input.",
+   "oracle_refs": [
+    "packages/client/ui-chat/src/client/transcript-view.ts:52-55",
+    "packages/client/ui-chat/src/client/presentation-policy.ts:11-14,56-109"
+   ],
+   "candidate_refs": [
+    "rust/apps/dsh-gpui/src/main.rs:7722-7726,7835-7839 (row state only)",
+    "rust/apps/dsh-gpui/src/main.rs:19776-19830,20042-20086"
+   ],
+   "evidence": [
+    "excerpts/",
+    "static/defect-probes.json",
+    "logs/static-grep.txt",
+    "copy-diff-summary.json",
+    "row-order.json"
+   ]
+  },
+  {
+   "id": "F51-SCE-D3",
+   "severity": "medium",
+   "status": "open",
+   "fleet_overlap": "residual: fleet45 F45-SCE-D3 / fleet50 D3",
+   "area": "chat-effects",
+   "title": "Folded replies setting still has no production GPUI transcript effect",
+   "reproduction": "Set Replies after collapse to Final reply only, then collapse a multi-reply turn; production filtering has no foldedReplies input.",
+   "oracle_refs": [
+    "packages/client/ui-chat/src/client/transcript-view.ts:62-65",
+    "packages/client/ui-chat/src/client/presentation-policy.ts:13-14,56-109"
+   ],
+   "candidate_refs": [
+    "rust/apps/dsh-gpui/src/main.rs:7727-7731,7840-7844 (row state only)",
+    "rust/apps/dsh-gpui/src/main.rs:19776-19830,20042-20086"
+   ],
+   "evidence": [
+    "excerpts/",
+    "static/defect-probes.json",
+    "logs/static-grep.txt",
+    "copy-diff-summary.json",
+    "row-order.json"
+   ]
+  },
+  {
+   "id": "F51-SCE-D4",
+   "severity": "medium",
+   "status": "open",
+   "fleet_overlap": "changed-but-residual: fleet45 F45-SCE-D4 / fleet50 D4; assistant Markdown scaling improved, user primary text remains broken",
+   "area": "appearance-effects",
+   "title": "Content font size still does not resize primary user bubble rows",
+   "reproduction": "Move Content font size between extremes and inspect ordinary user rows; the user bubble remains hardcoded at 14/22 even though assistant Markdown blocks now partially scale.",
+   "oracle_refs": [
+    "packages/client/ui-layout/src/client/theme-presenter.ts:81-96",
+    "packages/client/ui-theme/src/styles/gradient-shadow-text.css:90-104"
+   ],
+   "candidate_refs": [
+    "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1870-1880 (user bubble fixed 14/22)",
+    "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1918-1926 (outer assistant row remains fixed 14/24)",
+    "rust/crates/client/ui-chat/src/units/u115a/markdown_view.rs:267-272 (inner Markdown now uses typography.markdown_base; partial remediation)"
+   ],
+   "evidence": [
+    "excerpts/",
+    "static/defect-probes.json",
+    "logs/static-grep.txt",
+    "copy-diff-summary.json",
+    "row-order.json"
+   ]
+  },
+  {
+   "id": "F51-SCE-D5",
+   "severity": "medium",
+   "status": "open",
+   "fleet_overlap": "changed-but-residual: fleet45 F45-SCE-D5 / fleet50 D5; fenced production blocks improved, inline code remains broken",
+   "area": "appearance-effects",
+   "title": "Inline Markdown code still ignores Code font size and code font family",
+   "reproduction": "Change Code font or Code font size and inspect inline code inside an assistant paragraph; flattened inline-code highlights carry background only, not the configured family or size.",
+   "oracle_refs": [
+    "packages/client/ui-theme/src/styles/gradient-shadow-text.css:163-182",
+    "packages/client/ui-layout/src/client/theme-presenter.ts:89-95"
+   ],
+   "candidate_refs": [
+    "rust/crates/client/ui-chat/src/units/u115a/markdown_view.rs:45-54 (inline code highlight only adds background)",
+    "rust/crates/client/ui-chat/src/units/u115a/markdown_view.rs:234-260 (fenced blocks now use configured code family/size; partial remediation)"
+   ],
+   "evidence": [
+    "excerpts/",
+    "static/defect-probes.json",
+    "logs/static-grep.txt",
+    "copy-diff-summary.json",
+    "row-order.json"
+   ]
+  },
+  {
+   "id": "F51-SCE-D6",
+   "severity": "low",
+   "status": "open",
+   "fleet_overlap": "residual: fleet45 F45-SCE-D6 / fleet50 D6",
+   "area": "appearance-effects",
+   "title": "Comma-separated font fallback lists are collapsed to the first family",
+   "reproduction": "Enter a comma-separated fallback font list; only the first family reaches GPUI typography.",
+   "oracle_refs": [
+    "packages/client/ui-layout/src/client/theme-presenter.ts:89-95"
+   ],
+   "candidate_refs": [
+    "rust/apps/dsh-gpui/src/main.rs:8012-8024 (configured_family split(\",\").next())",
+    "rust/apps/dsh-gpui/src/main.rs:8027-8044"
+   ],
+   "evidence": [
+    "excerpts/",
+    "static/defect-probes.json",
+    "logs/static-grep.txt",
+    "copy-diff-summary.json",
+    "row-order.json"
+   ]
+  },
+  {
+   "id": "F51-SCE-D7",
+   "severity": "high",
+   "status": "open",
+   "fleet_overlap": "residual/changed: fleet45 F45-SCE-D7 / fleet50 D7; handler-aware adapter exists but production passes None",
+   "area": "chat-effects",
+   "title": "Link opening setting still does not control assistant Markdown links",
+   "reproduction": "Set Link opening to Sidebar or New tab and click an assistant Markdown link; production rows pass no click handler.",
+   "oracle_refs": [
+    "packages/client/ui-chat/src/client/apply.ts:292-310"
+   ],
+   "candidate_refs": [
+    "rust/apps/dsh-gpui/src/main.rs:18235-18265 (settings row only)",
+    "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1924-1926 (markdown_document(text, None, cx))"
+   ],
+   "evidence": [
+    "excerpts/",
+    "static/defect-probes.json",
+    "logs/static-grep.txt",
+    "copy-diff-summary.json",
+    "row-order.json"
+   ]
+  },
+  {
+   "id": "F51-SCE-D8",
+   "severity": "medium",
+   "status": "open",
+   "fleet_overlap": "residual: fleet45 F45-SCE-D8 / fleet50 D8",
+   "area": "settings-persistence",
+   "title": "Transcript, link-opening, performance, and Enter settings do not publish oracle-optimistic shared values",
+   "reproduction": "Click a preference while offline/throttled and inspect dependent UI before Host acceptance; consumers read authoritative settings_values while click handlers only persist or update row-local state.",
+   "oracle_refs": [
+    "packages/client/ui-chat/src/client/transcript-view.ts:42-65",
+    "packages/client/ui-chat/src/client/apply.ts:163-185",
+    "packages/client/ui-conversation/src/client/input/submission-policy.ts:60-82"
+   ],
+   "candidate_refs": [
+    "rust/apps/dsh-gpui/src/main.rs:6005-6024,6028-6044 (transcript/Enter callbacks only spawn RPC)",
+    "rust/apps/dsh-gpui/src/main.rs:18252-18265,18292-18303 (link/performance persist without local shared publication)",
+    "rust/apps/dsh-gpui/src/main.rs:19073 (composer reads authoritative busyEnter)"
+   ],
+   "evidence": [
+    "excerpts/",
+    "static/defect-probes.json",
+    "logs/static-grep.txt",
+    "copy-diff-summary.json",
+    "row-order.json"
+   ]
+  },
+  {
+   "id": "F51-SCE-D9",
+   "severity": "medium",
+   "status": "open",
+   "fleet_overlap": "residual/changed: fleet45 F45-SCE-D9 / fleet50 D9",
+   "area": "settings-persistence",
+   "title": "Transcript and Enter-behavior mutations omit expectedRevision fencing",
+   "reproduction": "Interleave rapid transcript or Enter writes with another settings writer; direct mutations carry only namespace and ops even though the wire projection supports expectedRevision.",
+   "oracle_refs": [
+    "packages/client/ui-settings/src/client/config-form.ts:126-134"
+   ],
+   "candidate_refs": [
+    "rust/apps/dsh-gpui/src/main.rs:6016-6023,6036-6043 (direct positional RPCs omit revision)",
+    "rust/apps/dsh-gpui/src/main.rs:7862-7874 (separate persist_settings_ops is revisioned but these writers bypass it)"
+   ],
+   "evidence": [
+    "excerpts/",
+    "static/defect-probes.json",
+    "logs/static-grep.txt",
+    "copy-diff-summary.json",
+    "row-order.json"
+   ]
+  },
+  {
+   "id": "F51-SCE-D10",
+   "severity": "high",
+   "status": "open",
+   "fleet_overlap": "residual: fleet45 F45-SCE-D10 / fleet50 D10",
+   "area": "permission-popovers",
+   "title": "Slash /permission popupSelect command surface is absent from the GPUI shell",
+   "reproduction": "Focus the composer and type bare /permission; only the generic slash-command row/claim exists, with no oracle popupSelect option surface.",
+   "oracle_refs": [
+    "packages/client/ui-permission-presets/src/client/index.ts:186-201"
+   ],
+   "candidate_refs": [
+    "logs/static-grep.txt: popupSelect/command.decorate absent",
+    "rust/apps/dsh-gpui/src/main.rs:19020-19037 (generic command claim only)"
+   ],
+   "evidence": [
+    "excerpts/",
+    "static/defect-probes.json",
+    "logs/static-grep.txt",
+    "copy-diff-summary.json",
+    "row-order.json"
+   ]
+  },
+  {
+   "id": "F51-SCE-D11",
+   "severity": "medium",
+   "status": "open",
+   "fleet_overlap": "residual/changed: fleet45 F45-SCE-D11 / fleet50 D11",
+   "area": "permission-popovers",
+   "title": "Risk confirmation lacks oracle modal autofocus, focus containment, and restoration semantics",
+   "reproduction": "Open Full access confirmation and use Tab/Shift-Tab/Escape; controls are focusable, but the same picker focus handle is used, Tab is not contained to the dialog, and prior-focus restoration is absent.",
+   "oracle_refs": [
+    "packages/client/ui-primitives/src/useModalLayer.ts:62-110"
+   ],
+   "candidate_refs": [
+    "rust/crates/client/ui-permission-presets/src/units/u147b/view.rs:165-228 (same picker focus handle)",
+    "rust/crates/client/ui-permission-presets/src/units/u147b/view.rs:231-293,447-492 (focusable controls/Escape but no modal containment)",
+    "rust/crates/client/ui-permission-presets/src/units/u147b/view.rs:593-799 (overlay structure)"
+   ],
+   "evidence": [
+    "excerpts/",
+    "static/defect-probes.json",
+    "logs/static-grep.txt",
+    "copy-diff-summary.json",
+    "row-order.json"
+   ]
+  },
+  {
+   "id": "F51-SCE-D12",
+   "severity": "low",
+   "status": "open",
+   "fleet_overlap": "residual: fleet45 F45-SCE-D12 / fleet50 D12",
+   "area": "permission-popovers",
+   "title": "Compact narrow-composer permission mode is never enabled",
+   "reproduction": "Narrow the composer below the oracle collapse width; the GPUI permission trigger remains non-compact because compact is hardcoded false at construction and projection.",
+   "oracle_refs": [
+    "packages/client/ui-permission-presets/src/client/PermissionSelect.module.css:75-96",
+    "packages/client/ui-conversation/src/client/skeleton/InputBar.module.css:273-286"
+   ],
+   "candidate_refs": [
+    "rust/apps/dsh-gpui/src/main.rs:6079-6085,6924-6931 (compact: false)",
+    "rust/crates/client/ui-permission-presets/src/units/u147b/view.rs:396-432 (compact rendering unreachable)"
+   ],
+   "evidence": [
+    "excerpts/",
+    "static/defect-probes.json",
+    "logs/static-grep.txt",
+    "copy-diff-summary.json",
+    "row-order.json"
+   ]
+  },
+  {
+   "id": "F51-SCE-D13",
+   "severity": "low",
+   "status": "open",
+   "fleet_overlap": "residual: fleet45 F45-SCE-D13 / fleet50 D13",
+   "area": "permission-popovers",
+   "title": "Settings permission errors are appended below the row instead of replacing the row description",
+   "reproduction": "Force a permission catalog/descriptor error; GPUI appends a separate line below the row rather than replacing the description inside the row.",
+   "oracle_refs": [
+    "packages/client/ui-permission-presets/src/client/PermissionRow.tsx:58-72"
+   ],
+   "candidate_refs": [
+    "rust/apps/dsh-gpui/src/main.rs:18028-18063 (picker row then separate error child)"
+   ],
+   "evidence": [
+    "excerpts/",
+    "static/defect-probes.json",
+    "logs/static-grep.txt",
+    "copy-diff-summary.json",
+    "row-order.json"
+   ]
+  },
+  {
+   "id": "F51-SCE-D14",
+   "severity": "medium",
+   "status": "open",
+   "fleet_overlap": "residual: fleet50 F50-SCE-D14",
+   "area": "settings-popovers",
+   "title": "Link-opening and performance rows are cycle-only buttons, not oracle option popovers",
+   "reproduction": "Open Settings → General and click Link opening or Performance and usage detail. The candidate immediately cycles/persists the value instead of opening a menu listing both options with selected state.",
+   "oracle_refs": [
+    "packages/client/ui-chat/src/client/settings/LinkOpeningRow.tsx:34-45",
+    "packages/client/ui-chat/src/client/settings/PerformanceUsageRow.tsx:36-44",
+    "packages/client/ui-primitives/src/Menu.tsx:171-180,405-435,581-632"
+   ],
+   "candidate_refs": [
+    "rust/apps/dsh-gpui/src/main.rs:17309-17335 (shared click-only settings_button)",
+    "rust/apps/dsh-gpui/src/main.rs:18248-18270,18285-18308 (click computes next and persists immediately)"
+   ],
+   "evidence": [
+    "excerpts/",
+    "static/defect-probes.json",
+    "logs/static-grep.txt",
+    "copy-diff-summary.json",
+    "row-order.json"
+   ]
+  },
+  {
+   "id": "F51-SCE-D15",
+   "severity": "medium",
+   "status": "open",
+   "fleet_overlap": "residual: fleet50 F50-SCE-D15",
+   "area": "settings-popovers",
+   "title": "Language, transcript, and Enter popovers lack oracle keyboard/focus semantics",
+   "reproduction": "Focus a Language/Work details/collapse/folded-replies/Enter selector and press Enter, Space, arrows, Escape, or Tab; candidate controls expose click handlers but no equivalent keydown/menu focus behavior or focus restoration.",
+   "oracle_refs": [
+    "packages/client/ui-chat/src/client/settings/TranscriptViewRow.tsx:63-90",
+    "packages/client/ui-conversation/src/client/settings/EnterBehaviorRow.tsx:50-73",
+    "packages/client/ui-primitives/src/Menu.tsx:153-180,405-435"
+   ],
+   "candidate_refs": [
+    "rust/apps/dsh-gpui/src/main.rs:18066-18160 (language click-only control)",
+    "rust/crates/client/ui-chat/src/units/u116d/transcript_view_row.rs:164-263 (focusable/click only; no key handler)",
+    "rust/crates/client/ui-conversation/src/units/u125b/enter_behavior.rs:94-180 (focusable/click only; no key handler)"
+   ],
+   "evidence": [
+    "excerpts/",
+    "static/defect-probes.json",
+    "logs/static-grep.txt",
+    "copy-diff-summary.json",
+    "row-order.json"
+   ]
+  },
+  {
+   "id": "F51-SCE-D16",
+   "severity": "low",
+   "status": "open",
+   "fleet_overlap": "residual: fleet50 F50-SCE-D16",
+   "area": "settings-popovers",
+   "title": "Enter-behavior menu does not dismiss on outside pointer down",
+   "reproduction": "Open Settings → General → busy Enter menu, then click elsewhere in the settings surface; unlike oracle Menu and the neighboring transcript menu, the candidate Enter menu has no outside-dismissal listener.",
+   "oracle_refs": [
+    "packages/client/ui-conversation/src/client/settings/EnterBehaviorRow.tsx:50-73",
+    "packages/client/ui-primitives/src/Menu.tsx:431-435,581-632"
+   ],
+   "candidate_refs": [
+    "rust/crates/client/ui-conversation/src/units/u125b/enter_behavior.rs:127-180 (no on_mouse_down_out)",
+    "rust/crates/client/ui-chat/src/units/u116d/transcript_view_row.rs:259-262 (contrast: transcript menu outside-dismisses)"
+   ],
+   "evidence": [
+    "excerpts/",
+    "static/defect-probes.json",
+    "logs/static-grep.txt",
+    "copy-diff-summary.json",
+    "row-order.json"
+   ]
+  },
+  {
+   "id": "F51-SCE-D17",
+   "severity": "medium",
+   "status": "open",
+   "fleet_overlap": "residual: fleet50 F50-SCE-D17",
+   "area": "appearance-popovers",
+   "title": "Font-family settings rows are read-only text, not editable fields",
+   "reproduction": "Open Settings → General, expand More font settings, and try to edit Text font, Code font, or Terminal font. The candidate renders persisted value/placeholder as static text with no input, caret, blur commit, Enter commit, max length, or normalization path.",
+   "oracle_refs": [
+    "packages/client/ui-theme/src/client/FontFamilyRow.tsx:38-62",
+    "packages/client/ui-theme/src/client/FontSettingsGroup.tsx:33-54"
+   ],
+   "candidate_refs": [
+    "rust/crates/client/ui-theme/src/units/u138a/rows.rs:260-318 (family_row static value/placeholder container)",
+    "rust/crates/client/ui-theme/src/units/u138a/rows.rs:321-339 (rows mounted in disclosure region)"
+   ],
+   "evidence": [
+    "excerpts/",
+    "static/defect-probes.json",
+    "logs/static-grep.txt",
+    "copy-diff-summary.json",
+    "row-order.json"
+   ]
+  },
+  {
+   "id": "F51-SCE-D18",
+   "severity": "medium",
+   "status": "open",
+   "fleet_overlap": "new at 43a8b500: fleet45/fleet50 copy comparisons were zero-diff; central visual-parity merge added non-oracle copy",
+   "area": "settings-copy",
+   "title": "Settings General adds five rust-only group-label keys in every locale",
+   "reproduction": "Mechanically compare the exact candidate ui-settings-general dictionaries with the oracle: each locale has five extra keys (general.group.general/display/interaction/data/updates), 40 total copy diffs.",
+   "oracle_refs": [
+    "packages/client/ui-settings-general/src/client/locales.ts (65 keys per locale; no general.group.* keys)"
+   ],
+   "candidate_refs": [
+    "rust/crates/client/ui-settings-general/src/units/u158a/locales.rs (70 keys per locale; five rust-only general.group.* keys)",
+    "locale-diff.json"
+   ],
+   "evidence": [
+    "excerpts/",
+    "static/defect-probes.json",
+    "logs/static-grep.txt",
+    "copy-diff-summary.json",
+    "row-order.json"
+   ]
+  },
+  {
+   "id": "F51-SCE-D19",
+   "severity": "high",
+   "status": "open",
+   "fleet_overlap": "new at 43a8b500: fleet45/fleet50 row-order validation passed; central visual-parity merge regressed oracle order",
+   "area": "settings-order",
+   "title": "Settings General grouping and row order diverge from the oracle slot order",
+   "reproduction": "Open Settings → General. Candidate inserts group headings and shows Language/Appearance/Font before Permission; Enter behavior precedes Link opening and Keyboard shortcut, while the oracle flat slot order is Permission first, then Language/Appearance/Font/Transcript/Developer tools/Shortcuts/Link opening/Enter/Performance/Action cards/Session log/Desktop channel/Version.",
+   "oracle_refs": [
+    "packages/client/ui-settings-general/src/client/GeneralSection.tsx:14-18",
+    "oracle-slot-order.txt registrations: permission -20, language 0, appearance 10, font-size 11, transcript-view 12, developer-tools 15, shortcuts 16, link-opening 17, composer-enter 20, performance-usage 30, action-cards 40, session-log 90, desktop-update 95, version 100"
+   ],
+   "candidate_refs": [
+    "rust/apps/dsh-gpui/src/main.rs:18025-18396 (grouped/reordered composition)",
+    "row-order.json"
+   ],
+   "evidence": [
+    "excerpts/",
+    "static/defect-probes.json",
+    "logs/static-grep.txt",
+    "copy-diff-summary.json",
+    "row-order.json"
+   ]
+  }
+ ]
+}

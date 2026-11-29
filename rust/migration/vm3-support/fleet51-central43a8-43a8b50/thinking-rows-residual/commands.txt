@@ -1,0 +1,26 @@
+# Exact command forms used by lane thinking-rows-residual (fleet51)
+# Candidate source reads used exact commit 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0; no branch switch.
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/thinking-rows-residual
+cat /Users/devin/dsh-fleet51-runtime/build-manifest.json
+shasum -a 256 /tmp/dshcentralrel-target/release/dsh /tmp/dshcentralrel-target/release/dsh-gpui
+stat -f '%Sm %N' /tmp/dshcentralrel-target/release/dsh /tmp/dshcentralrel-target/release/dsh-gpui
+python3 <inline binary-freshness verifier recorded in binary-freshness.json>
+
+git -C /Users/devin/repos/deepseek-harness-gpui log -1 --format='%H%n%ci%n%s' 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 2af33fae601a4cfcadca2582fa313f4737286564 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- rust/crates/client/ui-chat rust/crates/client/ui-primitives rust/apps/dsh-gpui
+git -C /Users/devin/repos/deepseek-harness-gpui diff --unified=5 2af33fae601a4cfcadca2582fa313f4737286564 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- rust/crates/client/ui-chat/src/units/u115a/transcript.rs rust/crates/client/ui-chat/src/units/u116b/reasoning.rs rust/crates/client/ui-chat/src/units/u126a/running.rs rust/crates/client/ui-primitives/src/units/u131b/controls.rs rust/apps/dsh-gpui/src/main.rs
+
+# Exact-source excerpts used this form for each file/range recorded in candidate-key-sections.txt:
+git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:<path> | nl -ba | sed -n '<range>'
+# Oracle excerpts used nl -ba on files under /Users/devin/repos/deepseek-harness and are in oracle-key-sections.txt.
+
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/thinking-rows-residual/mechanical_compare.py
+python3 <inline exact-source structural checker recorded as static-structural-checks.json>
+python3 <inline streaming-byte asset comparator recorded in apng-asset-comparison.json; no asset copied>
+
+# Serialized runtime attempt:
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/thinking-rows-residual/run-runtime.py
+# NVIDIA_NIM_API_KEY was bound only in the executor process environment, never written to artifacts.
+# Lock ownership, launch/screenshot/session times, and cleanup are in runtime-actions.jsonl/runtime-summary.json when acquisition completes.

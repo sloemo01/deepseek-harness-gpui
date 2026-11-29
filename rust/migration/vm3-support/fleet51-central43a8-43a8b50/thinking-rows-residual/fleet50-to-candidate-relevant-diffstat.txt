@@ -1,0 +1,5 @@
+ rust/apps/dsh-gpui/src/main.rs                     | 793 +++++++++++++++------
+ rust/apps/dsh-gpui/src/models_host.rs              |   3 +-
+ rust/apps/dsh-gpui/src/settings_integrations.rs    |   9 +-
+ .../client/ui-chat/src/units/u115a/transcript.rs   |  22 +-
+ 4 files changed, 620 insertions(+), 207 deletions(-)

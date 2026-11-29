@@ -1,0 +1,105 @@
+{
+  "binary_built_at": "2026-11-29T09:24:01.185045+00:00",
+  "binary_sha256": "be62aee2580458e204500ab219d94e7d59dcc6fd544984ff34e035013b6ecea3",
+  "binary_sha256_matches": true,
+  "binary_size_matches": true,
+  "binary_verified_at": "2026-11-29T09:31:52Z",
+  "caveat": "Host logs contain legacy plugin payload warnings caused by shared legacy cache metadata referring to an older fleet50 temporary path. The measured native session/create, session/rename, session/events, session/projections, and session/list endpoints were reachable and returned the recorded evidence; this is endpoint/persistence evidence, not full agent-execution evidence.",
+  "central_commit": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+  "cross_process_create_assessment": {
+    "error_code": null,
+    "is_error": false,
+    "minted_replacement_expected": true,
+    "returned_session_id": "session-2a29882f-af3f-4a6e-bbff-9c28bcf8db31",
+    "reused_held_session": false
+  },
+  "cross_process_rename_assessment": {
+    "error_code": "session/unavailable",
+    "oracle_expected_error_code": "session/writer-held",
+    "succeeded": false
+  },
+  "events_assessment": {
+    "cross_process_rename_occurrences": 0,
+    "owner_rename_occurrences": 1,
+    "turn_start_occurrences": 0
+  },
+  "generated_at": "2026-11-29T09:35:44.984423+00:00",
+  "launch_times": {
+    "host_a": {
+      "launched_at": "2026-11-29T09:32:00Z",
+      "ready_at": "2026-11-29T09:32:01Z",
+      "url": "http://127.0.0.1:49689"
+    },
+    "host_a_killed_at": "2026-11-29T09:32:02Z",
+    "host_b": {
+      "launched_at": "2026-11-29T09:32:01Z",
+      "ready_at": "2026-11-29T09:32:02Z",
+      "url": "http://127.0.0.1:49699"
+    },
+    "host_c": {
+      "launched_at": "2026-11-29T09:32:02Z",
+      "ready_at": "2026-11-29T09:32:03Z",
+      "url": "http://127.0.0.1:49703"
+    }
+  },
+  "lock": {
+    "acquired": true,
+    "checked_at": "2026-11-29T09:32:00Z",
+    "owner_observed_or_written": "lane=workspace-ownership-race\npid=41244\nacquired=2026-11-29T09:32:00Z\n",
+    "path": "/tmp/dsh51-runtime-lock",
+    "waited_seconds": 7.657531976699829
+  },
+  "owner_rename": {
+    "seq": 0,
+    "title": "owner rename"
+  },
+  "primary_ids": {
+    "held": "wo-held-1795944720",
+    "minted": "session-2a29882f-af3f-4a6e-bbff-9c28bcf8db31"
+  },
+  "projection_alias_assessment": {
+    "alias_reproduced": true,
+    "held_asOfSeq": 0,
+    "held_session_id": "wo-held-1795944720",
+    "held_title": "owner rename",
+    "minted_asOfSeq_after": -1,
+    "minted_asOfSeq_before": -1,
+    "minted_session_id": "session-2a29882f-af3f-4a6e-bbff-9c28bcf8db31",
+    "minted_title_after": "owner rename",
+    "minted_title_before": null
+  },
+  "relaunch_reclaim_assessment": {
+    "error_code": null,
+    "is_error": false,
+    "returned_session_id": "wo-held-1795944720",
+    "reused_prior_blank": true
+  },
+  "runtime_status": "completed",
+  "same_process_concurrent_create": {
+    "all_initial_id": true,
+    "distinct_ids": [
+      "wo-held-1795944720"
+    ],
+    "errors": [],
+    "ids": [
+      "wo-held-1795944720",
+      "wo-held-1795944720",
+      "wo-held-1795944720",
+      "wo-held-1795944720",
+      "wo-held-1795944720",
+      "wo-held-1795944720",
+      "wo-held-1795944720",
+      "wo-held-1795944720"
+    ],
+    "response_count": 8
+  },
+  "screenshot_note": "not applicable: validation used desktop-host HTTP unary endpoints, not GUI rendering",
+  "screenshot_time": null,
+  "session_list_assessment": {
+    "held_occurrences": 1,
+    "ids_containing_suffix": [
+      "wo-held-1795944720"
+    ]
+  },
+  "temp_cleanup": "/tmp/dsh51-workspace-ownership-race-runtime absent after cleanup"
+}

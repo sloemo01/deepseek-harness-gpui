@@ -1,0 +1,61 @@
+12269	    fn replace_composer_span(
+12270	        &mut self,
+12271	        start: usize,
+12272	        end: usize,
+12273	        replacement: &str,
+12274	        cx: &mut Context<Self>,
+12275	    ) {
+12276	        let mut draft = self.composer_draft_text(cx);
+12277	        if start > end
+12278	            || end > draft.len()
+12279	            || !draft.is_char_boundary(start)
+12280	            || !draft.is_char_boundary(end)
+12281	        {
+12282	            return;
+12283	        }
+12284	        draft.replace_range(start..end, replacement);
+12285	        let caret = start + replacement.len();
+12286	        self.composer.update(cx, |bar, cx| {
+12287	            bar.editor().update(cx, |input, cx| {
+12288	                let mut next = Draft::new(&draft);
+12289	                next.select_to(caret, false);
+12290	                input.set_draft(next, cx);
+12291	            });
+12292	        });
+12293	    }
+12294	
+12295	    fn execute_command_line(&mut self, line: String, clear_draft: bool, cx: &mut Context<Self>) {
+12296	        let Some(session) = self.runtime.read(cx).session.clone() else {
+12297	            return;
+12298	        };
+12299	        if clear_draft {
+12300	            self.composer.update(cx, |bar, cx| {
+12301	                bar.editor().update(cx, |input, cx| {
+12302	                    input.set_draft(Draft::new(""), cx);
+12303	                });
+12304	            });
+12305	        }
+12306	        let runtime_entity = self.runtime.clone();
+12307	        cx.spawn(async move |_, cx| {
+12308	            if let Err(error) = session.command(line).await {
+12309	                let _ = runtime_entity.update(cx, |runtime, cx| {
+12310	                    runtime.error = Some(error.to_string());
+12311	                    cx.notify();
+12312	                });
+12313	            }
+12314	        })
+12315	        .detach();
+12316	    }
+12400	                    .to_string()
+12401	            } else {
+12402	                command.name.clone()
+12403	            };
+12404	            self.replace_composer_span(hit.span.start, hit.span.end, &format!("/{shown} "), cx);
+12405	        } else {
+12406	            self.replace_composer_span(hit.span.start, hit.span.end, "", cx);
+12407	            self.execute_command_line(format!("/{}", command.name), false, cx);
+12408	        }
+12409	    }
+12410	
+12411	    fn ensure_reference_menu(
+12412	        &mut self,

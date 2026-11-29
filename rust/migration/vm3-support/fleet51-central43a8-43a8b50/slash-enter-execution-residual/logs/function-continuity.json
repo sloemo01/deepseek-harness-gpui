@@ -1,0 +1,62 @@
+{
+  "candidate": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+  "compared_from_fleet48_candidate": "95f4830e7a686e3877023d3e25579d64674e42f2",
+  "functions": {
+    "command_menu_overlay": {
+      "byte_identical": false,
+      "candidate_len": 8975,
+      "candidate_present": true,
+      "fleet48_len": 9488,
+      "fleet48_present": true
+    },
+    "ensure_command_catalog": {
+      "byte_identical": true,
+      "candidate_len": 1571,
+      "candidate_present": true,
+      "fleet48_len": 1571,
+      "fleet48_present": true
+    },
+    "execute_claimed_command": {
+      "byte_identical": false,
+      "candidate_len": 0,
+      "candidate_present": false,
+      "fleet48_len": 5649,
+      "fleet48_present": true
+    },
+    "execute_command_line": {
+      "byte_identical": true,
+      "candidate_len": 813,
+      "candidate_present": true,
+      "fleet48_len": 813,
+      "fleet48_present": true
+    },
+    "handle_command_menu_key": {
+      "byte_identical": false,
+      "candidate_len": 2876,
+      "candidate_present": true,
+      "fleet48_len": 2750,
+      "fleet48_present": true
+    },
+    "pick_command_candidate": {
+      "byte_identical": false,
+      "candidate_len": 873,
+      "candidate_present": true,
+      "fleet48_len": 1076,
+      "fleet48_present": true
+    },
+    "submit_composer_admission": {
+      "byte_identical": false,
+      "candidate_len": 5880,
+      "candidate_present": true,
+      "fleet48_len": 5857,
+      "fleet48_present": true
+    },
+    "sync_composer_claim": {
+      "byte_identical": false,
+      "candidate_len": 0,
+      "candidate_present": false,
+      "fleet48_len": 1315,
+      "fleet48_present": true
+    }
+  }
+}

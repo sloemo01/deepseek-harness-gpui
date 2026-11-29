@@ -1,0 +1,67 @@
+--- packages/client/ui-chat/src/client/chat/use-chat-reading.ts:1-8
+     1	/** Follow-tail ownership, saved-position restoration, and sampled reader movement. */
+     2	import { useLayoutEffect, useState } from 'react'
+     3	import type { ChatScrollPosition, ChatViewSlotProps } from '../contract/slots.ts'
+     4	import type { ChatViewport, ViewportLanding, ViewportScroll } from './use-chat-viewport.ts'
+     5	import { useScrollFollow, type ScrollFollow } from './use-scroll-follow.ts'
+     6	
+     7	const FOLLOW_THRESHOLD = 24
+     8	const SCROLL_SAMPLE_INTERVAL_MS = 500
+--- packages/client/ui-chat/src/client/chat/use-chat-reading.ts:120-143
+   120	  /** Restore the Session's semantic position, or follow the tail when none is saved. */
+   121	  restore(): void {
+   122	    const saved = this.store.read()
+   123	    if (saved === null) { this.followTail(); return }
+   124	    const landing = this.viewport.restore(saved)
+   125	    if (landing === null) return
+   126	    this.cancelPending()
+   127	    const following = this.follow.nearBottom(landing.metrics)
+   128	    this.commit(landing, following, following ? this.viewport.latestTurn : this.state.activeTurn, following)
+   129	    if (!this.state.followingTail && landing.position === null) {
+   130	      const position = this.viewport.capturePosition()
+   131	      if (position !== null) this.store.save(position)
+   132	    }
+   133	    this.refreshActiveTurn()
+   134	  }
+   135	
+   136	  /**
+   137	   * Adopt a known landing without rediscovering its anchor.
+   138	   * @param landing - measured navigation result that replaces pending reader input.
+   139	   */
+   140	  acceptNavigation(landing: ViewportLanding): void {
+   141	    this.cancelPending()
+   142	    const following = this.follow.nearBottom(landing.metrics)
+   143	    this.commit(landing, following, landing.turn ?? (following ? this.viewport.latestTurn : this.state.activeTurn))
+--- packages/client/ui-chat/src/client/chat/use-chat-reading.ts:155-169
+   155	  /**
+   156	   * Handle pinned layout movement and reader arrivals at the floor immediately.
+   157	   * @param scroll - attributed scroll delivery; other reader movement remains pending until sampled.
+   158	   */
+   159	  readonly onScroll = (scroll: ViewportScroll): void => {
+   160	    // Native follow animation progress is not reader movement; scrollend settles it.
+   161	    if (this.follow.animating) return
+   162	    if ((!scroll.movedByReader && this.state.followingTail)
+   163	      || (scroll.movedByReader && Math.abs(scroll.metrics.top - scroll.metrics.floor) < 1)) {
+   164	      this.followTail()
+   165	      this.sampled?.({ position: null, movedByReader: scroll.movedByReader, followingTail: true })
+   166	      return
+   167	    }
+   168	    this.sampleTimer ??= window.setTimeout(this.flushSample, SCROLL_SAMPLE_INTERVAL_MS)
+   169	  }
+--- packages/client/ui-chat/src/client/chat/use-chat-reading.ts:175-190
+   175	  readonly onScrollEnd = (outer = true): void => {
+   176	    if (this.follow.animating) {
+   177	      if (!outer) return
+   178	      const scroll = this.viewport.readScroll()
+   179	      if (scroll === null) return
+   180	      if (this.follow.settle(scroll.metrics)) {
+   181	        this.followTail()
+   182	        return
+   183	      }
+   184	      this.viewport.acknowledge(scroll.metrics)
+   185	      this.publish({ ...this.state, followingTail: false })
+   186	      this.refreshActiveTurn()
+   187	      return
+   188	    }
+   189	    this.flushSample()
+   190	  }

@@ -1,0 +1,146 @@
+{
+  "candidate_commit": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+  "candidate_lines": {
+    "candidate_cache_write": [
+      12984
+    ],
+    "catalog_error_cached_empty": [
+      12227
+    ],
+    "composer_overlay_claim": [
+      100
+    ],
+    "composer_update_line": [
+      19160
+    ],
+    "detect_suppresses_only_claimed": [
+      499
+    ],
+    "enter_consume_when_claimed": [
+      343
+    ],
+    "execute_command_line_error_only": [
+      12308
+    ],
+    "execute_command_line_fn": [
+      12295
+    ],
+    "facts_command_menu_open_raw": [
+      19071
+    ],
+    "facts_enter_claimed_raw_open": [
+      19072
+    ],
+    "facts_line": [
+      19042
+    ],
+    "inputbar_enter_claim_update": [
+      621
+    ],
+    "inputbar_root_menu_capture": [
+      763
+    ],
+    "menu_empty_return": [
+      12356
+    ],
+    "overlay_construct_line": [
+      19143
+    ],
+    "session_command_bool_mapping": [
+      669
+    ],
+    "submit_event": [
+      5171
+    ],
+    "trigger_plain_main": [
+      13719,
+      18855
+    ],
+    "typed_dispatch_catalog_get": [
+      5178,
+      12221,
+      12224,
+      12227
+    ],
+    "typed_dispatch_execute_command_line": [
+      5219
+    ],
+    "typed_dispatch_prompt_fallback": [
+      5223
+    ]
+  },
+  "checks": {
+    "all_typed_commands_use_detached_execute_command_line": true,
+    "catalog_failure_cached_as_empty": true,
+    "empty_candidate_key_handler_returns_without_pass_or_close": true,
+    "enter_claimed_no_longer_depends_on_candidate_cache": true,
+    "execute_claimed_function_removed": true,
+    "execute_clears_draft_before_rpc": true,
+    "execute_has_no_failure_draft_restore": true,
+    "execute_has_no_submitting_freeze": true,
+    "execute_ignores_ok_false_admission_miss": true,
+    "facts_still_precede_overlay_but_enter_no_longer_cache_dependent": true,
+    "oracle_busy_enter_ignored": true,
+    "oracle_claimed_guard_feeds_trigger": true,
+    "oracle_detached_admission_miss_notice": true,
+    "oracle_empty_ready_autocloses": true,
+    "oracle_enter_strong_waits_catalog": true,
+    "oracle_failed_directory_is_retried_and_rejects": true,
+    "raw_menu_open_not_filtered_row_aware": true,
+    "trigger_guard_hardcoded_plain": true,
+    "trigger_would_suppress_if_claimed": true,
+    "typed_enter_falls_through_to_prompt_on_cache_miss": true,
+    "typed_enter_uses_only_synchronous_cache": true
+  },
+  "function_continuity": "logs/function-continuity.json",
+  "generated_at": "2026-11-29T09:33:29.286107Z",
+  "method": "git show exact commits; mechanical substring/line extraction; oracle compared line-for-line in excerpts",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "oracle_lines": {
+    "controller_no_highlight_pass": [
+      288,
+      298
+    ],
+    "detached_error_notice": [
+      472
+    ],
+    "directory_ensure_ready_strong_wait": [
+      136
+    ],
+    "directory_failed_rejects": [
+      143
+    ],
+    "directory_failed_retries_on_warm": [
+      97
+    ],
+    "ensure_ready_before_enter_resolution": [
+      292,
+      344
+    ],
+    "facade_claimed_guard": [
+      100
+    ],
+    "facade_trigger_uses_guard": [
+      259
+    ],
+    "input_claim_submit_execute": [
+      405
+    ],
+    "machine_busy_enter_ignored": [
+      139
+    ],
+    "machine_claimed_submitting": [
+      143,
+      164
+    ],
+    "machine_failure_restores_claim": [
+      200
+    ],
+    "menu_empty_autoclose": [
+      118
+    ],
+    "undefined_execute_is_error": [
+      427
+    ]
+  }
+}

@@ -1,0 +1,287 @@
+{
+  "lane": "right-sidebar-panels-residual",
+  "status": "fail",
+  "generated_at": "2026-11-29T09:39:59.312721Z",
+  "candidate_commit": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+  "central_commit": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+  "oracle_repo": "/Users/devin/repos/deepseek-harness",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "rust_repo": "/Users/devin/repos/deepseek-harness-gpui",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/right-sidebar-panels-residual",
+  "defect_count": 7,
+  "defects": [
+    {
+      "id": "RSP-001",
+      "classification": "residual",
+      "severity": "critical",
+      "title": "Browser remains absent from fresh right-sidebar access paths",
+      "fleet45_overlap": "residual; still present at exact 43a8b500 and freshly reconfirmed at runtime",
+      "evidence": [
+        "screenshots/01-start-guide-rightcrop600.png",
+        "screenshots/02-more-menu-rightcrop620.png",
+        "excerpts/rust-main-content-guide-16280-16805.txt",
+        "excerpts/rust-main-keys-21209-21230.txt",
+        "static-analysis.json"
+      ],
+      "oracle": [
+        "packages/client/ui-sidebar-browser/src/client/definition.tsx:22-25",
+        "packages/client/ui-sidebar-browser/src/client/index.ts:48-55,62",
+        "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.tsx:143-173"
+      ],
+      "rust": [
+        "rust/apps/dsh-gpui/src/main.rs:16542-16696",
+        "rust/apps/dsh-gpui/src/main.rs:16696",
+        "rust/apps/dsh-gpui/src/main.rs:21224-21225,21281-21282",
+        "rust/apps/dsh-gpui/src/main.rs:14096-14098"
+      ],
+      "reproduction": "Launch the exact verified native GPUI binary, create/select a session, press Cmd-J. Runtime at 09:36:00Z shows exactly Workspace files \u2192 New terminal \u2192 More tools, with no Browser card. More tools contains only Browse other plugins and Create your plugin. Exact source has no browser.new/NewBrowser binding or guide-entry-browser; menu_entries is a zero-length array, and secondary-t opens NewTerminal. open_browser_page exists only behind dead browser: menu action handling."
+    },
+    {
+      "id": "RSP-002",
+      "classification": "residual",
+      "severity": "critical",
+      "title": "Browser panel still has no real web carrier or production load-completion consumer",
+      "fleet45_overlap": "residual; ui-sidebar-browser frame/controller seam unchanged, view changed only cosmetically",
+      "evidence": [
+        "excerpts/rust-browser-frame-1-230.txt",
+        "excerpts/rust-browser-view-280-430.txt",
+        "logs/carrier-consumer-grep.txt",
+        "static-analysis.json"
+      ],
+      "oracle": [
+        "packages/client/ui-sidebar-browser/src/client/view/BrowserBody.tsx:116-129",
+        "packages/client/ui-sidebar-browser/src/client/browser/IframeImpl.ts:84-98",
+        "packages/client/ui-sidebar-browser/src/client/electron/ElectronWebViewImpl.ts:52-85"
+      ],
+      "rust": [
+        "rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:64-79,121-123,176-221",
+        "rust/crates/client/ui-sidebar-browser/src/units/u169b/view.rs:280-303"
+      ],
+      "reproduction": "Open or restore a Browser tab programmatically and submit example.com. Oracle mounts a real iframe/webview and clears loading on carrier events. Candidate MemoryBrowserFrame explicitly does not render web content; browser-native-viewport is a placeholder that shows only loading/blank text. Exact git grep finds pending_requests/handle_loaded/handle_load_failed only in declarations, forwarding, and unit tests\u2014no production carrier consumer."
+    },
+    {
+      "id": "RSP-003",
+      "classification": "residual",
+      "severity": "major",
+      "title": "Integrated terminal missing-terminal recovery state remains absent",
+      "fleet45_overlap": "residual; integrated terminal body region is byte-identical to fleet45",
+      "evidence": [
+        "excerpts/rust-main-terminal-body-15929-16174.txt",
+        "static-analysis.json"
+      ],
+      "oracle": [
+        "packages/client/ui-sidebar-terminal/src/client/terminal.tsx:31-45"
+      ],
+      "rust": [
+        "rust/apps/dsh-gpui/src/main.rs:15929-16174",
+        "rust/crates/client/ui-sidebar-terminal/src/units/u168c/view.rs:295-338"
+      ],
+      "reproduction": "Open a terminal tab, then remove/kill its backing terminal or restore a tab whose terminal id no longer exists. Oracle returns centered artwork, role=alert missingTerminal copy, and a primary New terminal replacement before rendering the screen. Candidate has that oracle-like state in TerminalBodyView but exact integrated main.rs never uses TerminalBodyView/MissingTerminal; it renders normal terminal rows/blank screen plus a generic bottom error at main.rs:16159-16172."
+    },
+    {
+      "id": "RSP-004",
+      "classification": "residual",
+      "severity": "major",
+      "title": "Unknown right-sidebar tab content still falls through to the Start guide instead of tab.unavailable",
+      "fleet45_overlap": "residual; content dispatch changed textually after visual-parity work but the control-flow defect remains",
+      "evidence": [
+        "excerpts/rust-main-content-guide-16280-16805.txt",
+        "static-analysis.json"
+      ],
+      "oracle": [
+        "packages/client/ui-sidebar-right/src/client/shell/SidebarRight.tsx:231-248",
+        "packages/client/ui-sidebar-right/src/client/stores.ts:247-259,319-335"
+      ],
+      "rust": [
+        "rust/apps/dsh-gpui/src/main.rs:16320-16345"
+      ],
+      "reproduction": "Restore or programmatically open a right-sidebar tab whose plugin kind is not terminal/files/text/browser. Oracle TabSlot renders localized tab.unavailable for an unregistered kind. Candidate special-cases files/text/browser and sends every other active_tab_kind into the Start-guide else branch. tab.unavailable occurrences at main.rs:16317 and 16329 are nested invalid-resource/browser-key cases, not the unknown-kind fallback. Empty collapsed seed behavior remains correct and is not counted as a defect."
+    },
+    {
+      "id": "GEO-002",
+      "classification": "residual",
+      "severity": "medium",
+      "title": "Workspace files shortcut presentation and binding remain inconsistent with the desktop oracle",
+      "fleet45_overlap": "residual; freshly visible in runtime",
+      "evidence": [
+        "screenshots/01-start-guide-rightcrop600.png",
+        "excerpts/rust-main-content-guide-16280-16805.txt",
+        "excerpts/rust-main-keys-21209-21230.txt"
+      ],
+      "oracle": [
+        "packages/client/ui-sidebar-files/src/client/index.ts:130-139",
+        "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.tsx:133,156"
+      ],
+      "rust": [
+        "rust/apps/dsh-gpui/src/main.rs:16542-16546",
+        "rust/apps/dsh-gpui/src/main.rs:21224-21225,21281-21282"
+      ],
+      "reproduction": "On macOS open Start. Oracle desktop default for workspace.files is primary-P (\u2318P), while web is primary+alt+P. Candidate hardcodes \u2325\u2318P in the guide (visible in the fresh runtime crop) and binds ToggleFiles to secondary-shift-f, so neither visible shortcut nor effective key command matches the desktop oracle."
+    },
+    {
+      "id": "GEO-003",
+      "classification": "residual",
+      "severity": "medium",
+      "title": "Guide overflow still uses unsafe plain centering rather than oracle safe centering",
+      "fleet45_overlap": "residual",
+      "evidence": [
+        "excerpts/rust-main-content-guide-16280-16805.txt",
+        "excerpts/oracle-guide-css.txt",
+        "static-analysis.json"
+      ],
+      "oracle": [
+        "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.module.css:4-28"
+      ],
+      "rust": [
+        "rust/apps/dsh-gpui/src/main.rs:16335-16345,16764-16766"
+      ],
+      "reproduction": "Shrink the right dock vertically or add enough guide entries that the capsule column overflows. Oracle CSS uses justify-content: safe center so overflow starts at the top and every capsule remains reachable, plus a collapsible 10% trailing basis. Candidate implements the trailing basis but still uses plain justify_center in a scrolling column, so overflow can clip leading compass/cards rather than switching to start alignment."
+    },
+    {
+      "id": "GEO-004",
+      "classification": "residual",
+      "severity": "medium",
+      "title": "Revealing an existing Files/Browser page still returns before closing the source guide",
+      "fleet45_overlap": "residual; open_dock_page region is byte-identical to fleet45",
+      "evidence": [
+        "excerpts/rust-main-open-dock-14057-14115.txt",
+        "excerpts/oracle-guide-body.txt",
+        "static-analysis.json"
+      ],
+      "oracle": [
+        "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.tsx:138-142"
+      ],
+      "rust": [
+        "rust/apps/dsh-gpui/src/main.rs:14057-14088"
+      ],
+      "reproduction": "With a Files page already open, reopen/show the Start guide and click Workspace files. Oracle openTab(kind,{replaceTab:true}) reveals the page and then closes the guide. Candidate open_dock_page finds the existing tab, selects/expands it, and returns at lines 14065-14069 before the guide-close block at 14082-14087, leaving the guide occurrence open contrary to the oracle."
+    }
+  ],
+  "fixed_or_closed_fleet45_items": [
+    {
+      "id": "TERM-001",
+      "classification": "fixed",
+      "title": "Fresh terminal creation/default input writability",
+      "evidence": [
+        "screenshots/05-terminal-echo-rightcrop620.png",
+        "excerpts/rust-terminal-model-164-370.txt",
+        "excerpts/rust-terminal-host-attach-220-272.txt",
+        "runtime/runtime-summary.json"
+      ],
+      "detail": "Exact runtime terminal accepted the injected echo command, printed RSP51_WRITABLE_OK, and returned a bash-5.3$ prompt without a read-only/Take control row. Statically, refresh is serialized by operation_lock, inventory joins in-flight discovery, close joins creation, and Host attach assigns the newest attachment control before producing a writable snapshot. Input was sent before the first prompt had painted, so this validates writability/execution but not typed-echo presentation."
+    }
+  ],
+  "stale_items": [],
+  "new_items": [],
+  "pass_fail_matrix": [
+    {
+      "check": "Browser guide card/menu/shortcut access",
+      "result": "fail-runtime+static",
+      "classification": "residual",
+      "evidence": "runtime crop has exactly 3 cards and no Browser; More menu only Browse/Create; zero menu entries and no browser.new in exact source"
+    },
+    {
+      "check": "Browser real web carrier/load completion",
+      "result": "fail-static",
+      "classification": "residual",
+      "evidence": "MemoryBrowserFrame says it does not render; no production consumer in exact grep"
+    },
+    {
+      "check": "Browser start/restore/chrome structure",
+      "result": "partial-static-subsumed",
+      "classification": "residual",
+      "evidence": "chrome/restore shell exists but is inaccessible through fresh paths and carrierless"
+    },
+    {
+      "check": "Terminal missing-terminal recovery state",
+      "result": "fail-static",
+      "classification": "residual",
+      "evidence": "integrated main.rs no TerminalBodyView/MissingTerminal; normal screen plus generic footer"
+    },
+    {
+      "check": "Unknown tab fallback",
+      "result": "fail-static",
+      "classification": "residual",
+      "evidence": "unknown kind enters Start-guide else, not tab.unavailable"
+    },
+    {
+      "check": "Collapsed/empty sidebar seed behavior",
+      "result": "pass-static-not-a-defect",
+      "classification": "pass",
+      "evidence": "oracle intentionally seeds guide on expansion; Rust controller does same"
+    },
+    {
+      "check": "Shell chooser rows/basic missing-state implementation",
+      "result": "pass-static+runtime-basic",
+      "classification": "pass",
+      "evidence": "exact source implements loading/error+retry/empty/34px rows; runtime menu shows bash selected and zsh rows"
+    },
+    {
+      "check": "Interactive shell prompt input/default writability",
+      "result": "pass-runtime",
+      "classification": "fixed",
+      "evidence": "05-terminal-echo-rightcrop620.png shows RSP51_WRITABLE_OK output and bash-5.3$ prompt, no read-only/take-control row"
+    },
+    {
+      "check": "Guide card width/min-height/gap/basic geometry",
+      "result": "pass-static+runtime",
+      "classification": "pass",
+      "evidence": "380px width, 56px min-height, 14px gap, 20/14 padding, 26px icon boxes; runtime crop consistent"
+    },
+    {
+      "check": "Default right sidebar width geometry",
+      "result": "pass-static+runtime",
+      "classification": "pass",
+      "evidence": "1280px window, crop boundary implies 576px dock = 0.45*1280; constants min 300/max 0.7/default 0.45 match oracle"
+    },
+    {
+      "check": "Default guide order/vertical geometry",
+      "result": "fail-runtime+static",
+      "classification": "residual",
+      "evidence": "Browser card absent; More tools directly follows New terminal"
+    },
+    {
+      "check": "Workspace shortcut chip/binding exactness",
+      "result": "fail-runtime+static",
+      "classification": "residual",
+      "evidence": "visible \u2325\u2318P, oracle desktop \u2318P, candidate binding secondary-shift-f"
+    },
+    {
+      "check": "Guide overflow safe centering",
+      "result": "fail-static",
+      "classification": "residual",
+      "evidence": "plain justify_center with overflow_y_scroll"
+    },
+    {
+      "check": "Existing Files reveal closes guide",
+      "result": "fail-static",
+      "classification": "residual",
+      "evidence": "early return before guide close"
+    }
+  ],
+  "binary_built_at": "2026-11-29T09:24:01.185045+00:00",
+  "binary_verification": "logs/binary-verification.json: sha256/size matched manifest for dsh and dsh-gpui at 2026-11-29T09:34:56Z; no mismatches",
+  "runtime": {
+    "lock": "/tmp/dsh51-runtime-lock acquired 2026-11-29T09:35:47.974953Z after 51.291s; released 2026-11-29T09:36:13.789985Z; no lock stolen",
+    "launch_at": "2026-11-29T09:35:47.975304Z",
+    "backend_ready_at": "2026-11-29T09:35:50.080896Z",
+    "start_guide_screenshot_at": "2026-11-29T09:36:00.230095Z",
+    "more_menu_screenshot_at": "2026-11-29T09:36:01.818789Z",
+    "shell_menu_screenshot_at": "2026-11-29T09:36:04.179273Z",
+    "terminal_open_screenshot_at": "2026-11-29T09:36:08.451211Z",
+    "terminal_echo_screenshot_at": "2026-11-29T09:36:11.397387Z",
+    "window_metrics": {
+      "x": 160,
+      "y": 190,
+      "width": 1280,
+      "height": 820
+    },
+    "process_tree": "terminated; lane temp state removed; lock released"
+  },
+  "commands_file": "commands.txt",
+  "notes": [
+    "No product source edited; no commits/pushes/PRs/branch switches/worktrees/cargo builds/dependency installs/broad tests.",
+    "Artifact contains screenshots/logs/JSON/small scripts/small numbered excerpts only; no binaries, node_modules, payload caches, target dirs, or extraction trees.",
+    "fleet46/47/48 artifacts were treated as stale; every fleet45 defect was rechecked mechanically against exact candidate source and relevant runtime surfaces were freshly re-driven."
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "lane": "stop-render-oracle-residual",
+  "status": "fail",
+  "summary": "Exact 43a8b500 static oracle revalidation found 4 residual defects: both stop seats still use inexact stop-fill rather than rect x3/y3/w10/h10/rx3; prompt/cancel access denial facts remain hardcoded false so primary Stop/Send hiding is unreachable; stop tooltips cannot render stopKeys Esc Esc; stop/primary controls remain non-focusable click-only divs without Enter/Space or aria-label/aria-busy semantics. Pure primaryStops/interruptible derivations still pass. Fresh fleet51 binaries matched manifest hashes but were not launched because the assigned checks are static-decisive.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/stop-render-oracle-residual",
+  "defect_count": 4,
+  "central_commit": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+  "binary_built_at": ""
+}

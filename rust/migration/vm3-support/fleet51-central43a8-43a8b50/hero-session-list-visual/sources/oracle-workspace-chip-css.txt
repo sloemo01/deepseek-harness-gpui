@@ -1,0 +1,52 @@
+# oracle working tree packages/client/ui-conversation/src/client/skeleton/HeroShell.module.css
+
+# lines 152-200
+   152	.workspace {
+   153	  display: inline-flex;
+   154	  align-items: center;
+   155	  gap: 4px;
+   156	  max-width: min(100%, 360px);
+   157	  min-height: 28px;
+   158	  padding: 0 8px;
+   159	  border: none;
+   160	  border-radius: var(--dsw-radius-sm);
+   161	  background: transparent;
+   162	  color: var(--dsw-alias-label-primary);
+   163	  font-size: 13px;
+   164	  line-height: 20px;
+   165	  font-weight: 500;
+   166	  cursor: pointer;
+   167	}
+   168	
+   169	.workspace[aria-expanded='true'] {
+   170	  background: var(--dsw-alias-interactive-bg-hover);
+   171	}
+   172	
+   173	@media (hover: hover) {
+   174	  .workspace:not(:disabled):hover {
+   175	    background: var(--dsw-alias-interactive-bg-hover);
+   176	  }
+   177	}
+   178	
+   179	/* Locked form (bound guidance state): a static echo — no hover feedback, no
+   180	   pointer affordance; label keeps full contrast. */
+   181	.workspace:disabled {
+   182	  cursor: default;
+   183	}
+   184	
+   185	.folder {
+   186	  flex: none;
+   187	  color: var(--dsw-alias-label-primary);
+   188	}
+   189	
+   190	.workspaceLabel {
+   191	  min-width: 0;
+   192	  overflow: hidden;
+   193	  text-overflow: ellipsis;
+   194	  white-space: nowrap;
+   195	}
+   196	
+   197	.chevron {
+   198	  flex: none;
+   199	  color: var(--dsw-alias-label-caption);
+   200	}

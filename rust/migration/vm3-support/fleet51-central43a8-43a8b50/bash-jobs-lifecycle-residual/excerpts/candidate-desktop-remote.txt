@@ -1,0 +1,20 @@
+--- lines 754-772 ---
+  754	    llm_runtime: Option<Arc<LlmRuntime>>,
+  755	    default_model: Option<Arc<AgentDefaultModelConfig>>,
+  756	    agent_presets: Option<Arc<AgentPresetRegistry>>,
+  757	    permission_presets: Option<PermissionPresetComposition>,
+  758	    plugin_manager: Option<Arc<PluginManager>>,
+  759	) -> anyhow::Result<Arc<TypertGatewayRuntime>> {
+  760	    let backend = dsh_app_web::backend::BrowserBackend::open_with_options(
+  761	        state_root,
+  762	        dsh_app_web::backend::BrowserBackendOptions {
+  763	            compose_plugin_manager: false,
+  764	            ..dsh_app_web::backend::BrowserBackendOptions::default()
+  765	        },
+  766	    )
+  767	    .await
+  768	    .map_err(|error| anyhow::anyhow!("desktop host backend failed to open: {error}"))?;
+  769	    if let Some(manager) = plugin_manager {
+  770	        backend.install_plugin_manager(manager);
+  771	    }
+  772	    let events = RemoteEventBroker::new(None);

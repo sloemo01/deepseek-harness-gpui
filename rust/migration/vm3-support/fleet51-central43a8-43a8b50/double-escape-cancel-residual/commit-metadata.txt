@@ -1,0 +1,11 @@
+candidate commit metadata
+commit=43a8b500b647d1f89bd4100fd6a8a2da04bec9a0
+subject=Group native General settings and enable scrollbar dragging
+author=Nehal K <sloemodzn@gmail.com>
+committer=Nehal K <sloemodzn@gmail.com>
+committer_date=2026-11-29T01:19:42-08:00
+
+oracle HEAD
+4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+subject=Merge pull request #8961 from deepseek-harness/worktree-release-dsh-0.2.3-alpha.2
+committer_date=2026-11-22T16:50:28+08:00

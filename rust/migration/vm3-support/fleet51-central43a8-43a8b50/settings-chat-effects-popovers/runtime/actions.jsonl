@@ -1,0 +1,6 @@
+{"action": "binary_verify", "binary": "dsh", "mtime": "2026-11-29T09:17:15Z", "path": "/tmp/dshcentralrel-target/release/dsh", "sha256": "be62aee2580458e204500ab219d94e7d59dcc6fd544984ff34e035013b6ecea3", "sha256_match": true, "size": 58126752, "size_match": true, "utc": "2026-11-29T09:33:27Z"}
+{"action": "binary_verify", "binary": "dsh-gpui", "mtime": "2026-11-29T09:20:52Z", "path": "/tmp/dshcentralrel-target/release/dsh-gpui", "sha256": "cf5f032354012adb096204fa55e91c0b5eb1c6f6888c5e52fa1d6a26abd49a67", "sha256_match": true, "size": 59335840, "size_match": true, "utc": "2026-11-29T09:33:27Z"}
+{"action": "runtime_lock_wait", "at": "2026-11-29T09:33:27Z", "poll": 1, "utc": "2026-11-29T09:33:27Z"}
+{"action": "runtime_lock_wait", "at": "2026-11-29T09:34:27Z", "poll": 2, "utc": "2026-11-29T09:34:27Z"}
+{"action": "runtime_lock_wait", "at": "2026-11-29T09:35:27Z", "poll": 3, "utc": "2026-11-29T09:35:27Z"}
+{"action": "runtime_lock_wait", "at": "2026-11-29T09:36:27Z", "poll": 4, "utc": "2026-11-29T09:36:27Z"}

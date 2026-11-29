@@ -1,0 +1,109 @@
+{
+  "interpreted_at": "2026-11-29T09:28:07.845973+00:00",
+  "durable_event_count": 11,
+  "durable_user_message_count": 1,
+  "durable_user_message_ids": [
+    "1d688a4b-8785-4cc5-a6ff-c4e2efa114e5"
+  ],
+  "distinct_durable_user_message_ids": [
+    "1d688a4b-8785-4cc5-a6ff-c4e2efa114e5"
+  ],
+  "request_id_occurrences_by_event_type": {
+    "agent/inbox/spliced": 1,
+    "user/message": 1
+  },
+  "single_logical_prompt_admitted_once": true,
+  "rename_exactly_once_each": true,
+  "rename_follow_seqs_client1": [
+    0
+  ],
+  "rename_follow_seqs_client2": [
+    0
+  ],
+  "control_after_prompt_correct_client1": 6,
+  "control_after_prompt_wrong_client1": 0,
+  "control_after_rename_frame_count_client1": 1,
+  "control_after_rename_frame_count_client2": 1,
+  "events_page_available": true,
+  "rename_malformed_returned_raw_input": false,
+  "rename_malformed_returned_oracle_normalized": true,
+  "cold_projection_collision": {
+    "live_a_title": "collision owner title",
+    "cold_b_title": "collision owner title",
+    "cold_b_workingDirectory": "/private/tmp/sync-session-multiclient-residual-f51-runtime/work-a",
+    "expected_b_workingDirectory": "/tmp/sync-session-multiclient-residual-f51-runtime/work-b",
+    "wrongly_inherits_live_a_title": true,
+    "wrongly_inherits_live_a_workingDirectory": false,
+    "correct_b_title": false,
+    "correct_b_workingDirectory": false
+  },
+  "cold_projection_b_after_restart": {
+    "kind": "sequenced",
+    "asOfSeq": -1,
+    "values": {
+      "contextBreakdown": {
+        "systemTokens": 0,
+        "toolsTokens": 116,
+        "messageTokens": 13
+      },
+      "contextPressure": {},
+      "conversationContinuation": null,
+      "modelSelection": {
+        "lastUsed": {
+          "provider": "nvidia-nim",
+          "model": "nvidia/nemotron-3.5-bolt-e4b"
+        },
+        "next": {
+          "provider": "nvidia-nim",
+          "model": "nvidia/nemotron-3.5-bolt-e4b"
+        }
+      },
+      "sessionListMetadata": {
+        "blank": false,
+        "lastPromptAt": 1795944422597
+      },
+      "sessionStats": {
+        "turns": 1,
+        "steps": 1,
+        "llmMs": 0,
+        "toolMs": 0,
+        "ttftMs": 0,
+        "ttftSteps": 0,
+        "decodeMs": 0,
+        "decodeTokens": 0
+      },
+      "timeline": {
+        "trees": [],
+        "annotations": [],
+        "activeTreeId": null,
+        "reports": [],
+        "error": null
+      },
+      "title": "collision owner title",
+      "todos": null,
+      "tokenUsage": {
+        "uncachedInputTokens": 0,
+        "outputTokens": 0,
+        "cacheReadTokens": 0,
+        "cacheWriteTokens": 0
+      },
+      "turnOutline": [
+        {
+          "turn": 1,
+          "seq": 2,
+          "prompt": "sync duplicate probe",
+          "response": ""
+        }
+      ],
+      "workingDirectory": "/private/tmp/sync-session-multiclient-residual-f51-runtime/work-a"
+    }
+  },
+  "launch": {
+    "launched_at": "2026-11-29T09:26:50Z",
+    "ready_at": "2026-11-29T09:26:51Z",
+    "url": "http://127.0.0.1:64809",
+    "cookie_present": true
+  },
+  "finished_at": "2026-11-29T09:27:17Z",
+  "note": "Duplicate-prompt ownership is judged by one admitted logical user message; rpcId may legitimately appear in both agent/inbox/spliced and user/message."
+}

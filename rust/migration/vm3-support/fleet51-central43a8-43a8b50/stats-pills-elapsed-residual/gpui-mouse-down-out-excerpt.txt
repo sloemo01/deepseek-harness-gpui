@@ -1,0 +1,46 @@
+# gpui 0.2.2 dependency semantics evidence (read-only cargo registry)
+rust/Cargo.toml exact candidate:
+gpui = "0.2.2"
+
+## gpui-0.2.2/src/elements/div.rs lines 221-235
+   221	    /// Bind the given callback to the mouse down event, on any button, during the capture phase,
+   222	    /// when the mouse is outside of the bounds of this element.
+   223	    /// The imperative API equivalent to [`InteractiveElement::on_mouse_down_out`]
+   224	    ///
+   225	    /// See [`Context::listener`](crate::Context::listener) to get access to a view's state from this callback.
+   226	    pub fn on_mouse_down_out(
+   227	        &mut self,
+   228	        listener: impl Fn(&MouseDownEvent, &mut Window, &mut App) + 'static,
+   229	    ) {
+   230	        self.mouse_down_listeners
+   231	            .push(Box::new(move |event, phase, hitbox, window, cx| {
+   232	                if phase == DispatchPhase::Capture && !hitbox.contains(&window.mouse_position()) {
+   233	                    (listener)(event, window, cx)
+   234	                }
+   235	            }));
+
+## gpui-0.2.2/src/window.rs lines 3691-3714
+  3691	        let mut mouse_listeners = mem::take(&mut self.rendered_frame.mouse_listeners);
+  3692	
+  3693	        // Capture phase, events bubble from back to front. Handlers for this phase are used for
+  3694	        // special purposes, such as detecting events outside of a given Bounds.
+  3695	        for listener in &mut mouse_listeners {
+  3696	            let listener = listener.as_mut().unwrap();
+  3697	            listener(event, DispatchPhase::Capture, self, cx);
+  3698	            if !cx.propagate_event {
+  3699	                break;
+  3700	            }
+  3701	        }
+  3702	
+  3703	        // Bubble phase, where most normal handlers do their work.
+  3704	        if cx.propagate_event {
+  3705	            for listener in mouse_listeners.iter_mut().rev() {
+  3706	                let listener = listener.as_mut().unwrap();
+  3707	                listener(event, DispatchPhase::Bubble, self, cx);
+  3708	                if !cx.propagate_event {
+  3709	                    break;
+  3710	                }
+  3711	            }
+  3712	        }
+  3713	
+  3714	        self.rendered_frame.mouse_listeners = mouse_listeners;

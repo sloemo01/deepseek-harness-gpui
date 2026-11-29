@@ -1,0 +1,10 @@
+# exact commit 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 rust/apps/web/src/backend.rs:2217-2225
+  2217	    session_create_lock: AsyncMutex<()>,
+  2218	    command_serving: SyncMutex<Option<Arc<SessionCommandServing>>>,
+  2219	    /// Canonical slash-command registry owning the `commands/list` Remote
+  2220	    /// surface. Command plugins register into this one runtime as their
+  2221	    /// migration units land; the endpoint reads the live registry, so the
+  2222	    /// catalog is never a second handwritten copy.
+  2223	    command_runtime: Arc<CommandRuntime>,
+  2224	    skills: crate::skills::BrowserSkills,
+  2225	    /// Late-bound profile manager. One Arc cell only; inventory is read live on

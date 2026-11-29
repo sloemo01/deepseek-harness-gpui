@@ -1,0 +1,23 @@
+# Exact command/operation record (validation only; no product source edits)
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/workspace-relaunch-autoselect
+cat /Users/devin/dsh-fleet51-runtime/build-manifest.json
+sha256sum /Users/devin/dsh-fleet51-runtime/dsh-gpui /Users/devin/dsh-fleet51-runtime/dsh
+stat -f '%N %Sm %z' /Users/devin/dsh-fleet51-runtime/dsh-gpui /Users/devin/dsh-fleet51-runtime/dsh
+
+# Exact-candidate static source was read with git show, never the mutable checkout:
+git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-core/src/workspace/navigation.rs
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -F 'dsh.sessions.current' 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- rust/apps rust/crates
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -F 'subagentAddress' 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- rust/apps rust/crates
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'UiWorkspaceNavigator|RestorationPlan' 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- rust/apps rust/crates
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -F 'client-local-storage' 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- rust/apps rust/crates
+
+# Oracle line references were read from /Users/devin/repos/deepseek-harness at 4b399c39a6d1479cd84ca591b4d7c88e24d38a96.
+
+# Runtime driver (it verifies manifest hash, acquires /tmp/dsh51-runtime-lock, uses isolated HOME,
+# launches only /Users/devin/dsh-fleet51-runtime/dsh-gpui, captures screenshots/state summaries,
+# kills its process tree, removes temp state, and releases the lock):
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/workspace-relaunch-autoselect/relaunch_runtime.py
+
+# Runtime operations are recorded precisely in logs/runtime-actions.jsonl.

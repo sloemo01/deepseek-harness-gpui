@@ -1,0 +1,59 @@
+{
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/workspace-relaunch-autoselect",
+  "binary_built_at": "2026-11-29T09:24:01.185045+00:00",
+  "binary_sha256": "cf5f032354012adb096204fa55e91c0b5eb1c6f6888c5e52fa1d6a26abd49a67",
+  "candidate_commit": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+  "central_commit": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+  "classification": {
+    "changed": [
+      "WRA-D1-visible-history-blank-after-relaunch",
+      "WRA-D2-nonblank-restored-session-forced-blank-hero",
+      "WRA-D7-ineligible-blank-loses-workspace-affinity"
+    ],
+    "fixed": [
+      "direct transcript hydration after manual reselection (subbehavior of former WRA-D1)"
+    ],
+    "new": [
+      "WRA-D10-persisted-selection-store-missing"
+    ],
+    "residual": [
+      "WRA-D3-startup-restoration-not-navigation-cancelable",
+      "WRA-D4-subagent-address-restoration-missing",
+      "WRA-D5-unrequested-session-create-with-existing-history",
+      "WRA-D6-restore-failure-has-no-retry-loop",
+      "WRA-D8-declined-blank-projection-refresh-missing",
+      "WRA-D9-default-workspace-failure-not-oracle-notification"
+    ],
+    "stale": []
+  },
+  "defect_count": 7,
+  "defect_ids": [
+    "WRA-D10-persisted-selection-store-missing",
+    "WRA-D3-startup-restoration-not-navigation-cancelable",
+    "WRA-D4-subagent-address-restoration-missing",
+    "WRA-D5-unrequested-session-create-with-existing-history",
+    "WRA-D6-restore-failure-has-no-retry-loop",
+    "WRA-D8-declined-blank-projection-refresh-missing",
+    "WRA-D9-default-workspace-failure-not-oracle-notification"
+  ],
+  "generated_at": "2026-11-29T09:37:19.250157Z",
+  "lane": "workspace-relaunch-autoselect",
+  "matrix_file": "pass-fail-matrix.json",
+  "runtime": {
+    "finished_at": "2026-11-29T09:32:00.319904Z",
+    "lock": "/tmp/dsh51-runtime-lock acquired 2026-11-29T09:31:38.756689Z and released 2026-11-29T09:32:00.320781Z without stealing",
+    "manual_original_screenshot_at": "2026-11-29T09:31:59.653366Z",
+    "original_session_id": "session-bcf928c5-188e-4085-8a85-56c6a24f1cbe",
+    "round1_backend_ready_at": "2026-11-29T09:31:39.166107Z",
+    "round1_launched_at": "2026-11-29T09:31:38.761491Z",
+    "round2_backend_ready_at": "2026-11-29T09:31:49.247402Z",
+    "round2_last_auto_screenshot_at": "2026-11-29T09:31:56.014893Z",
+    "round2_launched_at": "2026-11-29T09:31:49.051616Z",
+    "runtime_state_removed": true,
+    "selection_file_present": false,
+    "startup_created_session_id": "session-12d2e686-8799-41b6-babc-7bc276552bf7",
+    "status": "runtime-complete"
+  },
+  "status": "fail",
+  "summary": "FAIL: exact candidate no longer persists or restores the main session selection. A durable nonblank round-one session (session-bcf928c5-188e-4085-8a85-56c6a24f1cbe) had no selection record after clean quit; relaunch created/selected new blank session-12d2e686-8799-41b6-babc-7bc276552bf7 and its automatic frames remained transcript-empty. Manual selection of the original row did visibly hydrate the prompt/Failed/footer, so the old replay-hydration mechanism is changed/subsumed rather than an independent residual defect. Six additional oracle parity defects remain in startup cancellation, subagent restore, unwanted create, retry, declined-blank refresh, and default-workspace failure handling."
+}

@@ -1,0 +1,112 @@
+{
+  "generated_at": "2026-11-29T09:31:14.408885+00:00",
+  "rows": [
+    {
+      "id": "binary-freshness",
+      "check": "manifest commit, sha256, size, mtime, runtime checkout exact",
+      "result": "pass",
+      "classification": "pass",
+      "evidence": "binary-verification.json"
+    },
+    {
+      "id": "runtime-serialization",
+      "check": "mkdir lock owned for complete launch/interaction and released",
+      "result": "pass",
+      "classification": "pass",
+      "evidence": "runtime-lock-status.txt"
+    },
+    {
+      "id": "multi-client-control-open",
+      "check": "two simultaneous session/control clients",
+      "result": "pass",
+      "classification": "pass",
+      "evidence": "both opening frames baseline"
+    },
+    {
+      "id": "multi-client-follow-open",
+      "check": "two simultaneous session/follow clients",
+      "result": "pass",
+      "classification": "pass",
+      "evidence": "both opening frames snapshot"
+    },
+    {
+      "id": "SMC-001",
+      "check": "one rename produces exactly one live title event per follow client",
+      "result": "pass",
+      "classification": "fixed",
+      "evidence": "seqs client1=[0] client2=[0]"
+    },
+    {
+      "id": "duplicate-prompt-requestId",
+      "check": "concurrent duplicate requestId admits one logical prompt",
+      "result": "pass",
+      "classification": "pass",
+      "evidence": "one durable user/message id ['1d688a4b-8785-4cc5-a6ff-c4e2efa114e5']; rpcId appears once in agent/inbox/spliced and once in user/message"
+    },
+    {
+      "id": "SMC-002-same-process-labels",
+      "check": "projection frames identify prompted session in ordinary same-process live operation",
+      "result": "pass",
+      "classification": "fixed",
+      "evidence": "prompt correct=6 wrong=0; rename frame count=1"
+    },
+    {
+      "id": "SMC-002-cold-live-restart",
+      "check": "cold backend projection remains ownership-isolated after Host restart/live attachment",
+      "result": "fail",
+      "classification": "residual-changed",
+      "evidence": "B returned live A title, canonical A workingDirectory, A turn/model/token stats after restart"
+    },
+    {
+      "id": "SMC-003",
+      "check": "native GPUI session/follow carrier-loss supervision/failure callback",
+      "result": "fail",
+      "classification": "residual",
+      "evidence": "static-results.json native_follow"
+    },
+    {
+      "id": "SMC-004",
+      "check": "native control reconnect clears projections without mutex reentry deadlock",
+      "result": "fail",
+      "classification": "residual",
+      "evidence": "static-results.json native_control_reconnect"
+    },
+    {
+      "id": "SMC-005",
+      "check": "native event/control reconnect generation repair ordering",
+      "result": "pass",
+      "classification": "fixed",
+      "evidence": "remote.rs:1678-1736 generation loop and handle_connected before baseline"
+    },
+    {
+      "id": "SMC-006",
+      "check": "unary durable session/events endpoint",
+      "result": "pass",
+      "classification": "fixed",
+      "evidence": "11 durable records returned"
+    },
+    {
+      "id": "SMC-007",
+      "check": "title projections registered and published",
+      "result": "pass",
+      "classification": "fixed",
+      "evidence": "rename produced key=title projection on both control clients; integration.rs:243 registers title_definition"
+    },
+    {
+      "id": "SMC-008-normalization",
+      "check": "session/rename oracle normalization",
+      "result": "pass",
+      "classification": "fixed",
+      "evidence": "malformed input returned \"evil title\""
+    },
+    {
+      "id": "SMC-008-owner-supersession",
+      "check": "session/rename uses SessionTitleService ownership and supersession",
+      "result": "fail",
+      "classification": "residual-changed",
+      "evidence": "backend.rs direct append bypasses titles.rename/supersede"
+    }
+  ],
+  "pass_count": 11,
+  "fail_count": 4
+}

@@ -1,0 +1,23 @@
+# oracle checkout packages/compaction/command-compact/src/index.ts:59-80
+    59	/** Execute one argument-free manual compaction request. */
+    60	async function executeCompact(
+    61	  ctx: Context,
+    62	  invocation: CommandInvocation,
+    63	): Promise<CommandResult> {
+    64	  if (invocation.rawInput.trim().length > 0) {
+    65	    return { kind: 'error', text: USAGE }
+    66	  }
+    67	  try {
+    68	    const result = await ctx.compaction.compactNow(invocation.agent, invocation.signal, invocation.commandId)
+    69	    if (result === null) return { kind: 'success', text: 'No compactable history yet.' }
+    70	    return {
+    71	      kind: 'success',
+    72	      text: `Compacted ${result.shadowedSeqs.length} history items (~${result.shadowedTokenCount} tokens).`,
+    73	      sourceEventSeq: result.summarySeq,
+    74	    }
+    75	  } catch (error: unknown) {
+    76	    if (invocation.signal.aborted) return { kind: 'error', text: 'Compaction cancelled.' }
+    77	    if (error instanceof ManualCompactionError) return expectedFailure(error)
+    78	    throw error
+    79	  }
+    80	}

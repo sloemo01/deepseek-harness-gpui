@@ -1,0 +1,361 @@
+#!/usr/bin/env python3
+import datetime, hashlib, json, os, pathlib, shutil, signal, struct, subprocess, sys, time, zlib
+
+ART=pathlib.Path('/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/prompt-error-cancel-surface')
+TMP=pathlib.Path('/tmp/dsh51-prompt-error-cancel-surface')
+LOCK=pathlib.Path('/tmp/dsh51-runtime-lock')
+GUI=ART/'macgui.py'
+BIN=pathlib.Path('/Users/devin/dsh-fleet51-runtime/dsh-gpui')
+DSH=pathlib.Path('/Users/devin/dsh-fleet51-runtime/dsh')
+MANIFEST=pathlib.Path('/Users/devin/dsh-fleet51-runtime/build-manifest.json')
+COMMIT='43a8b500b647d1f89bd4100fd6a8a2da04bec9a0'
+ACTIONS=ART/'runtime-actions.jsonl'
+P1='STOPTEST PRIMARY WRITE EVERY INTEGER FROM 1 THROUGH 5000 ONE PER LINE WITH NO ELLIPSIS NO ABBREVIATION NO SUMMARY CONTINUE UNTIL 5000 DO NOT USE TOOLS'
+P2='unused'
+
+def utc(): return datetime.datetime.now(datetime.UTC).isoformat().replace('+00:00','Z')
+def log(action,**kw):
+    with ACTIONS.open('a') as f: f.write(json.dumps({'utc':utc(),'action':action,**kw},sort_keys=True)+'\n')
+def sha(p): return hashlib.sha256(pathlib.Path(p).read_bytes()).hexdigest()
+def gui(*args,timeout=20):
+    r=subprocess.run(['python3',str(GUI),*map(str,args)],text=True,capture_output=True,timeout=timeout)
+    if r.returncode: raise RuntimeError(f'gui {args}: {r.stderr.strip()}')
+    return r.stdout.strip()
+LAST_METRICS=None
+def metrics(pid):
+    global LAST_METRICS
+    if LAST_METRICS is not None:
+        return LAST_METRICS
+    last_error=None
+    for _ in range(8):
+        try:
+            value=tuple(int(float(x.strip())) for x in gui('metrics',pid).strip().strip('(){}').split(','))
+            LAST_METRICS=value
+            return value
+        except Exception as e:
+            last_error=e
+            time.sleep(.2)
+    if LAST_METRICS is not None:
+        log('metrics_using_cached',pid=pid,error=repr(last_error),cached=LAST_METRICS)
+        return LAST_METRICS
+    raise last_error
+def rel(pid,rx,ry):
+    x,y,w,h=metrics(pid); return round(x+w*rx),round(y+h*ry)
+def clickrel(pid,rx,ry,label):
+    x,y=rel(pid,rx,ry); log('click',label=label,x=x,y=y,rx=rx,ry=ry); gui('click',x,y); return x,y
+def clickxy(x,y,label):
+    log('click',label=label,x=x,y=y,source='detected-blue-stop'); gui('click',x,y)
+def type_text(text,label):
+    log('type',label=label,text=text); gui('type',text,timeout=30)
+def enter(label):
+    gui('key',36); log('enter',label=label)
+
+def shot(pid,name):
+    x,y,w,h=metrics(pid)
+    raw=ART/(name+'.png')
+    out=subprocess.run(['swift',str(ART/'find-window.swift'),str(pid)],text=True,capture_output=True)
+    wid=(out.stdout.split('|') or [''])[0].strip()
+    if wid:
+        subprocess.run(['/usr/sbin/screencapture','-x','-o','-l'+wid,str(raw)],check=True)
+    else:
+        gui('shotregion',raw,x,y,w,h)
+    data=raw.read_bytes() if raw.exists() else b''
+    log('screenshot',file=name+'.png',sha256=hashlib.sha256(data).hexdigest(),bytes=len(data),window=[x,y,w,h],window_id=wid)
+    return raw
+
+def png_rows(path):
+    b=path.read_bytes(); pos=8; data=b''; w=h=ctype=None
+    while pos < len(b):
+        n=struct.unpack('>I',b[pos:pos+4])[0]; typ=b[pos+4:pos+8]; d=b[pos+8:pos+8+n]; pos += 12+n
+        if typ==b'IHDR': w,h,bit,ctype,comp,fil,inter=struct.unpack('>IIBBBBB',d)
+        elif typ==b'IDAT': data += d
+        elif typ==b'IEND': break
+    if bit != 8 or ctype not in (2,6) or inter != 0: raise ValueError('unsupported png')
+    channels=3 if ctype==2 else 4; stride=w*channels; raw=zlib.decompress(data)
+    rows=[]; prev=bytearray(stride); i=0
+    for yy in range(h):
+        ft=raw[i]; i+=1; cur=bytearray(raw[i:i+stride]); i+=stride
+        for xx in range(stride):
+            a=cur[xx-channels] if xx>=channels else 0; bb=prev[xx]; c=prev[xx-channels] if xx>=channels else 0
+            if ft==1: cur[xx]=(cur[xx]+a)&255
+            elif ft==2: cur[xx]=(cur[xx]+bb)&255
+            elif ft==3: cur[xx]=(cur[xx]+((a+bb)//2))&255
+            elif ft==4:
+                p0=a+bb-c; pa=abs(p0-a); pb=abs(p0-bb); pc=abs(p0-c)
+                pr=a if pa<=pb and pa<=pc else bb if pb<=pc else c
+                cur[xx]=(cur[xx]+pr)&255
+        rows.append((cur,channels)); prev=cur
+    return w,h,rows
+
+def saturated_blue_components(path):
+    try:
+        w,h,rows=png_rows(path)
+    except Exception as e:
+        return {'error':repr(e)}
+    x0=int(w*.65); y0=int(h*.70)
+    mask=set()
+    for y in range(y0,h):
+        row,ch=rows[y]
+        for x in range(x0,w):
+            r,g,b=row[x*ch:x*ch+3]
+            # Saturated active primary/stop blue; deliberately excludes the pale idle send circle.
+            if b>185 and g>85 and r<125 and b>r+75 and g>r+15:
+                mask.add((x,y))
+    comps=[]
+    while mask:
+        seed=mask.pop(); stack=[seed]; pts=[seed]
+        while stack:
+            x,y=stack.pop()
+            for q in ((x+1,y),(x-1,y),(x,y+1),(x,y-1)):
+                if q in mask:
+                    mask.remove(q); stack.append(q); pts.append(q)
+        xs=[p[0] for p in pts]; ys=[p[1] for p in pts]
+        comps.append({'count':len(pts),'bbox':[min(xs),min(ys),max(xs),max(ys)],'center':[sum(xs)/len(xs),sum(ys)/len(ys)]})
+    comps.sort(key=lambda c:c['count'],reverse=True)
+    circular=[]
+    for c in comps:
+        bw=c['bbox'][2]-c['bbox'][0]+1; bh=c['bbox'][3]-c['bbox'][1]+1
+        if 15<=bw<=55 and 15<=bh<=55 and .65<=bw/bh<=1.45 and c['count']>=100:
+            circular.append(c)
+    return {'width':w,'height':h,'components':comps[:8],'circular':circular[:4]}
+
+def descendants(root):
+    rows=[]
+    for line in subprocess.run(['ps','-axo','pid=,ppid='],text=True,capture_output=True).stdout.splitlines():
+        try:
+            pid,ppid=map(int,line.split()[:2]); rows.append((pid,ppid))
+        except Exception: pass
+    children={}
+    for pid,ppid in rows: children.setdefault(ppid,[]).append(pid)
+    out=[]; stack=[root]
+    while stack:
+        pid=stack.pop()
+        for child in children.get(pid,[]): out.append(child); stack.append(child)
+    return out
+def kill_tree(pid):
+    ids=descendants(pid)+[pid]
+    log('kill_tree',pids=ids)
+    for target in ids:
+        try: os.kill(target,signal.SIGTERM)
+        except (ProcessLookupError,PermissionError): pass
+    time.sleep(1.2)
+    for target in ids:
+        try:
+            os.kill(target,0); os.kill(target,signal.SIGKILL)
+        except (ProcessLookupError,PermissionError,OSError): pass
+
+def owns_lock():
+    try: return f'pid={os.getpid()}' in (LOCK/'owner').read_text()
+    except Exception: return False
+def require_lock(label):
+    if not owns_lock(): raise RuntimeError(f'runtime lock lost before {label}')
+
+def verify_binary():
+    manifest=json.loads(MANIFEST.read_text())
+    rows={}
+    for name,path in [('dsh',DSH),('dsh-gpui',BIN)]:
+        st=path.stat(); actual=sha(path)
+        rows[name]={'path':str(path),'sha256':actual,'size':st.st_size,'mtime_epoch':st.st_mtime,'manifest':manifest.get('files', manifest.get('binaries', {})).get(name)}
+        rows[name]['sha256_matches']=actual==manifest.get('files', manifest.get('binaries', {}))[name]['sha256']
+        rows[name]['size_matches']=st.st_size==manifest.get('files', manifest.get('binaries', {}))[name]['size']
+    rows['manifest_candidate_commit']=manifest.get('candidate_commit')
+    rows['manifest_built_at']=manifest.get('built_at')
+    rows['exact_commit_matches']=manifest.get('candidate_commit')==COMMIT
+    rows['verified_at']=utc()
+    (ART/'binary-verification.json').write_text(json.dumps(rows,indent=2,sort_keys=True))
+    if not (rows['exact_commit_matches'] and all(rows[n]['sha256_matches'] and rows[n]['size_matches'] for n in ('dsh','dsh-gpui'))):
+        raise RuntimeError('binary freshness verification failed')
+    return rows
+
+def seed():
+    if TMP.exists(): shutil.rmtree(TMP)
+    for p in [TMP/'instance',TMP/'project/desktop-backend',TMP/'dshhome',TMP/'userhome',TMP/'workspace']: p.mkdir(parents=True,exist_ok=True)
+    settings={
+      'ui-settings-general': {'value': {'welcomeNoticeVersion':'2026-09-28.1'}, 'revision': 0},
+      'ui-conversation': {'value': {'busyEnter':'queue'}, 'revision': 0}
+    }
+    (TMP/'project/desktop-backend/settings.json').write_text(json.dumps(settings,indent=2))
+    (TMP/'project/package.json').write_text(json.dumps({'name':'dsh-profile-desktop','private':True,'dependencies':{},'dsh':{'profile':{'bundles':['@deepseek-ai/dsh-base','@deepseek-ai/dsh-web-app']}}},indent=2)+'\n')
+    (TMP/'project/pnpm-workspace.yaml').write_text('packages:\n  - .\n\nnodeLinker: hoisted\nautoInstallPeers: false\n')
+    (TMP/'project/cordis.patch.yml').write_text('[]\n')
+
+def read_session_texts():
+    root=TMP/'project/desktop-backend/sessions'
+    texts=[]
+    if not root.exists(): return texts
+    for p in sorted(root.rglob('*')):
+        if not p.is_file() or p.stat().st_size >= 5_000_000: continue
+        try:
+            if p.suffix == '.zstd':
+                r=subprocess.run(['zstd','-dc',str(p)],text=True,capture_output=True,timeout=3)
+                text=r.stdout
+                if not text: continue
+            else:
+                text=p.read_text(errors='replace')
+        except Exception: continue
+        if text: texts.append((str(p.relative_to(root)),text))
+    return texts
+
+def scan_events():
+    events=[]; raw_files=[]
+    for rel,text in read_session_texts():
+        raw_files.append({'path':rel,'bytes':len(text)})
+        for line in text.splitlines():
+            if not line.startswith('{'): continue
+            try: ev=json.loads(line)
+            except Exception: continue
+            events.append(ev)
+    return events,raw_files
+
+def event_summary():
+    events,files=scan_events()
+    s={'files':files,'turn_start':0,'turn_end_reasons':[],'primary_inserted':False,'queued_inserted':False,'queued_removed':False,'queued_user_message':False,'assistant_interrupted':False,'turn1_end_before_queue_insert':None,'first_turn_end_seq':None,'queue_insert_seq':None,'queue_remove_seq':None,'turn2_start':False}
+    for ev in events:
+        typ=ev.get('type'); data=ev.get('data') or {}; text=json.dumps(ev)
+        if typ=='turn/start':
+            s['turn_start']+=1
+            if data.get('turn')==2: s['turn2_start']=True
+        if typ=='turn/end':
+            reason=data.get('reason'); s['turn_end_reasons'].append(reason)
+            if data.get('turn')==1 and s['first_turn_end_seq'] is None: s['first_turn_end_seq']=ev.get('seq')
+        if typ=='assistant/message' and data.get('interrupted') is True: s['assistant_interrupted']=True
+        if typ=='agent/inbox/spliced':
+            inserted=data.get('inserted') or []
+            if any('STOPTEST PRIMARY' in json.dumps(item) for item in inserted):
+                s['primary_inserted']=True
+            if any('STOPTEST QUEUED' in json.dumps(item) for item in inserted):
+                s['queued_inserted']=True; s['queue_insert_seq']=ev.get('seq'); s['queue_insert_time']=ev.get('time')
+            if data.get('removedCount') and s.get('queue_insert_seq') is not None and ev.get('seq')>s['queue_insert_seq']:
+                # In this narrow two-prompt run the only later ordinary next-turn removal is the queued prompt.
+                if data.get('target')=='next-turn':
+                    s['queued_removed']=True; s.setdefault('queue_remove_seq',ev.get('seq'))
+        if typ=='user/message' and 'STOPTEST QUEUED' in text: s['queued_user_message']=True
+    if s.get('queue_insert_seq') is not None and s.get('first_turn_end_seq') is not None:
+        s['turn1_end_before_queue_insert']=s['first_turn_end_seq'] < s['queue_insert_seq']
+    return s
+
+def wait_event(predicate, timeout, label):
+    end=time.time()+timeout
+    while time.time()<end:
+        s=event_summary()
+        if predicate(s): log('wait_event_satisfied',label=label,summary=s); return s
+        time.sleep(.15)
+    s=event_summary(); log('wait_event_timeout',label=label,summary=s); return s
+
+def collect_session_evidence():
+    combined=[]; files=[]
+    for rel,text in read_session_texts():
+        if 'STOPTEST' in text or 'turn/end' in text or 'agent/inbox/spliced' in text:
+            files.append({'path':rel,'chars':len(text)})
+            combined.append('--- '+rel+'\n'+text[:200000])
+    (ART/'session-events-excerpt.txt').write_text('\n'.join(combined))
+    analysis=event_summary(); analysis['collected_files']=files; analysis['collected_at']=utc()
+    (ART/'session-analysis.json').write_text(json.dumps(analysis,indent=2,sort_keys=True))
+    log('session_analysis',**{k:v for k,v in analysis.items() if k!='files'})
+    return analysis
+
+def main():
+    ACTIONS.write_text('')
+    log('runtime_script_start',key_present=bool(os.environ.get('NVIDIA_NIM_API_KEY')))
+    verification=verify_binary(); log('binary_verified',built_at=verification['manifest_built_at'])
+    # Atomic mkdir acquisition. Never delete another lane's lock.
+    deadline=time.time()+20*60; acquired=False
+    while time.time()<deadline:
+        try:
+            LOCK.mkdir(); acquired=True; break
+        except FileExistsError:
+            time.sleep(0.005)
+    if not acquired:
+        log('lock_timeout'); return 4
+    owner=f'lane=prompt-error-cancel-surface\npid={os.getpid()}\nacquired_at={utc()}\n'
+    (LOCK/'owner').write_text(owner)
+    log('lock_acquired',pid=os.getpid())
+    pid=None; code=0
+    try:
+        seed()
+        env=os.environ.copy()
+        env.update({
+          'DSH_DESKTOP_INSTANCE_DIR':str(TMP/'instance'),
+          'DSH_DESKTOP_PROJECT_DIR':str(TMP/'project'),
+          'DSH_HOME':str(TMP/'dshhome'),
+          'HOME':str(TMP/'userhome'),
+          'DSH_TELEMETRY_DISABLED':'1',
+          'DSH_TRACE_STOP':'1',
+        })
+        launch_utc=utc(); log('launch',binary=str(BIN),launch_utc=launch_utc)
+        out=(ART/'gpui-stdout.log').open('wb'); err=(ART/'gpui-stderr.log').open('wb')
+        proc=subprocess.Popen([str(BIN)],stdout=out,stderr=err,env=env,cwd=str(TMP/'workspace'),start_new_session=True)
+        pid=proc.pid; (ART/'gpui.pid').write_text(str(pid)); log('launched',pid=pid)
+        ready=False; end=time.time()+90
+        while time.time()<end:
+            txt=(ART/'gpui-stderr.log').read_text(errors='replace') if (ART/'gpui-stderr.log').exists() else ''
+            if 'backend Ready' in txt: ready=True; break
+            if proc.poll() is not None: break
+            time.sleep(.5)
+        log('backend_ready_wait',ready=ready,returncode=proc.poll())
+        if not ready: raise RuntimeError('backend did not become ready')
+        time.sleep(2)
+        require_lock('initial GUI driving')
+        try: gui('activate',pid)
+        except Exception as e: log('activate_error',error=str(e))
+        time.sleep(.8)
+        shot(pid,'01-initial')
+        clickrel(pid,.55,.48,'hero-composer-focus'); time.sleep(.15)
+        type_text(P1,'primary'); time.sleep(.1); enter('primary-submit')
+        first=wait_event(lambda s:s['turn_start']>=1,1.0,'first-turn-started')
+        streaming_shot=shot(pid,'02-streaming-before-host-kill')
+        x0,y0,w,h=metrics(pid)
+        detect=saturated_blue_components(streaming_shot)
+        log('blue_detection_before_host_kill',**detect)
+        chosen=(detect.get('circular') or detect.get('components') or [None])[0]
+        # Force a cancel transport failure in the narrow measurement window:
+        # kill only this app's supervised host child, then press the already-running
+        # turn's Stop control before any supervisor recovery can serve the call.
+        psrows=subprocess.run(['ps','-axo','pid=,command='],text=True,capture_output=True).stdout.splitlines()
+        descendant_set=set(descendants(pid))
+        host_rows=[]
+        for line in psrows:
+            parts=line.strip().split(None,1)
+            if len(parts)==2 and int(parts[0]) in descendant_set and 'desktop-host' in parts[1]:
+                host_rows.append({'pid':int(parts[0]),'command':parts[1]})
+        log('host_child_candidates',rows=host_rows,descendants=sorted(descendant_set))
+        if not host_rows:
+            raise RuntimeError('no supervised desktop-host child found for failure injection')
+        for row in host_rows:
+            try: os.kill(row['pid'],signal.SIGKILL); log('host_child_killed',pid=row['pid'])
+            except ProcessLookupError: log('host_child_already_exited',pid=row['pid'])
+        time.sleep(.15)
+        require_lock('stop click after host kill')
+        if chosen:
+            sx=round(x0+chosen['center'][0]); sy=round(y0+chosen['center'][1])
+            clickxy(sx,sy,'stop-after-host-kill')
+        else:
+            clickrel(pid,.858,.939,'stop-after-host-kill-fallback')
+        time.sleep(.7); shot(pid,'03-immediately-after-failed-stop')
+        time.sleep(3.8); shot(pid,'04-after-toast-window')
+        stderr_text=(ART/'gpui-stderr.log').read_text(errors='replace') if (ART/'gpui-stderr.log').exists() else ''
+        cancel_lines=[line for line in stderr_text.splitlines() if 'session.cancel failed' in line or 'cancel dropped' in line or 'session.cancel accepted' in line]
+        log('cancel_trace_lines',lines=cancel_lines[-20:])
+        analysis=collect_session_evidence()
+        analysis['cancel_trace_lines']=cancel_lines[-20:]
+        analysis['failure_injection']='SIGKILL supervised desktop-host child immediately before Stop click'
+        (ART/'session-analysis.json').write_text(json.dumps(analysis,indent=2,sort_keys=True))
+        log('runtime_done')
+    except Exception as e:
+        code=2; log('runtime_exception',error=repr(e))
+    finally:
+        if pid is not None: kill_tree(pid)
+        try: collect_session_evidence()
+        except Exception as e: log('collect_error',error=repr(e))
+        if owns_lock():
+            log('lock_release',pid=os.getpid())
+            try: (LOCK/'owner').unlink()
+            except FileNotFoundError: pass
+            try: LOCK.rmdir()
+            except OSError as e: log('lock_release_error',error=str(e))
+        else:
+            log('lock_release_skipped_not_owner',pid=os.getpid())
+        try: shutil.rmtree(TMP)
+        except Exception as e: log('tmp_cleanup_error',error=repr(e))
+    return code
+if __name__=='__main__': sys.exit(main())

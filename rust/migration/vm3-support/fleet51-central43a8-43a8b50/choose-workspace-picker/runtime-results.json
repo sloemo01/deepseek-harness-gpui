@@ -1,0 +1,252 @@
+{
+  "binaries": {
+    "dsh": {
+      "manifest_mtime": "2026-11-29T09:24:01.009701+00:00",
+      "mtime_epoch": 1795944241.0097008,
+      "path": "/Users/devin/dsh-fleet51-runtime/dsh",
+      "sha256": "be62aee2580458e204500ab219d94e7d59dcc6fd544984ff34e035013b6ecea3",
+      "sha256_matches": true,
+      "size": 58126752
+    },
+    "dsh-gpui": {
+      "manifest_mtime": "2026-11-29T09:24:01.073174+00:00",
+      "mtime_epoch": 1795944241.0731745,
+      "path": "/Users/devin/dsh-fleet51-runtime/dsh-gpui",
+      "sha256": "cf5f032354012adb096204fa55e91c0b5eb1c6f6888c5e52fa1d6a26abd49a67",
+      "sha256_matches": true,
+      "size": 59335840
+    }
+  },
+  "binary_built_at": "2026-11-29T09:24:01.185045+00:00",
+  "candidate_commit": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+  "finished_utc": "2026-11-29T09:45:22.694868Z",
+  "launch_timestamp": "2026-11-29T09:44:59.544370Z",
+  "manifest_candidate_matches": true,
+  "screenshots": [
+    {
+      "bytes": 1494249,
+      "file": "01-initial-hero.png",
+      "region": null,
+      "sha256": "8bf2f0af46340098acea2ecc262892301e969653aa3082909f7f37cbc29ca5cd",
+      "taken_at": "2026-11-29T09:45:10.499589Z"
+    },
+    {
+      "bytes": 27305,
+      "file": "01z-initial-center.png",
+      "region": [
+        0.25,
+        0.25,
+        0.55,
+        0.45
+      ],
+      "sha256": "e357753ca4f2de961c67dfe40b50ad7eed910ecf3b126e936e1a6890c6ebb3bc",
+      "taken_at": "2026-11-29T09:45:11.168881Z"
+    },
+    {
+      "bytes": 15051,
+      "file": "02-chip-hover.png",
+      "region": [
+        0.25,
+        0.34,
+        0.35,
+        0.18
+      ],
+      "sha256": "155c5d9abb0f74445a28a41989eeacb629b66d0e8c7dd46033040b5e441b40b9",
+      "taken_at": "2026-11-29T09:45:12.880602Z"
+    },
+    {
+      "bytes": 1505891,
+      "file": "03-picker-open-click.png",
+      "region": null,
+      "sha256": "5d1fc3028fc6d574d05ebe37fbe2ac67d103f766aba5affa83bceac3ebff0257",
+      "taken_at": "2026-11-29T09:45:14.483634Z"
+    },
+    {
+      "bytes": 33125,
+      "file": "03z-picker-open.png",
+      "region": [
+        0.24,
+        0.34,
+        0.48,
+        0.43
+      ],
+      "sha256": "3dcc96905f056cd4b8ca4dbcceb92fa2dda842b7cd4c0f97f50e87afb40c5473",
+      "taken_at": "2026-11-29T09:45:15.168973Z"
+    },
+    {
+      "bytes": 33125,
+      "file": "04-after-escape.png",
+      "region": [
+        0.24,
+        0.34,
+        0.48,
+        0.43
+      ],
+      "sha256": "3dcc96905f056cd4b8ca4dbcceb92fa2dda842b7cd4c0f97f50e87afb40c5473",
+      "taken_at": "2026-11-29T09:45:15.931164Z"
+    },
+    {
+      "bytes": 24409,
+      "file": "05-after-outside-click.png",
+      "region": [
+        0.24,
+        0.34,
+        0.48,
+        0.43
+      ],
+      "sha256": "7b9fdea95cd5d23a918aad68d631a7cc99e6c76ef5b6b46d8778ef94fc2e57ae",
+      "taken_at": "2026-11-29T09:45:17.735435Z"
+    },
+    {
+      "bytes": 24449,
+      "file": "06-after-composer-click.png",
+      "region": [
+        0.24,
+        0.34,
+        0.48,
+        0.43
+      ],
+      "sha256": "3d11d873836945701867afde9ad594ce5b5c22498e37a31502fc6336d1f6ca8b",
+      "taken_at": "2026-11-29T09:45:18.734198Z"
+    },
+    {
+      "bytes": 28476,
+      "file": "07-after-search-sha.png",
+      "region": [
+        0.24,
+        0.34,
+        0.48,
+        0.43
+      ],
+      "sha256": "ce0896cde5862c94efe7cc4ed5a4311b767a6d7bfdcc8eacc827feea93f68661",
+      "taken_at": "2026-11-29T09:45:20.735255Z"
+    },
+    {
+      "bytes": 7994,
+      "file": "08-after-search-enter.png",
+      "region": [
+        0.24,
+        0.34,
+        0.48,
+        0.43
+      ],
+      "sha256": "a391a16da5dcedc71c2b2e68586c6fff27037ddd2d429b1dec27c117c606cb39",
+      "taken_at": "2026-11-29T09:45:21.585002Z"
+    },
+    {
+      "bytes": 7994,
+      "file": "09-after-search-escape.png",
+      "region": [
+        0.24,
+        0.34,
+        0.48,
+        0.43
+      ],
+      "sha256": "a391a16da5dcedc71c2b2e68586c6fff27037ddd2d429b1dec27c117c606cb39",
+      "taken_at": "2026-11-29T09:45:22.335485Z"
+    }
+  ],
+  "seed_events": [
+    {
+      "runId": "788ccb03-a3d5-43c6-9d63-93977cb42dd6",
+      "type": "starting"
+    },
+    {
+      "type": "ready",
+      "url": "http://127.0.0.1:51791"
+    }
+  ],
+  "seed_rpc": {
+    "session/create blank": {
+      "result": {
+        "ok": true,
+        "value": {
+          "sessionId": "fleet51-picker-blank"
+        }
+      },
+      "rpcId": "seed-session-blank",
+      "type": "server-response"
+    },
+    "workspace/create alpha": {
+      "result": {
+        "ok": true,
+        "value": {
+          "created": true,
+          "workspace": {
+            "createdAt": "2026-11-29T09:44:59.258Z",
+            "path": "/private/tmp/dsh51-choose-workspace-picker-runtime/workspaces/alpha",
+            "sessionIds": [],
+            "title": "alpha",
+            "updatedAt": "2026-11-29T09:44:59.258Z",
+            "workspaceId": "77aa958e-b530-4429-8bbe-2b381adc1172"
+          }
+        }
+      },
+      "rpcId": "seed-alpha",
+      "type": "server-response"
+    },
+    "workspace/create beta": {
+      "result": {
+        "ok": true,
+        "value": {
+          "created": true,
+          "workspace": {
+            "createdAt": "2026-11-29T09:44:59.290Z",
+            "path": "/private/tmp/dsh51-choose-workspace-picker-runtime/workspaces/beta",
+            "sessionIds": [],
+            "title": "beta",
+            "updatedAt": "2026-11-29T09:44:59.290Z",
+            "workspaceId": "c62e097a-b0b5-41d7-9540-66ebf53a0df9"
+          }
+        }
+      },
+      "rpcId": "seed-beta",
+      "type": "server-response"
+    },
+    "workspace/create one/Shared": {
+      "result": {
+        "ok": true,
+        "value": {
+          "created": true,
+          "workspace": {
+            "createdAt": "2026-11-29T09:44:59.303Z",
+            "path": "/private/tmp/dsh51-choose-workspace-picker-runtime/workspaces/one/Shared",
+            "sessionIds": [],
+            "title": "Shared",
+            "updatedAt": "2026-11-29T09:44:59.303Z",
+            "workspaceId": "25e279b1-d666-4ddd-a66b-e12f6c86effa"
+          }
+        }
+      },
+      "rpcId": "seed-one-Shared",
+      "type": "server-response"
+    },
+    "workspace/create two/Shared": {
+      "result": {
+        "ok": true,
+        "value": {
+          "created": true,
+          "workspace": {
+            "createdAt": "2026-11-29T09:44:59.315Z",
+            "path": "/private/tmp/dsh51-choose-workspace-picker-runtime/workspaces/two/Shared",
+            "sessionIds": [],
+            "title": "Shared",
+            "updatedAt": "2026-11-29T09:44:59.315Z",
+            "workspaceId": "1d3fbcb7-3939-4320-a3e8-7743f3aad5fd"
+          }
+        }
+      },
+      "rpcId": "seed-two-Shared",
+      "type": "server-response"
+    }
+  },
+  "seed_status": "ok",
+  "seed_url": "http://127.0.0.1:51791",
+  "started_utc": "2026-11-29T09:36:34.552319Z",
+  "steps": {
+    "completed_interactions": true,
+    "exit_after_quit": 0,
+    "process_poll_after_10s": null
+  },
+  "temp_removed": true
+}

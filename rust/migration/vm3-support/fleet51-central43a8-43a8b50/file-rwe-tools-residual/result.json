@@ -1,0 +1,138 @@
+{
+  "lane": "file-rwe-tools-residual",
+  "status": "fail",
+  "central_commit": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "binary_built_at": "2026-11-29T09:24:01.185045+00:00",
+  "generated_at": "2026-11-29T09:37:32Z",
+  "defect_count": 4,
+  "defects": [
+    {
+      "id": "RWE-NEW-01",
+      "severity": "critical",
+      "fleet45_classification": "new/changed",
+      "title": "read/write/edit are absent from the production direct-desktop model wire",
+      "status": "confirmed-current",
+      "evidence": "runtime request/header exposes only bash; model attempted hallucinated file tool and durable result was UNKNOWN_TOOL; probe.py was never created",
+      "oracle": "standard preset includes @deepseek-ai/dsh-tool-fs (rust/crates/bundle/web-app/oracle/presets/standard.patch.yml:27-31; oracle identical), so read/write/edit must be available",
+      "candidate": "desktop_remote.rs:760-765, backend.rs:2469-2475, command_plane.rs:895-902; no production FsTool registration or dependency",
+      "reproduction": "Launch exact dsh desktop-host, create a session, prompt it to use write/read/edit. Inspect durable request/header: only bash. The model cannot call the required tools; a hallucinated file call fails UNKNOWN_TOOL and no file effect occurs."
+    },
+    {
+      "id": "RWE-03",
+      "severity": "major",
+      "fleet45_classification": "residual",
+      "fleet51_classification": "residual/changed",
+      "title": "Mirrored legacy file tools drop all presentation metadata and presenters",
+      "status": "confirmed-static-latent",
+      "oracle": "read.ts:125-132 persists lines/totalLines/lang; write.ts:104-110 and edit.ts:114-118 persist hunk diffs; presentResult consumes them",
+      "candidate": "JsToolCapture has no presentation facets (mod.rs:419-430); js_mirror.rs:273-290 sets presentation_meta/project_content/present_call/present_result to None",
+      "reproduction": "Once tool activation is wired, run write+edit+read and reload the session. Oracle durable meta contains lang/diffs and live presenters produce cards; mirrored definitions cannot produce either because those closures and metadata callbacks never cross the bridge."
+    },
+    {
+      "id": "RWE-04",
+      "severity": "major",
+      "fleet45_classification": "residual",
+      "fleet51_classification": "residual",
+      "title": "No read/write/edit system-prompt guidance reaches the model",
+      "status": "confirmed-runtime-and-static",
+      "oracle": "read.ts:69-76, write.ts:63-72, edit.ts:77-84 register TOOL_READ/TOOL_WRITE/TOOL_EDIT sections",
+      "candidate": "native direct composer starts from empty SystemPrompt (composer.rs:2207-2210); prompt captures have no production consumer",
+      "runtime": "system/message content count 0 and source sections [] at seq 4",
+      "reproduction": "Inspect durable system/message for a session. Oracle contains file-tool guidance sections; candidate emits an empty system message even though the prompt asks for file tools."
+    },
+    {
+      "id": "RWE-06",
+      "severity": "major",
+      "fleet45_classification": "residual",
+      "fleet51_classification": "residual/changed",
+      "title": "Bridge reconstructs a fresh session owner object on every tool invocation, defeating observation-state identity",
+      "status": "confirmed-static-latent",
+      "oracle": "fs-observation-policy/src/index.ts:23-40 keys WeakMap observation state by actor.agent.session object identity",
+      "candidate": "node_worker.rs:5898-5908 Object.assign-creates a new agent and session projection for each invoke; no stable per-session canonical object crosses invocations",
+      "reproduction": "With the oracle JS tools and observation policy wired, read a file then edit it in a later call. The second invocation has a distinct session object, so the WeakMap lookup misses and the edit is treated as unobserved even within one agent/session."
+    }
+  ],
+  "fleet45_overlap": {
+    "RWE-08": "changed/unresolved: native unfenced implementation is no longer wired, but replacement tools are absent; sandbox behavior cannot be exercised end-to-end",
+    "RWE-01": "changed/superseded: native streaming defect is dead code because native tool-fs has no production consumer; end-to-end behavior is absence, not proof of fix",
+    "RWE-02": "changed/superseded: same as RWE-01",
+    "RWE-03": "residual in changed bridge form (counted above)",
+    "RWE-04": "residual (counted above)",
+    "RWE-05": "changed/unresolved: exact oracle fs-local would serialize if correctly composed, but production file tools are absent",
+    "RWE-06": "residual in changed bridge identity form (counted above)",
+    "RWE-07": "changed/unresolved: exact oracle JS renderer uses substring semantics, but bridge Unicode fidelity and end-to-end behavior cannot be exercised while tools are absent"
+  },
+  "pass_fail_matrix": [
+    {
+      "check": "binary manifest exact commit and sha256",
+      "result": "pass",
+      "evidence": "binary-verification.txt"
+    },
+    {
+      "check": "runtime lock serialization",
+      "result": "pass",
+      "evidence": "lock-wait.log"
+    },
+    {
+      "check": "model wire contains read/write/edit",
+      "result": "fail",
+      "evidence": "runtime-analysis.json request_tool_names=[bash]"
+    },
+    {
+      "check": "file-tool prompt guidance present",
+      "result": "fail",
+      "evidence": "system/message sections=[] content=0"
+    },
+    {
+      "check": "write/read/edit durable filesystem effects",
+      "result": "fail",
+      "evidence": "probe.py absent; only unknown file tool events"
+    },
+    {
+      "check": "oracle presentation metadata/presenter projection",
+      "result": "fail",
+      "evidence": "js_mirror.rs presentation fields None"
+    },
+    {
+      "check": "stable session observation owner",
+      "result": "fail",
+      "evidence": "node_worker.rs fresh session object per invocation"
+    },
+    {
+      "check": "large-file/window rendering behavior",
+      "result": "blocked-by-absence",
+      "evidence": "tools unavailable; classified changed rather than fixed"
+    }
+  ],
+  "artifacts": [
+    "binary-verification.txt",
+    "candidate-rwe-excerpts.txt",
+    "commands.log",
+    "cross-lane-runtime-corroboration.json",
+    "drive_desktop_host.py",
+    "driver-stderr.txt",
+    "driver-stdout.txt",
+    "durable-session-tool-events.jsonl",
+    "evidence.md",
+    "exact-commands.md",
+    "host-stderr.log",
+    "host-stdout.log",
+    "lock-wait.log",
+    "oracle-rwe-excerpts.txt",
+    "result.json",
+    "run_locked.sh",
+    "runtime-analysis.json",
+    "runtime-events-first-run.jsonl",
+    "runtime-events.jsonl",
+    "runtime-rwe-durable-events-first-run.json",
+    "runtime-rwe-durable-events.json",
+    "source-identity-and-registration.txt"
+  ],
+  "cleanup": {
+    "runtime_root_removed_by_driver": true,
+    "second_waiter_stopped_before_launch": true,
+    "forbidden_payloads_copied": false
+  },
+  "summary": "FAIL: exact runtime and static evidence show read/write/edit are entirely absent from the production direct-desktop tool wire at 43a8b500; only bash is exposed, the system prompt is empty, a hallucinated file call fails UNKNOWN_TOOL, and no durable filesystem effect occurs. Latent mirror defects additionally drop presentation metadata/presenters and session observation identity. Most fleet45 implementation-specific defects are changed/superseded rather than proven fixed; RWE-03/RWE-04/RWE-06 remain residual in changed form."
+}

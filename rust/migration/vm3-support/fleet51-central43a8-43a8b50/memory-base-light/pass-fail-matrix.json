@@ -1,0 +1,32 @@
+[
+  {
+    "check": "binaries_exist_and_match_manifest",
+    "pass": true,
+    "detail": "sha256 exact match for both fleet51 runtime binaries; manifest candidate_commit exact"
+  },
+  {
+    "check": "backend_ready",
+    "pass": true,
+    "detail": "backend Ready observed in app.stdout-stderr.log at 2026-11-29T09:33:36.576526Z"
+  },
+  {
+    "check": "fresh_boot_base_process_tree_rss_under_150mib",
+    "pass": false,
+    "detail": "settled base 361.594 MiB at 2026-11-29T09:33:49.965606Z vs 150 MiB budget; breakdown {'dsh-gpui': 92.75, 'dsh-host': 62.844, 'node-worker': 206.0}"
+  },
+  {
+    "check": "light_use_process_tree_rss_under_150mib",
+    "pass": false,
+    "detail": "light-use final 373.281 MiB and window peak 373.281 MiB at/around 2026-11-29T09:33:58.391772Z vs 150 MiB budget; breakdown {'dsh-gpui': 104.438, 'dsh-host': 62.844, 'node-worker': 206.0}"
+  },
+  {
+    "check": "startup_transient_peak_under_150mib",
+    "pass": false,
+    "detail": "startup peak 947.172 MiB at 2026-11-29T09:33:30.110269Z with node materializer plus npm install descendants"
+  },
+  {
+    "check": "process_tree_cleanup",
+    "pass": true,
+    "detail": "measured root exited with SIGTERM returncode -15; measured pids absent after teardown; isolated profile temp root removed"
+  }
+]

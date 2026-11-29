@@ -1,0 +1,64 @@
+   215	/// Presentation capabilities that one work-details mode enables.
+   216	#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+   217	pub struct ChatPresentationPolicy {
+   218	    pub mode: TranscriptViewMode,
+   219	    pub collapse_timing: CollapseTiming,
+   220	    pub folded_replies: FoldedReplies,
+   221	    pub fold_completed_turns: bool,
+   222	    pub step_grouping: StepGrouping,
+   223	    pub live_process_detail: bool,
+   224	    pub settled_reasoning_preview: bool,
+   225	}
+   226	
+   227	#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+   228	pub enum StepGrouping {
+   229	    Collapsed,
+   230	    History,
+   231	    None,
+   232	}
+   233	
+   234	/// Resolve a stable policy for one detail mode, collapse timing, and folded-reply choice.
+   235	pub fn presentation_policy_for(
+   236	    mode: TranscriptViewMode,
+   237	    collapse_timing: CollapseTiming,
+   238	    folded_replies: FoldedReplies,
+   239	) -> ChatPresentationPolicy {
+   240	    match mode {
+   241	        TranscriptViewMode::Compact => ChatPresentationPolicy {
+   242	            mode,
+   243	            collapse_timing,
+   244	            folded_replies,
+   245	            fold_completed_turns: true,
+   246	            step_grouping: StepGrouping::Collapsed,
+   247	            live_process_detail: false,
+   248	            settled_reasoning_preview: false,
+   249	        },
+   250	        TranscriptViewMode::Standard => ChatPresentationPolicy {
+   251	            mode,
+   252	            collapse_timing,
+   253	            folded_replies,
+   254	            fold_completed_turns: true,
+   255	            step_grouping: StepGrouping::Collapsed,
+   256	            live_process_detail: true,
+   257	            settled_reasoning_preview: true,
+   258	        },
+   259	        TranscriptViewMode::Detailed => ChatPresentationPolicy {
+   260	            mode,
+   261	            collapse_timing,
+   262	            folded_replies,
+   263	            fold_completed_turns: true,
+   264	            step_grouping: StepGrouping::History,
+   265	            live_process_detail: true,
+   266	            settled_reasoning_preview: true,
+   267	        },
+   268	        TranscriptViewMode::Verbose => ChatPresentationPolicy {
+   269	            mode,
+   270	            collapse_timing,
+   271	            folded_replies,
+   272	            fold_completed_turns: false,
+   273	            step_grouping: StepGrouping::None,
+   274	            live_process_detail: false,
+   275	            settled_reasoning_preview: true,
+   276	        },
+   277	    }
+   278	}

@@ -1,0 +1,16 @@
+{
+  "diff_chunks": 42,
+  "terms": [
+    "model_catalog",
+    "select_model",
+    "reasoningEffort",
+    "llm/models-updated",
+    "connection/reset",
+    "apply_host_event",
+    "spawn_events_stream",
+    "permission_event_generation",
+    "settings/document-updated"
+  ],
+  "chunks_with_terms": [],
+  "conclusion": "no diff chunk contains lane synchronization/model/event terms"
+}

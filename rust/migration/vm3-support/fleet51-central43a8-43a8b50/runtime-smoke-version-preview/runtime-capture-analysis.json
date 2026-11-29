@@ -1,0 +1,181 @@
+{
+  "binaries": {
+    "dsh": {
+      "expected_mtime": "2026-11-29T09:24:01.009701+00:00",
+      "expected_sha256": "be62aee2580458e204500ab219d94e7d59dcc6fd544984ff34e035013b6ecea3",
+      "expected_size": 58126752,
+      "mtime_epoch": 1795944241.0097008,
+      "mtime_local": "2026-11-29T01:24:01.009701",
+      "path": "/Users/devin/dsh-fleet51-runtime/dsh",
+      "sha256": "be62aee2580458e204500ab219d94e7d59dcc6fd544984ff34e035013b6ecea3",
+      "sha256_match": true,
+      "size": 58126752,
+      "size_match": true
+    },
+    "dsh-gpui": {
+      "expected_mtime": "2026-11-29T09:24:01.073174+00:00",
+      "expected_sha256": "cf5f032354012adb096204fa55e91c0b5eb1c6f6888c5e52fa1d6a26abd49a67",
+      "expected_size": 59335840,
+      "mtime_epoch": 1795944241.0731745,
+      "mtime_local": "2026-11-29T01:24:01.073174",
+      "path": "/Users/devin/dsh-fleet51-runtime/dsh-gpui",
+      "sha256": "cf5f032354012adb096204fa55e91c0b5eb1c6f6888c5e52fa1d6a26abd49a67",
+      "sha256_match": true,
+      "size": 59335840,
+      "size_match": true
+    }
+  },
+  "cli_version": {
+    "exit_code": 0,
+    "expected_stdout_exact": "0.2.3-alpha.2\n",
+    "oracle_expected_exit": 0,
+    "ran_at": "2026-11-29T09:40:46.738182Z",
+    "stderr": "",
+    "stdout": "0.2.3-alpha.2\n"
+  },
+  "finished_at": "2026-11-29T09:41:01.474019Z",
+  "gui": {
+    "backend_ready": true,
+    "backend_wait_ended_at": "2026-11-29T09:40:48.665125Z",
+    "final_exit": -15,
+    "launched_at": "2026-11-29T09:40:46.744837Z",
+    "panic_in_stderr": false,
+    "pid": 1319,
+    "process_alive_after_interactions": true,
+    "window_metrics": {
+      "h": 820,
+      "w": 1280,
+      "x": 160,
+      "y": 190
+    }
+  },
+  "identical_capture_groups": [
+    [
+      "screenshots/00b-paint-early-ab.png",
+      "screenshots/00c-paint-early-ac.png",
+      "screenshots/01-paint-early-b.png",
+      "screenshots/02-paint-early-c.png",
+      "screenshots/03-paint-early-d.png",
+      "screenshots/04-settled-preview-modal.png",
+      "screenshots/05-after-escape.png",
+      "screenshots/06-after-backdrop-click.png",
+      "screenshots/07-after-tab.png"
+    ]
+  ],
+  "implicit_dismissal_static": true,
+  "manifest": {
+    "built_at": "2026-11-29T09:24:01.185045+00:00",
+    "candidate_commit": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+    "candidate_match": true,
+    "central_commit": null
+  },
+  "runtime_state_removed": true,
+  "screenshot_count": 15,
+  "screenshots": [
+    {
+      "bytes": 1495358,
+      "file": "screenshots/00-paint-early-a.png",
+      "mode": "full-screen-fallback",
+      "sha256": "2c3e4d5139d23b9a71bcbdbab1f7c1debfa74eea7bd2aa56abfd3683529db301",
+      "utc": "2026-11-29T09:40:47.051968Z"
+    },
+    {
+      "bytes": 105346,
+      "file": "screenshots/00a-paint-early-aa.png",
+      "mode": "window-1185",
+      "sha256": "013dcfb2c83e4d21db4575167c74d65c73e6c3ac2ac48497197eac593d9e785b",
+      "utc": "2026-11-29T09:40:47.239353Z"
+    },
+    {
+      "bytes": 101945,
+      "file": "screenshots/00b-paint-early-ab.png",
+      "mode": "window-1185",
+      "sha256": "98e92cb7f405a66a21034fe207e82e1261791c4d03ace8f3b7d8edd3e964b3ce",
+      "utc": "2026-11-29T09:40:47.429944Z"
+    },
+    {
+      "bytes": 101945,
+      "file": "screenshots/00c-paint-early-ac.png",
+      "mode": "window-1185",
+      "sha256": "98e92cb7f405a66a21034fe207e82e1261791c4d03ace8f3b7d8edd3e964b3ce",
+      "utc": "2026-11-29T09:40:47.639416Z"
+    },
+    {
+      "bytes": 101945,
+      "file": "screenshots/01-paint-early-b.png",
+      "mode": "window-1185",
+      "sha256": "98e92cb7f405a66a21034fe207e82e1261791c4d03ace8f3b7d8edd3e964b3ce",
+      "utc": "2026-11-29T09:40:47.872754Z"
+    },
+    {
+      "bytes": 101945,
+      "file": "screenshots/02-paint-early-c.png",
+      "mode": "window-1185",
+      "sha256": "98e92cb7f405a66a21034fe207e82e1261791c4d03ace8f3b7d8edd3e964b3ce",
+      "utc": "2026-11-29T09:40:48.141920Z"
+    },
+    {
+      "bytes": 101945,
+      "file": "screenshots/03-paint-early-d.png",
+      "mode": "window-1185",
+      "sha256": "98e92cb7f405a66a21034fe207e82e1261791c4d03ace8f3b7d8edd3e964b3ce",
+      "utc": "2026-11-29T09:40:48.574157Z"
+    },
+    {
+      "bytes": 101945,
+      "file": "screenshots/04-settled-preview-modal.png",
+      "mode": "window-1185",
+      "sha256": "98e92cb7f405a66a21034fe207e82e1261791c4d03ace8f3b7d8edd3e964b3ce",
+      "utc": "2026-11-29T09:40:49.735482Z"
+    },
+    {
+      "bytes": 101945,
+      "file": "screenshots/05-after-escape.png",
+      "mode": "window-1185",
+      "sha256": "98e92cb7f405a66a21034fe207e82e1261791c4d03ace8f3b7d8edd3e964b3ce",
+      "utc": "2026-11-29T09:40:50.704222Z"
+    },
+    {
+      "bytes": 101945,
+      "file": "screenshots/06-after-backdrop-click.png",
+      "mode": "window-1185",
+      "sha256": "98e92cb7f405a66a21034fe207e82e1261791c4d03ace8f3b7d8edd3e964b3ce",
+      "utc": "2026-11-29T09:40:51.761904Z"
+    },
+    {
+      "bytes": 101945,
+      "file": "screenshots/07-after-tab.png",
+      "mode": "window-1185",
+      "sha256": "98e92cb7f405a66a21034fe207e82e1261791c4d03ace8f3b7d8edd3e964b3ce",
+      "utc": "2026-11-29T09:40:52.507836Z"
+    },
+    {
+      "bytes": 89592,
+      "file": "screenshots/08-after-enter.png",
+      "mode": "window-1185",
+      "sha256": "cd1b6945e7ba3fd50a9321999781d0210f22599bfcf5dc9f3b326b2b8428aa99",
+      "utc": "2026-11-29T09:40:54.461120Z"
+    },
+    {
+      "bytes": 82851,
+      "file": "screenshots/09-after-modal-scroll.png",
+      "mode": "window-1185",
+      "sha256": "d5f75cf69ef64a6491840fa4396b986f6966c49dd0bd619a761bee70578f2268",
+      "utc": "2026-11-29T09:40:56.491966Z"
+    },
+    {
+      "bytes": 58490,
+      "file": "screenshots/10-after-continue-click.png",
+      "mode": "window-1185",
+      "sha256": "b9ea929929575c1e28d314d7ee50d85f4d5f0a76cbd99b5e34049afc0aab2205",
+      "utc": "2026-11-29T09:40:58.946309Z"
+    },
+    {
+      "bytes": 56227,
+      "file": "screenshots/11-after-composer-probe.png",
+      "mode": "window-1185",
+      "sha256": "d30e8c6d900bb49243d94aaa2962619287d89a02445e5f64f75a0e6d8028c30c",
+      "utc": "2026-11-29T09:41:00.454587Z"
+    }
+  ]
+}

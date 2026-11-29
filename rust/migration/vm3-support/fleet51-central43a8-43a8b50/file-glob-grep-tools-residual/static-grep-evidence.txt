@@ -1,0 +1,29 @@
+# exact candidate negative/positive grep evidence
+## tools/post-execute in js bridge / mirror
+## execute_glob/execute_grep references
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/fs/tool-fs-search/src/units/u110a/mod.rs:660:pub fn execute_glob(
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/fs/tool-fs-search/src/units/u110a/mod.rs:692:pub fn execute_grep(
+## tool-fs-search registration in boot
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/boot/app-boot/src/units/u093a/inventory.rs:623:        name: "@deepseek-ai/dsh-tool-fs-search",
+## subprocess projection evidence
+## subprocess token occurrences in node_worker
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/cordis/src/js_bridge/node_worker.rs:1://! Isolated Node.js subprocess backend for [`JsBridge`].
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/cordis/src/js_bridge/node_worker.rs:599:        "node-subprocess-v1"
+## spillStore in bridge/mirror
+## production on_access uses
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/session/working-directory/src/units/u030c/tests.rs:832:    let _dispose = fixture.service.on_access(std::sync::Arc::new(
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/session/working-directory/src/units/u030c/tests.rs:862:        let _dispose = fixture.service.on_access(std::sync::Arc::new(
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/session/working-directory/src/units/u030c/tests.rs:900:    let dispose = fixture.service.on_access(std::sync::Arc::new(
+## working-directory/access registrations
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/session/working-directory/src/units/u030c/facades.rs:160:/// Waterfall request of `working-directory/access`, exactly as the oracle:
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/session/working-directory/src/units/u030c/mod.rs:11://!   serialization, the `working-directory/access` waterfall, disposal drain,
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/session/working-directory/src/units/u030c/service.rs:36:/// Terminal validation/commit step of a `working-directory/access` waterfall.
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/session/working-directory/src/units/u030c/service.rs:39:/// One registered `working-directory/access` waterfall listener.
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/session/working-directory/src/units/u030c/service.rs:52:/// The remaining `working-directory/access` waterfall chain handed to each
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/session/working-directory/src/units/u030c/service.rs:70:                .expect("working-directory/access terminal invoked once");
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/session/working-directory/src/units/u030c/service.rs:227:    /// Register a `working-directory/access` waterfall listener; the returned
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/session/working-directory/src/units/u030c/service.rs:295:    /// rejection of a `working-directory/access` listener.
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/session/working-directory/src/units/u030c/service.rs:330:    /// `working-directory/access` listener.
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/session/working-directory/src/units/u030c/service.rs:486:    /// Run the `working-directory/access` waterfall: listeners in registration
+## native glob/grep registration in web backend
+## crate dependency/reference evidence

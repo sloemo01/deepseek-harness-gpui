@@ -1,0 +1,62 @@
+# exact candidate 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/core/agent/src/live.rs
+   462	    /// Whether the session header records subagent origin.
+   463	    pub fn is_subagent(&self) -> bool {
+   464	        self.inner.session.header().origin
+   465	            == Some(dsh_core::session_header::SessionOrigin::Subagent)
+   466	    }
+   467	
+   468	    /// The immutable session header snapshot.
+   469	    pub fn header(&self) -> SessionHeader {
+   470	        self.inner.session.header()
+   471	    }
+
+# exact candidate 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/session/working-directory/src/units/u030c/service.rs
+   270	    /// Returns the directory of the last Host move, the original project
+   271	    /// before any, or the deployment default when none is recorded.
+   272	    pub fn get(&self, session: &Arc<dyn SessionFacade>) -> String {
+   273	        self.projection_state(session)
+   274	            .unwrap_or_else(|| self.default_directory.clone())
+   275	    }
+   276	
+   277	    /// The recorded projection state, or `None` when nothing is recorded.
+   278	    fn projection_state(&self, session: &Arc<dyn SessionFacade>) -> Option<String> {
+   279	        fold_working_directory(session.header_cwd().as_deref(), &session.snapshot_events())
+   280	    }
+   281	
+   282	    /// Required system-prompt context text for one Session, verbatim oracle:
+   283	    /// `Current working directory: ${JSON.stringify(directory)}.`
+   284	    pub fn context_text(&self, session: &Arc<dyn SessionFacade>) -> String {
+   285	        format!("Current working directory: {}.", js(&self.get(session)))
+   286	    }
+   287	
+   288	    /// Validate the current directory and restore the original project when
+   289	    /// it disappeared.
+   290	    ///
+   291	    /// Returns the existing directory; recovery is committed before
+   292	    /// fulfillment. A notice failure is warned without reverting the committed
+   370	    ) -> Result<String, HarnessError> {
+   371	        let session = agent.session();
+   372	        let current = self.get(&session);
+   373	        let target = self.fs.resolve(&current, None, &control).await?;
+   374	        let info = self.fs.stat(&target, &control).await?;
+   375	        control.check()?;
+   376	        agent.assert_active()?;
+   377	        if info.map(|i| i.file_type) == Some(FsFileType::Directory) {
+   378	            if self.projection_state(&session).is_none() {
+   379	                session.append("workspace-root/change", json!({ "cwd": current }))?;
+   380	            }
+   381	            return Ok(current);
+   382	        }
+   383	        let original = session
+   384	            .header_cwd()
+   385	            .unwrap_or_else(|| self.default_directory.clone());
+   386	        let unavailable_message = format!(
+   387	            "working-directory: directory does not exist: {}; the current working directory {} is also unavailable",
+   388	            js(&original),
+   389	            js(&current),
+   390	        );
+   391	        let restored = self
+   392	            .directory(&original, &original, &control, move || {
+   393	                WorkingDirectoryError::new(
+   394	                    unavailable_message,
+   395	                    WorkingDirectoryErrorCode::Unavailable,

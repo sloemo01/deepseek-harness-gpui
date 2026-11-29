@@ -1,0 +1,82 @@
+18841	        let locale = cx.global::<Catalog>().locale();
+18842	        let language = locale.code();
+18843	        self.ensure_command_catalog(cx);
+18844	        self.ensure_skill_catalog(cx);
+18845	        self.reconcile_composer_attachment_session(cx);
+18846	        self.sync_goal_surface(column, cx);
+18847	        let composer_attachment_count = self.composer_attachments.len();
+18848	        let composer_uploads_pending = self.composer_uploads_pending();
+18849	        let draft = self.composer_draft_text(cx);
+18850	        let caret = self.composer.read(cx).editor().read(cx).draft().caret();
+18851	        let trigger_hit = detect_trigger(
+18852	            &draft,
+18853	            caret,
+18854	            TriggerGuard {
+18855	                tier: GuardTier::Plain,
+18856	            },
+18857	        );
+18858	        if let Some(hit) = &trigger_hit {
+18859	            self.ensure_reference_menu(hit, cx);
+18860	        } else {
+18861	            self.reference_menu.replace(None);
+18862	            self.reference_menu_highlight = 0;
+18863	            self.reference_menu_dismissed = None;
+18864	            self.reference_menu_drilled = None;
+18865	            self.command_menu_dismissed = None;
+19010	            ComposerPlaceholderMode::Session => "placeholder.default",
+19011	        };
+19012	        let command_claim = if draft.starts_with('/') {
+19013	            self.runtime
+19014	                .read(cx)
+19015	                .active_session_id
+19016	                .as_ref()
+19017	                .and_then(|session_id| self.command_catalog.get(session_id.as_str()))
+19018	                .and_then(|commands| {
+19019	                    commands.iter().find_map(|command| {
+19020	                        let input = command.input.as_ref()?;
+19021	                        let shown = if matches!(
+19022	                            command.name.as_str(),
+19023	                            "goal" | "plan" | "feedback" | "compact" | "permission" | "export"
+19024	                        ) {
+19025	                            cx.t("command", &format!("token.{}", command.name))
+19026	                                .to_string()
+19027	                        } else {
+19028	                            command.name.clone()
+19029	                        };
+19030	                        let token = format!("/{shown} ");
+19031	                        draft.starts_with(&token).then(|| CommandClaim {
+19032	                            name: command.name.clone(),
+19033	                            token,
+19034	                            hint: Some(input.hint.clone()),
+19035	                            attachments: input.attachments.then_some(true),
+19036	                        })
+19037	                    })
+19038	                })
+19039	        } else {
+19040	            None
+19041	        };
+19042	        let facts = InputBarFacts {
+19043	            live_input: session_present,
+19044	            live_keyboard: session_present,
+19045	            live_actions: session_present,
+19046	            draft: draft.clone(),
+19047	            draft_rev: 0,
+19048	            attachment_count: composer_attachment_count,
+19049	            queue_len,
+19050	            phase: if self.composer_submitting {
+19051	                InputPhase::Sending
+19052	            } else if command_claim.is_some() {
+19053	                InputPhase::Claimed
+19054	            } else {
+19055	                InputPhase::Plain
+19056	            },
+19057	            claim: command_claim,
+19058	            inert: !session_present,
+19059	            blocked: false,
+19060	            removed,
+19061	            running,
+19062	            retryable_failure,
+19063	            retry_available: false,
+19064	            pending_human_input,
+19065	            history_open: open_state == Some(api::OpenState::Open),
+19066	            submission_pending: pending_submissions,

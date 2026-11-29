@@ -1,0 +1,91 @@
+--- rust_apps_dsh-gpui_src_main_rs.txt exact candidate lines 5223-5234
+  5223	                    this.submit_composer_admission(draft.clone(), *mode, cx);
+  5224	                }
+  5225	                InputBarEvent::SteerQueue => this.steer_composer_queue(cx),
+  5226	                InputBarEvent::UploadsHeld(text) => {
+  5227	                    let text = text.to_string();
+  5228	                    this.runtime.update(cx, |runtime, cx| {
+  5229	                        runtime.error = Some(text);
+  5230	                        cx.notify();
+  5231	                    });
+  5232	                }
+  5233	                InputBarEvent::Stop => this.stop_composer(cx),
+  5234	                InputBarEvent::RetryContinuation => this.retry_composer_continuation(cx),
+--- rust_apps_dsh-gpui_src_main_rs.txt exact candidate lines 13691-13705
+ 13691	    fn stop_composer(&mut self, cx: &mut Context<Self>) {
+ 13692	        let Some(session) = self.runtime.read(cx).session.clone() else {
+ 13693	            return;
+ 13694	        };
+ 13695	        let runtime_entity = self.runtime.clone();
+ 13696	        cx.spawn(async move |_, cx| {
+ 13697	            if let Err(error) = session.cancel().await {
+ 13698	                let _ = runtime_entity.update(cx, |runtime, cx| {
+ 13699	                    runtime.error = Some(error.to_string());
+ 13700	                    cx.notify();
+ 13701	                });
+ 13702	            }
+ 13703	        })
+ 13704	        .detach();
+ 13705	    }
+--- rust_apps_dsh-gpui_src_main_rs.txt exact candidate lines 19042-19091
+ 19042	        let facts = InputBarFacts {
+ 19043	            live_input: session_present,
+ 19044	            live_keyboard: session_present,
+ 19045	            live_actions: session_present,
+ 19046	            draft: draft.clone(),
+ 19047	            draft_rev: 0,
+ 19048	            attachment_count: composer_attachment_count,
+ 19049	            queue_len,
+ 19050	            phase: if self.composer_submitting {
+ 19051	                InputPhase::Sending
+ 19052	            } else if command_claim.is_some() {
+ 19053	                InputPhase::Claimed
+ 19054	            } else {
+ 19055	                InputPhase::Plain
+ 19056	            },
+ 19057	            claim: command_claim,
+ 19058	            inert: !session_present,
+ 19059	            blocked: false,
+ 19060	            removed,
+ 19061	            running,
+ 19062	            retryable_failure,
+ 19063	            retry_available: false,
+ 19064	            pending_human_input,
+ 19065	            history_open: open_state == Some(api::OpenState::Open),
+ 19066	            submission_pending: pending_submissions,
+ 19067	            subagent: subagent.is_some(),
+ 19068	            continuable_subagent,
+ 19069	            plan_active,
+ 19070	            has_goal,
+ 19071	            command_menu_open: slash_trigger_open || reference_trigger_open,
+ 19072	            enter_claimed: slash_trigger_open || reference_trigger_open,
+ 19073	            busy_enter: busy_enter_preference(self.setting("ui-conversation", "busyEnter")),
+ 19074	            workspace_trigger_available: true,
+ 19075	            workspace_picker_open: self.workspace_picker_open,
+ 19076	            prompt_denied: false,
+ 19077	            cancel_denied: false,
+ 19078	            upload_denied: !session_present || (subagent.is_some() && !continuable_subagent),
+ 19079	            file_intake_available: session_present && (!subagent.is_some() || continuable_subagent),
+ 19080	            uploads_pending: composer_uploads_pending,
+ 19081	            uploads_held_text: cx.t(ns::CONVERSATION, "file.stillUploading"),
+ 19082	            notice: None,
+ 19083	            toast: None,
+ 19084	            owner_placeholder: Some(cx.t(ns::CONVERSATION, placeholder_key)),
+ 19085	            session_present,
+ 19086	            column_width: column,
+ 19087	            user_width: None,
+ 19088	            activity_expanded: false,
+ 19089	            context_pressure: projections.context_pressure,
+ 19090	            context_breakdown: projections.context_breakdown,
+ 19091	        };
+--- rust_apps_dsh-gpui_src_main_rs.txt exact candidate lines 19956-19962
+ 19956	            if let Some(error) = runtime_error {
+ 19957	                transcript_rows.push(Row::Error {
+ 19958	                    seq: 0,
+ 19959	                    text: error,
+ 19960	                });
+ 19961	                compaction_bindings.push(None);
+ 19962	            }
+--- rust_apps_dsh-gpui_src_main_rs.txt exact candidate lines 20914-20915
+ 20914	        root = root.child(self.open_toast.clone());
+ 20915	        root = root.child(self.workspace_toast.clone());

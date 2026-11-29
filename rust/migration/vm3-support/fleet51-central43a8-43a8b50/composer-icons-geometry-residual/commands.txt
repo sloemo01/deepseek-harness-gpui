@@ -1,0 +1,21 @@
+# Exact commands / probes used by composer-icons-geometry-residual (fleet51)
+# All candidate source evidence used exact git objects, never the mutable branch checkout.
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/composer-icons-geometry-residual
+cat /Users/devin/dsh-fleet51-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet51-runtime/dsh /Users/devin/dsh-fleet51-runtime/dsh-gpui
+stat -f '%N %m %Sm %z' /Users/devin/dsh-fleet51-runtime/dsh /Users/devin/dsh-fleet51-runtime/dsh-gpui
+cd /Users/devin/repos/deepseek-harness-gpui && git cat-file -e 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0^{commit}
+cd /Users/devin/repos/deepseek-harness && git rev-parse HEAD   # 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+cd /Users/devin/repos/deepseek-harness-gpui && git diff --stat 2af33fae601a4cfcadca2582fa313f4737286564 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- <relevant composer files>
+cd /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/composer-icons-geometry-residual && python3 validate_static.py > static-validate.log 2>&1
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/composer-icons-geometry-residual/runtime_probe.py
+
+# runtime_probe.py itself performed these serialized operations:
+mkdir /tmp/dsh51-runtime-lock    # owner=composer-icons-geometry-residual pid=525 acquired=2026-11-29T09:40:13.062502Z
+/Users/devin/dsh-fleet51-runtime/dsh-gpui   # env redirected to /tmp/dsh51-composer-icons-geometry-runtime; launched 2026-11-29T09:40:13.062718Z
+/usr/sbin/screencapture -x -R40,40,1440,900 <artifact screenshots>
+/usr/sbin/screencapture -x -R120,80,640,820 <narrow screenshot>
+# process tree terminated, /tmp/dsh51-composer-icons-geometry-runtime removed, lock released 2026-11-29T09:40:30.244691Z
+
+# Crops were derived only from screenshots with ffmpeg crop filters; no binaries, node_modules, target dirs, payload caches, or runtime state were copied.

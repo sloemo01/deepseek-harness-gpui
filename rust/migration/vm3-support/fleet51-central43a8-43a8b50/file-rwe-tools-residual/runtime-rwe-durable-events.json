@@ -1,0 +1,280 @@
+[
+  {
+    "seq": 0,
+    "type": "agent/inbox/spliced",
+    "time": 1795944798944
+  },
+  {
+    "seq": 1,
+    "type": "turn/start",
+    "time": 1795944798945
+  },
+  {
+    "seq": 2,
+    "type": "agent/inbox/spliced",
+    "time": 1795944798945
+  },
+  {
+    "seq": 3,
+    "type": "step/start",
+    "time": 1795944798945
+  },
+  {
+    "seq": 4,
+    "type": "system/message",
+    "time": 1795944798945
+  },
+  {
+    "seq": 5,
+    "type": "user/message",
+    "time": 1795944798945
+  },
+  {
+    "seq": 6,
+    "type": "request/header",
+    "time": 1795944798945
+  },
+  {
+    "seq": 7,
+    "type": "session/title",
+    "time": 1795944798945
+  },
+  {
+    "seq": 8,
+    "type": "session/title",
+    "time": 1795944799324
+  },
+  {
+    "seq": 9,
+    "type": "assistant/message",
+    "time": 1795944799600,
+    "data": {
+      "turn": 1,
+      "step": 1,
+      "message": {
+        "id": "7a14d026-4b98-4baa-9423-136e2def6042",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "tool-call",
+            "id": "call-94e35ade-82d8-42d8-b082-b345e082f15b",
+            "name": "file",
+            "arguments": "{\"operation\":\"write\",\"path\":\"probe.py\",\"content\":\"alpha\\nbeta\\ngamma\\n\"}"
+          }
+        ],
+        "source": {
+          "kind": "model",
+          "provider": "nvidia-nim",
+          "model": "nvidia/nemotron-3.5-bolt-e4b"
+        }
+      },
+      "stream": [
+        {
+          "type": "tool-call-chunks",
+          "time0": 1795944799587,
+          "index": 2,
+          "dt": [],
+          "id": "call-94e35ade-82d8-42d8-b082-b345e082f15b",
+          "name": "file",
+          "args": [
+            "{\"operation\":\"write\",\"path\":\"probe.py\",\"content\":\"alpha\\nbeta\\ngamma\\n\"}"
+          ]
+        },
+        {
+          "type": "chunk",
+          "time": 1795944799600,
+          "chunk": {
+            "type": "block-end",
+            "index": 2,
+            "block": {
+              "type": "tool-call",
+              "id": "call-94e35ade-82d8-42d8-b082-b345e082f15b",
+              "name": "file",
+              "arguments": "{\"operation\":\"write\",\"path\":\"probe.py\",\"content\":\"alpha\\nbeta\\ngamma\\n\"}"
+            }
+          }
+        },
+        {
+          "type": "chunk",
+          "time": 1795944799600,
+          "chunk": {
+            "type": "usage",
+            "usage": {
+              "inputTokens": 18,
+              "outputTokens": 32,
+              "totalTokens": 306
+            }
+          }
+        },
+        {
+          "type": "chunk",
+          "time": 1795944799600,
+          "chunk": {
+            "type": "finish",
+            "reason": {
+              "kind": "tool-calls"
+            }
+          }
+        }
+      ],
+      "usage": {
+        "inputTokens": 18,
+        "outputTokens": 32,
+        "totalTokens": 306
+      }
+    }
+  },
+  {
+    "seq": 10,
+    "type": "tool/call",
+    "time": 1795944799601,
+    "name": "file",
+    "callId": "call-94e35ade-82d8-42d8-b082-b345e082f15b",
+    "arguments": "{\"operation\":\"write\",\"path\":\"probe.py\",\"content\":\"alpha\\nbeta\\ngamma\\n\"}"
+  },
+  {
+    "seq": 11,
+    "type": "tool/result",
+    "time": 1795944799601,
+    "callId": "call-94e35ade-82d8-42d8-b082-b345e082f15b",
+    "isError": true,
+    "meta": null,
+    "error": {
+      "name": "ToolNotFoundError",
+      "code": "UNKNOWN_TOOL"
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "Error: unknown tool \"file\""
+      }
+    ]
+  },
+  {
+    "seq": 12,
+    "type": "step/end",
+    "time": 1795944799601
+  },
+  {
+    "seq": 13,
+    "type": "step/start",
+    "time": 1795944799602
+  },
+  {
+    "seq": 14,
+    "type": "assistant/message",
+    "time": 1795944800134,
+    "data": {
+      "turn": 1,
+      "step": 2,
+      "message": {
+        "id": "2dd36774-0ab0-4b47-b333-f8c584c9d375",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "text",
+            "text": "The requested tool \"file\" is not available. I cannot complete the sequence of operations as instructed."
+          }
+        ],
+        "source": {
+          "kind": "model",
+          "provider": "nvidia-nim",
+          "model": "nvidia/nemotron-3.5-bolt-e4b"
+        }
+      },
+      "stream": [
+        {
+          "type": "text-chunks",
+          "time0": 1795944799901,
+          "index": 1,
+          "dt": [
+            11,
+            11,
+            12,
+            11,
+            12,
+            12,
+            11,
+            22,
+            1,
+            12,
+            12,
+            47,
+            0,
+            0,
+            0,
+            11,
+            12,
+            12,
+            11
+          ],
+          "texts": [
+            "The",
+            " requested",
+            " tool",
+            " \"",
+            "file",
+            "\"",
+            " is",
+            " not",
+            " available",
+            ".",
+            " I",
+            " cannot",
+            " complete",
+            " the",
+            " sequence",
+            " of",
+            " operations",
+            " as",
+            " instructed",
+            "."
+          ]
+        },
+        {
+          "type": "chunk",
+          "time": 1795944800133,
+          "chunk": {
+            "type": "usage",
+            "usage": {
+              "inputTokens": 3,
+              "outputTokens": 21,
+              "totalTokens": 344
+            }
+          }
+        },
+        {
+          "type": "chunk",
+          "time": 1795944800133,
+          "chunk": {
+            "type": "finish",
+            "reason": {
+              "kind": "stop"
+            }
+          }
+        }
+      ],
+      "usage": {
+        "inputTokens": 3,
+        "outputTokens": 21,
+        "totalTokens": 344
+      }
+    }
+  },
+  {
+    "seq": 15,
+    "type": "step/end",
+    "time": 1795944800134
+  },
+  {
+    "seq": 16,
+    "type": "turn/end",
+    "time": 1795944800134,
+    "data": {
+      "turn": 1,
+      "reason": {
+        "kind": "completed"
+      }
+    }
+  }
+]

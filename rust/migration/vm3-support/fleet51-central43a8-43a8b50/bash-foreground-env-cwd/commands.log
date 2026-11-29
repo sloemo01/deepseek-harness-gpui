@@ -1,0 +1,38 @@
+# Exact principal commands used by lane bash-foreground-env-cwd
+# All source inspection used exact git object 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 or the immutable oracle checkout; no checkout/branch mutation.
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/bash-foreground-env-cwd
+cat /Users/devin/dsh-fleet51-runtime/build-manifest.json
+ls -l /tmp/dshcentralrel-target/release/dsh /tmp/dshcentralrel-target/release/dsh-gpui
+shasum -a 256 /tmp/dshcentralrel-target/release/dsh /tmp/dshcentralrel-target/release/dsh-gpui
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+git -C /Users/devin/repos/deepseek-harness-gpui diff --name-status 94dca89161d346718661593dcac0d0b06be36273 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- rust/crates/boot/app-boot/src/units/u093a rust/crates/shell rust/crates/subprocess rust/crates/session/working-directory rust/apps/dsh/src
+git -C /Users/devin/repos/deepseek-harness-gpui diff --unified=3 94dca89161d346718661593dcac0d0b06be36273 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n 'workingDirectory\|working_directory' 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n 'dsh_shell_tool_bash\|dsh-shell-tool-bash' 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- 'rust/**/*.rs' 'rust/**/Cargo.toml'
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n 'DSH_PROFILE\|DSH_NODE_EXECUTABLE\|DSH_INSTALL_DIR' 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- 'rust/**/*.rs'
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n 'ExecutionFacts' 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- 'rust/**/*.rs'
+git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/shell/bash-sandbox/src/units/u112b/mod.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/shell/shell-env/src/units/u114a/mod.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/subprocess/subprocess/src/execution.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/shell/bash-local/src/units/u110b/process.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh/src/runtime_boot.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/boot/app-boot/Cargo.toml
+git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:packages/bundle/base/cordis.patch.yml
+nl -ba /Users/devin/repos/deepseek-harness/packages/shell/tool-bash/src/index.ts
+nl -ba /Users/devin/repos/deepseek-harness/packages/shell/tool-bash/src/render.ts
+nl -ba /Users/devin/repos/deepseek-harness/packages/shell/shell-env/src/index.ts
+nl -ba /Users/devin/repos/deepseek-harness/packages/session/working-directory/src/index.ts
+nl -ba /Users/devin/repos/deepseek-harness/packages/shell/bash-local/src/index.ts
+nl -ba /Users/devin/repos/deepseek-harness/packages/bundle/base/cordis.patch.yml
+
+# Runtime serialization attempts (never acquired; exact loop bodies and outputs are in runtime-lock.log):
+mkdir /tmp/dsh51-runtime-lock
+cat /tmp/dsh51-runtime-lock/owner
+cat /tmp/dsh51-runtime-lock/pid
+ps -p <owner-pid> -o pid,ppid,etime,command
+
+# JSON/markdown artifact generation used python3 and shell redirection only inside this artifact directory.
+# Forbidden actions not run: cargo build/test, pnpm install/test, broad suites, product-source edits, commits, pushes, PRs, branch switches.

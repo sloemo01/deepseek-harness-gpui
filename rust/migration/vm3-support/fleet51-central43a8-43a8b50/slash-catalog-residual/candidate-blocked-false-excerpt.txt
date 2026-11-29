@@ -1,0 +1,8 @@
+                InputPhase::Plain
+            },
+            claim: command_claim,
+            inert: !session_present,
+            blocked: false,
+            removed,
+            running,
+            retryable_failure,

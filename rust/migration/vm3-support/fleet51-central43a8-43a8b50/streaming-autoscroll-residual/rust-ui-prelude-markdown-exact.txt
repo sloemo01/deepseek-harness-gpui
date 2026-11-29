@@ -1,0 +1,58 @@
+--- rust/crates/ui-prelude/src/markdown.rs:1-32 @ 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0
+     1	//! CommonMark/GFM presentation data with source-offset identity during streaming.
+     2	
+     3	use std::ops::Range;
+     4	
+     5	pub use pulldown_cmark::{Alignment, CodeBlockKind, HeadingLevel, Tag};
+     6	use pulldown_cmark::{Event, Options, Parser};
+     7	
+     8	#[derive(Clone, Debug, PartialEq)]
+     9	pub enum MarkdownKind {
+    10	    Container(Tag<'static>),
+    11	    CodeBlock { info: Option<String>, text: String },
+    12	    Text(String),
+    13	    InlineCode(String),
+    14	    SoftBreak,
+    15	    HardBreak,
+    16	    Rule,
+    17	    TaskMarker(bool),
+    18	    FootnoteReference(String),
+    19	}
+    20	
+    21	/// A block or inline node. Code blocks keep their source text separate from inline styling.
+    22	#[derive(Clone, Debug, PartialEq)]
+    23	pub struct MarkdownNode {
+    24	    pub source: Range<usize>,
+    25	    pub kind: MarkdownKind,
+    26	    pub children: Vec<Self>,
+    27	}
+    28	
+    29	/// Parse a settled document. Raw HTML is not presented or executed.
+    30	pub fn parse(source: &str) -> Vec<MarkdownNode> {
+    31	    parse_at(source, 0)
+    32	}
+--- rust/crates/ui-prelude/src/markdown.rs:99-122 @ 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0
+    99	/// Streaming blocks retain their absolute source offset when they move from tail to prefix.
+   100	/// Use `(generation(), node.source.start)` as the render identity for a top-level block.
+   101	#[derive(Default)]
+   102	pub struct StreamingMarkdown {
+   103	    source: String,
+   104	    generation: u64,
+   105	    cut: usize,
+   106	    frozen: Vec<MarkdownNode>,
+   107	    tail: Vec<MarkdownNode>,
+   108	    document_links: bool,
+   109	    settled: bool,
+   110	}
+   111	
+   112	impl StreamingMarkdown {
+   113	    pub fn generation(&self) -> u64 {
+   114	        self.generation
+   115	    }
+   116	
+   117	    pub fn blocks(&self) -> impl Iterator<Item = &MarkdownNode> {
+   118	        self.frozen.iter().chain(&self.tail)
+   119	    }
+   120	
+   121	    /// Replace a cumulative snapshot. A non-append snapshot invalidates prior render identities.
+   122	    pub fn update(&mut self, source: &str) {

@@ -1,0 +1,5 @@
+2026-11-29T09:30:53Z python3 driver/generate_static_evidence.py
+2026-11-29T09:31:41Z python3 driver/generate_static_evidence.py  # rerun after excerpt line correction
+2026-11-29T09:31:41Z sha256/stat verification embedded in Python; output logs/binary-verification.json
+2026-11-29T09:32:43Z mkdir /tmp/dsh51-runtime-lock atomic probe; output logs/runtime-lock-attempt.json
+Exact git commands: see mechanical-grep.txt and logs/exact-commands.txt

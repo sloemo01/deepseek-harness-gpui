@@ -1,0 +1,93 @@
+{
+  "sample_skewed_oracle": {
+    "items": [
+      "a/1",
+      "a/2",
+      "b/1"
+    ],
+    "shown": 2,
+    "total": 2
+  },
+  "glob_unicode_command_oracle": [
+    "--files",
+    "--glob=é/*.ts",
+    "--sort=modified",
+    "--no-ignore",
+    "--hidden",
+    "--glob=!**/.git",
+    "--glob=!**/.git/**",
+    "--glob=!**/.svn",
+    "--glob=!**/.svn/**",
+    "--glob=!**/.hg",
+    "--glob=!**/.hg/**",
+    "--glob=!**/.bzr",
+    "--glob=!**/.bzr/**",
+    "--glob=!**/.jj",
+    "--glob=!**/.jj/**",
+    "--glob=!**/.sl",
+    "--glob=!**/.sl/**"
+  ],
+  "glob_ascii_command_oracle": [
+    "--files",
+    "--glob=src/**/*.ts",
+    "--sort=modified",
+    "--no-ignore",
+    "--hidden",
+    "--glob=!**/.git",
+    "--glob=!**/.git/**",
+    "--glob=!**/.svn",
+    "--glob=!**/.svn/**",
+    "--glob=!**/.hg",
+    "--glob=!**/.hg/**",
+    "--glob=!**/.bzr",
+    "--glob=!**/.bzr/**",
+    "--glob=!**/.jj",
+    "--glob=!**/.jj/**",
+    "--glob=!**/.sl",
+    "--glob=!**/.sl/**"
+  ],
+  "grep_scalar_record_oracle": {
+    "ok": false,
+    "error": "grep received malformed ripgrep --json output (a record is not an object)"
+  },
+  "grep_fractional_line_oracle": {
+    "ok": true,
+    "value": [
+      {
+        "path": "a",
+        "lineNumber": 1.5,
+        "line": "x"
+      }
+    ]
+  },
+  "grep_negative_line_oracle": {
+    "ok": true,
+    "value": [
+      {
+        "path": "a",
+        "lineNumber": -2,
+        "line": "x"
+      }
+    ]
+  },
+  "parse_glob_blank": {
+    "ok": false,
+    "error": "invalid arguments: pattern must be a non-empty string"
+  },
+  "parse_grep_whitespace_pattern": {
+    "ok": true,
+    "value": {
+      "pattern": "   "
+    }
+  },
+  "parse_grep_include_empty": {
+    "ok": true,
+    "value": {
+      "pattern": "x"
+    }
+  },
+  "parse_grep_include_blank": {
+    "ok": false,
+    "error": "invalid arguments: include must be a non-empty glob when given"
+  }
+}

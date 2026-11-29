@@ -1,0 +1,35 @@
+# exact commit 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 rust/crates/boot/app-boot/src/units/u093a/factories.rs:982-1015
+   982	struct CommandsPlugin {
+   983	    runtime: Arc<CommandRuntime>,
+   984	}
+   985	
+   986	#[async_trait]
+   987	impl Plugin for CommandsPlugin {
+   988	    fn name(&self) -> &'static str {
+   989	        "commands"
+   990	    }
+   991	
+   992	    async fn apply(&self, ctx: &Context) -> Result<()> {
+   993	        ctx.provide("commands", self.runtime.clone())?;
+   994	        let mirror: Arc<dyn dsh_cordis::js_bridge::JsCommandMirror> =
+   995	            CommandRuntimeMirror::new(self.runtime.clone());
+   996	        ctx.provide(
+   997	            dsh_cordis::js_bridge::JS_COMMAND_MIRROR_SERVICE_KEY,
+   998	            Arc::new(dsh_cordis::js_bridge::JsCommandMirrorService(mirror)),
+   999	        )?;
+  1000	        Ok(())
+  1001	    }
+  1002	}
+  1003	
+  1004	struct CommandsFactory;
+  1005	
+  1006	impl NativeFactory for CommandsFactory {
+  1007	    fn required_services(&self) -> &[String] {
+  1008	        &[]
+  1009	    }
+  1010	
+  1011	    fn create(&self, _: Value) -> Result<Arc<dyn Plugin>> {
+  1012	        Ok(Arc::new(CommandsPlugin {
+  1013	            runtime: Arc::new(CommandRuntime::new()),
+  1014	        }))
+  1015	    }

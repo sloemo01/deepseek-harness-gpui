@@ -1,0 +1,32 @@
+# Exact commands / methods used (all read-only except writes inside this artifact directory and /tmp/dsh51-workspace-ownership-race-runtime)
+
+Times are UTC; shell commands are reproduced as run or as the exact command shape used by the harness.
+
+1. `2026-11-29T09:35:44.984423+00:00` artifact setup:
+   `mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/workspace-ownership-race`
+2. Manifest inspection/freshness:
+   `ls -l /Users/devin/dsh-fleet51-runtime/build-manifest.json && python3 -m json.tool /Users/devin/dsh-fleet51-runtime/build-manifest.json`
+   `ls -l /tmp/dshcentralrel-target/release/dsh /tmp/dshcentralrel-target/release/dsh-gpui`
+   `shasum -a 256 /tmp/dshcentralrel-target/release/dsh /tmp/dshcentralrel-target/release/dsh-gpui`
+   `stat -f '%N %m %Sm %z' /tmp/dshcentralrel-target/release/dsh /tmp/dshcentralrel-target/release/dsh-gpui`
+3. Exact commit availability:
+   `git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0`
+4. Exact-source greps/shows (never the mutable parent checkout), examples:
+   `git -C /Users/devin/repos/deepseek-harness-gpui grep -n "session/create\|session/rename\|session_create\|session_rename\|SessionCommandServing\|command_port" 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- rust/apps/web/src/backend.rs rust/crates/api/session-controller/src/units/u002`
+   `git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/web/src/backend.rs`
+   `git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/session/session-persistence/src/runtime.rs`
+   `git -C /Users/devin/repos/deepseek-harness-gpui diff 2af33fae601a4cfcadca2582fa313f4737286564 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- rust/apps/web/src/backend.rs rust/crates/api/session-controller/src/units/u002`
+5. Static extraction/comparison:
+   `python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/workspace-ownership-race/generate_static_evidence.py`
+6. First runtime measurement (harness acquired `/tmp/dsh51-runtime-lock` before launching desktop-host processes):
+   `python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/workspace-ownership-race/runtime_validate.py > runtime-validate.stdout.log 2> runtime-validate.stderr.log; echo $? > runtime-validate.exitcode`
+   Exit code: `0`; result preserved as `runtime-result-first.json`.
+7. Second/primary runtime measurement with explicit projection-alias probe:
+   `python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/workspace-ownership-race/runtime_validate.py > runtime-validate-second.stdout.log 2> runtime-validate-second.stderr.log; echo $? > runtime-validate-second.exitcode`
+   Exit code: `0`; result is `runtime-result.json`.
+8. Harness launch shape inside the serialized lock (exact argv executed after fork):
+   `/tmp/dshcentralrel-target/release/dsh desktop-host /Users/devin/repos/deepseek-harness /tmp/dsh51-workspace-ownership-race-runtime/profile-desktop`
+   Environment additions: `DSH_HOME=/tmp/dsh51-workspace-ownership-race-runtime/home`, `DSH_RUNTIME_DIR=/Users/devin/repos/deepseek-harness`.
+9. Runtime API probes used HTTP POSTs to `/api/session/create`, `/api/session/rename`, `/api/session/events`, `/api/session/projections`, and `/api/session/list`; exact request/response JSON is in `runtime-result.json`.
+10. Cleanup verification:
+    `[ -e /tmp/dsh51-workspace-ownership-race-runtime ]` → absent; the harness removed the temp tree and released `/tmp/dsh51-runtime-lock` before another lane acquired it.

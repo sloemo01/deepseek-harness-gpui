@@ -1,0 +1,1338 @@
+===== main.rs:5228-5245 exact candidate 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0
+  5228	                    this.runtime.update(cx, |runtime, cx| {
+  5229	                        runtime.error = Some(text);
+  5230	                        cx.notify();
+  5231	                    });
+  5232	                }
+  5233	                InputBarEvent::Stop => this.stop_composer(cx),
+  5234	                InputBarEvent::RetryContinuation => this.retry_composer_continuation(cx),
+  5235	                InputBarEvent::ToggleCommandMenu => {
+  5236	                    let focus = this.composer.read(cx).editor().read(cx).focus_handle(cx);
+  5237	                    window.focus(&focus);
+  5238	                    this.toggle_composer_command_menu(cx);
+  5239	                }
+  5240	                InputBarEvent::CommandMenuKey(key) => {
+  5241	                    this.handle_command_menu_key(key, cx);
+  5242	                }
+  5243	                InputBarEvent::RequestWorkspace => this.toggle_workspace_picker(window, cx),
+  5244	            },
+  5245	        );
+===== main.rs:5448-5454 exact candidate 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0
+  5448	        let hero_entity = entity.clone();
+  5449	        let hero_dispatch: Rc<dyn Fn(HeroGesture, &mut Window, &mut App)> =
+  5450	            Rc::new(move |gesture, window, cx| {
+  5451	                let _ = hero_entity.update(cx, |this, cx| match gesture {
+  5452	                    HeroGesture::ToggleWorkspaceMenu => this.toggle_workspace_picker(window, cx),
+  5453	                });
+  5454	            });
+===== main.rs:11070-11137 exact candidate 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0
+ 11070	    fn close_workspace_picker(&mut self, cx: &mut Context<Self>) {
+ 11071	        self.workspace_picker_open = false;
+ 11072	        self.workspace_picker = None;
+ 11073	        self.workspace_picker_subscription = None;
+ 11074	        cx.notify();
+ 11075	    }
+ 11076	
+ 11077	    fn workspace_choice_projection(&self, cx: &App) -> (Vec<WorkspaceChoice>, Option<String>) {
+ 11078	        let runtime = self.runtime.read(cx);
+ 11079	        let workspaces = runtime.workspaces.as_ref().map(|model| model.snapshot());
+ 11080	        let sessions = runtime.sessions.as_ref().map(|model| model.list_snapshot());
+ 11081	        let active = runtime.active_session_id.clone();
+ 11082	        let selected = self.pending_workspace_id.clone().or_else(|| {
+ 11083	            workspaces.as_ref().and_then(|snapshot| {
+ 11084	                sessions.as_ref().and_then(|list| {
+ 11085	                    active.as_ref().and_then(|session| {
+ 11086	                        workspace_location_for_session(snapshot, list, session)
+ 11087	                            .map(|(workspace_id, _)| workspace_id)
+ 11088	                    })
+ 11089	                })
+ 11090	            })
+ 11091	        });
+ 11092	        let choices = workspaces
+ 11093	            .map(|snapshot| {
+ 11094	                snapshot
+ 11095	                    .items
+ 11096	                    .iter()
+ 11097	                    .map(|workspace| WorkspaceChoice {
+ 11098	                        id: workspace.workspace_id.clone(),
+ 11099	                        title: workspace.title.clone(),
+ 11100	                        path: workspace.path.clone(),
+ 11101	                        selected: selected.as_deref() == Some(workspace.workspace_id.as_str()),
+ 11102	                    })
+ 11103	                    .collect()
+ 11104	            })
+ 11105	            .unwrap_or_default();
+ 11106	        (choices, selected)
+ 11107	    }
+ 11108	
+ 11109	    fn toggle_workspace_picker(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+ 11110	        if self.workspace_picker_open {
+ 11111	            self.close_workspace_picker(cx);
+ 11112	            return;
+ 11113	        }
+ 11114	        let (choices, selected) = self.workspace_choice_projection(cx);
+ 11115	        let picker = cx
+ 11116	            .new(|cx| WorkspacePicker::new(choices, selected.as_deref(), true, false, window, cx));
+ 11117	        let subscription = cx.subscribe(&picker, |this, _, event, cx| {
+ 11118	            match event {
+ 11119	                WorkspacePickerEvent::Pick(workspace_id) => {
+ 11120	                    let workspace_id = workspace_id.clone();
+ 11121	                    this.pending_workspace_id = Some(workspace_id.clone());
+ 11122	                    this.close_workspace_picker(cx);
+ 11123	                    this.start_workspace_session(workspace_id, cx);
+ 11124	                }
+ 11125	                WorkspacePickerEvent::AddWorkspace => {
+ 11126	                    this.close_workspace_picker(cx);
+ 11127	                    this.add_workspace(cx);
+ 11128	                }
+ 11129	                WorkspacePickerEvent::Dismiss => this.close_workspace_picker(cx),
+ 11130	            }
+ 11131	            cx.notify();
+ 11132	        });
+ 11133	        self.workspace_picker = Some(picker);
+ 11134	        self.workspace_picker_subscription = Some(subscription);
+ 11135	        self.workspace_picker_open = true;
+ 11136	        cx.notify();
+ 11137	    }
+===== main.rs:11139-11179 exact candidate 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0
+ 11139	    fn add_workspace(&mut self, cx: &mut Context<Self>) {
+ 11140	        if self.workspace_action_busy {
+ 11141	            return;
+ 11142	        }
+ 11143	        let Some(workspaces) = self.runtime.read(cx).workspaces.clone() else {
+ 11144	            return;
+ 11145	        };
+ 11146	        self.workspace_action_busy = true;
+ 11147	        let picker = self.directory_picker.clone();
+ 11148	        cx.spawn(async move |this, cx| {
+ 11149	            let picked = picker.pick(cx.clone()).await;
+ 11150	            let outcome = match picked {
+ 11151	                Ok(Some(path)) => {
+ 11152	                    match workspaces
+ 11153	                        .create(workspace_api::WorkspaceCreateRequest { path })
+ 11154	                        .await
+ 11155	                    {
+ 11156	                        workspace_api::RemoteResult::Ok(value) => Ok(value.workspace.workspace_id),
+ 11157	                        workspace_api::RemoteResult::Err(error) => {
+ 11158	                            Err(format!("{}: {}", error.code, error.message))
+ 11159	                        }
+ 11160	                    }
+ 11161	                }
+ 11162	                Ok(None) => Ok(String::new()),
+ 11163	                Err(error) => Err(error),
+ 11164	            };
+ 11165	            let _ = this.update(cx, |this, cx| {
+ 11166	                this.workspace_action_busy = false;
+ 11167	                match outcome {
+ 11168	                    Ok(workspace_id) if !workspace_id.is_empty() => {
+ 11169	                        this.start_workspace_session(workspace_id, cx);
+ 11170	                    }
+ 11171	                    Ok(_) => {}
+ 11172	                    Err(error) => {
+ 11173	                        this.show_workspace_message(error, cx);
+ 11174	                    }
+ 11175	                }
+ 11176	                cx.notify();
+ 11177	            });
+ 11178	        })
+ 11179	        .detach();
+===== main.rs:11330-11347 exact candidate 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0
+ 11330	
+ 11331	    /// Show one bounded Workspace notice. A newer gesture replaces the older
+ 11332	    /// string rather than accumulating toast history in the shell.
+ 11333	    fn show_workspace_message(&mut self, message: String, cx: &mut Context<Self>) {
+ 11334	        self.workspace_notice = Some(message);
+ 11335	        self.workspace_notice_generation = self.workspace_notice_generation.wrapping_add(1);
+ 11336	        let generation = self.workspace_notice_generation;
+ 11337	        self.workspace_notice_timer = Some(cx.spawn(async move |this, cx| {
+ 11338	            Timer::after(Duration::from_secs(4)).await;
+ 11339	            let _ = this.update(cx, |this, cx| {
+ 11340	                if this.workspace_notice_generation == generation {
+ 11341	                    this.workspace_notice = None;
+ 11342	                    cx.notify();
+ 11343	                }
+ 11344	            });
+ 11345	        }));
+ 11346	        cx.notify();
+ 11347	    }
+===== main.rs:19664-19750 exact candidate 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0
+ 19664	        let (workspace_choices, selected_workspace_id) = self.workspace_choice_projection(cx);
+ 19665	        let workspace_chip_label = selected_workspace_id.as_deref().and_then(|selected| {
+ 19666	            workspace_choices
+ 19667	                .iter()
+ 19668	                .find(|choice| choice.id == selected)
+ 19669	                .map(|choice| choice.title.clone())
+ 19670	        });
+ 19671	        let workspace_chip = render_workspace_chip(
+ 19672	            workspace_chip_label.as_deref(),
+ 19673	            self.workspace_picker_open,
+ 19674	            chat_language,
+ 19675	            &self.hero_dispatch,
+ 19676	            cx,
+ 19677	        );
+ 19678	        let body = if blank {
+ 19679	            div()
+ 19680	                .flex()
+ 19681	                .flex_1()
+ 19682	                .items_center()
+ 19683	                .justify_center()
+ 19684	                .min_w_0()
+ 19685	                .px(px(conv::HERO_PADDING_X))
+ 19686	                .child(
+ 19687	                    div()
+ 19688	                        .flex()
+ 19689	                        .flex_col()
+ 19690	                        .items_center()
+ 19691	                        .gap(px(8.0))
+ 19692	                        .pb(px(32.0))
+ 19693	                        .w_full()
+ 19694	                        .max_w(px(cm::card_max_width(column) + 2.0 * cm::SIDE_CLEARANCE))
+ 19695	                        .child(
+ 19696	                            div()
+ 19697	                                .flex()
+ 19698	                                .flex_wrap()
+ 19699	                                .items_center()
+ 19700	                                .justify_center()
+ 19701	                                .gap(px(conv::HERO_HEADLINE_GAP))
+ 19702	                                .text_size(px(conv::HERO_HEADLINE_SIZE))
+ 19703	                                .line_height(px(conv::HERO_HEADLINE_LINE_HEIGHT))
+ 19704	                                .font_weight(FontWeight(conv::HERO_HEADLINE_WEIGHT))
+ 19705	                                .text_color(p.alias_label_primary)
+ 19706	                                .child(FishLogo::new(34.0))
+ 19707	                                .child(
+ 19708	                                    div()
+ 19709	                                        .flex()
+ 19710	                                        .items_center()
+ 19711	                                        .gap(px(conv::HERO_TITLE_GAP))
+ 19712	                                        .child(cx.t(ns::CONVERSATION, "hero.headline"))
+ 19713	                                        .child(
+ 19714	                                            div()
+ 19715	                                                .mt(px(2.0))
+ 19716	                                                .pt(px(1.0))
+ 19717	                                                .px(px(7.0))
+ 19718	                                                .border(px(0.5))
+ 19719	                                                .border_color(p.alias_interactive_bg_hover)
+ 19720	                                                .rounded(px(radius::PILL))
+ 19721	                                                .bg(p.alias_state_business_tertiary)
+ 19722	                                                .text_color(p.alias_label_primary_bluish)
+ 19723	                                                .font_family(typography.code_family.clone())
+ 19724	                                                .text_size(px(12.0))
+ 19725	                                                .line_height(px(18.0))
+ 19726	                                                .font_weight(FontWeight::MEDIUM)
+ 19727	                                                .whitespace_nowrap()
+ 19728	                                                .child(cx.t(ns::CONVERSATION, "hero.preview")),
+ 19729	                                        ),
+ 19730	                                ),
+ 19731	                        )
+ 19732	                        .child(
+ 19733	                            div()
+ 19734	                                .relative()
+ 19735	                                .flex()
+ 19736	                                .items_center()
+ 19737	                                .gap(px(2.0))
+ 19738	                                .w_full()
+ 19739	                                .mt(px(4.0))
+ 19740	                                .pl(px(20.0))
+ 19741	                                .pr(px(16.0))
+ 19742	                                .child(workspace_chip)
+ 19743	                                .when_some(self.workspace_picker.clone(), |row, picker| {
+ 19744	                                    row.child(
+ 19745	                                        div().absolute().top(px(30.0)).left(px(20.0)).child(picker),
+ 19746	                                    )
+ 19747	                                }),
+ 19748	                        )
+ 19749	                        .child(self.agent_preset_seat.clone())
+ 19750	                        .child({
+===== u163a/view.rs:550-668 exact candidate 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0
+   550	impl WorkspacePicker {
+   551	    pub fn new(
+   552	        choices: Vec<WorkspaceChoice>,
+   553	        selected: Option<&str>,
+   554	        add_available: bool,
+   555	        add_only: bool,
+   556	        window: &mut Window,
+   557	        cx: &mut Context<Self>,
+   558	    ) -> Self {
+   559	        let mut choices = choices;
+   560	        for choice in &mut choices {
+   561	            choice.selected = selected == Some(choice.id.as_str());
+   562	        }
+   563	        let rows = picker_rows(&choices, "");
+   564	        let list = cx.new(|cx| NavigationList::new(NavigationMode::WorkspacePicker, rows, cx));
+   565	        let search_input = cx.new(|cx| {
+   566	            let mut input = ComposerInput::new(Draft::new(""), "", cx);
+   567	            input.set_can_submit(|_| false);
+   568	            input.set_enter_arbitration(|_| true);
+   569	            input
+   570	        });
+   571	        let mut subscriptions = Vec::new();
+   572	        subscriptions.push(cx.subscribe(&list, |_, _, event, cx| {
+   573	            match event {
+   574	                NavigationEvent::SwitchWorkspace(id) => {
+   575	                    cx.emit(WorkspacePickerEvent::Pick(id.to_string()))
+   576	                }
+   577	                NavigationEvent::Dismiss => cx.emit(WorkspacePickerEvent::Dismiss),
+   578	                _ => {}
+   579	            }
+   580	            cx.notify();
+   581	        }));
+   582	        subscriptions.push(cx.subscribe(&search_input, |view, input, event, cx| {
+   583	            if *event == ComposerInputEvent::DraftChanged {
+   584	                view.query = input.read(cx).draft().text().replace('\n', "");
+   585	                view.refresh_rows(cx);
+   586	            }
+   587	        }));
+   588	        let locale = cx
+   589	            .try_global::<Catalog>()
+   590	            .map_or(Locale::En, |catalog| catalog.locale());
+   591	        let this = Self {
+   592	            copy: workspace_copy(locale),
+   593	            choices,
+   594	            list,
+   595	            search_input,
+   596	            query: String::new(),
+   597	            add_available,
+   598	            add_busy: false,
+   599	            add_only,
+   600	            add_focus: cx.focus_handle().tab_stop(true),
+   601	            _subscriptions: subscriptions,
+   602	        };
+   603	        this.list.read(cx).focus_current(window);
+   604	        this
+   605	    }
+   606	
+   607	    pub fn set_add_busy(&mut self, busy: bool, cx: &mut Context<Self>) {
+   608	        self.add_busy = busy;
+   609	        cx.notify();
+   610	    }
+   611	
+   612	    pub fn replace_choices(&mut self, choices: Vec<WorkspaceChoice>, cx: &mut Context<Self>) {
+   613	        self.choices = choices;
+   614	        self.refresh_rows(cx);
+   615	    }
+   616	
+   617	    fn refresh_rows(&mut self, cx: &mut Context<Self>) {
+   618	        // The real Window is required for focus-preserving row replacement; the
+   619	        // next render performs it. Notify now so that render is scheduled.
+   620	        cx.notify();
+   621	    }
+   622	
+   623	    fn filtered_indices(&self) -> Vec<usize> {
+   624	        filtered_choice_indices(&self.choices, &self.query)
+   625	    }
+   626	
+   627	    fn render_footer(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+   628	        if !self.add_available {
+   629	            return None;
+   630	        }
+   631	        let p = cx.theme().palette;
+   632	        let copy = self.copy;
+   633	        let busy = self.add_busy;
+   634	        Some(
+   635	            div()
+   636	                .id("workspace-picker-add")
+   637	                .flex()
+   638	                .items_center()
+   639	                .h(px(36.0))
+   640	                .mx(px(-4.0))
+   641	                .px(px(12.0))
+   642	                .gap(px(8.0))
+   643	                .cursor_pointer()
+   644	                .text_color(if busy {
+   645	                    p.alias_label_dimmed
+   646	                } else {
+   647	                    p.alias_label_primary
+   648	                })
+   649	                .hover(move |s| {
+   650	                    if busy {
+   651	                        s
+   652	                    } else {
+   653	                        s.bg(p.alias_interactive_bg_hover)
+   654	                    }
+   655	                })
+   656	                .track_focus(&self.add_focus)
+   657	                .focus_ring(cx)
+   658	                .on_click(cx.listener(|_, _, _, cx| cx.emit(WorkspacePickerEvent::AddWorkspace)))
+   659	                .child(
+   660	                    icon("plus-outline")
+   661	                        .size(16.0)
+   662	                        .color(p.alias_label_secondary),
+   663	                )
+   664	                .child(copy.t("menu.addWorkspace"))
+   665	                .into_any_element(),
+   666	        )
+   667	    }
+   668	}
+===== u163a/view.rs:670-755 exact candidate 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0
+   670	fn picker_rows(choices: &[WorkspaceChoice], query: &str) -> Vec<NavigationRow> {
+   671	    let suffix_rows: Vec<(String, String, String)> = choices
+   672	        .iter()
+   673	        .map(|choice| (choice.id.clone(), choice.title.clone(), choice.path.clone()))
+   674	        .collect();
+   675	    let suffixes = distinguishing_path_suffixes(&suffix_rows);
+   676	    filtered_choice_indices(choices, query)
+   677	        .into_iter()
+   678	        .map(|index| {
+   679	            let choice = &choices[index];
+   680	            NavigationRow::WorkspaceChoice {
+   681	                id: choice.id.clone().into(),
+   682	                title: choice.title.clone().into(),
+   683	                detail: suffixes.get(&choice.id).cloned().map(Into::into),
+   684	                path: Some(choice.path.clone().into()),
+   685	                selected: choice.selected,
+   686	            }
+   687	        })
+   688	        .collect()
+   689	}
+   690	
+   691	fn filtered_choice_indices(choices: &[WorkspaceChoice], query: &str) -> Vec<usize> {
+   692	    if query.trim().is_empty() {
+   693	        return (0..choices.len()).collect();
+   694	    }
+   695	    let indexed: Vec<(usize, WorkspaceChoice)> = choices.iter().cloned().enumerate().collect();
+   696	    let index = TextSearchIndex::new(indexed, |(_, choice)| SearchKeys {
+   697	        fuzzy: vec![choice.title.clone()],
+   698	        substring: vec![choice.path.clone(), choice.id.clone()],
+   699	    });
+   700	    index
+   701	        .search(query)
+   702	        .into_iter()
+   703	        .map(|(index, _)| index)
+   704	        .collect()
+   705	}
+   706	
+   707	impl Render for WorkspacePicker {
+   708	    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+   709	        // Query edits can originate from the input entity before this parent is
+   710	        // repainted; perform focus-preserving publication here where Window exists.
+   711	        let rows = picker_rows(&self.choices, &self.query);
+   712	        self.list
+   713	            .update(cx, |list, cx| list.replace_rows(rows, window, cx));
+   714	        let p = cx.theme().palette;
+   715	        let copy = self.copy;
+   716	        let input = self.search_input.clone();
+   717	        let show_search = !self.add_only && self.choices.len() > 1;
+   718	        let header = show_search.then(|| {
+   719	            div()
+   720	                .flex()
+   721	                .items_center()
+   722	                .h(px(32.0))
+   723	                .mx(px(4.0))
+   724	                .mb(px(4.0))
+   725	                .px(px(8.0))
+   726	                .gap(px(6.0))
+   727	                .rounded(px(8.0))
+   728	                .border(px(0.5))
+   729	                .border_color(p.alias_border_l3)
+   730	                .child(
+   731	                    icon("search-outline")
+   732	                        .size(16.0)
+   733	                        .color(p.alias_label_tertiary),
+   734	                )
+   735	                .child(div().flex_1().min_w_0().child(input))
+   736	                .into_any_element()
+   737	        });
+   738	        let choices: AnyElement = if self.filtered_indices().is_empty() {
+   739	            div()
+   740	                .h(px(72.0))
+   741	                .flex()
+   742	                .items_center()
+   743	                .justify_center()
+   744	                .text_size(px(13.0))
+   745	                .text_color(p.alias_label_tertiary)
+   746	                .child(copy.t("picker.noResults"))
+   747	                .into_any_element()
+   748	        } else if self.add_only {
+   749	            div().into_any_element()
+   750	        } else {
+   751	            self.list.clone().into_any_element()
+   752	        };
+   753	        workspace_picker(header, choices, self.render_footer(cx), cx)
+   754	    }
+   755	}
+===== u163a/view.rs:757-806 exact candidate 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0
+   757	/// Pure presentation data for the workspace adoption error dialog.
+   758	#[derive(Clone, Debug, PartialEq)]
+   759	pub struct WorkspaceFolderError {
+   760	    pub message: String,
+   761	    pub retrying: bool,
+   762	}
+   763	
+   764	/// Render the folder error dialog content in the same 360px modal family.
+   765	pub fn workspace_folder_error(
+   766	    error: &WorkspaceFolderError,
+   767	    copy: WorkspaceCopy,
+   768	    cx: &gpui::App,
+   769	) -> impl IntoElement {
+   770	    let p = cx.theme().palette;
+   771	    div()
+   772	        .flex()
+   773	        .flex_col()
+   774	        .w(px(360.0))
+   775	        .rounded(px(16.0))
+   776	        .bg(p.alias_bg_layer_2)
+   777	        .shadow(cx.theme().elevation_prominent(p.alias_border_l1))
+   778	        .p(px(20.0))
+   779	        .gap(px(12.0))
+   780	        .child(
+   781	            div()
+   782	                .text_size(px(16.0))
+   783	                .font_weight(gpui::FontWeight::SEMIBOLD)
+   784	                .child(copy.t("folderError.title")),
+   785	        )
+   786	        .child(
+   787	            div()
+   788	                .text_size(px(13.0))
+   789	                .line_height(px(20.0))
+   790	                .text_color(p.alias_label_secondary)
+   791	                .child(error.message.clone()),
+   792	        )
+   793	        .child(
+   794	            div()
+   795	                .id("folder-error-retry")
+   796	                .flex()
+   797	                .items_center()
+   798	                .justify_center()
+   799	                .h(px(32.0))
+   800	                .rounded(px(8.0))
+   801	                .bg(p.alias_brand_primary)
+   802	                .text_color(p.alias_label_primary_foreground)
+   803	                .cursor_pointer()
+   804	                .child(copy.t("folderError.retry")),
+   805	        )
+   806	}
+===== ui-prelude/navigation.rs:1-30 exact candidate 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0
+     1	//! Native sidebar rows, workspace choices, and keyboard traversal.
+     2	//!
+     3	//! Callers project the visible rows from their session/workspace state and
+     4	//! subscribe to `NavigationEvent`. Focus is local to the list.
+     5	
+     6	use std::collections::HashMap;
+     7	use std::f32::consts::TAU;
+     8	use std::time::Duration;
+     9	
+    10	use gpui::{
+    11	    Animation, AnimationExt, AnyElement, App, Context, Div, EventEmitter, FocusHandle,
+    12	    KeyDownEvent, Render, ScrollHandle, SharedString, Stateful, Transformation, Visibility, Window,
+    13	    div, prelude::*, px, radians, relative, svg,
+    14	};
+    15	
+    16	use crate::components::{scroll_area_rows, truncated};
+    17	use crate::icons::{IconWeight, icon_asset_path};
+    18	use crate::metrics::{radius, sidebar};
+    19	use crate::{ActiveTheme, Elevation, FocusRing, InputModality, icon};
+    20	
+    21	const ROW_GAP: f32 = 2.0;
+    22	pub(crate) const WORKSPACE_CHOICE_HEIGHT: f32 = 34.0;
+    23	pub(crate) const VISIBLE_WORKSPACE_CHOICES: usize = 6;
+    24	const TREE_INDENT: f32 = 12.0;
+    25	const SLOT_WIDTH: f32 = 16.0;
+    26	const SLOT_HEIGHT: f32 = 20.0;
+    27	
+    28	#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+    29	pub enum NavigationId {
+    30	    Workspace(SharedString),
+===== ui-prelude/navigation.rs:250-334 exact candidate 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0
+   250	    fn on_key(
+   251	        &mut self,
+   252	        id: &NavigationId,
+   253	        event: &KeyDownEvent,
+   254	        window: &mut Window,
+   255	        cx: &mut Context<Self>,
+   256	    ) {
+   257	        if event.keystroke.modifiers.modified() {
+   258	            return;
+   259	        }
+   260	        let Some(index) = self.index_of(id) else {
+   261	            return;
+   262	        };
+   263	        match keyboard_command(&self.rows, index, self.mode, &event.keystroke.key) {
+   264	            Some(KeyboardCommand::Focus(index)) => {
+   265	                InputModality::set(cx, InputModality::Keyboard);
+   266	                self.focus_row(index, window);
+   267	            }
+   268	            Some(KeyboardCommand::Emit(action)) => {
+   269	                if !event.is_held {
+   270	                    cx.emit(action);
+   271	                }
+   272	            }
+   273	            None => return,
+   274	        }
+   275	        cx.stop_propagation();
+   276	    }
+   277	}
+   278	
+   279	impl Render for NavigationList {
+   280	    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+   281	        let rows = self.rows.iter().map(|row| {
+   282	            let id = row.id();
+   283	            let focus = self.handles[&id].clone();
+   284	            let (title, path) = row.tooltip();
+   285	            let element = row_element(row, self.mode, cx).track_focus(&focus);
+   286	            let element = match self.mode {
+   287	                NavigationMode::Tree => element.focus_ring_inset(cx),
+   288	                NavigationMode::WorkspacePicker => {
+   289	                    let hover = cx.theme().palette.alias_interactive_bg_hover;
+   290	                    element.focus(move |style| style.bg(hover))
+   291	                }
+   292	            };
+   293	            let click_id = id.clone();
+   294	            element
+   295	                .tooltip(move |_, cx| {
+   296	                    cx.new(|_| NavigationTooltip(title.clone(), path.clone()))
+   297	                        .into()
+   298	                })
+   299	                .on_click(cx.listener(move |this, event: &gpui::ClickEvent, _, cx| {
+   300	                    // GPUI also synthesizes a click on Enter/Space key-up.
+   301	                    if event.is_keyboard() {
+   302	                        return;
+   303	                    }
+   304	                    if let Some(index) = this.index_of(&click_id) {
+   305	                        cx.emit(this.rows[index].activation());
+   306	                    }
+   307	                }))
+   308	                .on_key_down(cx.listener(move |this, event, window, cx| {
+   309	                    if focus.is_focused(window) {
+   310	                        this.on_key(&id, event, window, cx);
+   311	                    }
+   312	                }))
+   313	        });
+   314	        let scroller = div()
+   315	            .id("navigation-scroll")
+   316	            .gap(px(if self.mode == NavigationMode::Tree {
+   317	                ROW_GAP
+   318	            } else {
+   319	                0.0
+   320	            }))
+   321	            .pb(px(if self.mode == NavigationMode::Tree {
+   322	                16.0
+   323	            } else {
+   324	                0.0
+   325	            }))
+   326	            .on_scroll_wheel(|_, window, _| window.refresh())
+   327	            .children(rows);
+   328	        let area = scroll_area_rows(scroller, &self.scroll, Elevation::L2, cx);
+   329	        match self.mode {
+   330	            NavigationMode::Tree => area,
+   331	            NavigationMode::WorkspacePicker => {
+   332	                area.flex_auto()
+   333	                    .h(px(self.rows.len().min(VISIBLE_WORKSPACE_CHOICES) as f32
+   334	                        * WORKSPACE_CHOICE_HEIGHT))
+===== ui-prelude/navigation.rs:372-392 exact candidate 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0
+   372	fn keyboard_command(
+   373	    rows: &[NavigationRow],
+   374	    index: usize,
+   375	    mode: NavigationMode,
+   376	    key: &str,
+   377	) -> Option<KeyboardCommand> {
+   378	    use KeyboardCommand::{Emit, Focus};
+   379	
+   380	    let row = rows.get(index)?;
+   381	    match key {
+   382	        "up" if mode == NavigationMode::WorkspacePicker => {
+   383	            Some(Focus(index.checked_sub(1).unwrap_or(rows.len() - 1)))
+   384	        }
+   385	        "down" if mode == NavigationMode::WorkspacePicker => Some(Focus((index + 1) % rows.len())),
+   386	        "up" => index.checked_sub(1).map(Focus),
+   387	        "down" if index + 1 < rows.len() => Some(Focus(index + 1)),
+   388	        "home" => Some(Focus(0)),
+   389	        "end" => Some(Focus(rows.len() - 1)),
+   390	        "enter" | "space" => Some(Emit(row.activation())),
+   391	        "escape" if mode == NavigationMode::WorkspacePicker => Some(Emit(NavigationEvent::Dismiss)),
+   392	        "left" if mode == NavigationMode::Tree => match row {
+===== ui-prelude/navigation.rs:410-520 exact candidate 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0
+   410	fn row_element(row: &NavigationRow, mode: NavigationMode, cx: &App) -> Stateful<Div> {
+   411	    let p = cx.theme().palette;
+   412	    let id = match row.id() {
+   413	        NavigationId::Workspace(id) => SharedString::from(format!("workspace:{id}")),
+   414	        NavigationId::Session(id) => SharedString::from(format!("session:{id}")),
+   415	    };
+   416	    let (padding_left, padding_right, text_size) = match mode {
+   417	        NavigationMode::Tree => (
+   418	            sidebar::ROW_PADDING - crate::metrics::focus::RING_WIDTH
+   419	                + TREE_INDENT * row.depth() as f32,
+   420	            9.0,
+   421	            sidebar::FONT_SIZE,
+   422	        ),
+   423	        NavigationMode::WorkspacePicker => (8.0, 8.0, 13.0),
+   424	    };
+   425	    let mut root = div()
+   426	        .id(id)
+   427	        .flex()
+   428	        .flex_none()
+   429	        .w_full()
+   430	        .h(px(mode.row_height()))
+   431	        .items_center()
+   432	        .min_w_0()
+   433	        .rounded(px(radius::MD))
+   434	        .cursor_pointer()
+   435	        .pl(px(padding_left))
+   436	        .pr(px(padding_right))
+   437	        .gap(px(sidebar::LABEL_GAP))
+   438	        .text_color(p.alias_label_primary)
+   439	        .text_size(px(text_size))
+   440	        .line_height(px(20.0))
+   441	        .hover(move |style| style.bg(p.alias_interactive_bg_hover));
+   442	    if row.selected() && mode == NavigationMode::Tree {
+   443	        root = root.bg(p.alias_interactive_bg_hover);
+   444	    }
+   445	
+   446	    match row {
+   447	        NavigationRow::WorkspaceGroup {
+   448	            title,
+   449	            expanded,
+   450	            contains_current,
+   451	            ..
+   452	        } => {
+   453	            let glyph = if *expanded {
+   454	                "folder-open"
+   455	            } else {
+   456	                "folder-close"
+   457	            };
+   458	            let color = if *contains_current {
+   459	                p.alias_state_business_primary
+   460	            } else {
+   461	                p.alias_label_tertiary
+   462	            };
+   463	            let triangle = svg()
+   464	                .path(icon_asset_path("triangle-right-fill", IconWeight::Regular))
+   465	                .size(px(SLOT_WIDTH))
+   466	                .text_color(p.alias_label_tertiary)
+   467	                .with_transformation(Transformation::rotate(radians(if *expanded {
+   468	                    TAU / 4.0
+   469	                } else {
+   470	                    0.0
+   471	                })));
+   472	            let group = "workspace-row";
+   473	            root.group(group)
+   474	                .child(
+   475	                    leading_slot()
+   476	                        .relative()
+   477	                        .child(
+   478	                            div()
+   479	                                .group_hover(group, |style| style.hidden())
+   480	                                .child(icon(glyph).color(color)),
+   481	                        )
+   482	                        .child(
+   483	                            div()
+   484	                                .absolute()
+   485	                                .inset_0()
+   486	                                .flex()
+   487	                                .items_center()
+   488	                                .justify_center()
+   489	                                .hidden()
+   490	                                .group_hover(group, |mut style| {
+   491	                                    style.visibility = Some(Visibility::Visible);
+   492	                                    style
+   493	                                })
+   494	                                .child(triangle),
+   495	                        ),
+   496	                )
+   497	                .child(truncated(title.clone()).flex_1())
+   498	        }
+   499	        NavigationRow::WorkspaceChoice {
+   500	            title,
+   501	            detail,
+   502	            selected,
+   503	            ..
+   504	        } => root
+   505	            .child(leading_slot().child(icon("folder-close").size(SLOT_WIDTH)))
+   506	            .child(
+   507	                div()
+   508	                    .flex()
+   509	                    .flex_1()
+   510	                    .min_w_0()
+   511	                    .items_center()
+   512	                    .gap(px(4.0))
+   513	                    .child(truncated(title.clone()))
+   514	                    .children(detail.clone().map(|detail| {
+   515	                        truncated(detail)
+   516	                            .max_w(relative(0.5))
+   517	                            .text_color(p.alias_label_tertiary)
+   518	                    })),
+   519	            )
+   520	            .child(leading_slot().children(selected.then(|| icon("check-outline").size(14.0)))),
+===== ui-prelude/composer_view.rs:15-115 exact candidate 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0
+    15	#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    16	pub enum ComposerInputEvent {
+    17	    DraftChanged,
+    18	    Submit { modified: bool },
+    19	}
+    20	
+    21	type DraftGate = Box<dyn FnMut(&Draft) -> bool>;
+    22	
+    23	/// Focusable plain-text input. The owner decides if submission is available,
+    24	/// handles submit events, and decides when to clear or replace the draft.
+    25	pub struct ComposerInput {
+    26	    draft: Draft,
+    27	    focus: FocusHandle,
+    28	    placeholder: SharedString,
+    29	    layout: Option<DraftLayout>,
+    30	    mouse_selecting: bool,
+    31	    preferred_x: Option<Pixels>,
+    32	    can_submit: DraftGate,
+    33	    claim_enter: DraftGate,
+    34	}
+    35	
+    36	impl ComposerInput {
+    37	    pub fn new(draft: Draft, placeholder: impl Into<SharedString>, cx: &mut Context<Self>) -> Self {
+    38	        Self {
+    39	            draft,
+    40	            focus: cx.focus_handle(),
+    41	            placeholder: placeholder.into(),
+    42	            layout: None,
+    43	            mouse_selecting: false,
+    44	            preferred_x: None,
+    45	            can_submit: Box::new(|draft| !draft.text().trim().is_empty()),
+    46	            claim_enter: Box::new(|_| false),
+    47	        }
+    48	    }
+    49	
+    50	    pub fn draft(&self) -> &Draft {
+    51	        &self.draft
+    52	    }
+    53	
+    54	    pub fn set_draft(&mut self, draft: Draft, cx: &mut Context<Self>) {
+    55	        self.draft = draft;
+    56	        self.edited(true, cx);
+    57	    }
+    58	
+    59	    pub fn set_placeholder(
+    60	        &mut self,
+    61	        placeholder: impl Into<SharedString>,
+    62	        cx: &mut Context<Self>,
+    63	    ) {
+    64	        self.placeholder = placeholder.into();
+    65	        cx.notify();
+    66	    }
+    67	
+    68	    pub fn set_can_submit(&mut self, gate: impl FnMut(&Draft) -> bool + 'static) {
+    69	        self.can_submit = Box::new(gate);
+    70	    }
+    71	
+    72	    /// Return true after handling Enter in an open completion or command menu.
+    73	    pub fn set_enter_arbitration(&mut self, claim: impl FnMut(&Draft) -> bool + 'static) {
+    74	        self.claim_enter = Box::new(claim);
+    75	    }
+    76	
+    77	    fn edited(&mut self, changed: bool, cx: &mut Context<Self>) {
+    78	        self.preferred_x = None;
+    79	        if changed {
+    80	            self.layout = None;
+    81	            cx.emit(ComposerInputEvent::DraftChanged);
+    82	        }
+    83	        cx.notify();
+    84	    }
+    85	
+    86	    fn key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+    87	        let key = event.keystroke.key.as_str();
+    88	        let mods = event.keystroke.modifiers;
+    89	        if key == "enter" {
+    90	            let mut gesture = EnterGesture {
+    91	                shift: mods.shift,
+    92	                control: mods.control,
+    93	                command: mods.platform,
+    94	                alt: mods.alt,
+    95	                composing: self.draft.composition_guard(),
+    96	                repeat: event.is_held,
+    97	                ..EnterGesture::default()
+    98	            };
+    99	            if gesture.resolve() == EnterAction::Consume {
+   100	                gesture.claimed_by_overlay = (self.claim_enter)(&self.draft);
+   101	                if !gesture.claimed_by_overlay && !gesture.repeat {
+   102	                    gesture.can_submit = (self.can_submit)(&self.draft);
+   103	                }
+   104	            }
+   105	            match gesture.resolve() {
+   106	                EnterAction::Pass => return,
+   107	                EnterAction::Consume => {}
+   108	                EnterAction::Newline => {
+   109	                    let changed = self.draft.insert("\n");
+   110	                    self.edited(changed, cx);
+   111	                }
+   112	                EnterAction::Submit { modified } => {
+   113	                    cx.emit(ComposerInputEvent::Submit { modified })
+   114	                }
+   115	            }
+===== ui-prelude/panel.rs:52-89 exact candidate 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0
+    52	/// Workspace-picker popover chrome. The shell owns its anchor, visibility, and
+    53	/// restoration of focus on close. Supply the choices and optional search/footer.
+    54	pub fn workspace_picker(
+    55	    header: Option<AnyElement>,
+    56	    choices: impl IntoElement,
+    57	    footer: Option<AnyElement>,
+    58	    cx: &App,
+    59	) -> Div {
+    60	    let theme = cx.theme();
+    61	    let p = theme.palette;
+    62	    div()
+    63	        .flex()
+    64	        .flex_col()
+    65	        .w_full()
+    66	        .min_w_0()
+    67	        .max_h_full()
+    68	        .overflow_hidden()
+    69	        .rounded(px(radius::LG))
+    70	        .p(px(4.0))
+    71	        .bg(p.alias_bg_layer_2)
+    72	        .shadow(theme.elevation_prominent(p.alias_border_l1))
+    73	        .children(header.map(|header| div().flex_none().child(header)))
+    74	        .child(
+    75	            div()
+    76	                .flex()
+    77	                .flex_col()
+    78	                .min_h_0()
+    79	                .overflow_hidden()
+    80	                .child(choices),
+    81	        )
+    82	        .children(footer.map(|footer| {
+    83	            div()
+    84	                .flex_none()
+    85	                .border_t(px(0.5))
+    86	                .border_color(p.alias_border_l2)
+    87	                .child(footer)
+    88	        }))
+    89	}
+===== u119c/input_bar.rs:851-876 exact candidate 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0
+   851	        let mut input = div()
+   852	            .w_full()
+   853	            .min_h(px(if hero {
+   854	                composer_metrics::INPUT_MIN_HERO
+   855	            } else {
+   856	                composer_metrics::INPUT_MIN_DOCKED
+   857	            }))
+   858	            .pt(px(4.0))
+   859	            .pr(px(8.0))
+   860	            .pl(px(14.0))
+   861	            .text_color(if decision.editor_disabled {
+   862	                palette.alias_label_tertiary
+   863	            } else {
+   864	                palette.alias_label_primary
+   865	            });
+   866	        if decision.workspace_trigger {
+   867	            input = input
+   868	                .track_focus(&self.workspace_focus)
+   869	                .cursor_pointer()
+   870	                .on_key_down(cx.listener(|_, event: &KeyDownEvent, window, cx| {
+   871	                    if matches!(event.keystroke.key.as_str(), "enter" | "space") {
+   872	                        window.prevent_default();
+   873	                        cx.stop_propagation();
+   874	                        cx.emit(InputBarEvent::RequestWorkspace);
+   875	                    }
+   876	                }));
+===== u119c/input_bar.rs:910-943 exact candidate 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0
+   910	        let mut card = div()
+   911	            .id("composer-card")
+   912	            .group("composer-card")
+   913	            .w_full()
+   914	            .max_w(px(axis.composer_card_max_width))
+   915	            .mx_auto()
+   916	            .flex()
+   917	            .flex_col()
+   918	            .gap(px(composer_metrics::CARD_GAP))
+   919	            .pt(px(composer_metrics::CARD_PADDING_TOP))
+   920	            .rounded(px(composer_metrics::CARD_RADIUS))
+   921	            .bg(palette.specific_input_major)
+   922	            .shadow(cx.theme().elevation_soft(if decision.workspace_trigger {
+   923	                dsh_ui_prelude::gpui::rgba(0x00000000)
+   924	            } else {
+   925	                palette.alias_border_l2
+   926	            }))
+   927	            .when(decision.workspace_trigger, |card| card.cursor_pointer())
+   928	            .when(!decision.workspace_trigger, |card| {
+   929	                card.on_mouse_down(
+   930	                    dsh_ui_prelude::gpui::MouseButton::Left,
+   931	                    cx.listener(|this, _, window, _cx| {
+   932	                        if derive_input_bar(&this.props.facts).editable {
+   933	                            window.focus(&this.editor.read(_cx).focus_handle(_cx));
+   934	                        }
+   935	                    }),
+   936	                )
+   937	            })
+   938	            .when(decision.workspace_trigger, |card| {
+   939	                card.on_click(cx.listener(|this, _, window, cx| {
+   940	                    window.focus(&this.workspace_focus);
+   941	                    cx.emit(InputBarEvent::RequestWorkspace);
+   942	                }))
+   943	            });
+===== u117c/hero.rs:30-80 exact candidate 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0
+    30	) -> AnyElement {
+    31	    let palette = &cx.theme().palette;
+    32	    let click = dispatch.clone();
+    33	    let text = label
+    34	        .map(str::to_owned)
+    35	        .unwrap_or_else(|| translate(language, "hero.chooseWorkspace", &[]));
+    36	    div()
+    37	        .id("hero-workspace-chip")
+    38	        .h(px(metrics::CHIP_HEIGHT))
+    39	        .flex()
+    40	        .items_center()
+    41	        .gap(px(metrics::CHIP_GAP))
+    42	        .max_w(px(360.0))
+    43	        .px(px(metrics::CHIP_PADDING_X))
+    44	        .rounded(px(8.0))
+    45	        .cursor_pointer()
+    46	        .focusable()
+    47	        .tab_index(0)
+    48	        .focus_ring(cx)
+    49	        .text_size(px(13.0))
+    50	        .line_height(px(20.0))
+    51	        .font_weight(dsh_ui_prelude::gpui::FontWeight::MEDIUM)
+    52	        .text_color(palette.alias_label_primary)
+    53	        .when(menu_open, |style| {
+    54	            style.bg(palette.alias_interactive_bg_hover)
+    55	        })
+    56	        .on_click(move |_, window, cx| click(HeroGesture::ToggleWorkspaceMenu, window, cx))
+    57	        .child(
+    58	            icon(if label.is_some() {
+    59	                "folder-open"
+    60	            } else {
+    61	                "folder-close"
+    62	            })
+    63	            .size(16.0)
+    64	            .color(palette.alias_label_primary),
+    65	        )
+    66	        .child(
+    67	            div()
+    68	                .max_w(px(360.0))
+    69	                .overflow_hidden()
+    70	                .whitespace_nowrap()
+    71	                .text_ellipsis()
+    72	                .child(text),
+    73	        )
+    74	        .child(
+    75	            icon("chevron-down-outline")
+    76	                .size(12.0)
+    77	                .color(palette.alias_label_caption),
+    78	        )
+    79	        .into_any_element()
+    80	}
+===== u117c/hero.rs:160-194 exact candidate 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0
+   160	/// Hero/workspace row composition order. Slot content is supplied already
+   161	/// rendered so this unit stays inside its ownership boundary.
+   162	pub fn render_hero_workspace_row(
+   163	    chip: AnyElement,
+   164	    workspace_menu: Option<AnyElement>,
+   165	    agent_preset: Option<AnyElement>,
+   166	    options: Option<AnyElement>,
+   167	) -> AnyElement {
+   168	    let mut row = div()
+   169	        .flex()
+   170	        .items_center()
+   171	        .gap(px(metrics::WORKSPACE_ROW_GAP))
+   172	        .min_w(px(0.0))
+   173	        .mt(px(metrics::WORKSPACE_ROW_MARGIN_TOP))
+   174	        .pl(px(metrics::WORKSPACE_ROW_PADDING_LEFT))
+   175	        .pr(px(metrics::WORKSPACE_ROW_PADDING_RIGHT))
+   176	        .child(chip);
+   177	    if let Some(menu) = workspace_menu {
+   178	        row = row.child(menu);
+   179	    }
+   180	    if let Some(preset) = agent_preset {
+   181	        row = row.child(preset);
+   182	    }
+   183	    if let Some(options) = options {
+   184	        row = row.child(
+   185	            div()
+   186	                .ml_auto()
+   187	                .flex()
+   188	                .items_center()
+   189	                .gap(px(2.0))
+   190	                .child(options),
+   191	        );
+   192	    }
+   193	    row.into_any_element()
+   194	}
+===== ui-core/states.rs:14-25 exact candidate 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0
+    14	/// Leaf directory name of the first-use Workspace, shared with the Host.
+    15	pub const DEFAULT_WORKSPACE_DIRECTORY: &str = "default-workspace";
+    16	
+    17	/// `workspaceDisplayTitle`: the automatic first-use title reads in the active
+    18	/// language; user-supplied and other stored titles read verbatim.
+    19	pub fn workspace_display_title(title: &str, localized_default: &str) -> String {
+    20	    if title == DEFAULT_WORKSPACE_DIRECTORY {
+    21	        localized_default.to_owned()
+    22	    } else {
+    23	        title.to_owned()
+    24	    }
+    25	}
+===== ui-core/states.rs:63-106 exact candidate 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0
+    63	/// Workspace-picker branch input. Counts rather than menu items keep this
+    64	/// model independent of row rendering.
+    65	#[derive(Clone, Debug, PartialEq, Eq)]
+    66	pub struct WorkspacePickerFacts {
+    67	    pub open: bool,
+    68	    pub pin_add: bool,
+    69	    pub add_entry_count: usize,
+    70	    pub add_only: bool,
+    71	    pub workspace_phase: WorkspaceListPhase,
+    72	    pub flow_busy: bool,
+    73	    pub flow_available: bool,
+    74	}
+    75	
+    76	/// Exact popover/loading/retry posture of `WorkspacePicker.tsx`.
+    77	#[derive(Clone, Debug, PartialEq, Eq)]
+    78	pub struct WorkspacePickerDecision {
+    79	    pub menu_is_empty: bool,
+    80	    pub list_settled: bool,
+    81	    pub add_is_the_only_entry: bool,
+    82	    pub menu_open: bool,
+    83	    pub loading_visible: bool,
+    84	    pub auto_open_directory_flow: bool,
+    85	    pub retry_enabled: bool,
+    86	}
+    87	
+    88	/// Resolve the empty-menu, pending-list, single-action shortcut, and
+    89	/// folder-error retry branches in the oracle picker.
+    90	pub fn derive_workspace_picker(facts: &WorkspacePickerFacts) -> WorkspacePickerDecision {
+    91	    let menu_is_empty = !facts.pin_add && facts.add_entry_count == 0;
+    92	    let list_settled = facts.add_only || facts.workspace_phase == WorkspaceListPhase::Ready;
+    93	    let add_is_the_only_entry = !facts.pin_add && list_settled && facts.add_entry_count == 1;
+    94	    let menu_open = facts.open && !add_is_the_only_entry && !menu_is_empty;
+    95	    WorkspacePickerDecision {
+    96	        menu_is_empty,
+    97	        list_settled,
+    98	        add_is_the_only_entry,
+    99	        menu_open,
+   100	        loading_visible: facts.open
+   101	            && !add_is_the_only_entry
+   102	            && !menu_is_empty
+   103	            && facts.workspace_phase == WorkspaceListPhase::Pending,
+   104	        auto_open_directory_flow: facts.open && add_is_the_only_entry && !facts.flow_busy,
+   105	        retry_enabled: facts.flow_available,
+   106	    }
+===== ui-core/workspace/text_search.rs:98-143 exact candidate 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0
+    98	/// Subsequence score in `[0,1)`. It rewards compact aligned spans and word
+    99	/// starts; exact/contiguous hits are classified by higher tiers before this.
+   100	fn subsequence_score(term: &str, name: &str) -> Option<f32> {
+   101	    let folded_term = fold(term);
+   102	    let stripped = strip(name);
+   103	    let folded_name = folded_term.as_str();
+   104	    let folded_target = strip(name).to_lowercase();
+   105	    if folded_term.is_empty() || !in_order(&folded_term, &folded_target) {
+   106	        return None;
+   107	    }
+   108	    let first = folded_term.chars().next()?;
+   109	    let mut best: Option<f32> = None;
+   110	    for (start, ch) in stripped.char_indices() {
+   111	        if ch.to_lowercase().next() != Some(first) || !word_start(&stripped, start) {
+   112	            continue;
+   113	        }
+   114	        let tail = &stripped[start..];
+   115	        let mut positions = Vec::with_capacity(folded_term.chars().count());
+   116	        let mut at = 0;
+   117	        let mut ok = true;
+   118	        for needle in folded_term.chars() {
+   119	            match tail.get(at..).and_then(|rest| rest.find(needle)) {
+   120	                Some(pos) => {
+   121	                    positions.push(at + pos);
+   122	                    at += pos + needle.len_utf8();
+   123	                }
+   124	                None => {
+   125	                    ok = false;
+   126	                    break;
+   127	                }
+   128	            }
+   129	        }
+   130	        if !ok {
+   131	            continue;
+   132	        }
+   133	        let span = positions.last().copied().unwrap_or(0) + first.len_utf8()
+   134	            - positions.first().copied().unwrap_or(0);
+   135	        let len = tail.chars().count().max(1) as f32;
+   136	        let density = folded_term.chars().count() as f32 / span.max(1) as f32;
+   137	        let brevity = folded_term.chars().count() as f32 / len;
+   138	        let score = (0.72 * density + 0.28 * brevity).min(0.99);
+   139	        best = Some(best.map_or(score, |old: f32| old.max(score)));
+   140	    }
+   141	    let _ = folded_name;
+   142	    best
+   143	}
+===== ui-core/workspace/text_search.rs:157-230 exact candidate 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0
+   157	impl<T: Clone> TextSearchIndex<T> {
+   158	    pub fn new(items: Vec<T>, keys: impl Fn(&T) -> SearchKeys) -> Self {
+   159	        let keys = items
+   160	            .iter()
+   161	            .map(|item| {
+   162	                let keys = keys(item);
+   163	                PreparedKeys {
+   164	                    fuzzy: keys
+   165	                        .fuzzy
+   166	                        .into_iter()
+   167	                        .filter(|v| !v.is_empty())
+   168	                        .map(|v| {
+   169	                            let stripped = strip(&v);
+   170	                            let folded = stripped.to_lowercase();
+   171	                            (stripped, folded)
+   172	                        })
+   173	                        .collect(),
+   174	                    substring: keys
+   175	                        .substring
+   176	                        .into_iter()
+   177	                        .filter(|v| !v.is_empty())
+   178	                        .map(|v| fold(&v))
+   179	                        .collect(),
+   180	                }
+   181	            })
+   182	            .collect();
+   183	        Self { items, keys }
+   184	    }
+   185	
+   186	    pub fn update(&self, items: Vec<T>, keys: impl Fn(&T) -> SearchKeys) -> Self {
+   187	        Self::new(items, keys)
+   188	    }
+   189	
+   190	    pub fn search(&self, query: &str) -> Vec<T> {
+   191	        let terms: Vec<(String, String)> = query
+   192	            .split_whitespace()
+   193	            .map(|term| (strip(term), fold(term)))
+   194	            .filter(|(_, folded)| !folded.is_empty())
+   195	            .collect();
+   196	        if terms.is_empty() {
+   197	            return self.items.clone();
+   198	        }
+   199	        let mut ranked: Vec<(usize, f32)> = Vec::new();
+   200	        'items: for (index, keys) in self.keys.iter().enumerate() {
+   201	            let mut total = 0.0;
+   202	            for (stripped, folded) in &terms {
+   203	                let mut best: Option<f32> = None;
+   204	                for (_, name_folded) in &keys.fuzzy {
+   205	                    if name_folded.starts_with(folded) {
+   206	                        best = Some(best.map_or(FUZZY_PREFIX, |old| old.max(FUZZY_PREFIX)));
+   207	                    } else if name_folded.contains(folded) {
+   208	                        best = Some(best.map_or(FUZZY_SUBSTRING, |old| old.max(FUZZY_SUBSTRING)));
+   209	                    } else if let Some(score) = subsequence_score(stripped, name_folded) {
+   210	                        best = Some(best.map_or(FUZZY_SUBSEQUENCE + score, |old| {
+   211	                            old.max(FUZZY_SUBSEQUENCE + score)
+   212	                        }));
+   213	                    }
+   214	                }
+   215	                for text in &keys.substring {
+   216	                    if text.contains(folded) {
+   217	                        best = Some(best.map_or(SUBSTRING, |old| old.max(SUBSTRING)));
+   218	                    }
+   219	                }
+   220	                let Some(hit) = best else {
+   221	                    continue 'items;
+   222	                };
+   223	                total += hit;
+   224	            }
+   225	            ranked.push((index, total));
+   226	        }
+   227	        ranked.sort_by(|left, right| right.1.total_cmp(&left.1).then(left.0.cmp(&right.0)));
+   228	        ranked
+   229	            .into_iter()
+   230	            .map(|(index, _)| self.items[index].clone())
+===== u163a/locales.rs:250-259 exact candidate 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0
+   250	    ("menu.addWorkspace", "Add workspace…"),
+   251	    ("picker.loading", "Loading workspaces…"),
+   252	    ("picker.search", "Search workspaces"),
+   253	    ("picker.noResults", "No matching workspaces"),
+   254	    (
+   255	        "conflict.named",
+   256	        "A workspace named “{name}” already exists.",
+   257	    ),
+   258	    ("folderError.title", "Couldn’t open folder"),
+   259	    ("folderError.retry", "Choose again"),
+===== main.rs:10854-10896 exact candidate 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 (pending clear absent)
+ 10854	    fn start_workspace_session(&mut self, workspace_id: String, cx: &mut Context<Self>) {
+ 10855	        let (sessions, workspaces, terminals) = {
+ 10856	            let runtime = self.runtime.read(cx);
+ 10857	            (
+ 10858	                runtime.sessions.clone(),
+ 10859	                runtime.workspaces.clone(),
+ 10860	                runtime.terminals.clone(),
+ 10861	            )
+ 10862	        };
+ 10863	        let (Some(sessions), Some(workspaces), Some(terminals)) = (sessions, workspaces, terminals)
+ 10864	        else {
+ 10865	            return;
+ 10866	        };
+ 10867	        self.workspace_view_store
+ 10868	            .set_group_expanded(workspace_id.clone(), true);
+ 10869	        let runtime_entity = self.runtime.clone();
+ 10870	        cx.spawn(async move |_, cx| {
+ 10871	            let result =
+ 10872	                connect_workspace_session(sessions.clone(), workspaces, workspace_id, None).await;
+ 10873	            match result {
+ 10874	                Ok(hint) => {
+ 10875	                    let session_id = hint.session_id.clone();
+ 10876	                    let _ = cx.update(|cx| {
+ 10877	                        install_session_runtime(
+ 10878	                            runtime_entity,
+ 10879	                            sessions,
+ 10880	                            terminals,
+ 10881	                            session_id,
+ 10882	                            Some(hint),
+ 10883	                            cx,
+ 10884	                        )
+ 10885	                    });
+ 10886	                }
+ 10887	                Err(error) => {
+ 10888	                    let _ = runtime_entity.update(cx, |runtime, cx| {
+ 10889	                        runtime.error = Some(error);
+ 10890	                        cx.notify();
+ 10891	                    });
+ 10892	                }
+ 10893	            }
+ 10894	        })
+ 10895	        .detach();
+ 10896	    }
+===== main.rs:11182-11238 exact candidate 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 (sync end lacks picker replace_choices)
+ 11182	    fn sync_workspace_sessions(&mut self, cx: &mut Context<Self>) {
+ 11183	        let (active_session_id, active_workspace_hint, sessions, workspaces_model) = {
+ 11184	            let runtime = self.runtime.read(cx);
+ 11185	            (
+ 11186	                runtime.active_session_id.clone(),
+ 11187	                runtime.active_workspace_hint.clone(),
+ 11188	                runtime.sessions.clone(),
+ 11189	                runtime.workspaces.clone(),
+ 11190	            )
+ 11191	        };
+ 11192	        let Some(sessions) = sessions else {
+ 11193	            return;
+ 11194	        };
+ 11195	        if let Some(workspaces) = workspaces_model.as_ref() {
+ 11196	            self.ensure_workspace_invalidation_pump(&sessions, workspaces, cx);
+ 11197	        }
+ 11198	        let api_list = sessions.list_snapshot();
+ 11199	        let workspace_snapshot = workspaces_model.as_ref().map(|model| model.snapshot());
+ 11200	        let mut snapshot = project_browser_snapshot(
+ 11201	            &api_list,
+ 11202	            workspace_snapshot.as_ref(),
+ 11203	            &self.workspace_view_store,
+ 11204	            sessions.search_result_limit,
+ 11205	            self.workspace_search_request,
+ 11206	        );
+ 11207	        snapshot.wide = self.sidebar_open && !self.sidebar_state.collapsed;
+ 11208	        snapshot.panel_active = self.sidebar_state.active_panel_id.is_some();
+ 11209	        snapshot.list = ui_session_list(&api_list, active_session_id.as_ref());
+ 11210	        snapshot.statuses = snapshot
+ 11211	            .list
+ 11212	            .by_id
+ 11213	            .iter()
+ 11214	            .map(|(id, summary)| {
+ 11215	                (
+ 11216	                    id.clone(),
+ 11217	                    ui_workspace_model::SessionStatus {
+ 11218	                        running: summary.running,
+ 11219	                        ..ui_workspace_model::SessionStatus::default()
+ 11220	                    },
+ 11221	                )
+ 11222	            })
+ 11223	            .collect();
+ 11224	        if snapshot != self.workspace_snapshot {
+ 11225	            let workspaces = snapshot.workspaces.clone();
+ 11226	            self.workspace_snapshot = snapshot;
+ 11227	            self.workspace_dialogs
+ 11228	                .update(cx, |dialog, cx| dialog.set_workspaces(workspaces, cx));
+ 11229	            self.publish_workspace_snapshot(cx);
+ 11230	        }
+ 11231	        self.rebind_file_workspace(
+ 11232	            workspace_snapshot.as_ref(),
+ 11233	            &api_list,
+ 11234	            active_session_id.as_ref(),
+ 11235	            active_workspace_hint.as_ref(),
+ 11236	            cx,
+ 11237	        );
+ 11238	    }

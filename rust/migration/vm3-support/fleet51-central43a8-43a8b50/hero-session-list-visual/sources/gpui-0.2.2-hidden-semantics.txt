@@ -1,0 +1,13 @@
+# local cargo registry gpui 0.2.2 styled.rs
+# /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/gpui-0.2.2/src/styled.rs
+55: 
+56:     /// Sets the display type of the element to `none`.
+57:     /// [Docs](https://tailwindcss.com/docs/display)
+58:     fn hidden(mut self) -> Self {
+59:         self.style().display = Some(Display::None);
+60:         self
+61:     }
+62: 
+# Candidate lock entry: rust/Cargo.lock gpui version 0.2.2 at exact commit.
+# Consequence: .hidden() sets Display::None. A group-hover refinement that only
+# writes visibility = Visible never restores display, so it cannot reveal the element.

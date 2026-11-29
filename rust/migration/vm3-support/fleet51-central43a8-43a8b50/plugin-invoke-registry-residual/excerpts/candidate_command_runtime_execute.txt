@@ -1,0 +1,82 @@
+--- candidate rust/crates/interaction/commands/src/units/u007c/runtime.rs lines 605-641
+  605	    /// Register a global (`scope: None`) or agent-scoped command.
+  606	    ///
+  607	    /// Returns the exact effect disposer that unregisters this definition.
+  608	    pub fn register(
+  609	        self: &Arc<Self>,
+  610	        definition: CommandDefinition,
+  611	        scope: Option<ScopeKey>,
+  612	    ) -> Result<CommandRegistration, CommandDefinitionError> {
+  613	        let registered = Arc::new(normalize_definition(definition)?);
+  614	        let name = registered.descriptor.name.clone();
+  615	        {
+  616	            let mut state = self.state.write().expect("commands registry poisoned");
+  617	            let layer = match &scope {
+  618	                None => &mut state.global,
+  619	                Some(key) => state.scoped.entry(key.clone()).or_insert_with(|| Layer {
+  620	                    commands: HashMap::new(),
+  621	                }),
+  622	            };
+  623	            if layer.commands.contains_key(&name) {
+  624	                return Err(CommandDefinitionError(match &scope {
+  625	                    None => format!(
+  626	                        "command \"{name}\" is already registered (for a per-agent variant, mount a command-injected plugin under that agent's `agent.ctx`)"
+  627	                    ),
+  628	                    Some(_) => format!("command \"{name}\" is already registered in this scope"),
+  629	                }));
+  630	            }
+  631	            layer.commands.insert(name.clone(), registered.clone());
+  632	        }
+  633	        self.notify_change();
+  634	        Ok(CommandRegistration {
+  635	            runtime: Arc::downgrade(self),
+  636	            scope,
+  637	            name,
+  638	            registered,
+  639	            active: true,
+  640	        })
+  641	    }
+--- candidate rust/crates/interaction/commands/src/units/u007c/runtime.rs lines 663-680
+  663	    /// List the effective immutable command descriptors for one agent scope,
+  664	    /// name-sorted after scoped shadowing. Mirrors the `list` Remote.
+  665	    pub fn list(&self, scope: Option<&ScopeKey>) -> Vec<CommandDescriptor> {
+  666	        let view = self.view(scope);
+  667	        let mut descriptors: Vec<CommandDescriptor> = view
+  668	            .values()
+  669	            .map(|command| command.descriptor.clone())
+  670	            .collect();
+  671	        // Names are unique in the effective view, so equality is impossible.
+  672	        descriptors.sort_by(|left, right| left.name.cmp(&right.name));
+  673	        descriptors
+  674	    }
+  675	
+  676	    /// Resolve one effective command definition's handler-free descriptor and
+  677	    /// registration by exact name. Mirrors `find`.
+  678	    pub fn find(&self, scope: Option<&ScopeKey>, name: &str) -> Option<CommandDescriptor> {
+  679	        self.view(scope).get(name).map(|c| c.descriptor.clone())
+  680	    }
+--- candidate rust/crates/interaction/commands/src/units/u007c/runtime.rs lines 727-750
+  727	    /// Parse and execute a known command without sending it to the model.
+  728	    ///
+  729	    /// A resolved command's lifecycle is logged: `command/run` is appended
+  730	    /// before the handler is invoked and `command/done` after settlement (a
+  731	    /// thrown or aborted handler settles as `kind: 'error'`). Admission
+  732	    /// misses (syntax or unknown name) log nothing. A `command/run` append
+  733	    /// failure fails the execution loud; a `command/done` append failure on
+  734	    /// the handler-failure path is contained so the handler's own error stays
+  735	    /// the reported failure.
+  736	    ///
+  737	    /// Returns `Ok(None)` when syntax or name does not resolve.
+  738	    pub async fn execute(
+  739	        &self,
+  740	        agent: Arc<dyn CommandAgent>,
+  741	        line: &str,
+  742	        submitted_attachments: &[CommandSubmitAttachment],
+  743	        signal: &AbortSignal,
+  744	    ) -> Result<Option<CommandExecution>, CommandExecuteError> {
+  745	        let Some(parsed) = parse_command(line) else {
+  746	            return Ok(None);
+  747	        };
+  748	        let scope = agent.scope_key();
+  749	        let Some(command) = self.view(Some(&scope)).get(&parsed.name).cloned() else {
+  750	            return Ok(None);

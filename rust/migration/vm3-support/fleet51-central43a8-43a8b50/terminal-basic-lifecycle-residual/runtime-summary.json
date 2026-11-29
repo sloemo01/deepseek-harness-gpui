@@ -1,0 +1,224 @@
+{
+  "generated_at": "2026-11-29T09:34:51.803651Z",
+  "probe_exits": {
+    "basic": 0,
+    "attach_abort": 0,
+    "lifecycle_main": 0,
+    "postrestart": 0
+  },
+  "timeline": {
+    "probe-attach-abort-finished": "2026-11-29T09:33:08Z",
+    "host2-ready": "2026-11-29T09:33:15Z",
+    "lock-released": "2026-11-29T09:33:17Z",
+    "lock-acquired": "2026-11-29T09:32:58Z",
+    "probe-basic-finished": "2026-11-29T09:33:03Z",
+    "probe-postrestart-finished": "2026-11-29T09:33:15Z",
+    "host1-launch-requested": "2026-11-29T09:32:58Z",
+    "probe-lifecycle-main-finished": "2026-11-29T09:33:14Z",
+    "runtime-script-started": "2026-11-29T09:32:50Z",
+    "host2-launch-requested": "2026-11-29T09:33:14Z",
+    "host1-ready": "2026-11-29T09:32:59Z"
+  },
+  "terminal_e2e": {
+    "launch-meta": {
+      "binary_built_at": "2026-11-29T09:24:01.185045Z",
+      "host_ready_url": "http://127.0.0.1:49952"
+    },
+    "terminal-environment": {
+      "cwd": "/private/tmp/dsh51-terminal-basic-lifecycle-host/workspace",
+      "maxInputBytes": 65536,
+      "maxBufferedBytes": 2097152,
+      "maxCols": 500,
+      "maxRows": 200,
+      "scrollback": 1000
+    },
+    "terminal-shells": [
+      {
+        "path": "/opt/homebrew/bin/bash",
+        "args": [
+          "-i"
+        ],
+        "name": "bash"
+      },
+      {
+        "path": "/bin/zsh",
+        "args": [
+          "-i"
+        ],
+        "name": "zsh"
+      }
+    ],
+    "terminal-create": {
+      "id": "lane-e2e-terminal",
+      "title": "zsh",
+      "shell": {
+        "path": "/bin/zsh",
+        "args": [
+          "-i"
+        ],
+        "name": "zsh"
+      },
+      "cwd": "/private/tmp/dsh51-terminal-basic-lifecycle-host/workspace",
+      "cols": 80,
+      "rows": 24,
+      "state": "running",
+      "exitCode": null,
+      "origin": "user",
+      "control": "user"
+    },
+    "terminal-create-idempotent": {
+      "id": "lane-e2e-terminal",
+      "title": "zsh",
+      "shell": {
+        "path": "/bin/zsh",
+        "args": [
+          "-i"
+        ],
+        "name": "zsh"
+      },
+      "cwd": "/private/tmp/dsh51-terminal-basic-lifecycle-host/workspace",
+      "cols": 80,
+      "rows": 24,
+      "state": "running",
+      "exitCode": null,
+      "origin": "user",
+      "control": "user"
+    },
+    "attach-snapshot-seen": {
+      "writable": true,
+      "shell": {
+        "path": "/bin/zsh",
+        "args": [
+          "-i"
+        ],
+        "name": "zsh"
+      }
+    },
+    "input-ack": {
+      "type": "ack",
+      "sequence": 1
+    },
+    "output-marker-seen": {
+      "sequence": 10,
+      "data": "e2emarker71a243f8\r\n"
+    },
+    "resize-ack": {
+      "type": "ack",
+      "sequence": 2
+    },
+    "gap-probe": {
+      "error_frames": [
+        {
+          "type": "error",
+          "streamId": "81413e31-824c-4ad1-a743-9445a308a20d",
+          "error": {
+            "code": "gateway/internal",
+            "message": "Terminal input sequence has a gap",
+            "details": {}
+          }
+        }
+      ],
+      "total_frames": 19
+    },
+    "terminal-close": null,
+    "terminal-close-repeat": null,
+    "terminal-list-after-close": []
+  },
+  "lifecycle": {
+    "ordering-probe": {
+      "created_order": [
+        "order-a",
+        "order-b",
+        "order-c"
+      ],
+      "list_order": [
+        "order-a",
+        "order-b",
+        "order-c"
+      ],
+      "matches": true
+    },
+    "explicit-close-list-probe": {
+      "close": null,
+      "ids_after": [
+        "order-a",
+        "order-c"
+      ]
+    },
+    "exited-state-probe": {
+      "frame": {
+        "streamId": "dcda9da6-c309-4869-921c-1dc9f0116d27",
+        "type": "item",
+        "value": {
+          "info": {
+            "cols": 80,
+            "control": "user",
+            "cwd": "/private/tmp/dsh51-terminal-basic-lifecycle-host/workspace",
+            "exitCode": 7,
+            "id": "exited-close-probe",
+            "origin": "user",
+            "rows": 24,
+            "shell": {
+              "args": [
+                "-i"
+              ],
+              "name": "zsh",
+              "path": "/bin/zsh"
+            },
+            "state": "exited",
+            "title": "zsh"
+          },
+          "type": "state",
+          "writable": false
+        }
+      },
+      "listed": {
+        "cols": 80,
+        "control": "user",
+        "cwd": "/private/tmp/dsh51-terminal-basic-lifecycle-host/workspace",
+        "exitCode": 7,
+        "id": "exited-close-probe",
+        "origin": "user",
+        "rows": 24,
+        "shell": {
+          "args": [
+            "-i"
+          ],
+          "name": "zsh",
+          "path": "/bin/zsh"
+        },
+        "state": "exited",
+        "title": "zsh"
+      },
+      "observed": true
+    },
+    "exited-close-cleanup": {
+      "close": null,
+      "remaining_ids": [
+        "order-a",
+        "order-c"
+      ]
+    },
+    "race-summary": {
+      "close_finished_before_create_count": 4,
+      "iterations": 16,
+      "leak_count": 0,
+      "leak_ids": []
+    },
+    "host-sigterm-wait": {
+      "alive_after_wait": false,
+      "host_pid": 59428
+    },
+    "postrestart-list": {
+      "session": "session-9c5fd544-b45f-4bd7-a8b5-0ef51c0ff0da",
+      "terminals": []
+    }
+  },
+  "attach_abort": {
+    "b-tcp-closed": {},
+    "a-after-abort": {
+      "frames": [],
+      "state_broadcast": false
+    }
+  }
+}

@@ -1,0 +1,15 @@
+# oracle working tree packages/client/ui-primitives/src/relative-time.ts
+
+# lines 25-36
+    25	export function relativeTime(at: number, now: number): RelativeTime {
+    26	  const MIN = 60_000
+    27	  const HOUR = 3_600_000
+    28	  const DAY = 86_400_000
+    29	  const diff = Math.max(0, now - at)
+    30	  if (diff < MIN) return { unit: 'now', n: 0 }
+    31	  if (diff < HOUR) return { unit: 'minutes', n: Math.floor(diff / MIN) }
+    32	  if (diff < DAY) return { unit: 'hours', n: Math.floor(diff / HOUR) }
+    33	  if (diff < 30 * DAY) return { unit: 'days', n: Math.floor(diff / DAY) }
+    34	  if (diff < 365 * DAY) return { unit: 'months', n: Math.floor(diff / (30 * DAY)) }
+    35	  return { unit: 'years', n: Math.floor(diff / (365 * DAY)) }
+    36	}

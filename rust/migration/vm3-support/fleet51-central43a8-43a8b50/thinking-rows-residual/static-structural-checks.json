@@ -1,0 +1,90 @@
+{
+  "candidate_commit": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+  "checked_at": "2026-11-29T09:30:34.600373Z",
+  "d1_reasoning_row_type_has_no_running_field": true,
+  "d1_reasoning_model_hardcoded_false_lines": [
+    1629
+  ],
+  "d1_browser_reasoning_omits_status_lines": [
+    555
+  ],
+  "d2_reasoning_renderer_text_shimmer_calls": [],
+  "d2_reasoning_renderer_running_only_color_lines": [
+    190
+  ],
+  "d2_primitive_opacity_animation_lines": [
+    554
+  ],
+  "d2_primitive_translate_or_steps_present": false,
+  "d3_disclosure_reset_terms_in_main": [],
+  "d4_always_open_terminal_reason_lines": [
+    1376,
+    1378,
+    1380
+  ],
+  "d4_label_string_suppression_lines": [
+    2063,
+    2064,
+    2065
+  ],
+  "d5_running_renderer_shimmer_calls": [],
+  "d5_running_renderer_tnum_lines": [],
+  "d5_running_divider_lines": [
+    72
+  ],
+  "d6_paused_terms_running": [],
+  "d6_utc_now_injection_lines": [
+    5553,
+    9069,
+    12534,
+    19251,
+    19821,
+    19989
+  ],
+  "d7_whale_img_lines": [
+    37
+  ],
+  "d8_transcript_settings_consumption_lines": [
+    4566,
+    6005,
+    6203,
+    7732,
+    7846,
+    18174
+  ],
+  "d8_policy_terms_in_transcript_pipeline": [],
+  "d9_animation_near_turn_status_lines": [],
+  "d8_transcript_settings_occurrences": [
+    {
+      "line": 4566,
+      "snippet": "transcript_settings: Entity<TranscriptViewRowView>,"
+    },
+    {
+      "line": 6005,
+      "snippet": "let transcript_settings = cx.new(|_| {"
+    },
+    {
+      "line": 6203,
+      "snippet": "transcript_settings,"
+    },
+    {
+      "line": 7732,
+      "snippet": "self.transcript_settings.update(cx, |view, cx| {"
+    },
+    {
+      "line": 7846,
+      "snippet": "self.transcript_settings.update(cx, |row, cx| {"
+    },
+    {
+      "line": 18174,
+      "snippet": "display = display.child(self.transcript_settings.clone());"
+    }
+  ],
+  "summary": {
+    "terminal_always_open_now_present": true,
+    "reasoning_running_still_hardcoded_false": true,
+    "running_status_has_no_shimmer_or_tnum": true,
+    "paused_state_absent": true,
+    "presentation_policy_not_consumed_outside_settings_row": true
+  }
+}

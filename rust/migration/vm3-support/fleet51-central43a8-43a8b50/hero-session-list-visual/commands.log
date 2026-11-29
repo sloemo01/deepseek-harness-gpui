@@ -1,0 +1,18 @@
+# Commands executed (validation lane hero-session-list-visual)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/hero-session-list-visual
+cat /Users/devin/dsh-fleet51-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet51-runtime/dsh /Users/devin/dsh-fleet51-runtime/dsh-gpui
+stat -f '%Sm %N' -t '%Y-%m-%dT%H:%M:%S%z' /Users/devin/dsh-fleet51-runtime/dsh /Users/devin/dsh-fleet51-runtime/dsh-gpui
+mkdir /tmp/dsh51-runtime-lock  # initial smoke lock, owned by this lane, then removed after killing only this lane's process tree
+/Users/devin/dsh-fleet51-runtime/dsh-gpui --help > /tmp/dsh51-gpui-help.txt 2>&1  # binary does not implement CLI help; it launched the GUI backend smoke
+screencapture -x /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/hero-session-list-visual/screen-initial.png  # later moved to screenshots/manual-initial-preview-notice.png
+kill 67320 67330 67312 2>/dev/null || true; sleep 1; kill -9 67320 67330 67312 2>/dev/null || true; rm -rf /tmp/dsh51-runtime-lock
+git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs  # representative exact-source inspection; extraction script performs the complete path set without branch switching
+python3 extract-static-evidence.py
+python3 static_validate.py
+python3 runtime_validate.py  # preverified hashes then waited fairly for /tmp/dsh51-runtime-lock; no foreign lock stolen
+git -C /Users/devin/repos/deepseek-harness-gpui diff 94dca89161d346718661593dcac0d0b06be36273 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- rust/crates/client/ui-workspace/src/units/u165c/view.rs
+git -C /Users/devin/repos/deepseek-harness-gpui diff 2af33fae601a4cfcadca2582fa313f4737286564 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- rust/apps/dsh-gpui/src/main.rs
+python3 finalize_report.py
+
+python3 runtime_validate.py  # second fair lock wait after first 480s contention timeout; first-wait log preserved

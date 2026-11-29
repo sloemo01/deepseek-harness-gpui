@@ -1,0 +1,14 @@
+# Foreground bash schema oracle-text comparison at exact candidate 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0
+
+timeoutMs oracle (packages/shell/tool-bash/src/index.ts:426-430), when promoteOnTimeout is true/default and jobs are composed:
+  Timeout in milliseconds. The executor applies its configured default and cap; on expiry the command moves to the background as a job instead of being killed.
+
+timeoutMs candidate (rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:794-797), unconditional:
+  Timeout in milliseconds. The executor applies its configured default and cap, and kills the command on expiry.
+
+Candidate control flow contradicting that text: ShellToolConfig::default has promote_on_timeout: true at :1370-1375; execution takes the promotion path at :2037-2071.
+
+Additional same-surface mismatches visible in the excerpts:
+- oracle omits run_in_background unless background composition is enabled (:433-435); candidate always includes it (:802-805), even though execute can reject it.
+- oracle run_in_background text: "Run in the background and return a job id immediately (collect with job_output, stop with job_kill). No timeout applies."; candidate text differs (:802-805).
+- oracle foreground exitCode schema is integer|null (:474); candidate uses number|null (:843).

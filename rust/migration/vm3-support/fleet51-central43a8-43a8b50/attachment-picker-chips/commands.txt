@@ -1,0 +1,17 @@
+# exact commands run (all read-only against candidate commit)
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0
+git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs > /tmp/dsh51-apc-src/...
+git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500:rust/crates/client/ui-conversation/src/units/u119a/service.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500:rust/crates/client/ui-conversation/src/units/u121a/apply.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500:rust/crates/client/ui-attachment/src/units/u146a/view.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500:rust/crates/client/ui-attachment/src/units/u146a/mod.rs
+# oracle reads (mutable checkout, read-only):
+sed -n '490,545p' /Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/apply.ts
+sed -n '240,330p' /Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/service.ts
+sed -n '370,420p' /Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/service.ts
+sed -n '230,265p' /Users/devin/repos/deepseek-harness/packages/client/ui-commands/src/client/service.ts
+# binary freshness:
+shasum -a 256 /tmp/dshcentralrel-target/release/dsh /tmp/dshcentralrel-target/release/dsh-gpui  (both match manifest, 2026-11-29T09:29:49Z)
+# lock attempt:
+mkdir /tmp/dsh51-runtime-lock  -> failed, owned by lane=workspace-ownership-race pid=80534 (09:29Z); never retried, never stolen

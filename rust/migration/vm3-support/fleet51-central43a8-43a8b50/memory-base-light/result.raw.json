@@ -1,0 +1,1233 @@
+{
+  "assessment": {
+    "fresh_boot_base_rss_kib": 370272,
+    "fresh_boot_base_rss_mib": 361.594,
+    "fresh_boot_base_under_150mib": false,
+    "fresh_boot_base_window_peak_rss_kib": 370272,
+    "fresh_boot_base_window_peak_rss_mib": 361.594,
+    "light_use_rss_kib": 382240,
+    "light_use_rss_mib": 373.281,
+    "light_use_under_150mib": false,
+    "light_use_window_peak_rss_kib": 382240,
+    "light_use_window_peak_rss_mib": 373.281,
+    "measurement_method": "macOS /bin/ps RSS KiB, sum of GUI root plus recursive descendants and same launch process group",
+    "startup_peak_rss_kib": 969904,
+    "startup_peak_rss_mib": 947.172,
+    "threshold_kib": 153600
+  },
+  "base_window_samples": [
+    {
+      "elapsed_since_launch_s": 17.564,
+      "label": "fresh-boot-base-window",
+      "process_count": 3,
+      "processes": [
+        {
+          "args": "/Users/devin/dsh-fleet51-runtime/dsh-gpui",
+          "pgid": 64300,
+          "pid": 64300,
+          "ppid": 59795,
+          "rss_kib": 94816
+        },
+        {
+          "args": "/Users/devin/dsh-fleet51-runtime/dsh desktop-host /Users/devin/dsh-central-baea /tmp/dsh51-memory-base-light-profile-hxy41k5m/home/.dsh/profiles/desktop",
+          "pgid": 64322,
+          "pid": 64322,
+          "ppid": 64300,
+          "rss_kib": 64336
+        },
+        {
+          "args": "node --experimental-loader /tmp/dsh51-memory-base-light-profile-hxy41k5m/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:events';\\012import * as NodeModuleApi from 'node:module';\\012import { createRequire, isBuiltin, Module as NodeModule } from 'node:module';\\012import { AsyncLocalStorage } from 'node:async_hooks';\\012import fs from 'node:fs';\\012import os from 'node:os';\\012import path from 'node:path';\\012import { fileURLToPath, pathToFileURL } from 'node:url';\\012import { Duplex, Readable } from 'node:stream';\\012\\012const writeRaw = process.stdout.write.bind(process.stdout);\\0\u2026 [truncated 271787 chars; long embedded Node worker script omitted from artifact]",
+          "pgid": 64322,
+          "pid": 65922,
+          "ppid": 64322,
+          "rss_kib": 210944
+        }
+      ],
+      "root_pid": 64300,
+      "timestamp_utc": "2026-11-29T09:33:39.610476Z",
+      "total_rss_kib": 370096,
+      "total_rss_mib": 361.422,
+      "window_index": 0
+    },
+    {
+      "elapsed_since_launch_s": 18.6,
+      "label": "fresh-boot-base-window",
+      "process_count": 3,
+      "processes": [
+        {
+          "args": "/Users/devin/dsh-fleet51-runtime/dsh-gpui",
+          "pgid": 64300,
+          "pid": 64300,
+          "ppid": 59795,
+          "rss_kib": 94848
+        },
+        {
+          "args": "/Users/devin/dsh-fleet51-runtime/dsh desktop-host /Users/devin/dsh-central-baea /tmp/dsh51-memory-base-light-profile-hxy41k5m/home/.dsh/profiles/desktop",
+          "pgid": 64322,
+          "pid": 64322,
+          "ppid": 64300,
+          "rss_kib": 64352
+        },
+        {
+          "args": "node --experimental-loader /tmp/dsh51-memory-base-light-profile-hxy41k5m/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:events';\\012import * as NodeModuleApi from 'node:module';\\012import { createRequire, isBuiltin, Module as NodeModule } from 'node:module';\\012import { AsyncLocalStorage } from 'node:async_hooks';\\012import fs from 'node:fs';\\012import os from 'node:os';\\012import path from 'node:path';\\012import { fileURLToPath, pathToFileURL } from 'node:url';\\012import { Duplex, Readable } from 'node:stream';\\012\\012const writeRaw = process.stdout.write.bind(process.stdout);\\0\u2026 [truncated 271787 chars; long embedded Node worker script omitted from artifact]",
+          "pgid": 64322,
+          "pid": 65922,
+          "ppid": 64322,
+          "rss_kib": 210944
+        }
+      ],
+      "root_pid": 64300,
+      "timestamp_utc": "2026-11-29T09:33:40.645997Z",
+      "total_rss_kib": 370144,
+      "total_rss_mib": 361.469,
+      "window_index": 1
+    },
+    {
+      "elapsed_since_launch_s": 19.632,
+      "label": "fresh-boot-base-window",
+      "process_count": 3,
+      "processes": [
+        {
+          "args": "/Users/devin/dsh-fleet51-runtime/dsh-gpui",
+          "pgid": 64300,
+          "pid": 64300,
+          "ppid": 59795,
+          "rss_kib": 94864
+        },
+        {
+          "args": "/Users/devin/dsh-fleet51-runtime/dsh desktop-host /Users/devin/dsh-central-baea /tmp/dsh51-memory-base-light-profile-hxy41k5m/home/.dsh/profiles/desktop",
+          "pgid": 64322,
+          "pid": 64322,
+          "ppid": 64300,
+          "rss_kib": 64352
+        },
+        {
+          "args": "node --experimental-loader /tmp/dsh51-memory-base-light-profile-hxy41k5m/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:events';\\012import * as NodeModuleApi from 'node:module';\\012import { createRequire, isBuiltin, Module as NodeModule } from 'node:module';\\012import { AsyncLocalStorage } from 'node:async_hooks';\\012import fs from 'node:fs';\\012import os from 'node:os';\\012import path from 'node:path';\\012import { fileURLToPath, pathToFileURL } from 'node:url';\\012import { Duplex, Readable } from 'node:stream';\\012\\012const writeRaw = process.stdout.write.bind(process.stdout);\\0\u2026 [truncated 271787 chars; long embedded Node worker script omitted from artifact]",
+          "pgid": 64322,
+          "pid": 65922,
+          "ppid": 64322,
+          "rss_kib": 210944
+        }
+      ],
+      "root_pid": 64300,
+      "timestamp_utc": "2026-11-29T09:33:41.677779Z",
+      "total_rss_kib": 370160,
+      "total_rss_mib": 361.484,
+      "window_index": 2
+    },
+    {
+      "elapsed_since_launch_s": 20.668,
+      "label": "fresh-boot-base-window",
+      "process_count": 3,
+      "processes": [
+        {
+          "args": "/Users/devin/dsh-fleet51-runtime/dsh-gpui",
+          "pgid": 64300,
+          "pid": 64300,
+          "ppid": 59795,
+          "rss_kib": 94880
+        },
+        {
+          "args": "/Users/devin/dsh-fleet51-runtime/dsh desktop-host /Users/devin/dsh-central-baea /tmp/dsh51-memory-base-light-profile-hxy41k5m/home/.dsh/profiles/desktop",
+          "pgid": 64322,
+          "pid": 64322,
+          "ppid": 64300,
+          "rss_kib": 64352
+        },
+        {
+          "args": "node --experimental-loader /tmp/dsh51-memory-base-light-profile-hxy41k5m/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:events';\\012import * as NodeModuleApi from 'node:module';\\012import { createRequire, isBuiltin, Module as NodeModule } from 'node:module';\\012import { AsyncLocalStorage } from 'node:async_hooks';\\012import fs from 'node:fs';\\012import os from 'node:os';\\012import path from 'node:path';\\012import { fileURLToPath, pathToFileURL } from 'node:url';\\012import { Duplex, Readable } from 'node:stream';\\012\\012const writeRaw = process.stdout.write.bind(process.stdout);\\0\u2026 [truncated 271787 chars; long embedded Node worker script omitted from artifact]",
+          "pgid": 64322,
+          "pid": 65922,
+          "ppid": 64322,
+          "rss_kib": 210944
+        }
+      ],
+      "root_pid": 64300,
+      "timestamp_utc": "2026-11-29T09:33:42.714107Z",
+      "total_rss_kib": 370176,
+      "total_rss_mib": 361.5,
+      "window_index": 3
+    },
+    {
+      "elapsed_since_launch_s": 21.702,
+      "label": "fresh-boot-base-window",
+      "process_count": 3,
+      "processes": [
+        {
+          "args": "/Users/devin/dsh-fleet51-runtime/dsh-gpui",
+          "pgid": 64300,
+          "pid": 64300,
+          "ppid": 59795,
+          "rss_kib": 94896
+        },
+        {
+          "args": "/Users/devin/dsh-fleet51-runtime/dsh desktop-host /Users/devin/dsh-central-baea /tmp/dsh51-memory-base-light-profile-hxy41k5m/home/.dsh/profiles/desktop",
+          "pgid": 64322,
+          "pid": 64322,
+          "ppid": 64300,
+          "rss_kib": 64352
+        },
+        {
+          "args": "node --experimental-loader /tmp/dsh51-memory-base-light-profile-hxy41k5m/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:events';\\012import * as NodeModuleApi from 'node:module';\\012import { createRequire, isBuiltin, Module as NodeModule } from 'node:module';\\012import { AsyncLocalStorage } from 'node:async_hooks';\\012import fs from 'node:fs';\\012import os from 'node:os';\\012import path from 'node:path';\\012import { fileURLToPath, pathToFileURL } from 'node:url';\\012import { Duplex, Readable } from 'node:stream';\\012\\012const writeRaw = process.stdout.write.bind(process.stdout);\\0\u2026 [truncated 271787 chars; long embedded Node worker script omitted from artifact]",
+          "pgid": 64322,
+          "pid": 65922,
+          "ppid": 64322,
+          "rss_kib": 210944
+        }
+      ],
+      "root_pid": 64300,
+      "timestamp_utc": "2026-11-29T09:33:43.748225Z",
+      "total_rss_kib": 370192,
+      "total_rss_mib": 361.516,
+      "window_index": 4
+    },
+    {
+      "elapsed_since_launch_s": 22.733,
+      "label": "fresh-boot-base-window",
+      "process_count": 3,
+      "processes": [
+        {
+          "args": "/Users/devin/dsh-fleet51-runtime/dsh-gpui",
+          "pgid": 64300,
+          "pid": 64300,
+          "ppid": 59795,
+          "rss_kib": 94896
+        },
+        {
+          "args": "/Users/devin/dsh-fleet51-runtime/dsh desktop-host /Users/devin/dsh-central-baea /tmp/dsh51-memory-base-light-profile-hxy41k5m/home/.dsh/profiles/desktop",
+          "pgid": 64322,
+          "pid": 64322,
+          "ppid": 64300,
+          "rss_kib": 64352
+        },
+        {
+          "args": "node --experimental-loader /tmp/dsh51-memory-base-light-profile-hxy41k5m/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:events';\\012import * as NodeModuleApi from 'node:module';\\012import { createRequire, isBuiltin, Module as NodeModule } from 'node:module';\\012import { AsyncLocalStorage } from 'node:async_hooks';\\012import fs from 'node:fs';\\012import os from 'node:os';\\012import path from 'node:path';\\012import { fileURLToPath, pathToFileURL } from 'node:url';\\012import { Duplex, Readable } from 'node:stream';\\012\\012const writeRaw = process.stdout.write.bind(process.stdout);\\0\u2026 [truncated 271787 chars; long embedded Node worker script omitted from artifact]",
+          "pgid": 64322,
+          "pid": 65922,
+          "ppid": 64322,
+          "rss_kib": 210944
+        }
+      ],
+      "root_pid": 64300,
+      "timestamp_utc": "2026-11-29T09:33:44.779184Z",
+      "total_rss_kib": 370192,
+      "total_rss_mib": 361.516,
+      "window_index": 5
+    },
+    {
+      "elapsed_since_launch_s": 23.771,
+      "label": "fresh-boot-base-window",
+      "process_count": 3,
+      "processes": [
+        {
+          "args": "/Users/devin/dsh-fleet51-runtime/dsh-gpui",
+          "pgid": 64300,
+          "pid": 64300,
+          "ppid": 59795,
+          "rss_kib": 94928
+        },
+        {
+          "args": "/Users/devin/dsh-fleet51-runtime/dsh desktop-host /Users/devin/dsh-central-baea /tmp/dsh51-memory-base-light-profile-hxy41k5m/home/.dsh/profiles/desktop",
+          "pgid": 64322,
+          "pid": 64322,
+          "ppid": 64300,
+          "rss_kib": 64352
+        },
+        {
+          "args": "node --experimental-loader /tmp/dsh51-memory-base-light-profile-hxy41k5m/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:events';\\012import * as NodeModuleApi from 'node:module';\\012import { createRequire, isBuiltin, Module as NodeModule } from 'node:module';\\012import { AsyncLocalStorage } from 'node:async_hooks';\\012import fs from 'node:fs';\\012import os from 'node:os';\\012import path from 'node:path';\\012import { fileURLToPath, pathToFileURL } from 'node:url';\\012import { Duplex, Readable } from 'node:stream';\\012\\012const writeRaw = process.stdout.write.bind(process.stdout);\\0\u2026 [truncated 271787 chars; long embedded Node worker script omitted from artifact]",
+          "pgid": 64322,
+          "pid": 65922,
+          "ppid": 64322,
+          "rss_kib": 210944
+        }
+      ],
+      "root_pid": 64300,
+      "timestamp_utc": "2026-11-29T09:33:45.816982Z",
+      "total_rss_kib": 370224,
+      "total_rss_mib": 361.547,
+      "window_index": 6
+    },
+    {
+      "elapsed_since_launch_s": 24.815,
+      "label": "fresh-boot-base-window",
+      "process_count": 3,
+      "processes": [
+        {
+          "args": "/Users/devin/dsh-fleet51-runtime/dsh-gpui",
+          "pgid": 64300,
+          "pid": 64300,
+          "ppid": 59795,
+          "rss_kib": 94944
+        },
+        {
+          "args": "/Users/devin/dsh-fleet51-runtime/dsh desktop-host /Users/devin/dsh-central-baea /tmp/dsh51-memory-base-light-profile-hxy41k5m/home/.dsh/profiles/desktop",
+          "pgid": 64322,
+          "pid": 64322,
+          "ppid": 64300,
+          "rss_kib": 64352
+        },
+        {
+          "args": "node --experimental-loader /tmp/dsh51-memory-base-light-profile-hxy41k5m/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:events';\\012import * as NodeModuleApi from 'node:module';\\012import { createRequire, isBuiltin, Module as NodeModule } from 'node:module';\\012import { AsyncLocalStorage } from 'node:async_hooks';\\012import fs from 'node:fs';\\012import os from 'node:os';\\012import path from 'node:path';\\012import { fileURLToPath, pathToFileURL } from 'node:url';\\012import { Duplex, Readable } from 'node:stream';\\012\\012const writeRaw = process.stdout.write.bind(process.stdout);\\0\u2026 [truncated 271787 chars; long embedded Node worker script omitted from artifact]",
+          "pgid": 64322,
+          "pid": 65922,
+          "ppid": 64322,
+          "rss_kib": 210944
+        }
+      ],
+      "root_pid": 64300,
+      "timestamp_utc": "2026-11-29T09:33:46.861582Z",
+      "total_rss_kib": 370240,
+      "total_rss_mib": 361.562,
+      "window_index": 7
+    },
+    {
+      "elapsed_since_launch_s": 25.851,
+      "label": "fresh-boot-base-window",
+      "process_count": 3,
+      "processes": [
+        {
+          "args": "/Users/devin/dsh-fleet51-runtime/dsh-gpui",
+          "pgid": 64300,
+          "pid": 64300,
+          "ppid": 59795,
+          "rss_kib": 94960
+        },
+        {
+          "args": "/Users/devin/dsh-fleet51-runtime/dsh desktop-host /Users/devin/dsh-central-baea /tmp/dsh51-memory-base-light-profile-hxy41k5m/home/.dsh/profiles/desktop",
+          "pgid": 64322,
+          "pid": 64322,
+          "ppid": 64300,
+          "rss_kib": 64352
+        },
+        {
+          "args": "node --experimental-loader /tmp/dsh51-memory-base-light-profile-hxy41k5m/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:events';\\012import * as NodeModuleApi from 'node:module';\\012import { createRequire, isBuiltin, Module as NodeModule } from 'node:module';\\012import { AsyncLocalStorage } from 'node:async_hooks';\\012import fs from 'node:fs';\\012import os from 'node:os';\\012import path from 'node:path';\\012import { fileURLToPath, pathToFileURL } from 'node:url';\\012import { Duplex, Readable } from 'node:stream';\\012\\012const writeRaw = process.stdout.write.bind(process.stdout);\\0\u2026 [truncated 271787 chars; long embedded Node worker script omitted from artifact]",
+          "pgid": 64322,
+          "pid": 65922,
+          "ppid": 64322,
+          "rss_kib": 210944
+        }
+      ],
+      "root_pid": 64300,
+      "timestamp_utc": "2026-11-29T09:33:47.897228Z",
+      "total_rss_kib": 370256,
+      "total_rss_mib": 361.578,
+      "window_index": 8
+    },
+    {
+      "elapsed_since_launch_s": 26.891,
+      "label": "fresh-boot-base-window",
+      "process_count": 3,
+      "processes": [
+        {
+          "args": "/Users/devin/dsh-fleet51-runtime/dsh-gpui",
+          "pgid": 64300,
+          "pid": 64300,
+          "ppid": 59795,
+          "rss_kib": 94960
+        },
+        {
+          "args": "/Users/devin/dsh-fleet51-runtime/dsh desktop-host /Users/devin/dsh-central-baea /tmp/dsh51-memory-base-light-profile-hxy41k5m/home/.dsh/profiles/desktop",
+          "pgid": 64322,
+          "pid": 64322,
+          "ppid": 64300,
+          "rss_kib": 64352
+        },
+        {
+          "args": "node --experimental-loader /tmp/dsh51-memory-base-light-profile-hxy41k5m/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:events';\\012import * as NodeModuleApi from 'node:module';\\012import { createRequire, isBuiltin, Module as NodeModule } from 'node:module';\\012import { AsyncLocalStorage } from 'node:async_hooks';\\012import fs from 'node:fs';\\012import os from 'node:os';\\012import path from 'node:path';\\012import { fileURLToPath, pathToFileURL } from 'node:url';\\012import { Duplex, Readable } from 'node:stream';\\012\\012const writeRaw = process.stdout.write.bind(process.stdout);\\0\u2026 [truncated 271787 chars; long embedded Node worker script omitted from artifact]",
+          "pgid": 64322,
+          "pid": 65922,
+          "ppid": 64322,
+          "rss_kib": 210944
+        }
+      ],
+      "root_pid": 64300,
+      "timestamp_utc": "2026-11-29T09:33:48.937133Z",
+      "total_rss_kib": 370256,
+      "total_rss_mib": 361.578,
+      "window_index": 9
+    },
+    {
+      "elapsed_since_launch_s": 27.919,
+      "label": "fresh-boot-base-settled",
+      "process_count": 3,
+      "processes": [
+        {
+          "args": "/Users/devin/dsh-fleet51-runtime/dsh-gpui",
+          "pgid": 64300,
+          "pid": 64300,
+          "ppid": 59795,
+          "rss_kib": 94976
+        },
+        {
+          "args": "/Users/devin/dsh-fleet51-runtime/dsh desktop-host /Users/devin/dsh-central-baea /tmp/dsh51-memory-base-light-profile-hxy41k5m/home/.dsh/profiles/desktop",
+          "pgid": 64322,
+          "pid": 64322,
+          "ppid": 64300,
+          "rss_kib": 64352
+        },
+        {
+          "args": "node --experimental-loader /tmp/dsh51-memory-base-light-profile-hxy41k5m/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:events';\\012import * as NodeModuleApi from 'node:module';\\012import { createRequire, isBuiltin, Module as NodeModule } from 'node:module';\\012import { AsyncLocalStorage } from 'node:async_hooks';\\012import fs from 'node:fs';\\012import os from 'node:os';\\012import path from 'node:path';\\012import { fileURLToPath, pathToFileURL } from 'node:url';\\012import { Duplex, Readable } from 'node:stream';\\012\\012const writeRaw = process.stdout.write.bind(process.stdout);\\0\u2026 [truncated 271787 chars; long embedded Node worker script omitted from artifact]",
+          "pgid": 64322,
+          "pid": 65922,
+          "ppid": 64322,
+          "rss_kib": 210944
+        }
+      ],
+      "root_pid": 64300,
+      "timestamp_utc": "2026-11-29T09:33:49.965606Z",
+      "total_rss_kib": 370272,
+      "total_rss_mib": 361.594,
+      "window_index": 10
+    }
+  ],
+  "binary_built_at": "2026-11-29T09:24:01.185045+00:00",
+  "binary_verification": {
+    "dsh_gpui_sha256_actual": "cf5f032354012adb096204fa55e91c0b5eb1c6f6888c5e52fa1d6a26abd49a67",
+    "dsh_gpui_sha256_expected": "cf5f032354012adb096204fa55e91c0b5eb1c6f6888c5e52fa1d6a26abd49a67",
+    "dsh_gpui_stat_mtime": "2026-11-29T09:24:01.073174Z",
+    "dsh_sha256_actual": "be62aee2580458e204500ab219d94e7d59dcc6fd544984ff34e035013b6ecea3",
+    "dsh_sha256_expected": "be62aee2580458e204500ab219d94e7d59dcc6fd544984ff34e035013b6ecea3",
+    "dsh_stat_mtime": "2026-11-29T09:24:01.009701Z"
+  },
+  "boot_poll_samples": [
+    {
+      "elapsed_since_launch_s": 5.54,
+      "label": "boot-poll",
+      "process_count": 4,
+      "processes": [
+        {
+          "args": "/Users/devin/dsh-fleet51-runtime/dsh-gpui",
+          "pgid": 64300,
+          "pid": 64300,
+          "ppid": 59795,
+          "rss_kib": 85312
+        },
+        {
+          "args": "/Users/devin/dsh-fleet51-runtime/dsh desktop-host /Users/devin/dsh-central-baea /tmp/dsh51-memory-base-light-profile-hxy41k5m/home/.dsh/profiles/desktop",
+          "pgid": 64322,
+          "pid": 64322,
+          "ppid": 64300,
+          "rss_kib": 15216
+        },
+        {
+          "args": "node /tmp/dsh51-memory-base-light-profile-hxy41k5m/home/.dsh/legacy-plugin-payload/legacy-payload-materializer.mjs /tmp/dsh51-memory-base-light-profile-hxy41k5m/home/.dsh/legacy-plugin-payload/legacy-payload-materializer.config.json",
+          "pgid": 64322,
+          "pid": 64329,
+          "ppid": 64322,
+          "rss_kib": 208608
+        },
+        {
+          "args": "npm install zod@4.6.6 @js-temporal/polyfill@0.5.1 rrule@2.8.1 mime-types@3.0.2 @vscode/ripgrep@1.18.0 compression@1.8.2 ipaddr.js@2.5.0 negotiator@1.1.0 node-addon-require-builtin@0.1.10 yaml@2.9.0 semver@7.8.5 resolve.exports@2.0.3 @eslint-community/regexpp@4.12.2 ajv@8.20.0 chokidar@5.0.0 koffi@3.1.1 @babel/code-frame@7.29.7 picomatch@4.0.7 undici@8.12.4 @modelcontextprotocol/client@2.2.0 @modelcontextprotocol/core@2.2.0 acorn@8.18.0 birpc@4.2.0 fflate@0.8.3 fuzzysort@4.0.2 diff@9.0.0 turndown@7.2.4 @joplin/turndown-plugin-gfm@1.0.67 tar@7.5.22 commander@15.0.0 p-limit@7.3.3 js-yaml@4.3.2 execa@10.0.1 hosted-git-info@9.0.3 @modelcontextprotocol/server@2.2.0 @standard-schema/spec@1.1.0 @age\u2026 [truncated 626 chars; long embedded Node worker script omitted from artifact]",
+          "pgid": 64322,
+          "pid": 64559,
+          "ppid": 64329,
+          "rss_kib": 306240
+        }
+      ],
+      "root_pid": 64300,
+      "timestamp_utc": "2026-11-29T09:33:27.586256Z",
+      "total_rss_kib": 615376,
+      "total_rss_mib": 600.953
+    },
+    {
+      "elapsed_since_launch_s": 6.389,
+      "label": "boot-poll",
+      "process_count": 4,
+      "processes": [
+        {
+          "args": "/Users/devin/dsh-fleet51-runtime/dsh-gpui",
+          "pgid": 64300,
+          "pid": 64300,
+          "ppid": 59795,
+          "rss_kib": 85264
+        },
+        {
+          "args": "/Users/devin/dsh-fleet51-runtime/dsh desktop-host /Users/devin/dsh-central-baea /tmp/dsh51-memory-base-light-profile-hxy41k5m/home/.dsh/profiles/desktop",
+          "pgid": 64322,
+          "pid": 64322,
+          "ppid": 64300,
+          "rss_kib": 15216
+        },
+        {
+          "args": "node /tmp/dsh51-memory-base-light-profile-hxy41k5m/home/.dsh/legacy-plugin-payload/legacy-payload-materializer.mjs /tmp/dsh51-memory-base-light-profile-hxy41k5m/home/.dsh/legacy-plugin-payload/legacy-payload-materializer.config.json",
+          "pgid": 64322,
+          "pid": 64329,
+          "ppid": 64322,
+          "rss_kib": 208688
+        },
+        {
+          "args": "npm install zod@4.6.6 @js-temporal/polyfill@0.5.1 rrule@2.8.1 mime-types@3.0.2 @vscode/ripgrep@1.18.0 compression@1.8.2 ipaddr.js@2.5.0 negotiator@1.1.0 node-addon-require-builtin@0.1.10 yaml@2.9.0 semver@7.8.5 resolve.exports@2.0.3 @eslint-community/regexpp@4.12.2 ajv@8.20.0 chokidar@5.0.0 koffi@3.1.1 @babel/code-frame@7.29.7 picomatch@4.0.7 undici@8.12.4 @modelcontextprotocol/client@2.2.0 @modelcontextprotocol/core@2.2.0 acorn@8.18.0 birpc@4.2.0 fflate@0.8.3 fuzzysort@4.0.2 diff@9.0.0 turndown@7.2.4 @joplin/turndown-plugin-gfm@1.0.67 tar@7.5.22 commander@15.0.0 p-limit@7.3.3 js-yaml@4.3.2 execa@10.0.1 hosted-git-info@9.0.3 @modelcontextprotocol/server@2.2.0 @standard-schema/spec@1.1.0 @age\u2026 [truncated 626 chars; long embedded Node worker script omitted from artifact]",
+          "pgid": 64322,
+          "pid": 64559,
+          "ppid": 64329,
+          "rss_kib": 565264
+        }
+      ],
+      "root_pid": 64300,
+      "timestamp_utc": "2026-11-29T09:33:28.434818Z",
+      "total_rss_kib": 874432,
+      "total_rss_mib": 853.938
+    },
+    {
+      "elapsed_since_launch_s": 7.228,
+      "label": "boot-poll",
+      "process_count": 4,
+      "processes": [
+        {
+          "args": "/Users/devin/dsh-fleet51-runtime/dsh-gpui",
+          "pgid": 64300,
+          "pid": 64300,
+          "ppid": 59795,
+          "rss_kib": 85264
+        },
+        {
+          "args": "/Users/devin/dsh-fleet51-runtime/dsh desktop-host /Users/devin/dsh-central-baea /tmp/dsh51-memory-base-light-profile-hxy41k5m/home/.dsh/profiles/desktop",
+          "pgid": 64322,
+          "pid": 64322,
+          "ppid": 64300,
+          "rss_kib": 15216
+        },
+        {
+          "args": "node /tmp/dsh51-memory-base-light-profile-hxy41k5m/home/.dsh/legacy-plugin-payload/legacy-payload-materializer.mjs /tmp/dsh51-memory-base-light-profile-hxy41k5m/home/.dsh/legacy-plugin-payload/legacy-payload-materializer.config.json",
+          "pgid": 64322,
+          "pid": 64329,
+          "ppid": 64322,
+          "rss_kib": 208688
+        },
+        {
+          "args": "npm install zod@4.6.6 @js-temporal/polyfill@0.5.1 rrule@2.8.1 mime-types@3.0.2 @vscode/ripgrep@1.18.0 compression@1.8.2 ipaddr.js@2.5.0 negotiator@1.1.0 node-addon-require-builtin@0.1.10 yaml@2.9.0 semver@7.8.5 resolve.exports@2.0.3 @eslint-community/regexpp@4.12.2 ajv@8.20.0 chokidar@5.0.0 koffi@3.1.1 @babel/code-frame@7.29.7 picomatch@4.0.7 undici@8.12.4 @modelcontextprotocol/client@2.2.0 @modelcontextprotocol/core@2.2.0 acorn@8.18.0 birpc@4.2.0 fflate@0.8.3 fuzzysort@4.0.2 diff@9.0.0 turndown@7.2.4 @joplin/turndown-plugin-gfm@1.0.67 tar@7.5.22 commander@15.0.0 p-limit@7.3.3 js-yaml@4.3.2 execa@10.0.1 hosted-git-info@9.0.3 @modelcontextprotocol/server@2.2.0 @standard-schema/spec@1.1.0 @age\u2026 [truncated 626 chars; long embedded Node worker script omitted from artifact]",
+          "pgid": 64322,
+          "pid": 64559,
+          "ppid": 64329,
+          "rss_kib": 626000
+        }
+      ],
+      "root_pid": 64300,
+      "timestamp_utc": "2026-11-29T09:33:29.273786Z",
+      "total_rss_kib": 935168,
+      "total_rss_mib": 913.25
+    },
+    {
+      "elapsed_since_launch_s": 8.064,
+      "label": "boot-poll",
+      "process_count": 4,
+      "processes": [
+        {
+          "args": "/Users/devin/dsh-fleet51-runtime/dsh-gpui",
+          "pgid": 64300,
+          "pid": 64300,
+          "ppid": 59795,
+          "rss_kib": 85264
+        },
+        {
+          "args": "/Users/devin/dsh-fleet51-runtime/dsh desktop-host /Users/devin/dsh-central-baea /tmp/dsh51-memory-base-light-profile-hxy41k5m/home/.dsh/profiles/desktop",
+          "pgid": 64322,
+          "pid": 64322,
+          "ppid": 64300,
+          "rss_kib": 15216
+        },
+        {
+          "args": "node /tmp/dsh51-memory-base-light-profile-hxy41k5m/home/.dsh/legacy-plugin-payload/legacy-payload-materializer.mjs /tmp/dsh51-memory-base-light-profile-hxy41k5m/home/.dsh/legacy-plugin-payload/legacy-payload-materializer.config.json",
+          "pgid": 64322,
+          "pid": 64329,
+          "ppid": 64322,
+          "rss_kib": 208688
+        },
+        {
+          "args": "npm install zod@4.6.6 @js-temporal/polyfill@0.5.1 rrule@2.8.1 mime-types@3.0.2 @vscode/ripgrep@1.18.0 compression@1.8.2 ipaddr.js@2.5.0 negotiator@1.1.0 node-addon-require-builtin@0.1.10 yaml@2.9.0 semver@7.8.5 resolve.exports@2.0.3 @eslint-community/regexpp@4.12.2 ajv@8.20.0 chokidar@5.0.0 koffi@3.1.1 @babel/code-frame@7.29.7 picomatch@4.0.7 undici@8.12.4 @modelcontextprotocol/client@2.2.0 @modelcontextprotocol/core@2.2.0 acorn@8.18.0 birpc@4.2.0 fflate@0.8.3 fuzzysort@4.0.2 diff@9.0.0 turndown@7.2.4 @joplin/turndown-plugin-gfm@1.0.67 tar@7.5.22 commander@15.0.0 p-limit@7.3.3 js-yaml@4.3.2 execa@10.0.1 hosted-git-info@9.0.3 @modelcontextprotocol/server@2.2.0 @standard-schema/spec@1.1.0 @age\u2026 [truncated 626 chars; long embedded Node worker script omitted from artifact]",
+          "pgid": 64322,
+          "pid": 64559,
+          "ppid": 64329,
+          "rss_kib": 660736
+        }
+      ],
+      "root_pid": 64300,
+      "timestamp_utc": "2026-11-29T09:33:30.110269Z",
+      "total_rss_kib": 969904,
+      "total_rss_mib": 947.172
+    },
+    {
+      "elapsed_since_launch_s": 8.899,
+      "label": "boot-poll",
+      "process_count": 4,
+      "processes": [
+        {
+          "args": "/Users/devin/dsh-fleet51-runtime/dsh-gpui",
+          "pgid": 64300,
+          "pid": 64300,
+          "ppid": 59795,
+          "rss_kib": 85264
+        },
+        {
+          "args": "/Users/devin/dsh-fleet51-runtime/dsh desktop-host /Users/devin/dsh-central-baea /tmp/dsh51-memory-base-light-profile-hxy41k5m/home/.dsh/profiles/desktop",
+          "pgid": 64322,
+          "pid": 64322,
+          "ppid": 64300,
+          "rss_kib": 15216
+        },
+        {
+          "args": "node /tmp/dsh51-memory-base-light-profile-hxy41k5m/home/.dsh/legacy-plugin-payload/legacy-payload-materializer.mjs /tmp/dsh51-memory-base-light-profile-hxy41k5m/home/.dsh/legacy-plugin-payload/legacy-payload-materializer.config.json",
+          "pgid": 64322,
+          "pid": 64329,
+          "ppid": 64322,
+          "rss_kib": 208688
+        },
+        {
+          "args": "npm install zod@4.6.6 @js-temporal/polyfill@0.5.1 rrule@2.8.1 mime-types@3.0.2 @vscode/ripgrep@1.18.0 compression@1.8.2 ipaddr.js@2.5.0 negotiator@1.1.0 node-addon-require-builtin@0.1.10 yaml@2.9.0 semver@7.8.5 resolve.exports@2.0.3 @eslint-community/regexpp@4.12.2 ajv@8.20.0 chokidar@5.0.0 koffi@3.1.1 @babel/code-frame@7.29.7 picomatch@4.0.7 undici@8.12.4 @modelcontextprotocol/client@2.2.0 @modelcontextprotocol/core@2.2.0 acorn@8.18.0 birpc@4.2.0 fflate@0.8.3 fuzzysort@4.0.2 diff@9.0.0 turndown@7.2.4 @joplin/turndown-plugin-gfm@1.0.67 tar@7.5.22 commander@15.0.0 p-limit@7.3.3 js-yaml@4.3.2 execa@10.0.1 hosted-git-info@9.0.3 @modelcontextprotocol/server@2.2.0 @standard-schema/spec@1.1.0 @age\u2026 [truncated 626 chars; long embedded Node worker script omitted from artifact]",
+          "pgid": 64322,
+          "pid": 64559,
+          "ppid": 64329,
+          "rss_kib": 602384
+        }
+      ],
+      "root_pid": 64300,
+      "timestamp_utc": "2026-11-29T09:33:30.945700Z",
+      "total_rss_kib": 911552,
+      "total_rss_mib": 890.188
+    },
+    {
+      "elapsed_since_launch_s": 9.68,
+      "label": "boot-poll",
+      "process_count": 3,
+      "processes": [
+        {
+          "args": "/Users/devin/dsh-fleet51-runtime/dsh-gpui",
+          "pgid": 64300,
+          "pid": 64300,
+          "ppid": 59795,
+          "rss_kib": 85264
+        },
+        {
+          "args": "/Users/devin/dsh-fleet51-runtime/dsh desktop-host /Users/devin/dsh-central-baea /tmp/dsh51-memory-base-light-profile-hxy41k5m/home/.dsh/profiles/desktop",
+          "pgid": 64322,
+          "pid": 64322,
+          "ppid": 64300,
+          "rss_kib": 15216
+        },
+        {
+          "args": "node /tmp/dsh51-memory-base-light-profile-hxy41k5m/home/.dsh/legacy-plugin-payload/legacy-payload-materializer.mjs /tmp/dsh51-memory-base-light-profile-hxy41k5m/home/.dsh/legacy-plugin-payload/legacy-payload-materializer.config.json",
+          "pgid": 64322,
+          "pid": 64329,
+          "ppid": 64322,
+          "rss_kib": 314576
+        }
+      ],
+      "root_pid": 64300,
+      "timestamp_utc": "2026-11-29T09:33:31.725818Z",
+      "total_rss_kib": 415056,
+      "total_rss_mib": 405.328
+    },
+    {
+      "elapsed_since_launch_s": 10.463,
+      "label": "boot-poll",
+      "process_count": 3,
+      "processes": [
+        {
+          "args": "/Users/devin/dsh-fleet51-runtime/dsh-gpui",
+          "pgid": 64300,
+          "pid": 64300,
+          "ppid": 59795,
+          "rss_kib": 85264
+        },
+        {
+          "args": "/Users/devin/dsh-fleet51-runtime/dsh desktop-host /Users/devin/dsh-central-baea /tmp/dsh51-memory-base-light-profile-hxy41k5m/home/.dsh/profiles/desktop",
+          "pgid": 64322,
+          "pid": 64322,
+          "ppid": 64300,
+          "rss_kib": 15216
+        },
+        {
+          "args": "node /tmp/dsh51-memory-base-light-profile-hxy41k5m/home/.dsh/legacy-plugin-payload/legacy-payload-materializer.mjs /tmp/dsh51-memory-base-light-profile-hxy41k5m/home/.dsh/legacy-plugin-payload/legacy-payload-materializer.config.json",
+          "pgid": 64322,
+          "pid": 64329,
+          "ppid": 64322,
+          "rss_kib": 431232
+        }
+      ],
+      "root_pid": 64300,
+      "timestamp_utc": "2026-11-29T09:33:32.509254Z",
+      "total_rss_kib": 531712,
+      "total_rss_mib": 519.25
+    },
+    {
+      "elapsed_since_launch_s": 11.24,
+      "label": "boot-poll",
+      "process_count": 3,
+      "processes": [
+        {
+          "args": "/Users/devin/dsh-fleet51-runtime/dsh-gpui",
+          "pgid": 64300,
+          "pid": 64300,
+          "ppid": 59795,
+          "rss_kib": 85264
+        },
+        {
+          "args": "/Users/devin/dsh-fleet51-runtime/dsh desktop-host /Users/devin/dsh-central-baea /tmp/dsh51-memory-base-light-profile-hxy41k5m/home/.dsh/profiles/desktop",
+          "pgid": 64322,
+          "pid": 64322,
+          "ppid": 64300,
+          "rss_kib": 15216
+        },
+        {
+          "args": "node /tmp/dsh51-memory-base-light-profile-hxy41k5m/home/.dsh/legacy-plugin-payload/legacy-payload-materializer.mjs /tmp/dsh51-memory-base-light-profile-hxy41k5m/home/.dsh/legacy-plugin-payload/legacy-payload-materializer.config.json",
+          "pgid": 64322,
+          "pid": 64329,
+          "ppid": 64322,
+          "rss_kib": 468688
+        }
+      ],
+      "root_pid": 64300,
+      "timestamp_utc": "2026-11-29T09:33:33.285905Z",
+      "total_rss_kib": 569168,
+      "total_rss_mib": 555.828
+    },
+    {
+      "elapsed_since_launch_s": 12.019,
+      "label": "boot-poll",
+      "process_count": 3,
+      "processes": [
+        {
+          "args": "/Users/devin/dsh-fleet51-runtime/dsh-gpui",
+          "pgid": 64300,
+          "pid": 64300,
+          "ppid": 59795,
+          "rss_kib": 85264
+        },
+        {
+          "args": "/Users/devin/dsh-fleet51-runtime/dsh desktop-host /Users/devin/dsh-central-baea /tmp/dsh51-memory-base-light-profile-hxy41k5m/home/.dsh/profiles/desktop",
+          "pgid": 64322,
+          "pid": 64322,
+          "ppid": 64300,
+          "rss_kib": 15216
+        },
+        {
+          "args": "node /tmp/dsh51-memory-base-light-profile-hxy41k5m/home/.dsh/legacy-plugin-payload/legacy-payload-materializer.mjs /tmp/dsh51-memory-base-light-profile-hxy41k5m/home/.dsh/legacy-plugin-payload/legacy-payload-materializer.config.json",
+          "pgid": 64322,
+          "pid": 64329,
+          "ppid": 64322,
+          "rss_kib": 471008
+        }
+      ],
+      "root_pid": 64300,
+      "timestamp_utc": "2026-11-29T09:33:34.064871Z",
+      "total_rss_kib": 571488,
+      "total_rss_mib": 558.094
+    },
+    {
+      "elapsed_since_launch_s": 12.804,
+      "label": "boot-poll",
+      "process_count": 3,
+      "processes": [
+        {
+          "args": "/Users/devin/dsh-fleet51-runtime/dsh-gpui",
+          "pgid": 64300,
+          "pid": 64300,
+          "ppid": 59795,
+          "rss_kib": 85264
+        },
+        {
+          "args": "/Users/devin/dsh-fleet51-runtime/dsh desktop-host /Users/devin/dsh-central-baea /tmp/dsh51-memory-base-light-profile-hxy41k5m/home/.dsh/profiles/desktop",
+          "pgid": 64322,
+          "pid": 64322,
+          "ppid": 64300,
+          "rss_kib": 15216
+        },
+        {
+          "args": "node /tmp/dsh51-memory-base-light-profile-hxy41k5m/home/.dsh/legacy-plugin-payload/legacy-payload-materializer.mjs /tmp/dsh51-memory-base-light-profile-hxy41k5m/home/.dsh/legacy-plugin-payload/legacy-payload-materializer.config.json",
+          "pgid": 64322,
+          "pid": 64329,
+          "ppid": 64322,
+          "rss_kib": 472864
+        }
+      ],
+      "root_pid": 64300,
+      "timestamp_utc": "2026-11-29T09:33:34.850463Z",
+      "total_rss_kib": 573344,
+      "total_rss_mib": 559.906
+    },
+    {
+      "elapsed_since_launch_s": 13.59,
+      "label": "boot-poll",
+      "process_count": 3,
+      "processes": [
+        {
+          "args": "/Users/devin/dsh-fleet51-runtime/dsh-gpui",
+          "pgid": 64300,
+          "pid": 64300,
+          "ppid": 59795,
+          "rss_kib": 85264
+        },
+        {
+          "args": "/Users/devin/dsh-fleet51-runtime/dsh desktop-host /Users/devin/dsh-central-baea /tmp/dsh51-memory-base-light-profile-hxy41k5m/home/.dsh/profiles/desktop",
+          "pgid": 64322,
+          "pid": 64322,
+          "ppid": 64300,
+          "rss_kib": 15216
+        },
+        {
+          "args": "node /tmp/dsh51-memory-base-light-profile-hxy41k5m/home/.dsh/legacy-plugin-payload/legacy-payload-materializer.mjs /tmp/dsh51-memory-base-light-profile-hxy41k5m/home/.dsh/legacy-plugin-payload/legacy-payload-materializer.config.json",
+          "pgid": 64322,
+          "pid": 64329,
+          "ppid": 64322,
+          "rss_kib": 473168
+        }
+      ],
+      "root_pid": 64300,
+      "timestamp_utc": "2026-11-29T09:33:35.635930Z",
+      "total_rss_kib": 573648,
+      "total_rss_mib": 560.203
+    },
+    {
+      "elapsed_since_launch_s": 14.444,
+      "label": "boot-poll",
+      "process_count": 3,
+      "processes": [
+        {
+          "args": "/Users/devin/dsh-fleet51-runtime/dsh-gpui",
+          "pgid": 64300,
+          "pid": 64300,
+          "ppid": 59795,
+          "rss_kib": 85264
+        },
+        {
+          "args": "/Users/devin/dsh-fleet51-runtime/dsh desktop-host /Users/devin/dsh-central-baea /tmp/dsh51-memory-base-light-profile-hxy41k5m/home/.dsh/profiles/desktop",
+          "pgid": 64322,
+          "pid": 64322,
+          "ppid": 64300,
+          "rss_kib": 45408
+        },
+        {
+          "args": "node --experimental-loader /tmp/dsh51-memory-base-light-profile-hxy41k5m/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:events';\\012import * as NodeModuleApi from 'node:module';\\012import { createRequire, isBuiltin, Module as NodeModule } from 'node:module';\\012import { AsyncLocalStorage } from 'node:async_hooks';\\012import fs from 'node:fs';\\012import os from 'node:os';\\012import path from 'node:path';\\012import { fileURLToPath, pathToFileURL } from 'node:url';\\012import { Duplex, Readable } from 'node:stream';\\012\\012const writeRaw = process.stdout.write.bind(process.stdout);\\0\u2026 [truncated 271787 chars; long embedded Node worker script omitted from artifact]",
+          "pgid": 64322,
+          "pid": 65922,
+          "ppid": 64322,
+          "rss_kib": 202064
+        }
+      ],
+      "root_pid": 64300,
+      "timestamp_utc": "2026-11-29T09:33:36.490508Z",
+      "total_rss_kib": 332736,
+      "total_rss_mib": 324.938
+    }
+  ],
+  "central_commit": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+  "events": [
+    {
+      "event": "runtime_lock_acquired",
+      "lock": "/tmp/dsh51-runtime-lock",
+      "timestamp_utc": "2026-11-29T09:33:22.045708Z",
+      "wait_seconds": 21.995
+    },
+    {
+      "event": "process_launched",
+      "pid": 64300,
+      "timestamp_utc": "2026-11-29T09:33:22.046314Z"
+    },
+    {
+      "elapsed_since_launch_s": 14.53,
+      "event": "backend_ready_log_observed",
+      "timestamp_utc": "2026-11-29T09:33:36.576526Z"
+    },
+    {
+      "event": "light_use_started",
+      "timestamp_utc": "2026-11-29T09:33:49.965655Z"
+    },
+    {
+      "event": "screenshot_captured",
+      "path": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/memory-base-light/light-use-screen.png",
+      "returncode": 0,
+      "stderr": "",
+      "timestamp_utc": "2026-11-29T09:33:58.486325Z"
+    },
+    {
+      "event": "measurement_complete",
+      "timestamp_utc": "2026-11-29T09:33:58.486384Z"
+    },
+    {
+      "event": "teardown_started",
+      "pid": 64300,
+      "poll_before": null,
+      "timestamp_utc": "2026-11-29T09:33:58.486387Z"
+    },
+    {
+      "event": "teardown_finished",
+      "returncode": -15,
+      "timestamp_utc": "2026-11-29T09:33:58.640995Z"
+    },
+    {
+      "event": "profile_cleanup_removed_temp_state",
+      "path": "/tmp/dsh51-memory-base-light-profile-hxy41k5m",
+      "timestamp_utc": "2026-11-29T09:34:01.453088Z"
+    },
+    {
+      "event": "runtime_lock_released",
+      "timestamp_utc": "2026-11-29T09:34:01.453226Z"
+    }
+  ],
+  "interactions": [
+    {
+      "action": "activate-window",
+      "result": {
+        "returncode": 0,
+        "stderr": "",
+        "stdout": ""
+      },
+      "timestamp_utc": "2026-11-29T09:33:50.030776Z"
+    },
+    {
+      "action": "window-metrics",
+      "result": {
+        "returncode": 0,
+        "stderr": "",
+        "stdout": "160,190,1280,820"
+      },
+      "timestamp_utc": "2026-11-29T09:33:51.108951Z"
+    },
+    {
+      "action": "cmd-b sidebar toggle",
+      "result": {
+        "returncode": 0,
+        "stderr": "",
+        "stdout": ""
+      },
+      "timestamp_utc": "2026-11-29T09:33:51.164479Z"
+    },
+    {
+      "action": "cmd-b sidebar toggle back",
+      "result": {
+        "returncode": 0,
+        "stderr": "",
+        "stdout": ""
+      },
+      "timestamp_utc": "2026-11-29T09:33:51.585372Z"
+    },
+    {
+      "action": "click-composer-coordinate",
+      "coordinates": [
+        800,
+        895
+      ],
+      "result": {
+        "returncode": 0
+      },
+      "timestamp_utc": "2026-11-29T09:33:52.111780Z"
+    },
+    {
+      "action": "type-draft-no-submit",
+      "result": {
+        "returncode": 0,
+        "stderr": "",
+        "stdout": ""
+      },
+      "timestamp_utc": "2026-11-29T09:33:52.169552Z"
+    }
+  ],
+  "lane": "memory-base-light",
+  "launch": {
+    "argv": [
+      "/Users/devin/dsh-fleet51-runtime/dsh-gpui"
+    ],
+    "cwd": "/tmp",
+    "env_overrides": {
+      "DSH_DESKTOP_HOST": "/Users/devin/dsh-fleet51-runtime/dsh",
+      "DSH_DESKTOP_INSTANCE_DIR": "/tmp/dsh51-memory-base-light-profile-hxy41k5m/instance",
+      "DSH_DESKTOP_PROJECT_DIR": "/tmp/dsh51-memory-base-light-profile-hxy41k5m/home/.dsh/profiles/desktop",
+      "DSH_DESKTOP_RUNTIME_DIR": "/Users/devin/dsh-central-baea",
+      "DSH_HOME": "/tmp/dsh51-memory-base-light-profile-hxy41k5m/home/.dsh",
+      "HOME": "/tmp/dsh51-memory-base-light-profile-hxy41k5m/home"
+    },
+    "pid": 64300,
+    "timestamp_utc": "2026-11-29T09:33:22.046314Z"
+  },
+  "light_window_samples": [
+    {
+      "elapsed_since_launch_s": 31.155,
+      "label": "light-use-window",
+      "process_count": 3,
+      "processes": [
+        {
+          "args": "/Users/devin/dsh-fleet51-runtime/dsh-gpui",
+          "pgid": 64300,
+          "pid": 64300,
+          "ppid": 59795,
+          "rss_kib": 106928
+        },
+        {
+          "args": "/Users/devin/dsh-fleet51-runtime/dsh desktop-host /Users/devin/dsh-central-baea /tmp/dsh51-memory-base-light-profile-hxy41k5m/home/.dsh/profiles/desktop",
+          "pgid": 64322,
+          "pid": 64322,
+          "ppid": 64300,
+          "rss_kib": 64352
+        },
+        {
+          "args": "node --experimental-loader /tmp/dsh51-memory-base-light-profile-hxy41k5m/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:events';\\012import * as NodeModuleApi from 'node:module';\\012import { createRequire, isBuiltin, Module as NodeModule } from 'node:module';\\012import { AsyncLocalStorage } from 'node:async_hooks';\\012import fs from 'node:fs';\\012import os from 'node:os';\\012import path from 'node:path';\\012import { fileURLToPath, pathToFileURL } from 'node:url';\\012import { Duplex, Readable } from 'node:stream';\\012\\012const writeRaw = process.stdout.write.bind(process.stdout);\\0\u2026 [truncated 271787 chars; long embedded Node worker script omitted from artifact]",
+          "pgid": 64322,
+          "pid": 65922,
+          "ppid": 64322,
+          "rss_kib": 210944
+        }
+      ],
+      "root_pid": 64300,
+      "timestamp_utc": "2026-11-29T09:33:53.200979Z",
+      "total_rss_kib": 382224,
+      "total_rss_mib": 373.266,
+      "window_index": 0
+    },
+    {
+      "elapsed_since_launch_s": 32.194,
+      "label": "light-use-window",
+      "process_count": 3,
+      "processes": [
+        {
+          "args": "/Users/devin/dsh-fleet51-runtime/dsh-gpui",
+          "pgid": 64300,
+          "pid": 64300,
+          "ppid": 59795,
+          "rss_kib": 106928
+        },
+        {
+          "args": "/Users/devin/dsh-fleet51-runtime/dsh desktop-host /Users/devin/dsh-central-baea /tmp/dsh51-memory-base-light-profile-hxy41k5m/home/.dsh/profiles/desktop",
+          "pgid": 64322,
+          "pid": 64322,
+          "ppid": 64300,
+          "rss_kib": 64352
+        },
+        {
+          "args": "node --experimental-loader /tmp/dsh51-memory-base-light-profile-hxy41k5m/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:events';\\012import * as NodeModuleApi from 'node:module';\\012import { createRequire, isBuiltin, Module as NodeModule } from 'node:module';\\012import { AsyncLocalStorage } from 'node:async_hooks';\\012import fs from 'node:fs';\\012import os from 'node:os';\\012import path from 'node:path';\\012import { fileURLToPath, pathToFileURL } from 'node:url';\\012import { Duplex, Readable } from 'node:stream';\\012\\012const writeRaw = process.stdout.write.bind(process.stdout);\\0\u2026 [truncated 271787 chars; long embedded Node worker script omitted from artifact]",
+          "pgid": 64322,
+          "pid": 65922,
+          "ppid": 64322,
+          "rss_kib": 210944
+        }
+      ],
+      "root_pid": 64300,
+      "timestamp_utc": "2026-11-29T09:33:54.239882Z",
+      "total_rss_kib": 382224,
+      "total_rss_mib": 373.266,
+      "window_index": 1
+    },
+    {
+      "elapsed_since_launch_s": 33.232,
+      "label": "light-use-window",
+      "process_count": 3,
+      "processes": [
+        {
+          "args": "/Users/devin/dsh-fleet51-runtime/dsh-gpui",
+          "pgid": 64300,
+          "pid": 64300,
+          "ppid": 59795,
+          "rss_kib": 106944
+        },
+        {
+          "args": "/Users/devin/dsh-fleet51-runtime/dsh desktop-host /Users/devin/dsh-central-baea /tmp/dsh51-memory-base-light-profile-hxy41k5m/home/.dsh/profiles/desktop",
+          "pgid": 64322,
+          "pid": 64322,
+          "ppid": 64300,
+          "rss_kib": 64352
+        },
+        {
+          "args": "node --experimental-loader /tmp/dsh51-memory-base-light-profile-hxy41k5m/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:events';\\012import * as NodeModuleApi from 'node:module';\\012import { createRequire, isBuiltin, Module as NodeModule } from 'node:module';\\012import { AsyncLocalStorage } from 'node:async_hooks';\\012import fs from 'node:fs';\\012import os from 'node:os';\\012import path from 'node:path';\\012import { fileURLToPath, pathToFileURL } from 'node:url';\\012import { Duplex, Readable } from 'node:stream';\\012\\012const writeRaw = process.stdout.write.bind(process.stdout);\\0\u2026 [truncated 271787 chars; long embedded Node worker script omitted from artifact]",
+          "pgid": 64322,
+          "pid": 65922,
+          "ppid": 64322,
+          "rss_kib": 210944
+        }
+      ],
+      "root_pid": 64300,
+      "timestamp_utc": "2026-11-29T09:33:55.278382Z",
+      "total_rss_kib": 382240,
+      "total_rss_mib": 373.281,
+      "window_index": 2
+    },
+    {
+      "elapsed_since_launch_s": 34.265,
+      "label": "light-use-window",
+      "process_count": 3,
+      "processes": [
+        {
+          "args": "/Users/devin/dsh-fleet51-runtime/dsh-gpui",
+          "pgid": 64300,
+          "pid": 64300,
+          "ppid": 59795,
+          "rss_kib": 106944
+        },
+        {
+          "args": "/Users/devin/dsh-fleet51-runtime/dsh desktop-host /Users/devin/dsh-central-baea /tmp/dsh51-memory-base-light-profile-hxy41k5m/home/.dsh/profiles/desktop",
+          "pgid": 64322,
+          "pid": 64322,
+          "ppid": 64300,
+          "rss_kib": 64352
+        },
+        {
+          "args": "node --experimental-loader /tmp/dsh51-memory-base-light-profile-hxy41k5m/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:events';\\012import * as NodeModuleApi from 'node:module';\\012import { createRequire, isBuiltin, Module as NodeModule } from 'node:module';\\012import { AsyncLocalStorage } from 'node:async_hooks';\\012import fs from 'node:fs';\\012import os from 'node:os';\\012import path from 'node:path';\\012import { fileURLToPath, pathToFileURL } from 'node:url';\\012import { Duplex, Readable } from 'node:stream';\\012\\012const writeRaw = process.stdout.write.bind(process.stdout);\\0\u2026 [truncated 271787 chars; long embedded Node worker script omitted from artifact]",
+          "pgid": 64322,
+          "pid": 65922,
+          "ppid": 64322,
+          "rss_kib": 210944
+        }
+      ],
+      "root_pid": 64300,
+      "timestamp_utc": "2026-11-29T09:33:56.311463Z",
+      "total_rss_kib": 382240,
+      "total_rss_mib": 373.281,
+      "window_index": 3
+    },
+    {
+      "elapsed_since_launch_s": 35.3,
+      "label": "light-use-window",
+      "process_count": 3,
+      "processes": [
+        {
+          "args": "/Users/devin/dsh-fleet51-runtime/dsh-gpui",
+          "pgid": 64300,
+          "pid": 64300,
+          "ppid": 59795,
+          "rss_kib": 106944
+        },
+        {
+          "args": "/Users/devin/dsh-fleet51-runtime/dsh desktop-host /Users/devin/dsh-central-baea /tmp/dsh51-memory-base-light-profile-hxy41k5m/home/.dsh/profiles/desktop",
+          "pgid": 64322,
+          "pid": 64322,
+          "ppid": 64300,
+          "rss_kib": 64352
+        },
+        {
+          "args": "node --experimental-loader /tmp/dsh51-memory-base-light-profile-hxy41k5m/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:events';\\012import * as NodeModuleApi from 'node:module';\\012import { createRequire, isBuiltin, Module as NodeModule } from 'node:module';\\012import { AsyncLocalStorage } from 'node:async_hooks';\\012import fs from 'node:fs';\\012import os from 'node:os';\\012import path from 'node:path';\\012import { fileURLToPath, pathToFileURL } from 'node:url';\\012import { Duplex, Readable } from 'node:stream';\\012\\012const writeRaw = process.stdout.write.bind(process.stdout);\\0\u2026 [truncated 271787 chars; long embedded Node worker script omitted from artifact]",
+          "pgid": 64322,
+          "pid": 65922,
+          "ppid": 64322,
+          "rss_kib": 210944
+        }
+      ],
+      "root_pid": 64300,
+      "timestamp_utc": "2026-11-29T09:33:57.346385Z",
+      "total_rss_kib": 382240,
+      "total_rss_mib": 373.281,
+      "window_index": 4
+    },
+    {
+      "elapsed_since_launch_s": 36.346,
+      "label": "light-use-settled",
+      "process_count": 3,
+      "processes": [
+        {
+          "args": "/Users/devin/dsh-fleet51-runtime/dsh-gpui",
+          "pgid": 64300,
+          "pid": 64300,
+          "ppid": 59795,
+          "rss_kib": 106944
+        },
+        {
+          "args": "/Users/devin/dsh-fleet51-runtime/dsh desktop-host /Users/devin/dsh-central-baea /tmp/dsh51-memory-base-light-profile-hxy41k5m/home/.dsh/profiles/desktop",
+          "pgid": 64322,
+          "pid": 64322,
+          "ppid": 64300,
+          "rss_kib": 64352
+        },
+        {
+          "args": "node --experimental-loader /tmp/dsh51-memory-base-light-profile-hxy41k5m/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:events';\\012import * as NodeModuleApi from 'node:module';\\012import { createRequire, isBuiltin, Module as NodeModule } from 'node:module';\\012import { AsyncLocalStorage } from 'node:async_hooks';\\012import fs from 'node:fs';\\012import os from 'node:os';\\012import path from 'node:path';\\012import { fileURLToPath, pathToFileURL } from 'node:url';\\012import { Duplex, Readable } from 'node:stream';\\012\\012const writeRaw = process.stdout.write.bind(process.stdout);\\0\u2026 [truncated 271787 chars; long embedded Node worker script omitted from artifact]",
+          "pgid": 64322,
+          "pid": 65922,
+          "ppid": 64322,
+          "rss_kib": 210944
+        }
+      ],
+      "root_pid": 64300,
+      "timestamp_utc": "2026-11-29T09:33:58.391772Z",
+      "total_rss_kib": 382240,
+      "total_rss_mib": 373.281,
+      "window_index": 5
+    }
+  ],
+  "manifest": {
+    "build_exit": 0,
+    "build_log": "/Users/devin/dsh-central43a8-release.log",
+    "built_at": "2026-11-29T09:24:01.185045+00:00",
+    "candidate_commit": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+    "central_branch": "gpui-rust-rewrite",
+    "files": {
+      "dsh": {
+        "mtime": "2026-11-29T09:24:01.009701+00:00",
+        "sha256": "be62aee2580458e204500ab219d94e7d59dcc6fd544984ff34e035013b6ecea3",
+        "size": 58126752
+      },
+      "dsh-gpui": {
+        "mtime": "2026-11-29T09:24:01.073174+00:00",
+        "sha256": "cf5f032354012adb096204fa55e91c0b5eb1c6f6888c5e52fa1d6a26abd49a67",
+        "size": 59335840
+      }
+    },
+    "source_worktree": "/Users/devin/dsh-central-baea",
+    "target_dir": "/tmp/dshcentralrel-target"
+  },
+  "samples": [
+    {
+      "elapsed_since_launch_s": 27.919,
+      "label": "fresh-boot-base-settled",
+      "process_count": 3,
+      "processes": [
+        {
+          "args": "/Users/devin/dsh-fleet51-runtime/dsh-gpui",
+          "pgid": 64300,
+          "pid": 64300,
+          "ppid": 59795,
+          "rss_kib": 94976
+        },
+        {
+          "args": "/Users/devin/dsh-fleet51-runtime/dsh desktop-host /Users/devin/dsh-central-baea /tmp/dsh51-memory-base-light-profile-hxy41k5m/home/.dsh/profiles/desktop",
+          "pgid": 64322,
+          "pid": 64322,
+          "ppid": 64300,
+          "rss_kib": 64352
+        },
+        {
+          "args": "node --experimental-loader /tmp/dsh51-memory-base-light-profile-hxy41k5m/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:events';\\012import * as NodeModuleApi from 'node:module';\\012import { createRequire, isBuiltin, Module as NodeModule } from 'node:module';\\012import { AsyncLocalStorage } from 'node:async_hooks';\\012import fs from 'node:fs';\\012import os from 'node:os';\\012import path from 'node:path';\\012import { fileURLToPath, pathToFileURL } from 'node:url';\\012import { Duplex, Readable } from 'node:stream';\\012\\012const writeRaw = process.stdout.write.bind(process.stdout);\\0\u2026 [truncated 271787 chars; long embedded Node worker script omitted from artifact]",
+          "pgid": 64322,
+          "pid": 65922,
+          "ppid": 64322,
+          "rss_kib": 210944
+        }
+      ],
+      "root_pid": 64300,
+      "timestamp_utc": "2026-11-29T09:33:49.965606Z",
+      "total_rss_kib": 370272,
+      "total_rss_mib": 361.594,
+      "window_index": 10
+    },
+    {
+      "elapsed_since_launch_s": 36.346,
+      "label": "light-use-settled",
+      "process_count": 3,
+      "processes": [
+        {
+          "args": "/Users/devin/dsh-fleet51-runtime/dsh-gpui",
+          "pgid": 64300,
+          "pid": 64300,
+          "ppid": 59795,
+          "rss_kib": 106944
+        },
+        {
+          "args": "/Users/devin/dsh-fleet51-runtime/dsh desktop-host /Users/devin/dsh-central-baea /tmp/dsh51-memory-base-light-profile-hxy41k5m/home/.dsh/profiles/desktop",
+          "pgid": 64322,
+          "pid": 64322,
+          "ppid": 64300,
+          "rss_kib": 64352
+        },
+        {
+          "args": "node --experimental-loader /tmp/dsh51-memory-base-light-profile-hxy41k5m/home/.dsh/legacy-runtime-resolution-loader.mjs --input-type=module -e \\012import { createInterface } from 'node:readline';\\012import { EventEmitter } from 'node:events';\\012import * as NodeModuleApi from 'node:module';\\012import { createRequire, isBuiltin, Module as NodeModule } from 'node:module';\\012import { AsyncLocalStorage } from 'node:async_hooks';\\012import fs from 'node:fs';\\012import os from 'node:os';\\012import path from 'node:path';\\012import { fileURLToPath, pathToFileURL } from 'node:url';\\012import { Duplex, Readable } from 'node:stream';\\012\\012const writeRaw = process.stdout.write.bind(process.stdout);\\0\u2026 [truncated 271787 chars; long embedded Node worker script omitted from artifact]",
+          "pgid": 64322,
+          "pid": 65922,
+          "ppid": 64322,
+          "rss_kib": 210944
+        }
+      ],
+      "root_pid": 64300,
+      "timestamp_utc": "2026-11-29T09:33:58.391772Z",
+      "total_rss_kib": 382240,
+      "total_rss_mib": 373.281,
+      "window_index": 5
+    }
+  ],
+  "status": "fail",
+  "threshold_mib": 150
+}

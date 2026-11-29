@@ -1,0 +1,15 @@
+Principal commands run (validation only; no product source edits/builds):
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/plugin-install-activate-residual
+python3 - <<'PY'  # read /Users/devin/dsh-fleet51-runtime/build-manifest.json, compare exact candidate commit/hash/size/mtime for dsh and dsh-gpui
+shasum -a 256 /Users/devin/dsh-fleet51-runtime/dsh /Users/devin/dsh-fleet51-runtime/dsh-gpui
+cd /Users/devin/repos/deepseek-harness-gpui && git rev-parse HEAD
+cd /Users/devin/dsh-central-baea && git rev-parse HEAD  # exact runtime source worktree, verified 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0
+cd /Users/devin/repos/deepseek-harness-gpui && git show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:<path> > /tmp/dsh51-plugin-lane/<file>  # exact candidate source extraction only
+cd /Users/devin/repos/deepseek-harness-gpui && git grep -n ... 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- rust/...  # exact mechanical absence/presence checks; outputs saved in mechanical-*.txt
+cd /Users/devin/repos/deepseek-harness-gpui && git diff --stat 94dca891... 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- rust/crates/boot/plugin-manager rust/apps/dsh-gpui rust/crates/boot/app-boot rust/apps/dsh/src/desktop.rs rust/apps/dsh/src/desktop_remote.rs rust/apps/web/src/backend.rs
+cd /Users/devin/repos/deepseek-harness-gpui && git show ...:rust/apps/dsh/src/desktop.rs | sed -n '168,245p;342,372p'  # remote composition evidence
+mkdir /tmp/dsh51-runtime-lock  # attempted only by runtime_probe.py; FileExistsError respected; owner written only if acquisition succeeds
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/plugin-install-activate-residual/runtime_probe.py  # binary verification, serialized CLI install and GUI probe; writes runtime-actions.jsonl
+python3 -m py_compile runtime_probe.py  # syntax check only; __pycache__ removed
+# No cargo build, dependency install, broad tests, source edits, commits, pushes, PRs, branch switches, or large runtime-state copies.

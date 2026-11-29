@@ -1,0 +1,12 @@
+ rust/apps/dsh-gpui/Cargo.toml                      |  13 +-
+ rust/crates/boot/app-boot/Cargo.toml               |   3 +-
+ .../src/units/u093a/authentication_token.rs        |   5 +-
+ .../boot/app-boot/src/units/u093a/desktop_plane.rs | 121 ----
+ .../boot/app-boot/src/units/u093a/factories.rs     | 529 +++++----------
+ .../app-boot/src/units/u093a/host_factories.rs     |   8 +-
+ .../boot/app-boot/src/units/u093a/inventory.rs     | 174 +++++
+ .../app-boot/src/units/u093a/jobs_factories.rs     |  50 +-
+ rust/crates/boot/app-boot/src/units/u093a/mod.rs   |  96 ++-
+ .../app-boot/src/units/u093a/sandbox_factories.rs  |  42 +-
+ .../boot/plugin-manager/src/units/u094b/manager.rs | 732 +++++++++++++++++----
+ 11 files changed, 1090 insertions(+), 683 deletions(-)

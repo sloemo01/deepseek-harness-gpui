@@ -1,0 +1,1 @@
+python3 run_runtime.py  # verifies manifest sha256/size, fairly acquires mkdir /tmp/dsh51-runtime-lock, launches /Users/devin/dsh-fleet51-runtime/dsh-gpui in isolated lane temp state, drives live streaming double-Escape probe, kills process tree, releases lock

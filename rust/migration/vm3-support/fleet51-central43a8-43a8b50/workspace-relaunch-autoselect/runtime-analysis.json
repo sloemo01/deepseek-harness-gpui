@@ -1,0 +1,68 @@
+{
+  "candidate_commit": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+  "generated_at": "2026-11-29T09:36:26.355618Z",
+  "interpretation": "relaunch does not restore the persisted original session; it creates/selects a new blank. Blank pixels in auto frames are therefore not the old hydration defect. Manual selection proves transcript replay hydration itself is functional.",
+  "manual_original_row_probe": {
+    "clicked_at": "2026-11-29T09:31:56.398594Z",
+    "screenshot": {
+      "bytes": 87436,
+      "captured_at": "2026-11-29T09:31:59.653366Z",
+      "file": "screenshots/07-round2-after-manual-original-click.png",
+      "raw": "1087|40291|dsh-gpui|160|190|1280|820",
+      "sha256": "e1722b7a15590aab924d98254b023d5594009f745bbe76bbd2c798f083c07b3d",
+      "window_id": "1087"
+    },
+    "visual_result": "original prompt, Failed row, and 1 turns 1 steps footer visible; direct reselection hydration works"
+  },
+  "persisted_selection_file": {
+    "present": false,
+    "round1_before_quit": {
+      "exists": false
+    },
+    "round2_before_quit": {
+      "exists": false
+    }
+  },
+  "round1_session_id": "session-bcf928c5-188e-4085-8a85-56c6a24f1cbe",
+  "round2_auto_frames": {
+    "byte_identical": true,
+    "captured_at": [
+      "2026-11-29T09:31:49.524038Z",
+      "2026-11-29T09:31:50.767401Z",
+      "2026-11-29T09:31:56.014893Z"
+    ],
+    "files": [
+      "screenshots/04-round2-at-backend-ready.png",
+      "screenshots/05-round2-hydrated-early.png",
+      "screenshots/06-round2-hydrated-settled.png"
+    ],
+    "sha256": [
+      "051bf86b978813ea1ccdeb9b21746d18ff74ec61fc1161a99172c0066acb167c",
+      "051bf86b978813ea1ccdeb9b21746d18ff74ec61fc1161a99172c0066acb167c",
+      "051bf86b978813ea1ccdeb9b21746d18ff74ec61fc1161a99172c0066acb167c"
+    ],
+    "visual_result": "top newly created blank row selected; transcript viewport empty"
+  },
+  "round2_startup_created_session_id": "session-12d2e686-8799-41b6-babc-7bc276552bf7",
+  "session_log_evidence": {
+    "original_contains_prompt": true,
+    "original_event_types": [
+      "session",
+      "agent/inbox/spliced",
+      "turn/start",
+      "agent/inbox/spliced",
+      "step/start",
+      "system/message",
+      "user/message",
+      "request/header",
+      "session/title",
+      "assistant/attempt",
+      "step/end",
+      "turn/end"
+    ],
+    "startup_created_contains_prompt": false,
+    "startup_created_event_types": [
+      "session"
+    ]
+  }
+}

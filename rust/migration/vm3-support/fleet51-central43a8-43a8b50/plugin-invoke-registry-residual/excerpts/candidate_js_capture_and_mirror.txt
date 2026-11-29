@@ -1,0 +1,122 @@
+--- candidate rust/crates/cordis/src/js_bridge/mod.rs lines 50-91
+   50	/// Canonical Cordis service key under which a [`JsToolMirror`] implementation
+   51	/// is mounted by the owning native tools composition. When present,
+   52	/// [`JsBridgePlugin`] mirrors captured tool registrations into it during
+   53	/// activation, exactly where the oracle's `ctx.tools.register` commits.
+   54	pub const JS_TOOL_MIRROR_SERVICE_KEY: &str = "cordis.jsToolMirror";
+   55	
+   56	/// Native mirror sink for captured JS tool registrations.
+   57	///
+   58	/// Implemented by the canonical tool-registry owner (see
+   59	/// `dsh-core-tools::units::u022a::js_mirror`); the cordis crate deliberately
+   60	/// depends on none of the tool wire types, so the registry side implements
+   61	/// this object-safe seam.
+   62	pub trait JsToolMirror: Send + Sync {
+   63	    /// Mirror one captured registration into the native registry. The
+   64	    /// implementation retains the registration ownership for exactly the
+   65	    /// native runtime lifetime and dispatches execution back through `bridge`.
+   66	    fn mirror_tool(&self, capture: &JsToolCapture, bridge: Arc<dyn JsBridge>)
+   67	    -> Result<(), String>;
+   68	}
+   69	
+   70	/// Native mirror sink for captured JS human-command registrations.
+   71	///
+   72	/// Implemented by the canonical commands runtime owner; the cordis crate keeps
+   73	/// the object-safe seam dependency-free exactly like [`JsToolMirror`].
+   74	pub trait JsCommandMirror: Send + Sync {
+   75	    /// Mirror one captured registration into the native command registry. The
+   76	    /// implementation retains registration ownership for the native runtime
+   77	    /// lifetime and dispatches executions back through `bridge`.
+   78	    fn mirror_command(
+   79	        &self,
+   80	        capture: &JsCommandCapture,
+   81	        bridge: Arc<dyn JsBridge>,
+   82	    ) -> Result<(), String>;
+   83	}
+   84	
+   85	/// Sized service wrapper publishing one [`JsCommandMirror`] on a native
+   86	/// [`crate::Context`] (trait objects cannot be provided directly).
+   87	pub struct JsCommandMirrorService(pub Arc<dyn JsCommandMirror>);
+   88	
+   89	/// Canonical Cordis service key under which the native commands composition
+   90	/// mounts its [`JsCommandMirror`].
+   91	pub const JS_COMMAND_MIRROR_SERVICE_KEY: &str = "cordis.jsCommandMirror";
+--- candidate rust/crates/cordis/src/js_bridge/mod.rs lines 433-468
+  433	/// One human-command registration captured from a JS plugin's
+  434	/// `ctx.commands.register` call.
+  435	///
+  436	/// The handler closure stays live inside the bridge backend under
+  437	/// `callback_id`; the metadata crossing here is the exact immutable discovery
+  438	/// projection the oracle registry validates before committing the registration.
+  439	#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+  440	#[serde(rename_all = "camelCase")]
+  441	pub struct JsCommandCapture {
+  442	    pub callback_id: String,
+  443	    #[serde(default)]
+  444	    pub definition_id: Option<String>,
+  445	    pub name: String,
+  446	    pub description: String,
+  447	    #[serde(default)]
+  448	    pub input: Option<Value>,
+  449	    #[serde(default)]
+  450	    pub record_input: Option<bool>,
+  451	}
+  452	
+  453	/// Serializable invocation facts passed to one captured command handler.
+  454	///
+  455	/// The oracle invocation carries the exact live Agent, its admitted attachment
+  456	/// blocks, and an AbortSignal. Live session authority remains native; the
+  457	/// worker receives the identity/header projection plugins read, while the
+  458	/// signal crosses as the invocation correlation id used by `abort_invocation`.
+  459	#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+  460	#[serde(rename_all = "camelCase")]
+  461	pub struct JsCommandInvocationFacts {
+  462	    pub command_id: String,
+  463	    pub raw_input: String,
+  464	    #[serde(default)]
+  465	    pub attachments: Value,
+  466	    #[serde(default)]
+  467	    pub agent: Value,
+  468	}
+--- candidate rust/crates/cordis/src/js_bridge/mod.rs lines 1455-1495
+ 1455	                tracing::error!(%err, "failed to dispose JS plugin activation");
+ 1456	            }
+ 1457	        })?;
+ 1458	
+ 1459	        // 7. Mirror captured native-service registrations. In the oracle the
+ 1460	        //    registration commits inside `apply` itself, so a mirror failure
+ 1461	        //    must fail the activation and roll the JS side back through the
+ 1462	        //    effect installed above. When no mirror is mounted the captures
+ 1463	        //    stay inside the worker and tools remain unreachable natively;
+ 1464	        //    that composition gap is loud in boot diagnostics rather than here.
+ 1465	        if !activation.tool_captures.is_empty()
+ 1466	            && let Some(mirror) = ctx.get_str::<JsToolMirrorService>(JS_TOOL_MIRROR_SERVICE_KEY)
+ 1467	        {
+ 1468	            for capture in &activation.tool_captures {
+ 1469	                mirror
+ 1470	                    .0
+ 1471	                    .mirror_tool(capture, facade.bridge().clone())
+ 1472	                    .map_err(anyhow::Error::msg)?;
+ 1473	            }
+ 1474	        }
+ 1475	        if !activation.command_captures.is_empty()
+ 1476	            && let Some(mirror) =
+ 1477	                ctx.get_str::<JsCommandMirrorService>(JS_COMMAND_MIRROR_SERVICE_KEY)
+ 1478	        {
+ 1479	            for capture in &activation.command_captures {
+ 1480	                mirror
+ 1481	                    .0
+ 1482	                    .mirror_command(capture, facade.bridge().clone())
+ 1483	                    .map_err(anyhow::Error::msg)?;
+ 1484	            }
+ 1485	        }
+ 1486	        if let Some(mirror) =
+ 1487	            ctx.get_str::<JsWebRouteMirrorService>(JS_WEB_ROUTE_MIRROR_SERVICE_KEY)
+ 1488	        {
+ 1489	            // Dynamic oracle registrations do not all occur inside activation:
+ 1490	            // deferred inject callbacks and later service-binding events can
+ 1491	            // register routes after the activation frame serializes. Arm the
+ 1492	            // bridge-side topology sink before any post-activation worker frame
+ 1493	            // can arrive; initial captures below remain atomic with activation.
+ 1494	            facade
+ 1495	                .bridge()

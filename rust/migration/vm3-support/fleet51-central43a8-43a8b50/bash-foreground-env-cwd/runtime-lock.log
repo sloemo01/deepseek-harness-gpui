@@ -1,0 +1,28 @@
+# runtime serialization lock observations (never stolen; no dsh process launched unless acquisition reported)
+initial mkdir attempt at 2026-11-29T09:24:40Z-ish failed: owner=hero-session-list-visual pid=66663
+attempt_1 at 2026-11-29T09:29:49Z
+blocked
+lane=memory-payload-node-attribution
+pid=79016
+acquired=2026-11-29T09:29:33Z
+  PID  PPID ELAPSED COMMAND
+79016   655   02:30 /bin/bash /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/memory-payload-node-attribution/run_measurement_locked.sh
+attempt_2 at 2026-11-29T09:29:51Z
+blocked
+lane=memory-payload-node-attribution
+pid=79016
+acquired=2026-11-29T09:29:33Z
+  PID  PPID ELAPSED COMMAND
+79016   655   02:32 /bin/bash /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/memory-payload-node-attribution/run_measurement_locked.sh
+attempt_3 at 2026-11-29T09:29:53Z
+blocked
+lane=memory-payload-node-attribution
+pid=79016
+acquired=2026-11-29T09:29:33Z
+  PID  PPID ELAPSED COMMAND
+79016   655   02:34 /bin/bash /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/memory-payload-node-attribution/run_measurement_locked.sh
+final_observation at 2026-11-29T09:32:30Z
+blocked
+lane=stop-click-cancel-residual
+pid=48842
+acquired_at=2026-11-29T09:32:25.355655Z

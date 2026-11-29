@@ -1,0 +1,13 @@
+# diff fleet45 94dca891 -> candidate 43a8b500 relevant paths
+M	rust/apps/dsh-gpui/src/main.rs
+D	rust/apps/dsh-gpui/src/stop_sequence.rs
+M	rust/crates/api/session-controller/src/units/u003/session.rs
+M	rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+M	rust/crates/client/ui-conversation/src/units/u121c/contracts.rs
+M	rust/crates/client/ui-conversation/src/units/u121c/mod.rs
+
+# candidate stop_sequence cat-file
+fatal: path 'rust/apps/dsh-gpui/src/stop_sequence.rs' does not exist in '43a8b500b647d1f89bd4100fd6a8a2da04bec9a0'
+rc=128
+# fleet45 stop_sequence exists size
+6720

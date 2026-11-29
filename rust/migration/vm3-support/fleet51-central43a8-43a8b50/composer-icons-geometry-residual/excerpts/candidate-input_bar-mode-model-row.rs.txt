@@ -1,0 +1,127 @@
+git show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs lines 970-1094
+
+970:             card = card.child(
+971:                 div()
+972:                     .flex()
+973:                     .items_center()
+974:                     .gap(px(8.0))
+975:                     .pt(px(10.0))
+976:                     .px(px(12.0))
+977:                     .child(accessory),
+978:             );
+979:         }
+980:         if let Some(attachments) = attachments {
+981:             card = card.child(attachments);
+982:         }
+983:         card = card.child(input_surface);
+984: 
+985:         let permission = if facts.session_present {
+986:             self.render_slot(
+987:                 InputBarSlot::Permission,
+988:                 decision.locked,
+989:                 popover_viewport,
+990:                 cx,
+991:             )
+992:         } else {
+993:             None
+994:         };
+995:         let plan = if facts.session_present {
+996:             self.render_slot(InputBarSlot::Plan, decision.locked, popover_viewport, cx)
+997:         } else {
+998:             None
+999:         };
+1000:         let left = if input_present {
+1001:             self.render_slot(InputBarSlot::Left, decision.locked, popover_viewport, cx)
+1002:         } else {
+1003:             None
+1004:         };
+1005:         let right = if input_present {
+1006:             self.render_slot(InputBarSlot::Right, decision.locked, popover_viewport, cx)
+1007:         } else {
+1008:             None
+1009:         };
+1010:         let model = if facts.session_present {
+1011:             self.render_slot(
+1012:                 InputBarSlot::Model,
+1013:                 decision.model_seat_locked,
+1014:                 popover_viewport,
+1015:                 cx,
+1016:             )
+1017:         } else {
+1018:             None
+1019:         };
+1020:         let activity = if input_present {
+1021:             self.render_slot(
+1022:                 InputBarSlot::Activity,
+1023:                 decision.locked,
+1024:                 popover_viewport,
+1025:                 cx,
+1026:             )
+1027:         } else {
+1028:             None
+1029:         };
+1030:         let control_gap = if axis.composer_card_max_width <= 560.0 {
+1031:             8.0
+1032:         } else {
+1033:             composer_metrics::ROW_GAP
+1034:         };
+1035: 
+1036:         let mut add = Self::circular_button(
+1037:             "composer-add",
+1038:             command_label,
+1039:             decision.locked,
+1040:             false,
+1041:             false,
+1042:             cx,
+1043:         )
+1044:         .child(icon("plus-outline").weight(IconWeight::Medium).size(14.0));
+1045:         if !decision.locked {
+1046:             add = add.on_click(cx.listener(|_, _, _, cx| {
+1047:                 cx.emit(InputBarEvent::ToggleCommandMenu);
+1048:             }));
+1049:         }
+1050: 
+1051:         let mut modes = div().flex().min_w_0().items_center().gap(px(control_gap));
+1052:         if let Some(permission) = permission {
+1053:             modes = modes.child(permission);
+1054:         }
+1055:         if let Some(plan) = plan {
+1056:             modes = modes.child(plan);
+1057:         }
+1058:         let mut tools = div()
+1059:             .flex()
+1060:             .min_w_0()
+1061:             .items_center()
+1062:             .gap(px(control_gap))
+1063:             .child(add)
+1064:             .child(modes);
+1065:         if let Some(left) = left {
+1066:             tools = tools.child(left);
+1067:         }
+1068:         if facts.activity_expanded {
+1069:             tools = tools.hidden();
+1070:         }
+1071: 
+1072:         let mut trailing = if facts.activity_expanded {
+1073:             div().flex().flex_1()
+1074:         } else {
+1075:             div().flex().flex_none().ml_auto()
+1076:         }
+1077:         .min_w_0()
+1078:         .items_center()
+1079:         .gap(px(control_gap));
+1080:         let mut standard_controls = div().flex().min_w_0().items_center().gap(px(control_gap));
+1081:         if let Some(right) = right {
+1082:             standard_controls = standard_controls.child(right);
+1083:         }
+1084:         if let Some(model) = model {
+1085:             standard_controls = standard_controls.child(model);
+1086:         }
+1087:         if facts.activity_expanded {
+1088:             standard_controls = standard_controls.hidden();
+1089:         }
+1090:         trailing = trailing.child(standard_controls);
+1091:         if input_present && let Some(activity) = activity {
+1092:             let seat = if facts.activity_expanded {
+1093:                 div().flex().flex_1().min_w_0()
+1094:             } else {

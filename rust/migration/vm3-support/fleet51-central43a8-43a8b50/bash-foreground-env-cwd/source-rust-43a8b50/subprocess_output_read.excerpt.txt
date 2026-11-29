@@ -1,0 +1,20 @@
+# exact candidate 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/subprocess/subprocess/src/execution.rs
+    53	#[derive(Debug, Clone)]
+    54	pub struct OutputChunk {
+    55	    pub stream: OutputStream,
+    56	    pub offset: u64,
+    57	    pub bytes: Vec<u8>,
+    58	}
+    59	
+    60	#[derive(Debug, Default, PartialEq, Eq)]
+    61	pub struct OutputRead {
+    62	    pub bytes: Vec<u8>,
+    63	    pub next_offset: u64,
+    64	    pub lossy: bool,
+    65	}
+    66	
+    67	impl OutputRead {
+    68	    pub fn text(&self) -> std::borrow::Cow<'_, str> {
+    69	        String::from_utf8_lossy(&self.bytes)
+    70	    }
+    71	}

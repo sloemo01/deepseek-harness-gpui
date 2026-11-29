@@ -1,0 +1,28 @@
+{
+  "lane": "attachment-picker-chips",
+  "candidate_commit": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+  "generated_utc": "2026-11-29T09:31:00Z",
+  "matrix": [
+    {"check": "non-image picked/dropped file becomes @/path reference mention", "oracle": "packages/client/ui-conversation/src/client/apply.ts:506-528", "result": "fail", "defect": "APC-001"},
+    {"check": "dropped directory becomes folder reference mention", "oracle": "apply.ts:508-524", "result": "fail", "defect": "APC-001"},
+    {"check": "File slash row exists with localized label + paperclip icon + opens picker", "oracle": "apply.ts:302-311", "result": "fail", "defect": "APC-002/APC-009"},
+    {"check": "picker availability gated by canPickFiles (live canAcceptDrop/subagent)", "oracle": "input/hub.ts:331-333", "result": "fail-absent-feature", "defect": "APC-002"},
+    {"check": "continuable subagent images inline, not uploaded", "oracle": "apply.ts:526-529", "result": "pass", "defect": "APC-003 fixed"},
+    {"check": "upload progress/ready/error repaints without unrelated invalidation", "oracle": "InputBar.tsx:98-104", "result": "pass-static (50ms drain loop + cx.notify)", "defect": "APC-004 fixed"},
+    {"check": "stale progress from superseded upload ignored; removal/retry aborts upload", "oracle": "service.ts:381-397", "result": "fail", "defect": "APC-005"},
+    {"check": "non-ready image upload never falls back to inline content at owner boundary", "oracle": "service.ts:251-283", "result": "pass", "defect": "APC-006 fixed"},
+    {"check": "echo registered before serialization", "oracle": "service.ts:285-308", "result": "pass"},
+    {"check": "next-paint wait before attachment serialization", "oracle": "service.ts:307", "result": "fail", "defect": "APC-007"},
+    {"check": "onRetire settlement lifecycle (observed/unobserved)", "oracle": "service.ts:296-302", "result": "fail", "defect": "APC-007"},
+    {"check": "session/prompt + session/cancel access projected into chrome", "oracle": "InputBar.tsx:60-66", "result": "fail", "defect": "APC-008"},
+    {"check": "refusal explanation click-to-pin", "oracle": "ComposerAttachments.tsx:97-109", "result": "fail", "defect": "APC-010"},
+    {"check": "host refusal/failure copy projected into chip", "oracle": "service.ts attachmentErrorText usage", "result": "fail", "defect": "APC-010"},
+    {"check": "lightbox close-control initial focus + Tab trap", "oracle": "ImageLightbox.tsx:40-72", "result": "fail", "defect": "APC-011"},
+    {"check": "lightbox Escape/backdrop close + opener focus restore", "oracle": "ImageLightbox.tsx:56-72", "result": "pass"},
+    {"check": "fileUploads/upload Session-scope access gates intake", "oracle": "InputBar.tsx:65", "result": "fail", "defect": "APC-012"},
+    {"check": "non-continuable subagent intake refused at owner boundary", "oracle": "InputBar.tsx:247-250,277", "result": "pass", "defect": "APC-013 fixed"},
+    {"check": "image upload limits pre-check (tooMany/fileTooLarge/totalTooLarge)", "oracle": "service.ts createDrafts", "result": "pass-static (intake_rejection u119c:332-377)"},
+    {"check": "clipboard image paste intake", "oracle": "InputBar.tsx paste path", "result": "fail-absent-feature", "defect": "cross-lane: composer-submit-draft-paste"},
+    {"check": "errored upload does not block submission with misleading stillUploading copy", "oracle": "InputBar.tsx:98-104", "result": "fail-minor", "defect": "APC-note: composer_uploads_pending counts failure rows; submit blocked with file.stillUploading copy even when nothing is uploading (main.rs:13437-13445,13562-13570)"}
+  ]
+}

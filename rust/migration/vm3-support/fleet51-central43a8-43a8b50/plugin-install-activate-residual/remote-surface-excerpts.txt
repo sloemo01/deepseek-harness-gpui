@@ -1,0 +1,289 @@
+=== exact candidate rust/apps/dsh/src/desktop.rs lines 168-245,342-372 ===
+   168	    let llm_runtime = runtime.booted.runtime.get::<LlmRuntime>("llm");
+   169	    let default_model = runtime
+   170	        .booted
+   171	        .runtime
+   172	        .get::<AgentDefaultModelConfig>("agentDefaultModel");
+   173	    let agent_presets =
+   174	        runtime
+   175	            .booted
+   176	            .runtime
+   177	            .get::<dsh_preset_agent_preset_registry::units::u103b::Registry>("agentPresets");
+   178	    let permission_presets = runtime.permission_presets.clone();
+   179	    let plugin_manager = runtime
+   180	        .booted
+   181	        .runtime
+   182	        .get::<dsh_boot_plugin_manager::units::u094b::manager::PluginManager>(
+   183	        dsh_boot_plugin_manager::units::u094b::manager::PLUGIN_MANAGER_SERVICE_KEY,
+   184	    );
+   185	    let gateway = match install_desktop_remote(
+   186	        &mut router,
+   187	        &backend_state_root,
+   188	        llm_runtime,
+   189	        default_model,
+   190	        agent_presets,
+   191	        permission_presets,
+   192	        plugin_manager,
+   193	    )
+   194	    .await
+   195	    {
+   196	        Ok(gateway) => gateway,
+   197	        Err(error) => {
+   198	            runtime.mark_transport_failed();
+   199	            let message = format!("dsh desktop host Remote composition failed: {error:#}");
+   200	            runtime.shutdown().await;
+   201	            events
+   202	                .send(HostEvent::Fatal {
+   203	                    message,
+   204	                    diagnostic: None,
+   205	                })
+   206	                .await?;
+   207	            return Ok(ExitCode::FAILURE);
+   208	        }
+   209	    };
+   210	    if let Some(authorization) = runtime
+   211	        .booted
+   212	        .runtime
+   213	        .get::<dsh_credentials_authorization::units::u005b::AuthorizationService>(
+   214	        "authorization",
+   215	    ) && let Err(error) = install_authorization_remote(&mut router, authorization)
+   216	    {
+   217	        runtime.mark_transport_failed();
+   218	        let message = format!("dsh desktop host authorization composition failed: {error:#}");
+   219	        runtime.shutdown().await;
+   220	        events
+   221	            .send(HostEvent::Fatal {
+   222	                message,
+   223	                diagnostic: None,
+   224	            })
+   225	            .await?;
+   226	        return Ok(ExitCode::FAILURE);
+   227	    }
+   228	    // The booted profile owns the plugin-manager service; the Host exposes its
+   229	    // exact oracle Remote namespace and forwards its Cordis lifecycle events to
+   230	    // subscribed clients before the transport opens.
+   231	    let plugin_composition =
+   232	        compose_plugin_manager_surface(&mut router, &mut runtime, &gateway).await;
+   233	    if let Err(error) = plugin_composition {
+   234	        runtime.mark_transport_failed();
+   235	        let message = format!("dsh desktop host plugin-manager composition failed: {error:#}");
+   236	        runtime.shutdown().await;
+   237	        events
+   238	            .send(HostEvent::Fatal {
+   239	                message,
+   240	                diagnostic: None,
+   241	            })
+   242	            .await?;
+   243	        return Ok(ExitCode::FAILURE);
+   244	    }
+   245	    let router = router.with_gateway(gateway);
+   342	/// Bind the booted profile's plugin-manager service to the Host transport and
+   343	/// mount the forwarded-event contribution its lifecycle events stream through.
+   344	/// The service is absent only in a profile genuinely composed without plugin
+   345	/// management; the oracle equally exposes no Remote surface there, so transport
+   346	/// composition continues and every call to the namespace fails as unknown.
+   347	async fn compose_plugin_manager_surface(
+   348	    _router: &mut dsh_host::rpc::RpcRouter,
+   349	    runtime: &mut RuntimeBoot,
+   350	    gateway: &Arc<dsh_api_gateway::units::u001::host_api::TypertGatewayRuntime>,
+   351	) -> anyhow::Result<()> {
+   352	    use dsh_boot_plugin_manager::units::u094b::manager::{
+   353	        PLUGIN_MANAGER_SERVICE_KEY, PluginManager,
+   354	    };
+   355	    if runtime
+   356	        .booted
+   357	        .runtime
+   358	        .get::<PluginManager>(PLUGIN_MANAGER_SERVICE_KEY)
+   359	        .is_none()
+   360	    {
+   361	        tracing::warn!(
+   362	            "profile composition provides no `pluginManager` service; its Remote namespace is unserved"
+   363	        );
+   364	    }
+   365	    runtime
+   366	        .booted
+   367	        .runtime
+   368	        .mount(&dsh_api_remotes::units::u010b::host::ApiRemotesPlugin::new(
+   369	            gateway.clone(),
+   370	        ))
+   371	        .await?;
+   372	    Ok(())
+
+=== exact candidate rust/apps/dsh/src/desktop_remote.rs lines 41-80,748-823 ===
+    41	fn positional_args(endpoint: &str, args: &[Value]) -> Result<Value, RemoteFailure> {
+    42	    let names: &[&str] = match endpoint {
+    43	        "settings/update" => &["ns", "patch", "expectedRevision"],
+    44	        "settings/replace" => &["ns", "section", "expectedRevision"],
+    45	        "settings/mutate" => &["ns", "ops", "expectedRevision"],
+    46	        "credentials/describe" => &["refs"],
+    47	        "credentials/set" => &["ref", "value"],
+    48	        "credentials/unset" => &["ref"],
+    49	        "llm/discoverModels" => &["settingsNs", "request"],
+    50	        "pluginManager/readBundleDetail" => &["name", "language", "options"],
+    51	        "pluginManager/setVersionExemption" => {
+    52	            &["packageVersion", "runtimeVersion", "enabled", "acceptRisk"]
+    53	        }
+    54	        "pluginManager/inspect" | "pluginManager/installBundle" => &["spec", "options"],
+    55	        "pluginManager/listVersions" => &["name", "options"],
+    56	        "pluginManager/updateBundle" => &["name", "version", "options"],
+    57	        "pluginManager/setPluginEnabled" => &["id", "enabled"],
+    58	        "pluginManager/setBundleEnabled" => &["name", "enabled"],
+    59	        "pluginManager/waitForInstall" | "pluginManager/cancelInstall" => &["requestId"],
+    60	        "pluginManager/removeBundle" => &["name"],
+    61	        _ => &[],
+    62	    };
+    63	    if args.len() > names.len() {
+    64	        return Err(RemoteFailure {
+    65	            code: "gateway/arguments-invalid".into(),
+    66	            message: format!(
+    67	                "typert gateway: {endpoint}: positional call has {} arguments, expected at most {}",
+    68	                args.len(),
+    69	                names.len()
+    70	            ),
+    71	            details: Default::default(),
+    72	        });
+    73	    }
+    74	    let mut object = dsh_prelude::serde_json::Map::new();
+    75	    for (index, value) in args.iter().enumerate() {
+    76	        if let Some(name) = names.get(index) {
+    77	            object.insert((*name).to_owned(), value.clone());
+    78	        }
+    79	    }
+    80	    Ok(Value::Object(object))
+   748	/// Compose the native browser/desktop command plane and register its unary
+   749	/// Remote endpoints on the desktop Host router. The returned gateway is also
+   750	/// installed as the `/api/remote.mux` stream owner.
+   751	pub async fn install_desktop_remote(
+   752	    router: &mut RpcRouter,
+   753	    state_root: &Path,
+   754	    llm_runtime: Option<Arc<LlmRuntime>>,
+   755	    default_model: Option<Arc<AgentDefaultModelConfig>>,
+   756	    agent_presets: Option<Arc<AgentPresetRegistry>>,
+   757	    permission_presets: Option<PermissionPresetComposition>,
+   758	    plugin_manager: Option<Arc<PluginManager>>,
+   759	) -> anyhow::Result<Arc<TypertGatewayRuntime>> {
+   760	    let backend = dsh_app_web::backend::BrowserBackend::open_with_options(
+   761	        state_root,
+   762	        dsh_app_web::backend::BrowserBackendOptions {
+   763	            compose_plugin_manager: false,
+   764	            ..dsh_app_web::backend::BrowserBackendOptions::default()
+   765	        },
+   766	    )
+   767	    .await
+   768	    .map_err(|error| anyhow::anyhow!("desktop host backend failed to open: {error}"))?;
+   769	    if let Some(manager) = plugin_manager {
+   770	        backend.install_plugin_manager(manager);
+   771	    }
+   772	    let events = RemoteEventBroker::new(None);
+   773	    backend.install_settings_event_broker(events.clone());
+   774	    let dispatcher = dsh_app_web::backend::compose_dispatcher_with_backend_and_llm(
+   775	        backend.clone(),
+   776	        llm_runtime,
+   777	        default_model,
+   778	    );
+   779	    let dispatcher_unary_endpoints = dispatcher.unary_endpoints();
+   780	    let gateway = Arc::new(TypertGatewayRuntime::new(dispatcher, events));
+   781	
+   782	    if let Some(registry) = agent_presets {
+   783	        register(
+   784	            router,
+   785	            "agentPresets/list",
+   786	            Arc::new(AgentPresetListEndpoint {
+   787	                registry: registry.clone(),
+   788	            }),
+   789	        )?;
+   790	        register(
+   791	            router,
+   792	            "agentPresets/read",
+   793	            Arc::new(AgentPresetReadEndpoint { registry }),
+   794	        )?;
+   795	    }
+   796	    if let Some(composition) = permission_presets {
+   797	        register(
+   798	            router,
+   799	            "permissionPresets/catalog",
+   800	            Arc::new(PermissionCatalogEndpoint {
+   801	                service: permission_service(composition, backend)?,
+   802	            }),
+   803	        )?;
+   804	    }
+   805	
+   806	    // The desktop owner client may name every unary endpoint the composed
+   807	    // dispatcher implements, exactly as the oracle desktop Host exposes its
+   808	    // full gateway surface to the owner. Deriving the route set from the
+   809	    // dispatcher inventory — instead of a second handwritten copy — is the
+   810	    // durable fix for the missing-route defect class (`commands/list`,
+   811	    // `terminal/create` 404s): an implemented endpoint can never again be
+   812	    // left unregistered. The inventory is bounded by the dispatcher's
+   813	    // registered method set, and each registration is an Arc-owned endpoint
+   814	    // dropped with the router.
+   815	    for endpoint in dispatcher_unary_endpoints {
+   816	        let target: Arc<dyn RemoteEndpoint> = Arc::new(GatewayEndpoint {
+   817	            endpoint: endpoint.clone(),
+   818	            gateway: gateway.clone(),
+   819	        });
+   820	        register(router, &endpoint, target)?;
+   821	    }
+   822	
+   823	    Ok(gateway)
+
+=== exact candidate rust/apps/web/src/backend.rs lines 4678-4736 ===
+  4678	    // Oracle plugin management surface. Registration is conditional because an
+  4679	    // oracle profile without pluginManager has no Remote surface at all; when
+  4680	    // composed, every method is backed by the same live manager rather than a
+  4681	    // browser-specific fixture. The dispatcher inventory itself is bounded by
+  4682	    // this fixed 15-method oracle namespace.
+  4683	    if backend.plugin_manager().is_some() {
+  4684	        const PLUGIN_MANAGER_SIGNATURES: [(&str, &[&str]); 15] = [
+  4685	            ("readBundleDetail", &["name", "language", "options"]),
+  4686	            ("listVersionExemptions", &[]),
+  4687	            (
+  4688	                "setVersionExemption",
+  4689	                &["packageVersion", "runtimeVersion", "enabled", "acceptRisk"],
+  4690	            ),
+  4691	            ("listPlugins", &[]),
+  4692	            ("listBundles", &[]),
+  4693	            ("registries", &[]),
+  4694	            ("inspect", &["spec", "options"]),
+  4695	            ("listVersions", &["name", "options"]),
+  4696	            ("updateBundle", &["name", "version", "options"]),
+  4697	            ("setPluginEnabled", &["id", "enabled"]),
+  4698	            ("setBundleEnabled", &["name", "enabled"]),
+  4699	            ("installBundle", &["spec", "options"]),
+  4700	            ("waitForInstall", &["requestId"]),
+  4701	            ("cancelInstall", &["requestId"]),
+  4702	            ("removeBundle", &["name"]),
+  4703	        ];
+  4704	        for (method, parameters) in PLUGIN_MANAGER_SIGNATURES {
+  4705	            let backend = backend.clone();
+  4706	            register_unary(
+  4707	                &mut dispatcher,
+  4708	                "pluginManager",
+  4709	                method,
+  4710	                parameters.to_vec(),
+  4711	                Arc::new(move |args, _invocation| {
+  4712	                    let backend = backend.clone();
+  4713	                    Box::pin(async move {
+  4714	                        let manager = backend.plugin_manager().ok_or_else(|| {
+  4715	                            failure(
+  4716	                                "plugin-manager/unavailable",
+  4717	                                "plugin management is unavailable",
+  4718	                            )
+  4719	                        })?;
+  4720	                        let args = named_arguments(parameters, args);
+  4721	                        PluginManagerRemoteNamespace::new(manager)
+  4722	                            .invoke(method, args)
+  4723	                            .await
+  4724	                            .map_err(plugin_manager_remote_failure)
+  4725	                    })
+  4726	                }),
+  4727	            );
+  4728	        }
+  4729	        register_unary(&mut dispatcher, "pluginInventory", "list", vec![], {
+  4730	            let backend = backend.clone();
+  4731	            Arc::new(move |_args, _invocation| {
+  4732	                let backend = backend.clone();
+  4733	                Box::pin(async move { backend.plugin_inventory_list().await })
+  4734	            })
+  4735	        });
+  4736	    }

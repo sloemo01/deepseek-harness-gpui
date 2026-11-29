@@ -1,0 +1,33 @@
+{
+  "candidate_commit": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+  "checks": {
+    "apps_prompt_error_grep": {
+      "exit": 1,
+      "stderr": "",
+      "stdout": ""
+    },
+    "cancel_runtime_error_line": 13699,
+    "inputbar_static_toast_render_line": 787,
+    "inputbarfacts_notice_none_line": 19082,
+    "inputbarfacts_notice_none_note": "exact InputBarFacts construction line; earlier notice: None hits are unrelated workspace_notice fields",
+    "inputbarfacts_toast_none_line": 19083,
+    "object_cancel_records_prompt_error": {
+      "lines": "session.rs:608-632",
+      "pass": true
+    },
+    "prompt_error_helper_line": 55,
+    "row_error_line": 19957,
+    "ui_core_helper_line": 439,
+    "wire_display_line": 128
+  },
+  "exact_source_method": "git show/git grep/git diff at exact candidate only; mutable checkout not used for candidate source",
+  "fleet50_comparison": "main.rs and session.rs blobs changed since fleet50, so no byte-equality carry-forward was used; focused diff grep contains no routing alteration, and exact candidate source still has each bad routing edge. wire.rs/prompt_error.rs/input_bar.rs/states.rs blobs are unchanged.",
+  "generated_at": "2026-11-29T09:29:39.042664Z",
+  "interpretation": {
+    "apps_prompt_error_absent": true,
+    "composer_toast_impossible": true,
+    "copy_order_mismatch": true,
+    "transcript_error_misroute": true
+  },
+  "static_result": "fail"
+}

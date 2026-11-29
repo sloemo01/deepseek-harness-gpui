@@ -1,0 +1,130 @@
+{
+  "candidate_commit": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "probe_inputs": {
+    "sample_paths": [
+      "a/1",
+      "a/2",
+      "a/3",
+      "b/1"
+    ],
+    "sample_max_items": 3,
+    "unicode_pattern": "é/*.ts",
+    "scalar_ndjson": "42\\n",
+    "fractional_line_number": 1.5,
+    "negative_line_number": -2
+  },
+  "comparisons": {
+    "over_cap_sample_order": {
+      "oracle": {
+        "items": [
+          "a/1",
+          "a/2",
+          "b/1"
+        ],
+        "shown": 2,
+        "total": 2
+      },
+      "candidate_static_model": {
+        "items": [
+          "a/1",
+          "b/1",
+          "a/2"
+        ],
+        "shown": 2,
+        "total": 2
+      },
+      "equal": false,
+      "delta": "oracle groups selected items by top-level entry [a/1,a/2,b/1]; candidate emits round-robin interleaving [a/1,b/1,a/2]"
+    },
+    "unicode_glob_argv": {
+      "oracle": [
+        "--files",
+        "--glob=é/*.ts",
+        "--sort=modified",
+        "--no-ignore",
+        "--hidden",
+        "--glob=!**/.git",
+        "--glob=!**/.git/**",
+        "--glob=!**/.svn",
+        "--glob=!**/.svn/**",
+        "--glob=!**/.hg",
+        "--glob=!**/.hg/**",
+        "--glob=!**/.bzr",
+        "--glob=!**/.bzr/**",
+        "--glob=!**/.jj",
+        "--glob=!**/.jj/**",
+        "--glob=!**/.sl",
+        "--glob=!**/.sl/**"
+      ],
+      "candidate_static_model": [
+        "--files",
+        "--glob=!**",
+        "--glob={é}/",
+        "--glob=é/*.ts",
+        "--sort=modified",
+        "--no-ignore",
+        "--hidden",
+        "--glob=!**/.git",
+        "--glob=!**/.git/**",
+        "--glob=!**/.svn",
+        "--glob=!**/.svn/**",
+        "--glob=!**/.hg",
+        "--glob=!**/.hg/**",
+        "--glob=!**/.bzr",
+        "--glob=!**/.bzr/**",
+        "--glob=!**/.jj",
+        "--glob=!**/.jj/**",
+        "--glob=!**/.sl",
+        "--glob=!**/.sl/**"
+      ],
+      "equal": false,
+      "delta": "candidate adds --glob=!** and --glob={é}/ because Rust char::is_alphanumeric admits é; JS \\w does not"
+    },
+    "scalar_json_record": {
+      "oracle": {
+        "ok": false,
+        "error": "grep received malformed ripgrep --json output (a record is not an object)"
+      },
+      "candidate_static_model": {
+        "ok": true,
+        "value": []
+      },
+      "equal": false
+    },
+    "fractional_line_number": {
+      "oracle": {
+        "ok": true,
+        "value": [
+          {
+            "path": "a",
+            "lineNumber": 1.5,
+            "line": "x"
+          }
+        ]
+      },
+      "candidate_static_model": {
+        "ok": false,
+        "error": "grep received malformed ripgrep --json output (a match record has no line number)"
+      },
+      "equal": false
+    },
+    "negative_line_number": {
+      "oracle": {
+        "ok": true,
+        "value": [
+          {
+            "path": "a",
+            "lineNumber": -2,
+            "line": "x"
+          }
+        ]
+      },
+      "candidate_static_model": {
+        "ok": false,
+        "error": "grep received malformed ripgrep --json output (a match record has no line number)"
+      },
+      "equal": false
+    }
+  }
+}

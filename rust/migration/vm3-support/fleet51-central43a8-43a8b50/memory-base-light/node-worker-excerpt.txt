@@ -1,0 +1,146 @@
+    45	/// tool schemas and bounded service facts — kilobytes, not megabytes — while a
+    46	/// runaway worker serialization grows without limit. 32 MiB is two orders of
+    47	/// magnitude above the largest legitimate activation report the bounded
+    48	/// worker-side sanitizer can produce (16384 nodes of small JSON), so crossing
+    49	/// it means the worker is malfunctioning and the frame is a transport fault.
+    50	const MAX_WORKER_FRAME_BYTES: usize = 32 * 1024 * 1024;
+    51	
+    52	/// Configuration for [`NodeJsBridge`].
+    53	#[derive(Debug, Clone)]
+    54	pub struct NodeJsBridgeConfig {
+    55	    /// Executable name or path for Node.js (defaults to `"node"`).
+    56	    pub node_bin: PathBuf,
+    57	    /// Per-RPC request timeout for control-plane methods (eval, inspect,
+    58	    /// activate, dispose). Tool invocations size their own timeout from the
+    59	    /// captured `timeoutMs` facet plus this margin.
+    60	    pub request_timeout: Duration,
+    61	    /// Extra `node` arguments, e.g. `--experimental-strip-types` or loader
+    62	    /// hooks for workspace resolution in source checkouts.
+    63	    pub node_args: Vec<String>,
+    64	}
+    65	
+    66	impl Default for NodeJsBridgeConfig {
+    67	    fn default() -> Self {
+    68	        Self {
+    69	            node_bin: PathBuf::from("node"),
+    70	            request_timeout: DEFAULT_REQUEST_TIMEOUT,
+    71	            node_args: Vec::new(),
+    72	        }
+    73	    }
+    74	}
+    75	
+    76	type PendingMap = Arc<Mutex<HashMap<u64, oneshot::Sender<Value>>>>;
+    77	
+    78	type PendingWebRoutes = Arc<std::sync::Mutex<Vec<JsWebRouteCapture>>>;
+    79	type PendingWebDisposals = Arc<std::sync::Mutex<Vec<String>>>;
+    80	
+    81	/// Worker topology frames can race activation commit across the process
+    82	/// boundary. Keep a small replay log until the composition arms the mirror;
+    83	/// 512 is far above legitimate plugin route counts and bounds a malfunctioning
+    84	/// worker's native memory growth.
+    85	const MAX_PENDING_WEB_TOPOLOGY_EVENTS: usize = 512;
+    86	
+    87	struct WorkerProcess {
+    88	    child: Child,
+    89	    stdin: Arc<Mutex<ChildStdin>>,
+    90	    pending: PendingMap,
+    91	    reader: JoinHandle<()>,
+    92	}
+    93	
+    94	impl WorkerProcess {
+    95	    async fn kill(&mut self) {
+    96	        self.reader.abort();
+    97	        let _ = self.child.kill().await;
+    98	        self.pending.lock().await.clear();
+    99	    }
+   100	}
+   101	
+   102	/// Replaceable [`JsBridge`] backend backed by an isolated Node.js ESM worker.
+   103	pub struct NodeJsBridge {
+   104	    config: NodeJsBridgeConfig,
+   105	    worker: Mutex<Option<WorkerProcess>>,
+   106	    next_id: AtomicU64,
+   107	    invocation_hosts: Arc<Mutex<HashMap<String, Arc<dyn JsToolInvocationHost>>>>,
+   108	    approval_handler: Arc<std::sync::Mutex<Option<Arc<dyn JsApprovalHandler>>>>,
+   109	    llm_topology_handler: Arc<std::sync::Mutex<Option<Arc<dyn JsLlmTopologyHandler>>>>,
+   110	    web_route_mirror: Arc<std::sync::Mutex<Option<(Arc<dyn JsWebRouteMirror>, Arc<dyn JsBridge>)>>>,
+   111	    pending_web_routes: PendingWebRoutes,
+   112	    pending_web_disposals: PendingWebDisposals,
+   113	    host_service_handler: Arc<std::sync::Mutex<Option<Arc<dyn JsHostServiceHandler>>>>,
+   114	    upgrade_sockets: Arc<std::sync::Mutex<HashMap<String, Arc<dyn JsWebUpgradeSocketSink>>>>,
+   115	}
+   116	
+   117	impl Default for NodeJsBridge {
+   118	    fn default() -> Self {
+   119	        Self::new(NodeJsBridgeConfig::default())
+   120	    }
+   121	}
+   122	
+   123	impl NodeJsBridge {
+   124	    pub fn new(config: NodeJsBridgeConfig) -> Self {
+   125	        Self {
+   126	            config,
+   127	            worker: Mutex::new(None),
+   128	            next_id: AtomicU64::new(1),
+   129	            invocation_hosts: Arc::new(Mutex::new(HashMap::new())),
+   130	            approval_handler: Arc::new(std::sync::Mutex::new(None)),
+   131	            llm_topology_handler: Arc::new(std::sync::Mutex::new(None)),
+   132	            web_route_mirror: Arc::new(std::sync::Mutex::new(None)),
+   133	            pending_web_routes: Arc::new(std::sync::Mutex::new(Vec::new())),
+   134	            pending_web_disposals: Arc::new(std::sync::Mutex::new(Vec::new())),
+   135	            host_service_handler: Arc::new(std::sync::Mutex::new(None)),
+   136	            upgrade_sockets: Arc::new(std::sync::Mutex::new(HashMap::new())),
+   137	        }
+   138	    }
+   139	
+   140	    /// Install the native approval owner used for worker-originated escalation asks.
+   141	    /// Composition mounts tools before execution begins, so setting this after boot is
+   142	    /// still ahead of every model-triggered tool invocation.
+   143	    pub fn set_approval_handler(&self, handler: Option<Arc<dyn JsApprovalHandler>>) {
+   144	        *self
+   145	            .approval_handler
+   146	            .lock()
+   147	            .expect("js approval handler poisoned") = handler;
+   148	    }
+   149	
+   150	    /// Install the native owner answering worker-projection service operations
+   151	    /// (`subagents/…`, `agents/…`). Composition installs it after boot, ahead
+   152	    /// of every plugin operation that crosses the bridge.
+   153	    pub fn set_host_service_handler(&self, handler: Option<Arc<dyn JsHostServiceHandler>>) {
+   154	        *self
+   155	            .host_service_handler
+   156	            .lock()
+   157	            .expect("js host service handler poisoned") = handler;
+   158	    }
+   159	
+   160	    /// Push one mirror-maintenance event into the worker outside any
+   161	    /// request/response pair. Worker projections apply these to their local
+   162	    /// mirror so oracle-synchronous reads (`agents.list`, tree residency)
+   163	    /// observe the same state the native registries publish. No-op when the
+   164	    /// worker has not been spawned.
+   165	    pub async fn push_event(&self, name: &str, args: Value) {
+   166	        let frame = {
+   167	            let worker = self.worker.lock().await;
+   168	            let Some(worker) = worker.as_ref() else {
+   169	                return;
+   170	            };
+   171	            (worker.stdin.clone(),)
+   172	        };
+   173	        let Ok(mut line) =
+   174	            serde_json::to_string(&json!({"pushEvent": {"name": name, "args": args}}))
+   175	        else {
+   176	            return;
+   177	        };
+   178	        line.push('\n');
+   179	        let mut stdin = frame.0.lock().await;
+   180	        if stdin.write_all(line.as_bytes()).await.is_ok() {
+   181	            let _ = stdin.flush().await;
+   182	        }
+   183	    }
+   184	
+   185	    fn spawn_worker(&self) -> Result<WorkerProcess, JsBridgeError> {
+   186	        let mut cmd = Command::new(&self.config.node_bin);
+   187	        // The Electron compatibility shim ships inside the worker script as a
+   188	        // JSON-encoded string literal; the worker materializes it to a
+   189	        // worker-private module file at startup so both the CJS and ESM
+   190	        // resolution interception can point at a real module.

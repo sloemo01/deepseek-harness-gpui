@@ -1,0 +1,12 @@
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/right-sidebar-panels-residual
+cat /Users/devin/dsh-fleet51-runtime/build-manifest.json
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0
+git -C /Users/devin/repos/deepseek-harness-gpui log -1 --format='%H %ci %s' 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0
+shasum -a 256 /Users/devin/dsh-fleet51-runtime/dsh-gpui /Users/devin/dsh-fleet51-runtime/dsh
+stat -f '%N %m %Sm %z' -t '%Y-%m-%dT%H:%M:%S%z' /Users/devin/dsh-fleet51-runtime/dsh-gpui /Users/devin/dsh-fleet51-runtime/dsh
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 94dca89161d346718661593dcac0d0b06be36273 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- <lane-relevant rust paths>
+git -C /Users/devin/repos/deepseek-harness-gpui diff --unified=3 94dca89161d346718661593dcac0d0b06be36273 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- <lane-relevant rust paths>
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E '<patterns>' 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- rust/crates rust/apps
+python3 static_validate.py
+python3 runtime_validate.py  # verifies manifest sha256/size, fairly acquires mkdir /tmp/dsh51-runtime-lock, launches exact dsh-gpui in isolated /tmp state, drives Start/More/shell/terminal probe, kills process tree, releases lock
+ffmpeg -y -loglevel error -i screenshots/<full>.png -vf crop=620:820:820:190 screenshots/<full>-rightcrop620.png

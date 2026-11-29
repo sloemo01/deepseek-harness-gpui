@@ -1,0 +1,20 @@
+# diff stat fleet45-candidate..fleet51-candidate relevant files
+ rust/apps/dsh-gpui/src/main.rs                     | 5413 ++++++++++----------
+ rust/crates/client/ui-chat/src/browser.rs          |  108 +
+ .../ui-chat/src/units/u115a/markdown_view.rs       |   76 +-
+ .../client/ui-chat/src/units/u115a/stats_pills.rs  |  213 +-
+ .../client/ui-chat/src/units/u115a/transcript.rs   |   27 +-
+ rust/crates/client/ui-chat/src/units/u115a/view.rs |   15 +-
+ .../client/ui-tool/src/units/u127a/assembly.rs     |  133 +-
+ .../client/ui-tool/src/units/u127a/render.rs       |   23 +-
+ 8 files changed, 2970 insertions(+), 3038 deletions(-)
+
+# name status
+M	rust/apps/dsh-gpui/src/main.rs
+M	rust/crates/client/ui-chat/src/browser.rs
+M	rust/crates/client/ui-chat/src/units/u115a/markdown_view.rs
+M	rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs
+M	rust/crates/client/ui-chat/src/units/u115a/transcript.rs
+M	rust/crates/client/ui-chat/src/units/u115a/view.rs
+M	rust/crates/client/ui-tool/src/units/u127a/assembly.rs
+M	rust/crates/client/ui-tool/src/units/u127a/render.rs

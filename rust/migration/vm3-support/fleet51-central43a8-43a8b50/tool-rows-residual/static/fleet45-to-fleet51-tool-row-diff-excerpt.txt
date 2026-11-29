@@ -1,0 +1,500 @@
+diff --git a/rust/crates/client/ui-chat/src/browser.rs b/rust/crates/client/ui-chat/src/browser.rs
+index addd5c09f..06e195906 100644
+--- a/rust/crates/client/ui-chat/src/browser.rs
++++ b/rust/crates/client/ui-chat/src/browser.rs
+@@ -1746,6 +1746,59 @@ fn surface_tool_call(
+     }
+ }
+ 
++/// Oracle cross-view Inspect target view id. `inspectCall` in the oracle
++/// resolves the first registered conversation view definition carrying a
++/// `toolCallFocus`; the shipped trajectory view is that target.
++pub const BROWSER_INSPECT_TARGET_VIEW: &str = "trajectory";
++
++/// Oracle cross-view Inspect handoff. The oracle `inspectCall(callId)` applies
++/// the target view's `toolCallFocus` and opens the view with the returned
++/// focus; the trajectory view's focus transform is the identity
++/// (`toolCallFocus: callId => callId`), so the focus is always the inspected
++/// tool call id verbatim. The trajectory surface then resolves the record for
++/// the call, opens its summary, scrolls it into the center, and keeps retrying
++/// while history pages in — so the focus is published even when the row is not
++/// yet resident in the loaded window.
++#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
++#[serde(rename_all = "camelCase")]
++pub struct BrowserInspectTarget {
++    pub view: String,
++    pub focus: String,
++}
++
++/// Oracle `inspectCall`: the target is available whenever a tool-call-focus
++/// view is registered, which the browser transcript surface always satisfies.
++/// Inspect buttons are therefore offered on every tool and skill row.
++pub fn browser_inspect_target(call_id: &str) -> BrowserInspectTarget {
++    BrowserInspectTarget {
++        view: BROWSER_INSPECT_TARGET_VIEW.to_owned(),
++        focus: call_id.to_owned(),
++    }
++}
++
++/// Locate the tool row an Inspect handoff refers to, recursing into PTC
++/// subcalls exactly like the oracle's flattened record scan. The returned
++/// anchor is the row's transcript position; `None` means the row is outside
++/// the loaded window, in which case the oracle leaves the request pending
++/// until history paging surfaces it.
++pub fn resolve_inspect_row(rows: &[BrowserTranscriptRow], call_id: &str) -> Option<f64> {
++    fn in_call(call: &BrowserToolCall, call_id: &str) -> bool {
++        call.call_id == call_id || call.sub_calls.iter().any(|sub| in_call(sub, call_id))
++    }
++    rows.iter().find_map(|row| match row {
++        BrowserTranscriptRow::Tool(tool) if in_call(&tool.call, call_id) => Some(tool.anchor_seq),
++        BrowserTranscriptRow::Assistant(assistant)
++            if assistant.blocks.iter().any(|block| match block {
++                BrowserAssistantBlock::ToolCall { call_id: id, .. } => id == call_id,
++                _ => false,
++            }) =>
++        {
++            Some(assistant.anchor_seq)
++        }
++        _ => None,
++    })
++}
++
+ #[cfg(test)]
+ mod tests {
+     use super::*;
+@@ -2251,4 +2304,59 @@ mod tests {
+         assert_eq!(assembler.turn_facts.keys().next(), Some(&76));
+         assert_eq!(assembler.snapshot().turn_facts.len(), MAX_TURN_FACTS);
+     }
++
++    #[test]
++    fn inspect_target_focus_is_the_call_id_verbatim() {
++        let target = browser_inspect_target("call-42");
++        assert_eq!(target.view, BROWSER_INSPECT_TARGET_VIEW);
++        assert_eq!(target.focus, "call-42");
++    }
++
++    #[test]
++    fn resolve_inspect_row_matches_root_and_nested_calls() {
++        let rows = vec![BrowserTranscriptRow::Tool(BrowserToolRow {
++            key: "tool:root".into(),
++            anchor_seq: 7.0,
++            call: BrowserToolCall {
++                call_id: "root".into(),
++                parent_call_id: None,
++                name: "ptc".into(),
++                turn: 1,
++                step: 1,
++                time: 7.0,
++                phase: "completed".into(),
++                args_raw: String::new(),
++                call: None,
++                call_time: None,
++                result_seq: None,
++                result_time: None,
++                result_content: Vec::new(),
++                is_error: false,
++                error: None,
++                meta: None,
++                sub_calls: vec![BrowserToolCall {
++                    call_id: "nested".into(),
++                    parent_call_id: Some("root".into()),
++                    name: "bash".into(),
++                    turn: 1,
++                    step: 1,
++                    time: 8.0,
++                    phase: "completed".into(),
++                    args_raw: String::new(),
++                    call: None,
++                    call_time: None,
++                    result_seq: None,
++                    result_time: None,
++                    result_content: Vec::new(),
++                    is_error: false,
++                    error: None,
++                    meta: None,
++                    sub_calls: Vec::new(),
++                }],
++            },
++        })];
++        assert_eq!(resolve_inspect_row(&rows, "root"), Some(7.0));
++        assert_eq!(resolve_inspect_row(&rows, "nested"), Some(7.0));
++        assert_eq!(resolve_inspect_row(&rows, "missing"), None);
++    }
+ }
+diff --git a/rust/crates/client/ui-chat/src/units/u115a/transcript.rs b/rust/crates/client/ui-chat/src/units/u115a/transcript.rs
+index b16a06ba0..e11c529cc 100644
+--- a/rust/crates/client/ui-chat/src/units/u115a/transcript.rs
++++ b/rust/crates/client/ui-chat/src/units/u115a/transcript.rs
+@@ -44,7 +44,6 @@ use crate::units::u116b::message_actions::{
+ };
+ use crate::units::u116b::reasoning::{reasoning_row_model, render_reasoning_row};
+ use crate::units::u116b::turn_tail::{TurnTailViewModel, render_turn_tail_node};
+-use crate::units::u116b::usage::TurnUsageDispatch;
+ use crate::units::u126a::contracts::SystemPromptData;
+ use crate::units::u126a::running::render_running_status;
+ use crate::units::u126a::system_prompt::render_system_prompt_row;
+@@ -56,7 +55,7 @@ pub struct TurnTailInteraction {
+     pub view: TurnTailViewModel,
+     pub copy_action: Rc<dyn Fn(&mut Window, &mut App)>,
+     pub branch_action: Rc<dyn Fn(&mut Window, &mut App)>,
+-    pub usage_dispatch: TurnUsageDispatch,
++    pub usage_toggle: Rc<dyn Fn(&mut Window, &mut App)>,
+     pub locale: Locale,
+ }
+ 
+@@ -74,6 +73,7 @@ pub struct SystemPromptInteraction {
+ pub struct ProcessRowInteraction {
+     pub open: bool,
+     pub toggle: RowCallback,
++    pub inspect: Option<RowCallback>,
+ }
+ 
+ #[derive(Clone, Debug, PartialEq)]
+@@ -1772,7 +1772,7 @@ fn native_tool_row(
+             }
+         }),
+         open_file: None,
+-        inspect: None,
++        inspect: interaction.and_then(|state| state.inspect.clone()),
+         open_url: None,
+         panel: None,
+     };
+@@ -1788,6 +1788,7 @@ fn native_tool_row(
+         cx,
+     );
+     div()
++        .id(gpui::SharedString::from(format!("transcript-tool-{call_id}")))
+         .pl(px((depth as f32) * 16.0))
+         .child(row)
+         .into_any_element()
+@@ -1824,7 +1825,7 @@ fn render_row_impl(
+                 None,
+                 interaction.copy_action.clone(),
+                 interaction.branch_action.clone(),
+-                interaction.usage_dispatch.clone(),
++                interaction.usage_toggle.clone(),
+                 interaction.locale,
+                 cx,
+             )
+@@ -1931,11 +1932,26 @@ fn render_row_impl(
+             ..
+         } => reasoning_row(*seq, text, language, process, cx),
+         Row::Process {
++            seq,
+             title,
+             running,
+             activity: process_activity,
+             ..
+         } => {
++            if let Some(state) = process {
++                return disclosure_process_row(
++                    format!("group-{seq}"),
++                    process_icon(*process_activity),
++                    running.as_ref().unwrap_or(title).clone(),
++                    String::new(),
++                    false,
++                    state.open,
++                    true,
++                    state.toggle.clone(),
++                    None,
++                    cx,
++                );
++            }
+             let delta = cx.theme().typography.delta();
+             div()
+                 .flex()
+@@ -2034,6 +2050,7 @@ fn render_row_impl(
+             holding,
+         } => render_running_status(*start_time_ms, *now_ms, *holding, render_locale(cx), cx),
+         Row::TurnStatus {
++            seq,
+             label,
+             duration,
+             message_count,
+@@ -2078,7 +2095,7 @@ fn render_row_impl(
+                 content = content.child(div().flex_none().ml(px(4.0)).child(chevron));
+             }
+             let mut root = div()
+-                .id("turn-process-row")
++                .id(("turn-process-row", *seq))
+                 .w_full()
+                 .h(px(33. + delta))
+                 .pb(px(8.))
+diff --git a/rust/crates/client/ui-tool/src/units/u127a/assembly.rs b/rust/crates/client/ui-tool/src/units/u127a/assembly.rs
+index 2a92f46e9..ac2beb075 100644
+--- a/rust/crates/client/ui-tool/src/units/u127a/assembly.rs
++++ b/rust/crates/client/ui-tool/src/units/u127a/assembly.rs
+@@ -6,14 +6,13 @@
+ 
+ use dsh_ui_prelude::gpui::{AnyElement, App, Window, div, prelude::*};
+ 
+-use crate::units::u127a::ask::{AskQuestionInputs, ask_question_row_model};
+ use crate::units::u127a::cards::{
+     diff_card_model, image_card_model, read_card_model, search_card_model, terminal_card_model,
+-    terminal_failed, web_card_model, web_fetch_href,
++    web_card_model, web_fetch_href,
+ };
+ use crate::units::u127a::details::details_card_model;
+ use crate::units::u127a::render::{ToolRowActions, ToolRowRenderModel, tool_row};
+-use crate::units::u127a::row::{ToolRowState, localize_auto_review_denial, tool_row_model};
++use crate::units::u127a::row::tool_row_model;
+ use crate::units::u127a::types::{ToolCallBlock, TranslateFn, tr};
+ 
+ /// Assemble the complete generic/specialized row input for one recorded block.
+@@ -25,83 +24,30 @@ pub fn assemble_tool_row(
+     locale: &str,
+     expanded: bool,
+     t: &TranslateFn<'_>,
+-) -> ToolRowRenderModel {
+-    assemble_tool_row_with_ask_inputs(
+-        block,
+-        tool_name,
+-        session_cwd,
+-        home,
+-        locale,
+-        expanded,
+-        None,
+-        t,
+-    )
+-}
+-
+-/// Assemble a row with the current user-question projection facts. Callers
+-/// without that projection use [`assemble_tool_row`], matching a composition
+-/// whose projection has no entries for the call.
+-#[allow(clippy::too_many_arguments)]
+-pub fn assemble_tool_row_with_ask_inputs(
+-    block: &ToolCallBlock,
+-    tool_name: &str,
+-    session_cwd: Option<&str>,
+-    home: Option<&str>,
+-    locale: &str,
+-    expanded: bool,
+-    ask_inputs: Option<&AskQuestionInputs>,
+-    t: &TranslateFn<'_>,
+ ) -> ToolRowRenderModel {
+     let base = tool_row_model(tool_name, block, session_cwd, home, None);
+-    let auto_review = base
+-        .auto_review_denial
+-        .as_ref()
+-        .map(|denial| localize_auto_review_denial(denial, t));
+-    // Oracle ToolCallBranch chooses the generic fallback before consulting
+-    // specialized card slots whenever Auto denied execution.
+-    let specialized_allowed = auto_review.is_none();
+-    let default_ask_inputs;
+-    let ask_inputs = match ask_inputs {
+-        Some(inputs) => inputs,
+-        None => {
+-            default_ask_inputs = AskQuestionInputs::default();
+-            &default_ask_inputs
+-        }
+-    };
+-    let ask = (specialized_allowed && tool_name == "ask_user_question")
+-        .then(|| ask_question_row_model(block.call_id(), tool_name, block, ask_inputs, t));
+-    let terminal = if specialized_allowed && ask.is_none() {
+-        terminal_card_model(block, session_cwd)
+-    } else {
+-        None
+-    };
+-    let diff = if ask.is_none() && terminal.is_none() {
++    let terminal = terminal_card_model(block, session_cwd);
++    let diff = if terminal.is_none() {
+         diff_card_model(block)
+     } else {
+         None
+     };
+-    let read = if ask.is_none() && terminal.is_none() && diff.is_none() {
++    let read = if terminal.is_none() && diff.is_none() {
+         read_card_model(block, session_cwd, home)
+     } else {
+         None
+     };
+-    let image = if ask.is_none() && terminal.is_none() && diff.is_none() && read.is_none() {
++    let image = if terminal.is_none() && diff.is_none() && read.is_none() {
+         image_card_model(block)
+     } else {
+         None
+     };
+-    let search = if ask.is_none()
+-        && terminal.is_none()
+-        && diff.is_none()
+-        && read.is_none()
+-        && image.is_none()
+-    {
++    let search = if terminal.is_none() && diff.is_none() && read.is_none() && image.is_none() {
+         search_card_model(block)
+     } else {
+         None
+     };
+-    let web = if ask.is_none()
+-        && terminal.is_none()
++    let web = if terminal.is_none()
+         && diff.is_none()
+         && read.is_none()
+         && image.is_none()
+@@ -111,8 +57,7 @@ pub fn assemble_tool_row_with_ask_inputs(
+     } else {
+         None
+     };
+-    let details = if ask.is_none()
+-        && terminal.is_none()
++    let details = if terminal.is_none()
+         && diff.is_none()
+         && read.is_none()
+         && image.is_none()
+@@ -123,64 +68,20 @@ pub fn assemble_tool_row_with_ask_inputs(
+     } else {
+         None
+     };
+-    let (terminal, diff, read, image, search, web, details) = if auto_review.is_some() {
+-        (None, None, None, None, None, None, None)
+-    } else {
+-        (terminal, diff, read, image, search, web, details)
+-    };
+-    let summary = ask
+-        .as_ref()
+-        .map(|ask| ask.summary.clone())
+-        .unwrap_or_else(|| {
+-            details
+-                .as_ref()
+-                .and_then(|details| details.summary.clone())
+-                .unwrap_or_else(|| base.summary.clone())
+-        });
+-    // GenericToolCard exactness: a single-file target suppresses generic raw
+-    // input, an Auto denial suppresses raw input and replaces OUT/error copy,
+-    // and a failed terminal result downgrades an otherwise successful row.
+-    let single_file = base.file_path.is_some();
+-    let terminal_failed_state =
+-        base.state == ToolRowState::Ok && terminal.as_ref().is_some_and(terminal_failed);
+-    let generic_state = if terminal_failed_state {
+-        ToolRowState::Error
+-    } else {
+-        base.state
+-    };
+-    let body_raw = ask
+-        .as_ref()
+-        .map(|ask| ask.body_raw.clone())
+-        .unwrap_or_else(|| {
+-            if single_file || auto_review.is_some() {
+-                None
+-            } else {
+-                base.body_raw.clone()
+-            }
+-        });
+-    let output = ask
+-        .as_ref()
+-        .map(|ask| ask.output.clone())
+-        .unwrap_or_else(|| {
+-            auto_review
+-                .as_ref()
+-                .map(|review| Some(review.output.clone()))
+-                .unwrap_or_else(|| base.output.clone())
+-        });
+-    let error_summary = auto_review
++    let summary = details
+         .as_ref()
+-        .map(|review| review.summary.clone())
+-        .or(base.error_summary);
++        .and_then(|details| details.summary.clone())
++        .unwrap_or(base.summary);
+     ToolRowRenderModel {
+         variant: base.variant,
+         tool_name: Some(tool_name.to_string()),
+         title: tr(t, &base.title_key),
+         summary,
+         summary_suffix: None,
+-        body_raw,
+-        output,
+-        ask_question: ask.as_ref().and_then(|ask| ask.transcript.clone()),
+-        error_summary,
++        body_raw: base.body_raw,
++        output: base.output,
++        ask_question: None,
++        error_summary: base.error_summary,
+         terminal,
+         diff,
+         read,
+@@ -188,7 +89,7 @@ pub fn assemble_tool_row_with_ask_inputs(
+         search,
+         web,
+         details,
+-        state: ask.as_ref().map_or(generic_state, |ask| ask.state),
++        state: base.state,
+         file_path: base.file_path,
+         file_path_line: None,
+         file_targets: base.file_targets,
+diff --git a/rust/crates/client/ui-tool/src/units/u127a/render.rs b/rust/crates/client/ui-tool/src/units/u127a/render.rs
+index 2c079afc2..8404ff2b6 100644
+--- a/rust/crates/client/ui-tool/src/units/u127a/render.rs
++++ b/rust/crates/client/ui-tool/src/units/u127a/render.rs
+@@ -6,9 +6,8 @@
+ 
+ use std::rc::Rc;
+ 
+-use dsh_client_ui_primitives::units::u131b::text_shimmer;
+ use dsh_ui_prelude::gpui::{
+-    AnyElement, App, Div, FontWeight, MouseButton, SharedString, Window, div, prelude::*, px,
++    AnyElement, App, Div, FontWeight, SharedString, Window, div, prelude::*, px,
+ };
+ use dsh_ui_prelude::{ActiveTheme, FocusRing, icon, metrics::radius};
+ 
+@@ -1244,7 +1243,7 @@ pub fn tool_row(
+                     FontWeight::NORMAL
+                 },
+             )
+-            .child(text_shimmer(model.title.clone(), running, false, cx)),
++            .child(SharedString::from(model.title.clone())),
+     );
+     if !summary_text.is_empty() {
+         header = header.child(
+@@ -1352,7 +1351,7 @@ pub fn tool_row(
+                     .text_size(px(13.0))
+                     .line_height(px(24.0))
+                     .text_color(row_color)
+-                    .child(text_shimmer(summary_text.clone(), running, false, cx)),
++                    .child(SharedString::from(summary_text.clone())),
+             );
+         }
+         if let Some(exit_label) = &exit_label {
+@@ -1486,7 +1485,8 @@ pub fn tool_row(
+             }
+         }
+         if let Some(inspect) = actions.inspect.clone() {
+-            body = body.child(
++            let key_inspect = inspect.clone();
++            body = body.child(div().flex().child(
+                 div()
+                     .id("tool-row-inspect")
+                     .flex()
+@@ -1502,20 +1502,29 @@ pub fn tool_row(
+                     .rounded(px(radius::PILL))
+                     .bg(p.alias_bg_base)
+                     .cursor_pointer()
++                    .focusable()
++                    .tab_index(0)
++                    .focus_ring(cx)
+                     .text_size(px(11.0))
+                     .line_height(px(16.0))
+                     .text_color(p.alias_label_secondary)
+-                    .on_mouse_down(MouseButton::Left, move |_, window, cx| {
++                    .on_click(move |_, window, cx| {
+                         cx.stop_propagation();
+                         inspect(window, cx);
+                     })
++                    .on_key_down(move |event, window, cx| {
++                        if !event.is_held && matches!(event.keystroke.key.as_str(), "enter" | "space") {
++                            cx.stop_propagation();
++                            key_inspect(window, cx);
++                        }
++                    })
+                     .child(
+                         icon("inspect-outline")
+                             .size(12.0)
+                             .color(p.alias_label_secondary),
+                     )
+                     .child(SharedString::from(tr(t, "row.inspect"))),
+-            );
++            ));
+         }
+         root = root.child(body);
+     }

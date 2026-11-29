@@ -1,0 +1,1 @@
+gpui-version: 0.2.2 (candidate rust/Cargo.lock)

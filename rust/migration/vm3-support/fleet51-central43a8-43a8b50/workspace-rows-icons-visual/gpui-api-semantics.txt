@@ -1,0 +1,96 @@
+gpui 0.2.2 exact API excerpts from cargo registry used by candidate rust/Cargo.lock
+
+--- styled.rs:45-75 ---
+    45	        self.style().display = Some(Display::Flex);
+    46	        self
+    47	    }
+    48	
+    49	    /// Sets the display type of the element to `grid`.
+    50	    /// [Docs](https://tailwindcss.com/docs/display)
+    51	    fn grid(mut self) -> Self {
+    52	        self.style().display = Some(Display::Grid);
+    53	        self
+    54	    }
+    55	
+    56	    /// Sets the display type of the element to `none`.
+    57	    /// [Docs](https://tailwindcss.com/docs/display)
+    58	    fn hidden(mut self) -> Self {
+    59	        self.style().display = Some(Display::None);
+    60	        self
+    61	    }
+    62	
+    63	    /// Sets the whitespace of the element to `normal`.
+    64	    /// [Docs](https://tailwindcss.com/docs/whitespace#normal)
+    65	    fn whitespace_normal(mut self) -> Self {
+    66	        self.text_style()
+    67	            .get_or_insert_with(Default::default)
+    68	            .white_space = Some(WhiteSpace::Normal);
+    69	        self
+    70	    }
+    71	
+    72	    /// Sets the whitespace of the element to `nowrap`.
+    73	    /// [Docs](https://tailwindcss.com/docs/whitespace#nowrap)
+    74	    fn whitespace_nowrap(mut self) -> Self {
+    75	        self.text_style()
+
+--- style.rs:292-310 ---
+   292	        self.grid_location.get_or_insert_default()
+   293	    }
+   294	}
+   295	
+   296	/// The value of the visibility property, similar to the CSS property `visibility`
+   297	#[derive(Default, Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize, JsonSchema)]
+   298	pub enum Visibility {
+   299	    /// The element should be drawn as normal.
+   300	    #[default]
+   301	    Visible,
+   302	    /// The element should not be drawn, but should still take up space in the layout.
+   303	    Hidden,
+   304	}
+   305	
+   306	/// The possible values of the box-shadow property
+   307	#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+   308	pub struct BoxShadow {
+   309	    /// What color should the shadow have?
+   310	    pub color: Hsla,
+
+--- geometry.rs:2488-2505 ---
+  2488	    Deserialize,
+  2489	    Debug,
+  2490	)]
+  2491	#[repr(transparent)]
+  2492	pub struct Radians(pub f32);
+  2493	
+  2494	/// Create a `Radian` from a raw value
+  2495	pub fn radians(value: f32) -> Radians {
+  2496	    Radians(value)
+  2497	}
+  2498	
+  2499	/// A type representing a percentage value.
+  2500	#[derive(
+  2501	    Clone,
+  2502	    Copy,
+  2503	    Default,
+  2504	    Add,
+  2505	    AddAssign,
+
+--- elements/div.rs:2492-2510 ---
+  2492	            {
+  2493	                style.refine(focus_style);
+  2494	            }
+  2495	        }
+  2496	
+  2497	        if let Some(hitbox) = hitbox {
+  2498	            if !cx.has_active_drag() {
+  2499	                if let Some(group_hover) = self.group_hover_style.as_ref()
+  2500	                    && let Some(group_hitbox_id) = GroupHitboxes::get(&group_hover.group, cx)
+  2501	                    && group_hitbox_id.is_hovered(window)
+  2502	                {
+  2503	                    style.refine(&group_hover.style);
+  2504	                }
+  2505	
+  2506	                if let Some(hover_style) = self.hover_style.as_ref()
+  2507	                    && hitbox.is_hovered(window)
+  2508	                {
+  2509	                    style.refine(hover_style);
+  2510	                }

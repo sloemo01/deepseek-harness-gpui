@@ -1,0 +1,63 @@
+{
+  "binary_verification": {
+    "binary_built_at": "2026-11-29T09:24:01.073174+00:00",
+    "dsh_gpui_sha256": "cf5f032354012adb096204fa55e91c0b5eb1c6f6888c5e52fa1d6a26abd49a67",
+    "dsh_sha256": "be62aee2580458e204500ab219d94e7d59dcc6fd544984ff34e035013b6ecea3",
+    "sha256_and_size_match_manifest": true,
+    "verified_at": "2026-11-29T09:32:20Z"
+  },
+  "candidate_commit": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+  "dsh_or_gpui_launched": false,
+  "lane": "upload-gates-retry-residual",
+  "launched_at": "",
+  "lock": "/tmp/dsh51-runtime-lock",
+  "lock_never_stolen": true,
+  "lock_polls": [
+    {
+      "owner": "lane=workspace-relaunch-autoselect pid=72361 acquired=2026-11-29T09:26:33.504147Z",
+      "result": "present",
+      "utc": "2026-11-29T09:26:42Z"
+    },
+    {
+      "owner": "lane=memory-payload-node-attribution pid=79016 acquired=2026-11-29T09:29:33Z",
+      "result": "present",
+      "utc": "2026-11-29T09:29:50Z"
+    },
+    {
+      "owner": "memory-base-light pid=59795 created_utc=2026-11-29T09:33:22.045418Z",
+      "result": "present",
+      "utc": "2026-11-29T09:33:28Z"
+    },
+    {
+      "owner": "lane=file-glob-grep-tools-residual pid=18773 acquired=2026-11-29T09:34:25Z",
+      "result": "present",
+      "utc": "2026-11-29T09:34:39Z"
+    },
+    {
+      "owner": "lane=right-sidebar-panels-residual pid=85566 acquired=2026-11-29T09:35:47.974623Z",
+      "result": "present",
+      "utc": "2026-11-29T09:35:59Z"
+    },
+    {
+      "owner": "lane=file-glob-grep-tools-residual pid=95719 acquired=2026-11-29T09:36:57Z",
+      "result": "present",
+      "utc": "2026-11-29T09:37:21Z"
+    },
+    {
+      "owner": "lane=file-glob-grep-tools-residual pid=95719 acquired=2026-11-29T09:36:57Z",
+      "result": "present",
+      "utc": "2026-11-29T09:39:23Z"
+    }
+  ],
+  "manifest": {
+    "built_at": "2026-11-29T09:24:01.185045+00:00",
+    "candidate_commit": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+    "fresh_exact_candidate": true,
+    "path": "/Users/devin/dsh-fleet51-runtime/build-manifest.json"
+  },
+  "note": "Runtime interaction was not attempted because the mandated mkdir lock was continuously owned by other fleet51 lanes during the static-validation window. Fresh exact-candidate binaries were verified but not launched.",
+  "runtime_state_removed": true,
+  "screenshot_at": "",
+  "screenshots": [],
+  "status": "blocked-lock-contention"
+}

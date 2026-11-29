@@ -1,0 +1,80 @@
+# exact commit 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 rust/crates/cordis/src/js_bridge/node_worker.rs:4708-4786
+  4708	function installBridgeProjections(scope, scopeServices) {
+  4709	  const startupHost = scope?.services?.webStartup?.host;
+  4710	  if (typeof startupHost === 'string' && startupHost.length > 0) {
+  4711	    bridgeBindHost = startupHost;
+  4712	  }
+  4713	  const names = scope?.serviceNames ?? [];
+  4714	  if (names.includes('tools') && serviceRegistry.tools === undefined) {
+  4715	    serviceRegistry.tools = makeToolsProjection();
+  4716	    serviceOwners.set('tools', 'bridge-projection');
+  4717	  }
+  4718	  if (names.includes('systemPrompt') && serviceRegistry.systemPrompt === undefined) {
+  4719	    serviceRegistry.systemPrompt = makeSystemPromptProjection();
+  4720	    serviceOwners.set('systemPrompt', 'bridge-projection');
+  4721	  }
+  4722	  if (names.includes('commands') && serviceRegistry.commands === undefined) {
+  4723	    serviceRegistry.commands = makeCommandsProjection();
+  4724	    serviceOwners.set('commands', 'bridge-projection');
+  4725	  }
+  4726	  if (names.includes('sessionProjections') && serviceRegistry.sessionProjections === undefined) {
+  4727	    serviceRegistry.sessionProjections = makeSessionProjectionsProjection();
+  4728	    serviceOwners.set('sessionProjections', 'bridge-projection');
+  4729	  }
+  4730	  if (names.includes('workingDirectory') && serviceRegistry.workingDirectory === undefined) {
+  4731	    serviceRegistry.workingDirectory = makeWorkingDirectoryProjection(scope);
+  4732	    serviceOwners.set('workingDirectory', 'bridge-projection');
+  4733	  }
+  4734	  if ((names.includes('connection') || names.includes('connection.authentication')) && serviceRegistry.connection === undefined) {
+  4735	    serviceRegistry.connection = makeConnectionProjection();
+  4736	    serviceOwners.set('connection', 'bridge-projection');
+  4737	  }
+  4738	  if (names.includes('connection.authentication') && serviceRegistry['connection.authentication'] === undefined) {
+  4739	    serviceRegistry['connection.authentication'] = {};
+  4740	    serviceOwners.set('connection.authentication', 'bridge-projection');
+  4741	  }
+  4742	  if (names.includes('webServer') && serviceRegistry.webServer === undefined) {
+  4743	    serviceRegistry.webServer = makeWebServerProjection(scope);
+  4744	    serviceOwners.set('webServer', 'bridge-projection');
+  4745	  }
+  4746	  if (names.includes('connection') && serviceRegistry.connection === undefined) {
+  4747	    serviceRegistry.connection = makeConnectionProjection();
+  4748	    serviceOwners.set('connection', 'bridge-projection');
+  4749	  }
+  4750	  if (names.includes('llm') && serviceRegistry.llm === undefined) {
+  4751	    serviceRegistry.llm = makeLlmProjection();
+  4752	    serviceOwners.set('llm', 'bridge-projection');
+  4753	  }
+  4754	  if (names.includes('approval') && serviceRegistry.approval === undefined) {
+  4755	    serviceRegistry.approval = makeApprovalProjection();
+  4756	    serviceOwners.set('approval', 'bridge-projection');
+  4757	  }
+  4758	  if (names.includes('credentials') && serviceRegistry.credentials === undefined) {
+  4759	    serviceRegistry.credentials = makeCredentialsProjection();
+  4760	    serviceOwners.set('credentials', 'bridge-projection');
+  4761	  }
+  4762	  if (names.includes('loader') && serviceRegistry.loader === undefined) {
+  4763	    serviceRegistry.loader = getWorkerRootContext().loader;
+  4764	    serviceOwners.set('loader', 'bridge-projection');
+  4765	  }
+  4766	  if (names.includes('agents') && serviceRegistry.agents === undefined) {
+  4767	    serviceRegistry.agents = makeAgentsProjection();
+  4768	    serviceOwners.set('agents', 'bridge-projection');
+  4769	  }
+  4770	  if (names.includes('subagents') && serviceRegistry.subagents === undefined) {
+  4771	    serviceRegistry.subagents = makeSubagentsProjection();
+  4772	    serviceOwners.set('subagents', 'bridge-projection');
+  4773	  }
+  4774	  // Hydrate the agent/subagent mirror once per worker. Mutations arrive as
+  4775	  // host pushes afterwards; this pull covers everything admitted before the
+  4776	  // worker spawned.
+  4777	  if ((serviceRegistry.agents !== undefined || serviceRegistry.subagents !== undefined) && !mirrorHydrationRequested) {
+  4778	    mirrorHydrationRequested = true;
+  4779	    void hostServiceCall('mirror/snapshot', {}).then((snapshot) => {
+  4780	      if (snapshot && typeof snapshot === 'object') {
+  4781	        applyAgentSnapshot(snapshot.agents);
+  4782	        applySubagentSnapshot(snapshot.subagents);
+  4783	      }
+  4784	    }).catch(() => undefined);
+  4785	  }
+  4786	}

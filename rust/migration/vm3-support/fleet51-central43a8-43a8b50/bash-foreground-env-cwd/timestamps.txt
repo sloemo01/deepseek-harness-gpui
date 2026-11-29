@@ -1,0 +1,6 @@
+binary built_at manifest:
+2026-11-29T09:24:01.185045+00:00
+evidence generated:
+2026-11-29T09:28:58Z
+oracle commit:
+4b399c39a6d1479cd84ca591b4d7c88e24d38a96

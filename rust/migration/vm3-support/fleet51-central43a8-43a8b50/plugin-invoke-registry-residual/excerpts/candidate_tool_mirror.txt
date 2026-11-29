@@ -1,0 +1,88 @@
+--- candidate rust/crates/core/tools/src/units/u022a/js_mirror.rs lines 1-13
+    1	//! Mirror of captured legacy-JS tool registrations into the canonical native
+    2	//! [`ToolRegistry`].
+    3	//!
+    4	//! In the TypeScript oracle, tool plugins call `ctx.tools.register` against
+    5	//! the live registry service during `apply`. In the hybrid runtime those
+    6	//! plugins execute inside the isolated Node compatibility worker, so the
+    7	//! worker projects the registration surface, captures each oracle
+    8	//! `defineTool` projection verbatim, and keeps the execute/render closures
+    9	//! live in-process. This module is the native half of that seam: every capture
+   10	//! becomes one canonical [`ToolDefinition`] whose execute body dispatches
+   11	//! back into the worker through the bridge, preserving the oracle's
+   12	//! validation, execution, and rendering behavior byte-for-byte because the
+   13	//! same JavaScript closures perform them.
+--- candidate rust/crates/core/tools/src/units/u022a/js_mirror.rs lines 34-76
+   34	/// Native mirror sink bound to one [`ToolRegistry`].
+   35	///
+   36	/// Registrations are retained for exactly the registry composition lifetime:
+   37	/// the oracle disposes tool registrations with the owning plugin fiber, but
+   38	/// the native runtime's shutdown already disposes every fiber before the
+   39	/// registry is dropped, so mirrored registrations never outlive the runtime
+   40	/// that serves them. Per-capture removal on plugin disposal remains a
+   41	/// documented interop gap; a disposed callback fails loud on invocation
+   42	/// instead of serving stale behavior.
+   43	pub struct ToolRegistryMirror {
+   44	    registry: ToolRegistry,
+   45	    registrations: Mutex<Vec<ToolRegistration>>,
+   46	    working_directory: Arc<WorkingDirectoryService>,
+   47	}
+   48	
+   49	impl ToolRegistryMirror {
+   50	    pub fn new(registry: ToolRegistry) -> Arc<Self> {
+   51	        let launch_directory = std::env::current_dir()
+   52	            .expect("launch directory must resolve for the working-directory service")
+   53	            .to_string_lossy()
+   54	            .into_owned();
+   55	        let service_directory = launch_directory.clone();
+   56	        let working_directory = WorkingDirectoryService::new(
+   57	            Arc::new(HostFsFacade),
+   58	            WorkingDirectoryConfig {
+   59	                default_directory: Some(service_directory),
+   60	            },
+   61	            move || launch_directory,
+   62	            None,
+   63	        )
+   64	        .expect("absolute launch directory constructs the working-directory service");
+   65	        Arc::new(Self {
+   66	            registry,
+   67	            registrations: Mutex::new(Vec::new()),
+   68	            working_directory,
+   69	        })
+   70	    }
+   71	
+   72	    /// Number of live mirrored registrations, exposed for interop diagnostics.
+   73	    pub fn mirrored_count(&self) -> usize {
+   74	        self.registrations.lock().expect("mirror poisoned").len()
+   75	    }
+   76	}
+--- candidate rust/crates/core/tools/src/units/u022a/js_mirror.rs lines 122-150
+  122	impl JsToolMirror for ToolRegistryMirror {
+  123	    fn mirror_tool(
+  124	        &self,
+  125	        capture: &JsToolCapture,
+  126	        bridge: Arc<dyn JsBridge>,
+  127	    ) -> Result<(), String> {
+  128	        let callback_id = capture.callback_id.clone();
+  129	        let execute_bridge = bridge.clone();
+  130	        let execute_callback = callback_id.clone();
+  131	        let mirror_working_directory = self.working_directory.clone();
+  132	        let execute = move |args: Value, exec: crate::units::u022b::ToolRunContext| {
+  133	            let bridge = execute_bridge.clone();
+  134	            let callback_id = execute_callback.clone();
+  135	            let mirror_working_directory = mirror_working_directory.clone();
+  136	            Box::pin(async move {
+  137	                if exec.signal().aborted() {
+  138	                    return Err(HarnessError::abort(
+  139	                        "tool call aborted before dispatch",
+  140	                        "ABORTED_BEFORE_DISPATCH",
+  141	                    ));
+  142	                }
+  143	                let invocation_id = uuid::Uuid::new_v4().to_string();
+  144	                let mut invocation_host: Option<Arc<dyn JsToolInvocationHost>> = None;
+  145	                let (agent, session_id, cwd) = if let Some(agent) = exec.agent.as_ref() {
+  146	                    let session = agent.session();
+  147	                    let header = session.header();
+  148	                    let session_id = header.id.as_str().to_owned();
+  149	                    let facade_agent = LiveWorkingDirectoryAgent::new(agent.clone()).into_facade();
+  150	                    let facade_session = facade_agent.session();

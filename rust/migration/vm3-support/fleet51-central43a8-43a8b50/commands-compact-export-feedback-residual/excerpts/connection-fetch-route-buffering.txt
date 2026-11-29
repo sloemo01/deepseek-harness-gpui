@@ -1,0 +1,89 @@
+# exact commit 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 rust/crates/cordis/src/js_bridge/node_worker.rs:4170-4257
+  4170	function makeConnectionProjection() {
+  4171	  const validEndpointSegment = (segment) => /^[A-Za-z0-9_$.-]+$/.test(segment) && segment !== '.' && segment !== '..';
+  4172	  const endpointFromApiPath = (path) => {
+  4173	    if (typeof path !== 'string' || !path.startsWith('/api/')) return undefined;
+  4174	    const endpoint = path.slice('/api/'.length);
+  4175	    const segments = endpoint.split('/');
+  4176	    if (segments.some((segment) => segment === '' || !validEndpointSegment(segment))) return undefined;
+  4177	    return endpoint;
+  4178	  };
+  4179	  return {
+  4180	    __bridgeProjection: 'connection',
+  4181	    admit(request) {
+  4182	      // The webserver authorization listener is connection.admit in the
+  4183	      // oracle composition. Mirrored routes therefore carry the peer fact only
+  4184	      // after exactly that decision; reusing it preserves the synchronous
+  4185	      // oracle shape without a second credential verification. The contract
+  4186	      // ConnectionTrustRequest shape is {headers}: plugins re-present the
+  4187	      // admitted request's own headers object, which carries the same
+  4188	      // annotation, so the re-check consults both.
+  4189	      const peer = request?.[BRIDGE_WEB_PEER] ?? request?.headers?.[BRIDGE_WEB_PEER];
+  4190	      if (!peer || typeof peer.id !== 'string' || peer.id.length === 0) {
+  4191	        return { rejection: 401 };
+  4192	      }
+  4193	      return { peer };
+  4194	    },
+  4195	    fetch: {
+  4196	      register(route) {
+  4197	        // Mirrors packages/client/connection/src/rpc-host.ts assertFetchRoute:
+  4198	        // exact routes live below /api, own a non-repeating non-empty method
+  4199	        // set, and expose one Fetch closure. The node:http exchange adapts
+  4200	        // back into a Fetch Request exactly like the oracle bridge() does.
+  4201	        if (!route || typeof route !== 'object') {
+  4202	          throw new TypeError('connection.fetch.register expects a route object');
+  4203	        }
+  4204	        if (endpointFromApiPath(route.path) === undefined) {
+  4205	          throw new Error(`connection: invalid exact Fetch route ${JSON.stringify(route.path)}`);
+  4206	        }
+  4207	        if (!Array.isArray(route.methods) || route.methods.length === 0) {
+  4208	          throw new Error(`connection: exact Fetch route ${JSON.stringify(route.path)} declares no methods`);
+  4209	        }
+  4210	        const methods = new Set(route.methods);
+  4211	        if (methods.size !== route.methods.length) {
+  4212	          throw new Error(`connection: exact Fetch route ${JSON.stringify(route.path)} repeats a method`);
+  4213	        }
+  4214	        for (const method of methods) {
+  4215	          if (method !== 'GET' && method !== 'HEAD' && method !== 'POST') {
+  4216	            throw new Error(`connection: exact Fetch route ${JSON.stringify(route.path)} declares unsupported method ${JSON.stringify(method)}`);
+  4217	          }
+  4218	        }
+  4219	        if (route.requestBody !== 'buffered' && route.requestBody !== 'streaming') {
+  4220	          throw new Error(`connection: exact Fetch route ${JSON.stringify(route.path)} declares invalid requestBody`);
+  4221	        }
+  4222	        if (typeof route.fetch !== 'function') {
+  4223	          throw new TypeError('connection.fetch.register route requires a fetch function');
+  4224	        }
+  4225	        const handler = async (req, res) => {
+  4226	          if (!methods.has(req.method)) {
+  4227	            res.writeHead(404, { 'content-type': 'text/plain' });
+  4228	            res.end('not found');
+  4229	            return;
+  4230	          }
+  4231	          const headers = new Headers();
+  4232	          for (const [name, raw] of Object.entries(req.headers ?? {})) {
+  4233	            for (const value of Array.isArray(raw) ? raw : [raw]) {
+  4234	              try { headers.append(name, String(value)); } catch { /* the socket already admitted this header */ }
+  4235	            }
+  4236	          }
+  4237	          const chunks = [];
+  4238	          for await (const chunk of req) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+  4239	          const body = chunks.length === 0 ? undefined : Buffer.concat(chunks);
+  4240	          const target = (() => {
+  4241	            try { return new URL(req.url, 'http://127.0.0.1').href; } catch { return 'http://127.0.0.1/'; }
+  4242	          })();
+  4243	          const init = { method: req.method, headers };
+  4244	          if (req.method !== 'GET' && req.method !== 'HEAD' && body !== undefined) init.body = body;
+  4245	          const request = annotateWebPeer(new Request(target, init), req?.[BRIDGE_WEB_PEER]);
+  4246	          const response = await route.fetch(request);
+  4247	          const outHeaders = {};
+  4248	          response.headers.forEach((value, name) => { outHeaders[name] = value; });
+  4249	          res.writeHead(response.status, outHeaders);
+  4250	          const bytes = Buffer.from(await response.arrayBuffer());
+  4251	          res.end(bytes);
+  4252	        };
+  4253	        const dispose = captureWebRoute('exact', route.path, { handler }, false, 'required');
+  4254	        return async () => {
+  4255	          dispose();
+  4256	        };
+  4257	      },

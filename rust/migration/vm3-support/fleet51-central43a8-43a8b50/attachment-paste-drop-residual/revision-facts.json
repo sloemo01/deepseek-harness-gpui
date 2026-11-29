@@ -1,0 +1,135 @@
+{
+  "generated_at": "2026-11-29T09:33:30.967394+00:00",
+  "candidate": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+  "fleet45_candidate": "94dca89161d346718661593dcac0d0b06be36273",
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "files": [
+    {
+      "path": "rust/crates/ui-prelude/src/composer_view.rs",
+      "fleet45": {
+        "sha256": "95b48acec90124bb991d00d433473150618e1e4a04b15f34046bf9192aa4d0f9",
+        "bytes": 25919,
+        "lines": 753
+      },
+      "candidate": {
+        "sha256": "5e7bd06f0dbdf7bd92e4f8ef7baee16205fbce7c22ebd148872567e1b8fb620e",
+        "bytes": 21312,
+        "lines": 641
+      },
+      "byte_identical_to_fleet45": false
+    },
+    {
+      "path": "rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs",
+      "fleet45": {
+        "sha256": "dcf03a65e5f691f6eb03f4678e5991af866f89cd596b1f715700529b14979248",
+        "bytes": 11034,
+        "lines": 339
+      },
+      "candidate": {
+        "sha256": "c11d8479d3c6d85dc3d2bc29e2d5b383d5d4c4dd99e88bc2f53186cddbc4e179",
+        "bytes": 8600,
+        "lines": 270
+      },
+      "byte_identical_to_fleet45": false
+    },
+    {
+      "path": "rust/crates/client/ui-conversation/src/units/u121b/keymap.rs",
+      "fleet45": {
+        "sha256": "d0bd1f73da5f7d7bd283d23bc7a25bec87ba38b1b210e3479b2ea232a1a1a150",
+        "bytes": 24106,
+        "lines": 754
+      },
+      "candidate": {
+        "sha256": "d0bd1f73da5f7d7bd283d23bc7a25bec87ba38b1b210e3479b2ea232a1a1a150",
+        "bytes": 24106,
+        "lines": 754
+      },
+      "byte_identical_to_fleet45": true
+    },
+    {
+      "path": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs",
+      "fleet45": {
+        "sha256": "1d4a59c48e7415a0dfba8ad5dd46c46bf5a2169749236a3abbace35ef22481f1",
+        "bytes": 59306,
+        "lines": 1672
+      },
+      "candidate": {
+        "sha256": "2ce0802eca02510f8f71609274d54cfd542adc75b0ef41c02c9435e675aa3dbf",
+        "bytes": 51015,
+        "lines": 1451
+      },
+      "byte_identical_to_fleet45": false
+    },
+    {
+      "path": "rust/crates/client/ui-conversation/src/units/u121a/apply.rs",
+      "fleet45": {
+        "sha256": "8ea15918866e3a60bfab12f9a15daf57c545ba1e861ce72d6af77285c94e2547",
+        "bytes": 24276,
+        "lines": 726
+      },
+      "candidate": {
+        "sha256": "8ea15918866e3a60bfab12f9a15daf57c545ba1e861ce72d6af77285c94e2547",
+        "bytes": 24276,
+        "lines": 726
+      },
+      "byte_identical_to_fleet45": true
+    },
+    {
+      "path": "rust/crates/client/ui-attachment/src/units/u146a/mod.rs",
+      "fleet45": {
+        "sha256": "f3467192dba876e049e05bd388feeedda4aead70d1319531c973bc5275d18cc6",
+        "bytes": 37667,
+        "lines": 1232
+      },
+      "candidate": {
+        "sha256": "f3467192dba876e049e05bd388feeedda4aead70d1319531c973bc5275d18cc6",
+        "bytes": 37667,
+        "lines": 1232
+      },
+      "byte_identical_to_fleet45": true
+    },
+    {
+      "path": "rust/crates/client/ui-attachment/src/units/u146a/view.rs",
+      "fleet45": {
+        "sha256": "bd6738ab41e5d2fc70963fff4f213bbbc3a12e534d9be1f50a8f2d05fc8a3c3b",
+        "bytes": 53303,
+        "lines": 1449
+      },
+      "candidate": {
+        "sha256": "d9816a4c59ec595bfee91b3152aaaf007f21136d19285332c21bc615cac2f3ab",
+        "bytes": 54388,
+        "lines": 1468
+      },
+      "byte_identical_to_fleet45": false
+    },
+    {
+      "path": "rust/crates/attachment/attachment-local/src/units/u009b/canonical_store.rs",
+      "fleet45": {
+        "sha256": "e1cfcaa21bf281c9014265cd31a0553590bb55c90158cfeed1e353e2e7a45b0e",
+        "bytes": 21073,
+        "lines": 537
+      },
+      "candidate": {
+        "sha256": "3ddc9ecd25f1e63f3f885672407e0b25e434adeb6d2fc802f53efbcb0203529d",
+        "bytes": 43494,
+        "lines": 1179
+      },
+      "byte_identical_to_fleet45": false
+    },
+    {
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "fleet45": {
+        "sha256": "9e3785eda64ff6820e3edbd4928ba64ef26ffa036998b44aebe2af32ef29908f",
+        "bytes": 945861,
+        "lines": 22993
+      },
+      "candidate": {
+        "sha256": "4b545e739bc3cf24a5788c5235c5997c3e61c9a3ad9ed107358d6da71fb35b31",
+        "bytes": 946737,
+        "lines": 23122
+      },
+      "byte_identical_to_fleet45": false
+    }
+  ],
+  "focused_diff_stat": " rust/apps/dsh-gpui/src/main.rs                     | 5413 ++++++++++----------\n .../src/units/u009b/canonical_store.rs             |  918 +++-\n .../client/ui-attachment/src/units/u146a/view.rs   |   41 +-\n .../ui-conversation/src/units/u119c/input_bar.rs   |  239 +-\n .../ui-conversation/src/units/u125a/file_intake.rs |   69 -\n rust/crates/ui-prelude/src/composer_view.rs        |  134 +-\n 6 files changed, 3601 insertions(+), 3213 deletions(-)\n"
+}

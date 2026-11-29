@@ -1,0 +1,47 @@
+                .borrow()
+                .clone()
+                .map(|menu| self.reference_menu_overlay(menu, cx.entity(), cx))
+        } else if !command_menu_dismissed {
+            trigger_hit
+                .filter(|hit| {
+                    hit.trigger == dsh_client_ui_input_trigger::units::u141b::TriggerChar::Slash
+                })
+                .and_then(|hit| {
+                    let session_id = self.runtime.read(cx).active_session_id.clone()?;
+                    let key = session_id.as_str();
+                    let loading = self.command_catalog_loading.contains(key)
+                        || self.skill_catalog_loading.contains(key);
+                    let mut commands = self.command_catalog.get(key).cloned().unwrap_or_default();
+                    if let Some(skills) = self.skill_catalog.get(key) {
+                        for skill in skills {
+                            if commands.iter().any(|command| command.name == skill.name) {
+                                continue;
+                            }
+                            let description = if skill.model_invocable {
+                                skill.description.clone()
+                            } else {
+                                format!(
+                                    "{} · {}",
+                                    skill_message(locale, SkillKey::UserOnly),
+                                    skill.description
+                                )
+                            };
+                            commands.push(NativeCommandDescriptor {
+                                name: skill.name.clone(),
+                                description,
+                                input: Some(NativeCommandInputDescriptor {
+                                    hint: String::new(),
+                                    attachments: false,
+                                }),
+                            });
+                        }
+                    }
+                    if !loading && commands.is_empty() {
+                        return None;
+                    }
+                    Some(self.command_menu_overlay(hit, commands, loading, cx.entity(), cx))
+                })
+        } else {
+            None
+        };
+        let command_menu = Rc::new(RefCell::new(command_menu));

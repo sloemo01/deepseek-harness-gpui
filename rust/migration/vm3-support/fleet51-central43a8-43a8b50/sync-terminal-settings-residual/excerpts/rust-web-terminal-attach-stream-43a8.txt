@@ -1,0 +1,58 @@
+--- git show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/web/src/backend.rs:3197-3253 ---
+  3197	    async fn terminal_attach_stream(
+  3198	        &self,
+  3199	        session: String,
+  3200	        id: String,
+  3201	        invocation: Arc<GatewayInvocation>,
+  3202	    ) -> Result<BoxStream<'static, Result<Option<Value>, RemoteFailure>>, RemoteFailure> {
+  3203	        let mut uplink = invocation.take_uplink()?;
+  3204	        let (input_sender, input_receiver) = tokio::sync::mpsc::channel::<TerminalInput>(16);
+  3205	        tokio::spawn(async move {
+  3206	            loop {
+  3207	                match uplink.next().await {
+  3208	                    Ok(Some(Some(value))) => {
+  3209	                        let Ok(command) = serde_json::from_value::<TerminalInput>(value) else {
+  3210	                            break;
+  3211	                        };
+  3212	                        if input_sender.send(command).await.is_err() {
+  3213	                            break;
+  3214	                        }
+  3215	                    }
+  3216	                    Ok(Some(None)) => {}
+  3217	                    Ok(None) | Err(_) => break,
+  3218	                }
+  3219	            }
+  3220	        });
+  3221	        let cancellation = terminal_cancellation(&invocation.signal);
+  3222	        let input_window = invocation.uplink_window.map(|window| {
+  3223	            dsh_api_terminal_controller::units::u004b::types::RemoteUplinkWindow {
+  3224	                max_bytes: window.max_bytes,
+  3225	                frame_overhead_bytes: window.frame_overhead_bytes,
+  3226	            }
+  3227	        });
+  3228	        let attachment = self
+  3229	            .terminals
+  3230	            .attach(
+  3231	                &session,
+  3232	                &id,
+  3233	                input_receiver,
+  3234	                cancellation.token.clone(),
+  3235	                input_window,
+  3236	            )
+  3237	            .await
+  3238	            .map_err(terminal_failure)?;
+  3239	        Ok(stream! {
+  3240	            let _cancellation = cancellation;
+  3241	            loop {
+  3242	                match attachment.next().await {
+  3243	                    Ok(Some(frame)) => yield encode(frame).map(Some),
+  3244	                    Ok(None) => break,
+  3245	                    Err(error) => {
+  3246	                        yield Err(follower_failure(error));
+  3247	                        break;
+  3248	                    }
+  3249	                }
+  3250	            }
+  3251	            attachment.detach().await;
+  3252	        }
+  3253	        .boxed())

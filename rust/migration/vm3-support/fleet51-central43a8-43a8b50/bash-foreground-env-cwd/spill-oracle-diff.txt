@@ -1,0 +1,16 @@
+# Foreground bash truncation/spill comparison at exact candidate 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0
+
+Oracle production seam:
+- packages/shell/bash-local/src/index.ts:100-106 configures maxSpillBytes beside maxOutputBytes.
+- :157-166 requests subprocess collection with spill.maxBytes for stdout and stderr.
+- :370-382 returns stream objects carrying spillPath; packages/shell/tool-bash/src/render.ts:11-15 prints `[output truncated; full output: <path>]` when available.
+
+Candidate production seam:
+- rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:90-98 ShellRowConfig has no maxSpillBytes.
+- :599-605 mounts SandboxBashExecutor as production `shell`.
+- rust/crates/shell/bash-sandbox/src/units/u112b/mod.rs:663-681 CollectedOutput/BashRunResult expose only text+truncated, no spillPath.
+- rust/crates/subprocess/subprocess/src/execution.rs:60-65 integrated OutputRead has bytes/next_offset/lossy, no spill path.
+- sandbox_factories.rs:948-953 hard-codes stdout_spill/stderr_spill to None.
+- Therefore truncation renders full output `(unavailable)` and no complete output file exists.
+
+Changed-but-unused evidence: rust/crates/shell/bash-local/src/units/u110b/process.rs:74-113 has a spill-capable collector, and the rust/crates/shell/tool-bash crate changed since fleet45, but app-boot has no dsh-shell-tool-bash dependency and no non-persistent crate use (static-diff-check.txt); neither reaches the production bash factory above.

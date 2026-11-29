@@ -1,0 +1,80 @@
+218: /// Parse arguments after the executable name. Oracle: `parseDshArgs`.
+219: pub fn parse(args: impl IntoIterator<Item = String>) -> anyhow::Result<Command> {
+220:     let args: Vec<String> = args.into_iter().collect();
+221: 
+222:     if args.first().map(String::as_str) == Some("plugin") {
+223:         return parse_plugin(&args);
+224:     }
+225: 
+226:     if args.first().map(String::as_str) == Some("desktop-host") {
+227:         let positional = &args[1..];
+228:         anyhow::ensure!(
+229:             positional.len() == 0 || positional.len() == 2,
+230:             "{DESKTOP_HOST_USAGE}"
+231:         );
+232:         return Ok(Command::DesktopHost {
+233:             runtime_dir: positional.first().map(PathBuf::from),
+234:             project_dir: positional.get(1).map(PathBuf::from),
+235:         });
+236:     }
+237: 
+238:     let mut flags = BootFlags::default();
+239:     let mut index = 0;
+240: 
+241:     // Profile shorthand expansion: `dsh web ...` is exactly `--profile web`.
+242:     if let Some(first) = args.first()
+243:         && !first.starts_with('-')
+244:     {
+245:         flags.profile = Some(first.clone());
+246:         index += 1;
+247:     }
+248: 
+249:     let mut inner: Vec<String> = Vec::new();
+250:     while index < args.len() {
+251:         let (flag, inline) = split_inline(&args[index]);
+252:         match flag {
+253:             "--profile" => {
+254:                 let value = take_value(&args, &mut index, inline, "--profile <name>")?;
+255:                 select_profile(&mut flags, value)?;
+256:             }
+257:             "--from-default-profile" => {
+258:                 flags.from_default_profile = Some(take_value(
+259:                     &args,
+260:                     &mut index,
+261:                     inline,
+262:                     "--from-default-profile <name>",
+263:                 )?);
+264:             }
+265:             "--patch" => {
+266:                 let value = take_value(&args, &mut index, inline, "--patch <path>")?;
+267:                 flags.patches.push(PathBuf::from(value));
+268:             }
+269:             "--dump-config" if inline.is_none() => flags.dump_config = true,
+270:             "--dump-config-schema" if inline.is_none() => flags.dump_config_schema = true,
+271:             "--dump-default-config" if inline.is_none() => flags.dump_default_config = true,
+272:             "-V" | "--version" if inline.is_none() => return Ok(Command::Version),
+273:             "--" => {
+274:                 inner.extend_from_slice(&args[index + 1..]);
+275:                 break;
+276:             }
+277:             _ => {
+278:                 inner.extend_from_slice(&args[index..]);
+279:                 break;
+280:             }
+281:         }
+282:         index += 1;
+283:     }
+284: 
+285:     if flags.profile.is_none() {
+286:         // With the app owning -h, the launcher's own help is what a bare
+287:         // `dsh -h` (no profile to hand it to) prints.
+288:         if inner
+289:             .iter()
+290:             .any(|argument| matches!(argument.as_str(), "-h" | "--help"))
+291:         {
+292:             return Ok(Command::Help);
+293:         }
+294:         anyhow::bail!("--profile <name> is required");
+295:     }
+296:     resolve_boot(flags, inner)
+297: }

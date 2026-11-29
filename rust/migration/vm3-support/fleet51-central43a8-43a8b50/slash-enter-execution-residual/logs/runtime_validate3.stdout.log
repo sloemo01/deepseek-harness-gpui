@@ -1,0 +1,87 @@
+{
+  "binary_verification": {
+    "binary_built_at": "2026-11-29T09:24:01.185045+00:00",
+    "candidate_commit_matches": true,
+    "manifest_candidate_commit": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+    "manifest_sha256": "cf5f032354012adb096204fa55e91c0b5eb1c6f6888c5e52fa1d6a26abd49a67",
+    "manifest_size": 59335840,
+    "mtime_epoch": 1795944241.0731745,
+    "sha256": "cf5f032354012adb096204fa55e91c0b5eb1c6f6888c5e52fa1d6a26abd49a67",
+    "sha256_matches": true,
+    "size": 59335840,
+    "size_matches": true,
+    "verified_at": "2026-11-29T09:40:16.770071Z"
+  },
+  "finished_utc": "2026-11-29T09:40:46.632054Z",
+  "launch": {
+    "binary": "/Users/devin/dsh-fleet51-runtime/dsh-gpui",
+    "launch_utc": "2026-11-29T09:40:30.267510Z",
+    "pid": 865
+  },
+  "runtime_status": "completed",
+  "screenshots": [
+    {
+      "bytes": 1493618,
+      "file": "screenshots/00-boot.png",
+      "sha256": "24adfc185239e7633fee5ebca5cef00d28a0914bbb826301bf6af8a5a2017a9e",
+      "taken_utc": "2026-11-29T09:40:31.772790Z"
+    },
+    {
+      "bytes": 1493618,
+      "file": "screenshots/01-after-new-session.png",
+      "sha256": "24adfc185239e7633fee5ebca5cef00d28a0914bbb826301bf6af8a5a2017a9e",
+      "taken_utc": "2026-11-29T09:40:36.186798Z"
+    },
+    {
+      "bytes": 1498070,
+      "file": "screenshots/02-fresh-goal-menu.png",
+      "sha256": "85ab46437363d1fda48d8bf1fdfabb40dbf5f3d2d9d70e9a40935152ac983365",
+      "taken_utc": "2026-11-29T09:40:38.762407Z"
+    },
+    {
+      "bytes": 1499942,
+      "file": "screenshots/03-after-fresh-goal-enter.png",
+      "sha256": "873f3dd1adb026e6d3b303de868738139dbfc897c781537ae316f6bad24a492f",
+      "taken_utc": "2026-11-29T09:40:39.969467Z"
+    },
+    {
+      "bytes": 1500718,
+      "file": "screenshots/04-empty-refinement.png",
+      "sha256": "1ade4686ece3e0fdcd647bde2232c56fded51080cd73d88c6961164b49049d49",
+      "taken_utc": "2026-11-29T09:40:41.616867Z"
+    },
+    {
+      "bytes": 1495930,
+      "file": "screenshots/05-after-empty-enter.png",
+      "sha256": "f21c2b86e205b73ca375d3f9741681b15a691acd7134f5d8166b879ea0d2b52a",
+      "taken_utc": "2026-11-29T09:40:42.685560Z"
+    },
+    {
+      "bytes": 1494813,
+      "file": "screenshots/06-claimed-argument-menu.png",
+      "sha256": "18ca68e7d518f0676cf1cd5436bf4efeacd011d7f787798001f1c8f3314c389f",
+      "taken_utc": "2026-11-29T09:40:44.347241Z"
+    },
+    {
+      "bytes": 1495699,
+      "file": "screenshots/07-after-claimed-argument-enter.png",
+      "sha256": "1db2fb30394c0aec46ba290ef19e35495fb467e7f21b75fba9b9199e8bd479e1",
+      "taken_utc": "2026-11-29T09:40:45.560063Z"
+    }
+  ],
+  "session_summary": {
+    "command_events": [],
+    "copied_raw": true,
+    "event_count": 1,
+    "event_counts": {
+      "session": 1
+    },
+    "source_in_temporary_profile": "/tmp/dsh51-slash-enter-runtime/project/desktop-backend/sessions/--private-tmp-dsh51-slash-enter-runtime-workspace--/session-48acfe70-7faf-4133-98dd-e15b26a1b1d3/session.v4.jsonl.zstd",
+    "user_texts": []
+  },
+  "started_utc": "2026-11-29T09:40:16.723243Z",
+  "steps": {
+    "backend_ready": true,
+    "completed_actions": true
+  }
+}

@@ -1,0 +1,7 @@
+post-runtime cleanup check 2026-11-29T09:30:05Z
+lock still exists
+lane=memory-payload-node-attribution
+pid=79016
+acquired=2026-11-29T09:29:33Z
+temp runtime absent
+no lane host process matched

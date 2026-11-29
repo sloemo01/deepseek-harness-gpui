@@ -1,0 +1,48 @@
+# mechanical semantic grep at 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0
+## market composition
+ABSENT in dsh-gpui manifest/page
+## install events
+1906:pub const PLUGIN_MANAGER_INSTALL_LOG_EVENT: &str = "plugin-manager/install-log";
+1908:pub const PLUGIN_MANAGER_UPDATE_STATE_EVENT: &str = "plugin-manager/update-state";
+## install state emissions
+1089:                PLUGIN_MANAGER_INSTALL_STATE_EVENT,
+1330:            PLUGIN_MANAGER_INSTALL_STATE_EVENT,
+1907:pub const PLUGIN_MANAGER_INSTALL_STATE_EVENT: &str = "plugin-manager/install-state";
+## applying assignments
+110:    applying: bool,
+1097:                        applying: false,
+## on_output manager wiring
+ABSENT in manager.rs
+## ambiguous fallback
+1200:                        .or_else(|| dependencies.keys().last().cloned());
+## registry inspect error drops
+929:                    let Ok(answer) = answer else { continue };
+1550:            let Ok(answer) = answer else { continue };
+## original registry use
+137:    installed_from: Arc<Mutex<HashMap<String, RegistryValue>>>,
+149:            installed_from: Arc::new(Mutex::new(HashMap::new())),
+1234:                    if let Ok(mut installed) = this.installed_from.lock() {
+1444:                .installed_from
+1455:                    if let Ok(mut installed) = self.installed_from.lock() {
+## update events
+1908:pub const PLUGIN_MANAGER_UPDATE_STATE_EVENT: &str = "plugin-manager/update-state";
+## git transport manager use
+ABSENT in manager.rs
+## removal guards
+1412:                    ManagementError::new(ManagementErrorCode::StopProfile),
+1434:                    ManagementError::new(ManagementErrorCode::BundleInUse),
+2980:            Some(ManagementErrorCode::BundleInUse)
+2999:            Some(ManagementErrorCode::BundleInUse)
+3035:            Some(ManagementErrorCode::StopProfile)
+## protected bundle enablement
+494:                    entry.read_only_reason = Some(ReadOnlyReason::ManagementRequired);
+708:                Some(ReadOnlyReason::ManagementRequired)
+1024:        if entry.read_only_reason == Some(ReadOnlyReason::ManagementRequired) {
+1028:                ManagementError::new(ManagementErrorCode::ManagementRequired),
+## overridden
+ABSENT in manager.rs
+## refresh packages
+ABSENT in manager.rs
+## ledger assignments
+826:        self.ledger.items = items.into_iter().map(|(_, item)| item).collect();
+1417:        for item in &self.ledger.items {

@@ -1,0 +1,53 @@
+{
+  "runtime_evidence_status": "completed-with-documented-harness-limitations",
+  "freshness": {
+    "binary_built_at": "2026-11-29T09:24:01.185045+00:00",
+    "sha256_verified_before_launch": true,
+    "lock_acquired_at": "2026-11-29T09:44:59.000475Z",
+    "launch_timestamp": "2026-11-29T09:44:59.544370Z",
+    "first_screenshot_at": "2026-11-29T09:45:10.499589Z",
+    "last_screenshot_at": "2026-11-29T09:45:22.335485Z",
+    "lock_released_at": "2026-11-29T09:45:22.694741Z",
+    "temp_removed": true
+  },
+  "positive_visual_observations": [
+    {
+      "observation": "picker-opens-and-selected-alpha-row-plus-footer-render",
+      "files": ["03-picker-open-click.png", "03z-picker-open.png"],
+      "confidence": "high"
+    },
+    {
+      "observation": "workspace-chip-hover-fill-visually-absent",
+      "files": ["01z-initial-center.png", "02-chip-hover.png"],
+      "confidence": "high",
+      "note": "02 was captured after the hover move and the chip remains unfilled."
+    },
+    {
+      "observation": "picker-is-occluded-by-composer",
+      "files": ["03-picker-open-click.png", "03z-picker-open.png"],
+      "confidence": "high",
+      "note": "The sidebar proves four workspaces exist, but the composer paints over the popover; only the bottom/last alpha row and Add workspace footer emerge below it. This confirms the fixed-offset/z-order placement defect."
+    },
+    {
+      "observation": "expected-search-click-target-is-composer-not-picker-search",
+      "files": ["07-after-search-sha.png", "08-after-search-enter.png", "09-after-search-escape.png"],
+      "confidence": "high",
+      "note": "At 09:45:19 the driver clicked the geometrically expected search area. Because the composer occludes the picker, the text 'sha' entered the composer. Enter submitted/navigated away rather than activating a picker row."
+    }
+  ],
+  "inconclusive_or_contaminated_interactions": [
+    {
+      "interaction": "escape-from-row-focus",
+      "reason": "the synthesized key may not have reached the GPUI key window; the screen menu still showed System Settings during the run. No product conclusion is drawn from 04-after-escape.png."
+    },
+    {
+      "interaction": "outside-click",
+      "reason": "the preceding chip click toggled the already-open picker closed, so 05-after-outside-click.png does not isolate outside-pointer dismissal."
+    },
+    {
+      "interaction": "inert-composer-request-open",
+      "reason": "the seeded blank session was attached to alpha, so the composer was editable rather than the oracle's unsettled inert workspace-trigger state."
+    }
+  ],
+  "use_in_final_matrix": "Runtime independently strengthens popover-placement-width-not-anchored-or-clamped, workspace-chip-hover-fill-missing, and the user impact of search geometry. Static exact-source evidence remains the primary basis for keyboard/focus/add-flow defects."
+}

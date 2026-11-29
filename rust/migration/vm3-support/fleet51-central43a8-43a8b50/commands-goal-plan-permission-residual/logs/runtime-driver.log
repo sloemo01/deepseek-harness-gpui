@@ -1,0 +1,10 @@
+wait_start=2026-11-29T09:32:06Z shellpid=45088
+lock_acquired=2026-11-29T09:45:23Z pid=45088
+probe_start=2026-11-29T09:45:23Z
+{"pid": 13570, "launch_at": "2026-11-29T09:45:23Z"}
+{"events": [{"type": "starting", "runId": "06cd7001-c2f4-4928-96f3-d25e84e64564"}, {"type": "ready", "url": "http://127.0.0.1:51846"}], "url": "http://127.0.0.1:51846", "poll": null}
+{"done": true, "pid": 13570, "poll": 0}
+probe_end=2026-11-29T09:45:36Z rc=0
+cleanup_start=2026-11-29T09:45:36Z rc=0
+lock_released=2026-11-29T09:45:36Z
+cleanup_done=2026-11-29T09:45:39Z

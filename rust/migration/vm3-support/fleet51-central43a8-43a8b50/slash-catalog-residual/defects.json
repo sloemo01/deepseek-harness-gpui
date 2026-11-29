@@ -1,0 +1,123 @@
+[
+  {
+    "id": "SLASH-CATALOG-001",
+    "fleet45": "SLASH-CATALOG-001",
+    "classification": "residual",
+    "severity": "high",
+    "surface": "catalog contributions and coverage",
+    "title": "Client contribution semantics absent: /model missing; no contribution merge point in product",
+    "oracle": "packages/client/ui-commands/src/client/service.ts:238-248; ui-conversation apply.ts:302-310 (/file IconPaperclipOutlineRegular); ui-model-selection client/index.ts:124-164 (/model popupSelect IconDataOutlineRegular)",
+    "rust": "main.rs:19102-19148 builds rows only from command_catalog+skill merge; no model synthesis anywhere; model exists only as separate composer seat (main.rs:19096-19098)",
+    "reproduction": "Open `/` empty query in a session. Oracle includes file and model contributions. Rust synthesizes neither."
+  },
+  {
+    "id": "SLASH-CATALOG-002",
+    "fleet45": "SLASH-CATALOG-002",
+    "classification": "residual",
+    "severity": "high",
+    "surface": "popupSelect integration",
+    "title": "popupSelect commands unintegrated in GPUI slash composer",
+    "oracle": "ui-model-selection client/index.ts:129-164; ui-commands popup.ts open/pending/ready/failed/retry",
+    "rust": "pick_command_candidate (main.rs, candidate-pick-excerpt.txt) only claims input commands or immediately executes; PopupSelectController exists only in unused u144b crate; grep dsh_client_ui_commands main.rs = 0 hits",
+    "reproduction": "Type `/` and pick a bare popupSelect command. Oracle opens picker; Rust immediately executes or has no path."
+  },
+  {
+    "id": "SLASH-CATALOG-003",
+    "fleet45": "SLASH-CATALOG-003",
+    "classification": "changed",
+    "severity": "high",
+    "surface": "canonical built-in identity",
+    "title": "REGRESSED: definitionId typed resolution removed entirely; presentation/ordering/icons/claims still exact-name keyed",
+    "oracle": "interaction/commands types.ts:57-65; builtin.ts:27-49; ui-commands presentation.ts:57-63",
+    "rust": "main.rs:1424-1428 NativeCommandDescriptor no longer carries definitionId (94dca89:1324-1325 had it; u144b surface.rs:66-70 resolves by definition_id but is unused). Localization/section/ordering/glyph/claim all match exact names (main.rs:12928-12944,12968-12985,5178-5220)",
+    "reproduction": "Serve renamed goal command with definitionId. In 94dca89 typed alias resolution worked; in 43a8b500 no typed identity exists in product path at all."
+  },
+  {
+    "id": "SLASH-CATALOG-004",
+    "fleet45": "SLASH-CATALOG-004",
+    "classification": "residual",
+    "severity": "high",
+    "surface": "catalog freshness/stale failure",
+    "title": "Fetch-once-per-session caches; first failure permanently empties catalog",
+    "oracle": "ui-commands service.ts:127-132 invalidation; directory.ts repull/retry; ui-skill index.ts:143-146,247-255",
+    "rust": "main.rs:12200-12238 ensure_command_catalog returns when entry exists, inserts Vec::new() on error; 12240-12266 skill same with unwrap_or_default; no invalidation wiring",
+    "reproduction": "Fail first commands/list, restore backend, reopen `/`: permanently empty. Or install/remove command mid-session: roster never updates."
+  },
+  {
+    "id": "SLASH-CATALOG-005",
+    "fleet45": "SLASH-CATALOG-005",
+    "classification": "residual",
+    "severity": "medium",
+    "surface": "skill grouping/duplicates",
+    "title": "Skills merged into command vector; same-name skills dropped",
+    "oracle": "ui-skill index.ts:167-183 separate source order 2; MenuView.tsx independent groups",
+    "rust": "main.rs:19119-19144 appends skills into same vec, continue on same name",
+    "reproduction": "Skill sharing a command name is invisible in Rust; oracle renders both."
+  },
+  {
+    "id": "SLASH-CATALOG-006",
+    "fleet45": "SLASH-CATALOG-006",
+    "classification": "residual",
+    "severity": "high",
+    "surface": "fuzzy filtering/ranking",
+    "title": "Typed-query ranking mechanically differs from oracle fuzzysort",
+    "oracle": "util/text-search index.ts:183-230 fuzzysort delegation",
+    "rust": "main.rs:12958-12966 uses u078a; u078a/mod.rs byte-identical 94dca89\u219243a8b50 (sha256 26ff4699\u2026d964); textsearch-comparison.json mismatchCount 1: query mdl oracle [model,big-model,model-list,mxoxdxexl] vs rust [model-list,model,big-model,mxoxdxexl]",
+    "reproduction": "Query `mdl` over the corpus; first highlighted row differs, so Enter selects a different command."
+  },
+  {
+    "id": "SLASH-CATALOG-007",
+    "fleet45": "SLASH-CATALOG-007",
+    "classification": "residual",
+    "severity": "medium",
+    "surface": "icons/artwork",
+    "title": "Icons exact-name only; permission shield-outline instead of full-access; no file/model glyphs",
+    "oracle": "ui-commands presentation.ts:41-47 PermissionIconFullAccessRegular; apply.ts:304-309 paperclip",
+    "rust": "glyph match in command_menu_overlay (excerpt) covers exact six names only; permission shield-outline",
+    "reproduction": "Open `/`; compare permission/file rows with oracle artwork."
+  },
+  {
+    "id": "SLASH-CATALOG-008",
+    "fleet45": "SLASH-CATALOG-008",
+    "classification": "residual",
+    "severity": "high",
+    "surface": "blocked/frozen handling",
+    "title": "Trigger tracking always GuardTier::Plain; blocked hard-coded false",
+    "oracle": "ui-conversation facade.ts:96-102,258-260,498-500 frozen tiers",
+    "rust": "main.rs:13719 and 18855 pass GuardTier::Plain at both call sites; u141b Frozen (mod.rs:52,473) never used; main.rs:19059 blocked:false",
+    "reproduction": "Open `/` then submit; oracle force-tracks frozen and dismisses; Rust keeps evaluating plain."
+  },
+  {
+    "id": "SLASH-CATALOG-009",
+    "fleet45": "SLASH-CATALOG-009",
+    "classification": "residual",
+    "severity": "medium",
+    "surface": "plus launcher",
+    "title": "Plus/command-menu launcher mutates draft instead of synthetic toggleSource",
+    "oracle": "apply.ts:546-558 toggleSource synthetic hit over existing selection",
+    "rust": "main.rs:13713-13741 pushes whitespace plus `/` into draft",
+    "reproduction": "Nonempty draft not ending in whitespace; click plus. Rust inserts ` /`."
+  },
+  {
+    "id": "SLASH-CATALOG-010",
+    "fleet45": "SLASH-CATALOG-010",
+    "classification": "residual",
+    "severity": "medium",
+    "surface": "loading/empty generations",
+    "title": "Aggregate loading state instead of independent source generations",
+    "oracle": "ui-input-trigger core/menu.ts:94-129 per-source generation fences; MenuView.tsx:137-154",
+    "rust": "main.rs:19114-19116 ORs both loading flags; skeletons only when combined rows empty",
+    "reproduction": "Delay skills/list only; oracle shows ready commands plus pending skill skeleton; Rust shows partial roster."
+  },
+  {
+    "id": "SLASH-CATALOG-012",
+    "fleet45": null,
+    "classification": "new",
+    "severity": "high",
+    "surface": "catalog contributions",
+    "title": "NEW REGRESSION: even the partial hard-coded /file row was removed; /file unreachable from slash",
+    "oracle": "apply.ts:302-310 registers /file with paperclip and availability",
+    "rust": "94dca89 main.rs:13048-13060 inserted a partial file row; 43a8b500 has no file synthesis anywhere \u2014 only dead matches arms at 12945/12970/section ordering",
+    "reproduction": "Type `/` with empty query in a session with file intake. Oracle shows file row; Rust shows none at all."
+  }
+]

@@ -1,0 +1,28 @@
+{
+  "captured_at": "2026-11-29T09:31:49.051233Z",
+  "round": "round1-after-quit",
+  "sessions": [
+    {
+      "bytes": 1363,
+      "contains_prompt_text": true,
+      "decode_returncode": 0,
+      "event_types": [
+        "session",
+        "agent/inbox/spliced",
+        "turn/start",
+        "agent/inbox/spliced",
+        "step/start",
+        "system/message",
+        "user/message",
+        "request/header",
+        "session/title",
+        "assistant/attempt",
+        "step/end",
+        "turn/end"
+      ],
+      "jsonl_lines": 12,
+      "parse_errors": 0,
+      "path": "sessions/--Users-devin-Documents-deepseek-harness-default-workspace--/session-bcf928c5-188e-4085-8a85-56c6a24f1cbe/session.v4.jsonl.zstd"
+    }
+  ]
+}

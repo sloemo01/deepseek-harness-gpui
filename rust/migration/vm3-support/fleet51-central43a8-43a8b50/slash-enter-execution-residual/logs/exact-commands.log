@@ -1,0 +1,56 @@
+# Exact command/evidence audit trail (times UTC)
+# All product source reads were exact-commit `git show`; no product source was edited.
+
+2026-11-29T09:24:30Z
+cat /Users/devin/dsh-fleet51-runtime/build-manifest.json
+ls -la /Users/devin/dsh-fleet51-runtime
+
+2026-11-29T09:25Z
+cd /Users/devin/dsh-fleet51-runtime
+shasum -a 256 dsh dsh-gpui
+stat -f '%N size=%z mtime=%Sm' -t '%Y-%m-%dT%H:%M:%SZ' dsh dsh-gpui
+mkdir /tmp/dsh51-runtime-lock   # attempted; already owned by another lane; not stolen
+
+2026-11-29T09:25Z
+python3 <artifact>/collect_static.py
+# Then replaced that fleet45-derived mechanical output with candidate-aware static-analysis.json.
+
+2026-11-29T09:29Z
+python3 <<'PY'
+# exact git-show extraction script recorded in shell history/equivalent artifact generation:
+# wrote candidate-main-excerpts.txt, candidate-crates-excerpts.txt,
+# oracle-typescript-excerpts.txt, logs/binary-verification.json, logs/build-manifest.json
+PY
+
+2026-11-29T09:32Z
+python3 <<'PY'
+# wrote logs/function-continuity.json and static-analysis.json using:
+# git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:<path>
+# git -C /Users/devin/repos/deepseek-harness show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:<path>
+PY
+
+2026-11-29T09:33Z
+python3 -m py_compile <artifact>/runtime_validate.py
+python3 <artifact>/runtime_validate.py > <artifact>/logs/runtime_validate.stdout.log 2> <artifact>/logs/runtime_validate.stderr.log
+# Runtime script uses only /Users/devin/dsh-fleet51-runtime/dsh-gpui after manifest sha256/size verification.
+# It polls for mkdir lock /tmp/dsh51-runtime-lock and never removes another lane's owner.
+
+# Oracle/candidate manual inspection commands also used:
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 94dca89161d346718661593dcac0d0b06be36273 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs rust/crates/ui-prelude/src/composer_view.rs rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs rust/crates/api/session-controller/src/units/u003/session.rs
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n 'execute_claimed\|begin-submit\|commands.execute\|command_with_attachments\|submit_command' 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- rust/apps/dsh-gpui rust/crates
+git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/ui-prelude/src/composer_view.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-core/src/composer/draft_state.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/api/session-controller/src/units/u003/session.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/remote.rs
+git -C /Users/devin/repos/deepseek-harness show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-commands/src/client/service.ts
+git -C /Users/devin/repos/deepseek-harness show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-conversation/src/client/input/machine.ts
+git -C /Users/devin/repos/deepseek-harness show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-conversation/src/client/input/facade.ts
+git -C /Users/devin/repos/deepseek-harness show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-input-trigger/src/core/menu.ts
+git -C /Users/devin/repos/deepseek-harness show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-input-trigger/src/client/controller.ts
+git -C /Users/devin/repos/deepseek-harness show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-conversation/src/client/input/editor/keymap.ts
+
+exact command append
+2026-11-29T09:43Z stopped lock-waiting final runtime retry before launch; rm -rf /tmp/dsh51-slash-enter-runtime (lane-owned temp only)
+2026-11-29T09:43Z wrote runtime-lock-observations.json, updated pass-fail-matrix.json, wrote evidence.md and result.json; removed artifact __pycache__; moved inconclusive screenshots under screenshots/inconclusive-invalid-model/

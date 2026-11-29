@@ -1,0 +1,12 @@
+--- rust/Cargo.toml:449-459 @ 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0
+   449	tracing = "0.1"
+   450	tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+   451	uuid = { version = "1", features = ["v4", "serde"] }
+   452	chrono = { version = "0.4", features = ["serde"] }
+   453	bytes = "1"
+   454	gpui = "0.2.2"
+   455	axum = "0.8"
+   456	tower = "0.5"
+   457	tower-http = { version = "0.6", features = ["trace", "cors"] }
+   458	tokio-tungstenite = "0.27"
+   459	reqwest = { version = "0.12", features = ["json", "multipart", "stream"] }

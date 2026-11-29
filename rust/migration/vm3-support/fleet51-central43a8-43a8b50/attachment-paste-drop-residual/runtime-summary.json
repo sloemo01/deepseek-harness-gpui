@@ -1,0 +1,23 @@
+{
+  "status": "blocked-lock-contention-static-conclusive",
+  "performed": false,
+  "lock_path": "/tmp/dsh51-runtime-lock",
+  "lock_acquired": false,
+  "observations": [
+    {
+      "utc": "2026-11-29T09:29Z approximate",
+      "result": "mkdir failed; owner lane=memory-payload-node-attribution pid=79016 acquired=2026-11-29T09:29:33Z"
+    },
+    {
+      "utc": "2026-11-29T09:33:47Z",
+      "result": "lock still present; owner memory-base-light pid=59795 created_utc=2026-11-29T09:33:22.045418Z; no steal attempted"
+    },
+    {
+      "utc": "2026-11-29T09:37:33Z",
+      "result": "lock still present; owner file-glob-grep-tools-residual pid=95719 acquired=2026-11-29T09:36:57Z; runtime remained blocked"
+    }
+  ],
+  "launch_time": "",
+  "screenshot_time": "",
+  "justification": "Static exact-candidate evidence conclusively proves missing GPUI paste production wiring, dead native classifiers/routers/overlays, wrong production branches, and refusal erasure. Runtime observation could not contradict source-proven absence; the shared runtime lock was owned by other lanes and was never stolen."
+}

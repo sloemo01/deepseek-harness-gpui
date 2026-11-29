@@ -1,0 +1,73 @@
+{
+  "generated_at": "2026-11-29T09:32:43Z",
+  "candidate_commit": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+  "static_method": "git show/git grep exact commit only; no mutable parent checkout source used",
+  "relevant_blob_identity_fleet45_to_candidate": {
+    "rust/apps/web/src/backend.rs": {
+      "fleet45": "446fd87ab2ab39a06a3d108bdeabfb78cf9fe3cd",
+      "candidate": "3d17d883411246dfe3888d63f01706d5756fa9ae",
+      "identical": false
+    },
+    "rust/apps/dsh/src/desktop_remote.rs": {
+      "fleet45": "07d6d1b930966e39a6d6cddec5f41d3403eb9b1c",
+      "candidate": "45c117b4a7474d6f6e567674ba8706d96e8fc932",
+      "identical": false
+    },
+    "rust/apps/dsh-gpui/src/remote.rs": {
+      "fleet45": "5a11fb941f034f9fa87e35208d4d713f7d5a5153",
+      "candidate": "3959d17a23977bc097f5b113131bdd0982f20dfa",
+      "identical": false
+    },
+    "rust/apps/dsh-gpui/src/main.rs": {
+      "fleet45": "2029d100da008ff61b9ecdc3b2544d224c0dc71d",
+      "candidate": "ce7f4304788b92e42ad23317d8f9a3a52360ff9d",
+      "identical": false
+    },
+    "rust/crates/interaction/commands/src/units/u007c/runtime.rs": {
+      "fleet45": "76d3262b221ee04cb0dc39c1c069a73759e42113",
+      "candidate": "43b12e3bc8543e18951d80f8d2c6ce04f455948a",
+      "identical": false
+    },
+    "rust/crates/boot/app-boot/src/units/u093a/factories.rs": {
+      "fleet45": "3e0e49b7dc27067adf277d7fbec08036a7b00e07",
+      "candidate": "2ab4c455d3d11b3c806ee2333edfa92bca3064db",
+      "identical": false
+    },
+    "rust/crates/goal/command-goal/src/units/u035b/mod.rs": {
+      "fleet45": "aec2b593841dfd0ee124daaf5309e52b9c663517",
+      "candidate": "aec2b593841dfd0ee124daaf5309e52b9c663517",
+      "identical": true
+    },
+    "rust/crates/interaction/permission-presets/src/units/u006b/service.rs": {
+      "fleet45": "9cad9861e802da14ed3edf50ce1379459b202cb2",
+      "candidate": "9cad9861e802da14ed3edf50ce1379459b202cb2",
+      "identical": true
+    },
+    "rust/crates/goal/goal-round-driver/src/units/u029b/driver.rs": {
+      "fleet45": "a568496b5e0d96a7b99de217c2044d13edffd411",
+      "candidate": "a568496b5e0d96a7b99de217c2044d13edffd411",
+      "identical": true
+    }
+  },
+  "route_greps": {
+    "commands_execute_absence": {
+      "exit": 1,
+      "matches": "",
+      "stderr": "",
+      "interpretation": "no matches in production host/backend scan"
+    },
+    "goals_remote_absence": {
+      "exit": 1,
+      "matches": "",
+      "stderr": "",
+      "interpretation": "no matches in production host/backend scan"
+    },
+    "permission_set_absence": {
+      "exit": 1,
+      "matches": "",
+      "stderr": "",
+      "interpretation": "no matches in production host/backend scan"
+    }
+  },
+  "fleet50_comparison_note": "fleet50 commit 61505c0f42044bd3cbd78358806d56b197b0e538 is not an object in this clone at validation time; fleet50 comparative field is not used for classification"
+}

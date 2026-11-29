@@ -1,0 +1,235 @@
+    19	pub fn assemble_tool_row(
+    20	    block: &ToolCallBlock,
+    21	    tool_name: &str,
+    22	    session_cwd: Option<&str>,
+    23	    home: Option<&str>,
+    24	    locale: &str,
+    25	    expanded: bool,
+    26	    t: &TranslateFn<'_>,
+    27	) -> ToolRowRenderModel {
+    28	    let base = tool_row_model(tool_name, block, session_cwd, home, None);
+    29	    let terminal = terminal_card_model(block, session_cwd);
+    30	    let diff = if terminal.is_none() {
+    31	        diff_card_model(block)
+    32	    } else {
+    33	        None
+    34	    };
+    35	    let read = if terminal.is_none() && diff.is_none() {
+    36	        read_card_model(block, session_cwd, home)
+    37	    } else {
+    38	        None
+    39	    };
+    40	    let image = if terminal.is_none() && diff.is_none() && read.is_none() {
+    41	        image_card_model(block)
+    42	    } else {
+    43	        None
+    44	    };
+    45	    let search = if terminal.is_none() && diff.is_none() && read.is_none() && image.is_none() {
+    46	        search_card_model(block)
+    47	    } else {
+    48	        None
+    49	    };
+    50	    let web = if terminal.is_none()
+    51	        && diff.is_none()
+    52	        && read.is_none()
+    53	        && image.is_none()
+    54	        && search.is_none()
+    55	    {
+    56	        web_card_model(block)
+    57	    } else {
+    58	        None
+    59	    };
+    60	    let details = if terminal.is_none()
+    61	        && diff.is_none()
+    62	        && read.is_none()
+    63	        && image.is_none()
+    64	        && search.is_none()
+    65	        && web.is_none()
+    66	    {
+    67	        details_card_model(block, t, locale)
+    68	    } else {
+    69	        None
+    70	    };
+    71	    let summary = details
+    72	        .as_ref()
+    73	        .and_then(|details| details.summary.clone())
+    74	        .unwrap_or(base.summary);
+    75	    ToolRowRenderModel {
+    76	        variant: base.variant,
+    77	        tool_name: Some(tool_name.to_string()),
+    78	        title: tr(t, &base.title_key),
+    79	        summary,
+    80	        summary_suffix: None,
+    81	        body_raw: base.body_raw,
+    82	        output: base.output,
+    83	        ask_question: None,
+    84	        error_summary: base.error_summary,
+    85	        terminal,
+    86	        diff,
+    87	        read,
+    88	        image,
+    89	        search,
+    90	        web,
+    91	        details,
+    92	        state: base.state,
+    93	        file_path: base.file_path,
+    94	        file_path_line: None,
+    95	        file_targets: base.file_targets,
+    96	        href: web_fetch_href(block),
+    97	        expanded,
+    98	    }
+    99	}
+   100	
+   101	/// Render one assembled block using native GPUI.
+   102	pub fn render_assembled_tool_row(
+   103	    block: &ToolCallBlock,
+   104	    tool_name: &str,
+   105	    session_cwd: Option<&str>,
+   106	    home: Option<&str>,
+   107	    locale: &str,
+   108	    expanded: bool,
+   109	    actions: &ToolRowActions,
+
+   938	pub fn terminal_failed(model: &TerminalCardModel) -> bool {
+   939	    !model.card.running
+   940	        && (model
+   941	            .card
+   942	            .exit_code
+   943	            .flatten()
+   944	            .is_some_and(|exit_code| exit_code != 0)
+   945	            || model.card.signal.is_some())
+   946	}
+   947	
+   948	/// Localize a settled foreground command's exit status without inventing a code.
+   949	pub fn terminal_exit_label(
+   950	    model: Option<&TerminalCardModel>,
+   951	    t: &TranslateFn<'_>,
+   952	) -> Option<String> {
+   953	    let model = model?;
+   954	    if model.card.background == Some(true) || !terminal_failed(model) {
+   955	        return None;
+   956	    }
+   957	    if let Some(signal) = &model.card.signal {
+   958	        return Some(trp(t, "terminal.signal", &[("signal", signal.clone())]));
+   959	    }
+   960	    match model.card.exit_code {
+   961	        Some(Some(code)) => Some(trp(t, "terminal.exitCode", &[("code", code.to_string())])),
+   962	        Some(None) | None => Some(tr(t, "terminal.noExitCode")),
+   963	    }
+   964	}
+   965	
+   966	fn collapse_path_body(body: &str, rooted: bool, separator: char) -> String {
+   967	    let mut kept: Vec<&str> = Vec::new();
+   968	    for segment in body.split(['/', '\\']) {
+
+  1175	fn parse_exit_status(text: &str) -> (String, Option<Option<i64>>, Option<String>) {
+  1176	    if let Ok(pattern) = Regex::new(r"\n\[killed by signal: ([^\]\n]+)\]$") {
+  1177	        if let Some(captures) = pattern.captures(text) {
+  1178	            if let (Some(whole), Some(signal)) = (captures.get(0), captures.get(1)) {
+  1179	                return (
+  1180	                    text[..whole.start()].to_string(),
+  1181	                    None,
+  1182	                    Some(signal.as_str().to_string()),
+  1183	                );
+  1184	            }
+  1185	        }
+  1186	    }
+  1187	    if let Ok(pattern) = Regex::new(r"\n\[exit code: (-?\d+|null)\]$") {
+  1188	        if let Some(captures) = pattern.captures(text) {
+  1189	            if let (Some(whole), Some(code)) = (captures.get(0), captures.get(1)) {
+  1190	                let parsed = if code.as_str() == "null" {
+  1191	                    None
+  1192	                } else {
+  1193	                    code.as_str().parse::<i64>().ok()
+  1194	                };
+  1195	                return (text[..whole.start()].to_string(), Some(parsed), None);
+  1196	            }
+  1197	        }
+  1198	    }
+  1199	    (text.to_string(), Some(Some(0)), None)
+  1200	}
+  1201	
+  1202	/// Derive terminal props for supported shell and terminal-send calls.
+  1203	pub fn terminal_card_model(
+  1204	    block: &ToolCallBlock,
+  1205	    session_cwd: Option<&str>,
+  1206	) -> Option<TerminalCardModel> {
+  1207	    let (name, args) = parsed_tool_call(block)?;
+
+  1280	    let output = single_result_text(result)?;
+  1281	    let (output, exit_code, signal) = if matches!(call, Call::TerminalSend(_)) {
+  1282	        (output.to_string(), None, None)
+  1283	    } else {
+  1284	        parse_exit_status(output)
+  1285	    };
+  1286	    Some(TerminalCardModel {
+  1287	        copy,
+  1288	        card: TerminalCardProps {
+  1289	            cwd,
+  1290	            output: Some(output),
+  1291	            exit_code,
+  1292	            signal,
+  1293	            running: false,
+  1294	            background: None,
+  1295	        },
+  1296	    })
+  1297	}
+
+   188	fn derive_auto_review_denial(block: &ToolCallBlock) -> Option<AutoReviewDenial> {
+   189	    let result = block.result()?;
+   190	    if !result.is_error {
+   191	        return None;
+   192	    }
+   193	    let error = result.error.as_ref()?;
+   194	    if error.name != "AutoReviewDeniedError" || error.code != "AUTO_REVIEW_DENIED" {
+   195	        return None;
+   196	    }
+   197	    Some(AutoReviewDenial {
+   198	        reason: error.reason(),
+   199	    })
+   200	}
+   201	
+   202	/// Flatten a settled result's content blocks to display text.
+   203	pub fn result_text(
+   204	    node: &ToolResultNode,
+   205	    format_image: Option<&dyn Fn(&Value) -> Option<String>>,
+   206	) -> String {
+   207	    let mut parts = Vec::new();
+   208	    for block in &node.content {
+   209	        if block.kind == "text" {
+   210	            if let Some(text) = &block.text {
+   211	                parts.push(text.clone());
+   212	            }
+   213	        } else {
+   214	            let image = if block.kind == "image" {
+   215	                block
+   216	                    .attachment
+   217	                    .as_ref()
+   218	                    .and_then(|attachment| format_image.and_then(|format| format(attachment)))
+
+   344	pub fn ask_question_row_model(
+   345	    call_id: &str,
+   346	    tool_name: &str,
+   347	    block: &ToolCallBlock,
+   348	    inputs: &AskQuestionInputs,
+   349	    t: &TranslateFn<'_>,
+   350	) -> AskQuestionRowModel {
+   351	    let model = tool_row_model(tool_name, block, None, None, None);
+   352	    let code = block
+   353	        .result()
+   354	        .and_then(|result| result.error.as_ref())
+   355	        .map(|error| error.code.as_str());
+   356	    let args_raw = model.body_raw.clone().unwrap_or_default();
+   357	    let mut summary = model.summary.clone();
+   358	    let mut state = model.state;
+   359	    let mut transcript = None;
+   360	    let mut action = None;
+   361	    let mut action_label = tr(t, "ask.reopen");
+   362	    if code == Some("ASK_CANCELLED") {
+   363	        summary = tr(t, "ask.cancelled");
+   364	        state = ToolRowState::Ok;
+   365	        transcript =
+   366	            unanswered_transcript(question_entries(&args_raw), tr(t, "ask.cancelledDetail"));
+   367	    } else if code == Some("ASK_ABORTED") {
+   368	        summary = tr(t, "ask.interrupted");
+   369	        state = ToolRowState::Stopped;

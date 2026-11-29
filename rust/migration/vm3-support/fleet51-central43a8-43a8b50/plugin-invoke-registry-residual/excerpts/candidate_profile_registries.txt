@@ -1,0 +1,71 @@
+--- candidate rust/crates/boot/app-boot/src/units/u093a/factories.rs lines 955-1000
+  955	struct ToolsPlugin {
+  956	    registry: Arc<ToolRegistry>,
+  957	}
+  958	
+  959	#[async_trait]
+  960	impl Plugin for ToolsPlugin {
+  961	    fn name(&self) -> &'static str {
+  962	        "tools"
+  963	    }
+  964	
+  965	    async fn apply(&self, ctx: &Context) -> Result<()> {
+  966	        ctx.provide("tools", self.registry.clone())?;
+  967	        // Captured legacy-JS tool registrations commit into this exact native
+  968	        // registry, just as the oracle's `ctx.tools.register` commits inside
+  969	        // plugin apply. The mirror owns no per-invocation state after settlement.
+  970	        let mirror: Arc<dyn dsh_cordis::js_bridge::JsToolMirror> =
+  971	            dsh_core_tools::units::u022a::js_mirror::ToolRegistryMirror::new(
+  972	                (*self.registry).clone(),
+  973	            );
+  974	        ctx.provide(
+  975	            dsh_cordis::js_bridge::JS_TOOL_MIRROR_SERVICE_KEY,
+  976	            Arc::new(dsh_cordis::js_bridge::JsToolMirrorService(mirror)),
+  977	        )?;
+  978	        Ok(())
+  979	    }
+  980	}
+  981	
+  982	struct CommandsPlugin {
+  983	    runtime: Arc<CommandRuntime>,
+  984	}
+  985	
+  986	#[async_trait]
+  987	impl Plugin for CommandsPlugin {
+  988	    fn name(&self) -> &'static str {
+  989	        "commands"
+  990	    }
+  991	
+  992	    async fn apply(&self, ctx: &Context) -> Result<()> {
+  993	        ctx.provide("commands", self.runtime.clone())?;
+  994	        let mirror: Arc<dyn dsh_cordis::js_bridge::JsCommandMirror> =
+  995	            CommandRuntimeMirror::new(self.runtime.clone());
+  996	        ctx.provide(
+  997	            dsh_cordis::js_bridge::JS_COMMAND_MIRROR_SERVICE_KEY,
+  998	            Arc::new(dsh_cordis::js_bridge::JsCommandMirrorService(mirror)),
+  999	        )?;
+ 1000	        Ok(())
+--- candidate rust/crates/boot/app-boot/src/units/u093a/factories.rs lines 1413-1435
+ 1413	/// Install factories whose complete runtime implementation is present in the
+ 1414	/// Rust workspace. Launcher-registered test doubles still win because every
+ 1415	/// binding is a default.
+ 1416	pub fn register_core_factories(registry: &mut Registry) {
+ 1417	    registry.register_default("@deepseek-ai/dsh-session", Arc::new(SessionStoreFactory));
+ 1418	    registry.register_default(
+ 1419	        "@deepseek-ai/dsh-session-projection",
+ 1420	        Arc::new(SessionProjectionFactory),
+ 1421	    );
+ 1422	    registry.register_default(
+ 1423	        "@deepseek-ai/dsh-agent",
+ 1424	        Arc::new(AgentRegistryFactory(["sessionProjections".into()])),
+ 1425	    );
+ 1426	    registry.register_default(
+ 1427	        "@deepseek-ai/dsh-system-prompt",
+ 1428	        Arc::new(SystemPromptFactory(["sessionProjections".into()])),
+ 1429	    );
+ 1430	    registry.register_default("@deepseek-ai/dsh-commands", Arc::new(CommandsFactory));
+ 1431	    registry.register_default(
+ 1432	        "@deepseek-ai/dsh-tools",
+ 1433	        Arc::new(ToolsFactory(["systemPrompt".into()])),
+ 1434	    );
+ 1435	    registry.register_default(

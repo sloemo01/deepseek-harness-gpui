@@ -1,0 +1,72 @@
+# oracle checkout packages/interaction/commands/src/index.ts:360-430
+   360	  @Remote
+   361	  async execute(
+   362	    agent: Agent,
+   363	    line: string,
+   364	    submittedAttachments: readonly CommandSubmitAttachment[],
+   365	    signal: AbortSignal,
+   366	  ): Promise<CommandExecution | undefined> {
+   367	    const parsed = parseCommand(line)
+   368	    if (parsed === undefined) return undefined
+   369	    const command = this.view(agent).get(parsed.name)
+   370	    if (command === undefined) return undefined
+   371	    if (signal.aborted) throw abortError(signal)
+   372	    const commandId = this.mintCommandId()
+   373	    this.appendLifecycle(agent.session, 'command/run', {
+   374	      commandId,
+   375	      name: parsed.name,
+   376	      ...command.definition.recordInput === false ? {} : { args: parsed.rawInput },
+   377	      source: { kind: 'user' },
+   378	    })
+   379	    const settle = (result: CommandResult): CommandExecution => {
+   380	      this.appendLifecycle(agent.session, 'command/done', {
+   381	        commandId, kind: result.kind,
+   382	        ...result.text === undefined ? {} : { text: result.text },
+   383	        ...result.kind === 'success' && result.sourceEventSeq !== undefined
+   384	          ? { sourceEventSeq: result.sourceEventSeq }
+   385	          : {},
+   386	      })
+   387	      return Object.freeze({ commandId, result: Object.freeze(result) })
+   388	    }
+   389	    let attachments: readonly (ImageBlock | FileBlock)[] = NO_ATTACHMENTS
+   390	    if (submittedAttachments.length > 0) {
+   391	      if (command.definition.input?.attachments !== true) {
+   392	        return settle({ kind: 'error', text: `/${parsed.name} does not accept attachments` })
+   393	      }
+   394	      const store = this.ctx.get('attachments')
+   395	      if (store === undefined) {
+   396	        return settle({ kind: 'error', text: `/${parsed.name}: attachments are unavailable because no attachment store is composed` })
+   397	      }
+   398	      try {
+   399	        attachments = await admitCommandAttachments(
+   400	          store,
+   401	          submittedAttachments,
+   402	          receiptId => this.fileReceipts.resolver?.(agent, receiptId),
+   403	        )
+   404	      } catch (error: unknown) {
+   405	        if (error instanceof AttachmentError) {
+   406	          return settle({ kind: 'error', text: error.message })
+   407	        }
+   408	        this.settleThrown(agent.session, parsed.name, commandId, error)
+   409	        throw error
+   410	      }
+   411	      // Cancellation must be honored BEFORE the handler runs: admission may
+   412	      // await slow storage, and a handler entered after the caller cancelled
+   413	      // would mutate state the retrying caller then duplicates. (The committed
+   414	      // image objects stay unreferenced and are deferred-GC territory.)
+   415	      const cancelledDuringAdmission = cancellationOf(signal)
+   416	      if (cancelledDuringAdmission !== undefined) {
+   417	        this.settleThrown(agent.session, parsed.name, commandId, cancelledDuringAdmission)
+   418	        throw cancelledDuringAdmission
+   419	      }
+   420	    }
+   421	    const invocation = Object.freeze({ commandId, agent, rawInput: parsed.rawInput, attachments, signal })
+   422	    let result: CommandResult
+   423	    try {
+   424	      const output = command.definition.handler(invocation)
+   425	      result = normalizeResult(parsed.name, await withAbort(Promise.resolve(output), signal))
+   426	    } catch (error: unknown) {
+   427	      this.settleThrown(agent.session, parsed.name, commandId, error)
+   428	      throw error
+   429	    }
+   430	    return settle(result)

@@ -1,0 +1,260 @@
+diff --git a/rust/crates/boot/plugin-manager/src/units/u094b/manager.rs b/rust/crates/boot/plugin-manager/src/units/u094b/manager.rs
+index ca9b7a77c..4a2276f6f 100644
+--- a/rust/crates/boot/plugin-manager/src/units/u094b/manager.rs
++++ b/rust/crates/boot/plugin-manager/src/units/u094b/manager.rs
+@@ -12,7 +12,7 @@ use crate::units::u094b::official_install_target::official_bundle_install_target
+ use crate::units::u094c::operations::{
+     OperationCancellation, PackageOperationContext, PackageOperationOptions, PackageViewOptions,
+     anchor_path_spec, direct_dependencies, read_profile_registry, registry_arguments,
+-    run_plugin_command, view_profile_package,
++    run_plugin_command, run_profile_pnpm, view_profile_package,
+ };
+ use crate::units::u094c::patch::{PluginPatchContext, bundle_patch_rows, write_plugin_enabled};
+ use crate::units::u094c::registry::{
+@@ -23,10 +23,10 @@ use crate::units::u094c::versions::{
+     VERSION_FIELDS, VERSION_LIST_FIELDS, newer_versions, version_facts,
+ };
+ use dsh_boot_app_boot::units::u093a::{
+-    PATCH_FILENAME, assert_bundle_platform, bundle_patch_paths, compose_entries,
+-    evaluate_plugin_compatibility, load_optional_patches, read_profile_compatibility,
+-    read_profile_manifest, read_profile_version_exemptions, resolve_bundle_dir,
+-    set_profile_version_exemption, write_profile_bundles,
++    PATCH_FILENAME, PROFILE_COMPATIBILITY_FILENAME, assert_bundle_platform, bundle_patch_paths,
++    compose_entries, evaluate_plugin_compatibility, load_optional_patches,
++    read_profile_compatibility, read_profile_manifest, read_profile_version_exemptions,
++    resolve_bundle_dir, set_profile_version_exemption, write_profile_bundles,
+ };
+ use dsh_cordis::events::{EVENT_PLANE_SERVICE_KEY, EventPlane};
+ use dsh_cordis::js_bridge::JsServiceValue;
+@@ -71,6 +71,9 @@ pub struct PluginManagerConfig {
+     /// Whether the host HMR service is present. Without it every successful
+     /// persistent change is restart-required, matching startup-only profiles.
+     pub hmr: bool,
++    /// Bundle layers that were running when this process started. Startup-only
++    /// removal keeps their package payload available until restart.
++    pub started_bundles: Vec<String>,
+     pub optional_bundles: BTreeSet<String>,
+     pub protected_plugins: BTreeSet<String>,
+     pub official_catalog: Vec<OfficialCatalogEntry>,
+@@ -94,6 +97,7 @@ impl PluginManagerConfig {
+             version_list_limit: 20,
+             runtime_version: dsh_boot_app_boot::units::u093a::dsh_runtime_version(),
+             hmr: false,
++            started_bundles: Vec::new(),
+             optional_bundles: BTreeSet::new(),
+             protected_plugins: BTreeSet::new(),
+             official_catalog: Vec::new(),
+@@ -216,6 +220,110 @@ impl PluginManager {
+         }
+     }
+ 
++    /// Persist one bundle selection change. The caller holds the profile write
++    /// lock; validation is the same whether the gesture is direct enablement or
++    /// the deselection phase of removal.
++    fn persist_bundle_selection(&self, name: &str, enabled: bool) -> Result<bool, ManagementError> {
++        let mut manifest = read_profile_manifest("dsh", &self.config.profile_dir)
++            .map_err(ManagementError::operation)?;
++        let mut bundles = manifest.bundles();
++        let present = bundles.iter().position(|bundle| bundle == name);
++        if enabled || present.is_none() {
++            let package_dir = resolve_bundle_dir(
++                "dsh",
++                name,
++                &self.config.install_anchor,
++                &self.config.profile_dir,
++            )
++            .map_err(ManagementError::operation)?;
++            let bundle_manifest =
++                read_profile_manifest("dsh", &package_dir).map_err(ManagementError::operation)?;
++            if bundle_manifest
++                .bundle()
++                .and_then(|bundle| bundle.get("patch"))
++                .is_none()
++            {
++                return Err(ManagementError::new(ManagementErrorCode::NotBundle));
++            }
++        }
++        let changed = match (enabled, present) {
++            (true, Some(_)) | (false, None) => false,
++            (true, None) => {
++                bundles.push(name.to_owned());
++                true
++            }
++            (false, Some(index)) => {
++                bundles.remove(index);
++                true
++            }
++        };
++        if changed {
++            manifest = manifest.with_bundles(&bundles);
++            write_profile_bundles(&self.config.profile_dir, &manifest, &bundles)
++                .map_err(ManagementError::operation)?;
++        }
++        Ok(changed)
++    }
++
++    /// The exact persistent inputs whose before/after comparison defines
++    /// `ChangeResult.changed` in the oracle manager.
++    fn disk_state(&self) -> Result<String, String> {
++        let mut state = String::new();
++        for file in [
++            "package.json",
++            PATCH_FILENAME,
++            "pnpm-workspace.yaml",
++            PROFILE_COMPATIBILITY_FILENAME,
++        ] {
++            match fs::read_to_string(self.config.profile_dir.join(file)) {
++                Ok(text) => state.push_str(&text),
++                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
++                Err(error) => return Err(error.to_string()),
++            }
++            state.push('\0');
++        }
++        Ok(state)
++    }
++
++    /// Whether any contributed row still has a live fiber. Inventory entry ids
++    /// are Loader-owned and may carry include prefixes, while bundle patches
++    /// address the raw row id; compare the final segment as the oracle's
++    /// `entry.options.id` projection does.
++    fn contributions_in_use(&self, rows: &[BundleRowInfo]) -> bool {
++        let inventory = self.inventory_entries();
++        rows.iter().any(|row| {
++            inventory.iter().any(|entry| {
++                entry.fiber_phase.is_some()
++                    && entry.module_name == row.module_name
++                    && (entry.entry_id == row.row_id
++                        || entry.entry_id.rsplit(':').next() == Some(row.row_id.as_str()))
++            })
++        })
++    }
++
++    /// Complete one removal result with the oracle's disk-state changed bit.
++    /// Event publication follows the same commit point as the result: no
++    /// removal event is synthesized before the persistent operation settles.
++    fn finish_remove_result(&self, before: String, mut result: ChangeResult) -> ChangeResult {
++        result.changed = self
++            .disk_state()
++            .map(|after| after != before)
++            .unwrap_or(false);
++        if result.application != ChangeApplication::RestartRequired {
++            result.restart_reason = None;
++        }
++        self.emit_event(
++            PLUGIN_MANAGER_CHANGED_EVENT,
++            serde_json::json!({"reason": PluginChangeReason::Remove}),
++        );
++        result
++    }
++
++    fn remove_failure(&self, before: String, name: &str, error: ManagementError) -> ChangeResult {
++        let result = self.failed_result(ChangeStage::Remove, name, error);
++        self.finish_remove_result(before, result)
++    }
++
+     fn success_result(
+         &self,
+         stage: ChangeStage,
+@@ -351,18 +459,25 @@ impl PluginManager {
+         Ok(leaf_rows(&compose_entries(&[rows])))
+     }
+ 
+-    /// Read current plugins. Without a host inventory snapshot this returns the
+-    /// injected empty inventory rather than inventing live module state.
+-    pub fn list_plugins(&self) -> Result<Vec<PluginInfo>, String> {
+-        let rows = self.composed_profile_rows()?;
+-        let inventory = if let Some(facade) = &self.inventory_facade {
++    /// Current Loader-projection rows before management patch addressing.
++    /// The inventory facade owns freshness; this read keeps no second cache.
++    /// Without a host inventory snapshot this returns the injected empty
++    /// inventory rather than inventing live module state.
++    pub fn inventory_entries(&self) -> Vec<PluginInfo> {
++        if let Some(facade) = &self.inventory_facade {
+             facade.plugin_inventory()
+         } else {
+             self.inventory
+                 .lock()
+                 .map(|rows| rows.clone())
+                 .unwrap_or_default()
+-        };
++        }
++    }
++
++    /// Read current plugins with oracle management patch addressing.
++    pub fn list_plugins(&self) -> Result<Vec<PluginInfo>, String> {
++        let rows = self.composed_profile_rows()?;
++        let inventory = self.inventory_entries();
+         Ok(inventory
+             .into_iter()
+             .map(|mut entry| {
+@@ -872,79 +987,12 @@ impl PluginManager {
+         enabled: bool,
+     ) -> Result<ChangeResult, String> {
+         self.locked(|| async {
+-            let mut manifest = match read_profile_manifest("dsh", &self.config.profile_dir) {
+-                Ok(manifest) => manifest,
++            let changed = match self.persist_bundle_selection(name, enabled) {
++                Ok(changed) => changed,
+                 Err(error) => {
+-                    return Ok(self.failed_result(
+-                        ChangeStage::Enable,
+-                        name,
+-                        ManagementError::operation(error),
+-                    ));
+-                }
+-            };
+-            let mut bundles = manifest.bundles();
+-            let present = bundles.iter().position(|bundle| bundle == name);
+-            if enabled || present.is_none() {
+-                let package_dir = match resolve_bundle_dir(
+-                    "dsh",
+-                    name,
+-                    &self.config.install_anchor,
+-                    &self.config.profile_dir,
+-                ) {
+-                    Ok(dir) => dir,
+-                    Err(error) => {
+-                        return Ok(self.failed_result(
+-                            ChangeStage::Enable,
+-                            name,
+-                            ManagementError::operation(error),
+-                        ));
+-                    }
+-                };
+-                match read_profile_manifest("dsh", &package_dir) {
+-                    Ok(bundle_manifest)
+-                        if bundle_manifest
+-                            .bundle()
+-                            .and_then(|bundle| bundle.get("patch"))
+-                            .is_some() => {}
+-                    Ok(_) => {
+-                        return Ok(self.failed_result(
+-                            ChangeStage::Enable,
+-                            name,
+-                            ManagementError::new(ManagementErrorCode::NotBundle),
+-                        ));
+-                    }
+-                    Err(error) => {
+-                        return Ok(self.failed_result(
+-                            ChangeStage::Enable,
+-                            name,
+-                            ManagementError::operation(error),
+-                        ));
+-                    }
+-                }
+-            }
+-            let changed = match (enabled, present) {
+-                (true, Some(_)) | (false, None) => false,
+-                (true, None) => {
+-                    bundles.push(name.to_owned());
+-                    true
+-                }
+-                (false, Some(index)) => {
+-                    bundles.remove(index);
+-                    true
++                    return Ok(self.failed_result(ChangeStage::Enable, name, error));
+                 }
+             };
+-            if changed {
+-                manifest = manifest.with_bundles(&bundles);
+-                if let Err(error) =

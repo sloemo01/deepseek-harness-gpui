@@ -1,0 +1,114 @@
+--- rust_crates_api_session-controller_src_units_u003_session_rs.txt exact candidate lines 455-540
+   455	    /// Send a prompt into the session; failures land in `snapshot.prompt_error`.
+   456	    pub async fn prompt(
+   457	        self: &Arc<Self>,
+   458	        content: Vec<PromptContentPart>,
+   459	        mode: PromptMode,
+   460	        signal: Option<CancelToken>,
+   461	        request_id: Option<SessionRequestId>,
+   462	    ) -> RemoteResult<SessionPromptValue> {
+   463	        if let Some(signal) = &signal {
+   464	            signal.throw_if_cancelled()?;
+   465	        }
+   466	        let (first_prompt, address) = {
+   467	            let mut state = self.lock();
+   468	            state.prompt_error = None;
+   469	            state.last_agent_error = None;
+   470	            let first_prompt = state.blank && !state.first_prompt_pending_turn;
+   471	            if first_prompt {
+   472	                state.first_prompt_pending_turn = true;
+   473	            }
+   474	            (first_prompt, state.address.clone())
+   475	        };
+   476	        let request_id =
+   477	            request_id.unwrap_or_else(|| SessionRequestId::new(Uuid::new_v4().to_string()));
+   478	        let result = if address.is_none() {
+   479	            self.remote
+   480	                .session
+   481	                .prompt(
+   482	                    SessionPromptRequest {
+   483	                        request_id: request_id.clone(),
+   484	                        session_id: self.session_id.clone(),
+   485	                        mode,
+   486	                        content,
+   487	                        client_time_zone: Some(resolved_client_time_zone()),
+   488	                    },
+   489	                    signal,
+   490	                )
+   491	                .await
+   492	        } else if content
+   493	            .iter()
+   494	            .any(|part| matches!(part, PromptContentPart::File { .. }))
+   495	        {
+   496	            Err(RemoteFailure::new(
+   497	                "subagent/attachment-invalid",
+   498	                "subagent continuation does not accept files",
+   499	                serde_json::json!({ "reason": "SUBAGENT_FILE_UNSUPPORTED" }),
+   500	            ))
+   501	        } else {
+   502	            let address = address.expect("address checked");
+   503	            self.remote
+   504	                .subagents
+   505	                .prompt(
+   506	                    SubagentPromptRequest {
+   507	                        request_id: request_id.clone(),
+   508	                        child_session_id: address.child_session_id,
+   509	                        delivery: mode,
+   510	                        content,
+   511	                        client_time_zone: Some(resolved_client_time_zone()),
+   512	                    },
+   513	                    signal,
+   514	                )
+   515	                .await
+   516	                .map(|_| SessionPromptValue { accepted: true })
+   517	        };
+   518	
+   519	        match result {
+   520	            Ok(value) => {
+   521	                self.accept_prompt(Some(&request_id));
+   522	                Ok(value)
+   523	            }
+   524	            Err(error) => {
+   525	                {
+   526	                    let mut state = self.lock();
+   527	                    if first_prompt {
+   528	                        state.first_prompt_pending_turn = false;
+   529	                    }
+   530	                    state.prompt_error = Some(PromptError {
+   531	                        op: PromptOperation::Send,
+   532	                        error: error.clone(),
+   533	                    });
+   534	                }
+   535	                self.retire_failed_submission(&request_id);
+   536	                self.mark_dirty();
+   537	                Err(error)
+   538	            }
+   539	        }
+   540	    }
+--- rust_crates_api_session-controller_src_units_u003_session_rs.txt exact candidate lines 608-633
+   608	    /// Stop the active turn while preserving pending inbox work.
+   609	    pub async fn cancel(&self) -> RemoteResult<SessionCancelValue> {
+   610	        let address = self.lock().address.clone();
+   611	        let result = if let Some(address) = address {
+   612	            self.remote
+   613	                .subagents
+   614	                .interrupt_by_user(address.child_session_id)
+   615	                .await
+   616	                .map(|_| AcceptedValue { accepted: true })
+   617	        } else {
+   618	            self.remote
+   619	                .session
+   620	                .cancel(SessionCancelRequest {
+   621	                    session_id: self.session_id.clone(),
+   622	                })
+   623	                .await
+   624	        };
+   625	        if let Err(error) = &result {
+   626	            self.lock().prompt_error = Some(PromptError {
+   627	                op: PromptOperation::Stop,
+   628	                error: error.clone(),
+   629	            });
+   630	            self.mark_dirty();
+   631	        }
+   632	        result
+   633	    }

@@ -1,0 +1,11 @@
+# oracle checkout packages/feedback/command-feedback/src/index.ts:118-127
+   118	export function apply(ctx: Context): void {
+   119	  ctx.plugin(SessionFeedbackService)
+   120	  ctx.commands.register({
+   121	    definitionId: brandString<CommandDefinitionId>('@deepseek-ai/dsh-command-feedback'),
+   122	    name: 'feedback',
+   123	    description: 'Record feedback about this session',
+   124	    input: { hint: '<text>' },
+   125	    recordInput: false,
+   126	    handler: executeFeedbackCommand,
+   127	  })

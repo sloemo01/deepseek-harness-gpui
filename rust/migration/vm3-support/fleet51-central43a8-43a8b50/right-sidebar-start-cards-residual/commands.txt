@@ -1,0 +1,26 @@
+# exact material command record (artifact paths absolute where material); timestamps in JSON/evidence
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/right-sidebar-start-cards-residual
+cat /Users/devin/dsh-fleet51-runtime/build-manifest.json
+ls -l /tmp/dshcentralrel-target/release/dsh /tmp/dshcentralrel-target/release/dsh-gpui
+shasum -a 256 /tmp/dshcentralrel-target/release/dsh /tmp/dshcentralrel-target/release/dsh-gpui
+ls -la /Users/devin/dsh-fleet51-runtime
+# final runtime binaries were the manifest-copy binaries below, not the target-dir copies:
+shasum -a 256 /Users/devin/dsh-fleet51-runtime/dsh /Users/devin/dsh-fleet51-runtime/dsh-gpui
+stat -f '%N %Sm %z' /Users/devin/dsh-fleet51-runtime/dsh /Users/devin/dsh-fleet51-runtime/dsh-gpui
+git -C /Users/devin/repos/deepseek-harness-gpui rev-parse --verify 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0^{commit}
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n 'terminal-guide-scroll\|files_shortcut_keys\|fn open_dock_page\|More tools\|Workspace files\|Browser' 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- rust/apps/dsh-gpui/src/main.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/ui-prelude/assets/icons/guide-files-regular.svg
+git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/ui-prelude/assets/icons/guide-terminal-regular.svg
+git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/ui-prelude/assets/icons/guide-more-regular.svg
+git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/ui-prelude/assets/icons/guide-browser-regular.svg
+cd /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/right-sidebar-start-cards-residual && python3 static_validate.py > static_validate.stdout.json
+# static_validate.py uses exact immutable git show source and oracle files; see artifact script
+cd /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/right-sidebar-start-cards-residual && python3 runtime_validate.py > runtime/runner.out 2> runtime/runner.err
+# runtime_validate.py verified by artifact copy: acquired /tmp/dsh51-runtime-lock by mkdir, launched /Users/devin/dsh-fleet51-runtime/dsh-gpui with DSH_DESKTOP_HOST=/Users/devin/dsh-fleet51-runtime/dsh and isolated state, drove clicks/keys/command-J, captured screens, ended app, released lock, removed isolated state
+cd /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/right-sidebar-start-cards-residual/runtime && ffmpeg -y -loglevel error -i 11-start-guide.png -vf crop=540:820:900:190 11-start-guide-rightcrop540.png
+cd /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/right-sidebar-start-cards-residual/runtime && ffmpeg -y -loglevel error -i 11-start-guide.png -vf crop=500:820:1100:190 11-start-guide-right-crop.png
+cd /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/right-sidebar-start-cards-residual/runtime && ffmpeg -y -loglevel error -i 11-start-guide-rightcrop540.png -vf crop=110:48:330:335,scale=440:192:flags=neighbor 11-files-chip-zoom.png
+cd /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/right-sidebar-start-cards-residual/runtime && ffmpeg -y -loglevel error -i 11-start-guide-rightcrop540.png -vf crop=540:360:0:200,scale=1080:720 11-cards-zoom.png
+cd /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/right-sidebar-start-cards-residual/runtime && shasum -a 256 *.png
+ps -p 84045 -o pid=,stat=,command=

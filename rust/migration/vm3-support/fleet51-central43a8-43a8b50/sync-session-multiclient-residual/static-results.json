@@ -1,0 +1,245 @@
+{
+  "generated_at": "2026-11-29T09:29:46.435270+00:00",
+  "candidate_commit": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+  "previous_fleet50_commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "candidate_subject": "Group native General settings and enable scrollbar dragging",
+  "files": {
+    "rust/crates/session/session-projection/src/integration.rs": {
+      "candidate_sha256": "c1bffda23550d43f14f6de9973c09833bba6ca897de80aac078924d7e2e30693",
+      "fleet50_sha256": "c1bffda23550d43f14f6de9973c09833bba6ca897de80aac078924d7e2e30693",
+      "byte_identical_to_fleet50": true,
+      "line_count": 1340
+    },
+    "rust/apps/web/src/backend.rs": {
+      "candidate_sha256": "692c37bfa313994e59f35e7898060f2bbc1ad3a91220309f66685335bc418808",
+      "fleet50_sha256": "ecb0fc34ff33ac4fce981497e607000ce859e68687120f7df852bae69a4188b7",
+      "byte_identical_to_fleet50": false,
+      "line_count": 9606
+    },
+    "rust/crates/session/session-projection/src/units/u038a/mod.rs": {
+      "candidate_sha256": "ade4ddb05a179c894a1c4d2f11721a04d468e128ed649776dce20c1a24f682ca",
+      "fleet50_sha256": "ade4ddb05a179c894a1c4d2f11721a04d468e128ed649776dce20c1a24f682ca",
+      "byte_identical_to_fleet50": true,
+      "line_count": 1574
+    },
+    "rust/apps/dsh-gpui/src/remote.rs": {
+      "candidate_sha256": "228669a9eda7456caee63f969319809677e76e28ded5c278052bbd099df2e6b8",
+      "fleet50_sha256": "228669a9eda7456caee63f969319809677e76e28ded5c278052bbd099df2e6b8",
+      "byte_identical_to_fleet50": true,
+      "line_count": 1818
+    },
+    "rust/crates/api/session-controller/src/units/u003/manager.rs": {
+      "candidate_sha256": "1d8a43446eba10eabcef2dc46f8b8cf5a174d8664e7d2370362a42b458d1a97a",
+      "fleet50_sha256": "1d8a43446eba10eabcef2dc46f8b8cf5a174d8664e7d2370362a42b458d1a97a",
+      "byte_identical_to_fleet50": true,
+      "line_count": 1226
+    },
+    "rust/crates/api/session-controller/src/units/u003/projections.rs": {
+      "candidate_sha256": "7aff42f80af1febb3536f29620c2c130ecd3b6f23d3ee0e175de1f9c0ef2976c",
+      "fleet50_sha256": "7aff42f80af1febb3536f29620c2c130ecd3b6f23d3ee0e175de1f9c0ef2976c",
+      "byte_identical_to_fleet50": true,
+      "line_count": 246
+    },
+    "rust/crates/api/session-controller/src/units/u003/service.rs": {
+      "candidate_sha256": "0595a37565cf3fbd31763f6ab0080ccb861f7f4132a49e09fc78bd9bbea7793a",
+      "fleet50_sha256": "0595a37565cf3fbd31763f6ab0080ccb861f7f4132a49e09fc78bd9bbea7793a",
+      "byte_identical_to_fleet50": true,
+      "line_count": 1014
+    },
+    "rust/crates/api/session-controller/src/units/u002/commands.rs": {
+      "candidate_sha256": "d2901a16417cd9bb83c6982b6a05fd1ad986d07034b638cfe42b6efdc3639a0a",
+      "fleet50_sha256": "d2901a16417cd9bb83c6982b6a05fd1ad986d07034b638cfe42b6efdc3639a0a",
+      "byte_identical_to_fleet50": true,
+      "line_count": 1045
+    },
+    "rust/crates/session/session-title/src/units/u037c/mod.rs": {
+      "candidate_sha256": "50ccb2b6e2b7c179905107bc99a2c445ef8a5a9cede5ad38c82a20da0ed6f6a3",
+      "fleet50_sha256": "50ccb2b6e2b7c179905107bc99a2c445ef8a5a9cede5ad38c82a20da0ed6f6a3",
+      "byte_identical_to_fleet50": true,
+      "line_count": 1164
+    }
+  },
+  "facts": {
+    "projection_live_allocator": {
+      "initializes_next_token_at_1_lines": [
+        181
+      ],
+      "fetch_add_lines": [
+        260
+      ],
+      "facade_of_lines": [
+        325
+      ],
+      "session_id_for_token_lines": [
+        336
+      ],
+      "title_definition_registered_in_ready_units_lines": [
+        243
+      ]
+    },
+    "projection_backend_allocator": {
+      "initializes_next_projection_token_at_1_lines": [
+        2542
+      ],
+      "stable_token_map_lines": [
+        2646
+      ],
+      "fetch_add_lines": [
+        2649
+      ],
+      "prefers_live_facade_lines": [
+        2684,
+        2712
+      ],
+      "cold_facade_fallback_lines": [
+        2687,
+        2715
+      ],
+      "session_rename_function_lines": [
+        4060,
+        5897
+      ],
+      "direct_append_lines": [
+        4083
+      ],
+      "endpoint_registration_lines": [
+        5125
+      ]
+    },
+    "projection_registry_key": {
+      "token_only_key_lines": [
+        1302
+      ],
+      "parse_integer_key_lines": [
+        1440,
+        1455
+      ]
+    },
+    "native_follow": {
+      "failed_field_lines": [
+        687,
+        698,
+        953
+      ],
+      "failed_constructor_lines": [
+        955
+      ],
+      "self_failed_invocation_count": 0,
+      "open_spawn_lines": [
+        875,
+        911
+      ],
+      "carrier_disconnect_lines": [
+        857
+      ],
+      "restart_lines": [
+        900
+      ],
+      "restart_marks_existing_stop_true_lines": [
+        561,
+        903,
+        930,
+        1404,
+        1710
+      ],
+      "restart_reuses_existing_stop_subscription_lines": [
+        880,
+        916
+      ],
+      "control_generation_loop_lines": [
+        1697
+      ],
+      "control_handle_connected_before_baseline_lines": [
+        1736
+      ]
+    },
+    "native_control_reconnect": {
+      "plain_mutex_lock_helper_lines": [
+        147
+      ],
+      "projection_store_listener_lines": [
+        396
+      ],
+      "listener_manager_lock_lines": [
+        407
+      ],
+      "listener_mark_dirty_lines": [
+        411
+      ],
+      "mark_dirty_lines": [
+        150
+      ],
+      "handle_connected_lines": [
+        880
+      ],
+      "handle_connected_store_clear_lines": [
+        481,
+        884
+      ],
+      "list_snapshot_lines": [
+        717
+      ],
+      "list_snapshot_build_lines": [
+        726
+      ],
+      "build_list_snapshot_lock_lines": [
+        211,
+        427,
+        797,
+        910
+      ]
+    },
+    "projection_store_clear": {
+      "clear_lines": [
+        222
+      ],
+      "synchronous_listener_call_lines": [
+        243
+      ]
+    },
+    "client_service_invalidation": {
+      "manager_subscribe_lines": [
+        310
+      ],
+      "project_list_lines": [
+        768
+      ],
+      "manager_list_snapshot_lines": [
+        769
+      ]
+    },
+    "command_plane_rename": {
+      "rename_lines": [
+        396
+      ],
+      "delegates_titles_rename_lines": [
+        403
+      ]
+    },
+    "session_title_owner": {
+      "rename_lines": [
+        432
+      ],
+      "supersede_lines": [
+        450,
+        815,
+        862
+      ],
+      "append_title_lines": [
+        451,
+        671,
+        725,
+        762
+      ]
+    }
+  },
+  "derived": {
+    "independent_live_and_backend_numeric_token_spaces": true,
+    "registry_keys_only_numeric_token": true,
+    "native_failed_listener_never_invoked": true,
+    "restart_uses_already_true_stop_channel": true,
+    "control_clear_invokes_synchronous_listeners_while_manager_lockHeld": true,
+    "backend_rename_bypasses_title_service": true
+  }
+}

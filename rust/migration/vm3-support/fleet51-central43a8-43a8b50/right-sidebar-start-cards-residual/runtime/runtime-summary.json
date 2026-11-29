@@ -1,0 +1,103 @@
+{
+  "generated_at": "2026-11-29T09:31:06Z",
+  "binary": "/Users/devin/dsh-fleet51-runtime/dsh-gpui",
+  "binary_built_at": "2026-11-29T09:24:01.185045+00:00",
+  "binary_sha256": "cf5f032354012adb096204fa55e91c0b5eb1c6f6888c5e52fa1d6a26abd49a67",
+  "manifest_candidate_commit": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+  "binary_verified_at": "2026-11-29T09:27:30Z",
+  "lock": {
+    "path": "/tmp/dsh51-runtime-lock",
+    "acquired_at": "2026-11-29T09:28:03Z",
+    "released_at": "2026-11-29T09:28:56Z",
+    "owner_pid": 82629,
+    "notes": "mkdir lock acquired only while free/after other lanes released; no lock was removed or stolen. action log wait_seconds field is loop iteration count inherited from fleet45 script, not elapsed seconds."
+  },
+  "launch_at": "2026-11-29T09:28:03Z",
+  "process_id": 84045,
+  "backend": "ready according to runtime/dsh-gpui.stderr2.log",
+  "window_metrics": {
+    "x": 160,
+    "y": 190,
+    "width": 1280,
+    "height": 820
+  },
+  "dock_probe": [
+    {
+      "action": "dock_probe",
+      "attempt": 1,
+      "changed": true,
+      "utc": "2026-11-29T09:28:53Z"
+    }
+  ],
+  "start_guide_screenshot_at": "2026-11-29T09:28:53Z",
+  "more_click_screenshot_at": "2026-11-29T09:28:55Z",
+  "screenshots": {
+    "10-pre-session.png": {
+      "sha256": "e42bf75770cd641d14ab1a087ba6cd34c037bfceb1cd7b8f5800fe4edab5568b",
+      "bytes": 1496608,
+      "dimensions": [
+        1600,
+        1200
+      ]
+    },
+    "11-cards-zoom.png": {
+      "sha256": "eae0b7a7a675519776bc3c704d2d2e97b62ecea68349e1790173b669cd2a3c11",
+      "bytes": 94029,
+      "dimensions": [
+        1080,
+        720
+      ]
+    },
+    "11-files-chip-zoom.png": {
+      "sha256": "b5011b5b31cbc2773eabeda9928ed296e7c861c64fb8f751f67a7b45144b3174",
+      "bytes": 4829,
+      "dimensions": [
+        440,
+        192
+      ]
+    },
+    "11-start-guide-right-crop.png": {
+      "sha256": "437b6825ca675fbe902e5add67692aedd2e7e0fa1569aad0967de0e3f5d76fdd",
+      "bytes": 252951,
+      "dimensions": [
+        500,
+        820
+      ]
+    },
+    "11-start-guide-rightcrop540.png": {
+      "sha256": "5f2bad719a13dada0a6ce892562ab54d25cac1188c48ef85f32f6a0708619de3",
+      "bytes": 40771,
+      "dimensions": [
+        540,
+        820
+      ]
+    },
+    "11-start-guide.png": {
+      "sha256": "1facd664eeb86745a450db27e5f150df2281338b0d714ce85d577f731308b58d",
+      "bytes": 1441135,
+      "dimensions": [
+        1600,
+        1200
+      ]
+    },
+    "12-more-click.png": {
+      "sha256": "5faa5a648b28bacfc9faecc2174231b7aaef19195577bb67b5377f7d1661b407",
+      "bytes": 1440947,
+      "dimensions": [
+        1600,
+        1200
+      ]
+    }
+  },
+  "runtime_observation": {
+    "visible_card_order": [
+      "Workspace files",
+      "New terminal",
+      "More tools"
+    ],
+    "browser_card_visible": false,
+    "workspace_files_chip_visible": "⌥ ⌘ P on macOS",
+    "notes": "Preview Notice modal remained over the left part of the guide, but right crop leaves card count, vertical order, shortcut chips, descriptions, and direct New-terminal -> More-tools adjacency visible. More click at 09:28:54 was blocked by that modal, so menu interaction was not runtime-validated; static source validates construction."
+  },
+  "cleanup": "process exited after command-Q; isolated runtime home/instance/user-data/workspace directories removed by runtime_validate.py; localhost stdout token redacted from log artifact"
+}

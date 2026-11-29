@@ -1,0 +1,57 @@
+4: /* The capsules form one centred column at the column's own 14px gap, lifted
+5:    above the body's middle by the spacer below. The guide fills the tab body,
+6:    which clips, and scrolls itself; `safe` centring starts a guide taller than
+7:    the pane at its top so every capsule stays reachable. The block padding
+8:    keeps a scrolled-to-end capsule's focus ring off the pane's edge. */
+9: .guide {
+10:   --dsl-guide-entry-radius: var(--dsw-radius-xl);
+11:   display: flex;
+12:   flex: 1 1 auto;
+13:   flex-direction: column;
+14:   gap: 14px;
+15:   align-items: center;
+16:   justify-content: safe center;
+17:   box-sizing: border-box;
+18:   padding: 14px 24px;
+19:   overflow-y: auto;
+20: }
+21: 
+22: /* The lift, as a share of the pane's height (a column flex basis resolves
+23:    against it): the centred column rises 5% of the pane, and a short pane
+24:    gives it up before the column overflows. */
+25: .guide::after {
+26:   content: '';
+27:   flex: 0 1 10%;
+28: }
+29: 
+30: /* The guide tab's own compass above the capsules, at 56px on watermark ink —
+31:    not a control. The ink uses the pure-gray guide-hero token
+32:    because the label aliases all ride the bluish ramp, whose cast shows at
+33:    this size. Its margin over the column's gap holds the first capsule 30px
+34:    below it; the capsules keep the bare gap between them. */
+35: .hero {
+36:   display: flex;
+37:   margin-bottom: 16px;
+38:   color: var(--dsw-specific-guide-hero);
+39: }
+40: 
+41: /* A filled pill, 380px wide by default, its icon and text anchored at the
+42:    left inset; `max-width: 100%` shrinks it inside the column's own 24px
+43:    insets, so a narrow pane still keeps that gutter. The 56px minimum is the
+44:    title-only height; a capsule with a description grows on its vertical
+45:    padding. Long text ellipsizes inside rather than widening it. */
+46: .entry {
+47:   display: flex;
+48:   gap: 14px;
+49:   align-items: center;
+50:   box-sizing: border-box;
+51:   width: 380px;
+52:   max-width: 100%;
+53:   min-height: 56px;
+54:   padding: 14px 20px;
+55:   color: var(--dsw-alias-label-primary);
+56:   font: inherit;
+57:   text-align: left;
+58:   background: var(--dsw-alias-bg-layer-1);
+59:   border: 0.5px solid var(--dsw-alias-border-l3);
+60:   border-radius: var(--dsl-guide-entry-radius);

@@ -1,0 +1,77 @@
+{
+ "generated_at": "2026-11-29T09:39:01Z",
+ "method": "exact-candidate static inspection via git show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs; no checkout mutation",
+ "status": "fail",
+ "oracle_expected_flat_slot_order": "permission -20, language 0, appearance 10, font-size 11, transcript-view 12, developer-tools 15, shortcuts 16, link-opening 17, composer-enter 20, performance-usage 30, action-cards 40, session-log-deepseek 90, desktop-update-channel 95, current-version 100",
+ "candidate_visual_groups": [
+  {
+   "group": "general.group.general / Preferences",
+   "rows": [
+    "Language",
+    "Appearance",
+    "Font"
+   ],
+   "lines": {
+    "group": 18173,
+    "language": 18165,
+    "appearance": 18171,
+    "font": 18172
+   }
+  },
+  {
+   "group": "general.group.display / Chat experience",
+   "rows": [
+    "Permission",
+    "Transcript / work details rows",
+    "Action cards when served",
+    "Developer tools",
+    "Performance usage"
+   ],
+   "lines": {
+    "group": 18341,
+    "permission": 18028,
+    "transcript": 18174,
+    "actionCards": 18315,
+    "developerTools": 18184,
+    "performanceUsage": 18285
+   }
+  },
+  {
+   "group": "general.group.interaction / Interaction and shortcuts",
+   "rows": [
+    "Enter behavior",
+    "Link opening",
+    "Keyboard shortcut"
+   ],
+   "lines": {
+    "group": 18346,
+    "enterBehavior": 18233,
+    "linkOpening": 18248,
+    "shortcut": 18211
+   }
+  },
+  {
+   "group": "general.group.data / Data management",
+   "rows": [
+    "Session log when served"
+   ],
+   "lines": {
+    "group": 18348,
+    "sessionLog": 18352
+   }
+  },
+  {
+   "group": "general.group.updates / Version and updates",
+   "rows": [
+    "Desktop channel",
+    "Current version"
+   ],
+   "lines": {
+    "group": 18396,
+    "desktopChannel": 18383,
+    "currentVersion": 18392
+   }
+  }
+ ],
+ "defects": "Oracle renders one flat ordered slot sequence. Candidate inserts five group headings and reorders rows: Permission is no longer first, Enter behavior precedes Link opening and shortcuts, and Action cards/Developer tools/Performance are grouped before interaction rows."
+}

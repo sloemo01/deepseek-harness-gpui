@@ -1,0 +1,5 @@
+{
+  "status": "not_captured_runtime_blocked",
+  "reason": "Runtime lock /tmp/dsh51-runtime-lock was owned by another fleet51 lane at validation time; no lock was stolen and no dsh/dsh-gpui process was launched. Exact-candidate static evidence is deterministic for all reported residuals. Manifest sha256/size matched, with mtime discrepancy recorded in binary-verification.txt.",
+  "screenshot_timestamp": ""
+}

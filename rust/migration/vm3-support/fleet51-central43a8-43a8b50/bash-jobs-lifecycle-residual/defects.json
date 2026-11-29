@@ -1,0 +1,335 @@
+{
+  "lane": "bash-jobs-lifecycle-residual",
+  "generated_at": "2026-11-29T09:38:26.959552Z",
+  "candidate_commit": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "defect_count": 14,
+  "active_defects": 14,
+  "fixed_or_inactive_rows": 2,
+  "runtime": "not launched: /tmp/dsh51-runtime-lock was continuously occupied by other lanes; binaries were hash-verified but not executed",
+  "defects": [
+    {
+      "id": "GPUI-JOBS-TOOLING-ABSENT",
+      "title": "GPUI production path exposes only a foreground-only bash shim; background-job tools are absent",
+      "fleet45_overlap": "new",
+      "severity": "critical",
+      "active_defect": true,
+      "summary": "The direct GPUI BrowserBackend composes a fresh ToolRegistry, registers its built-in bash shim, and leaves legacy/native profile tooling inactive. Its schema accepts only description/command/timeoutMs and there are no job_output/job_list/job_kill registrations or completion-notice subscriptions. This supersedes several fleet45 partial mismatches with total feature absence in the user-visible GPUI path.",
+      "behavior_surface": "direct GPUI BrowserBackend / desktop remote",
+      "candidate_refs": [
+        "rust/apps/web/src/backend.rs:1776-1795 (BrowserBackendOptions defaults legacy_tools: None)",
+        "rust/apps/web/src/backend.rs:1969-2085 (foreground-only bash shim)",
+        "rust/apps/web/src/backend.rs:2469-2476 (fresh registry plus optional legacy only)",
+        "rust/apps/web/src/backend.rs:2496-2499 (turn composition receives that registry)",
+        "rust/apps/dsh/src/desktop_remote.rs:760-765 (GPUI host uses default options)"
+      ],
+      "oracle_refs": [
+        "packages/shell/tool-bash/src/index.ts:433-435,544-551 (run_in_background contract)",
+        "packages/jobs/tool-jobs/src/index.ts:434-614 (job tools contract)",
+        "packages/jobs/tool-jobs/src/index.ts:372-432 (completion delivery)"
+      ],
+      "reproduction_or_static_proof": [
+        "Static exact-source proof: compare GPUI schema keys at backend.rs:1973-1977 with oracle run_in_background at oracle index.ts:433-435; grep exact candidate backend.rs for job_output/job_list/job_kill registrations (none in the GPUI registry path). Runtime repro if lock available: open GPUI session, inspect exposed tools or ask the model to call bash with run_in_background; schema has no such property and no job tools exist."
+      ]
+    },
+    {
+      "id": "BASH-SCHEMA-BACKGROUND",
+      "title": "bash schema/background field coverage does not match oracle",
+      "fleet45_overlap": "residual",
+      "severity": "high",
+      "active_defect": true,
+      "summary": "The native profile implementation now has run_in_background and a closed output union, but the exact text is still not the oracle: background copy is paraphrased, and timeout copy is the non-promotion kill text even though promotion is configured. The GPUI production shim is worse: it omits run_in_background, workdir, sandbox_permissions/justification and uses an open object output schema.",
+      "behavior_surface": "native profile and GPUI",
+      "candidate_refs": [
+        "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:789-814 (native parameter copy)",
+        "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:822-927 (native output schema)",
+        "rust/apps/web/src/backend.rs:1969-1988 (GPUI shim schema/open output)"
+      ],
+      "oracle_refs": [
+        "packages/shell/tool-bash/src/index.ts:426-435 (exact timeout/background descriptions)",
+        "packages/shell/tool-bash/src/index.ts:449-520 (closed output schema and renderer)"
+      ],
+      "reproduction_or_static_proof": [
+        "Mechanical comparison: oracle exact background description is absent from exact candidate source; native timeout text is the oracle non-promotion alternative despite wait_on_bash_job promotion. GPUI schema lacks run_in_background entirely."
+      ]
+    },
+    {
+      "id": "BASH-BG-ACK-TEXT",
+      "title": "background acknowledgement text does not match oracle",
+      "fleet45_overlap": "residual",
+      "severity": "medium",
+      "active_defect": true,
+      "summary": "Native profile rendering returns \"[running in background job <id>]\" while the oracle returns exactly \"started background job <id>\". In the GPUI path no background result exists at all.",
+      "behavior_surface": "native profile; absent in GPUI",
+      "candidate_refs": [
+        "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:1068-1078",
+        "rust/apps/web/src/backend.rs:1973-1977 (no background input)"
+      ],
+      "oracle_refs": [
+        "packages/shell/tool-bash/src/index.ts:514-520"
+      ],
+      "reproduction_or_static_proof": [
+        "Static renderer diff. Runtime in native profile, if reachable: bash run_in_background=true would produce bracketed running text rather than exact oracle ack."
+      ]
+    },
+    {
+      "id": "BASH-CWD-PROJECTION",
+      "title": "bash cwd bypasses workingDirectory.ensure projection",
+      "fleet45_overlap": "residual",
+      "severity": "high",
+      "active_defect": true,
+      "summary": "Native execution resolves the session cwd from agent.header().cwd and falls back to the sandbox workspace root; it does not call the oracle working-directory service that can materialize/persist the authoritative session workspace. The GPUI shim uses the host process current working directory.",
+      "behavior_surface": "native profile and GPUI",
+      "candidate_refs": [
+        "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:1970-1984",
+        "rust/apps/web/src/backend.rs:2007,2015"
+      ],
+      "oracle_refs": [
+        "packages/shell/tool-bash/src/index.ts:534-541"
+      ],
+      "reproduction_or_static_proof": [
+        "Static proof: no workingDirectory.ensure call exists in the candidate shell execution path; oracle calls it before resolveWorkdir. Runtime repro would set a session cwd/workspace through the oracle service and execute pwd."
+      ]
+    },
+    {
+      "id": "BASH-ENV-BUILTINS",
+      "title": "shell environment omits oracle managed facts in execution",
+      "fleet45_overlap": "residual",
+      "severity": "medium",
+      "active_defect": true,
+      "summary": "The shell-env service supports DSH_HOME/DSH_SHELL/DSH_SESSION_ID/profile/install/node facts, but the bash call site passes only session_id and hard-codes profile/node executable facts to None, losing oracle profile/install/node facts. The GPUI shim performs no shell-env collection at all.",
+      "behavior_surface": "native profile; worse in GPUI",
+      "candidate_refs": [
+        "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:1977-1984",
+        "rust/crates/shell/shell-env/src/units/u114a/mod.rs:334-376",
+        "rust/apps/web/src/backend.rs:2012-2019"
+      ],
+      "oracle_refs": [
+        "packages/shell/tool-bash/src/index.ts:536,541",
+        "packages/shell/tool-bash/src/index.ts:537-543"
+      ],
+      "reproduction_or_static_proof": [
+        "Static proof: candidate ExecutionFacts construction has profile: None and node_executable: None. Runtime repro in native profile: bash `env | grep ^DSH_` lacks profile/install/node facts expected under oracle composition."
+      ]
+    },
+    {
+      "id": "BASH-SPILL-LOSS",
+      "title": "large/bash-job output has no durable spill path and can be lost",
+      "fleet45_overlap": "residual",
+      "severity": "high",
+      "active_defect": true,
+      "summary": "The production native bash job source hard-codes spill_path None, foreground normalization hard-codes stdout_spill/stderr_spill None, and the production subprocess provider is bounded in-memory collection without oracle private spill files. The GPUI shim writes temporary files but reads only the first 64 KiB and deletes them in Drop, with no spillPath.",
+      "behavior_surface": "native profile and GPUI",
+      "candidate_refs": [
+        "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:1425-1444",
+        "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:1320-1366",
+        "rust/crates/subprocess/subprocess-local/src/local.rs:17-69",
+        "rust/apps/web/src/backend.rs:1919-1967,2042-2053"
+      ],
+      "oracle_refs": [
+        "packages/shell/tool-bash/src/render.ts:11-15,97-118",
+        "packages/shell/tool-bash/src/index.ts:480-498"
+      ],
+      "reproduction_or_static_proof": [
+        "Static proof plus oracle comparison. Runtime repro: emit >64KiB from background or foreground bash; oracle exposes full-output spill path, candidate exposes truncation without a valid private spill path."
+      ]
+    },
+    {
+      "id": "JOBS-OUTPUT-CONCURRENCY",
+      "title": "job_output is falsely marked concurrency-safe",
+      "fleet45_overlap": "residual",
+      "severity": "medium",
+      "active_defect": true,
+      "summary": "job_output consumes the model output cursor and may withdraw completion notices, so parallel calls race and lose output. Candidate still marks it concurrency-safe true. Oracle marks only job_list concurrency-safe and leaves job_output unsafe by omission.",
+      "behavior_surface": "native profile; job tool absent in GPUI",
+      "candidate_refs": [
+        "rust/crates/boot/app-boot/src/units/u093a/jobs_factories.rs:635-657",
+        "rust/crates/jobs/jobs-local/src/units/u039c/registry.rs:729-751"
+      ],
+      "oracle_refs": [
+        "packages/jobs/tool-jobs/src/index.ts:434-547",
+        "packages/jobs/tool-jobs/src/index.ts:549-555"
+      ],
+      "reproduction_or_static_proof": [
+        "Static proof: registry read advances model_cursor at candidate registry.rs:733-734 while the tool declares is_concurrency_safe true. Runtime repro: two concurrent job_output calls on one active job split/consume chunks nondeterministically."
+      ]
+    },
+    {
+      "id": "JOBS-WAITER-LEAK",
+      "title": "user-steered/aborted job_output wait can leak registry waiter state and suppress completion notices",
+      "fleet45_overlap": "residual",
+      "severity": "high",
+      "active_defect": true,
+      "summary": "Although jobs-local now removes waiter ids if its async wait reaches cleanup, the tool layer pins the wait future and simply drops it when user input wins its 25ms polling loop or when the outer abort select wins. Dropping before polling completion means the post-select cleanup never runs. The stale waiter id makes settlement report awaited=true, so the tool-jobs controller suppresses the completion notice.",
+      "behavior_surface": "native profile; job tool absent in GPUI",
+      "candidate_refs": [
+        "rust/crates/jobs/tool-jobs/src/units/u037b/execute.rs:194-224",
+        "rust/crates/boot/app-boot/src/units/u093a/jobs_factories.rs:668-686",
+        "rust/crates/jobs/jobs-local/src/units/u039c/registry.rs:837-874",
+        "rust/crates/jobs/jobs-local/src/units/u039c/registry.rs:1161-1181"
+      ],
+      "oracle_refs": [
+        "packages/jobs/tool-jobs/src/index.ts:476-524",
+        "packages/jobs/jobs-local/src/index.ts:512-544,646-650"
+      ],
+      "reproduction_or_static_proof": [
+        "Static control-flow proof. Runtime repro: start a long job, invoke job_output wait=true, insert user-authored next-step input before settlement, let the job finish without another waiter; registry still counts a waiter and no completion notice is delivered."
+      ]
+    },
+    {
+      "id": "JOBS-ERROR-IDENTITY",
+      "title": "jobs errors lose name/code identity and kill collapses errors to already-finished",
+      "fleet45_overlap": "residual",
+      "severity": "medium",
+      "active_defect": true,
+      "summary": "The candidate JobsFacade converts JobError to a bare message, so JOB_NOT_FOUND, JOB_FOREIGN_SESSION, and wait-abort identity cannot reach the typed oracle boundary. Its kill facade maps every non-Requested outcome\u2014including errors\u2014to AlreadyFinished, so unknown/foreign jobs can be reported as already finished.",
+      "behavior_surface": "native profile; job tool absent in GPUI",
+      "candidate_refs": [
+        "rust/crates/boot/app-boot/src/units/u093a/jobs_factories.rs:337-400",
+        "rust/crates/boot/app-boot/src/units/u093a/jobs_factories.rs:407-415"
+      ],
+      "oracle_refs": [
+        "packages/jobs/jobs-local/src/index.ts:412-429,512-544",
+        "packages/jobs/tool-jobs/src/index.ts:571-614"
+      ],
+      "reproduction_or_static_proof": [
+        "Static proof. Runtime repro: call job_kill with an unknown/foreign job id; oracle propagates typed JobError, candidate facade returns already-finished."
+      ]
+    },
+    {
+      "id": "PROC-KILL-ESCALATION",
+      "title": "production process termination is immediate SIGKILL, not SIGTERM-then-SIGKILL escalation",
+      "fleet45_overlap": "residual",
+      "severity": "high",
+      "active_defect": true,
+      "summary": "The generic subprocess-local provider actually used by the composed bash sandbox creates process groups but stop_child immediately sends SIGKILL to the group; no SIGTERM grace stage exists. A separate more faithful bash-local implementation exists, but it is not the provider used in this composition. GPUI kill_on_drop likewise has no staged tree termination.",
+      "behavior_surface": "native profile production provider and GPUI",
+      "candidate_refs": [
+        "rust/crates/subprocess/subprocess-local/src/local.rs:17-69,174-189,260-274",
+        "rust/apps/web/src/backend.rs:2012-2031"
+      ],
+      "oracle_refs": [
+        "packages/subprocess/subprocess/src/types.ts:84-98",
+        "packages/subprocess/subprocess-local/src/spawn.ts:360-388"
+      ],
+      "reproduction_or_static_proof": [
+        "Static provider comparison. Runtime repro: background bash traps SIGTERM and logs the first signal; oracle receives SIGTERM before SIGKILL, candidate production path receives only SIGKILL."
+      ]
+    },
+    {
+      "id": "JOBS-PRODUCTION-NOTICE-WIRING",
+      "title": "GPUI production composition still does not wire jobs prompt/completion-notice delivery",
+      "fleet45_overlap": "residual",
+      "severity": "high",
+      "active_defect": true,
+      "summary": "Central43a8 now wires completion delivery in the native profile ToolJobsPlugin, but the direct GPUI BrowserBackend does not compose that plugin at all: no system-prompt section, no registry subscription, no followup/inject notice delivery, and no job tools. Thus the fleet45 direct-production defect remains in the target surface even though the unused/native-profile implementation improved.",
+      "behavior_surface": "direct GPUI BrowserBackend",
+      "candidate_refs": [
+        "rust/apps/web/src/backend.rs:2469-2499",
+        "rust/apps/dsh/src/desktop_remote.rs:760-765",
+        "rust/crates/boot/app-boot/src/units/u093a/jobs_factories.rs:467-564 (native-profile wiring not reached by GPUI)"
+      ],
+      "oracle_refs": [
+        "packages/jobs/tool-jobs/src/index.ts:372-432"
+      ],
+      "reproduction_or_static_proof": [
+        "Static wiring proof. Runtime repro in GPUI: no completion notice can appear because the job tools/service are never exposed."
+      ]
+    },
+    {
+      "id": "BASH-TIMEOUT-PROMOTION-MISSING",
+      "title": "foreground bash timeout is killed/timed out rather than promoted in GPUI; native implementation improved but schema still lies",
+      "fleet45_overlap": "residual",
+      "severity": "high",
+      "active_defect": true,
+      "summary": "The native profile implementation now attaches jobs and returns kind=promoted when a foreground wait expires, so that part is materially fixed outside GPUI. The GPUI shim still returns a foreground timedOut result and drops/kills the child. In addition, native schema text still says timeout kills the command even when promotion exists.",
+      "behavior_surface": "GPUI residual; native-profile core mostly fixed but schema residual",
+      "candidate_refs": [
+        "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:1702-1791,2021-2072",
+        "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:794-797",
+        "rust/apps/web/src/backend.rs:2027-2053"
+      ],
+      "oracle_refs": [
+        "packages/shell/tool-bash/src/index.ts:428-430,553-566",
+        "packages/shell/tool-bash/src/render.ts:68-82"
+      ],
+      "reproduction_or_static_proof": [
+        "Static control-flow proof. Runtime repro in GPUI: bash sleep 5 with timeoutMs 100 returns timedOut foreground instead of jobId/promoted."
+      ]
+    },
+    {
+      "id": "PROC-PROCESS-GROUP-ESCAPE",
+      "title": "GPUI bash does not isolate/terminate process trees; descendants can escape timeout/abort",
+      "fleet45_overlap": "residual",
+      "severity": "high",
+      "active_defect": true,
+      "summary": "The production native subprocess provider now uses process_group(0) and group termination, fixing this class in the native profile. The GPUI shim spawns /bin/bash directly with tokio kill_on_drop, with no process-group creation or tree termination, so descendants outside the direct child can survive timeout/abort.",
+      "behavior_surface": "GPUI residual; native profile fixed",
+      "candidate_refs": [
+        "rust/apps/web/src/backend.rs:2012-2031",
+        "rust/crates/subprocess/subprocess-local/src/local.rs:48-69,174-189 (native-profile contrast)"
+      ],
+      "oracle_refs": [
+        "packages/subprocess/subprocess-local/src/spawn.ts:126-151,462-500"
+      ],
+      "reproduction_or_static_proof": [
+        "Static control-flow proof. Runtime repro in GPUI: `bash -c \"sleep 60 & wait\"` with short timeout; direct shell is dropped but child sleep can survive because no process-group tree kill exists."
+      ]
+    },
+    {
+      "id": "JOBS-COMPLETION-IDLE-STATUS",
+      "title": "completion notice wake/inject decision uses empty inbox rather than agent idle status",
+      "fleet45_overlap": "new",
+      "severity": "medium",
+      "active_defect": true,
+      "summary": "The oracle delivers completion notices with followup only when owner.status is exactly idle; a busy owner receives inject. The candidate has an exact Agent.status() method but instead treats empty next-turn/next-step inboxes as idle. A running agent often has empty inboxes while a turn is in progress, so completion notices can be routed as waking follow-up turns rather than non-waking next-step injections, changing ordering and interruption behavior.",
+      "behavior_surface": "native profile; job tools absent in GPUI",
+      "candidate_refs": [
+        "rust/crates/boot/app-boot/src/units/u093a/jobs_factories.rs:819-874",
+        "rust/crates/core/agent/src/live.rs:592-599,973-986"
+      ],
+      "oracle_refs": [
+        "packages/jobs/tool-jobs/src/index.ts:372-412"
+      ],
+      "reproduction_or_static_proof": [
+        "Static proof: oracle tests `owner.status === 'idle'` at oracle index.ts:400; candidate computes `idle` from empty inbox lanes at jobs_factories.rs:848 even though Agent.status() exists. Runtime repro: run a busy agent with empty queues, settle a background job, and observe followup/wake instead of inject."
+      ]
+    },
+    {
+      "id": "JOBS-KILL-LOCKOUT",
+      "title": "bash job cancellation lockout/no-op",
+      "fleet45_overlap": "fixed",
+      "severity": "medium",
+      "active_defect": false,
+      "summary": "The fleet45 lockout is not reproduced in the central native implementation: job specs carry a CancellationToken into the executor before process publication, cancellation can reach the subprocess provider, and the race window after startup is explicitly handled. It is not runtime-proven because the runtime lock never became available, and GPUI absence is counted separately.",
+      "behavior_surface": "native profile",
+      "candidate_refs": [
+        "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:1491-1521,1570-1607"
+      ],
+      "oracle_refs": [
+        "packages/shell/tool-bash/src/background.ts:110-144"
+      ],
+      "reproduction_or_static_proof": [
+        "Static only. Treat as fixed in native implementation pending runtime confirmation; GPUI has no job to kill."
+      ]
+    },
+    {
+      "id": "JOBS-BASH-OUTCOME-DETAIL",
+      "title": "bash job terminal detail now records signal/exit detail",
+      "fleet45_overlap": "fixed",
+      "severity": "low",
+      "active_defect": false,
+      "summary": "The native bash job outcome now mirrors oracle detail: killed jobs carry signal/killed-before-exit detail and completed jobs carry exit-code detail, including exit code 0. GPUI still exposes no jobs, counted separately.",
+      "behavior_surface": "native profile",
+      "candidate_refs": [
+        "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:1447-1489"
+      ],
+      "oracle_refs": [
+        "packages/shell/tool-bash/src/background.ts:43-64"
+      ],
+      "reproduction_or_static_proof": [
+        "Static only. Native implementation fixed; GPUI absence covered by GPUI-JOBS-TOOLING-ABSENT."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "open_terminal": {
+    "identical_to_fleet50_candidate": true,
+    "fleet50_sha256": "79d739db8f244695f6403f91d27e0f4bde3c4f83b8fcac716b9d36575341f519",
+    "candidate_sha256": "79d739db8f244695f6403f91d27e0f4bde3c4f83b8fcac716b9d36575341f519",
+    "candidate_lines": 51
+  },
+  "close_terminal_tab": {
+    "identical_to_fleet50_candidate": true,
+    "fleet50_sha256": "2c1c57c4780d66709f6574eab586d49acf2dcfc673225c62101e9599c8f0cd0c",
+    "candidate_sha256": "2c1c57c4780d66709f6574eab586d49acf2dcfc673225c62101e9599c8f0cd0c",
+    "candidate_lines": 38
+  },
+  "terminal_key": {
+    "identical_to_fleet50_candidate": true,
+    "fleet50_sha256": "ad81ee9112b08bdfe65422d19b6b4dd0297297bbe8ee1aa3374d7f5db03e97fc",
+    "candidate_sha256": "ad81ee9112b08bdfe65422d19b6b4dd0297297bbe8ee1aa3374d7f5db03e97fc",
+    "candidate_lines": 49
+  },
+  "apply_terminal_roster": {
+    "identical_to_fleet50_candidate": true,
+    "fleet50_sha256": "8f634a3cb73a4554a9b69b4134b9b7d7a54d486d0f5f637b986b818504443270",
+    "candidate_sha256": "8f634a3cb73a4554a9b69b4134b9b7d7a54d486d0f5f637b986b818504443270",
+    "candidate_lines": 87
+  },
+  "sync_terminal_retention": {
+    "identical_to_fleet50_candidate": true,
+    "fleet50_sha256": "7f765b1460ad12238d66e599f2659b21724fe90ddc0cb1d3650763d6f8824ed5",
+    "candidate_sha256": "7f765b1460ad12238d66e599f2659b21724fe90ddc0cb1d3650763d6f8824ed5",
+    "candidate_lines": 33
+  },
+  "integrated_terminal_render_body": {
+    "identical_to_fleet50_candidate": true,
+    "fleet50_sha256": "c7603f45730a203b6ce48c8d7c9024310421e048935851f9ebf3f6e427d85907",
+    "candidate_sha256": "c7603f45730a203b6ce48c8d7c9024310421e048935851f9ebf3f6e427d85907",
+    "candidate_lines": 238
+  }
+}

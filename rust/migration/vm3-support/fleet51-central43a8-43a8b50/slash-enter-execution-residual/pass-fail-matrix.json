@@ -1,0 +1,127 @@
+{
+  "candidate_commit": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+  "defects": {
+    "D1": "cold/failed catalog can leak known slash command text as ordinary prompt",
+    "D2": "claimed command arguments are not protected by claimed trigger guard",
+    "D3": "query-filtered empty menu remains raw-open and swallows Enter/navigation",
+    "D4": "commands.execute admission miss Ok(false)/undefined is silently discarded",
+    "D5": "input commands regressed to optimistic detached execution: no frozen transaction, no failure draft retention, no attachment semantics"
+  },
+  "generated_at": "2026-11-29T09:35:13.173662Z",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "rows": [
+    {
+      "area": "warm typed input-command canonical dispatch",
+      "candidate": "static-pass-shaped for name/args canonicalization only: main.rs:5198-5219 builds canonical line",
+      "fleet45_overlap": "unchanged-pass-shaped",
+      "oracle": "typed input command resolves to canonical /name args through commands.execute claim transaction",
+      "verdict": "pass-shaped-narrow"
+    },
+    {
+      "area": "warm bare command dispatch",
+      "candidate": "main.rs:5198-5219 dispatches bare command through execute_command_line; token/draft is consumed",
+      "fleet45_overlap": "unchanged-pass-shaped",
+      "oracle": "bare no-input command consumes token then detached execute; admission errors noticed",
+      "verdict": "pass-shaped-dispatch-only"
+    },
+    {
+      "area": "cold typed known command",
+      "candidate": "main.rs:5173-5223 uses only synchronous command_catalog cache and line 5223 falls through to prompt",
+      "defect": "D1",
+      "fleet45_overlap": "residual",
+      "oracle": "service.ts:344 strong-waits catalog before resolution",
+      "verdict": "fail"
+    },
+    {
+      "area": "catalog list failure",
+      "candidate": "main.rs:12226-12231 caches Vec::new() on error; contains_key at 12209 prevents retry",
+      "defect": "D1",
+      "fleet45_overlap": "residual",
+      "oracle": "warmup failure rejects adjudication and produces composer error",
+      "verdict": "fail"
+    },
+    {
+      "area": "claimed argument slash trigger suppression",
+      "candidate": "main.rs:18851-18856 hardcodes GuardTier::Plain; u141b/mod.rs:499 suppresses only Claimed",
+      "defect": "D2",
+      "fleet45_overlap": "residual",
+      "oracle": "facade.ts:96-103,258-260 derives claimed/frozen guard from machine phase",
+      "verdict": "fail"
+    },
+    {
+      "area": "fresh nonempty menu Enter pick",
+      "candidate": "main.rs:19071-19072 now makes enter_claimed raw-open rather than prior-cache dependent; InputBar routes menu key",
+      "fleet45_overlap": "fixed-subpart-of-D3",
+      "oracle": "controller.ts:287-295 picks ready highlighted row",
+      "verdict": "pass-shaped-static"
+    },
+    {
+      "area": "query-filtered empty menu Enter",
+      "candidate": "main.rs:19071-19072 keeps raw trigger open when catalog is loading/nonempty; overlay can write zero rows at 12984-12987; handler returns at 12355-12358",
+      "defect": "D3",
+      "fleet45_overlap": "residual-narrowed",
+      "oracle": "menu.ts:77-120 auto-closes all-ready-empty; controller.ts:288 passes Enter whenever no highlight exists",
+      "verdict": "fail"
+    },
+    {
+      "area": "initial loading empty menu Enter",
+      "candidate": "slash_trigger_open is true merely because catalog loading (main.rs:18887-18898), enter_claimed is true (19072), and empty candidates return in handler (12355-12358)",
+      "defect": "D3",
+      "fleet45_overlap": "residual-broadened",
+      "oracle": "pending initial menu has no highlight, so controller.ts:287-289 passes Enter into slash adjudication; adjudication strong-waits catalog",
+      "verdict": "fail"
+    },
+    {
+      "area": "query-filtered empty menu arrows/escape",
+      "candidate": "input_bar.rs:753-764 captures menu keys whenever raw command_menu_open; main.rs:12355-12358 drops them on empty cache",
+      "defect": "D3",
+      "fleet45_overlap": "residual",
+      "oracle": "empty ready menu closes, so ordinary editor/navigation or explicit arbitration resumes",
+      "verdict": "fail"
+    },
+    {
+      "area": "detached bare admission miss reporting",
+      "candidate": "session.rs:664-669 maps undefined to false; main.rs:12307-12314 handles only Err and discards Ok(false)",
+      "defect": "D4",
+      "fleet45_overlap": "residual",
+      "oracle": "service.ts:427 maps undefined to error; 468-478 notices detached error outcome",
+      "verdict": "fail"
+    },
+    {
+      "area": "input-claim transaction ownership",
+      "candidate": "execute_claimed_command is absent; all typed commands use detached execute_command_line at main.rs:5219/12295-12315 with no composer_submitting or in-flight token",
+      "defect": "D5",
+      "fleet45_overlap": "new-regression-broadened-D4",
+      "oracle": "machine.ts:138-153 freezes one in-flight submitting transaction and ignores busy Enter",
+      "verdict": "fail"
+    },
+    {
+      "area": "input-claim failure draft retention/notice",
+      "candidate": "execute_command_line clears draft before RPC at 12299-12305; transport failure only sets runtime.error; Ok(false) is silent; no restoration path",
+      "defect": "D5",
+      "fleet45_overlap": "new-regression-of-previously-improved-subpart",
+      "oracle": "machine.ts:185-203 retains/restores claim and draft on failure; execute undefined is error outcome",
+      "verdict": "fail"
+    },
+    {
+      "area": "input-command attachment semantics",
+      "candidate": "candidate dispatch never serializes/passes composer attachments and never refuses unsupported input commands; session.command at session.rs:652-654 always sends Vec::new()",
+      "defect": "D5",
+      "fleet45_overlap": "new-regression",
+      "oracle": "service.ts:359-361 refuses unsupported attachments; leadingClaim submit passes serialized attachments at 397-405",
+      "verdict": "fail"
+    },
+    {
+      "area": "runtime GUI confirmation",
+      "candidate": "two serialized launches completed but were configuration-incomparable (no usable editable/model-ready composer and backend command catalog empty); skill retry remained lock-blocked and was stopped before launch. No runtime behavior pass/fail inferred.",
+      "fleet45_overlap": "not-applicable",
+      "oracle": "fresh binary exact commit under serialized lock",
+      "verdict": "inconclusive-not-counted"
+    }
+  ],
+  "summary_counts": {
+    "fail": 10,
+    "inconclusive": 1,
+    "pass_shaped": 3
+  }
+}

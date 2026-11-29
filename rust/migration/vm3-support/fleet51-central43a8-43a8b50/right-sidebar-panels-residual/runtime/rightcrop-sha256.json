@@ -1,0 +1,29 @@
+{
+  "generated_at": "2026-11-29T09:37:13.465443Z",
+  "crops": [
+    {
+      "file": "screenshots/02-more-menu-rightcrop620.png",
+      "sha256": "7b38322cc807f1aa7465b7a4196ee43a013cfc72eb4cadc27de3a0c6f03d159e",
+      "bytes": 46098,
+      "note": "post-run right-sidebar crop generated with ffmpeg crop=620:820:820:190"
+    },
+    {
+      "file": "screenshots/03-shell-menu-rightcrop620.png",
+      "sha256": "d2decd01f9bcd992366256353cd57ee65d57cfc85127ce65018e3f0f575458c9",
+      "bytes": 42088,
+      "note": "post-run right-sidebar crop generated with ffmpeg crop=620:820:820:190"
+    },
+    {
+      "file": "screenshots/04-terminal-open-rightcrop620.png",
+      "sha256": "77129e13731cd11ede8ec1eb55c9865663b5e89d8b27bcacec83829de0cf8d88",
+      "bytes": 19266,
+      "note": "post-run right-sidebar crop generated with ffmpeg crop=620:820:820:190"
+    },
+    {
+      "file": "screenshots/05-terminal-echo-rightcrop620.png",
+      "sha256": "c4fa9102a12ff029fdb530ac10bea991b5007d37bd6ba0963c21c0efcfeb54b1",
+      "bytes": 24138,
+      "note": "post-run right-sidebar crop generated with ffmpeg crop=620:820:820:190"
+    }
+  ]
+}

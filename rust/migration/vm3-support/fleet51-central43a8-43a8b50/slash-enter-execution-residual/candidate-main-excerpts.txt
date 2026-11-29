@@ -1,0 +1,591 @@
+===== InputBarEvent::Submit typed slash dispatch — rust/apps/dsh-gpui/src/main.rs:5163-5224 =====
+5163:         let composer_events = cx.subscribe_in(
+5164:             &composer,
+5165:             window,
+5166:             |this, _input, event, window, cx| match event {
+5167:                 InputBarEvent::DraftChanged(_) => {
+5168:                     this.command_menu_highlight = 0;
+5169:                     cx.notify();
+5170:                 }
+5171:                 InputBarEvent::Submit { draft, mode, .. } => {
+5172:                     let trimmed = draft.trim();
+5173:                     let command = trimmed
+5174:                         .strip_prefix('/')
+5175:                         .and_then(|line| line.split_whitespace().next())
+5176:                         .and_then(|name| {
+5177:                             let session_id = this.runtime.read(cx).active_session_id.clone()?;
+5178:                             this.command_catalog
+5179:                                 .get(session_id.as_str())
+5180:                                 .and_then(|commands| {
+5181:                                     commands.iter().find(|command| {
+5182:                                         command.name == name
+5183:                                             || (matches!(
+5184:                                                 command.name.as_str(),
+5185:                                                 "goal"
+5186:                                                     | "plan"
+5187:                                                     | "feedback"
+5188:                                                     | "compact"
+5189:                                                     | "permission"
+5190:                                                     | "export"
+5191:                                             ) && cx
+5192:                                                 .t("command", &format!("token.{}", command.name))
+5193:                                                 == name)
+5194:                                     })
+5195:                                 })
+5196:                                 .cloned()
+5197:                         });
+5198:                     if let Some(command) = command {
+5199:                         let canonical = format!("/{}", command.name);
+5200:                         let bare = trimmed == canonical
+5201:                             || (matches!(
+5202:                                 command.name.as_str(),
+5203:                                 "goal" | "plan" | "feedback" | "compact" | "permission" | "export"
+5204:                             ) && trimmed
+5205:                                 == format!(
+5206:                                     "/{}",
+5207:                                     cx.t("command", &format!("token.{}", command.name))
+5208:                                 ));
+5209:                         if bare || command.input.is_some() {
+5210:                             let separator = trimmed.find(char::is_whitespace);
+5211:                             let args = separator
+5212:                                 .map(|index| trimmed[index..].trim_start())
+5213:                                 .unwrap_or("");
+5214:                             let line = if args.is_empty() {
+5215:                                 canonical
+5216:                             } else {
+5217:                                 format!("{canonical} {args}")
+5218:                             };
+5219:                             this.execute_command_line(line, true, cx);
+5220:                             return;
+5221:                         }
+5222:                     }
+5223:                     this.submit_composer_admission(draft.clone(), *mode, cx);
+5224:                 }
+
+===== command catalog load failure caching — rust/apps/dsh-gpui/src/main.rs:12200-12238 =====
+12200:     fn ensure_command_catalog(&mut self, cx: &mut Context<Self>) {
+12201:         let (client, session_id) = {
+12202:             let runtime = self.runtime.read(cx);
+12203:             match (&runtime.session_client, &runtime.active_session_id) {
+12204:                 (Some(client), Some(session_id)) => (client.clone(), session_id.clone()),
+12205:                 _ => return,
+12206:             }
+12207:         };
+12208:         let key = session_id.as_str().to_owned();
+12209:         if self.command_catalog.contains_key(&key) || self.command_catalog_loading.contains(&key) {
+12210:             return;
+12211:         }
+12212:         self.command_catalog_loading.insert(key.clone());
+12213:         cx.spawn(async move |this, cx| {
+12214:             let result = client
+12215:                 .unary_args::<Vec<NativeCommandDescriptor>>(
+12216:                     "commands/list",
+12217:                     json!({ "agentId": session_id }),
+12218:                 )
+12219:                 .await;
+12220:             let _ = this.update(cx, |this, cx| {
+12221:                 this.command_catalog_loading.remove(&key);
+12222:                 match result {
+12223:                     Ok(commands) => {
+12224:                         this.command_catalog.insert(key, commands);
+12225:                     }
+12226:                     Err(error) => {
+12227:                         this.command_catalog.insert(key, Vec::new());
+12228:                         this.runtime.update(cx, |runtime, cx| {
+12229:                             runtime.error = Some(error.to_string());
+12230:                             cx.notify();
+12231:                         });
+12232:                     }
+12233:                 }
+12234:                 cx.notify();
+12235:             });
+12236:         })
+12237:         .detach();
+12238:     }
+
+===== execute_command_line admission handling — rust/apps/dsh-gpui/src/main.rs:12295-12316 =====
+12295:     fn execute_command_line(&mut self, line: String, clear_draft: bool, cx: &mut Context<Self>) {
+12296:         let Some(session) = self.runtime.read(cx).session.clone() else {
+12297:             return;
+12298:         };
+12299:         if clear_draft {
+12300:             self.composer.update(cx, |bar, cx| {
+12301:                 bar.editor().update(cx, |input, cx| {
+12302:                     input.set_draft(Draft::new(""), cx);
+12303:                 });
+12304:             });
+12305:         }
+12306:         let runtime_entity = self.runtime.clone();
+12307:         cx.spawn(async move |_, cx| {
+12308:             if let Err(error) = session.command(line).await {
+12309:                 let _ = runtime_entity.update(cx, |runtime, cx| {
+12310:                     runtime.error = Some(error.to_string());
+12311:                     cx.notify();
+12312:                 });
+12313:             }
+12314:         })
+12315:         .detach();
+12316:     }
+
+===== command menu keyboard handling — rust/apps/dsh-gpui/src/main.rs:12318-12386 =====
+12318:     fn handle_command_menu_key(&mut self, key: &str, cx: &mut Context<Self>) {
+12319:         let reference_menu = self.reference_menu.borrow().clone();
+12320:         if let Some(menu) = reference_menu {
+12321:             match key {
+12322:                 "escape" => {
+12323:                     self.reference_menu_dismissed =
+12324:                         Some((menu.hit.span.start, menu.hit.query.clone()));
+12325:                     self.reference_menu.replace(None);
+12326:                     self.reference_menu_highlight = 0;
+12327:                     cx.notify();
+12328:                 }
+12329:                 _ if menu.rows.is_empty() => {}
+12330:                 "up" | "down" | "home" | "end" => {
+12331:                     let len = menu.rows.len();
+12332:                     let current = self.reference_menu_highlight.min(len - 1);
+12333:                     self.reference_menu_highlight = match key {
+12334:                         "home" => 0,
+12335:                         "end" => len - 1,
+12336:                         "up" => (current + len - 1) % len,
+12337:                         _ => (current + 1) % len,
+12338:                     };
+12339:                     cx.notify();
+12340:                 }
+12341:                 "enter" | "tab" => {
+12342:                     let index = self.reference_menu_highlight.min(menu.rows.len() - 1);
+12343:                     let row = menu.rows[index].clone();
+12344:                     self.pick_reference_candidate(
+12345:                         row.clone(),
+12346:                         menu.hit.clone(),
+12347:                         key == "tab" && row.drill,
+12348:                         cx,
+12349:                     );
+12350:                 }
+12351:                 _ => {}
+12352:             }
+12353:             return;
+12354:         }
+12355:         let candidates = self.command_menu_candidates.borrow().clone();
+12356:         if candidates.is_empty() {
+12357:             return;
+12358:         }
+12359:         match key {
+12360:             "up" | "down" | "home" | "end" => {
+12361:                 let len = candidates.len();
+12362:                 let current = self.command_menu_highlight.min(len - 1);
+12363:                 self.command_menu_highlight = match key {
+12364:                     "home" => 0,
+12365:                     "end" => len - 1,
+12366:                     "up" => (current + len - 1) % len,
+12367:                     _ => (current + 1) % len,
+12368:                 };
+12369:                 cx.notify();
+12370:             }
+12371:             "enter" | "tab" => {
+12372:                 let index = self.command_menu_highlight.min(candidates.len() - 1);
+12373:                 let (command, hit) = candidates[index].clone();
+12374:                 self.pick_command_candidate(command, hit, cx);
+12375:                 self.command_menu_highlight = 0;
+12376:             }
+12377:             "escape" => {
+12378:                 let index = self.command_menu_highlight.min(candidates.len() - 1);
+12379:                 let hit = candidates[index].1.clone();
+12380:                 self.command_menu_dismissed = Some((hit.span.start, hit.query));
+12381:                 self.command_menu_highlight = 0;
+12382:                 cx.notify();
+12383:             }
+12384:             _ => {}
+12385:         }
+12386:     }
+
+===== command/menu pick execution — rust/apps/dsh-gpui/src/main.rs:12388-12409 =====
+12388:     fn pick_command_candidate(
+12389:         &mut self,
+12390:         command: NativeCommandDescriptor,
+12391:         hit: dsh_client_ui_input_trigger::units::u141b::TriggerHit,
+12392:         cx: &mut Context<Self>,
+12393:     ) {
+12394:         if command.input.is_some() {
+12395:             let shown = if matches!(
+12396:                 command.name.as_str(),
+12397:                 "goal" | "plan" | "feedback" | "compact" | "permission" | "export"
+12398:             ) {
+12399:                 cx.t("command", &format!("token.{}", command.name))
+12400:                     .to_string()
+12401:             } else {
+12402:                 command.name.clone()
+12403:             };
+12404:             self.replace_composer_span(hit.span.start, hit.span.end, &format!("/{shown} "), cx);
+12405:         } else {
+12406:             self.replace_composer_span(hit.span.start, hit.span.end, "", cx);
+12407:             self.execute_command_line(format!("/{}", command.name), false, cx);
+12408:         }
+12409:     }
+
+===== command overlay row filtering/cache publication — rust/apps/dsh-gpui/src/main.rs:12911-12992 =====
+12911:     fn command_menu_overlay(
+12912:         &self,
+12913:         hit: dsh_client_ui_input_trigger::units::u141b::TriggerHit,
+12914:         commands: Vec<NativeCommandDescriptor>,
+12915:         loading: bool,
+12916:         shell: Entity<Self>,
+12917:         cx: &mut Context<Self>,
+12918:     ) -> AnyElement {
+12919:         let p = cx.theme().palette;
+12920:         let mut rows: Vec<(NativeCommandDescriptor, String, String, Option<String>)> = commands
+12921:             .into_iter()
+12922:             .filter(|command| {
+12923:                 hit.position == dsh_client_ui_input_trigger::units::u141b::TriggerPosition::Leading
+12924:                     || command.input.is_none()
+12925:             })
+12926:             .map(|command| {
+12927:                 let localized = matches!(
+12928:                     command.name.as_str(),
+12929:                     "goal" | "plan" | "feedback" | "compact" | "permission" | "export"
+12930:                 );
+12931:                 let label = if localized {
+12932:                     cx.t("command", &format!("label.{}", command.name))
+12933:                         .to_string()
+12934:                 } else {
+12935:                     command.name.clone()
+12936:                 };
+12937:                 let description = if localized {
+12938:                     cx.t("command", &format!("description.{}", command.name))
+12939:                         .to_string()
+12940:                 } else {
+12941:                     command.description.clone()
+12942:                 };
+12943:                 let section = if hit.query.is_empty() {
+12944:                     Some(
+12945:                         if matches!(command.name.as_str(), "goal" | "plan" | "feedback" | "file") {
+12946:                             cx.t("command", "section.add").to_string()
+12947:                         } else {
+12948:                             cx.t("command", "section.commands").to_string()
+12949:                         },
+12950:                     )
+12951:                 } else {
+12952:                     None
+12953:                 };
+12954:                 (command, label, description, section)
+12955:             })
+12956:             .collect();
+12957:         if !hit.query.is_empty() {
+12958:             let index = dsh_util_text_search::units::u078a::TextSearchIndex::new(
+12959:                 rows,
+12960:                 |(command, label, _, _)| dsh_util_text_search::units::u078a::SearchKeys {
+12961:                     fuzzy: vec![Some(command.name.clone()), Some(label.clone())],
+12962:                     substring: Vec::new(),
+12963:                 },
+12964:             );
+12965:             rows = index.search(&hit.query).into_iter().cloned().collect();
+12966:         }
+12967:         rows.sort_by_key(|(command, _, _, _)| {
+12968:             if hit.query.is_empty() {
+12969:                 match command.name.as_str() {
+12970:                     "file" => 0,
+12971:                     "goal" => 1,
+12972:                     "plan" => 2,
+12973:                     "feedback" => 3,
+12974:                     "compact" => 10,
+12975:                     "permission" => 11,
+12976:                     "model" => 12,
+12977:                     "export" => 13,
+12978:                     _ => 20,
+12979:                 }
+12980:             } else {
+12981:                 0
+12982:             }
+12983:         });
+12984:         *self.command_menu_candidates.borrow_mut() = rows
+12985:             .iter()
+12986:             .map(|(command, _, _, _)| (command.clone(), hit.clone()))
+12987:             .collect();
+12988:         if self.command_menu_highlight >= rows.len() {
+12989:             // Rendering is immutable here; the next key/render normalizes this
+12990:             // value. Keeping the stored index monotonic mirrors the oracle's
+12991:             // clamped active row without mutating during layout.
+12992:         }
+
+===== ordinary prompt admission freeze for contrast — rust/apps/dsh-gpui/src/main.rs:13554-13624 =====
+13554:     fn submit_composer_admission(
+13555:         &mut self,
+13556:         draft_text: String,
+13557:         input_mode: InputSubmitMode,
+13558:         cx: &mut Context<Self>,
+13559:     ) {
+13560:         if self.composer_submitting {
+13561:             return;
+13562:         }
+13563:         if self.composer_uploads_pending() {
+13564:             let text = cx.t(ns::CONVERSATION, "file.stillUploading").to_string();
+13565:             self.runtime.update(cx, |runtime, cx| {
+13566:                 runtime.error = Some(text);
+13567:                 cx.notify();
+13568:             });
+13569:             return;
+13570:         }
+13571:         let attachment_parts = self.composer_prompt_attachment_parts();
+13572:         let Some(body) = composer_submission_body(&draft_text).or(if attachment_parts.is_empty() {
+13573:             None
+13574:         } else {
+13575:             Some(String::new())
+13576:         }) else {
+13577:             return;
+13578:         };
+13579:         let echo_attachments = self
+13580:             .composer_attachments
+13581:             .iter()
+13582:             .filter(|attachment| attachment.ready())
+13583:             .map(|attachment| {
+13584:                 if attachment.image {
+13585:                     api::PendingSubmissionAttachment::Image(api::session::PendingSubmissionImage {
+13586:                         preview_url: attachment.path.to_string_lossy().to_string(),
+13587:                         name: Some(attachment.name.clone()),
+13588:                         width: None,
+13589:                         height: None,
+13590:                     })
+13591:                 } else {
+13592:                     api::PendingSubmissionAttachment::File(api::FileAttachmentRef {
+13593:                         id: attachment.receipt_id.clone().unwrap_or_default(),
+13594:                         name: Some(attachment.name.clone()),
+13595:                         media_type: attachment.media_type.clone(),
+13596:                         bytes: attachment.bytes,
+13597:                     })
+13598:                 }
+13599:             })
+13600:             .collect();
+13601:         let prompt_mode = composer_prompt_mode(input_mode);
+13602:         let (accept_tx, mut accept_rx) = tokio::sync::mpsc::unbounded_channel();
+13603:         let on_accept: api::session::AcceptCallback = Arc::new(move || {
+13604:             let _ = accept_tx.send(());
+13605:         });
+13606:         let submission = self.runtime.update(cx, |runtime, _| {
+13607:             runtime.begin_text_submission(
+13608:                 body,
+13609:                 prompt_mode,
+13610:                 echo_attachments,
+13611:                 attachment_parts,
+13612:                 Some(on_accept),
+13613:             )
+13614:         });
+13615:         let Some(submission) = submission else {
+13616:             cx.notify();
+13617:             return;
+13618:         };
+13619:         self.composer_submitting = true;
+13620:         self.composer_submit_gate.set(false);
+13621:         cx.notify();
+13622:         let runtime_entity = self.runtime.clone();
+13623:         let composer = self.composer.clone();
+13624:         let runtime_handle = self.runtime_handle.clone();
+
+===== trigger detection uses hardcoded Plain guard — rust/apps/dsh-gpui/src/main.rs:18843-18898 =====
+18843:         self.ensure_command_catalog(cx);
+18844:         self.ensure_skill_catalog(cx);
+18845:         self.reconcile_composer_attachment_session(cx);
+18846:         self.sync_goal_surface(column, cx);
+18847:         let composer_attachment_count = self.composer_attachments.len();
+18848:         let composer_uploads_pending = self.composer_uploads_pending();
+18849:         let draft = self.composer_draft_text(cx);
+18850:         let caret = self.composer.read(cx).editor().read(cx).draft().caret();
+18851:         let trigger_hit = detect_trigger(
+18852:             &draft,
+18853:             caret,
+18854:             TriggerGuard {
+18855:                 tier: GuardTier::Plain,
+18856:             },
+18857:         );
+18858:         if let Some(hit) = &trigger_hit {
+18859:             self.ensure_reference_menu(hit, cx);
+18860:         } else {
+18861:             self.reference_menu.replace(None);
+18862:             self.reference_menu_highlight = 0;
+18863:             self.reference_menu_dismissed = None;
+18864:             self.reference_menu_drilled = None;
+18865:             self.command_menu_dismissed = None;
+18866:         }
+18867:         let reference_trigger_open = trigger_hit.as_ref().is_some_and(|hit| {
+18868:             hit.trigger == dsh_client_ui_input_trigger::units::u141b::TriggerChar::At
+18869:         }) && self.reference_menu.borrow().is_some();
+18870:         let command_menu_dismissed = trigger_hit.as_ref().is_some_and(|hit| {
+18871:             self.command_menu_dismissed
+18872:                 .as_ref()
+18873:                 .is_some_and(|(start, query)| {
+18874:                     *start == hit.span.start && hit.query.starts_with(query)
+18875:                 })
+18876:         });
+18877:         let slash_trigger_open = !command_menu_dismissed
+18878:             && trigger_hit.as_ref().is_some_and(|hit| {
+18879:                 hit.trigger == dsh_client_ui_input_trigger::units::u141b::TriggerChar::Slash
+18880:             })
+18881:             && self
+18882:                 .runtime
+18883:                 .read(cx)
+18884:                 .active_session_id
+18885:                 .as_ref()
+18886:                 .is_some_and(|session_id| {
+18887:                     let key = session_id.as_str();
+18888:                     self.command_catalog_loading.contains(key)
+18889:                         || self.skill_catalog_loading.contains(key)
+18890:                         || self
+18891:                             .command_catalog
+18892:                             .get(key)
+18893:                             .is_some_and(|commands| !commands.is_empty())
+18894:                         || self
+18895:                             .skill_catalog
+18896:                             .get(key)
+18897:                             .is_some_and(|skills| !skills.is_empty())
+18898:                 });
+
+===== claim derivation and InputBarFacts enter/menu state — rust/apps/dsh-gpui/src/main.rs:19012-19091 =====
+19012:         let command_claim = if draft.starts_with('/') {
+19013:             self.runtime
+19014:                 .read(cx)
+19015:                 .active_session_id
+19016:                 .as_ref()
+19017:                 .and_then(|session_id| self.command_catalog.get(session_id.as_str()))
+19018:                 .and_then(|commands| {
+19019:                     commands.iter().find_map(|command| {
+19020:                         let input = command.input.as_ref()?;
+19021:                         let shown = if matches!(
+19022:                             command.name.as_str(),
+19023:                             "goal" | "plan" | "feedback" | "compact" | "permission" | "export"
+19024:                         ) {
+19025:                             cx.t("command", &format!("token.{}", command.name))
+19026:                                 .to_string()
+19027:                         } else {
+19028:                             command.name.clone()
+19029:                         };
+19030:                         let token = format!("/{shown} ");
+19031:                         draft.starts_with(&token).then(|| CommandClaim {
+19032:                             name: command.name.clone(),
+19033:                             token,
+19034:                             hint: Some(input.hint.clone()),
+19035:                             attachments: input.attachments.then_some(true),
+19036:                         })
+19037:                     })
+19038:                 })
+19039:         } else {
+19040:             None
+19041:         };
+19042:         let facts = InputBarFacts {
+19043:             live_input: session_present,
+19044:             live_keyboard: session_present,
+19045:             live_actions: session_present,
+19046:             draft: draft.clone(),
+19047:             draft_rev: 0,
+19048:             attachment_count: composer_attachment_count,
+19049:             queue_len,
+19050:             phase: if self.composer_submitting {
+19051:                 InputPhase::Sending
+19052:             } else if command_claim.is_some() {
+19053:                 InputPhase::Claimed
+19054:             } else {
+19055:                 InputPhase::Plain
+19056:             },
+19057:             claim: command_claim,
+19058:             inert: !session_present,
+19059:             blocked: false,
+19060:             removed,
+19061:             running,
+19062:             retryable_failure,
+19063:             retry_available: false,
+19064:             pending_human_input,
+19065:             history_open: open_state == Some(api::OpenState::Open),
+19066:             submission_pending: pending_submissions,
+19067:             subagent: subagent.is_some(),
+19068:             continuable_subagent,
+19069:             plan_active,
+19070:             has_goal,
+19071:             command_menu_open: slash_trigger_open || reference_trigger_open,
+19072:             enter_claimed: slash_trigger_open || reference_trigger_open,
+19073:             busy_enter: busy_enter_preference(self.setting("ui-conversation", "busyEnter")),
+19074:             workspace_trigger_available: true,
+19075:             workspace_picker_open: self.workspace_picker_open,
+19076:             prompt_denied: false,
+19077:             cancel_denied: false,
+19078:             upload_denied: !session_present || (subagent.is_some() && !continuable_subagent),
+19079:             file_intake_available: session_present && (!subagent.is_some() || continuable_subagent),
+19080:             uploads_pending: composer_uploads_pending,
+19081:             uploads_held_text: cx.t(ns::CONVERSATION, "file.stillUploading"),
+19082:             notice: None,
+19083:             toast: None,
+19084:             owner_placeholder: Some(cx.t(ns::CONVERSATION, placeholder_key)),
+19085:             session_present,
+19086:             column_width: column,
+19087:             user_width: None,
+19088:             activity_expanded: false,
+19089:             context_pressure: projections.context_pressure,
+19090:             context_breakdown: projections.context_breakdown,
+19091:         };
+
+===== overlay construction precedes composer fact publication — rust/apps/dsh-gpui/src/main.rs:19100-19168 =====
+19100:         let command_menu = if reference_trigger_open {
+19101:             self.reference_menu
+19102:                 .borrow()
+19103:                 .clone()
+19104:                 .map(|menu| self.reference_menu_overlay(menu, cx.entity(), cx))
+19105:         } else if !command_menu_dismissed {
+19106:             trigger_hit
+19107:                 .filter(|hit| {
+19108:                     hit.trigger == dsh_client_ui_input_trigger::units::u141b::TriggerChar::Slash
+19109:                 })
+19110:                 .and_then(|hit| {
+19111:                     let session_id = self.runtime.read(cx).active_session_id.clone()?;
+19112:                     let key = session_id.as_str();
+19113:                     let loading = self.command_catalog_loading.contains(key)
+19114:                         || self.skill_catalog_loading.contains(key);
+19115:                     let mut commands = self.command_catalog.get(key).cloned().unwrap_or_default();
+19116:                     if let Some(skills) = self.skill_catalog.get(key) {
+19117:                         for skill in skills {
+19118:                             if commands.iter().any(|command| command.name == skill.name) {
+19119:                                 continue;
+19120:                             }
+19121:                             let description = if skill.model_invocable {
+19122:                                 skill.description.clone()
+19123:                             } else {
+19124:                                 format!(
+19125:                                     "{} · {}",
+19126:                                     skill_message(locale, SkillKey::UserOnly),
+19127:                                     skill.description
+19128:                                 )
+19129:                             };
+19130:                             commands.push(NativeCommandDescriptor {
+19131:                                 name: skill.name.clone(),
+19132:                                 description,
+19133:                                 input: Some(NativeCommandInputDescriptor {
+19134:                                     hint: String::new(),
+19135:                                     attachments: false,
+19136:                                 }),
+19137:                             });
+19138:                         }
+19139:                     }
+19140:                     if !loading && commands.is_empty() {
+19141:                         return None;
+19142:                     }
+19143:                     Some(self.command_menu_overlay(hit, commands, loading, cx.entity(), cx))
+19144:                 })
+19145:         } else {
+19146:             None
+19147:         };
+19148:         let command_menu = Rc::new(RefCell::new(command_menu));
+19149:         let stats_renderer = stats_pills_dock_slot_renderer(
+19150:             activity,
+19151:             usage,
+19152:             self.composer_stats_open,
+19153:             self.composer_stats_dispatch.clone(),
+19154:         );
+19155:         let goal_seat = self.goal_strip.clone();
+19156:         let goal_visible = matches!(
+19157:             self.goal_projection_slot.borrow().clone(),
+19158:             SlotSnapshot::Ready(projection) if projection.goal.phase != goal_ui::Phase::Complete
+19159:         );
+19160:         self.composer.update(cx, |bar, cx| {
+19161:             bar.update(
+19162:                 InputBarProps {
+19163:                     facts,
+19164:                     variant: if hero {
+19165:                         InputBarVariant::Hero
+19166:                     } else {
+19167:                         InputBarVariant::Docked
+19168:                     },

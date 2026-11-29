@@ -1,0 +1,23 @@
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/commands-goal-plan-permission-residual/{logs,src}
+cp /Users/devin/dsh-fleet51-runtime/build-manifest.json build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet51-runtime/dsh /Users/devin/dsh-fleet51-runtime/dsh-gpui | tee binary-verification.log
+# Static exact-candidate inspection used only:
+git show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:<path>
+git grep -n -E <pattern> 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- <production paths>
+# Oracle comparison read /Users/devin/repos/deepseek-harness at 4b399c39a6d1479cd84ca591b4d7c88e24d38a96.
+node -e 'JS whitespace probe' > js-whitespace-check.log
+rustc /tmp/dsh51_ws.rs -o /tmp/dsh51_ws && /tmp/dsh51_ws > rust-whitespace-check.log; temp probe removed
+# Runtime serialization: logs/runtime-driver.sh loops on atomic mkdir /tmp/dsh51-runtime-lock, never steals an existing lock, writes owner/pid, launches exact fleet51 binary:
+/Users/devin/dsh-fleet51-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh51-gpp-home/profiles/desktop
+# Probe: logs/desktop_probe.py; analysis: python3 logs/analyze_runtime.py
+
+Actual serialized runtime execution:
+- wait_start=2026-11-29T09:32:06Z; lock_acquired=2026-11-29T09:45:23Z; owner pid=45088.
+- prelaunch profile initialization used lane-owned temp paths only:
+  /Users/devin/dsh-fleet51-runtime/dsh ensure-project-profile /tmp/dsh51-gpp-home /tmp/dsh51-gpp-runtime-workspace
+- exact host launch:
+  /Users/devin/dsh-fleet51-runtime/dsh desktop-host /Users/devin/dsh41-integrated-build /tmp/dsh51-gpp-home/profiles/desktop
+- launched PID 13570 at 2026-11-29T09:45:35Z; URL http://127.0.0.1:51846; probe completed 2026-11-29T09:45:36Z.
+- host HTTP probes invoked through logs/desktop_probe.py using the generated desktop cookie Authorization secret:
+  session/create; commands/list; commands/execute with /goal, /plan, /permission, whitespace, unknown, and plain-text lines; goals/get; goals/pause; permissionPresets/set; session/events.
+- cleanup: killed lane-owned process tree, removed only /tmp/dsh51-gpp-home, /tmp/dsh51-gpp-runtime-workspace, /tmp/dsh51-gpp-probe-output.json, and released /tmp/dsh51-runtime-lock at 2026-11-29T09:45:36Z; cleanup done 2026-11-29T09:45:39Z.

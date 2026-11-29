@@ -1,0 +1,10 @@
+2026-11-29T09:32:37Z
+post-cleanup measured pid scan
+  PID  PPID STAT    RSS ARGS
+isolated root
+ls: /tmp/dsh51-memory-payload-node-attribution-profile: No such file or directory
+lock state after our release (may be owned by another lane; not touched)
+drwxr-xr-x  3 devin  wheel  96 Nov 29 01:32 /tmp/dsh51-runtime-lock
+lane=stop-click-cancel-residual
+pid=48842
+acquired_at=2026-11-29T09:32:25.355655Z

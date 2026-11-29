@@ -1,0 +1,182 @@
+{
+  "pass": 4,
+  "fail": 10,
+  "checks": [
+    {
+      "id": "icon-artwork-folder-chevron-actions",
+      "status": "pass",
+      "mechanical_evidence": {
+        "glyphs": {
+          "folder-close": {
+            "status": "pass",
+            "oracle_size": 16.0,
+            "rust_size": 16.0,
+            "regular_byte_identical": true,
+            "medium_byte_identical": true
+          },
+          "folder-open": {
+            "status": "pass",
+            "oracle_size": 16.0,
+            "rust_size": 16.0,
+            "regular_byte_identical": true,
+            "medium_byte_identical": true
+          },
+          "triangle-right-fill": {
+            "status": "pass",
+            "oracle_size": 14.0,
+            "rust_size": 14.0,
+            "regular_byte_identical": true,
+            "medium_byte_identical": true
+          },
+          "ellipsis-outline": {
+            "status": "pass",
+            "oracle_size": 16.0,
+            "rust_size": 16.0,
+            "regular_byte_identical": true,
+            "medium_byte_identical": true
+          },
+          "new-chat-outline": {
+            "status": "pass",
+            "oracle_size": 16.0,
+            "rust_size": 16.0,
+            "regular_byte_identical": true,
+            "medium_byte_identical": true
+          },
+          "pin-fill": {
+            "status": "pass",
+            "oracle_size": 16.0,
+            "rust_size": 16.0,
+            "regular_byte_identical": true,
+            "medium_byte_identical": true
+          },
+          "pin-outline": {
+            "status": "pass",
+            "oracle_size": 16.0,
+            "rust_size": 16.0,
+            "regular_byte_identical": true,
+            "medium_byte_identical": true
+          },
+          "archive-outline": {
+            "status": "pass",
+            "oracle_size": 20.0,
+            "rust_size": 20.0,
+            "regular_byte_identical": true,
+            "medium_byte_identical": true
+          },
+          "unarchive-outline": {
+            "status": "pass",
+            "oracle_size": 20.0,
+            "rust_size": 20.0,
+            "regular_byte_identical": true,
+            "medium_byte_identical": true
+          }
+        }
+      }
+    },
+    {
+      "id": "folder-open-close-selection",
+      "status": "pass",
+      "mechanical_evidence": {
+        "oracle": "expanded ? IconFolderOpenRegular : IconFolderCloseRegular",
+        "rust": "if expanded folder-open else folder-close"
+      }
+    },
+    {
+      "id": "row-height-leading-slot",
+      "status": "pass",
+      "mechanical_evidence": {
+        "oracle": "32px row, 16x20 slot",
+        "rust": "ROW_HEIGHT 32, 16x20 slot"
+      }
+    },
+    {
+      "id": "workspace-hover-folder-chevron-action-reveal",
+      "status": "fail",
+      "mechanical_evidence": {
+        "oracle": "folder display switches to chevron; rowActions display inline-flex on hover/menuOpen",
+        "rust_leading": "folder group_hover hidden plus chevron base hidden with visibility-only hover refinement",
+        "rust_actions": "actions base hidden with visibility-only hover refinement; no durable row_hovered render gate",
+        "gpui": "hidden() is Display::None; visibility refinement does not restore display"
+      }
+    },
+    {
+      "id": "session-resting-time-pending-pin",
+      "status": "pass",
+      "mechanical_evidence": {
+        "rust": "trailing_label or sidebar_time_label(updated_at), one resting pin-fill"
+      }
+    },
+    {
+      "id": "folder-active-color-rule",
+      "status": "fail",
+      "mechanical_evidence": {
+        "oracle": "descendant || (expanded && direct)",
+        "rust": "direct || descendant"
+      }
+    },
+    {
+      "id": "workspace-action-glyph-geometry",
+      "status": "fail",
+      "mechanical_evidence": {
+        "oracle": "iconButton direct svg 14x14",
+        "rust_count_ellipsis_size16": 2
+      }
+    },
+    {
+      "id": "expanded-chevron-size-color-rotation-motion",
+      "status": "fail",
+      "mechanical_evidence": {
+        "oracle": "14px artwork, tertiary, rotate(90deg), 150ms",
+        "rust": "16px, caption, radians(90.0), no transition token"
+      }
+    },
+    {
+      "id": "tree-indentation-first-section-spacing",
+      "status": "fail",
+      "mechanical_evidence": {
+        "oracle": "depth*12 on whole section; 4px only sibling sections",
+        "rust": "session depth+1; depth0 section always mt4"
+      }
+    },
+    {
+      "id": "session-row-base-paint-padding-geometry",
+      "status": "fail",
+      "mechanical_evidence": {
+        "oracle": "3px transparent border + background-clip + padding subtraction",
+        "rust": "view_ring_inset=2, no PAINT_INSET usage"
+      }
+    },
+    {
+      "id": "oracle-row-slot-composition",
+      "status": "fail",
+      "mechanical_evidence": {
+        "oracle": "leading/trailing/action slots",
+        "rust": "slot ids absent; hardcoded activity/archive/pin"
+      }
+    },
+    {
+      "id": "session-hover-action-strip-display",
+      "status": "fail",
+      "mechanical_evidence": {
+        "rust": "display:none base plus visibility-only hover refinement",
+        "oracle": ".sessionRow:hover .rowActions display:inline-flex"
+      }
+    },
+    {
+      "id": "search-result-row-geometry",
+      "status": "fail",
+      "mechanical_evidence": {
+        "oracle": "column row, radius-lg, metadata line",
+        "rust": "outer row, radius-sm, workspace on title line"
+      }
+    },
+    {
+      "id": "drag-insert-marker-chevrons",
+      "status": "fail",
+      "mechanical_evidence": {
+        "oracle": "55deg+125deg chevron strokes plus rule",
+        "rust": "2px bar only"
+      }
+    }
+  ]
+}

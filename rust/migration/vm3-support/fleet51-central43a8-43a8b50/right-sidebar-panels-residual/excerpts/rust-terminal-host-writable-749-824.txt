@@ -1,0 +1,76 @@
+749: fn writable_locked(state: &TerminalMutableState, follower_id: u64) -> bool {
+750:     !state.exited
+751:         && !state.closing
+752:         && state.info.state == TerminalProcessState::Running
+753:         && state.controller == Some(follower_id)
+754: }
+755: 
+756: enum InputFailure {
+757:     Refusal(TerminalControlRefusal),
+758:     Failed(String),
+759:     Cancelled(Cancelled),
+760: }
+761: 
+762: /// One output/input attachment. Its process remains alive when this value detaches or is dropped.
+763: pub struct TerminalAttachment {
+764:     terminal: Arc<BrowserTerminal>,
+765:     id: u64,
+766:     follower: TerminalFollower,
+767:     baseline: Mutex<Option<TerminalFrame>>,
+768:     cancellation: CancelToken,
+769:     input_task: Mutex<Option<JoinHandle<()>>>,
+770:     detached: Mutex<bool>,
+771: }
+772: 
+773: impl TerminalAttachment {
+774:     /// Receive the baseline first, then ordered follower frames.
+775:     pub async fn next(&self) -> Result<Option<TerminalFrame>, TerminalFollowerError> {
+776:         if let Some(frame) = self
+777:             .baseline
+778:             .lock()
+779:             .expect("terminal attachment baseline poisoned")
+780:             .take()
+781:         {
+782:             return Ok(Some(frame));
+783:         }
+784:         self.follower.next(&self.cancellation).await
+785:     }
+786: 
+787:     /// Detach output and input without terminating the process, joining the in-flight input operation first.
+788:     pub async fn detach(&self) {
+789:         {
+790:             let mut detached = self
+791:                 .detached
+792:                 .lock()
+793:                 .expect("terminal attachment state poisoned");
+794:             if *detached {
+795:                 return;
+796:             }
+797:             *detached = true;
+798:         }
+799:         self.cancellation.abort("Terminal attachment detached");
+800:         self.follower.close();
+801:         {
+802:             let mut state = self
+803:                 .terminal
+804:                 .state
+805:                 .lock()
+806:                 .expect("browser terminal state poisoned");
+807:             state.followers.remove(&self.id);
+808:             if state.controller == Some(self.id) {
+809:                 state.controller = None;
+810:                 drop(state);
+811:                 self.terminal.broadcast_state();
+812:             }
+813:         }
+814:         let task = {
+815:             let mut input_task = self
+816:                 .input_task
+817:                 .lock()
+818:                 .expect("terminal attachment input task poisoned");
+819:             input_task.take()
+820:         };
+821:         if let Some(task) = task {
+822:             let _ = task.await;
+823:         }
+824:     }

@@ -1,0 +1,71 @@
+5:@@ -96,6 +96,7 @@ use dsh_client_ui_chat::units::u115a::compaction::{
+13:@@ -648,16 +649,21 @@ fn trajectory_events_layout(events: &[CentralEvent]) -> TrajectoryLayoutInput {
+36:@@ -682,19 +688,31 @@ fn trajectory_events_layout(events: &[CentralEvent]) -> TrajectoryLayoutInput {
+69:@@ -1323,7 +1341,7 @@ fn completed_turn_rows(
+78:@@ -1334,6 +1352,67 @@ fn completed_turn_rows(
+146:@@ -2452,6 +2531,7 @@ pub(crate) struct HostBridge {
+154:@@ -2947,6 +3027,7 @@ impl NotificationRemote for NativeNotificationRemote {
+162:@@ -2971,6 +3052,7 @@ impl NotificationRemote for NativeNotificationRemote {
+170:@@ -2998,6 +3080,7 @@ impl NotificationRemote for NativeNotificationRemote {
+178:@@ -3137,8 +3220,9 @@ impl HostBridge {
+189:@@ -3151,8 +3235,9 @@ impl HostBridge {
+200:@@ -3168,9 +3253,10 @@ impl HostBridge {
+212:@@ -3189,9 +3275,10 @@ impl HostBridge {
+224:@@ -3312,8 +3399,9 @@ impl HostBridge {
+235:@@ -3600,6 +3688,7 @@ const BOOT_PROBE_BUDGET: usize = 1024 * 1024;
+243:@@ -3617,7 +3706,7 @@ async fn host_boot_release(
+252:@@ -3639,11 +3728,12 @@ async fn host_boot_release(
+266:@@ -3651,11 +3741,12 @@ async fn host_rpc(
+280:@@ -3754,29 +3845,42 @@ fn positional_rpc_args(method: &str, args: Vec<Value>) -> Result<Value, HostRpcE
+325:@@ -3788,7 +3892,7 @@ async fn host_rpc_args_typed(
+334:@@ -4031,9 +4135,10 @@ impl NativeWelcomeSettingsScope {
+346:@@ -4880,6 +4985,66 @@ fn register_product_settings_sections(
+413:@@ -5685,6 +5850,11 @@ impl HarnessShell {
+425:@@ -8224,6 +8394,7 @@ impl HarnessShell {
+433:@@ -8898,10 +9069,12 @@ impl HarnessShell {
+446:@@ -9588,6 +9761,7 @@ impl HarnessShell {
+454:@@ -9635,6 +9809,11 @@ impl HarnessShell {
+466:@@ -17763,7 +17942,46 @@ impl HarnessShell {
+514:@@ -17786,7 +18004,7 @@ impl HarnessShell {
+523:@@ -17795,7 +18013,7 @@ impl HarnessShell {
+532:@@ -17807,7 +18025,7 @@ impl HarnessShell {
+541:@@ -17834,7 +18052,7 @@ impl HarnessShell {
+550:@@ -17941,7 +18159,9 @@ impl HarnessShell {
+561:@@ -17949,8 +18169,9 @@ impl HarnessShell {
+573:@@ -17960,25 +18181,23 @@ impl HarnessShell {
+615:@@ -18008,7 +18227,10 @@ impl HarnessShell {
+627:@@ -18022,31 +18244,31 @@ impl HarnessShell {
+683:@@ -18060,35 +18282,37 @@ impl HarnessShell {
+744:@@ -18114,47 +18338,62 @@ impl HarnessShell {
+838:@@ -19164,16 +19403,27 @@ impl HarnessShell {
+876:@@ -19230,15 +19480,10 @@ impl HarnessShell {
+895:@@ -19248,7 +19493,7 @@ impl HarnessShell {
+904:@@ -19379,7 +19624,9 @@ impl HarnessShell {
+915:@@ -19529,27 +19776,11 @@ impl HarnessShell {
+917:             let mut terminal_rows =
+920:             for row in &mut terminal_rows {
+943:@@ -19560,37 +19791,17 @@ impl HarnessShell {
+945:             base_rows.extend(terminal_rows);
+991:@@ -19831,26 +20042,17 @@ impl HarnessShell {
+1020:@@ -19868,7 +20070,19 @@ impl HarnessShell {
+1041:@@ -20720,6 +20934,11 @@ impl Render for HarnessShell {
+1053:@@ -20736,9 +20955,6 @@ impl Render for HarnessShell {
+1063:@@ -21025,6 +21241,7 @@ fn main() {
+1071:@@ -21541,6 +21758,26 @@ mod tests {
+1098:@@ -21577,6 +21814,7 @@ mod tests {
+1106:@@ -21598,6 +21836,7 @@ mod tests {
+1114:@@ -22270,6 +22509,54 @@ mod tests {
+1169:@@ -22710,6 +22997,54 @@ mod dockkit_adapter_tests {
+1224:@@ -22728,4 +23063,60 @@ mod transcript_turn_process_tests {
+1289:@@ -2221,6 +2221,7 @@ pub struct BrowserBackend {
+1297:@@ -2541,6 +2542,7 @@ impl BrowserBackend {
+1305:@@ -3043,8 +3045,17 @@ impl BrowserBackend {
+1325:@@ -3052,8 +3063,16 @@ impl BrowserBackend {
+1343:     /// Project the Session's committed working directory into the terminal
+1344:@@ -5618,6 +5637,20 @@ pub fn compose_dispatcher_with_backend_and_llm(
+1365:@@ -8347,6 +8380,60 @@ mod tests {
+1426:@@ -8377,12 +8464,16 @@ mod tests {
+1444:@@ -8401,7 +8492,7 @@ mod tests {
+1453:@@ -8411,7 +8502,7 @@ mod tests {
+1462:@@ -8421,7 +8512,7 @@ mod tests {
+1471:@@ -8430,11 +8521,11 @@ mod tests {

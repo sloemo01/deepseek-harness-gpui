@@ -1,0 +1,19 @@
+utc=2026-11-29T09:25:28Z command=mkdir /tmp/dsh51-runtime-lock
+utc=2026-11-29T09:25:28Z command=python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/commands-compact-export-feedback-residual/validate_runtime.py
+utc=2026-11-29T09:25:28Z lock=busy error=mkdir: /tmp/dsh51-runtime-lock: File exists
+utc=2026-11-29T09:27:16Z waiter_started pid=78777
+utc=2026-11-29T09:33:27Z waiter_restarted_fast_poll
+utc=2026-11-29T09:33:27Z waiter_started pid=64834
+utc=2026-11-29T09:34:22Z lock=acquired owner_pid=64834
+utc=2026-11-29T09:34:25Z lock=released owner_pid=64834
+utc=2026-11-29T09:34:25Z script_exit=143
+utc=2026-11-29T09:34:28Z waiter_restarted_atomic_poll
+utc=2026-11-29T09:34:28Z waiter_started pid=71838
+utc=2026-11-29T09:34:51Z lock=acquired owner_pid=71838
+utc=2026-11-29T09:35:04Z script_exit=2
+utc=2026-11-29T09:35:04Z lock=released owner_pid=71838
+utc=2026-11-29T09:40:49Z waiter_started_archive_probe
+utc=2026-11-29T09:40:49Z waiter_started pid=1366
+utc=2026-11-29T09:41:01Z lock=acquired owner_pid=1366
+utc=2026-11-29T09:41:16Z script_exit=2
+utc=2026-11-29T09:41:16Z lock=released owner_pid=1366

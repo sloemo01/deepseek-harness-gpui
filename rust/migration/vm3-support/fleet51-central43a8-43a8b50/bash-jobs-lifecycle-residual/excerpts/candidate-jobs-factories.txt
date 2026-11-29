@@ -1,0 +1,519 @@
+--- lines 252-400 ---
+  252	fn local_error(error: jobs_local::JobError) -> HarnessError {
+  253	    HarnessError {
+  254	        message: error.message,
+  255	        code: error.code.map(|code| code.as_str().to_owned()),
+  256	        name: Some(error.name.to_owned()),
+  257	        reason: None,
+  258	    }
+  259	}
+  260	
+  261	fn convert_status(status: jobs_local::JobStatus) -> JobStatus {
+  262	    match status {
+  263	        jobs_local::JobStatus::Running => JobStatus::Running,
+  264	        jobs_local::JobStatus::Stopping => JobStatus::Stopping,
+  265	        jobs_local::JobStatus::Completed => JobStatus::Completed,
+  266	        jobs_local::JobStatus::Killed => JobStatus::Killed,
+  267	        jobs_local::JobStatus::Failed => JobStatus::Failed,
+  268	    }
+  269	}
+  270	
+  271	fn convert_view(view: jobs_local::JobView) -> JobView {
+  272	    JobView {
+  273	        id: view.id.as_str().to_owned(),
+  274	        kind: view.kind,
+  275	        label: view.label,
+  276	        owner: view.owner.map(|owner| owner.as_str().to_owned()),
+  277	        output_limit_bytes: view.output_limit_bytes,
+  278	        status: convert_status(view.status),
+  279	        progress: view.progress,
+  280	        detail: view.detail,
+  281	        exit_code: view.exit_code.map(|code| code as i64),
+  282	        started_at: view.started_at as f64,
+  283	        finished_at: view.finished_at.map(|at| at as f64),
+  284	        output: JobOutputCoords {
+  285	            total: view.output.total,
+  286	            earliest: view.output.earliest,
+  287	            spill_paths: view.output.spill_paths,
+  288	        },
+  289	    }
+  290	}
+  291	
+  292	fn convert_read(read: jobs_local::JobRead) -> JobRead {
+  293	    JobRead {
+  294	        chunks: read
+  295	            .chunks
+  296	            .into_iter()
+  297	            .map(|chunk| JobChunk {
+  298	                at: chunk.at,
+  299	                text: chunk.text,
+  300	                channel: match chunk.channel {
+  301	                    None => None,
+  302	                    Some(jobs_local::JobChannel::Stdout) => Some(JobChannel::Stdout),
+  303	                    Some(jobs_local::JobChannel::Stderr) => Some(JobChannel::Stderr),
+  304	                    Some(jobs_local::JobChannel::Log) => Some(JobChannel::Log),
+  305	                },
+  306	                gap_before: chunk.gap_before,
+  307	            })
+  308	            .collect(),
+  309	        lossy: read.lossy,
+  310	        result: read.result,
+  311	        job: convert_view(read.job),
+  312	    }
+  313	}
+  314	
+  315	fn convert_event(event: LocalEvent) -> ToolJobsEvent {
+  316	    match event {
+  317	        LocalEvent::Removed { job } => ToolJobsEvent::Removed {
+  318	            job: convert_view(job),
+  319	        },
+  320	        LocalEvent::Settled {
+  321	            job,
+  322	            cause,
+  323	            awaited,
+  324	        } => ToolJobsEvent::Settled(SettledEvent {
+  325	            job: convert_view(job),
+  326	            cause: match cause {
+  327	                jobs_local::JobSettleCause::Producer => JobSettleCause::Producer,
+  328	                jobs_local::JobSettleCause::Kill => JobSettleCause::Kill,
+  329	                jobs_local::JobSettleCause::Teardown => JobSettleCause::Teardown,
+  330	            },
+  331	            awaited,
+  332	        }),
+  333	        _ => ToolJobsEvent::Other,
+  334	    }
+  335	}
+  336	
+  337	struct ComposedJobsFacade(Arc<JobsService>);
+  338	
+  339	impl ComposedJobsFacade {
+  340	    fn list_sync(&self, caller: Option<&str>) -> Vec<JobView> {
+  341	        self.0
+  342	            .registry
+  343	            .list(sid(caller).as_ref())
+  344	            .into_iter()
+  345	            .map(convert_view)
+  346	            .collect()
+  347	    }
+  348	}
+  349	
+  350	#[async_trait]
+  351	impl JobsFacade for ComposedJobsFacade {
+  352	    async fn read(&self, id: &str, caller: Option<&str>) -> std::result::Result<JobRead, String> {
+  353	        self.0
+  354	            .registry
+  355	            .read(&jid(id), sid(caller).as_ref())
+  356	            .map(convert_read)
+  357	            .map_err(|error| error.message)
+  358	    }
+  359	
+  360	    async fn get(&self, id: &str, caller: Option<&str>) -> std::result::Result<JobView, String> {
+  361	        self.0
+  362	            .registry
+  363	            .get(&jid(id), sid(caller).as_ref())
+  364	            .map(convert_view)
+  365	            .map_err(|error| error.message)
+  366	    }
+  367	
+  368	    async fn list(&self, caller: Option<&str>) -> Vec<JobView> {
+  369	        self.0
+  370	            .registry
+  371	            .list(sid(caller).as_ref())
+  372	            .into_iter()
+  373	            .map(convert_view)
+  374	            .collect()
+  375	    }
+  376	
+  377	    async fn kill(&self, id: &str, caller: Option<&str>, reason: Option<&str>) -> ToolKillResult {
+  378	        match self
+  379	            .0
+  380	            .registry
+  381	            .kill(&jid(id), sid(caller).as_ref(), reason.map(str::to_owned))
+  382	        {
+  383	            Ok(jobs_local::KillResult::Requested) => ToolKillResult::Requested,
+  384	            _ => ToolKillResult::AlreadyFinished,
+  385	        }
+  386	    }
+  387	
+  388	    async fn wait(
+  389	        &self,
+  390	        id: &str,
+  391	        timeout_ms: f64,
+  392	        caller: Option<&str>,
+  393	    ) -> std::result::Result<JobView, String> {
+  394	        self.0
+  395	            .registry
+  396	            .wait(&jid(id), timeout_ms, sid(caller).as_ref())
+  397	            .await
+  398	            .map(convert_view)
+  399	            .map_err(|error| error.message)
+  400	    }
+--- lines 467-587 ---
+  467	    async fn apply(&self, ctx: &Context) -> Result<()> {
+  468	        let tools = ctx
+  469	            .get::<dsh_core_tools::units::u022a::ToolRegistry>("tools")
+  470	            .ok_or_else(|| anyhow!("tools service is unavailable"))?;
+  471	        let jobs = ctx
+  472	            .get::<JobsService>("jobs")
+  473	            .ok_or_else(|| anyhow!("jobs service is unavailable"))?;
+  474	        let prompts = ctx
+  475	            .get::<SystemPrompt>("systemPrompt")
+  476	            .ok_or_else(|| anyhow!("systemPrompt service is unavailable"))?;
+  477	
+  478	        let routing_scope = ctx
+  479	            .get::<PresetRoutingScope>(PRESET_ROUTING_SCOPE_SERVICE)
+  480	            .map(|scope| ScopeKey::from_raw(scope.key()));
+  481	        let controller_registration = jobs
+  482	            .registry
+  483	            .attach_controller(routing_scope, tj::CONTROLLER_NAME);
+  484	        ctx.effect(move || async move {
+  485	            controller_registration.dispose();
+  486	        })?;
+  487	
+  488	        let mut section = PromptSection::static_text(
+  489	            tj::SYSTEM_PROMPT_SECTION,
+  490	            prompts
+  491	                .get_section_order(tj::SYSTEM_PROMPT_ORDER_KEY)
+  492	                .ok_or_else(|| anyhow!("TOOL_JOBS section order is unavailable"))?,
+  493	            tj::SYSTEM_PROMPT_TEXT,
+  494	        );
+  495	        section.retirement = Some(tj::SYSTEM_PROMPT_RETIREMENT.into());
+  496	        prompts
+  497	            .section(ctx, None, section)
+  498	            .map_err(|error| anyhow!(error.to_string()))?;
+  499	
+  500	        let shared: tj::SharedController = Arc::new(Mutex::new(ToolJobsController::new(self.0)));
+  501	        let inbox_claimed = jobs.observe_inbox_claimed(routing_scope, {
+  502	            let shared = shared.clone();
+  503	            move |agent, source_is_user| {
+  504	                shared
+  505	                    .lock()
+  506	                    .expect("jobs controller poisoned")
+  507	                    .on_inbox_claimed(agent, source_is_user);
+  508	            }
+  509	        });
+  510	        ctx.effect(move || async move {
+  511	            inbox_claimed.dispose();
+  512	        })?;
+  513	        if let Some(plane) = ctx.get::<dsh_cordis::EventPlane>(dsh_cordis::EVENT_PLANE_SERVICE_KEY)
+  514	        {
+  515	            plane
+  516	                .event::<SessionEventPublication>("session/event")
+  517	                .on(ctx, false, {
+  518	                    let shared = shared.clone();
+  519	                    move |publication: &SessionEventPublication| {
+  520	                        if publication.event.kind != "user/message"
+  521	                            || publication.event.data["source"]["kind"].as_str()
+  522	                                != Some("tool-jobs")
+  523	                        {
+  524	                            return Ok(());
+  525	                        }
+  526	                        if let Some(message_id) = publication.event.data["id"].as_str() {
+  527	                            shared
+  528	                                .lock()
+  529	                                .expect("jobs controller poisoned")
+  530	                                .on_user_message_logged(
+  531	                                    publication.session.id().as_str(),
+  532	                                    message_id,
+  533	                                );
+  534	                        }
+  535	                        Ok(())
+  536	                    }
+  537	                })?;
+  538	        }
+  539	        let subscription = jobs.registry.subscribe(
+  540	            routing_scope,
+  541	            JobEventFilter::OwnersScope,
+  542	            Arc::new({
+  543	                let jobs = jobs.clone();
+  544	                let shared = shared.clone();
+  545	                move |event| {
+  546	                    let jobs = jobs.clone();
+  547	                    let shared = shared.clone();
+  548	                    tokio::spawn(async move {
+  549	                        let settled = {
+  550	                            shared
+  551	                                .lock()
+  552	                                .expect("jobs controller poisoned")
+  553	                                .handle_event(&convert_event(event))
+  554	                        };
+  555	                        if let Some(settled) = settled {
+  556	                            deliver_settlement(jobs, shared, settled).await;
+  557	                        }
+  558	                    });
+  559	                }
+  560	            }),
+  561	        );
+  562	        ctx.effect(move || async move {
+  563	            subscription.dispose();
+  564	        })?;
+  565	
+  566	        let facade = ComposedJobsFacade(jobs.clone());
+  567	        let registrations = [
+  568	            tools
+  569	                .register(Arc::new(job_output_tool(
+  570	                    facade.clone(),
+  571	                    shared.clone(),
+  572	                    self.0,
+  573	                )?))
+  574	                .map_err(|error| anyhow!(error.message))?,
+  575	            tools
+  576	                .register(Arc::new(job_list_tool(facade.clone())?))
+  577	                .map_err(|error| anyhow!(error.message))?,
+  578	            tools
+  579	                .register(Arc::new(job_kill_tool(facade, shared)?))
+  580	                .map_err(|error| anyhow!(error.message))?,
+  581	        ];
+  582	        ctx.effect(move || async move {
+  583	            drop(registrations);
+  584	        })?;
+  585	        Ok(())
+  586	    }
+  587	}
+--- lines 635-817 ---
+  635	fn job_output_tool(
+  636	    jobs: ComposedJobsFacade,
+  637	    controller: tj::SharedController,
+  638	    config: ResolvedConfig,
+  639	) -> std::result::Result<ToolDefinition, HarnessError> {
+  640	    let finalize = finalize_with_output_limit(tj::JOB_OUTPUT, jobs.clone());
+  641	    dsh_core_tools::units::u022b::define_tool(dsh_core_tools::units::u022b::DefineToolOptions {
+  642	        name: tj::JOB_OUTPUT.into(),
+  643	        description: tj::JOB_OUTPUT_DESCRIPTION.into(),
+  644	        parameters: tj::job_output_parameters(),
+  645	        output_schema: tj::job_output_output_schema(),
+  646	        render: Arc::new(|_args, value| {
+  647	            let text = value["text"].as_str().unwrap_or_default();
+  648	            let job: tj::PublicJobSnapshot =
+  649	                dsh_prelude::serde_json::from_value(value["job"].clone())
+  650	                    .map_err(|error| HarnessError::type_error(error.to_string()))?;
+  651	            blocks(tj::render_job_output_output(text, &job))
+  652	        }),
+  653	        presentation_meta: None,
+  654	        defer_loading: None,
+  655	        timeout_ms: None,
+  656	        is_concurrency_safe: Some(Arc::new(|_| true)),
+  657	        execute: Arc::new(move |args, exec| {
+  658	            let jobs = jobs.clone();
+  659	            let controller = controller.clone();
+  660	            Box::pin(async move {
+  661	                let parsed = tj::parse_job_output_args(&args).map_err(output_tool_error)?;
+  662	                let caller = caller(&exec);
+  663	                let mut release = tj::WaitRelease::Uninterrupted;
+  664	                if parsed.wait {
+  665	                    let timeout = tj::clamp_timeout(&config, parsed.timeout_ms);
+  666	                    let signal = exec.signal();
+  667	                    let agent = exec.agent.clone();
+  668	                    let wait = tj::run_job_output_wait(
+  669	                        &jobs,
+  670	                        &controller,
+  671	                        &parsed.job_id,
+  672	                        timeout,
+  673	                        caller.as_deref(),
+  674	                        move || {
+  675	                            agent.as_ref().is_some_and(|agent| {
+  676	                                agent.inbox_state().next_step.iter().any(|message| {
+  677	                                    message.as_value()["source"]["kind"].as_str() == Some("user")
+  678	                                })
+  679	                            })
+  680	                        },
+  681	                    );
+  682	                    tokio::pin!(wait);
+  683	                    release = tokio::select! {
+  684	                        result = &mut wait => result.map_err(|message| HarnessError::type_error(message))?,
+  685	                        () = signal.wait() => return Err(HarnessError::named("AbortError", "aborted", "ABORTED")),
+  686	                    };
+  687	                }
+  688	                let read = jobs
+  689	                    .read(&parsed.job_id, caller.as_deref())
+  690	                    .await
+  691	                    .map_err(HarnessError::type_error)?;
+  692	                let (value, withdrawal, suppressed) = {
+  693	                    let mut guard = controller.lock().expect("jobs controller poisoned");
+  694	                    tj::finish_job_output(&mut guard, &read, release)
+  695	                };
+  696	                if let Some((owner, message_id)) = withdrawal
+  697	                    && let Some(agent) = &exec.agent
+  698	                    && agent.session().id().as_str() == owner
+  699	                {
+  700	                    let _ = agent.remove_inbox_message(&message_id);
+  701	                }
+  702	                if let Some(settled) = suppressed {
+  703	                    tokio::spawn(deliver_settlement(
+  704	                        jobs.0.clone(),
+  705	                        controller.clone(),
+  706	                        settled,
+  707	                    ));
+  708	                }
+  709	                dsh_prelude::serde_json::to_value(json!({"text": value.text, "job": value.job}))
+  710	                    .map_err(|error| HarnessError::type_error(error.to_string()))
+  711	            })
+  712	        }),
+  713	        project_content: None,
+  714	        finalize_content: Some(finalize),
+  715	        present_call: None,
+  716	        present_result: None,
+  717	    })
+  718	}
+  719	
+  720	impl Clone for ComposedJobsFacade {
+  721	    fn clone(&self) -> Self {
+  722	        Self(self.0.clone())
+  723	    }
+  724	}
+  725	
+  726	fn job_list_tool(jobs: ComposedJobsFacade) -> std::result::Result<ToolDefinition, HarnessError> {
+  727	    dsh_core_tools::units::u022b::define_tool(dsh_core_tools::units::u022b::DefineToolOptions {
+  728	        name: tj::JOB_LIST.into(),
+  729	        description: tj::JOB_LIST_DESCRIPTION.into(),
+  730	        parameters: tj::job_list_parameters(),
+  731	        output_schema: tj::job_list_output_schema(),
+  732	        render: Arc::new(|_args, value| {
+  733	            let jobs: Vec<tj::PublicJobSnapshot> =
+  734	                dsh_prelude::serde_json::from_value(value.clone())
+  735	                    .map_err(|error| HarnessError::type_error(error.to_string()))?;
+  736	            blocks(tj::render_job_list_output(&jobs))
+  737	        }),
+  738	        presentation_meta: None,
+  739	        defer_loading: None,
+  740	        timeout_ms: None,
+  741	        is_concurrency_safe: Some(Arc::new(|_| true)),
+  742	        execute: Arc::new(move |_args, exec| {
+  743	            let jobs = jobs.clone();
+  744	            Box::pin(async move {
+  745	                let rows = tj::execute_job_list(&jobs, caller(&exec).as_deref()).await;
+  746	                dsh_prelude::serde_json::to_value(rows)
+  747	                    .map_err(|error| HarnessError::type_error(error.to_string()))
+  748	            })
+  749	        }),
+  750	        project_content: None,
+  751	        finalize_content: None,
+  752	        present_call: None,
+  753	        present_result: None,
+  754	    })
+  755	}
+  756	
+  757	fn job_kill_tool(
+  758	    jobs: ComposedJobsFacade,
+  759	    controller: tj::SharedController,
+  760	) -> std::result::Result<ToolDefinition, HarnessError> {
+  761	    let finalize = finalize_with_output_limit(tj::JOB_KILL, jobs.clone());
+  762	    dsh_core_tools::units::u022b::define_tool(dsh_core_tools::units::u022b::DefineToolOptions {
+  763	        name: tj::JOB_KILL.into(),
+  764	        description: tj::JOB_KILL_DESCRIPTION.into(),
+  765	        parameters: tj::job_kill_parameters(),
+  766	        output_schema: tj::job_kill_output_schema(),
+  767	        render: Arc::new(|_args, value| {
+  768	            let outcome = if value["outcome"].as_str() == Some("already-finished") {
+  769	                KillOutcome::AlreadyFinished
+  770	            } else {
+  771	                KillOutcome::CancellationRequested
+  772	            };
+  773	            let job: tj::PublicJobSnapshot =
+  774	                dsh_prelude::serde_json::from_value(value["job"].clone())
+  775	                    .map_err(|error| HarnessError::type_error(error.to_string()))?;
+  776	            blocks(tj::render_job_kill_output(outcome, &job))
+  777	        }),
+  778	        presentation_meta: None,
+  779	        defer_loading: None,
+  780	        timeout_ms: None,
+  781	        is_concurrency_safe: Some(Arc::new(|_| false)),
+  782	        execute: Arc::new(move |args, exec| {
+  783	            let jobs = jobs.clone();
+  784	            let controller = controller.clone();
+  785	            Box::pin(async move {
+  786	                let (id, reason) = tj::parse_job_kill_args(&args).map_err(output_tool_error)?;
+  787	                let caller = caller(&exec);
+  788	                let requested = jobs.kill(&id, caller.as_deref(), reason.as_deref()).await;
+  789	                if requested == ToolKillResult::Requested {
+  790	                    controller
+  791	                        .lock()
+  792	                        .expect("jobs controller poisoned")
+  793	                        .record_model_kill(&id);
+  794	                }
+  795	                let job = jobs
+  796	                    .get(&id, caller.as_deref())
+  797	                    .await
+  798	                    .map_err(HarnessError::type_error)?;
+  799	                let value = tj::JobKillValue {
+  800	                    outcome: match requested {
+  801	                        ToolKillResult::AlreadyFinished => KillOutcome::AlreadyFinished,
+  802	                        ToolKillResult::Requested => KillOutcome::CancellationRequested,
+  803	                    },
+  804	                    job: tj::public_job(&job),
+  805	                };
+  806	                dsh_prelude::serde_json::to_value(
+  807	                    json!({"outcome": value.outcome.as_str(), "job": value.job}),
+  808	                )
+  809	                .map_err(|error| HarnessError::type_error(error.to_string()))
+  810	            })
+  811	        }),
+  812	        project_content: None,
+  813	        finalize_content: Some(finalize),
+  814	        present_call: None,
+  815	        present_result: None,
+  816	    })
+  817	}
+--- lines 819-880 ---
+  819	async fn deliver_settlement(
+  820	    jobs: Arc<JobsService>,
+  821	    controller: tj::SharedController,
+  822	    event: SettledEvent,
+  823	) {
+  824	    if event.cause == JobSettleCause::Teardown {
+  825	        return;
+  826	    }
+  827	    let Some(owner) = event.job.owner.clone() else {
+  828	        return;
+  829	    };
+  830	    let Some(agents) = &jobs.agents else { return };
+  831	    let Some(agent) = agents.get(&CoreSessionId::from(owner.as_str())) else {
+  832	        return;
+  833	    };
+  834	    let held = if controller
+  835	        .lock()
+  836	        .expect("jobs controller poisoned")
+  837	        .should_hold_read(&event)
+  838	    {
+  839	        let facade = ComposedJobsFacade(jobs.clone());
+  840	        facade
+  841	            .read(&event.job.id, Some(owner.as_str()))
+  842	            .await
+  843	            .ok()
+  844	            .map(|read| tj::read_body(&read).0)
+  845	    } else {
+  846	        None
+  847	    };
+  848	    let idle = agent.inbox_state().next_turn.is_empty() && agent.inbox_state().next_step.is_empty();
+  849	    let message_id = Uuid::new_v4().to_string();
+  850	    let plan = controller
+  851	        .lock()
+  852	        .expect("jobs controller poisoned")
+  853	        .plan_delivery(
+  854	            &event,
+  855	            AgentToken(agent.scope_key().id()),
+  856	            Some(idle),
+  857	            held,
+  858	            &message_id,
+  859	        );
+  860	    let tj::SettlementPlan::Deliver(delivery) = plan else {
+  861	        return;
+  862	    };
+  863	    let Ok(message) = UserMessage::from_value(json!({
+  864	        "id": message_id,
+  865	        "role": "user",
+  866	        "content": [{"type":"text","text":delivery.text}],
+  867	        "source": {"kind":"tool-jobs","form":"notice","summary":delivery.summary},
+  868	    })) else {
+  869	        return;
+  870	    };
+  871	    let _ = match delivery.kind {
+  872	        tj::DeliveryKind::Followup => agent.followup(message),
+  873	        tj::DeliveryKind::Inject => agent.inject(message),
+  874	    };
+  875	}
+  876	
+  877	pub fn register_jobs_factories(registry: &mut Registry) {
+  878	    registry.register_default("@deepseek-ai/dsh-jobs-local", Arc::new(JobsLocalFactory));
+  879	    registry.register_default("@deepseek-ai/dsh-tool-jobs", Arc::new(ToolJobsFactory));
+  880	}

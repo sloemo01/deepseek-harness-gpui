@@ -1,0 +1,74 @@
+# Exact principal commands executed by fleet51 tool-rows-residual
+# Read-only validation; writes were confined to this artifact directory and /tmp/dsh51-tool-rows-runtime.
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/tool-rows-residual
+cat /Users/devin/dsh-fleet51-runtime/build-manifest.json
+python3 - <<'PY'
+import json,hashlib,os,datetime
+m=json.load(open('/Users/devin/dsh-fleet51-runtime/build-manifest.json'))
+out={'manifest':m,'verified_at':datetime.datetime.now(datetime.timezone.utc).isoformat(),'files':{}}
+for k,v in m.get('files',{}).items():
+    p=os.path.join(m['target_dir'],k)
+    if not os.path.exists(p): p=os.path.join('/tmp/dshcentralrel-target/release',k)
+    rec={'path':p,'exists':os.path.exists(p)}
+    if os.path.exists(p):
+        h=hashlib.sha256(open(p,'rb').read()).hexdigest()
+        rec.update(size=os.path.getsize(p),sha256=h,sha256_matches=h==v.get('sha256'),mtime=datetime.datetime.fromtimestamp(os.path.getmtime(p),datetime.timezone.utc).isoformat())
+    out['files'][k]=rec
+out['candidate_commit_matches']=m.get('candidate_commit')=='43a8b500b647d1f89bd4100fd6a8a2da04bec9a0'
+open('/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/tool-rows-residual/logs/binary-verification.json','w').write(json.dumps(out,indent=2))
+print(json.dumps(out,indent=2))
+PY
+
+cd /Users/devin/repos/deepseek-harness-gpui
+git cat-file -e 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0^{commit}
+git log -1 --format='%H %cI %s' 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0
+git diff --stat 94dca89161d346718661593dcac0d0b06be36273 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-chat/src/browser.rs rust/crates/client/ui-chat/src/units/u115a rust/crates/client/ui-tool/src/units/u127a rust/crates/client/ui-core/src/chat
+git diff --name-status 94dca89161d346718661593dcac0d0b06be36273 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-chat/src/browser.rs rust/crates/client/ui-chat/src/units/u115a rust/crates/client/ui-tool/src/units/u127a rust/crates/client/ui-core/src/chat
+git diff --unified=3 94dca89161d346718661593dcac0d0b06be36273 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- rust/crates/client/ui-tool/src/units/u127a/assembly.rs rust/crates/client/ui-tool/src/units/u127a/render.rs rust/crates/client/ui-chat/src/units/u115a/transcript.rs rust/crates/client/ui-chat/src/browser.rs
+
+git grep -n -F 'render_chat(' 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-chat/src/units/u115a
+git grep -n -F 'process_group' 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-chat/src/units/u115a
+git grep -n -F 'browser_rows_tail_within' 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-chat/src/units/u115a
+git grep -n -F 'tool:{seq}:{call_id}' 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- rust/apps/dsh-gpui/src/main.rs
+git grep -n -F 'parent_call_id: None' 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- rust/crates/client/ui-chat/src/units/u115a/transcript.rs
+git grep -n -F 'sub_calls: Vec::new()' 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- rust/crates/client/ui-chat/src/units/u115a/transcript.rs
+git grep -n -F 'body_raw: base.body_raw' 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- rust/crates/client/ui-tool/src/units/u127a/assembly.rs
+git grep -n -F 'state: base.state' 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- rust/crates/client/ui-tool/src/units/u127a/assembly.rs
+git grep -n -F 'pub fn terminal_failed' 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- rust/crates/client/ui-tool/src/units/u127a/cards.rs
+git grep -n -F 'fn parse_exit_status' 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- rust/crates/client/ui-tool/src/units/u127a/cards.rs
+git grep -n -F 'SharedString::from(model.title.clone())' 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- rust/crates/client/ui-tool/src/units/u127a/render.rs
+git grep -n -F 'ask_user_question' 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-chat/src rust/crates/client/ui-tool/src
+
+git show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-chat/src/units/u115a/transcript.rs
+git show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-chat/src/units/u115a/view.rs
+git show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-tool/src/units/u127a/assembly.rs
+git show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-tool/src/units/u127a/render.rs
+git show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-tool/src/units/u127a/cards.rs
+git show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-tool/src/units/u127a/row.rs
+git show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs
+
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/tool-rows-residual/scripts/extract_static.py
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/tool-rows-residual/scripts/runtime_smoke.py
+# runtime_smoke.py verified the manifest/binary, then waited on mkdir /tmp/dsh51-runtime-lock.
+# It never acquired the lock and never launched dsh-gpui. The lane terminated only its own waiters
+# and removed /tmp/dsh51-tool-rows-runtime. A report-generation quoting mistake accidentally invoked
+# runtime_smoke.py a second time; that waiter was also terminated before lock acquisition/launch.
+
+cd /Users/devin/repos/deepseek-harness
+git rev-parse HEAD
+# Oracle files read directly at HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:
+# packages/client/ui-tool/src/client/tool/ToolCallTree.tsx
+# packages/client/ui-tool/src/client/tool/toolviews/GenericToolCard.tsx
+# packages/client/ui-tool/src/client/tool/toolviews/ask-question-row.tsx
+# packages/client/ui-tool/src/client/tool/models/terminal-card-model.ts
+# packages/client/ui-tool/src/client/tool/models/tool-call-model.ts
+# packages/client/ui-tool/src/client/tool/components/ToolRow.tsx
+# packages/client/ui-primitives/src/DisclosureRow.tsx and DisclosureRow.module.css
+# packages/client/ui-primitives/src/TextShimmer.tsx
+# packages/client/ui-chat/src/client/chat/TurnProcessNodeView.tsx
+# packages/client/ui-chat/src/client/chat/ChatNodeSeat.tsx
+# packages/client/ui-chat/src/client/chat/use-disclosure.ts
+# packages/client/ui-chat/src/client/conversation-nodes/README.md
+# packages/client/ui-chat/src/client/conversation-nodes/process-groups.ts
+# packages/client/ui-chat/src/client/conversation-nodes/process-activity.ts

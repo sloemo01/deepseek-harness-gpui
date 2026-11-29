@@ -1,0 +1,138 @@
+{
+  "session_id": "session-20feea09-a4af-4ae4-aa0f-4ab4f5d0a87b",
+  "launched_at": "2026-11-29T09:45:35Z",
+  "url": "http://127.0.0.1:51846",
+  "pid": 13570,
+  "session_create": {
+    "http": 200,
+    "ok": true,
+    "value": {
+      "sessionId": "session-20feea09-a4af-4ae4-aa0f-4ab4f5d0a87b"
+    },
+    "error": null
+  },
+  "commands_list": {
+    "http": 200,
+    "ok": true,
+    "value": [],
+    "error": null
+  },
+  "commands_execute_shape_probe": {
+    "http": 404,
+    "ok": false,
+    "value": null,
+    "error": "not found"
+  },
+  "goals_get_shape_probe": {
+    "http": 404,
+    "ok": false,
+    "value": null,
+    "error": "not found"
+  },
+  "goals_pause_shape_probe": {
+    "http": 404,
+    "ok": false,
+    "value": null,
+    "error": "not found"
+  },
+  "permission_presets_set": {
+    "http": 404,
+    "ok": false,
+    "value": null,
+    "error": "not found"
+  },
+  "command_results": {
+    "goal_create": {
+      "http": 404,
+      "ok": false,
+      "value": null,
+      "error": "not found"
+    },
+    "goal_status": {
+      "http": 404,
+      "ok": false,
+      "value": null,
+      "error": "not found"
+    },
+    "goal_pause": {
+      "http": 404,
+      "ok": false,
+      "value": null,
+      "error": "not found"
+    },
+    "goal_resume": {
+      "http": 404,
+      "ok": false,
+      "value": null,
+      "error": "not found"
+    },
+    "goal_unknown_edit": {
+      "http": 404,
+      "ok": false,
+      "value": null,
+      "error": "not found"
+    },
+    "goal_clear": {
+      "http": 404,
+      "ok": false,
+      "value": null,
+      "error": "not found"
+    },
+    "plan_on": {
+      "http": 404,
+      "ok": false,
+      "value": null,
+      "error": "not found"
+    },
+    "plan_off": {
+      "http": 404,
+      "ok": false,
+      "value": null,
+      "error": "not found"
+    },
+    "permission_status": {
+      "http": 404,
+      "ok": false,
+      "value": null,
+      "error": "not found"
+    },
+    "permission_read_only": {
+      "http": 404,
+      "ok": false,
+      "value": null,
+      "error": "not found"
+    },
+    "permission_feff": {
+      "http": 404,
+      "ok": false,
+      "value": null,
+      "error": "not found"
+    },
+    "permission_unknown": {
+      "http": 404,
+      "ok": false,
+      "value": null,
+      "error": "not found"
+    },
+    "unknown_command": {
+      "http": 404,
+      "ok": false,
+      "value": null,
+      "error": "not found"
+    },
+    "plain_text": {
+      "http": 404,
+      "ok": false,
+      "value": null,
+      "error": "not found"
+    }
+  },
+  "event_count": 0,
+  "events": [],
+  "headline": {
+    "commands_list_names": [],
+    "execute_http": 404,
+    "permission_set_http": 404,
+    "goals_get_http": 404
+  }
+}

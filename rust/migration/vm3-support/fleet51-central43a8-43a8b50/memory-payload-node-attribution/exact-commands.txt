@@ -1,0 +1,57 @@
+# Exact commands used for fleet51 memory-payload-node-attribution validation
+# All times UTC. No product source files were edited.
+
+## Artifact setup and binary freshness
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/memory-payload-node-attribution
+cat /Users/devin/dsh-fleet51-runtime/build-manifest.json
+ls -lh /tmp/dshcentralrel-target/release/dsh /tmp/dshcentralrel-target/release/dsh-gpui /Users/devin/dsh-fleet51-runtime/dsh /Users/devin/dsh-fleet51-runtime/dsh-gpui
+shasum -a 256 /tmp/dshcentralrel-target/release/dsh /tmp/dshcentralrel-target/release/dsh-gpui /Users/devin/dsh-fleet51-runtime/dsh /Users/devin/dsh-fleet51-runtime/dsh-gpui
+stat -f '%N %Sm %z' /tmp/dshcentralrel-target/release/dsh /tmp/dshcentralrel-target/release/dsh-gpui /Users/devin/dsh-fleet51-runtime/dsh /Users/devin/dsh-fleet51-runtime/dsh-gpui
+git -C /Users/devin/dsh-central-baea rev-parse HEAD
+
+## Exact-candidate static inspection (never the mutable parent working tree)
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0
+git -C /Users/devin/repos/deepseek-harness-gpui log -1 --format='%H %ci %s' 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 94dca89161d346718661593dcac0d0b06be36273..43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- rust/apps/dsh rust/crates/cordis rust/crates/boot rust/crates/host rust/apps/dsh-gpui
+git -C /Users/devin/repos/deepseek-harness-gpui diff --unified=80 94dca89161d346718661593dcac0d0b06be36273..43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- rust/apps/dsh/src/assets/legacy-payload-materializer.mjs
+git -C /Users/devin/repos/deepseek-harness-gpui diff --unified=35 94dca89161d346718661593dcac0d0b06be36273..43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- rust/apps/dsh/src/runtime_boot.rs rust/apps/dsh/src/desktop.rs rust/crates/boot/app-boot/src/units/u093a/inventory.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh/src/runtime_boot.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh/src/assets/legacy-payload-materializer.mjs
+git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/cordis/src/js_bridge/node_worker.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/boot/app-boot/src/units/u093a/inventory.rs
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'max-old-space-size|max_semi_space' 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- rust/apps/dsh rust/crates/cordis/src/js_bridge rust/apps/dsh-gpui
+python3 <static-analysis collection script recorded in shell history; output is static-analysis.json>
+
+## TypeScript oracle inspection
+nl -ba /Users/devin/repos/deepseek-harness/apps/desktop/README.md | sed -n '118,132p'
+nl -ba /Users/devin/repos/deepseek-harness/apps/cli/README.md | sed -n '40,52p'
+nl -ba /Users/devin/repos/deepseek-harness/packages/boot/plugin-manager/src/official-install-target.ts | sed -n '40,58p'
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+
+## Serialized runtime measurement reproduction
+# The exact runner is artifact ./run_measurement_locked.sh. It uses mkdir lock /tmp/dsh51-runtime-lock without stealing,
+# writes owner/pid inside, launches the manifest-verified binary, samples once per second for 105 seconds, terminates the tree,
+# analyzes RSS, removes /tmp/dsh51-memory-payload-node-attribution-profile, and releases the lock.
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/memory-payload-node-attribution/run_measurement_locked.sh
+
+# Runner internals:
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/memory-payload-node-attribution/measure_memory.py \
+  --shell /Users/devin/dsh-fleet51-runtime/dsh-gpui \
+  --artifact /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/memory-payload-node-attribution \
+  --isolated /tmp/dsh51-memory-payload-node-attribution-profile \
+  --duration 105 \
+  --interval 1
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/memory-payload-node-attribution/analyze_memory.py \
+  /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/memory-payload-node-attribution
+
+# Runtime environment created by measure_memory.py:
+HOME=/tmp/dsh51-memory-payload-node-attribution-profile/os-home
+DSH_HOME=/tmp/dsh51-memory-payload-node-attribution-profile/dsh-home
+DSH_DESKTOP_INSTANCE_DIR=/tmp/dsh51-memory-payload-node-attribution-profile/instance
+NPM_CONFIG_CACHE=/tmp/dsh51-memory-payload-node-attribution-profile/npm-cache
+DSH_REPORT_JS_RESIDENCY=1
+RUST_LOG=info
+
+## Post-run verification
+ps -p 6456,6475,6483,6798,9912 -o pid,ppid,stat,rss,args
+ls -ld /tmp/dsh51-memory-payload-node-attribution-profile

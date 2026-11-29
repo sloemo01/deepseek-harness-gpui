@@ -1,0 +1,37 @@
+{
+  "built_at": "2026-11-29T09:24:01.185045+00:00",
+  "candidate_commit": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+  "commit_matches": true,
+  "files": {
+    "dsh": {
+      "manifest_mtime": "2026-11-29T09:24:01.009701+00:00",
+      "manifest_sha256": "be62aee2580458e204500ab219d94e7d59dcc6fd544984ff34e035013b6ecea3",
+      "manifest_size": 58126752,
+      "mtime_epoch": 1795943835.9262266,
+      "mtime_exact_string_matches": false,
+      "mtime_iso": "2026-11-29T09:17:15.926227+00:00",
+      "note": "actual executable mtime differs from manifest file-entry timestamp; hash and size exactly match, and manifest built_at is the build completion/manifest emission time",
+      "path": "/tmp/dshcentralrel-target/release/dsh",
+      "sha256": "be62aee2580458e204500ab219d94e7d59dcc6fd544984ff34e035013b6ecea3",
+      "sha256_matches": true,
+      "size": 58126752,
+      "size_matches": true
+    },
+    "dsh-gpui": {
+      "manifest_mtime": "2026-11-29T09:24:01.073174+00:00",
+      "manifest_sha256": "cf5f032354012adb096204fa55e91c0b5eb1c6f6888c5e52fa1d6a26abd49a67",
+      "manifest_size": 59335840,
+      "mtime_epoch": 1795944052.3506298,
+      "mtime_exact_string_matches": false,
+      "mtime_iso": "2026-11-29T09:20:52.350630+00:00",
+      "note": "actual executable mtime differs from manifest file-entry timestamp; hash and size exactly match, and manifest built_at is the build completion/manifest emission time",
+      "path": "/tmp/dshcentralrel-target/release/dsh-gpui",
+      "sha256": "cf5f032354012adb096204fa55e91c0b5eb1c6f6888c5e52fa1d6a26abd49a67",
+      "sha256_matches": true,
+      "size": 59335840,
+      "size_matches": true
+    }
+  },
+  "generated_at": "2026-11-29T09:37:09.548514+00:00",
+  "manifest_path": "/Users/devin/dsh-fleet51-runtime/build-manifest.json"
+}

@@ -1,0 +1,137 @@
+[
+  {
+    "surface": "binary freshness",
+    "result": "pass",
+    "evidence": "manifest candidate_commit exactly 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0; sha256/size/mtime verified in binary-verification.json at 2026-11-29T09:28:48.307228Z"
+  },
+  {
+    "surface": "runtime serialization",
+    "result": "pass",
+    "evidence": "atomic mkdir /tmp/dsh51-runtime-lock acquired 2026-11-29T09:32:58Z, owner pid 56879, released 2026-11-29T09:33:17Z after process tree shutdown"
+  },
+  {
+    "surface": "shell executable profiles/filtering/dedupe",
+    "result": "pass-runtime",
+    "evidence": "terminal/shells RPC completed; profiles bash/zsh include -i"
+  },
+  {
+    "surface": "shell discovery default-first and menu order",
+    "result": "fail-runtime-confirmed",
+    "evidence": "terminal/shells order ['bash', 'zsh'] while created default shell is zsh; exact source uses BTreeMap/into_values (T51-12)"
+  },
+  {
+    "surface": "terminal/environment dimension and byte limits",
+    "result": "pass-runtime",
+    "evidence": "terminal/environment returned maxInputBytes 65536, maxCols 500, maxRows 200, scrollback 1000"
+  },
+  {
+    "surface": "terminal/create and same-id idempotency",
+    "result": "pass-runtime",
+    "evidence": "create and repeated same-id create returned same retained terminal lane-e2e-terminal"
+  },
+  {
+    "surface": "attach baseline ordering/no duplicate output",
+    "result": "pass-runtime",
+    "evidence": "snapshot frame seen writable=true; exact source broadcasts state before baseline insertion"
+  },
+  {
+    "surface": "typed input ack and end-to-end output",
+    "result": "pass-runtime",
+    "evidence": "input ack sequence 1; output marker e2emarker71a243f8 observed at output sequence 10"
+  },
+  {
+    "surface": "resize ack and sequence-gap rejection",
+    "result": "pass-runtime",
+    "evidence": "resize ack sequence 2; sequence 4 produced one Terminal input sequence has a gap error"
+  },
+  {
+    "surface": "explicit close/idempotent close/list cleanup",
+    "result": "pass-runtime",
+    "evidence": "terminal-close and repeat close succeeded; terminal-list-after-close is []"
+  },
+  {
+    "surface": "exited terminal close cleanup",
+    "result": "pass-runtime",
+    "evidence": "exit-code-7 terminal close removed it; remaining ids order-a/order-c"
+  },
+  {
+    "surface": "host restart inventory cleanup",
+    "result": "pass-runtime",
+    "evidence": "postrestart terminal count 0"
+  },
+  {
+    "surface": "direct Host close/create overlap cleanup",
+    "result": "pass-runtime",
+    "evidence": "16 iterations, leak_count 0, close_finished_before_create_count 4"
+  },
+  {
+    "surface": "deterministic insertion-ordered terminal list",
+    "result": "fail-static",
+    "evidence": "one runtime sample incidentally matched ({'created_order': ['order-a', 'order-b', 'order-c'], 'list_order': ['order-a', 'order-b', 'order-c'], 'matches': True}); implementation remains unordered HashMap values, so ordering is not contractually deterministic (T51-2)"
+  },
+  {
+    "surface": "attachment drop release broadcast",
+    "result": "fail-runtime-confirmed",
+    "evidence": "abrupt controller TCP close produced state_broadcast=False and frame_count equivalent 0 (T51-1)"
+  },
+  {
+    "surface": "agent creation total-capacity accounting",
+    "result": "fail-static",
+    "evidence": "T51-3: open_for_agent checks capacity before pending reservation and outside allocation_lock"
+  },
+  {
+    "surface": "retry after terminal-list failure",
+    "result": "fail-static",
+    "evidence": "T51-4: inventory.read(false) reuses cached failure"
+  },
+  {
+    "surface": "ended terminal replacement action",
+    "result": "fail-static",
+    "evidence": "T51-5: terminal-new-ended calls open_terminal(None), which creates a fresh UUID tab"
+  },
+  {
+    "surface": "missing terminal empty state",
+    "result": "fail-static",
+    "evidence": "T51-6: missingTerminal recovery UI absent from integrated GPUI body"
+  },
+  {
+    "surface": "agent roster removal cleanup",
+    "result": "fail-static",
+    "evidence": "T51-7: roster removal drops presentation without unmount/service close"
+  },
+  {
+    "surface": "fresh terminal initial writability",
+    "result": "fail-static",
+    "evidence": "T51-8: factory and mount independently spawn refresh without joined oracle-style loading/creation operation"
+  },
+  {
+    "surface": "client close/create ordering",
+    "result": "pass-static fixed",
+    "evidence": "F51-1: model.close joins operation_lock before remote.close; runtime close/create overlap leaks=0"
+  },
+  {
+    "surface": "dispose cleanup quiescence",
+    "result": "fail-static",
+    "evidence": "T51-9: dispose aborts/clears without joining stream/input/inventory/roster cleanup"
+  },
+  {
+    "surface": "keyboard/paste xterm encoding",
+    "result": "fail-static",
+    "evidence": "T51-10: integrated GPUI manual key mapping/raw paste; xterm parity helpers not integrated"
+  },
+  {
+    "surface": "terminal output selection/copy",
+    "result": "fail-static",
+    "evidence": "T51-11: static styled rows only; selection helpers not integrated"
+  },
+  {
+    "surface": "single scaled cursor presentation",
+    "result": "pass-static",
+    "evidence": "main.rs:16132-16157 renders one cursor overlay; no inner second cursor integration found"
+  },
+  {
+    "surface": "terminal sidebar visual parity changes since fleet50",
+    "result": "pass-mechanical-no-terminal-change",
+    "evidence": "fleet50-to-candidate-terminal-changed-lines.txt is empty; open_terminal/close_terminal_tab/terminal_key/apply_terminal_roster/sync_terminal_retention/integrated-render-body block hashes identical in main-terminal-block-stability.json"
+  }
+]

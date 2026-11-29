@@ -1,0 +1,62 @@
+===== stop_sequence_references =====
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/shortcuts/src/units/u144a/mod.rs:27:    pub stop_sequence_ms: u32,
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/shortcuts/src/units/u144a/mod.rs:33:            stop_sequence_ms: 500,
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:10:use super::stop::{StopSequence, StopTarget};
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:76:    sequence: StopSequence,
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:84:            sequence: StopSequence::new(Arc::new(move || interval_ms), Arc::new(|| {})),
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u121c/stop.rs:30:pub struct StopSequence {
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u121c/stop.rs:36:impl StopSequence {
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u121c/stop.rs:150:        let sequence = StopSequence::new(
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u121c/stop.rs:174:        let sequence = StopSequence::new(
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u121c/stop.rs:188:        let sequence = StopSequence::new(Arc::new(|| 100), Arc::new(|| {}));
+
+
+===== escape_shortcut_references =====
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:4://! [`EscapeKeyEvent`]/[`EscapeTargetFacts`]. The ordering and invalidation rules
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:14:pub struct EscapeKeyEvent {
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:24:impl EscapeKeyEvent {
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:39:pub struct EscapeTargetFacts {
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:50:impl EscapeTargetFacts {
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:75:pub struct EscapeShortcut {
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:80:impl EscapeShortcut {
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:94:        key: EscapeKeyEvent,
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:95:        target: &EscapeTargetFacts,
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:162:        let mut shortcut = EscapeShortcut::new(Duration::from_millis(800), Arc::new(Binding));
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:166:        let facts = EscapeTargetFacts {
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:169:            ..EscapeTargetFacts::default()
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:171:        let key = EscapeKeyEvent {
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:173:            ..EscapeKeyEvent::default()
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:176:        assert!(shortcut.keydown(EscapeKeyEvent::default(), &facts, cancel.clone()));
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:177:        assert!(shortcut.keydown(EscapeKeyEvent::default(), &facts, cancel));
+
+
+===== cancel_host_route_references =====
+
+
+===== fixed_stop_references =====
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u121a/apply.rs:395:pub fn fixed_stop_shortcut() -> FixedShortcutSpec {
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u121a/apply.rs:397:        id: "response.stop",
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-shortcuts/src/units/u142c/mod.rs:59:/// `response.stop` stays after the other fixed input actions.
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-shortcuts/src/units/u142c/mod.rs:62:        id == "response.stop",
+
+
+===== stop_sequence_ms_references =====
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/shortcuts/src/units/u144a/mod.rs:27:    pub stop_sequence_ms: u32,
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/shortcuts/src/units/u144a/mod.rs:33:            stop_sequence_ms: 500,
+
+
+===== prompt_error_projection_references =====
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u119c/mod.rs:6:pub mod prompt_error;
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u119c/mod.rs:22:pub use prompt_error::{PromptErrorSurface, PromptOperation, prompt_error_text};
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:20:pub struct PromptErrorSurface {
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:28:impl PromptErrorSurface {
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:55:pub fn prompt_error_text(
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:57:    error: &PromptErrorSurface,
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:82:        let error = PromptErrorSurface::send("session/writer-held", "held", None);
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:84:            prompt_error_text("en", &error, None),
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:91:        let error = PromptErrorSurface::send(
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:97:            prompt_error_text("en", &error, None),
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:104:        let error = PromptErrorSurface::send("session/internal", "boom", None);
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:106:            prompt_error_text("en", &error, None),
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:109:        let stop = PromptErrorSurface::stop("session/not-running", "nothing running");
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:111:            prompt_error_text("en", &stop, None),

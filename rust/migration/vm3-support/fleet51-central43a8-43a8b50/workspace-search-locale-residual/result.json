@@ -1,0 +1,109 @@
+{
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/workspace-search-locale-residual",
+  "artifact_files": [
+    "binary-verification.txt",
+    "commands.log",
+    "compare_sidebar_files_locales.py",
+    "defects.json",
+    "evidence.md",
+    "integration-wiring-scan.json",
+    "logs/runtime-capture.log",
+    "pass-fail-matrix.json",
+    "probe_unicode_order_highlight.py",
+    "rendered-key-scan.json",
+    "ripgrep-symlink-probe.json",
+    "runtime-lock-status.txt",
+    "scan_rendered_keys.py",
+    "screenshots/STATUS.json",
+    "sidebar-files-locale-diff.json",
+    "source-excerpts.txt",
+    "source-identity.json",
+    "unicode-order-highlight-probe.json",
+    "result.json"
+  ],
+  "binary_built_at": "",
+  "candidate_commit": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+  "central_commit": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+  "cleanup": {
+    "completed_at": "2026-11-29T09:33:36.472458Z",
+    "planned_temp": [
+      "/tmp/dsh51-wsl-src",
+      "/tmp/dsh51-wsl-oracle",
+      "/tmp/dsh51-rgprobe"
+    ],
+    "removed_temp": [
+      "/tmp/dsh51-wsl-src",
+      "/tmp/dsh51-wsl-oracle",
+      "/tmp/dsh51-rgprobe"
+    ]
+  },
+  "constraints": {
+    "branch_switch": false,
+    "cargo_builds": false,
+    "commits": false,
+    "dependency_installs": false,
+    "extra_worktrees": false,
+    "large_runtime_state_copied": false,
+    "product_source_modified": false,
+    "prs": false,
+    "pushes": false
+  },
+  "defect_count": 15,
+  "fixed_fleet45_defects": [],
+  "lane": "workspace-search-locale-residual",
+  "new_defects": [],
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "partially_fixed_or_changed_fleet45_defects": [
+    "D5",
+    "D15"
+  ],
+  "passes": [
+    "Exact-candidate static source inspection; no mutable checkout used",
+    "All 8 sidebarFiles dictionaries byte-for-byte oracle-identical (424 keys per side, zero diffs)",
+    "No currently renderable file-search locale key is missing; raw-key fallback is not reachable for those keys",
+    "fleet45 two-second polling trigger remains removed",
+    "Focused main workspace/search functions and all behavior-bearing ui-sidebar-files/workspace_files files are byte-identical to fleet50, confirming central refactors did not remediate this seam"
+  ],
+  "residual_fleet45_defects": [
+    "D1",
+    "D2",
+    "D3",
+    "D4",
+    "D5",
+    "D6",
+    "D7",
+    "D8",
+    "D9",
+    "D10",
+    "D11",
+    "D12",
+    "D13",
+    "D14",
+    "D15"
+  ],
+  "runtime": {
+    "binary_mtime_verification": "dsh and dsh-gpui sha256/size match manifest; filesystem mtimes 2026-11-29T01:17:15-0800 and 2026-11-29T01:20:52-0800 do not equal manifest mtime fields 2026-11-29T09:24:01Z",
+    "binary_mtime_verified_at": "2026-11-29T09:29:00Z",
+    "binary_sha256_size_verified_at": "2026-11-29T09:29:00Z",
+    "evidence": [
+      "binary-verification.txt",
+      "runtime-lock-status.txt",
+      "logs/runtime-capture.log",
+      "screenshots/STATUS.json"
+    ],
+    "launch_timestamp": "",
+    "manifest_built_at": "2026-11-29T09:24:01.185045+00:00",
+    "manifest_candidate_exact": true,
+    "manifest_status": "present_exact_candidate",
+    "reason": "/tmp/dsh51-runtime-lock was owned by another fleet51 lane at observation; no lock stolen, no stale/ambiguous binary used, no product process launched",
+    "screenshot_timestamp": "",
+    "status": "blocked_before_launch"
+  },
+  "stale_fleet45_evidence": [
+    "D5 exact quoted mutation-menu literals are absent because menu shape changed",
+    "D15 every-two-second polling trigger is fixed"
+  ],
+  "status": "fail",
+  "summary": "fail: exact-candidate static/oracle comparison confirms 15 workspace file-search defects remain residual or changed-residual at 43a8b500: Unicode/IME input, empty-state omission wiring, incomplete/failure/pending state integration, localization, count/collation/highlight semantics, row geometry, backend ripgrep contract, noWorkspace, and refresh loading. sidebarFiles dictionaries and currently renderable raw-key coverage pass. fleet45 two-second polling remains fixed, but refresh-loading residual remains. Runtime GUI was blocked by another lane-owned runtime lock; exact manifest sha256/size matched but manifest mtime fields differed from binary filesystem mtimes, so no process was launched.",
+  "validated_at": "2026-11-29T09:32:12.711985Z"
+}

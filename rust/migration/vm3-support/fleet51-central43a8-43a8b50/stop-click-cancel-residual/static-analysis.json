@@ -1,0 +1,37 @@
+{
+  "candidate_commit": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+  "files": {
+    "candidate_cancel_path": "static/candidate-client-session-excerpts.txt",
+    "candidate_inputbar": "static/candidate-inputbar-excerpts.txt",
+    "candidate_prompt_error": "static/candidate-prompt-error-excerpts.txt",
+    "candidate_shell": "static/candidate-gpui-shell-excerpts.txt",
+    "oracle": "static/oracle-excerpts.txt",
+    "running_snapshot_path": "static/running-snapshot-path.txt",
+    "running_status_wiring": "static/running-status-wiring.txt"
+  },
+  "generated_at": "2026-11-29T09:36:21.097139Z",
+  "oracle_comparison": {
+    "failure_surface": {
+      "candidate": "session.rs:625-631 records PromptOperation::Stop in snapshot.prompt_error, but rust/apps/dsh-gpui/src/main.rs:13697-13700 independently writes failure text to runtime.error; main.rs:19082-19083 hardcodes notice/toast to None; main.rs:19956-19960 appends runtime.error as transcript Row::Error. Exact git grep found no prompt_error consumer under rust/apps.",
+      "oracle": "InputBar.tsx:71 reads session.promptError; 131-141 derives localized toast copy; 439-447 renders keyed Toast; apply.ts:262-266 deliberately swallows cancel rejection because promptError is the surface; service.ts:553-558 documents queue preservation and promptError failure surfacing.",
+      "result": "oracle mismatch residual"
+    },
+    "primary_stop_shape": {
+      "candidate": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:175-190 mirrors primary_stops/primary_disabled; lines 635-642 emit InputBarEvent::Stop; lines 1115-1156 select stop-fill and install the primary click handler.",
+      "oracle": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:376-397: primaryStops = running && subagent === null && !sending && (empty || blocked !== undefined); onPrimary invokes stopAction when primaryStops.",
+      "result": "mechanically matching shape"
+    },
+    "queue_preserving_cancel": {
+      "candidate": "rust/crates/api/session-controller/src/units/u002/commands.rs:837-860 delegates cancel_user_keep_inbox; u002/live.rs:268-271 passes CancelCause::User,true; core/agent/src/live.rs:995-1023 skips clear_inbox when keep_inbox is true.",
+      "oracle": "packages/api/session-controller/src/commands.ts:524-541 calls agent.cancel(..., { keepInbox: true }).",
+      "result": "mechanically matching shape"
+    },
+    "running_state_path": {
+      "candidate_path": "main.rs:18914-18934 reads session.snapshot().running; session.rs:389-393 projects state.running; session.rs:1008-1028 changes it only through handle_running; manager.rs:846-861 handle_session_status is the live-edge entry point.",
+      "negative_exact_grep": "At exact candidate, rust/apps plus rust/crates contain event catalog/forwarding declarations for api-session/status, but no Session Controller emission of agent/status as api-session/status, no production caller of ClientSessions.handle_session_status, and no observe_agent_running_status bridge. GPUI remote.rs consumes only SessionControlFrame projection frames, whose manager handler seeds/applies projection values and never calls handle_running.",
+      "oracle": "packages/api/session-controller/src/index.ts:210-212 emits api-session/status on every agent/status edge; client/index.ts:125-129 subscribes and calls handleSessionStatus; manager.ts:707-710 records the mutation and session.handleRunning.",
+      "result": "oracle live running-status event chain missing; static cause consistent with runtime missing Stop control"
+    }
+  },
+  "typescript_oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96"
+}

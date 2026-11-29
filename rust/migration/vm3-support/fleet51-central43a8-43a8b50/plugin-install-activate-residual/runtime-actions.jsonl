@@ -1,0 +1,28 @@
+{"action": "binary_verified", "built_at": "2026-11-29T09:24:01.185045+00:00", "utc": "2026-11-29T09:35:31.970516Z"}
+{"action": "lock_wait", "owner": "lane=slash-enter-execution-residual; pid=68487; acquired_at=2026-11-29T09:35:19.813178Z", "utc": "2026-11-29T09:35:31.970628Z"}
+{"action": "lock_wait", "owner": "lane=choose-workspace-picker pid=65910 token=1795944815726141000; acquired=2026-11-29T09:35:34.425972Z", "utc": "2026-11-29T09:35:34.989410Z"}
+{"action": "lock_wait", "owner": "lane=right-sidebar-panels-residual; pid=85566; acquired=2026-11-29T09:35:47.974623Z", "utc": "2026-11-29T09:35:48.079921Z"}
+{"action": "lock_wait", "owner": "lane=prompt-error-cancel-surface; pid=86480; acquired_at=2026-11-29T09:36:13.792962Z", "utc": "2026-11-29T09:36:14.214663Z"}
+{"action": "lock_wait", "owner": "lane=runtime-smoke-version-preview; pid=92248; acquired=2026-11-29T09:36:41.336212Z", "utc": "2026-11-29T09:36:41.345925Z"}
+{"action": "lock_wait", "owner": "lane=file-glob-grep-tools-residual; pid=95719; acquired=2026-11-29T09:36:57Z", "utc": "2026-11-29T09:36:58.434479Z"}
+{"action": "lock_wait", "owner": "lane=composer-icons-geometry-residual; pid=98014; acquired=2026-11-29T09:40:13.062267Z", "utc": "2026-11-29T09:40:13.873137Z"}
+{"action": "lock_wait", "owner": "lane=slash-enter-execution-residual; pid=597; acquired_at=2026-11-29T09:40:30.266824Z", "utc": "2026-11-29T09:40:30.989149Z"}
+{"action": "lock_wait", "owner": "lane=runtime-smoke-version-preview; pid=98905; acquired=2026-11-29T09:40:46.681147Z", "utc": "2026-11-29T09:40:47.062075Z"}
+{"action": "lock_wait", "owner": "lane=commands-compact-export-feedback-residual; pid=1366; acquired=2026-11-29T09:41:01Z", "utc": "2026-11-29T09:41:02.124215Z"}
+{"action": "lock_wait", "owner": "lane=file-glob-grep-tools-residual; pid=10282; acquired=2026-11-29T09:41:16Z", "utc": "2026-11-29T09:41:16.204441Z"}
+{"action": "lock_acquired", "pid": 86287, "utc": "2026-11-29T09:44:30.832196Z"}
+{"action": "cli_install_launch", "binary": "/Users/devin/dsh-fleet51-runtime/dsh", "profile": "fleet51plug", "spec": "/tmp/dsh51-plugin-install-activate-residual/pkg", "utc": "2026-11-29T09:44:30.836852Z"}
+{"action": "cli_install_complete", "activation_persisted": true, "bundles": ["@deepseek-ai/dsh-base", "aaa-fleet51-plugin"], "dependencies": {"aaa-fleet51-plugin": "link:/tmp/dsh51-plugin-install-activate-residual/pkg"}, "exit_code": 0, "finished_utc": "2026-11-29T09:44:31.103598Z", "launch_utc": "2026-11-29T09:44:30.836634Z", "package_json_present": true, "stderr_bytes": 113, "stdout_bytes": 297, "utc": "2026-11-29T09:44:31.103927Z"}
+{"action": "profile_evidence", "files": {"cordis.patch.yml": {"bytes": 22, "sha256": "cce6ba120b6db04a89a2bab7c11672b8409298dc8ebfa294d895d34d039dc13a"}, "desktop-backend/settings.json": {"bytes": 214, "sha256": "3ebfb254f83e496c6eba021071389e9d9916f31ddc98a8e21f1d469882de149a"}, "package.json": {"bytes": 211, "sha256": "eafc5b4ebc3e702e8aaee00f6012ae1d76ef8ea24b8bbe03a003f369c5d2934f"}}, "tag": "before", "utc": "2026-11-29T09:44:31.104451Z"}
+{"action": "gui_launch", "binary": "/Users/devin/dsh-fleet51-runtime/dsh-gpui", "cwd": "/Users/devin/dsh-central-baea", "launch_utc": "2026-11-29T09:44:31.104543Z", "utc": "2026-11-29T09:44:31.104569Z"}
+{"action": "gui_launched", "pid": 13197, "utc": "2026-11-29T09:44:31.106401Z"}
+{"action": "backend_ready_wait", "ready": true, "returncode": null, "utc": "2026-11-29T09:44:46.240118Z"}
+{"action": "screenshot", "bytes": 73373, "file": "01-initial.png", "sha256": "310fe736d601878641573c8a03f4c749d4ebfda28c753e757499df2dc166f701", "utc": "2026-11-29T09:44:52.887981Z", "window": [160, 190, 1280, 820], "window_id": "1191"}
+{"action": "click", "label": "sidebar-plugins", "relative": [60, 157], "utc": "2026-11-29T09:44:53.020883Z", "x": 220, "y": 347}
+{"action": "screenshot", "bytes": 64756, "file": "02-plugins-panel.png", "sha256": "9c75585f2f6c28f5143532cd99eb1db60e60216bd03499c403c29e4020e51f88", "utc": "2026-11-29T09:44:57.541421Z", "window": [160, 190, 1280, 820], "window_id": "1191"}
+{"action": "profile_evidence", "files": {"cordis.patch.yml": {"bytes": 22, "sha256": "cce6ba120b6db04a89a2bab7c11672b8409298dc8ebfa294d895d34d039dc13a"}, "desktop-backend/settings.json": {"bytes": 1405, "sha256": "b430ec25a77fabf5ac87493d36b85a7a9a0c4f8ab2569c33b93e90f42f9f85f2"}, "package.json": {"bytes": 211, "sha256": "eafc5b4ebc3e702e8aaee00f6012ae1d76ef8ea24b8bbe03a003f369c5d2934f"}}, "tag": "after-open", "utc": "2026-11-29T09:44:57.542074Z"}
+{"action": "accessibility_dump", "returncode": 0, "stderr": "", "stdout_bytes": 44, "utc": "2026-11-29T09:44:57.613948Z"}
+{"action": "runtime_probe_complete", "utc": "2026-11-29T09:44:57.614044Z"}
+{"action": "kill_tree", "pids": [13198, 13320, 13197], "utc": "2026-11-29T09:44:57.623515Z"}
+{"action": "profile_evidence", "files": {"cordis.patch.yml": {"bytes": 22, "sha256": "cce6ba120b6db04a89a2bab7c11672b8409298dc8ebfa294d895d34d039dc13a"}, "desktop-backend/settings.json": {"bytes": 1405, "sha256": "b430ec25a77fabf5ac87493d36b85a7a9a0c4f8ab2569c33b93e90f42f9f85f2"}, "package.json": {"bytes": 211, "sha256": "eafc5b4ebc3e702e8aaee00f6012ae1d76ef8ea24b8bbe03a003f369c5d2934f"}}, "tag": "final", "utc": "2026-11-29T09:44:58.640323Z"}
+{"action": "lock_release", "pid": 86287, "utc": "2026-11-29T09:44:58.641100Z"}

@@ -1,0 +1,108 @@
+{
+  "generated_at": "2026-11-29T09:35:44.984423+00:00",
+  "candidate_commit": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+  "rows": [
+    {
+      "surface": "artifact/source freshness",
+      "probe": "exact candidate static source",
+      "oracle_expectation": "inspect exact central candidate only",
+      "observed": "PASS: all candidate excerpts read with git show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:<path>; mutable parent branch not used",
+      "result": "pass"
+    },
+    {
+      "surface": "oracle comparison",
+      "probe": "TypeScript oracle references",
+      "oracle_expectation": "mechanical oracle comparison with file/line refs",
+      "observed": "PASS: oracle HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96 excerpted into oracle-excerpts.txt; refs in evidence.md",
+      "result": "pass"
+    },
+    {
+      "surface": "runtime freshness",
+      "probe": "fleet51 manifest binary",
+      "oracle_expectation": "candidate_commit exact and sha256/size match before launch",
+      "observed": "PASS: manifest commit exact; dsh sha256 be62aee2580458e204500ab219d94e7d59dcc6fd544984ff34e035013b6ecea3 and size 58126752 matched; built_at 2026-11-29T09:24:01.185045+00:00; verified_at 2026-11-29T09:31:52Z; mtime recorded: actual dsh 2026-11-29T09:17:15.926227+00:00 vs manifest file-entry 2026-11-29T09:24:01.009701+00:00 (metadata timestamp mismatch, exact hash/size match); see binary-freshness.json",
+      "result": "pass"
+    },
+    {
+      "surface": "runtime serialization",
+      "probe": "/tmp/dsh51-runtime-lock",
+      "oracle_expectation": "acquire mkdir lock before launching product processes and release after cleanup",
+      "observed": "PASS: second measurement acquired legitimately at 2026-11-29T09:32:00Z after 7.658s; owner lane=workspace-ownership-race pid=41244; released before 09:32:25Z; temp runtime absent",
+      "result": "pass"
+    },
+    {
+      "surface": "duplicate prevention",
+      "probe": "same-process concurrent named session/create",
+      "oracle_expectation": "requests naming one identity run in arrival order and reuse one blank",
+      "observed": "PASS RUNTIME: 8/8 concurrent creates returned wo-held-1795944720; no errors; distinct_ids length 1",
+      "result": "pass"
+    },
+    {
+      "surface": "duplicate prevention",
+      "probe": "cross-process create while writer held",
+      "oracle_expectation": "written named blank stays unchanged and contender receives minted replacement",
+      "observed": "PASS RUNTIME: Host B returned session-2a29882f-af3f-4a6e-bbff-9c28bcf8db31, not held id",
+      "result": "pass"
+    },
+    {
+      "surface": "ownership write contract",
+      "probe": "production session/create uses oracle Agent-ownership command plane",
+      "oracle_expectation": "session/create delegates to agents.createSession / command controller",
+      "observed": "FAIL STATIC: unary endpoint is direct at backend.rs:5093-5102; implementation uses runtime.create_session/flush_session at backend.rs:4021-4029 despite installed command port at 2510-2518/2563",
+      "result": "fail"
+    },
+    {
+      "surface": "ownership write contract",
+      "probe": "foreign session/rename while writer held",
+      "oracle_expectation": "resolve owning Agent and return session/writer-held with sessionId; no durable append",
+      "observed": "FAIL RUNTIME+STATIC: foreign write rejected and absent from durable log, but error was session/unavailable details {} instead of session/writer-held with sessionId; direct append_events maps resume failure at backend.rs:2899-2906",
+      "result": "fail"
+    },
+    {
+      "surface": "ownership write contract",
+      "probe": "owner rename valid title",
+      "oracle_expectation": "owner can append exactly one durable session/title with authoritative seq",
+      "observed": "PASS RUNTIME: owner rename returned seq 0/title owner rename; exactly one durable occurrence",
+      "result": "pass"
+    },
+    {
+      "surface": "write-handle lifecycle",
+      "probe": "creation/resume/activation failure rollback",
+      "oracle_expectation": "failure rejects only after scope and acquired write-handle cleanup finish",
+      "observed": "FAIL STATIC: detach_without_close at runtime.rs:482-490 used at 538/582/623 does not close writer; activation failure at live.rs:852-900 removes state without completed close; direct flush failure at backend.rs:4026-4029 post-publication",
+      "result": "fail"
+    },
+    {
+      "surface": "blankness race",
+      "probe": "blankness/turn-start recheck timing and writer rollback",
+      "oracle_expectation": "blankness veto occurs pre-publication under acquired writer",
+      "observed": "FAIL STATIC: u002 resumes/activates before is_blank; production direct resolve_session_create resumes at backend.rs:3883-3884 then mints at 3891/3903 on post-acquisition turn/start without closing the acquired writer; oracle vetoes pre-publication with rollback",
+      "result": "fail"
+    },
+    {
+      "surface": "recovery after relaunch",
+      "probe": "SIGKILLed owner then relaunch prior blank",
+      "oracle_expectation": "kernel lock released; prior blank reclaimed rather than duplicated",
+      "observed": "PASS RUNTIME: Host A SIGKILLed at 2026-11-29T09:32:02Z; Host C create reused wo-held-1795944720; held id appears once in session list",
+      "result": "pass"
+    },
+    {
+      "surface": "lease mechanics",
+      "probe": "kernel lease parity",
+      "oracle_expectation": "nonblocking exclusive lock plus inode/dev verification; close/process death releases ownership",
+      "observed": "PASS STATIC+RUNTIME: u020b/mod.rs:1105-1164 implements flock/inode/dev/Drop unlock matching oracle lease.ts:90-134; relaunch probe passed",
+      "result": "pass"
+    },
+    {
+      "surface": "projection identity",
+      "probe": "cold/live projection token namespaces",
+      "oracle_expectation": "per-Session projection cells identity-keyed; a blank minted replacement never inherits held title",
+      "observed": "FAIL RUNTIME+STATIC: minted title null before held read, then became \"owner rename\" after held projection read while minted asOfSeq stayed -1; backend and live numeric token allocators both start at 1 and registry keys cells by token string",
+      "result": "fail"
+    }
+  ],
+  "summary_counts": {
+    "pass": 9,
+    "fail": 5
+  }
+}

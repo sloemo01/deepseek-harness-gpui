@@ -1,0 +1,30 @@
+    fn toggle_composer_command_menu(&mut self, cx: &mut Context<Self>) {
+        let draft = self.composer_draft_text(cx);
+        if detect_trigger(
+            &draft,
+            draft.len(),
+            TriggerGuard {
+                tier: GuardTier::Plain,
+            },
+        )
+        .is_some()
+        {
+            cx.notify();
+            return;
+        }
+        let mut next = draft;
+        if !next.is_empty() && !next.ends_with([' ', '\n']) {
+            next.push(' ');
+        }
+        next.push('/');
+        self.composer.update(cx, |bar, cx| {
+            bar.editor().update(cx, |input, cx| {
+                input.set_draft(Draft::new(&next), cx);
+            });
+        });
+        cx.notify();
+    }
+
+    fn toggle_terminal(&mut self, _: &ToggleTerminal, _: &mut Window, cx: &mut Context<Self>) {
+        self.terminal_sidebar.toggle_expanded();
+        cx.notify();

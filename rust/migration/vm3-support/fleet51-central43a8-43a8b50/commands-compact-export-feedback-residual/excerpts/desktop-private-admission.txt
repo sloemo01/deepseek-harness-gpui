@@ -1,0 +1,4 @@
+# exact commit 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 rust/apps/dsh/src/desktop.rs:166-168
+   166	    let admission = DesktopAdmission::new(secret, DESKTOP_PEER.into());
+   167	    let mut router = RpcRouter::new(Arc::new(admission));
+   168	    let llm_runtime = runtime.booted.runtime.get::<LlmRuntime>("llm");

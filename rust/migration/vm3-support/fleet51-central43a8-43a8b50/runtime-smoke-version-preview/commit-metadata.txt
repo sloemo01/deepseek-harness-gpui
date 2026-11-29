@@ -1,0 +1,17 @@
+candidate commit metadata
+commit=43a8b500b647d1f89bd4100fd6a8a2da04bec9a0
+author=Nehal K <sloemodzn@gmail.com>
+date=2026-11-29T01:19:42-08:00
+subject=Group native General settings and enable scrollbar dragging
+
+typescript oracle
+commit=4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+date=2026-11-22T16:50:28+08:00
+subject=Merge pull request #8961 from deepseek-harness/worktree-release-dsh-0.2.3-alpha.2
+
+relevant blob continuity
+rust/crates/client/ui-settings-models/src/units/u155c/welcome_view.rs old=1fde3a9bc706b9fdcc19c23c0e220676d41434b9 new=1fde3a9bc706b9fdcc19c23c0e220676d41434b9
+rust/apps/dsh-gpui/src/main.rs old=2029d100da008ff61b9ecdc3b2544d224c0dc71d new=ce7f4304788b92e42ad23317d8f9a3a52360ff9d
+rust/apps/dsh/src/config.rs old=753a82481efc11a36e9706b7f05999d2597f6d48 new=a154a4a4e99fa8b63267b17bbb35044799b2b3f7
+rust/apps/dsh/src/main.rs old=b99060ae9ad0cc2cf64d9b8989f7682e6ed1d971 new=84882b7c1f7e7ab404d96ec20ff114663c75c97b
+rust/crates/client/ui-settings-models/src/units/u155c/copy.rs old=8314d096a7ed6bff6a7136769025d188b3df78e9 new=8314d096a7ed6bff6a7136769025d188b3df78e9

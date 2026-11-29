@@ -1,0 +1,86 @@
+[
+  {
+    "check": "Browser guide card/menu/shortcut access",
+    "result": "fail-runtime+static",
+    "classification": "residual",
+    "evidence": "runtime crop has exactly 3 cards and no Browser; More menu only Browse/Create; zero menu entries and no browser.new in exact source"
+  },
+  {
+    "check": "Browser real web carrier/load completion",
+    "result": "fail-static",
+    "classification": "residual",
+    "evidence": "MemoryBrowserFrame says it does not render; no production consumer in exact grep"
+  },
+  {
+    "check": "Browser start/restore/chrome structure",
+    "result": "partial-static-subsumed",
+    "classification": "residual",
+    "evidence": "chrome/restore shell exists but is inaccessible through fresh paths and carrierless"
+  },
+  {
+    "check": "Terminal missing-terminal recovery state",
+    "result": "fail-static",
+    "classification": "residual",
+    "evidence": "integrated main.rs no TerminalBodyView/MissingTerminal; normal screen plus generic footer"
+  },
+  {
+    "check": "Unknown tab fallback",
+    "result": "fail-static",
+    "classification": "residual",
+    "evidence": "unknown kind enters Start-guide else, not tab.unavailable"
+  },
+  {
+    "check": "Collapsed/empty sidebar seed behavior",
+    "result": "pass-static-not-a-defect",
+    "classification": "pass",
+    "evidence": "oracle intentionally seeds guide on expansion; Rust controller does same"
+  },
+  {
+    "check": "Shell chooser rows/basic missing-state implementation",
+    "result": "pass-static+runtime-basic",
+    "classification": "pass",
+    "evidence": "exact source implements loading/error+retry/empty/34px rows; runtime menu shows bash selected and zsh rows"
+  },
+  {
+    "check": "Interactive shell prompt input/default writability",
+    "result": "pass-runtime",
+    "classification": "fixed",
+    "evidence": "05-terminal-echo-rightcrop620.png shows RSP51_WRITABLE_OK output and bash-5.3$ prompt, no read-only/take-control row"
+  },
+  {
+    "check": "Guide card width/min-height/gap/basic geometry",
+    "result": "pass-static+runtime",
+    "classification": "pass",
+    "evidence": "380px width, 56px min-height, 14px gap, 20/14 padding, 26px icon boxes; runtime crop consistent"
+  },
+  {
+    "check": "Default right sidebar width geometry",
+    "result": "pass-static+runtime",
+    "classification": "pass",
+    "evidence": "1280px window, crop boundary implies 576px dock = 0.45*1280; constants min 300/max 0.7/default 0.45 match oracle"
+  },
+  {
+    "check": "Default guide order/vertical geometry",
+    "result": "fail-runtime+static",
+    "classification": "residual",
+    "evidence": "Browser card absent; More tools directly follows New terminal"
+  },
+  {
+    "check": "Workspace shortcut chip/binding exactness",
+    "result": "fail-runtime+static",
+    "classification": "residual",
+    "evidence": "visible \u2325\u2318P, oracle desktop \u2318P, candidate binding secondary-shift-f"
+  },
+  {
+    "check": "Guide overflow safe centering",
+    "result": "fail-static",
+    "classification": "residual",
+    "evidence": "plain justify_center with overflow_y_scroll"
+  },
+  {
+    "check": "Existing Files reveal closes guide",
+    "result": "fail-static",
+    "classification": "residual",
+    "evidence": "early return before guide close"
+  }
+]

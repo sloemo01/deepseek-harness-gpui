@@ -1,0 +1,121 @@
+{
+  "generated_at": "2026-11-29T09:44:00Z",
+  "rows": [
+    {
+      "surface": "exact-candidate static source discipline",
+      "verdict": "pass",
+      "evidence": "git show at exact commit; oracle 4b399c39"
+    },
+    {
+      "surface": "fleet51 binary manifest/hash freshness",
+      "verdict": "pass",
+      "evidence": "dsh and dsh-gpui sha256 match manifest built 2026-11-29T09:24:01Z"
+    },
+    {
+      "surface": "runtime lock serialized execution",
+      "verdict": "pass",
+      "evidence": "archive-probe run acquired fairly 09:41:01Z, released 09:41:16Z; no stale lock stealing"
+    },
+    {
+      "surface": "runtime /compact commands/execute",
+      "verdict": "fail CEF51-01",
+      "evidence": "HTTP 404 not found at 09:41:14Z"
+    },
+    {
+      "surface": "runtime /feedback commands/execute",
+      "verdict": "fail CEF51-01",
+      "evidence": "HTTP 404 not found; zero feedback/command lifecycle events"
+    },
+    {
+      "surface": "runtime /export commands/execute",
+      "verdict": "fail CEF51-01",
+      "evidence": "HTTP 404 not found for bare and argument forms"
+    },
+    {
+      "surface": "runtime export HEAD/GET private owner credential",
+      "verdict": "fail CEF51-08",
+      "evidence": "HEAD 401, GET 401 unauthorized; no ZIP magic"
+    },
+    {
+      "surface": "commands/execute production endpoint",
+      "verdict": "fail CEF51-01",
+      "evidence": "runtime HTTP 404 for all six command cases; contract/static grep agree"
+    },
+    {
+      "surface": "boot/backend command-registry unity",
+      "verdict": "fail CEF51-01",
+      "evidence": "two distinct CommandRuntime::new instances"
+    },
+    {
+      "surface": "commands/list effective catalog",
+      "verdict": "fail CEF51-01",
+      "evidence": "backend registry disconnected; exact-candidate cross-lane runtime returned []"
+    },
+    {
+      "surface": "/compact production execution",
+      "verdict": "fail CEF51-02",
+      "evidence": "no compaction projection/real Agent"
+    },
+    {
+      "surface": "/feedback durable execution",
+      "verdict": "fail CEF51-03",
+      "evidence": "hollow session lacks append"
+    },
+    {
+      "surface": "feedback recordInput:false privacy",
+      "verdict": "pass-shaped but unreachable",
+      "evidence": "native runtime carries flag but production cannot reach handler"
+    },
+    {
+      "surface": "Host unmatched admission core",
+      "verdict": "pass-shaped but unreachable",
+      "evidence": "runtime returns None; endpoint absent"
+    },
+    {
+      "surface": "GPUI detached unmatched surfacing",
+      "verdict": "fail CEF51-04",
+      "evidence": "Ok(false) discarded"
+    },
+    {
+      "surface": "/export post-success download/modal",
+      "verdict": "fail CEF51-05",
+      "evidence": "no listener/route use"
+    },
+    {
+      "surface": "session-menu download artifact",
+      "verdict": "fail CEF51-06",
+      "evidence": "fixed JSON overwrite"
+    },
+    {
+      "surface": "export archive service equivalence",
+      "verdict": "fail CEF51-07",
+      "evidence": "authenticated runtime HEAD/GET 500, no ZIP; native sessionPersistence/sessions lack faithful projections and become methodless placeholders"
+    },
+    {
+      "surface": "export archive streaming/backpressure",
+      "verdict": "fail CEF51-07",
+      "evidence": "route and bridge use arrayBuffer full buffering; runtime never reaches ZIP"
+    },
+    {
+      "surface": "export route desktop-owner authentication",
+      "verdict": "fail CEF51-08",
+      "evidence": "runtime HEAD/GET 401 with private dsh-desktop-session cookie; no desktop auth composition"
+    },
+    {
+      "surface": "fleet45 direct command_handlers.rs defects",
+      "verdict": "stale/superseded",
+      "evidence": "file deleted; replacement plane still defective"
+    },
+    {
+      "surface": "fleet45 inactive Rust-native archive port",
+      "verdict": "stale/superseded",
+      "evidence": "production issue is hybrid bridge CEF51-07"
+    },
+    {
+      "surface": "runtime authenticated export archive",
+      "verdict": "fail CEF51-07",
+      "evidence": "signed-owner HEAD/GET 500; GET body exactly \"session log export failed to read the stored log\"; no ZIP magic"
+    }
+  ],
+  "finalized_at": "2026-11-29T09:44:33Z"
+}

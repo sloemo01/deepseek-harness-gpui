@@ -1,0 +1,66 @@
+5160	        );
+5161	        let composer_focus = composer.read(cx).editor().read(cx).focus_handle(cx);
+5162	        window.focus(&composer_focus);
+5163	        let composer_events = cx.subscribe_in(
+5164	            &composer,
+5165	            window,
+5166	            |this, _input, event, window, cx| match event {
+5167	                InputBarEvent::DraftChanged(_) => {
+5168	                    this.command_menu_highlight = 0;
+5169	                    cx.notify();
+5170	                }
+5171	                InputBarEvent::Submit { draft, mode, .. } => {
+5172	                    let trimmed = draft.trim();
+5173	                    let command = trimmed
+5174	                        .strip_prefix('/')
+5175	                        .and_then(|line| line.split_whitespace().next())
+5176	                        .and_then(|name| {
+5177	                            let session_id = this.runtime.read(cx).active_session_id.clone()?;
+5178	                            this.command_catalog
+5179	                                .get(session_id.as_str())
+5180	                                .and_then(|commands| {
+5181	                                    commands.iter().find(|command| {
+5182	                                        command.name == name
+5183	                                            || (matches!(
+5184	                                                command.name.as_str(),
+5185	                                                "goal"
+5186	                                                    | "plan"
+5187	                                                    | "feedback"
+5188	                                                    | "compact"
+5189	                                                    | "permission"
+5190	                                                    | "export"
+5191	                                            ) && cx
+5192	                                                .t("command", &format!("token.{}", command.name))
+5193	                                                == name)
+5194	                                    })
+5195	                                })
+5196	                                .cloned()
+5197	                        });
+5198	                    if let Some(command) = command {
+5199	                        let canonical = format!("/{}", command.name);
+5200	                        let bare = trimmed == canonical
+5201	                            || (matches!(
+5202	                                command.name.as_str(),
+5203	                                "goal" | "plan" | "feedback" | "compact" | "permission" | "export"
+5204	                            ) && trimmed
+5205	                                == format!(
+5206	                                    "/{}",
+5207	                                    cx.t("command", &format!("token.{}", command.name))
+5208	                                ));
+5209	                        if bare || command.input.is_some() {
+5210	                            let separator = trimmed.find(char::is_whitespace);
+5211	                            let args = separator
+5212	                                .map(|index| trimmed[index..].trim_start())
+5213	                                .unwrap_or("");
+5214	                            let line = if args.is_empty() {
+5215	                                canonical
+5216	                            } else {
+5217	                                format!("{canonical} {args}")
+5218	                            };
+5219	                            this.execute_command_line(line, true, cx);
+5220	                            return;
+5221	                        }
+5222	                    }
+5223	                    this.submit_composer_admission(draft.clone(), *mode, cx);
+5224	                }
+5225	                InputBarEvent::SteerQueue => this.steer_composer_queue(cx),

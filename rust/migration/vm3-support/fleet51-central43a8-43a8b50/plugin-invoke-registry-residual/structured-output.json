@@ -1,0 +1,9 @@
+{
+  "lane": "plugin-invoke-registry-residual",
+  "status": "fail",
+  "summary": "Exact-candidate static revalidation at 43a8b500 confirms 7 defects: production command/plugin-tool registries remain disjoint; first-party command catalog and commands/execute regressed; plugin_manager model registration and authorization remain missing; live multiline command rows remain non-collapsible. Endpoint existence, pluginManager Remote order, and state projection pass. Runtime was not launched because the mandatory lock was owned by another lane; binary hashes were verified fresh.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/plugin-invoke-registry-residual",
+  "defect_count": 7,
+  "central_commit": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+  "binary_built_at": "2026-11-29T09:24:01.185045+00:00"
+}

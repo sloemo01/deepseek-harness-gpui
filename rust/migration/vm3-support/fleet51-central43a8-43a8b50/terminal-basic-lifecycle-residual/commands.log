@@ -1,0 +1,31 @@
+# exact validation commands (artifact-working-directory shortcuts expanded)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/terminal-basic-lifecycle-residual
+ls -la /Users/devin/dsh-fleet51-runtime/build-manifest.json /Users/devin/repos/deepseek-harness-gpui /Users/devin/repos/deepseek-harness
+cat /Users/devin/dsh-fleet51-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet51-runtime/dsh /Users/devin/dsh-fleet51-runtime/dsh-gpui
+stat -f '%N %z %Sm' -t '%Y-%m-%dT%H:%M:%SZ' /Users/devin/dsh-fleet51-runtime/dsh /Users/devin/dsh-fleet51-runtime/dsh-gpui
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 2af33fae601a4cfcadca2582fa313f4737286564 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- rust/crates/api/terminal-controller rust/crates/client/ui-sidebar-terminal rust/apps/dsh-gpui/src/main.rs rust/apps/dsh-gpui/src/terminal.rs rust/apps/web/src/backend.rs rust/crates/api/gateway/src/units/u001/stream_server.rs
+git -C /Users/devin/repos/deepseek-harness-gpui diff --unified=3 2af33fae601a4cfcadca2582fa313f4737286564 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- rust/apps/dsh-gpui/src/main.rs rust/apps/web/src/backend.rs > /tmp/dsh51-terminal.diff
+git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs > /tmp/dsh51-main.rs
+python3 extract_static.py
+python3 - <<'PY'
+# binary-verification.json generation: sha256/size/mtime comparison against build-manifest.json
+PY
+python3 - <<'PY'
+# controller-file-stability.json and main-terminal-block-stability.json generation: exact git-show byte/block hashes
+PY
+nohup ./run-runtime-validation.sh > logs/run-runtime-validation.out 2> logs/run-runtime-validation.err &
+# run-runtime-validation.sh atomically acquired /tmp/dsh51-runtime-lock by mkdir, wrote owner/pid,
+# spawned /Users/devin/dsh-fleet51-runtime/dsh desktop-host /tmp/dsh51-terminal-basic-lifecycle-host/runtime /tmp/dsh51-terminal-basic-lifecycle-host/project,
+# then executed:
+python3 probe_basic.py
+python3 probe_attach_abort.py
+python3 probe_lifecycle.py main
+python3 probe_lifecycle.py postrestart
+# and killed the host process tree before removing /tmp/dsh51-runtime-lock.
+python3 - <<'PY'
+# runtime-summary.json, pass-fail-matrix.json, result.json generation from exact runtime JSONL and static-analysis.json
+PY
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+git -C /Users/devin/dsh-central-baea rev-parse HEAD

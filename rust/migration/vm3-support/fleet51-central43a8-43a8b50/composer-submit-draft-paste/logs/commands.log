@@ -1,0 +1,25 @@
+# Exact commands/evidence operations for fleet51 composer-submit-draft-paste
+# All candidate source inspection used git show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:<path>; no branch switch or product edit.
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/composer-submit-draft-paste
+cat /Users/devin/dsh-fleet51-runtime/build-manifest.json
+python3 <binary verification snippet recorded in binary-verification.json>
+
+cd /Users/devin/repos/deepseek-harness
+git rev-parse HEAD
+pnpm exec vitest run packages/client/ui-conversation/tests/input-matrix.client.spec.tsx --reporter=verbose
+pnpm exec vitest run packages/client/ui-conversation/tests/input-bar.client.spec.tsx -t paste --reporter=verbose
+
+cd /Users/devin/repos/deepseek-harness-gpui
+git cat-file -e 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0^{commit}
+git diff --stat 2af33fae601a4cfcadca2582fa313f4737286564 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs rust/crates/ui-prelude/src/composer_view.rs rust/crates/client/ui-core/src/composer/draft_state.rs rust/crates/client/ui-conversation/src/units/u121b/runtime.rs rust/crates/client/ui-conversation/src/units/u125a/stores.rs
+python3 /tmp/gen_static51.py   # generation logic reproduced in excerpts/static-analysis.json
+
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/composer-submit-draft-paste/runtime_validate.py
+# Runtime lock: /tmp/dsh51-runtime-lock acquired 2026-11-29T09:27:50.093220Z by lane composer-submit-draft-paste pid 77969; released 2026-11-29T09:28:03.727985Z.
+# Binary verified sha256 cf5f032354012adb096204fa55e91c0b5eb1c6f6888c5e52fa1d6a26abd49a67 at 2026-11-29T09:26:58.996145Z; built 2026-11-29T09:24:01.185045+00:00; launched 2026-11-29T09:27:50.093439Z.
+# Temporary runtime profile /tmp/dsh51-composer-submit-draft-paste-runtime was deleted by the probe; process pid 82325 was terminated before lock release.
+# The ephemeral generation scripts were copied into this artifact before /tmp cleanup:
+#   gen_static51.py (ran as /tmp/gen_static51.py)
+#   write_results51.py (ran as /tmp/write_results51.py)
+# Runtime driver and GUI helper are runtime_validate.py and macgui.py in this directory.

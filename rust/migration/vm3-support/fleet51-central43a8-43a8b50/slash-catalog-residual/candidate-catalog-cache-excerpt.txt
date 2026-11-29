@@ -1,0 +1,67 @@
+    fn ensure_command_catalog(&mut self, cx: &mut Context<Self>) {
+        let (client, session_id) = {
+            let runtime = self.runtime.read(cx);
+            match (&runtime.session_client, &runtime.active_session_id) {
+                (Some(client), Some(session_id)) => (client.clone(), session_id.clone()),
+                _ => return,
+            }
+        };
+        let key = session_id.as_str().to_owned();
+        if self.command_catalog.contains_key(&key) || self.command_catalog_loading.contains(&key) {
+            return;
+        }
+        self.command_catalog_loading.insert(key.clone());
+        cx.spawn(async move |this, cx| {
+            let result = client
+                .unary_args::<Vec<NativeCommandDescriptor>>(
+                    "commands/list",
+                    json!({ "agentId": session_id }),
+                )
+                .await;
+            let _ = this.update(cx, |this, cx| {
+                this.command_catalog_loading.remove(&key);
+                match result {
+                    Ok(commands) => {
+                        this.command_catalog.insert(key, commands);
+                    }
+                    Err(error) => {
+                        this.command_catalog.insert(key, Vec::new());
+                        this.runtime.update(cx, |runtime, cx| {
+                            runtime.error = Some(error.to_string());
+                            cx.notify();
+                        });
+                    }
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    fn ensure_skill_catalog(&mut self, cx: &mut Context<Self>) {
+        let (client, session_id) = {
+            let runtime = self.runtime.read(cx);
+            match (&runtime.session_client, &runtime.active_session_id) {
+                (Some(client), Some(session_id)) => (client.clone(), session_id.clone()),
+                _ => return,
+            }
+        };
+        let key = session_id.as_str().to_owned();
+        if self.skill_catalog.contains_key(&key) || self.skill_catalog_loading.contains(&key) {
+            return;
+        }
+        self.skill_catalog_loading.insert(key.clone());
+        cx.spawn(async move |this, cx| {
+            let result = client
+                .unary_args::<NativeSkillCatalog>("skills/list", json!({ "sessionId": session_id }))
+                .await;
+            let _ = this.update(cx, |this, cx| {
+                this.skill_catalog_loading.remove(&key);
+                this.skill_catalog.insert(
+                    key,
+                    result.map(|catalog| catalog.skills).unwrap_or_default(),
+                );
+                cx.notify();
+            });
+        })
+        .detach();

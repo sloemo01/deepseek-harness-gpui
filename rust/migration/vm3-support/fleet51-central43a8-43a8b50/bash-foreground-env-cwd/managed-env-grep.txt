@@ -1,0 +1,30 @@
+# exact-candidate managed env fact grep
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/launch.rs:193:    for key in ["DSH_INSTALL_DIR", "DSH_RUNTIME_DIR", "DSH_HOME"] {
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh/src/runtime_boot.rs:166:    for name in ["DSH_RUNTIME_DIR", "DSH_INSTALL_DIR"] {
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh/src/runtime_boot.rs:423:    let node = std::env::var_os("DSH_NODE_EXECUTABLE")
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh/src/runtime_boot.rs:1002:    if let Some(node) = std::env::var_os("DSH_NODE_EXECUTABLE").filter(|value| !value.is_empty()) {
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/shell/shell-env/src/units/u114a/mod.rs:22:pub const DSH_PROFILE_KEY: &str = "DSH_PROFILE";
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/shell/shell-env/src/units/u114a/mod.rs:24:pub const DSH_PROFILE_DIR_KEY: &str = "DSH_PROFILE_DIR";
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/shell/shell-env/src/units/u114a/mod.rs:26:pub const DSH_INSTALL_DIR_KEY: &str = "DSH_INSTALL_DIR";
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/shell/shell-env/src/units/u114a/mod.rs:28:pub const DSH_NODE_EXECUTABLE_KEY: &str = "DSH_NODE_EXECUTABLE";
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/shell/shell-env/src/units/u114a/mod.rs:34:    DSH_PROFILE_KEY,
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/shell/shell-env/src/units/u114a/mod.rs:35:    DSH_PROFILE_DIR_KEY,
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/shell/shell-env/src/units/u114a/mod.rs:36:    DSH_INSTALL_DIR_KEY,
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/shell/shell-env/src/units/u114a/mod.rs:37:    DSH_NODE_EXECUTABLE_KEY,
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/shell/shell-env/src/units/u114a/mod.rs:348:            values.insert(DSH_PROFILE_KEY.into(), profile.name.into());
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/shell/shell-env/src/units/u114a/mod.rs:350:                DSH_PROFILE_DIR_KEY.into(),
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/shell/shell-env/src/units/u114a/mod.rs:358:            values.insert(DSH_INSTALL_DIR_KEY.into(), install_dir.as_os_str().into());
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/shell/shell-env/src/units/u114a/mod.rs:361:            values.insert(DSH_NODE_EXECUTABLE_KEY.into(), node.as_os_str().into());
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/subagent/subagent-codex/src/units/u041b/run.rs:253:/// `DSH_NODE_EXECUTABLE` is the native packaging seam for the value that was
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/subagent/subagent-codex/src/units/u041b/run.rs:256:    let node = std::env::var("DSH_NODE_EXECUTABLE").unwrap_or_else(|_| "node".into());
+
+# ExecutionFacts construction sites
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:1977:    let facts = shell_env::ExecutionFacts {
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/shell/shell-env/src/units/u114a/mod.rs:141:pub struct ExecutionFacts<'a> {
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/shell/shell-env/src/units/u114a/mod.rs:154:    fn resolve(&self, facts: &ExecutionFacts<'_>) -> BTreeMap<String, String>;
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/shell/shell-env/src/units/u114a/mod.rs:334:    pub fn collect(&self, facts: &ExecutionFacts<'_>) -> Result<ManagedEnvironment, ShellEnvError> {
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/shell/shell-env/src/units/u114a/mod.rs:438:        fn resolve(&self, facts: &ExecutionFacts<'_>) -> BTreeMap<String, String> {
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/shell/shell-env/src/units/u114a/mod.rs:463:        let facts = ExecutionFacts {
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/shell/shell-env/src/units/u114a/mod.rs:465:            ..ExecutionFacts::default()
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/shell/shell-env/src/units/u114a/mod.rs:491:                .collect(&ExecutionFacts::default())
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/shell/shell-env/src/units/u114a/mod.rs:537:            fn resolve(&self, _: &ExecutionFacts<'_>) -> BTreeMap<String, String> {

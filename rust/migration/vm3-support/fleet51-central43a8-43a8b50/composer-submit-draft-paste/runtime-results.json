@@ -1,0 +1,90 @@
+{
+  "binary_verification": {
+    "binary_built_at": "2026-11-29T09:24:01.185045+00:00",
+    "candidate_commit_matches": true,
+    "manifest_candidate_commit": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+    "manifest_sha256": "cf5f032354012adb096204fa55e91c0b5eb1c6f6888c5e52fa1d6a26abd49a67",
+    "mtime_epoch": 1795944241.0731745,
+    "sha256": "cf5f032354012adb096204fa55e91c0b5eb1c6f6888c5e52fa1d6a26abd49a67",
+    "sha256_matches": true,
+    "verified_at": "2026-11-29T09:26:58.996145Z"
+  },
+  "finished_utc": "2026-11-29T09:28:03.730282Z",
+  "launch": {
+    "binary": "/Users/devin/dsh-fleet51-runtime/dsh-gpui",
+    "launch_utc": "2026-11-29T09:27:50.093439Z",
+    "pid": 82325
+  },
+  "runtime_status": "completed",
+  "screenshots": [
+    {
+      "bytes": 1498635,
+      "file": "screenshots/00-boot.png",
+      "sha256": "7ba72faa8b4f9910574169aacc6775b900f976b3797370b8c62dacb90951d84a",
+      "taken_utc": "2026-11-29T09:27:51.777103Z"
+    },
+    {
+      "bytes": 1499293,
+      "file": "screenshots/01-hero.png",
+      "sha256": "7668fd5f7221b0caf8f4091a8fa88d5826bbddb8743dad37e9cf91db41c458c9",
+      "taken_utc": "2026-11-29T09:27:53.621675Z"
+    },
+    {
+      "bytes": 1499114,
+      "file": "screenshots/02-paste-line-endings.png",
+      "sha256": "f4d0d8ad52a6e67bc87e20b23ded4e432a9143cf4ae5d7837ac77d82b94f23c1",
+      "taken_utc": "2026-11-29T09:27:55.189123Z"
+    },
+    {
+      "bytes": 1494354,
+      "file": "screenshots/03-unicode-before-submit.png",
+      "sha256": "3505d4261f7103b53e4fcb80482644dbf90fc469b422641ce64319ec2949abcc",
+      "taken_utc": "2026-11-29T09:27:56.964923Z"
+    },
+    {
+      "bytes": 1490927,
+      "file": "screenshots/04-unicode-after-submit.png",
+      "sha256": "7cf848acc895bf2e6e885037647b47f40207c8422538d0828918f9aa769b78a8",
+      "taken_utc": "2026-11-29T09:27:58.568085Z"
+    },
+    {
+      "bytes": 1497360,
+      "file": "screenshots/05-freeze-180ms.png",
+      "sha256": "f5eeb7b2666de07d71dd93808ef9a8913d9d5bc03ca3bbcb17da0bad72a5e483",
+      "taken_utc": "2026-11-29T09:28:01.147596Z"
+    },
+    {
+      "bytes": 1496926,
+      "file": "screenshots/06-freeze-1580ms.png",
+      "sha256": "4573430462869f7e2996d062ba3acb8216ff095966a9b7fb7d68b22d88e6c2cd",
+      "taken_utc": "2026-11-29T09:28:02.687067Z"
+    }
+  ],
+  "session_summary": {
+    "copied_raw": true,
+    "event_count": 9,
+    "event_counts": {
+      "agent/inbox/spliced": 2,
+      "request/header": 1,
+      "session": 1,
+      "session/title": 1,
+      "step/start": 1,
+      "system/message": 1,
+      "turn/start": 1,
+      "user/message": 1
+    },
+    "source_in_temporary_profile": "/tmp/dsh51-composer-submit-draft-paste-runtime/project/desktop-backend/sessions/--private-tmp-dsh51-composer-submit-draft-paste-runtime-workspace--/session-18cb4633-c5a1-4939-b21b-ef4393393a0e/session.v4.jsonl.zstd",
+    "user_texts": [
+      "FLEET51 freeze probe"
+    ],
+    "user_texts_hex": [
+      "464c454554353120667265657a652070726f6265"
+    ]
+  },
+  "started_utc": "2026-11-29T09:26:58.953566Z",
+  "steps": {
+    "backend_ready": true,
+    "completed_actions": true,
+    "process_exit_after_boot": null
+  }
+}

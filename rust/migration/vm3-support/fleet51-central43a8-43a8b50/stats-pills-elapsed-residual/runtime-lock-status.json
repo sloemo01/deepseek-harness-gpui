@@ -1,0 +1,31 @@
+{
+  "lock": "/tmp/dsh51-runtime-lock",
+  "never_stolen": true,
+  "lane_lock_acquired": false,
+  "polls": [
+    {
+      "utc": "2026-11-29T09:29:13Z",
+      "lock_exists": true,
+      "owner": "lane=memory-payload-node-attribution; pid=79016; acquired=2026-11-29T09:29:33Z (observed already active)",
+      "note": "driver seeded isolated runtime and began waiting; no application process launched"
+    },
+    {
+      "utc": "2026-11-29T09:31:59Z",
+      "lock_exists": true,
+      "owner": "lane=workspace-relaunch-autoselect; pid=24210; acquired=2026-11-29T09:31:38.756487Z",
+      "owner_process": "python relaunch_runtime.py, elapsed 01:12"
+    },
+    {
+      "utc": "2026-11-29T09:32:20Z",
+      "lock_exists": true,
+      "owner": "lane=workspace-rows-icons-visual; pid=36155; acquired=2026-11-29T09:32:03.720262Z",
+      "note": "lane driver stopped because the shared mutex was continuously owned by other fleet lanes"
+    },
+    {
+      "utc": "2026-11-29T09:32:39Z",
+      "lock_exists": true,
+      "owner": "lane=stop-click-cancel-residual; pid=48842; acquired_at=2026-11-29T09:32:25.355655Z",
+      "owner_process": "python run-runtime-noqueue.py, elapsed 00:19"
+    }
+  ]
+}

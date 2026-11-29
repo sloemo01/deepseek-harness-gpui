@@ -1,0 +1,8 @@
+{
+  "checked_at": "2026-11-29T09:29:52.019179Z",
+  "owner": "lane=memory-payload-node-attribution\npid=79016\nacquired=2026-11-29T09:29:33Z\n",
+  "path": "/tmp/dsh51-runtime-lock",
+  "pid": "79016\n",
+  "present": true,
+  "runtime_probe": "not launched: serialized runtime lock owned by another lane; never steal another lane's lock"
+}

@@ -1,0 +1,22 @@
+# Exact command/evidence log (artifact-generation commands; validation driver logs GUI operations separately)
+ls -ld /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support /Users/devin/dsh-fleet51-runtime /Users/devin/repos/deepseek-harness-gpui /Users/devin/repos/deepseek-harness
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/runtime-smoke-version-preview
+cat /Users/devin/dsh-fleet51-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet51-runtime/dsh /Users/devin/dsh-fleet51-runtime/dsh-gpui
+stat -f '%N size=%z mtime=%Sm' -t '%Y-%m-%dT%H:%M:%S%z' /Users/devin/dsh-fleet51-runtime/dsh /Users/devin/dsh-fleet51-runtime/dsh-gpui
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-settings-models/src/units/u155c/welcome_view.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh/src/config.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh/src/main.rs
+sed -n '1,280p' /Users/devin/repos/deepseek-harness/apps/cli/src/args.ts
+sed -n '1,100p' /Users/devin/repos/deepseek-harness/apps/cli/src/bin.ts
+sed -n '1,145p' /Users/devin/repos/deepseek-harness/packages/client/ui-primitives/src/useModalLayer.ts
+sed -n '1,140p' /Users/devin/repos/deepseek-harness/packages/client/ui-settings-models/src/client/WelcomeNotice.tsx
+sed -n '1,120p' /Users/devin/repos/deepseek-harness/packages/client/ui-settings-models/src/client/OnboardingModal.tsx
+sed -n '1,90p' /Users/devin/repos/deepseek-harness/packages/client/ui-primitives/src/Modal.module.css
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/runtime-smoke-version-preview/static_validate.py
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/runtime-smoke-version-preview/run_validation.py
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/runtime-smoke-version-preview/run_validation.py  # second/improved runtime pass, acquired lock 2026-11-29T09:40:46Z
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/runtime-smoke-version-preview/analyze_runtime.py

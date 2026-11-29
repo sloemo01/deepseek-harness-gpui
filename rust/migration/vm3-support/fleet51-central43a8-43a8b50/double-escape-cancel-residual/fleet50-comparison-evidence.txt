@@ -1,0 +1,8 @@
+# fleet50 2af33fae ancestry and relevant diff to candidate
+merge_base_is_ancestor_rc=0
+M	rust/apps/dsh-gpui/src/main.rs
+M	rust/crates/api/session-controller/src/units/u003/session.rs
+
+# absence checks at both commits
+2af33fae601a4cfcadca2582fa313f4737286564 stop_sequence_exists=no
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 stop_sequence_exists=no

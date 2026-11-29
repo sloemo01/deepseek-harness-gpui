@@ -1,0 +1,28 @@
+# Commands/evidence operations for fleet51 file-glob-grep-tools-residual
+# Candidate source reads used exact commit 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 through git show/git grep; no checkout or branch switch.
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/file-glob-grep-tools-residual
+cat /Users/devin/dsh-fleet51-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet51-runtime/dsh /Users/devin/dsh-fleet51-runtime/dsh-gpui
+stat -f '%N mtime=%Sm size=%z' /Users/devin/dsh-fleet51-runtime/dsh /Users/devin/dsh-fleet51-runtime/dsh-gpui
+git -C /Users/devin/repos/deepseek-harness-gpui log -1 --format='%H %ci %s' 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0
+git -C /Users/devin/repos/deepseek-harness log -1 --format='%H %ci %s'
+# exact source excerpts: git show 43a8b500...:<path> | nl -ba | sed -n <line ranges> (paths/ranges visible in candidate-excerpts.txt)
+# oracle excerpts: nl -ba /Users/devin/repos/deepseek-harness/<path> | sed -n <line ranges> (paths/ranges visible in oracle-excerpts.txt)
+cd /Users/devin/repos/deepseek-harness && ./node_modules/.bin/tsx <artifact>/probe-oracle.ts > <artifact>/oracle-probe-output.json 2> <artifact>/oracle-probe-stderr.txt
+python3 <artifact>/probe-rust-static-model.py > <artifact>/rust-static-model-output.json
+# exact candidate negative/positive greps (full output in static-grep-evidence.txt):
+git grep -n "tools/post-execute" 43a8b500... -- rust/crates/cordis/src/js_bridge rust/crates/core/tools/src/units/u022a
+git grep -n -E "execute_glob|execute_grep" 43a8b500... -- rust
+git grep -n -i -E "fs-search|tool_fs_search" 43a8b500... -- rust/crates/boot/app-boot/src/units/u093a
+git grep -n -E "makeSubprocess|subprocess.*projection|subprocess.*spawn" 43a8b500... -- rust/crates/cordis/src/js_bridge rust/crates/core/tools/src/units/u022a
+git grep -n "spillStore" 43a8b500... -- rust/crates/cordis/src/js_bridge rust/crates/core/tools/src/units/u022a
+git grep -n "\.on_access" 43a8b500... -- rust/crates rust/apps
+git grep -n -E "dsh-fs-tool-fs-search|tool_fs_search" 43a8b500... -- rust/Cargo.toml rust/crates/boot rust/apps
+# Runtime driver: run_locked.sh waits for mkdir /tmp/dsh51-runtime-lock, then drive_desktop_host.py launches exact /Users/devin/dsh-fleet51-runtime/dsh as desktop-host with isolated DSH_HOME/workspace under /tmp, prompts for direct glob+grep, extracts small session-event JSON/logs, and deletes temp runtime state. NVIDIA_NIM_API_KEY was bound only in the process environment, never written to artifacts.
+
+# Runtime and analysis commands completed after the initial static phase
+2026-11-29T09:30:28Z: run_locked.sh (first default-profile probe; mkdir lock acquired 09:34:25Z; python3 drive_desktop_host.py; lock released 09:34:51Z)
+2026-11-29T09:36:16Z: run_locked.sh (second probe; acquired 09:36:57Z; overlay lacked disabled:false and still advertised only bash; finished 09:40:13Z)
+2026-11-29T09:40:31Z: run_locked.sh (targeted force-enabled probe; acquired 09:41:16Z; python3 drive_desktop_host.py; finished/cleanup/lock released 09:44:30Z)
+2026-11-29T09:43:46Z: zstd -dc /tmp/dsh51-globgrep-20261129T094116Z/project/desktop-backend/sessions/*/*/session.v4.jsonl.zstd | python3 extract request/header tool names -> targeted-request-header.json
+2026-11-29T09:45Z: grep -n -E 'tool-fs-search|working-directory' host-stderr.log -> lines 349-350 legacy module evidence; grep fs-sandbox -> line 332

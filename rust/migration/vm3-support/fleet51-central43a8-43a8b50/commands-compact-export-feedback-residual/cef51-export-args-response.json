@@ -1,0 +1,26 @@
+{
+  "endpoint": "commands/execute",
+  "request_body": {
+    "type": "client-request",
+    "rpcId": "cef51-export-args",
+    "method": "commands/execute",
+    "payload": {
+      "args": {
+        "agentId": "session-8160d072-fc93-4acf-bf89-0fd852bdf979",
+        "line": "/export anywhere",
+        "submittedAttachments": []
+      }
+    }
+  },
+  "started_at": "2026-11-29T09:41:14.100222Z",
+  "finished_at": "2026-11-29T09:41:14.100451Z",
+  "http_status": 404,
+  "http_reason": "Not Found",
+  "headers": {
+    "content-type": "text/plain; charset=utf-8",
+    "content-length": "9",
+    "date": "Sun, 29 Nov 2026 09:41:14 GMT"
+  },
+  "body_text": "not found",
+  "body_json_error": "Expecting value: line 1 column 1 (char 0)"
+}

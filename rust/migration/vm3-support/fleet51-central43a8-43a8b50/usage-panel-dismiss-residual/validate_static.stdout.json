@@ -1,0 +1,60 @@
+{
+  "binary_ok": true,
+  "lock": {
+    "checked_at": "2026-11-29T09:29:52.019179Z",
+    "owner": "lane=memory-payload-node-attribution\npid=79016\nacquired=2026-11-29T09:29:33Z\n",
+    "path": "/tmp/dsh51-runtime-lock",
+    "pid": "79016\n",
+    "present": true,
+    "runtime_probe": "not launched: serialized runtime lock owned by another lane; never steal another lane's lock"
+  },
+  "mechanical": {
+    "candidate_main_usage_open_turn_lines": [
+      4751,
+      6377,
+      10930,
+      12106,
+      19982,
+      20142,
+      20143,
+      20145,
+      20147,
+      20149,
+      20172,
+      20563
+    ],
+    "candidate_panel_fixed_above_trigger": true,
+    "candidate_panel_has_flip_or_position_fallback": false,
+    "candidate_panel_has_max_height": false,
+    "candidate_panel_has_overflow_scroll": false,
+    "candidate_usage_module_has_key_handler": false,
+    "candidate_usage_module_has_outside_handler": false,
+    "candidate_usage_mutation_lines": [
+      4751,
+      6377,
+      10930,
+      12106,
+      20142,
+      20143,
+      20149,
+      20563
+    ],
+    "close_drawer_surface_mentions_usage": false,
+    "close_stats_popover_mentions_usage": false,
+    "escape_key_down_mentions_usage": false,
+    "keyboard_enter_space_activation": true,
+    "legacy_u115a_still_present": true,
+    "oracle_capture_click_sibling_close": true,
+    "oracle_escape_any_keydown": true,
+    "oracle_outside_pointerdown": true,
+    "oracle_panel_clamps_flips_scrolls": true,
+    "root_mouse_handlers_mention_usage": false,
+    "toggle_capacity_eviction_only": true,
+    "toggle_clears_siblings_before_insert": false,
+    "toggle_is_multi_member_btree_set": true,
+    "trigger_activation_no_mouse_down": true,
+    "trigger_activation_uses_on_click": true,
+    "usage_rendered_only_after_closing": true,
+    "usage_rendered_only_detailed": true
+  }
+}

@@ -1,0 +1,708 @@
+### session.rs cancel/prompt_error
+   600	            .update_queue(SessionUpdateQueueRequest {
+   601	                session_id: self.session_id.clone(),
+   602	                item_id,
+   603	                action,
+   604	            })
+   605	            .await
+   606	    }
+   607	
+   608	    /// Stop the active turn while preserving pending inbox work.
+   609	    pub async fn cancel(&self) -> RemoteResult<SessionCancelValue> {
+   610	        let address = self.lock().address.clone();
+   611	        let result = if let Some(address) = address {
+   612	            self.remote
+   613	                .subagents
+   614	                .interrupt_by_user(address.child_session_id)
+   615	                .await
+   616	                .map(|_| AcceptedValue { accepted: true })
+   617	        } else {
+   618	            self.remote
+   619	                .session
+   620	                .cancel(SessionCancelRequest {
+   621	                    session_id: self.session_id.clone(),
+   622	                })
+   623	                .await
+   624	        };
+   625	        if let Err(error) = &result {
+   626	            self.lock().prompt_error = Some(PromptError {
+   627	                op: PromptOperation::Stop,
+   628	                error: error.clone(),
+   629	            });
+   630	            self.mark_dirty();
+   631	        }
+   632	        result
+   633	    }
+   634	
+   635	    /// Rename and settle the title projection under higher-seq-wins.
+   636	    pub async fn rename(&self, title: impl Into<String>) -> RemoteResult<SessionRenameValue> {
+   637	        let value = self
+   638	            .remote
+   639	            .session
+   640	            .rename(SessionRenameRequest {
+   641	                session_id: self.session_id.clone(),
+   642	                title: title.into(),
+   643	            })
+   644	            .await?;
+   645	        self.projections
+
+### main.rs cancellation failure routing
+ 13630	                    tokio::sync::oneshot::channel::<api::RemoteResult<api::SessionPromptValue>>();
+ 13631	                tokio::spawn(async move {
+ 13632	                    let _ = completion_tx.send(submit_composer_prompt(&submission).await);
+ 13633	                });
+ 13634	                let outcome = tokio::select! {
+ 13635	                    completed = completion_rx => match completed {
+ 13636	                        Ok(result) => ComposerAdmission::Completed(result),
+ 13637	                        Err(_) => ComposerAdmission::TransportDropped,
+ 13638	                    },
+ 13639	                    accepted = accept_rx.recv() => match accepted {
+ 13640	                        Some(()) => ComposerAdmission::Accepted,
+ 13641	                        None => ComposerAdmission::AcceptChannelClosed,
+ 13642	                    },
+ 13643	                };
+ 13644	                let _ = done_tx.send(outcome);
+ 13645	            });
+ 13646	            let outcome = done_rx.await.unwrap_or(ComposerAdmission::TransportDropped);
+ 13647	            let mut admitted = matches!(&outcome, ComposerAdmission::Accepted);
+ 13648	            let mut failure = None;
+ 13649	            match &outcome {
+ 13650	                ComposerAdmission::Completed(result) => match result {
+ 13651	                    Ok(value) => admitted = value.accepted,
+ 13652	                    Err(error) => failure = Some(error.to_string()),
+ 13653	                },
+ 13654	                ComposerAdmission::AcceptChannelClosed => {
+ 13655	                    failure = Some("Host prompt admission closed before acceptance".to_owned());
+ 13656	                }
+ 13657	                ComposerAdmission::TransportDropped => {
+ 13658	                    failure = Some("Host prompt admission ended without a result".to_owned());
+ 13659	                }
+ 13660	                ComposerAdmission::Accepted => {}
+ 13661	            }
+ 13662	            if !admitted && failure.is_none() {
+ 13663	                failure = Some("Host prompt admission was not accepted".to_owned());
+ 13664	            }
+ 13665	            if let Some(message) = failure {
+ 13666	                let _ = runtime_entity.update(cx, |runtime, cx| {
+ 13667	                    if runtime.owns_session_generation(generation) {
+ 13668	                        runtime.error = Some(message);
+ 13669	                        cx.notify();
+ 13670	                    }
+ 13671	                });
+ 13672	            }
+ 13673	            let _ = this.update(cx, |this, cx| {
+ 13674	                this.composer_submitting = false;
+ 13675	                this.composer_submit_gate.set(true);
+ 13676	                if admitted && this.composer_draft_text(cx) == draft_text {
+ 13677	                    this.clear_ready_composer_attachments(cx);
+ 13678	                    this.composer_placeholder_mode = ComposerPlaceholderMode::Session;
+ 13679	                    composer.update(cx, |bar, cx| {
+ 13680	                        bar.editor().update(cx, |input, cx| {
+ 13681	                            input.set_draft(Draft::new(""), cx);
+ 13682	                        });
+ 13683	                    });
+ 13684	                }
+ 13685	                cx.notify();
+ 13686	            });
+ 13687	        })
+ 13688	        .detach();
+ 13689	    }
+ 13690	
+ 13691	    fn stop_composer(&mut self, cx: &mut Context<Self>) {
+ 13692	        let Some(session) = self.runtime.read(cx).session.clone() else {
+ 13693	            return;
+ 13694	        };
+ 13695	        let runtime_entity = self.runtime.clone();
+ 13696	        cx.spawn(async move |_, cx| {
+ 13697	            if let Err(error) = session.cancel().await {
+ 13698	                let _ = runtime_entity.update(cx, |runtime, cx| {
+ 13699	                    runtime.error = Some(error.to_string());
+ 13700	                    cx.notify();
+ 13701	                });
+ 13702	            }
+ 13703	        })
+ 13704	        .detach();
+ 13705	    }
+ 13706	
+ 13707	    fn retry_composer_continuation(&mut self, _cx: &mut Context<Self>) {
+ 13708	        // Exact retry is owned by the input object model's empty submission path.
+ 13709	        // Until that shell is installed the native bar does not advertise retry
+ 13710	        // (`retry_available` remains false), so this event is unreachable.
+
+### main.rs InputBarFacts
+ 19055	                InputPhase::Plain
+ 19056	            },
+ 19057	            claim: command_claim,
+ 19058	            inert: !session_present,
+ 19059	            blocked: false,
+ 19060	            removed,
+ 19061	            running,
+ 19062	            retryable_failure,
+ 19063	            retry_available: false,
+ 19064	            pending_human_input,
+ 19065	            history_open: open_state == Some(api::OpenState::Open),
+ 19066	            submission_pending: pending_submissions,
+ 19067	            subagent: subagent.is_some(),
+ 19068	            continuable_subagent,
+ 19069	            plan_active,
+ 19070	            has_goal,
+ 19071	            command_menu_open: slash_trigger_open || reference_trigger_open,
+ 19072	            enter_claimed: slash_trigger_open || reference_trigger_open,
+ 19073	            busy_enter: busy_enter_preference(self.setting("ui-conversation", "busyEnter")),
+ 19074	            workspace_trigger_available: true,
+ 19075	            workspace_picker_open: self.workspace_picker_open,
+ 19076	            prompt_denied: false,
+ 19077	            cancel_denied: false,
+ 19078	            upload_denied: !session_present || (subagent.is_some() && !continuable_subagent),
+ 19079	            file_intake_available: session_present && (!subagent.is_some() || continuable_subagent),
+ 19080	            uploads_pending: composer_uploads_pending,
+ 19081	            uploads_held_text: cx.t(ns::CONVERSATION, "file.stillUploading"),
+ 19082	            notice: None,
+ 19083	            toast: None,
+ 19084	            owner_placeholder: Some(cx.t(ns::CONVERSATION, placeholder_key)),
+ 19085	            session_present,
+ 19086	            column_width: column,
+ 19087	            user_width: None,
+ 19088	            activity_expanded: false,
+ 19089	            context_pressure: projections.context_pressure,
+ 19090	            context_breakdown: projections.context_breakdown,
+ 19091	        };
+ 19092	        let model_label = composer_model_label(&projections, self.composer_model_catalog.as_ref())
+ 19093	            .unwrap_or_else(|| cx.t("model", "trigger.fallback").to_string());
+ 19094	        let permission_current = self.permission_session_current(cx);
+ 19095	        self.project_permission_session_picker(derive_input_bar(&facts).locked, cx);
+ 19096	        self.project_model_picker(derive_input_bar(&facts).locked, cx);
+ 19097	        let permission_seat = self.permission_session_picker.clone();
+ 19098	        let model_seat = self.model_picker.clone();
+ 19099	        let attachment_seat = self.composer_attachment_view.clone();
+ 19100	        let command_menu = if reference_trigger_open {
+ 19101	            self.reference_menu
+ 19102	                .borrow()
+ 19103	                .clone()
+ 19104	                .map(|menu| self.reference_menu_overlay(menu, cx.entity(), cx))
+ 19105	        } else if !command_menu_dismissed {
+
+### main.rs runtime.error transcript projection
+ 19935	                    state.clone()
+ 19936	                };
+ 19937	                let open = if let (true, Some(summary_seq)) = (available, *summary_event_seq) {
+ 19938	                    let weak = shell_weak.clone();
+ 19939	                    let row_seq = *seq;
+ 19940	                    std::rc::Rc::new(move |_: &mut Window, cx: &mut App| {
+ 19941	                        let _ = weak.update(cx, |this, cx| {
+ 19942	                            this.open_compaction(row_seq, summary_seq, cx);
+ 19943	                        });
+ 19944	                    })
+ 19945	                        as dsh_client_ui_chat::units::u116b::controls::RowCallback
+ 19946	                } else {
+ 19947	                    std::rc::Rc::new(|_: &mut Window, _: &mut App| {})
+ 19948	                        as dsh_client_ui_chat::units::u116b::controls::RowCallback
+ 19949	                };
+ 19950	                compaction_bindings.push(Some(CompactionRowBinding {
+ 19951	                    available,
+ 19952	                    interaction,
+ 19953	                    open,
+ 19954	                }));
+ 19955	            }
+ 19956	            if let Some(error) = runtime_error {
+ 19957	                transcript_rows.push(Row::Error {
+ 19958	                    seq: 0,
+ 19959	                    text: error,
+ 19960	                });
+ 19961	                compaction_bindings.push(None);
+ 19962	            }
+ 19963	            let workflow_rows: Vec<_> = workflow_nodes
+ 19964	                .iter()
+ 19965	                .filter_map(|node| self.workflow_panels.get(&node.key).cloned())
+ 19966	                .collect();
+ 19967	            let chat_row_count = transcript_rows.len();
+ 19968	            let workflow_row_count = workflow_rows.len();
+ 19969	            // The session-level running indicator is already the final
+ 19970	            // transcript row above, so it participates in tail retention and
+ 19971	            // memory budgeting. Do not add a second copy outside that window.
+ 19972	            let row_count = chat_row_count + workflow_row_count;
+ 19973	            if self.transcript_list.item_count() != row_count {
+ 19974	                self.transcript_list.reset(row_count);
+ 19975	            }
+
+### prompt_error.rs
+     1	//! Prompt/stop failure surface model (`Session.promptError` in the oracle).
+     2	//!
+     3	//! The session controller owns failure publication. This module owns only the
+     4	//! composer toast decision: writer contention has recovery copy, attachment
+     5	//! refusals route through product limit copy, and every other remote failure
+     6	//! keeps its diagnostic message plus wire code.
+     7	
+     8	use super::input_bar::{ImageAttachmentLimits, attachment_error_text};
+     9	use crate::units::u117a::l10n;
+    10	
+    11	/// Operation whose failure the Session retained.
+    12	#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    13	pub enum PromptOperation {
+    14	    Send,
+    15	    Stop,
+    16	}
+    17	
+    18	/// Neutral shape of the wire failure facts consumed by the composer.
+    19	#[derive(Clone, Debug, PartialEq, Eq)]
+    20	pub struct PromptErrorSurface {
+    21	    pub operation: PromptOperation,
+    22	    pub code: String,
+    23	    pub message: String,
+    24	    /// `details.reason` for session/subagent attachment-invalid failures.
+    25	    pub attachment_reason: Option<String>,
+    26	}
+    27	
+    28	impl PromptErrorSurface {
+    29	    pub fn send(
+    30	        code: impl Into<String>,
+    31	        message: impl Into<String>,
+    32	        attachment_reason: Option<String>,
+    33	    ) -> Self {
+    34	        Self {
+    35	            operation: PromptOperation::Send,
+    36	            code: code.into(),
+    37	            message: message.into(),
+    38	            attachment_reason,
+    39	        }
+    40	    }
+    41	
+    42	    pub fn stop(code: impl Into<String>, message: impl Into<String>) -> Self {
+    43	        Self {
+    44	            operation: PromptOperation::Stop,
+    45	            code: code.into(),
+    46	            message: message.into(),
+    47	            attachment_reason: None,
+    48	        }
+    49	    }
+    50	}
+    51	
+    52	/// Exact InputBar promptError toast text. Operation identity deliberately
+    53	/// does not alter copy in the oracle; it remains useful diagnostic ownership
+    54	/// for the caller.
+    55	pub fn prompt_error_text(
+    56	    language: &str,
+    57	    error: &PromptErrorSurface,
+    58	    limits: Option<ImageAttachmentLimits>,
+    59	) -> String {
+    60	    if error.code == "session/writer-held" {
+    61	        return l10n::t(language, "error.sessionInUse", &[]);
+    62	    }
+    63	    if matches!(
+    64	        error.code.as_str(),
+    65	        "session/attachment-invalid" | "subagent/attachment-invalid"
+    66	    ) {
+    67	        return attachment_error_text(
+    68	            language,
+    69	            error.attachment_reason.as_deref().unwrap_or(""),
+    70	            limits,
+    71	        );
+    72	    }
+    73	    format!("{} ({})", error.message, error.code)
+    74	}
+    75	
+    76	#[cfg(test)]
+    77	mod tests {
+    78	    use super::*;
+    79	
+    80	    #[test]
+    81	    fn writer_held_uses_recovery_copy() {
+    82	        let error = PromptErrorSurface::send("session/writer-held", "held", None);
+    83	        assert_eq!(
+    84	            prompt_error_text("en", &error, None),
+    85	            "This session is already in use, possibly by another running DSH instance (such as dsh web or the desktop app). Quit other running DSH instances and try again."
+    86	        );
+    87	    }
+    88	
+    89	    #[test]
+    90	    fn attachment_refusal_uses_product_reason_copy() {
+    91	        let error = PromptErrorSurface::send(
+    92	            "session/attachment-invalid",
+    93	            "bad attachment",
+    94	            Some("MODEL_DOES_NOT_SUPPORT_IMAGES".into()),
+    95	        );
+    96	        assert_eq!(
+    97	            prompt_error_text("en", &error, None),
+    98	            "The current model does not support images; switch to a model that does"
+    99	        );
+   100	    }
+   101	
+   102	    #[test]
+   103	    fn ordinary_failures_keep_message_and_code() {
+   104	        let error = PromptErrorSurface::send("session/internal", "boom", None);
+   105	        assert_eq!(
+   106	            prompt_error_text("en", &error, None),
+   107	            "boom (session/internal)"
+   108	        );
+   109	        let stop = PromptErrorSurface::stop("session/not-running", "nothing running");
+   110	        assert_eq!(
+   111	            prompt_error_text("en", &stop, None),
+   112	            "nothing running (session/not-running)"
+   113	        );
+   114	    }
+   115	}
+
+### input_bar.rs toast render
+   770	            root = root.child(
+   771	                div()
+   772	                    .id(SharedString::from(format!("input-notice-{seq}")))
+   773	                    .w_full()
+   774	                    .max_w(px(axis.composer_card_max_width))
+   775	                    .mb(px(6.0))
+   776	                    .px(px(8.0))
+   777	                    .py(px(4.0))
+   778	                    .rounded(px(radius::MD))
+   779	                    .bg(palette.alias_interactive_bg_hover)
+   780	                    .text_size(px(12.0))
+   781	                    .line_height(px(18.0))
+   782	                    .text_color(palette.alias_label_secondary)
+   783	                    .child(text.clone()),
+   784	            );
+   785	        }
+   786	
+   787	        if let Some((text, seq)) = &facts.toast {
+   788	            root = root.child(
+   789	                div()
+   790	                    .id(SharedString::from(format!("input-toast-{seq}")))
+   791	                    .mb(px(6.0))
+   792	                    .flex()
+   793	                    .items_center()
+   794	                    .gap(px(6.0))
+   795	                    .px(px(10.0))
+   796	                    .py(px(5.0))
+   797	                    .rounded(px(radius::MD))
+   798	                    .bg(palette.alias_state_error_secondary)
+   799	                    .text_size(px(12.0))
+   800	                    .line_height(px(18.0))
+   801	                    .text_color(palette.alias_state_error_primary)
+   802	                    .child(icon("warning-outline").size(14.0))
+   803	                    .child(text.clone()),
+   804	            );
+   805	        }
+   806	
+   807	        let input_present = facts.live_input && facts.session_present;
+   808	        let overlay = if facts.session_present {
+   809	            self.render_slot(InputBarSlot::Overlay, decision.locked, popover_viewport, cx)
+   810	        } else {
+   811	            None
+   812	        };
+   813	        let accessory = self
+   814	            .accessory_renderer
+   815	            .as_ref()
+   816	            .map(|renderer| renderer(cx));
+   817	        let attachments = self.render_slot(
+   818	            InputBarSlot::Attachments,
+   819	            decision.locked,
+   820	            popover_viewport,
+   821	            cx,
+   822	        );
+   823	
+   824	        let claim_active = matches!(facts.phase, InputPhase::Claimed | InputPhase::Submitting)
+   825	            && facts
+
+### wire.rs display
+   110	        Self::new(
+   111	            "gateway/bad-request",
+   112	            message,
+   113	            Value::Object(Default::default()),
+   114	        )
+   115	    }
+   116	
+   117	    pub fn cancelled(message: impl Into<String>) -> Self {
+   118	        Self::new(
+   119	            "gateway/cancelled",
+   120	            message,
+   121	            Value::Object(Default::default()),
+   122	        )
+   123	    }
+   124	}
+   125	
+   126	impl fmt::Display for RemoteFailure {
+   127	    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+   128	        write!(f, "{}: {}", self.code, self.message)
+   129	    }
+   130	}
+   131	
+   132	impl std::error::Error for RemoteFailure {}
+   133	
+   134	/// Rust-native form of TypeScript's `RemoteResult<T>` union.
+   135	pub type RemoteResult<T> = Result<T, RemoteFailure>;
+   136	
+   137	/// Image media types accepted by the prompt endpoint.  Additional values are
+   138	/// preserved because attachment providers own the exact closed set.
+   139	pub type ImageMediaType = String;
+   140	
+
+### input_bar.rs InputBarFacts toast type
+    35	/// Reactive facts projected by the owner. They intentionally mirror the
+    36	/// useInput/useSession/useProjection reads in `InputBar.tsx`; all branching is
+    37	/// pure and testable through [`derive_input_bar`].
+    38	#[derive(Clone, Debug, Default)]
+    39	pub struct InputBarFacts {
+    40	    pub live_input: bool,
+    41	    pub live_keyboard: bool,
+    42	    pub live_actions: bool,
+    43	    pub draft: String,
+    44	    pub draft_rev: u64,
+    45	    pub attachment_count: usize,
+    46	    pub queue_len: usize,
+    47	    pub phase: InputPhase,
+    48	    pub claim: Option<CommandClaim>,
+    49	    pub inert: bool,
+    50	    pub blocked: bool,
+    51	    pub removed: bool,
+    52	    pub running: bool,
+    53	    pub retryable_failure: bool,
+    54	    /// Whether the owner can execute the retry continuation. The oracle tests
+    55	    /// `retry !== undefined`; retryable failure alone does not offer Continue.
+    56	    pub retry_available: bool,
+    57	    pub pending_human_input: bool,
+    58	    pub history_open: bool,
+    59	    pub submission_pending: bool,
+    60	    pub subagent: bool,
+    61	    pub continuable_subagent: bool,
+    62	    pub plan_active: bool,
+    63	    pub has_goal: bool,
+    64	    pub command_menu_open: bool,
+    65	    /// Live result of the trigger/menu arbitration for Enter. The owner computes
+    66	    /// highlight-sensitive arbitration; the native input consumes Enter when set.
+    67	    pub enter_claimed: bool,
+    68	    pub busy_enter: InputSubmitMode,
+    69	    pub workspace_trigger_available: bool,
+    70	    pub workspace_picker_open: bool,
+    71	    pub prompt_denied: bool,
+    72	    pub cancel_denied: bool,
+    73	    pub upload_denied: bool,
+    74	    /// Whether the owner has an add-files operation. The oracle includes
+    75	    /// `addFiles !== undefined` in the drop gate; capability denial alone is
+    76	    /// not enough to accept files.
+    77	    pub file_intake_available: bool,
+    78	    pub uploads_pending: bool,
+    79	    /// Exact localized explanation shown when Enter is held by pending uploads.
+    80	    pub uploads_held_text: SharedString,
+    81	    pub notice: Option<(NoticeKind, SharedString, u64)>,
+    82	    pub toast: Option<(SharedString, u64)>,
+    83	    pub owner_placeholder: Option<SharedString>,
+    84	    pub session_present: bool,
+    85	    pub column_width: f32,
+    86	    pub user_width: Option<f32>,
+    87	    pub activity_expanded: bool,
+    88	    /// Canonical `contextPressure` projection consumed by the oracle meter.
+    89	    pub context_pressure: Option<crate::units::u117c::ContextPressureProjection>,
+    90	    /// Canonical `contextBreakdown` projection consumed by the oracle meter.
+    91	    pub context_breakdown: Option<crate::units::u117c::ContextBreakdown>,
+    92	}
+
+### ui-core states.rs prompt_error_toast_text helper
+   436	/// Transient composer error-banner copy for one prompt failure. Attachment
+   437	/// rejections use product recovery copy; writer contention uses its localized
+   438	/// guidance; all other failures retain `message (code)`.
+   439	pub fn prompt_error_toast_text(
+   440	    catalog: &MessageCatalog,
+   441	    code: &str,
+   442	    message: &str,
+   443	    details_reason: Option<&str>,
+   444	    limits: Option<&ImageAttachmentLimits>,
+   445	) -> String {
+   446	    if code == "session/writer-held" {
+   447	        return catalog.text(ns::CONVERSATION, "error.sessionInUse");
+   448	    }
+   449	    if matches!(
+   450	        code,
+   451	        "session/attachment-invalid" | "subagent/attachment-invalid"
+   452	    ) {
+   453	        return attachment_error_text(catalog, details_reason.unwrap_or(""), limits);
+   454	    }
+   455	    format!("{message} ({code})")
+   456	}
+
+### session.rs snapshot prompt_error publication
+   105	    Observed {
+   106	        attachments: Vec<ObservedAttachmentRef>,
+   107	    },
+   108	    Failed,
+   109	}
+   110	
+   111	#[derive(Clone, Debug, PartialEq)]
+   112	pub struct PromptError {
+   113	    pub op: PromptOperation,
+   114	    pub error: RemoteFailure,
+   115	}
+   116	
+   117	#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+   118	pub enum PromptOperation {
+   119	    Send,
+   120	    Stop,
+   121	}
+   122	
+   123	/// Immutable Session lifecycle and control snapshot.
+   124	#[derive(Clone, Debug, PartialEq)]
+   125	pub struct SessionSnapshot {
+   126	    pub session_id: SessionId,
+   127	    pub pending_submissions: Vec<PendingSubmission>,
+   128	    pub running: bool,
+   129	    pub subagent: Option<SubagentAddress>,
+   130	    pub removed: bool,
+   131	    pub open_state: OpenState,
+   132	    pub open_error: Option<RemoteFailure>,
+   133	    pub has_more: bool,
+   134	    pub history_was_partial: bool,
+   135	    pub loading_older: bool,
+   136	    pub history_load_status: HistoryLoadStatus,
+   137	    pub prompt_error: Option<PromptError>,
+   138	    pub blank: bool,
+   139	    pub last_agent_error: Option<String>,
+   140	    pub prompt_attempted: bool,
+   141	    pub awaiting_first_turn: bool,
+   142	}
+   143	
+   144	pub type AcceptCallback = Arc<dyn Fn() + Send + Sync + 'static>;
+   145	pub type RetireCallback = Arc<dyn Fn(PendingSubmissionRetirement) + Send + Sync + 'static>;
+   390	            session_id: self.session_id.clone(),
+   391	            pending_submissions: state.accepted_submissions.clone(),
+   392	            running: state.running,
+   393	            subagent,
+   394	            removed: state.removed,
+   395	            open_state: state.open_state,
+   396	            open_error: state.open_error.clone(),
+   397	            has_more: state.has_more,
+   398	            history_was_partial: state.history_was_partial,
+   399	            loading_older: state.history_load_status == HistoryLoadStatus::Loading,
+   400	            history_load_status: state.history_load_status,
+   401	            prompt_error: state.prompt_error.clone(),
+   402	            blank: state.blank,
+   403	            last_agent_error: state.last_agent_error.clone(),
+   404	            prompt_attempted: state.prompt_attempted,
+   405	            awaiting_first_turn: state.first_prompt_pending_turn && !state.blank,
+   406	        }
+   407	    }
+
+### main.rs InputBarEvent::Stop routing
+  5224	                }
+  5225	                InputBarEvent::SteerQueue => this.steer_composer_queue(cx),
+  5226	                InputBarEvent::UploadsHeld(text) => {
+  5227	                    let text = text.to_string();
+  5228	                    this.runtime.update(cx, |runtime, cx| {
+  5229	                        runtime.error = Some(text);
+  5230	                        cx.notify();
+  5231	                    });
+  5232	                }
+  5233	                InputBarEvent::Stop => this.stop_composer(cx),
+  5234	                InputBarEvent::RetryContinuation => this.retry_composer_continuation(cx),
+  5235	                InputBarEvent::ToggleCommandMenu => {
+  5236	                    let focus = this.composer.read(cx).editor().read(cx).focus_handle(cx);
+  5237	                    window.focus(&focus);
+  5238	                    this.toggle_composer_command_menu(cx);
+
+### input_bar.rs stop derivation/dispatch
+   165	    let editor_disabled = facts.removed || (locked && !workspace_trigger);
+   166	    let editable = live && !locked && !machine_busy;
+   167	    let steering_available = !facts.subagent || facts.continuable_subagent;
+   168	    let can_steer_queue = !locked
+   169	        && !machine_busy
+   170	        && !facts.command_menu_open
+   171	        && empty
+   172	        && facts.running
+   173	        && steering_available
+   174	        && facts.queue_len > 0;
+   175	    let primary_stops = facts.running && !facts.subagent && !sending && (empty || facts.blocked);
+   176	    let primary_retries = !facts.running
+   177	        && !facts.subagent
+   178	        && empty
+   179	        && facts.retryable_failure
+   180	        && facts.retry_available
+   181	        && !facts.pending_human_input
+   182	        && facts.history_open
+   183	        && !facts.submission_pending
+   184	        && !disabled
+   185	        && facts.queue_len == 0
+   186	        && facts.phase == InputPhase::Plain;
+   187	    let primary_disabled = if primary_stops {
+   188	        facts.cancel_denied
+   189	    } else {
+   190	        (!primary_retries && empty) || disabled || machine_busy || facts.uploads_pending
+   191	    };
+   192	    let interruptible =
+   193	        facts.running && (facts.continuable_subagent || (sending && !facts.subagent));
+   194	    let primary_submit_mode =
+   195	        resolve_submit_mode(facts.busy_enter, facts.running, false, steering_available);
+   196	    let plain_message_draft =
+   197	        !empty && facts.phase == InputPhase::Plain && !facts.draft.trim_start().starts_with('/');
+   198	    let primary_label_key = if primary_stops {
+   199	        "input.stop"
+   200	    } else if sending {
+   201	        "input.sending"
+   202	    } else if primary_retries {
+   632	        cx.notify();
+   633	    }
+   634	
+   635	    fn emit_primary(&mut self, cx: &mut Context<Self>) {
+   636	        let decision = derive_input_bar(&self.props.facts);
+   637	        if decision.primary_disabled {
+   638	            return;
+   639	        }
+   640	        if decision.primary_stops {
+   641	            cx.emit(InputBarEvent::Stop);
+   642	        } else if decision.primary_retries {
+   643	            cx.emit(InputBarEvent::RetryContinuation);
+   644	        } else {
+   645	            let draft = self.editor.read(cx).draft().text().to_owned();
+   646	            cx.emit(InputBarEvent::Submit {
+  1100	        if decision.interruptible && !facts.cancel_denied {
+  1101	            let mut stop = Self::circular_button(
+  1102	                "composer-independent-stop",
+  1103	                stop_label.clone(),
+  1104	                false,
+  1105	                true,
+  1106	                false,
+  1107	                cx,
+  1108	            )
+  1109	            .child(icon("stop-fill").size(16.0));
+  1110	            stop = stop.on_click(cx.listener(|_, _, _, cx| cx.emit(InputBarEvent::Stop)));
+  1111	            trailing = trailing.child(stop);
+  1112	        }
+  1113	
+  1114	        if decision.show_primary {
+  1115	            let icon_element: AnyElement = if decision.primary_stops {
+  1116	                icon("stop-fill").size(16.0).into_any_element()
+  1117	            } else if decision.sending {
+  1118	                svg()
+  1119	                    .path(icon_asset_path(
+  1120	                        "composer-sending-exact",
+  1121	                        IconWeight::Regular,
+  1122	                    ))
+  1123	                    .size(px(16.0))
+  1124	                    .with_animation(
+  1125	                        "composer-send-spin",
+  1126	                        Animation::new(Duration::from_millis(800)).repeat(),
+  1127	                        |element, progress| {
+  1128	                            element.with_transformation(Transformation::rotate(radians(
+  1129	                                progress * std::f32::consts::TAU,
+  1130	                            )))
+  1131	                        },
+  1132	                    )
+  1133	                    .into_any_element()
+  1134	            } else if decision.primary_retries {
+  1135	                svg()
+  1136	                    .path(icon_asset_path("triangle-right-fill", IconWeight::Regular))
+  1137	                    .size(px(16.0))
+  1138	                    .with_transformation(Transformation::scale(dsh_ui_prelude::gpui::size(
+  1139	                        1.5, 1.5,
+  1140	                    )))
+  1141	                    .into_any_element()
+  1142	            } else {
+  1143	                icon("composer-send-exact").size(16.0).into_any_element()
+  1144	            };
+  1145	            let mut primary = Self::circular_button(
+  1146	                "composer-primary",
+  1147	                primary_label,
+  1148	                decision.primary_disabled,
+  1149	                true,
+  1150	                decision.sending,
+  1151	                cx,
+  1152	            )
+  1153	            .child(icon_element);
+  1154	            if !decision.primary_disabled {
+  1155	                primary = primary.on_click(cx.listener(|this, _, _, cx| this.emit_primary(cx)));
+  1156	            }
+  1157	            trailing = trailing.child(primary);

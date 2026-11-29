@@ -1,0 +1,25 @@
+# Exact read-only commands used or represented by validate_static.py
+cd /Users/devin/repos/deepseek-harness-gpui
+git show -s --format='%H %cI %s' 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0
+git show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+git show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/ui-prelude/src/generated/icons.rs
+git show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs
+git show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/remote.rs
+git show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/api/remote-access/src/units/u009a/mod.rs
+git show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u121a/apply.rs
+git show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs
+git show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-shortcuts/src/units/u142c/fixed.rs
+git show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/shortcuts.rs
+git rev-parse 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+git rev-parse 95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+git show 95f4830e7a686e3877023d3e25579d64674e42f2:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+git grep -l fixed_stop_shortcut 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- rust
+cd /Users/devin/repos/deepseek-harness
+git rev-parse HEAD
+git show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-conversation/src/client/skeleton/InputBar.tsx
+git show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-primitives/src/Tooltip.tsx
+git show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-conversation/src/client/apply.ts
+git show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-conversation/tests/input-bar.client.spec.tsx
+shasum -a 256 /Users/devin/dsh-fleet51-runtime/dsh /Users/devin/dsh-fleet51-runtime/dsh-gpui
+stat -f '%N %Sm %z' -t '%Y-%m-%dT%H:%M:%SZ' /Users/devin/dsh-fleet51-runtime/dsh /Users/devin/dsh-fleet51-runtime/dsh-gpui
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/stop-render-oracle-residual/validate_static.py

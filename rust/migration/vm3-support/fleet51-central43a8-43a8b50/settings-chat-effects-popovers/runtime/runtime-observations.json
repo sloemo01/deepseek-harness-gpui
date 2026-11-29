@@ -1,0 +1,15 @@
+{
+ "generated_at": "2026-11-29T09:37:16Z",
+ "candidate_commit": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+ "binary_built_at": "2026-11-29T09:24:01.185045+00:00",
+ "hash_verified_at": "2026-11-29T09:33:27Z",
+ "status": "blocked",
+ "reason": "/tmp/dsh51-runtime-lock remained continuously owned by other fleet51 lanes during the validation window; this lane never acquired the lock and therefore never launched dsh-gpui. The waiting validator was stopped before it could acquire the lock.",
+ "lock_wait_log": "runtime/actions.jsonl polls 1-4 at one-minute cadence, 09:33:27Z through 09:36:27Z",
+ "binary_verification": "runtime/binary-verification.json; both sha256 and size matched build-manifest.json",
+ "launch_at": "",
+ "screenshot_window": "",
+ "runtime_result": "not launched; no runtime pass/fail claimed",
+ "mtime_verification": "mismatch: binary mtimes recorded 2026-11-29T09:17:15Z (dsh) and 2026-11-29T09:20:52Z (dsh-gpui), while manifest mtimes are 2026-11-29T09:24:01.009701+00:00 and 2026-11-29T09:24:01.073174+00:00. sha256/size nevertheless match exactly. Because runtime was already lock-blocked, this was not used as an additional launch decision; it is a freshness caveat for the parent.",
+ "updated_at": "2026-11-29T09:40:51Z"
+}

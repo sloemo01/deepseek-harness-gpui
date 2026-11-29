@@ -1,0 +1,22 @@
+# relevant exact-file drift 94dca891 -> 43a8b500
+rust/crates/boot/plugin-manager/src/units/u094b/manager.rs changed
+  old=309af63dfa26fad6b88392f7552db7b84004adb84e25af4c69a9441578b676fe
+  new=e8beeed61584b3b76d74c8efc80a8fac836fd24e4b2289968913d56c792b6367
+rust/crates/boot/plugin-manager/src/units/u094c/operations.rs identical
+  old=31971327ecada87b6d2ae10f0e6e96cbd306060547b9afec1ec33e408359ab9c
+  new=31971327ecada87b6d2ae10f0e6e96cbd306060547b9afec1ec33e408359ab9c
+rust/crates/boot/plugin-manager/src/units/u094c/registry.rs identical
+  old=7f1263f54f4f97f44111c7f3acedb1fb259b16c9d9b58cb07237b9cce111ce9f
+  new=7f1263f54f4f97f44111c7f3acedb1fb259b16c9d9b58cb07237b9cce111ce9f
+rust/crates/boot/plugin-manager/src/units/u094c/versions.rs identical
+  old=6f6c8dc67042151e4828dc910bd7d9d57dcbf07f4e6e94e93fa2489f43958aad
+  new=6f6c8dc67042151e4828dc910bd7d9d57dcbf07f4e6e94e93fa2489f43958aad
+rust/apps/dsh-gpui/src/plugin_manager.rs identical
+  old=e949e7a133e9372082d8c6aeeb4cdd0de5acd22249b44ec4f5567e654bfbd85c
+  new=e949e7a133e9372082d8c6aeeb4cdd0de5acd22249b44ec4f5567e654bfbd85c
+rust/apps/dsh-gpui/Cargo.toml changed
+  old=3b3cdd8ff7b205bbeeeac84d0f9722608ed4a06c2ca10838b08b74064a1db7bf
+  new=ae483e15e1d167d5e876d2f5d2d76fe82a15acd3d9a83008634a410561331f75
+rust/crates/boot/app-boot/src/units/u093a/inventory.rs changed
+  old=e4cb3983bb7cb50edbb07e718273a7e29f0680bd42e1707c928d2206f0f3671e
+  new=96f6c45fae92694b43f64cd74bc70ecb9352858b5a61afc6d111e2e46d82e032

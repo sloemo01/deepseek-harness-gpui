@@ -1,0 +1,13 @@
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-sidebar-browser/src/units/u169b/controller.rs:171:    pub fn handle_loaded(&mut self, revision: u64) {
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-sidebar-browser/src/units/u169b/controller.rs:172:        self.frame.handle_loaded(revision);
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-sidebar-browser/src/units/u169b/controller.rs:177:    pub fn handle_load_failed(
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-sidebar-browser/src/units/u169b/controller.rs:183:        self.frame.handle_load_failed(revision, code, description);
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:121:    pub fn pending_requests(&self) -> &[BrowserRenderRequest] {
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:177:    pub fn handle_loaded(&mut self, revision: u64) {
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:185:    pub fn handle_load_failed(
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:238:        assert_eq!(frame.pending_requests().len(), 1);
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:240:        assert_eq!(frame.pending_requests().len(), 2);
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:241:        assert!(!frame.pending_requests()[1].sandboxed);
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:249:        let revision = frame.pending_requests()[0].revision;
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:250:        frame.handle_load_failed(revision + 1, Some(1), None);
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:252:        frame.handle_load_failed(revision, Some(-3), Some("failed".into()));

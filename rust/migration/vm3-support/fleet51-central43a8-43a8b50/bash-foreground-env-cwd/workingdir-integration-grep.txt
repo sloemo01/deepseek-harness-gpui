@@ -1,0 +1,32 @@
+# exact-candidate integration grep
+## workingDirectory/working_directory in sandbox_factories.rs
+NO MATCH
+## tool-bash in inventory admissions
+NO LEGACY ADMISSION (native factory wins)
+## native registration
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:693:        "@deepseek-ai/dsh-tool-bash",
+## app-boot dependency grep
+NO dsh-shell-tool-bash DEPENDENCY
+## working-directory service implementation evidence elsewhere
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/core/tools/src/units/u022a/js_mirror.rs:26:use dsh_session_working_directory::units::u030c::{
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/core/tools/src/units/u022a/js_mirror.rs:46:    working_directory: Arc<WorkingDirectoryService>,
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/core/tools/src/units/u022a/js_mirror.rs:56:        let working_directory = WorkingDirectoryService::new(
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/core/tools/src/units/u022a/js_mirror.rs:68:            working_directory,
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/core/tools/src/units/u022a/js_mirror.rs:79:    working_directory: Arc<WorkingDirectoryService>,
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/core/tools/src/units/u022a/js_mirror.rs:91:        if service != "workingDirectory" {
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/core/tools/src/units/u022a/js_mirror.rs:96:                .working_directory
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/core/tools/src/units/u022a/js_mirror.rs:103:                    return Err("workingDirectory.set requires a string path".to_owned());
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/core/tools/src/units/u022a/js_mirror.rs:105:                self.working_directory
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/core/tools/src/units/u022a/js_mirror.rs:112:                "unsupported workingDirectory method projection {method}"
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/core/tools/src/units/u022a/js_mirror.rs:131:        let mirror_working_directory = self.working_directory.clone();
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/core/tools/src/units/u022a/js_mirror.rs:135:            let mirror_working_directory = mirror_working_directory.clone();
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/core/tools/src/units/u022a/js_mirror.rs:151:                    let projected_cwd = mirror_working_directory.get(&facade_session);
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/core/tools/src/units/u022a/js_mirror.rs:153:                        working_directory: mirror_working_directory.clone(),
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/core/tools/src/units/u022a/js_mirror.rs:161:                                "workingDirectory": projected_cwd,
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/core/tools/src/units/u022a/js_mirror.rs:365:            ctx.provide("workingDirectory", Arc::new(0_u8))?;
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/core/tools/src/units/u022a/js_mirror.rs:510:    async fn mirrored_tool_receives_oracle_exec_and_working_directory_surface() {
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/core/tools/src/units/u022a/js_mirror.rs:519:export const inject = ['tools', 'workingDirectory'];
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/core/tools/src/units/u022a/js_mirror.rs:536:      const ensured = await ctx.workingDirectory.ensure(exec.agent, exec.signal);
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/core/tools/src/units/u022a/js_mirror.rs:547:        projected: ctx.workingDirectory.get(exec.agent.session),
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/session/working-directory/src/units/u030c/service.rs:23:use super::projection::{fold_working_directory, is_absolute};
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/session/working-directory/src/units/u030c/service.rs:279:        fold_working_directory(session.header_cwd().as_deref(), &session.snapshot_events())

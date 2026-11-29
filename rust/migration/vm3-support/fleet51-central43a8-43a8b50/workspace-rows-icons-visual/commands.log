@@ -1,0 +1,46 @@
+# Exact validation commands and command-equivalent artifact transformations.
+# No product source was edited. ART and SRC are expanded here for readability.
+ART=/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/workspace-rows-icons-visual
+SRC=/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/hero-session-list-visual
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/workspace-rows-icons-visual
+ls -l /Users/devin/dsh-fleet51-runtime/build-manifest.json /Users/devin/dsh-fleet51-runtime
+cat /Users/devin/dsh-fleet51-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet51-runtime/dsh /Users/devin/dsh-fleet51-runtime/dsh-gpui
+stat -f '%N %Sm %z' /Users/devin/dsh-fleet51-runtime/dsh /Users/devin/dsh-fleet51-runtime/dsh-gpui
+
+cd /Users/devin/repos/deepseek-harness-gpui && git cat-file -e 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0^{commit}
+cd /Users/devin/repos/deepseek-harness-gpui && git show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-workspace/src/units/u165c/view.rs > $ART/rust-u165c-view.rs
+cd /Users/devin/repos/deepseek-harness-gpui && git show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/ui-prelude/src/generated/icons.rs > $ART/rust-generated-icons.rs
+cd /Users/devin/repos/deepseek-harness-gpui && git show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-core/src/layout/metrics.rs | nl -ba | sed -n '1,100p' > $ART/rust-layout-metrics-excerpt.txt
+cd /Users/devin/repos/deepseek-harness-gpui && git show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/Cargo.lock | awk '/name = "gpui"/{print; getline; print; exit}'
+
+cd /Users/devin/repos/deepseek-harness && git rev-parse HEAD   # 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+cd /Users/devin/repos/deepseek-harness && git show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-workspace/src/client/rows/Rows.tsx > $ART/oracle/packages/client/ui-workspace/src/client/rows/Rows.tsx
+cd /Users/devin/repos/deepseek-harness && git show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-workspace/src/client/rows/Rows.module.css > $ART/oracle/packages/client/ui-workspace/src/client/rows/Rows.module.css
+cd /Users/devin/repos/deepseek-harness && git show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.tsx > $ART/oracle/packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.tsx
+cd /Users/devin/repos/deepseek-harness && git show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.module.css > $ART/oracle/packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.module.css
+cd /Users/devin/repos/deepseek-harness && git show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-primitives/src/icons/artwork.ts > $ART/oracle/packages/client/ui-primitives/src/icons/artwork.ts
+
+diff -u /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet45-central028-94dca89/workspace-rows-icons-visual/rust-u165c-view.rs $ART/rust-u165c-view.rs > $ART/u165c-diff-from-fleet45.txt
+python3 $ART/compare_icons.py > $ART/icon-artwork-comparison.txt
+python3 $ART/static_compare.py | tee $ART/static_compare_stdout.json
+shasum -a 256 $ART/rust-u165c-view.rs $ART/rust-generated-icons.rs $ART/oracle/packages/client/ui-workspace/src/client/rows/Rows.tsx $ART/oracle/packages/client/ui-workspace/src/client/rows/Rows.module.css $ART/oracle/packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.tsx $ART/oracle/packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.module.css $ART/oracle/packages/client/ui-primitives/src/icons/artwork.ts > $ART/source-sha256.txt
+
+cp $SRC/macgui.py $ART/macgui.py
+cp $SRC/seed-settings.json $ART/seed-settings.json
+cp $SRC/runtime_validate.py $ART/runtime_validate.py
+# Artifact-only transformations to runtime_validate.py: lane name hero-session-list-visual -> workspace-rows-icons-visual; tmp name -> dsh51-workspace-rows-icons-visual-runtime; lock poll sleep 1.0 -> 0.01; interaction block replaced with workspace/session row captures.
+python3 $ART/runtime_validate.py > $ART/runtime-validate.stdout.log 2> $ART/runtime-validate.stderr.log   # first invocation failed before lock/launch because logs/ initially did not exist
+mkdir -p $ART/logs $ART/screenshots
+python3 $ART/runtime_validate.py > $ART/runtime-validate.stdout.log 2> $ART/runtime-validate.stderr.log   # run1 completed; coordinates hit blank session and workspace hover card
+cp $ART/logs/runtime-results.json $ART/logs/runtime-results-run1.json
+cp $ART/screenshots/02-sidebar-hover-workspace-row.png $ART/screenshots/02-sidebar-hover-workspace-row-run1-card-visible.png
+cp $ART/screenshots/03-sidebar-hover-session-row.png $ART/screenshots/03-sidebar-hover-blank-row-run1.png
+# Artifact-only validator coordinate correction: workspace capture after 0.45s; nonblank session y .455; click y .455.
+python3 $ART/runtime_validate.py > $ART/runtime-validate.stdout.log 2> $ART/runtime-validate.stderr.log   # final measurement, exit 0
+
+python3 /tmp/finalize_wr.py   # wrote result.json and pass-fail-matrix.json; temporary script removed after use
+python3 -m json.tool $ART/result.json >/dev/null
+python3 -m json.tool $ART/pass-fail-matrix.json >/dev/null
+ps -axo pid,args | grep 'workspace-rows-icons-visual/runtime_validate.py' | grep -v grep || true

@@ -1,0 +1,34 @@
+ 10781	        cx.spawn(async move |this, cx| {
+ 10782	            let result =
+ 10783	                connect_workspace_session(sessions.clone(), workspaces, workspace_id, None).await;
+ 10784	            match result {
+ 10785	                Ok(hint) => {
+ 10786	                    let session_id = hint.session_id.clone();
+ 10787	                    let connected_workspace_id = hint.workspace_id.clone();
+ 10788	                    let _ = this.update(cx, |this, _cx| {
+ 10789	                        if this.pending_workspace_id.as_deref()
+ 10790	                            == Some(connected_workspace_id.as_str())
+ 10791	                        {
+ 10792	                            this.pending_workspace_id = None;
+ 10793	                        }
+ 10794	                    });
+ 10795	                    let _ = cx.update(|cx| {
+ 10796	                        install_session_runtime(
+ 10797	                            runtime_entity,
+ 10798	                            sessions,
+ 10799	                            terminals,
+ 10800	                            session_id,
+ 10801	                            Some(hint),
+ 10802	                            cx,
+ 10803	                        )
+ 10804	                    });
+ 10805	                }
+ 10806	                Err(error) => {
+ 10807	                    let _ = this.update(cx, |this, _cx| {
+ 10808	                        this.pending_workspace_id = None;
+ 10809	                    });
+ 10810	                    let _ = runtime_entity.update(cx, |runtime, cx| {
+ 10811	                        runtime.error = Some(error);
+ 10812	                        cx.notify();
+ 10813	                    });
+ 10814	                }

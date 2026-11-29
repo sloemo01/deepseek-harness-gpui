@@ -1,0 +1,34 @@
+{
+  "lane": "bash-jobs-lifecycle-residual",
+  "status": "fail",
+  "summary": "14 active defects: GPUI bypasses native jobs/bash entirely; native-profile remediation still mismatches schema/ack/cwd/env/spill/concurrency/wait/errors/termination/completion routing. Two fleet45 rows are fixed in native implementation but do not rescue the GPUI path.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/bash-jobs-lifecycle-residual",
+  "defect_count": 14,
+  "central_commit": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+  "binary_built_at": "",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "runtime": {
+    "launched": false,
+    "blocked_reason": "runtime lock continuously occupied by other lanes; no process launched; manifest hash verification recorded in binary-verification.json",
+    "manifest_built_at": "2026-11-29T09:24:01.185045+00:00",
+    "lock_final_observation": "locked by lane=file-glob-grep-tools-residual pid=95719 at 2026-11-29T09:40:10Z"
+  },
+  "counts": {
+    "active_defects": 14,
+    "fixed_or_inactive_fleet45_rows": 2,
+    "matrix_rows": 16
+  },
+  "artifacts": [
+    "binary-verification.json",
+    "commands.log",
+    "defects.json",
+    "evidence.md",
+    "excerpts",
+    "matrix.json",
+    "result.json",
+    "static-evidence-generator.py",
+    "static-mechanical-checks.json",
+    "timestamps.txt",
+    "write-final-artifacts.py"
+  ]
+}

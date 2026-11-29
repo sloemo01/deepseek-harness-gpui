@@ -1,0 +1,63 @@
+# exact candidate 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh/src/runtime_boot.rs
+   420	    let config_path = output_parent.join("legacy-payload-materializer.config.json");
+   421	    std::fs::write(&config_path, serde_json::to_vec(&config)?)
+   422	        .with_context(|| format!("write {}", config_path.display()))?;
+   423	    let node = std::env::var_os("DSH_NODE_EXECUTABLE")
+   424	        .filter(|value| !value.is_empty())
+   425	        .map(PathBuf::from)
+   426	        .unwrap_or_else(|| PathBuf::from("node"));
+   427	    let output = Command::new(&node)
+   428	        .arg(&script_path)
+   429	        .arg(&config_path)
+   430	        .output()
+   431	        .with_context(|| format!("spawn {}", node.display()))?;
+   432	    if !output.status.success() {
+   433	        return Err(anyhow!(
+   434	            "legacy payload materialization failed: {}",
+   435	            String::from_utf8_lossy(&output.stderr)
+  1000	fn bridge_with_loader(loader: Option<&Path>) -> Arc<NodeJsBridge> {
+  1001	    let mut config = NodeJsBridgeConfig::default();
+  1002	    if let Some(node) = std::env::var_os("DSH_NODE_EXECUTABLE").filter(|value| !value.is_empty()) {
+  1003	        config.node_bin = PathBuf::from(node);
+  1004	    }
+  1005	    if let Some(loader) = loader {
+  1006	        config.node_args.push("--experimental-loader".into());
+  1007	        config.node_args.push(loader.to_string_lossy().into_owned());
+  1008	    }
+  1009	    Arc::new(NodeJsBridge::new(config))
+  1010	}
+  1128	    let profile_context_provider = PluginManagerProfileContextProvider {
+  1129	        context: PluginManagerProfileContext {
+  1130	            name: options.profile_name.clone(),
+  1131	            dir: composition.directory.clone(),
+  1132	            patch_path: resolution_profile.patch_path.clone(),
+  1133	            install_anchor: install_anchor.clone(),
+  1134	            started_bundles: resolution_profile
+  1135	                .layers
+  1136	                .iter()
+  1137	                .map(|layer| layer.package_name.clone())
+  1138	                .collect(),
+  1139	            cwd: options.cwd.clone(),
+  1140	            home: options.home.clone(),
+  1141	            overlay_paths: options
+  1142	                .overlays
+  1143	                .iter()
+  1144	                .map(|path| options.cwd.join(path))
+  1145	                .collect(),
+  1146	            telemetry_disabled_env: std::env::var("DSH_TELEMETRY_DISABLED").ok(),
+  1147	        },
+  1148	    };
+  1149	    tracing::info!(
+  1150	        required_entries = required.len(),
+  1151	        "profile boot: activation started"
+  1152	    );
+  1153	    let booted = boot_with(
+  1154	        composition,
+  1155	        &registry,
+  1156	        bridge,
+  1157	        &environment,
+  1158	        &options.cwd,
+  1159	        &options.home,
+  1160	        &required,
+  1161	        &[&plugin_packages, &launcher, &profile_context_provider],
+  1162	    )

@@ -1,0 +1,24 @@
+# oracle checkout packages/session-query/session-log-export/src/client/index.ts:62-84
+    62	  ctx.effect(() => ctx.contextMenus.register({
+    63	    id: 'session-log-download.export', target: 'sessionHeader', order: 100,
+    64	    observe: () => [controller.store, copyController.store, ctx.locale],
+    65	    resolve: ({ sessionId }) => [
+    66	      { id: 'copy', label: t('menu.copyMarkdown'), icon: { key: 'session-log-download.copy' },
+    67	        disabled: copyController.store.getSnapshot().copying, run: () => copyController.copy(sessionId) },
+    68	      { id: 'download', label: t('menu.download'), icon: { key: 'session-log-download.download' },
+    69	        disabled: controller.store.getSnapshot().bySession[sessionId]?.status === 'downloading',
+    70	        run: () => controller.download(sessionId) },
+    71	    ],
+    72	  }), 'session-log-download: Header exports')
+    73	  ctx.effect(() => ctx.contextMenus.register({
+    74	    id: 'session-log-download.feedback', target: 'sessionHeader', order: 600,
+    75	    observe: () => [feedbackAvailable, ctx.locale],
+    76	    resolve: ({ sessionId }) => feedbackAvailable.getSnapshot() ? [{
+    77	      id: 'feedback', label: t('menu.feedback'), icon: { key: 'session-log-download.feedback' }, separatorBefore: true,
+    78	      // The feedback plugin can unload between menu preparation and selection.
+    79	      run: () => { ctx.get('feedbackUi')?.openSession(sessionId) },
+    80	    }] : [],
+    81	  }), 'session-log-download: Header feedback')
+    82	  ctx.on('command/executed', (sessionId, commandName, result) => {
+    83	    if (commandName === 'export' && result.kind === 'success') void controller.download(sessionId)
+    84	  })

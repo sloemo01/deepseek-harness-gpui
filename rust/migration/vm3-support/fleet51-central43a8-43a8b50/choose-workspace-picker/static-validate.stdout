@@ -1,0 +1,29 @@
+{
+  "counts": {
+    "pass": 7,
+    "fail": 16
+  },
+  "scan_failures": [],
+  "regions": {
+    "close-and-toggle": {
+      "candidate_sha256": "b360f8bf79c19ac15f18606f4dc4f1581aea5e4920ee30c7c9c2909fbb703a7f",
+      "fleet48_sha256": "25ad92fa597107b3b8394425cb3162d1ab6e38d2b880976a264db27729c641e8",
+      "identical_to_fleet48": false
+    },
+    "hero-workspace-row": {
+      "candidate_sha256": "cc26f61525da5b295ceb97751d6b092faed83f685e81081816944ed9b4da5ddf",
+      "fleet48_sha256": "cc26f61525da5b295ceb97751d6b092faed83f685e81081816944ed9b4da5ddf",
+      "identical_to_fleet48": true
+    },
+    "inputbar-workspace-trigger": {
+      "candidate_sha256": "0973fe14ff2e46b5c37202cb5a06cf62fd2b2c939542846809a7338a2f7be176",
+      "fleet48_sha256": "0973fe14ff2e46b5c37202cb5a06cf62fd2b2c939542846809a7338a2f7be176",
+      "identical_to_fleet48": true
+    },
+    "workspace-picker-render": {
+      "candidate_sha256": "8dc88038a141fafb075fcdbc437524d0f9f666b39c048ad29df45fdb0a6293e5",
+      "fleet48_sha256": "8dc88038a141fafb075fcdbc437524d0f9f666b39c048ad29df45fdb0a6293e5",
+      "identical_to_fleet48": true
+    }
+  }
+}

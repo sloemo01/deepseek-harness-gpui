@@ -1,0 +1,22 @@
+{
+  "extracted_at": "2026-11-29T09:38:03.782845Z",
+  "candidate_commit": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "candidate_subject": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 2026-11-29T01:19:42-08:00 Group native General settings and enable scrollbar dragging",
+  "files": [
+    "oracle-generic-card.txt",
+    "oracle-generic-tool-row.txt",
+    "oracle-nested-tool-rows.txt",
+    "oracle-process-group-rules.txt",
+    "oracle-running-shimmer.txt",
+    "oracle-tool-icons.txt",
+    "oracle-turn-control.txt",
+    "rust-expansion-and-turn-control.txt",
+    "rust-generic-tool-row.txt",
+    "rust-nested-tool-rows.txt",
+    "rust-process-group-production-gap.txt",
+    "rust-running-shimmer.txt",
+    "rust-tool-assembly.txt",
+    "rust-tool-icons.txt"
+  ]
+}

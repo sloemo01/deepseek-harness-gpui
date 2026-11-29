@@ -1,0 +1,27 @@
+# exact validation commands and command shapes
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/commands-catalog-residual
+cat /Users/devin/dsh-fleet51-runtime/build-manifest.json
+git -C /Users/devin/dsh-central-baea rev-parse HEAD
+git -C /Users/devin/dsh-central-baea status --porcelain
+shasum -a 256 /Users/devin/dsh-fleet51-runtime/dsh /Users/devin/dsh-fleet51-runtime/dsh-gpui
+stat -f '%N size=%z mtime=%Sm' /Users/devin/dsh-fleet51-runtime/dsh /Users/devin/dsh-fleet51-runtime/dsh-gpui
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/commands-catalog-residual/static_validate.py
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/commands-catalog-residual/run_when_locked.py
+
+# run_when_locked.py semantics:
+# - mkdir /tmp/dsh51-runtime-lock, write owner/pid inside, never steal another owner
+# - invoke validate_runtime.py while holding the lock
+# - validate_runtime.py launches:
+#   /Users/devin/dsh-fleet51-runtime/dsh desktop-host /Users/devin/dsh-central-baea <temp-project>
+#   with cwd <temp-workspace>, fd 3 as the production desktop control channel
+# - sends {"type":"desktop-auth","secret":<random-redacted>} on fd 3
+# - POSTs /api/session/create with:
+#   {"type":"client-request","rpcId":"commands-catalog-create-1","method":"session/create","payload":{"args":{"request":{"cwd":<temp-workspace>}}}}
+# - POSTs /api/commands/list with:
+#   {"type":"client-request","rpcId":"commands-catalog-list-1","method":"commands/list","payload":{"args":{"agentId":<sessionId>}}}
+# - sends {"type":"shutdown"} on fd 3, waits for controlled exit, copies only small stdout/stderr logs, deletes the temp root
+# - removes /tmp/dsh51-runtime-lock only when owner/pid still match this lane
+
+# A later exploratory rerun was aborted before lock acquisition and before any child launch;
+# it produced no measurement and is not evidence.

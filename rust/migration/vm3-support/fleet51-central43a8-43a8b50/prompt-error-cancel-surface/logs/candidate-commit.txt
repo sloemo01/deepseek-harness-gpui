@@ -1,0 +1,3 @@
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0
+2026-11-29 01:19:42 -0800
+Group native General settings and enable scrollbar dragging

@@ -1,0 +1,23 @@
+## production integration grep at exact candidate
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs:112:    browser_rows_tail_within, enforce_row_budget, merge_turn_tail_rows,
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs:1355:fn completed_process_rows(
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs:19784:            let browser_rows = browser_rows_tail_within(
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs:19798:                base_rows = completed_process_rows(
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs:19806:            let mut transcript_rows = merge_turn_tail_rows(base_rows, turn_tail_rows);
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs:23106:        let closed = completed_process_rows(rows.clone(), &turns, "session", &open, Locale::En);
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs:23109:        let group_closed = completed_process_rows(rows.clone(), &turns, "session", &open, Locale::En);
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs:23116:        let expanded = completed_process_rows(rows, &turns, "session", &open, Locale::En);
+
+## transcript settings grep in main
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs:6008:                    TranscriptPreferenceSelection::Mode(mode) => ("transcriptView", mode.as_str()),
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs:6010:                        ("collapseTiming", timing.as_str())
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs:6013:                        ("foldedReplies", replies.as_str())
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs:7718:            self.setting("ui-chat", "transcriptView")
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs:7723:            .setting("ui-chat", "collapseTiming")
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs:7728:            .setting("ui-chat", "foldedReplies")
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs:7831:            self.setting("ui-chat", "transcriptView")
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs:7836:            .setting("ui-chat", "collapseTiming")
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs:7841:            .setting("ui-chat", "foldedReplies")
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs:8713:                    json!({"op": "set", "path": ["transcriptView"], "value": process}),
+
+## shimmer grep in u127a

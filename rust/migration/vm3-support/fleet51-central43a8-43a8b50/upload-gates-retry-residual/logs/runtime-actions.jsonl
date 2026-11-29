@@ -1,0 +1,8 @@
+{"action": "lock_poll", "owner": "lane=workspace-relaunch-autoselect pid=72361 acquired=2026-11-29T09:26:33.504147Z", "result": "present", "utc": "2026-11-29T09:26:42Z"}
+{"action": "lock_poll", "owner": "lane=memory-payload-node-attribution pid=79016 acquired=2026-11-29T09:29:33Z", "result": "present", "utc": "2026-11-29T09:29:50Z"}
+{"action": "lock_poll", "owner": "memory-base-light pid=59795 created_utc=2026-11-29T09:33:22.045418Z", "result": "present", "utc": "2026-11-29T09:33:28Z"}
+{"action": "lock_poll", "owner": "lane=file-glob-grep-tools-residual pid=18773 acquired=2026-11-29T09:34:25Z", "result": "present", "utc": "2026-11-29T09:34:39Z"}
+{"action": "runtime_blocked_lock_contention", "lock_never_stolen": true, "utc": "2026-11-29T09:34:45Z"}
+{"action": "lock_poll", "owner": "lane=right-sidebar-panels-residual pid=85566 acquired=2026-11-29T09:35:47.974623Z", "result": "present", "utc": "2026-11-29T09:35:59Z"}
+{"action": "lock_poll", "owner": "lane=file-glob-grep-tools-residual pid=95719 acquired=2026-11-29T09:36:57Z", "result": "present", "utc": "2026-11-29T09:37:21Z"}
+{"action": "lock_poll", "owner": "lane=file-glob-grep-tools-residual pid=95719 acquired=2026-11-29T09:36:57Z", "result": "present", "utc": "2026-11-29T09:39:23Z"}

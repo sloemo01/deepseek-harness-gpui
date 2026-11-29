@@ -1,0 +1,80 @@
+[
+  {
+    "check": "manifest candidate exact",
+    "status": "pass",
+    "evidence": "build-manifest-copy.json candidate_commit=43a8b500b647d1f89bd4100fd6a8a2da04bec9a0; built_at=2026-11-29T09:24:01.185045+00:00"
+  },
+  {
+    "check": "binary sha256/size/mtime freshness",
+    "status": "pass",
+    "evidence": "binary-verification.json and runtime-summary.json: both sha256 and sizes exact"
+  },
+  {
+    "check": "runtime serialization lock discipline",
+    "status": "pass",
+    "evidence": "logs/lock-observation.txt; run2 owner runtime-smoke-version-preview pid=98905; lock held for CLI+GUI measurement and released after cleanup"
+  },
+  {
+    "check": "GPUI launch/no crash/backend ready",
+    "status": "pass",
+    "evidence": "pid 1319 launched 2026-11-29T09:40:46.744837Z; backend ready by 09:40:48.665125Z; process alive through interactions; no panic"
+  },
+  {
+    "check": "window geometry and macOS chrome",
+    "status": "pass",
+    "evidence": "pid-owned window 1185 x=160 y=190 w=1280 h=820 in every window capture"
+  },
+  {
+    "check": "clean boot/first observable paint",
+    "status": "pass",
+    "evidence": "first pid-owned capture 00a at +0.495s is fully composed/coherent; no blank frame, torn text, or garbled compositing"
+  },
+  {
+    "check": "preview modal atomicity/compositing",
+    "status": "pass",
+    "evidence": "00a samples a coherent translucent fade; 00b onward stable opaque pixels; no partial-card or torn composite. First-run captures independently confirm the same behavior."
+  },
+  {
+    "check": "preview copy exactness in source",
+    "status": "pass-static",
+    "evidence": "static-analysis.json copy_compare exact_literal_match=true for title/body/Continue/error"
+  },
+  {
+    "check": "preview modal initial content completeness",
+    "status": "fail",
+    "defect": "RSVP-001",
+    "evidence": "04-settled-preview-modal.png clips second paragraph and Continue; 09-after-modal-scroll.png reveals them only after wheel scrolling"
+  },
+  {
+    "check": "implicit dismissal blocked (Escape/backdrop)",
+    "status": "pass",
+    "evidence": "05-after-escape.png and 06-after-backdrop-click.png are byte-identical to settled modal; runtime-capture-analysis.json implicit_dismissal_static=true"
+  },
+  {
+    "check": "keyboard containment/inert underlay",
+    "status": "fail",
+    "defect": "RSVP-002",
+    "evidence": "07-after-tab.png byte-identical to settled modal; 08-after-enter.png shows sidebar collapsed under the still-open modal"
+  },
+  {
+    "check": "positive acknowledgement/dismissal after wheel scroll and mouse click",
+    "status": "pass-with-accessibility-caveat",
+    "evidence": "primary button detected at screenshot x=849,y=469; click at screen x=1009,y=659 dismissed modal in 10-after-continue-click.png; keyboard path remains failed under RSVP-002 and initial visibility under RSVP-001"
+  },
+  {
+    "check": "normal enter-motion oracle parity",
+    "status": "pass",
+    "evidence": "coherent sampled opacity fade; no tearing; reduced-motion divergence tracked separately"
+  },
+  {
+    "check": "reduced-motion modal behavior",
+    "status": "fail",
+    "defect": "RSVP-003",
+    "evidence": "static exact oracle mismatch: main.rs:8822 hardcodes reduce_motion=false despite u155c/README.md:10 contract"
+  },
+  {
+    "check": "dsh --version oracle behavior",
+    "status": "pass",
+    "evidence": "exit 0, stdout exactly 0.2.3-alpha.2\\n, stderr empty at 2026-11-29T09:40:46.738182Z"
+  }
+]

@@ -1,0 +1,39 @@
+candidate=43a8b500b647d1f89bd4100fd6a8a2da04bec9a0
+
+generated_at=2026-11-29T09:28:47.105092Z
+
+main.rs exact count ChatChrome: 0
+
+main.rs exact count following_tail: 0
+
+main.rs exact count ChatReading: 0
+
+main.rs exact count ScrollFollow: 0
+
+main.rs exact count decide_content_scroll: 0
+
+main.rs exact count render_chat: 0
+
+main.rs exact count FOLLOW_THRESHOLD: 0
+
+main.rs exact count returnToBottom: 0
+
+main.rs exact count follow_tail: 0
+
+transcript reasoning_row_model false literal count: 1
+
+transcript markdown_document(text, None, cx) count: 1
+
+git grep StreamingMarkdownRenderer:
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-primitives/src/units/u130c/markdown.rs:1223:pub struct StreamingMarkdownRenderer {
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-primitives/src/units/u130c/markdown.rs:1232:impl StreamingMarkdownRenderer {
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/migration/vm5-gapfill-overlaps/vm5_gapfill_followon-065-client-ui-primitives/rust/crates/client/ui-primitives/src/units/u130c/markdown.rs.integration-base:754:pub struct StreamingMarkdownRenderer {
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/migration/vm5-gapfill-overlaps/vm5_gapfill_followon-065-client-ui-primitives/rust/crates/client/ui-primitives/src/units/u130c/markdown.rs.integration-base:761:impl StreamingMarkdownRenderer {
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/migration/vm5-gapfill-overlaps/vm5_gapfill_followon-065-client-ui-primitives/rust/crates/client/ui-primitives/src/units/u130c/markdown.rs.lane:1223:pub struct StreamingMarkdownRenderer {
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/migration/vm5-gapfill-overlaps/vm5_gapfill_followon-065-client-ui-primitives/rust/crates/client/ui-primitives/src/units/u130c/markdown.rs.lane:1232:impl StreamingMarkdownRenderer {
+
+diff relevant names fleet45->fleet51:
+M	rust/apps/dsh-gpui/src/main.rs
+M	rust/crates/client/ui-chat/src/browser.rs
+M	rust/crates/client/ui-chat/src/units/u115a/transcript.rs
+M	rust/crates/client/ui-chat/src/units/u116b/reasoning.rs

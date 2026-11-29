@@ -1,0 +1,8 @@
+{
+  "checked_at": "2026-11-29T09:32:29.708496Z",
+  "decision": "no launch; lock remained owned by other lanes throughout validation",
+  "owner": "lane=stop-click-cancel-residual\npid=48842\nacquired_at=2026-11-29T09:32:25.355655Z\n",
+  "path": "/tmp/dsh51-runtime-lock",
+  "pid": "",
+  "present": true
+}

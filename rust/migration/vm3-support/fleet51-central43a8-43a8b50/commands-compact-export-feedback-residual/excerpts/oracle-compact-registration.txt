@@ -1,0 +1,24 @@
+# oracle checkout packages/compaction/command-compact/src/index.ts:86-108
+    86	export function apply(ctx: Context): void {
+    87	  const active = new Set<Promise<CommandResult>>()
+    88	  const handler = (invocation: CommandInvocation): Promise<CommandResult> => {
+    89	    const operation = executeCompact(ctx, invocation)
+    90	    active.add(operation)
+    91	    const retire = (): void => { active.delete(operation) }
+    92	    // Both branches retire without rethrowing, so the derived observer promise
+    93	    // cannot become an unhandled mirror of an expected handler rejection.
+    94	    void operation.then(retire, retire)
+    95	    return operation
+    96	  }
+    97	
+    98	  ctx.effect(function* () {
+    99	    // Yield drain before registration: composite teardown is LIFO, so no new
+   100	    // invocation can enter while already-started handler promises quiesce.
+   101	    yield async () => { await Promise.allSettled(active) }
+   102	    yield ctx.commands.register({
+   103	      definitionId: brandString<CommandDefinitionId>('@deepseek-ai/dsh-command-compact'),
+   104	      name: 'compact',
+   105	      description: 'Compact older conversation history',
+   106	      handler,
+   107	    })
+   108	  }, 'command-compact lifecycle')

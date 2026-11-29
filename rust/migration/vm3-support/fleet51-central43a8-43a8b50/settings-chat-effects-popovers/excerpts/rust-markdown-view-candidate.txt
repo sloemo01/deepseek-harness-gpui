@@ -1,0 +1,236 @@
+    35	fn push_inline(
+    36	    nodes: &[MarkdownNode],
+    37	    out: &mut InlineMarkdown,
+    38	    style: HighlightStyle,
+    39	    palette: &dsh_ui_prelude::theme::Palette,
+    40	) {
+    41	    for node in nodes {
+    42	        let start = out.text.len();
+    43	        match &node.kind {
+    44	            MarkdownKind::Text(text) => out.text.push_str(text),
+    45	            MarkdownKind::InlineCode(code) => {
+    46	                out.text.push_str(code);
+    47	                let end = out.text.len();
+    48	                out.highlights.push((
+    49	                    start..end,
+    50	                    HighlightStyle {
+    51	                        background_color: Some(palette.alias_markdown_inline_code.into()),
+    52	                        ..style
+    53	                    },
+    54	                ));
+    55	                continue;
+    56	            }
+    57	            MarkdownKind::SoftBreak => out.text.push('\n'),
+    58	            MarkdownKind::HardBreak => out.text.push('\n'),
+    59	            MarkdownKind::Rule => out.text.push_str("───"),
+    60	            MarkdownKind::TaskMarker(checked) => {
+    61	                out.text.push_str(if *checked { "☑ " } else { "☐ " })
+    62	            }
+    63	            MarkdownKind::FootnoteReference(name) => {
+    64	                out.text.push('[');
+    65	                out.text.push_str(name);
+    66	                out.text.push(']');
+    67	            }
+    68	            MarkdownKind::CodeBlock { text, .. } => out.text.push_str(text),
+    69	            MarkdownKind::Container(tag) => {
+    70	                let mut nested = style;
+    71	                let mut link = None;
+    72	                match tag {
+    73	                    // `.markdown strong { font-weight: 600 }` in the oracle sheet.
+    74	                    Tag::Strong => nested.font_weight = Some(FontWeight::SEMIBOLD),
+    75	                    Tag::Emphasis => nested.font_style = Some(FontStyle::Italic),
+    76	                    Tag::Strikethrough => {
+    77	                        nested.strikethrough = Some(StrikethroughStyle {
+    78	                            thickness: px(1.0),
+    79	                            color: None,
+    80	                        })
+    81	                    }
+    82	                    Tag::Link {
+    83	                        dest_url, title, ..
+    84	                    } => {
+    85	                        nested.color = Some(palette.alias_link.into());
+    86	                        nested.underline = Some(UnderlineStyle {
+    87	                            color: Some(palette.alias_link.into()),
+    88	                            thickness: px(1.0),
+    89	                            wavy: false,
+    90	                        });
+    91	                        link = Some((dest_url.to_string(), title.to_string()));
+    92	                    }
+    93	                    _ => {}
+    94	                }
+    95	                push_inline(&node.children, out, nested, palette);
+    96	                if let Some((destination, title)) = link {
+    97	                    let end = out.text.len();
+    98	                    if end > start {
+    99	                        out.links.push(LinkSpan {
+   100	                            range: start..end,
+   101	                            destination,
+   102	                            title,
+   103	                        });
+   104	                    }
+   105	                }
+   106	                continue;
+   107	            }
+   108	        }
+   109	        let end = out.text.len();
+   110	        if end > start && style != HighlightStyle::default() {
+   111	            out.highlights.push((start..end, style));
+   112	        }
+   113	    }
+   114	}
+   115	
+   116	/// Flatten one block's inline content while preserving bold, italic, strike,
+   117	/// code, and link ranges. Raw HTML never reaches this projection.
+   118	pub fn inline_markdown(
+   119	    nodes: &[MarkdownNode],
+   120	    palette: &dsh_ui_prelude::theme::Palette,
+   121	) -> InlineMarkdown {
+   122	    let mut out = InlineMarkdown::default();
+   123	    push_inline(nodes, &mut out, HighlightStyle::default(), palette);
+   124	    // Later nested highlights must win over broader parent ranges in GPUI's run converter.
+   125	    out.highlights
+   126	        .sort_by_key(|(range, _)| (range.start, range.end));
+   127	    out
+   128	}
+   129	
+   130	fn markdown_text_id(text: &str) -> dsh_ui_prelude::gpui::ElementId {
+   222	/// Render one top-level Markdown block. Tables remain semantic rows/cells; wide
+   223	/// tables are clipped by their row container rather than forcing transcript horizontal scroll.
+   224	pub fn markdown_block(
+   225	    node: &MarkdownNode,
+   226	    handler: Option<&MarkdownLinkHandler>,
+   227	    cx: &App,
+   228	) -> AnyElement {
+   229	    let p = cx.theme().palette;
+   230	    match &node.kind {
+   231	        // Oracle CodeBlock: radius-lg code-block background, banner in the
+   232	        // banner tone with an 11/18 code-family infostring, 16px content
+   233	        // padding, content in the markdown code-block font (11/19 + delta).
+   234	        MarkdownKind::CodeBlock { info, text } => {
+   235	            let scale = &cx.theme().typography;
+   236	            let code_delta = scale.code_font_size - 11.0;
+   237	            div()
+   238	                .flex()
+   239	                .flex_col()
+   240	                .rounded(px(dsh_ui_prelude::metrics::radius::LG))
+   241	                .bg(p.alias_markdown_code_block)
+   242	                .child(
+   243	                    div()
+   244	                        .px(px(14.0))
+   245	                        .py(px(9.0))
+   246	                        .rounded_t(px(dsh_ui_prelude::metrics::radius::LG))
+   247	                        .bg(p.alias_markdown_code_block_banner)
+   248	                        .font_family(cx.theme().typography.code_family.clone())
+   249	                        .text_size(px(11.0))
+   250	                        .line_height(px(18.0))
+   251	                        .text_color(p.alias_label_primary)
+   252	                        .child(info.clone().unwrap_or_else(|| "text".into())),
+   253	                )
+   254	                .child(
+   255	                    div()
+   256	                        .p(px(16.0))
+   257	                        .font_family(cx.theme().typography.code_family.clone())
+   258	                        .text_size(px(scale.code_font_size))
+   259	                        .line_height(px(19.0 + code_delta))
+   260	                        .child(text.clone()),
+   261	                )
+   262	                .into_any_element()
+   263	        }
+   264	        MarkdownKind::Container(tag) => {
+   265	            let inline = inline_markdown(&node.children, &p);
+   266	            match tag {
+   267	                Tag::Paragraph => {
+   268	                    let base = cx.theme().typography.markdown_base();
+   269	                    div()
+   270	                        .text_size(px(base.size))
+   271	                        .line_height(px(base.line_height))
+   272	                        .child(styled_inline(inline, handler))
+   273	                        .into_any_element()
+   274	                }
+   275	                Tag::Heading { level, .. } => {
+   325	                Tag::Table(_) => div()
+   326	                    .w_full()
+   327	                    .overflow_hidden()
+   328	                    .rounded(px(8.0))
+   329	                    .border(px(0.5))
+   330	                    .border_color(p.alias_border_l2)
+   331	                    .children(
+   332	                        node.children
+   333	                            .iter()
+   334	                            .map(|child| markdown_block(child, handler, cx)),
+   335	                    )
+   336	                    .into_any_element(),
+   337	                Tag::TableHead | Tag::TableRow => div()
+   338	                    .flex()
+   339	                    .flex_row()
+   340	                    .border_b(px(0.5))
+   341	                    .border_color(p.alias_border_l2)
+   342	                    .children(
+   343	                        node.children
+   344	                            .iter()
+   345	                            .map(|child| markdown_block(child, handler, cx)),
+   346	                    )
+   347	                    .into_any_element(),
+   348	                Tag::TableCell => {
+   349	                    let table = cx.theme().typography.markdown_table();
+   350	                    div()
+   351	                        .flex_1()
+   352	                        .min_w_0()
+   353	                        .px(px(8.0))
+   354	                        .py(px(6.0))
+   355	                        .text_size(px(table.size))
+   356	                        .line_height(px(table.line_height))
+   357	                        .child(styled_inline(inline, handler))
+   358	                        .into_any_element()
+   359	                }
+   360	                _ => {
+   361	                    let base = cx.theme().typography.markdown_base();
+   362	                    div()
+   363	                        .text_size(px(base.size))
+   364	                        .line_height(px(base.line_height))
+   365	                        .child(styled_inline(inline, handler))
+   366	                        .into_any_element()
+   367	                }
+   368	            }
+   369	        }
+   370	        MarkdownKind::Text(text) => div().child(text.clone()).into_any_element(),
+   371	        MarkdownKind::InlineCode(code) => div()
+   372	            .font_family(cx.theme().typography.code_family.clone())
+   373	            .bg(p.alias_markdown_inline_code)
+   374	            .child(code.clone())
+   375	            .into_any_element(),
+   376	        MarkdownKind::SoftBreak | MarkdownKind::HardBreak => div().h(px(12.0)).into_any_element(),
+   377	        // `.markdown hr { margin: 32px 0; height: 0.5px }` in the oracle sheet.
+   378	        MarkdownKind::Rule => div()
+   379	            .my(px(32.0))
+   380	            .h(px(0.5))
+   381	            .bg(p.alias_border_l2)
+   382	            .into_any_element(),
+   383	        MarkdownKind::TaskMarker(checked) => div()
+   384	            .child(if *checked { "☑" } else { "☐" })
+   385	            .into_any_element(),
+   386	        MarkdownKind::FootnoteReference(name) => {
+   387	            div().child(format!("[{name}]")).into_any_element()
+   388	        }
+   389	    }
+   390	}
+   391	
+   392	/// Render a complete assistant Markdown document in source order.
+   393	pub fn markdown_document(
+   394	    source: &str,
+   395	    handler: Option<&MarkdownLinkHandler>,
+   396	    cx: &App,
+   397	) -> AnyElement {
+   398	    // Oracle block flow: paragraphs, lists, code blocks, and tables carry
+   399	    // 16px vertical margins that collapse to a 16px inter-block gap.
+   400	    div()
+   401	        .flex()
+   402	        .flex_col()
+   403	        .gap(px(16.0))
+   404	        .min_w_0()
+   405	        .children(
+   406	            parse(source)
+   407	                .iter()
+   408	                .map(|node| markdown_block(node, handler, cx)),
+   409	        )
+   410	        .into_any_element()

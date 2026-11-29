@@ -1,0 +1,19 @@
+2026-11-29T09:26:56Z ls -l /Users/devin/dsh-fleet51-runtime/dsh /Users/devin/dsh-fleet51-runtime/dsh-gpui
+2026-11-29T09:26:56Z shasum -a 256 /Users/devin/dsh-fleet51-runtime/dsh /Users/devin/dsh-fleet51-runtime/dsh-gpui
+2026-11-29T09:27:22Z python3 runtime_validate.py (hash preflight succeeded; waits for /tmp/dsh51-runtime-lock without stealing)
+2026-11-29T09:29:00Z git show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:<path> for workspace-picker Rust files (read-only exact source)
+2026-11-29T09:30:00Z python3 compare-search.py > search-oracle-rust-comparison.json (oracle repo HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96)
+2026-11-29T09:31:00Z python3 static_validate.py (writes exact-source-comparison.json, static-matrix.json, excerpts/rust-key-excerpts.txt)
+2026-11-29T09:32:00Z cp focused numbered oracle excerpts to excerpts/oracle-key-excerpts.txt
+2026-11-29T09:33:00Z restarted python3 runtime_validate.py after adding explicit pid file ownership; still no lock stealing
+2026-11-29T09:35:47Z first runtimeValidate acquisition seeded/launched exact binary but lane macgui harness lacked ctypes pointer signatures; killed only lane processes and released own lock
+2026-11-29T09:36:20Z replaced macgui.py with typed CoreGraphics version already proven in workspace-rows-icons-visual lane
+2026-11-29T09:36:34Z restarted python3 runtime_validate.py after harness fix; hash preflight succeeded again; waited for lock
+2026-11-29T09:39:30Z python3 static_validate.py regenerated after scoped line corrections, plus-navigation defect, and live-update regression evidence
+2026-11-29T09:40:10Z git show 95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs | sed -n '11157,11162p' > excerpts/fleet48-live-refresh-removed.txt
+2026-11-29T09:42:30Z python3 static_validate.py regenerated after pending-workspace-pick-never-settles regression scan/evidence
+2026-11-29T09:42:35Z git show 95f4830e7a686e3877023d3e25579d64674e42f2:rust/apps/dsh-gpui/src/main.rs | sed -n '10781,10814p' > excerpts/fleet48-pending-clear-removed.txt
+2026-11-29T09:44:59Z runtime_validate acquired /tmp/dsh51-runtime-lock with owner lane=choose-workspace-picker pid in lock/pid; seeded four workspaces and launched hash-verified exact dsh-gpui
+2026-11-29T09:45:10Z screencapture/png interaction sequence executed; exact actions and hashes in runtime-actions.jsonl
+2026-11-29T09:45:22Z runtime driver quit app, removed /tmp/dsh51-choose-workspace-picker-runtime, released only its own lock, wrote runtime-results.json
+2026-11-29T09:45:35Z read/visually inspected 01z,02,03,03z,04,05,06,07,08 runtime PNGs; wrote runtime-interpretation.json

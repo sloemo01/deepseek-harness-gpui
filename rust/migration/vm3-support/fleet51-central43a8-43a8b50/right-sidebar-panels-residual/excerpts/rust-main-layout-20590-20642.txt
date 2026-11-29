@@ -1,0 +1,53 @@
+20590:             0.0
+20591:         };
+20592:         let collapsed = if drawer {
+20593:             0.0
+20594:         } else {
+20595:             layout::SIDEBAR_COLLAPSED
+20596:         };
+20597:         let session_present = self.runtime.read(cx).active_session_id.is_some();
+20598:         let right_layout = self.right_sidebar.read(cx).controller.layout.clone();
+20599:         self.right_dockkit.sync(&right_layout);
+20600:         let right_dockkit = self.right_dockkit.controller.snapshot();
+20601:         let (right_sidebar_requested, right_fullscreen) = {
+20602:             let controller = &self.right_sidebar.read(cx).controller;
+20603:             let expanded = session_present && right_dockkit.state.expanded;
+20604:             (
+20605:                 if expanded {
+20606:                     controller.layout.width
+20607:                 } else {
+20608:                     0.0
+20609:                 },
+20610:                 expanded && (right_dockkit.state.mode == DockMode::Fullscreen || viewport < 768.0),
+20611:             )
+20612:         };
+20613:         let terminal_expanded = session_present && self.terminal_sidebar.is_expanded();
+20614:         let terminal_fullscreen =
+20615:             terminal_expanded && (self.terminal_sidebar.layout.fullscreen || viewport < 768.0);
+20616:         let terminal_requested = if terminal_expanded {
+20617:             if self.terminal_sidebar.layout.width_customized {
+20618:                 self.terminal_sidebar.layout.width
+20619:             } else {
+20620:                 layout::RIGHTBAR_MIN.max((viewport * layout::RIGHTBAR_DEFAULT_RATIO).round())
+20621:             }
+20622:         } else {
+20623:             0.0
+20624:         };
+20625:         // Workspace files are hosted in the unified right dock, so they do not
+20626:         // allocate a separate right-panel track here.
+20627:         let rightbar = right_sidebar_requested + terminal_requested;
+20628:         let columns = layout::compute_columns(viewport, requested, rightbar, collapsed, false);
+20629:         let [right_sidebar_width, terminal_width, _] = scaled_right_panel_widths(
+20630:             [right_sidebar_requested, terminal_requested, 0.0],
+20631:             columns.rightbar,
+20632:         );
+20633:         let terminal_draw_width = if terminal_fullscreen {
+20634:             viewport + 1.0
+20635:         } else {
+20636:             terminal_width
+20637:         };
+20638:         self.right_sidebar.update(cx, |view, _| {
+20639:             view.set_rendered_width((right_sidebar_requested > 0.0).then_some(right_sidebar_width));
+20640:         });
+20641:         let theme = cx.theme();
+20642:         let p = theme.palette;

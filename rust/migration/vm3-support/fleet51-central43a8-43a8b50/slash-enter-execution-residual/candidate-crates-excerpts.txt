@@ -1,0 +1,280 @@
+===== slash trigger claimed-tier suppression — rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs:443-515 =====
+443: /// Word-boundary rule for slash: start, whitespace, or punctuation opens a
+444: /// trigger; URL scheme separators and the second slash of `//` stay dead.
+445: fn boundary_ok(draft: &str, index: usize) -> bool {
+446:     if index == 0 {
+447:         return true;
+448:     }
+449:     let Some((prev_index, prev)) = prev_char(draft, index) else {
+450:         return true;
+451:     };
+452:     if prev.is_whitespace() {
+453:         return true;
+454:     }
+455:     if is_word_char(prev) {
+456:         return false;
+457:     }
+458:     if prev == '/' {
+459:         return false;
+460:     }
+461:     if prev == ':' {
+462:         if let Some((_, before_colon)) = prev_char(draft, prev_index) {
+463:             if !before_colon.is_whitespace() {
+464:                 return false;
+465:             }
+466:         }
+467:     }
+468:     true
+469: }
+470: 
+471: /// Detect a trigger token at the caret under the guard tier.
+472: pub fn detect_trigger(draft: &str, caret: usize, guard: TriggerGuard) -> Option<TriggerHit> {
+473:     if guard.tier == GuardTier::Frozen {
+474:         return None;
+475:     }
+476:     let caret = floor_char_boundary(draft, caret);
+477:     if let Some((start, query, quoted)) = active_at_token(draft, caret) {
+478:         return Some(TriggerHit {
+479:             trigger: TriggerChar::At,
+480:             query,
+481:             quoted,
+482:             position: token_position(draft, start),
+483:             span: TokenSpan {
+484:                 start,
+485:                 end: caret,
+486:                 draft_rev: 0,
+487:             },
+488:         });
+489:     }
+490:     let mut index = caret;
+491:     while let Some((slash_index, ch)) = prev_char(draft, index) {
+492:         if ch.is_whitespace() {
+493:             return None;
+494:         }
+495:         if ch != '/' {
+496:             index = slash_index;
+497:             continue;
+498:         }
+499:         if guard.tier != GuardTier::Claimed && boundary_ok(draft, slash_index) {
+500:             return Some(TriggerHit {
+501:                 trigger: TriggerChar::Slash,
+502:                 query: draft.get(slash_index + 1..caret)?.to_string(),
+503:                 quoted: false,
+504:                 position: token_position(draft, slash_index),
+505:                 span: TokenSpan {
+506:                     start: slash_index,
+507:                     end: caret,
+508:                     draft_rev: 0,
+509:                 },
+510:             });
+511:         }
+512:         index = slash_index;
+513:     }
+514:     None
+515: }
+
+===== ComposerInput Enter overlay claim consume — rust/crates/ui-prelude/src/composer_view.rs:72-115 =====
+72:     /// Return true after handling Enter in an open completion or command menu.
+73:     pub fn set_enter_arbitration(&mut self, claim: impl FnMut(&Draft) -> bool + 'static) {
+74:         self.claim_enter = Box::new(claim);
+75:     }
+76: 
+77:     fn edited(&mut self, changed: bool, cx: &mut Context<Self>) {
+78:         self.preferred_x = None;
+79:         if changed {
+80:             self.layout = None;
+81:             cx.emit(ComposerInputEvent::DraftChanged);
+82:         }
+83:         cx.notify();
+84:     }
+85: 
+86:     fn key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+87:         let key = event.keystroke.key.as_str();
+88:         let mods = event.keystroke.modifiers;
+89:         if key == "enter" {
+90:             let mut gesture = EnterGesture {
+91:                 shift: mods.shift,
+92:                 control: mods.control,
+93:                 command: mods.platform,
+94:                 alt: mods.alt,
+95:                 composing: self.draft.composition_guard(),
+96:                 repeat: event.is_held,
+97:                 ..EnterGesture::default()
+98:             };
+99:             if gesture.resolve() == EnterAction::Consume {
+100:                 gesture.claimed_by_overlay = (self.claim_enter)(&self.draft);
+101:                 if !gesture.claimed_by_overlay && !gesture.repeat {
+102:                     gesture.can_submit = (self.can_submit)(&self.draft);
+103:                 }
+104:             }
+105:             match gesture.resolve() {
+106:                 EnterAction::Pass => return,
+107:                 EnterAction::Consume => {}
+108:                 EnterAction::Newline => {
+109:                     let changed = self.draft.insert("\n");
+110:                     self.edited(changed, cx);
+111:                 }
+112:                 EnterAction::Submit { modified } => {
+113:                     cx.emit(ComposerInputEvent::Submit { modified })
+114:                 }
+115:             }
+
+===== EnterGesture overlay/repeat/can-submit policy — rust/crates/client/ui-core/src/composer/draft_state.rs:312-350 =====
+312: #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+313: pub struct EnterGesture {
+314:     pub shift: bool,
+315:     pub control: bool,
+316:     pub command: bool,
+317:     pub alt: bool,
+318:     pub composing: bool,
+319:     pub repeat: bool,
+320:     pub claimed_by_overlay: bool,
+321:     pub can_submit: bool,
+322: }
+323: 
+324: #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+325: pub enum EnterAction {
+326:     Pass,
+327:     Newline,
+328:     Consume,
+329:     Submit { modified: bool },
+330: }
+331: 
+332: impl EnterGesture {
+333:     pub fn resolve(self) -> EnterAction {
+334:         if self.alt
+335:             || (self.control && self.command)
+336:             || (self.shift && (self.control || self.command))
+337:         {
+338:             EnterAction::Pass
+339:         } else if self.shift {
+340:             EnterAction::Newline
+341:         } else if self.composing {
+342:             EnterAction::Pass
+343:         } else if self.claimed_by_overlay || self.repeat || !self.can_submit {
+344:             EnterAction::Consume
+345:         } else {
+346:             EnterAction::Submit {
+347:                 modified: self.control || self.command,
+348:             }
+349:         }
+350:     }
+
+===== InputBar enter claim update and root menu-key capture — rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:614-632 =====
+614:     /// Publish fresh owner facts. External draft revisions replace the native
+615:     /// document without resetting undo history on every echo of the same text.
+616:     pub fn update(&mut self, props: InputBarProps, cx: &mut Context<Self>) {
+617:         let replace_draft = props.facts.draft_rev != self.applied_draft_rev
+618:             && props.facts.draft != self.editor.read(cx).draft().text();
+619:         let decision = derive_input_bar(&props.facts);
+620:         self.can_submit.set(decision.editable);
+621:         self.enter_claimed.set(props.facts.enter_claimed);
+622:         self.editor.update(cx, |editor, cx| {
+623:             editor.set_placeholder("", cx);
+624:             if replace_draft {
+625:                 editor.set_draft(Draft::new(&props.facts.draft), cx);
+626:             }
+627:         });
+628:         self.applied_draft_rev = props.facts.draft_rev;
+629:         self.context_meter
+630:             .update(props.facts.context_pressure, props.facts.context_breakdown);
+631:         self.props = props;
+632:         cx.notify();
+
+===== InputBar root menu-key capture — rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:742-765 =====
+742:         let composer_text = cx.theme().typography.composer();
+743:         let mut root = div()
+744:             .flex()
+745:             .flex_col()
+746:             .items_center()
+747:             .w_full()
+748:             .pb(px(if hero { 0.0 } else { 4.0 }))
+749:             .px(px(axis.side_clearance))
+750:             .text_size(px(composer_text.size))
+751:             .line_height(px(composer_text.line_height))
+752:             .text_color(palette.alias_label_primary)
+753:             .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
+754:                 if !this.props.facts.command_menu_open {
+755:                     return;
+756:                 }
+757:                 let key = event.keystroke.key.as_str();
+758:                 if matches!(
+759:                     key,
+760:                     "up" | "down" | "home" | "end" | "enter" | "tab" | "escape"
+761:                 ) {
+762:                     cx.stop_propagation();
+763:                     cx.emit(InputBarEvent::CommandMenuKey(key.to_owned()));
+764:                 }
+765:             }));
+
+===== session.command boolean admission mapping — rust/crates/api/session-controller/src/units/u003/session.rs:650-670 =====
+650:     /// Execute one slash-command line against this session's agent without
+651:     /// attachments, exactly as the oracle's Session convenience method.
+652:     pub async fn command(&self, line: impl Into<String>) -> RemoteResult<bool> {
+653:         self.command_with_attachments(line, Vec::new()).await
+654:     }
+655: 
+656:     /// Execute one slash-command line with browser-submitted attachments in
+657:     /// submission order. The attachments cross the generated `commands.execute`
+658:     /// Remote boundary as its third positional `submittedAttachments` argument;
+659:     /// admission, receipt resolution, and validation remain backend behavior.
+660:     pub async fn command_with_attachments(
+661:         &self,
+662:         line: impl Into<String>,
+663:         attachments: Vec<CommandSubmitAttachment>,
+664:     ) -> RemoteResult<bool> {
+665:         self.remote
+666:             .commands
+667:             .execute_with_attachments(self.session_id.clone(), line.into(), attachments)
+668:             .await
+669:             .map(|value| value.is_some())
+670:     }
+
+===== remote commands.execute null value mapping — rust/apps/dsh-gpui/src/remote.rs:346-392 =====
+346:         // The generated positional wire object names each argument directly; it
+347:         // is not nested beneath a `request` key.  A tiny local wrapper keeps the
+348:         // generic unary helper object-shaped without changing the wire contract.
+349:         let rpc_id = uuid::Uuid::new_v4().to_string();
+350:         let endpoint = "commands/execute";
+351:         let body = json!({
+352:             "type": "client-request",
+353:             "rpcId": rpc_id,
+354:             "method": endpoint,
+355:             "payload": { "args": {
+356:                 "agentId": session_id,
+357:                 "line": line,
+358:                 "submittedAttachments": args,
+359:             } },
+360:         });
+361:         let url = format!(
+362:             "{}/api/{endpoint}",
+363:             self.client.base_url().trim_end_matches('/')
+364:         );
+365:         let response = self
+366:             .client
+367:             .client
+368:             .post(url)
+369:             .header(reqwest::header::COOKIE, self.client.cookie())
+370:             .header(reqwest::header::CONTENT_TYPE, "application/json")
+371:             .json(&body)
+372:             .send()
+373:             .await
+374:             .map_err(transport_error)?;
+375:         let envelope: Value = response.json().await.map_err(transport_error)?;
+376:         let result = envelope.get("result").cloned().unwrap_or(Value::Null);
+377:         match result.get("ok").and_then(Value::as_bool) {
+378:             Some(true) => Ok(result
+379:                 .get("value")
+380:                 .cloned()
+381:                 .filter(|value| !value.is_null())),
+382:             Some(false) => {
+383:                 let server_failure: RemoteFailure =
+384:                     serde_json::from_value(result.get("error").cloned().unwrap_or(Value::Null))
+385:                         .map_err(|error| failure("gateway/internal", error.to_string()))?;
+386:                 Err(server_failure)
+387:             }
+388:             _ => Err(failure(
+389:                 "gateway/internal",
+390:                 "commands/execute returned an invalid result",
+391:             )),
+392:         }

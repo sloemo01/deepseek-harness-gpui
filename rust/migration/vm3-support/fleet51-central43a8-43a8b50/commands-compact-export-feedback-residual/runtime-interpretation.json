@@ -1,0 +1,41 @@
+{
+  "runtime_executed": true,
+  "binary_built_at": "2026-11-29T09:24:01.185045+00:00",
+  "launch_at": "2026-11-29T09:41:01.545720Z",
+  "ready_at": "2026-11-29T09:41:14.092548Z",
+  "measurement_at": "2026-11-29T09:41:14Z",
+  "shutdown_returncode": 0,
+  "lock": "acquired by atomic mkdir at 2026-11-29T09:41:01Z, owner pid 1366, released at 2026-11-29T09:41:16Z without stealing; an earlier identical run at 09:34:51Z confirmed the same command/auth statuses",
+  "harness_home": "lane-private temporary DSH_HOME; deleted by script finally",
+  "screenshot_time": null,
+  "screenshot_reason": "HTTP/Remote backend validation; no GUI pixel surface required",
+  "observations": {
+    "session_create_http_status": 200,
+    "commands_execute_all_cases_http_status": 404,
+    "commands_execute_cases": [
+      "compact-bare",
+      "export-bare",
+      "export-args",
+      "feedback-empty",
+      "feedback-text",
+      "unmatched"
+    ],
+    "response_body": "not found",
+    "feedback_events_observed": 0,
+    "command_run_events_observed": 0,
+    "command_done_events_observed": 0,
+    "export_head_status_with_private_desktop_cookie": 401,
+    "export_get_status_with_private_desktop_cookie": 401,
+    "token_signin_status_for_independent_archive_probe": 303,
+    "authenticated_export_head_status": 500,
+    "authenticated_export_get_status": 500,
+    "authenticated_export_get_body": "session log export failed to read the stored log",
+    "authenticated_export_zip_magic": false,
+    "legacy_session_log_export_active": true
+  },
+  "interpretation_cautions": {
+    "unmatched_decoded_null": "null is caused by HTTP 404 endpoint absence, not by oracle admission returning undefined; runtime cannot validate unmatched admission because CEF51-01 masks it",
+    "token_probe": "the signed-token probe is only an independent archive-route probe; it does not weaken the desktop-private-credential defect, which is proven by the 401 private-cookie HEAD/GET",
+    "archive_500": "the 500 is not missing-query-parameter handling; it is the oracle handler failure path before ZIP generation after methodless/incomplete hybrid services fail the flush/open/read phase"
+  }
+}

@@ -1,0 +1,11 @@
+2026-11-29T09:24Z initial lock owner: hero-session-list-visual pid=66663
+2026-11-29T09:26:50Z observed owner: sync-session-multiclient-residual pid=72178
+2026-11-29T09:29:12Z observed owner: workspace-relaunch-autoselect pid=99131
+2026-11-29T09:29:33Z observed owner: memory-payload-node-attribution pid=79016
+2026-11-29T09:31:38Z observed owner: workspace-relaunch-autoselect pid=24210
+2026-11-29T09:32:25Z observed owner: stop-click-cancel-residual pid=48842
+2026-11-29T09:36:41.336212Z run1 acquired owner: runtime-smoke-version-preview pid=92248
+2026-11-29T09:36:57Z run1 released; next observed owner: file-glob-grep-tools-residual pid=95719
+2026-11-29T09:38:38Z improved run2 driver started and is waiting by atomic mkdir; it has never removed or overwritten another owner
+2026-11-29T09:40:46Z improved run2 acquired the lock as runtime-smoke-version-preview pid=98905 before its CLI probe; released after cleanup at about 2026-11-29T09:41:01Z
+2026-11-29T09:41:16Z next observed owner: file-glob-grep-tools-residual pid=10282

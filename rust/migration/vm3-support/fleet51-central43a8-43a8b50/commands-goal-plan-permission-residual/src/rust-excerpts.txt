@@ -1,0 +1,682 @@
+# exact-candidate Rust excerpts (git show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0)
+## rust/apps/dsh/src/desktop_remote.rs 687-824 permission composition and unary route install
+   687	struct CatalogLiveSessions;
+   688	
+   689	impl LiveSessions for CatalogLiveSessions {
+   690	    fn get(&self, _id: &dsh_core::ids::SessionId) -> Option<Arc<dyn PermissionSession>> {
+   691	        None
+   692	    }
+   693	}
+   694	
+   695	struct PermissionCatalogEndpoint {
+   696	    service: Arc<PermissionPresetService>,
+   697	}
+   698	
+   699	#[async_trait]
+   700	impl RemoteEndpoint for PermissionCatalogEndpoint {
+   701	    async fn call(&self, _invocation: Invocation, payload: Option<Value>) -> RemoteResult {
+   702	        empty_arguments("permissionPresets/catalog", &payload)?;
+   703	        let catalog = self.service.catalog().map_err(|error| RemoteFailure {
+   704	            code: "gateway/bad-request".into(),
+   705	            message: error.to_string(),
+   706	            details: Default::default(),
+   707	        })?;
+   708	        serde_json::to_value(catalog)
+   709	            .map(Some)
+   710	            .map_err(|error| RemoteFailure {
+   711	                code: "gateway/internal".into(),
+   712	                message: error.to_string(),
+   713	                details: Default::default(),
+   714	            })
+   715	    }
+   716	}
+   717	
+   718	fn permission_service(
+   719	    composition: PermissionPresetComposition,
+   720	    backend: Arc<dsh_app_web::backend::BrowserBackend>,
+   721	) -> anyhow::Result<Arc<PermissionPresetService>> {
+   722	    let file: PermissionPresetsConfigFile = serde_json::from_value(composition.config)?;
+   723	    let configured_default = file.default_preset.clone();
+   724	    let config =
+   725	        PermissionPresetsConfig::from_file(file).with_volatile_default(Arc::new(move || {
+   726	            backend
+   727	                .permission_default_preset()
+   728	                .or_else(|| configured_default.clone())
+   729	        }));
+   730	    let sandbox = match composition.shell_sandbox_mode.as_deref() {
+   731	        Some("read-only") => Some(SandboxMode::ReadOnly),
+   732	        Some("workspace-write") => Some(SandboxMode::WorkspaceWrite),
+   733	        Some("danger-full-access") => Some(SandboxMode::DangerFullAccess),
+   734	        Some(value) => anyhow::bail!("unknown composed sandbox mode: {value}"),
+   735	        None => None,
+   736	    };
+   737	    let approval = match composition.approval_default_policy.as_deref() {
+   738	        Some("ask") => Some(ApprovalPolicy::Ask),
+   739	        Some("never") => Some(ApprovalPolicy::Never),
+   740	        Some(value) => anyhow::bail!("unknown composed approval policy: {value}"),
+   741	        None => None,
+   742	    };
+   743	    PermissionPresetService::new(config, sandbox, approval, Arc::new(CatalogLiveSessions))
+   744	        .map(Arc::new)
+   745	        .map_err(|error| anyhow::anyhow!("{error}"))
+   746	}
+   747	
+   748	/// Compose the native browser/desktop command plane and register its unary
+   749	/// Remote endpoints on the desktop Host router. The returned gateway is also
+   750	/// installed as the `/api/remote.mux` stream owner.
+   751	pub async fn install_desktop_remote(
+   752	    router: &mut RpcRouter,
+   753	    state_root: &Path,
+   754	    llm_runtime: Option<Arc<LlmRuntime>>,
+   755	    default_model: Option<Arc<AgentDefaultModelConfig>>,
+   756	    agent_presets: Option<Arc<AgentPresetRegistry>>,
+   757	    permission_presets: Option<PermissionPresetComposition>,
+   758	    plugin_manager: Option<Arc<PluginManager>>,
+   759	) -> anyhow::Result<Arc<TypertGatewayRuntime>> {
+   760	    let backend = dsh_app_web::backend::BrowserBackend::open_with_options(
+   761	        state_root,
+   762	        dsh_app_web::backend::BrowserBackendOptions {
+   763	            compose_plugin_manager: false,
+   764	            ..dsh_app_web::backend::BrowserBackendOptions::default()
+   765	        },
+   766	    )
+   767	    .await
+   768	    .map_err(|error| anyhow::anyhow!("desktop host backend failed to open: {error}"))?;
+   769	    if let Some(manager) = plugin_manager {
+   770	        backend.install_plugin_manager(manager);
+   771	    }
+   772	    let events = RemoteEventBroker::new(None);
+   773	    backend.install_settings_event_broker(events.clone());
+   774	    let dispatcher = dsh_app_web::backend::compose_dispatcher_with_backend_and_llm(
+   775	        backend.clone(),
+   776	        llm_runtime,
+   777	        default_model,
+   778	    );
+   779	    let dispatcher_unary_endpoints = dispatcher.unary_endpoints();
+   780	    let gateway = Arc::new(TypertGatewayRuntime::new(dispatcher, events));
+   781	
+   782	    if let Some(registry) = agent_presets {
+   783	        register(
+   784	            router,
+   785	            "agentPresets/list",
+   786	            Arc::new(AgentPresetListEndpoint {
+   787	                registry: registry.clone(),
+   788	            }),
+   789	        )?;
+   790	        register(
+   791	            router,
+   792	            "agentPresets/read",
+   793	            Arc::new(AgentPresetReadEndpoint { registry }),
+   794	        )?;
+   795	    }
+   796	    if let Some(composition) = permission_presets {
+   797	        register(
+   798	            router,
+   799	            "permissionPresets/catalog",
+   800	            Arc::new(PermissionCatalogEndpoint {
+   801	                service: permission_service(composition, backend)?,
+   802	            }),
+   803	        )?;
+   804	    }
+   805	
+   806	    // The desktop owner client may name every unary endpoint the composed
+   807	    // dispatcher implements, exactly as the oracle desktop Host exposes its
+   808	    // full gateway surface to the owner. Deriving the route set from the
+   809	    // dispatcher inventory — instead of a second handwritten copy — is the
+   810	    // durable fix for the missing-route defect class (`commands/list`,
+   811	    // `terminal/create` 404s): an implemented endpoint can never again be
+   812	    // left unregistered. The inventory is bounded by the dispatcher's
+   813	    // registered method set, and each registration is an Arc-owned endpoint
+   814	    // dropped with the router.
+   815	    for endpoint in dispatcher_unary_endpoints {
+   816	        let target: Arc<dyn RemoteEndpoint> = Arc::new(GatewayEndpoint {
+   817	            endpoint: endpoint.clone(),
+   818	            gateway: gateway.clone(),
+   819	        });
+   820	        register(router, &endpoint, target)?;
+   821	    }
+   822	
+   823	    Ok(gateway)
+   824	}
+## rust/apps/web/src/backend.rs 2218-2224 registry ownership; 2544-2564 construction; 2634-2638 accessor; 5079-5092 commands/list only
+  2218	    command_serving: SyncMutex<Option<Arc<SessionCommandServing>>>,
+  2219	    /// Canonical slash-command registry owning the `commands/list` Remote
+  2220	    /// surface. Command plugins register into this one runtime as their
+  2221	    /// migration units land; the endpoint reads the live registry, so the
+  2222	    /// catalog is never a second handwritten copy.
+  2223	    command_runtime: Arc<CommandRuntime>,
+  2224	    skills: crate::skills::BrowserSkills,
+  2544	            command_serving: SyncMutex::new(None),
+  2545	            skills: crate::skills::BrowserSkills::new()?,
+  2546	            command_runtime: Arc::new(CommandRuntime::new()),
+  2547	            plugin_manager: SyncMutex::new(plugin_manager),
+  2548	            agent_host,
+  2549	            default_model,
+  2550	            default_model_service,
+  2551	            model_registry,
+  2552	            session_event_objects: SyncMutex::new(HashMap::new()),
+  2553	            account,
+  2554	            settings,
+  2555	            shortcuts,
+  2556	            credentials,
+  2557	            home,
+  2558	            cwd,
+  2559	            _builtin_tool_registrations: vec![bash_registration],
+  2560	            _legacy_runtime: legacy_runtime,
+  2561	            _title_plane: title_plane,
+  2562	        });
+  2563	        backend.install_command_serving(Arc::new(SessionCommandServing::new(command_port)));
+  2564	        Ok(backend)
+  2634	    /// The backend-owned slash-command registry. Mirrors the oracle
+  2635	    /// `commands` service: one runtime every command plugin registers into.
+  2636	    pub fn command_runtime(&self) -> Arc<CommandRuntime> {
+  2637	        self.command_runtime.clone()
+  2638	    }
+  5079	    // Oracle anchor: `packages/interaction/commands/src/index.ts` `list` —
+  5080	    // name-sorted effective descriptors of the receiving agent's scope after
+  5081	    // scoped shadowing, read live from the one backend-owned registry.
+  5082	    register_unary(&mut dispatcher, "commands", "list", vec!["agentId"], {
+  5083	        let backend = backend.clone();
+  5084	        Arc::new(move |args, _invocation| {
+  5085	            let backend = backend.clone();
+  5086	            Box::pin(async move {
+  5087	                let agent_id: String = decode(&args, 0, "commands/list agentId")?;
+  5088	                let scope = ScopeKey::new(agent_id);
+  5089	                encode(backend.command_runtime().list(Some(&scope)))
+  5090	            })
+  5091	        })
+  5092	    });
+## rust/crates/boot/app-boot/src/units/u093a/factories.rs 982-1015 separate production command runtime and JS mirror
+   982	struct CommandsPlugin {
+   983	    runtime: Arc<CommandRuntime>,
+   984	}
+   985	
+   986	#[async_trait]
+   987	impl Plugin for CommandsPlugin {
+   988	    fn name(&self) -> &'static str {
+   989	        "commands"
+   990	    }
+   991	
+   992	    async fn apply(&self, ctx: &Context) -> Result<()> {
+   993	        ctx.provide("commands", self.runtime.clone())?;
+   994	        let mirror: Arc<dyn dsh_cordis::js_bridge::JsCommandMirror> =
+   995	            CommandRuntimeMirror::new(self.runtime.clone());
+   996	        ctx.provide(
+   997	            dsh_cordis::js_bridge::JS_COMMAND_MIRROR_SERVICE_KEY,
+   998	            Arc::new(dsh_cordis::js_bridge::JsCommandMirrorService(mirror)),
+   999	        )?;
+  1000	        Ok(())
+  1001	    }
+  1002	}
+  1003	
+  1004	struct CommandsFactory;
+  1005	
+  1006	impl NativeFactory for CommandsFactory {
+  1007	    fn required_services(&self) -> &[String] {
+  1008	        &[]
+  1009	    }
+  1010	
+  1011	    fn create(&self, _: Value) -> Result<Arc<dyn Plugin>> {
+  1012	        Ok(Arc::new(CommandsPlugin {
+  1013	            runtime: Arc::new(CommandRuntime::new()),
+  1014	        }))
+  1015	    }
+## rust/crates/cordis/src/js_bridge/mod.rs 1459-1485 captured legacy command mirroring
+  1459	        // 7. Mirror captured native-service registrations. In the oracle the
+  1460	        //    registration commits inside `apply` itself, so a mirror failure
+  1461	        //    must fail the activation and roll the JS side back through the
+  1462	        //    effect installed above. When no mirror is mounted the captures
+  1463	        //    stay inside the worker and tools remain unreachable natively;
+  1464	        //    that composition gap is loud in boot diagnostics rather than here.
+  1465	        if !activation.tool_captures.is_empty()
+  1466	            && let Some(mirror) = ctx.get_str::<JsToolMirrorService>(JS_TOOL_MIRROR_SERVICE_KEY)
+  1467	        {
+  1468	            for capture in &activation.tool_captures {
+  1469	                mirror
+  1470	                    .0
+  1471	                    .mirror_tool(capture, facade.bridge().clone())
+  1472	                    .map_err(anyhow::Error::msg)?;
+  1473	            }
+  1474	        }
+  1475	        if !activation.command_captures.is_empty()
+  1476	            && let Some(mirror) =
+  1477	                ctx.get_str::<JsCommandMirrorService>(JS_COMMAND_MIRROR_SERVICE_KEY)
+  1478	        {
+  1479	            for capture in &activation.command_captures {
+  1480	                mirror
+  1481	                    .0
+  1482	                    .mirror_command(capture, facade.bridge().clone())
+  1483	                    .map_err(anyhow::Error::msg)?;
+  1484	            }
+  1485	        }
+## rust/crates/goal/command-goal/src/units/u035b/mod.rs 258-315 whitespace-sensitive parser (byte-identical to fleet45)
+   258	/// Case-insensitive exact match against one ASCII control word.
+   259	fn is_control(input: &str, word: &str) -> bool {
+   260	    input.eq_ignore_ascii_case(word)
+   261	}
+   262	
+   263	/// Match the oracle regex `/^edit(?=\s)/iu`: the first four characters fold to
+   264	/// ASCII `edit` and a whitespace character follows. Returns the untrimmed rest.
+   265	fn edit_rest(input: &str) -> Option<&str> {
+   266	    let mut chars = input.char_indices();
+   267	    let mut folded = String::new();
+   268	    for _ in 0..4 {
+   269	        match chars.next() {
+   270	            Some((_, c)) => folded.push(c.to_ascii_lowercase()),
+   271	            None => return None,
+   272	        }
+   273	    }
+   274	    if folded != "edit" {
+   275	        return None;
+   276	    }
+   277	    match chars.next() {
+   278	        Some((_, c)) if c.is_whitespace() => {
+   279	            // The first four characters are ASCII, so the rest starts at byte 4.
+   280	            Some(&input[4..])
+   281	        }
+   282	        _ => None,
+   283	    }
+   284	}
+   285	
+   286	/// Parse only the grammar owned by `/goal`; arbitrary other input is an objective.
+   287	///
+   288	/// `raw_input` is the verbatim text after the command name, exactly as the
+   289	/// command runtime's `parseCommand` split provides it.
+   290	pub fn parse_goal_command(raw_input: &str) -> GoalCommand {
+   291	    let input = raw_input.trim();
+   292	    if input.is_empty() {
+   293	        return GoalCommand::Show;
+   294	    }
+   295	    if is_control(input, "clear") {
+   296	        return GoalCommand::Clear;
+   297	    }
+   298	    if is_control(input, "pause") {
+   299	        return GoalCommand::Pause;
+   300	    }
+   301	    if is_control(input, "resume") {
+   302	        return GoalCommand::Resume;
+   303	    }
+   304	    if is_control(input, "edit") {
+   305	        return GoalCommand::InvalidEdit;
+   306	    }
+   307	    if let Some(rest) = edit_rest(input) {
+   308	        return GoalCommand::Edit {
+   309	            objective: rest.trim().to_owned(),
+   310	        };
+   311	    }
+   312	    GoalCommand::Create {
+   313	        objective: input.to_owned(),
+   314	    }
+   315	}
+## rust/crates/interaction/permission-presets/src/units/u006b/service.rs 623-718 command parser and unexposed set implementation (byte-identical to fleet45)
+   623	    pub fn set(&self, session: &dyn PermissionSession, name: &str) -> Result<(), PermissionError> {
+   624	        self.apply(session, name, move |policy| {
+   625	            set_approval_policy(session, policy);
+   626	        })
+   627	    }
+   628	
+   629	    /// The `/permission` command handler. `raw_input` is everything after the
+   630	    /// command name; the approval writer is caller-owned because the command
+   631	    /// path routes the knob through the approval service so its model-visible
+   632	    /// policy notice survives (a Remote parameter cannot carry an Agent).
+   633	    pub fn handle_permission_command(
+   634	        &self,
+   635	        session: &dyn PermissionSession,
+   636	        raw_input: &str,
+   637	        set_approval: impl FnMut(ApprovalPolicy),
+   638	    ) -> Result<CommandOutcome, PermissionError> {
+   639	        let name = raw_input.trim();
+   640	        let names = self.names();
+   641	        if name.is_empty() {
+   642	            return Ok(CommandOutcome::Success(format!(
+   643	                "current preset {} (available: {})",
+   644	                self.current(session)?,
+   645	                names.join(", ")
+   646	            )));
+   647	        }
+   648	        if !names.iter().any(|candidate| candidate == name) {
+   649	            return Ok(CommandOutcome::Error(format!(
+   650	                "unknown preset \"{name}\" (available: {})",
+   651	                names.join(", ")
+   652	            )));
+   653	        }
+   654	        self.apply(session, name, set_approval)?;
+   655	        Ok(CommandOutcome::Success(format!("preset {name}")))
+   656	    }
+   657	
+   658	    /// Apply one preset switch, letting the caller own the approval write.
+   659	    fn apply(
+   660	        &self,
+   661	        session: &dyn PermissionSession,
+   662	        name: &str,
+   663	        mut set_approval: impl FnMut(ApprovalPolicy),
+   664	    ) -> Result<(), PermissionError> {
+   665	        let spec = self.resolve(name)?;
+   666	        if name == AUTO_PRESET {
+   667	            let admit = self.auto_admit.read().expect("auto admit poisoned").clone();
+   668	            if let Some(admit) = admit {
+   669	                // The oracle's admission gate is synchronous and its throw
+   670	                // refuses the selection before any write; the Result-returning
+   671	                // facade closure is the exact Rust analog.
+   672	                admit().map_err(permission_error)?;
+   673	            }
+   674	        }
+   675	        let current = self.current(session)?;
+   676	        let knobs = self.permission_state(session)?.knobs();
+   677	        if current != name {
+   678	            session.append(PERMISSION_PRESET_EVENT, json!({ "preset": name }));
+   679	        }
+   680	        if spec.sandbox != knobs.sandbox.unwrap_or(self.shell_sandbox_mode) {
+   681	            set_sandbox_mode(session, spec.sandbox);
+   682	        }
+   683	        let effective_approval = knobs
+   684	            .approval
+   685	            .or(self.approval_default_policy)
+   686	            .unwrap_or(ApprovalPolicy::Ask);
+   687	        if spec.approval != effective_approval {
+   688	            set_approval(spec.approval);
+   689	        }
+   690	        Ok(())
+   691	    }
+   692	
+   693	    /// Switch one live Session to another preset — the `set` Remote. The
+   694	    /// call's `session` resource is the Session named by `request.sessionId`;
+   695	    /// access is decided before any preset is resolved or any knob written.
+   696	    /// Persisted-only Sessions are refused: they have no live log to append to.
+   697	    pub fn set_preset(
+   698	        &self,
+   699	        request: &PermissionPresetSetRequest,
+   700	    ) -> Result<PermissionSelection, RemoteError> {
+   701	        let session = self.sessions.get(&request.session_id).ok_or_else(|| {
+   702	            remote_error(format!(
+   703	                "permission: no live session \"{}\"",
+   704	                request.session_id
+   705	            ))
+   706	        })?;
+   707	        let writer_target = session.clone();
+   708	        self.apply(session.as_ref(), &request.preset, move |policy| {
+   709	            set_approval_policy(writer_target.as_ref(), policy);
+   710	        })
+   711	        .map_err(|error| remote_error(error.0))?;
+   712	        let current = self
+   713	            .current(session.as_ref())
+   714	            .map_err(|error| remote_error(error.0))?;
+   715	        Ok(PermissionSelection {
+   716	            current_value: current,
+   717	        })
+   718	    }
+## commands/execute grep across production host/backend/interaction sources
+## rust/crates/interaction/commands/src/units/u007c/runtime.rs 539-580 CommandRuntime starts empty
+   539	/// Human-command registry. Plain-context definitions are global; definitions
+   540	/// registered with a scope shadow globals for that agent.
+   541	pub struct CommandRuntime {
+   542	    state: Arc<RwLock<RegistryState>>,
+   543	    /// Monotonic per-instance counter behind `mint_command_id`.
+   544	    command_seq: AtomicU64,
+   545	    /// Instance token keeping minted ids unique across process restarts over
+   546	    /// one resumed log.
+   547	    instance_token: String,
+   548	    listeners: Arc<Mutex<Vec<(u64, ChangeCallback)>>>,
+   549	    next_listener_id: AtomicU64,
+   550	}
+   551	
+   552	impl Default for CommandRuntime {
+   553	    fn default() -> Self {
+   554	        Self::new()
+   555	    }
+   556	}
+   557	
+   558	impl CommandRuntime {
+   559	    pub fn new() -> Self {
+   560	        // First 8 characters of a randomUUID, mirroring the TypeScript token.
+   561	        let instance_token = dsh_prelude::uuid::Uuid::new_v4()
+   562	            .to_string()
+   563	            .chars()
+   564	            .take(8)
+   565	            .collect();
+   566	        Self {
+   567	            state: Arc::new(RwLock::new(RegistryState {
+   568	                global: Layer {
+   569	                    commands: HashMap::new(),
+   570	                },
+   571	                scoped: HashMap::new(),
+   572	                file_receipt_resolver: None,
+   573	                attachment_store: None,
+   574	            })),
+   575	            command_seq: AtomicU64::new(0),
+   576	            instance_token,
+   577	            listeners: Arc::new(Mutex::new(Vec::new())),
+   578	            next_listener_id: AtomicU64::new(0),
+   579	        }
+   580	    }
+## rust/apps/dsh-gpui/src/main.rs 2665-2772 shell consumes direct goal remotes
+  2665	        self.bus.subscribe_plain(&self.bus.reset, listener)
+  2666	    }
+  2667	
+  2668	    fn read_goal(&self) -> LocalBoxFuture<'static, GoalActivationRead> {
+  2669	        let session_id = self.session_id.borrow().clone();
+  2670	        let read = self.bridge.rpc_local_object(
+  2671	            "goals/get",
+  2672	            json!({
+  2673	                "agentId": session_id,
+  2674	            }),
+  2675	        );
+  2676	        async move {
+  2677	            match read.await {
+  2678	                Ok(value) if value.is_null() => GoalActivationRead::Succeeded(None),
+  2679	                Ok(value) => match serde_json::from_value::<GoalView>(value) {
+  2680	                    Ok(goal) => GoalActivationRead::Succeeded(Some(goal)),
+  2681	                    Err(error) => GoalActivationRead::Rejected(format!(
+  2682	                        "goals/get returned an invalid goal view: {error}"
+  2683	                    )),
+  2684	                },
+  2685	                Err(error)
+  2686	                    if error.code.starts_with("transport/")
+  2687	                        || error.code.starts_with("gateway/") =>
+  2688	                {
+  2689	                    GoalActivationRead::Rejected(error.message)
+  2690	                }
+  2691	                Err(error) => GoalActivationRead::RemoteFailure {
+  2692	                    code: error.code,
+  2693	                    message: error.message,
+  2694	                },
+  2695	            }
+  2696	        }
+  2697	        .boxed_local()
+  2698	    }
+  2699	
+  2700	    fn spawn(&self, task: LocalBoxFuture<'static, ()>) {
+  2701	        self.executor.spawn(task).detach();
+  2702	    }
+  2703	
+  2704	    fn warn_read_failure(&self, error: &str) {
+  2705	        eprintln!("[ui-goal] goal activation read failed: {error}");
+  2706	    }
+  2707	}
+  2708	
+  2709	struct NativeGoalMutationHost {
+  2710	    current_ref: Rc<RefCell<Option<GoalRef>>>,
+  2711	    bridge: HostBridge,
+  2712	    session_id: Rc<RefCell<String>>,
+  2713	}
+  2714	
+  2715	impl NativeGoalMutationHost {
+  2716	    fn call(
+  2717	        &self,
+  2718	        method: &'static str,
+  2719	        reference: GoalRef,
+  2720	        request: Option<Value>,
+  2721	    ) -> LocalBoxFuture<'static, GoalActionOutcome> {
+  2722	        let session_id = self.session_id.borrow().clone();
+  2723	        let mut args = json!({
+  2724	            "agentId": session_id,
+  2725	            "ref": reference,
+  2726	        });
+  2727	        if let Some(request) = request {
+  2728	            args["request"] = request;
+  2729	        }
+  2730	        let call = self.bridge.rpc_local_object(method, args);
+  2731	        async move {
+  2732	            match call.await {
+  2733	                Ok(value) => GoalActionOutcome::Success(value),
+  2734	                Err(error) => GoalActionOutcome::Failure(GoalRemoteError {
+  2735	                    code: error.code,
+  2736	                    message: error.message,
+  2737	                }),
+  2738	            }
+  2739	        }
+  2740	        .boxed_local()
+  2741	    }
+  2742	}
+  2743	
+  2744	impl GoalMutationHost for NativeGoalMutationHost {
+  2745	    fn current_ref(&self) -> Option<GoalRef> {
+  2746	        self.current_ref.borrow().clone()
+  2747	    }
+  2748	
+  2749	    fn edit(
+  2750	        &self,
+  2751	        reference: GoalRef,
+  2752	        objective: String,
+  2753	    ) -> LocalBoxFuture<'static, GoalActionOutcome> {
+  2754	        self.call(
+  2755	            "goals/edit",
+  2756	            reference,
+  2757	            Some(json!({ "objective": objective })),
+  2758	        )
+  2759	    }
+  2760	
+  2761	    fn pause(&self, reference: GoalRef) -> LocalBoxFuture<'static, GoalActionOutcome> {
+  2762	        self.call("goals/pause", reference, None)
+  2763	    }
+  2764	
+  2765	    fn resume(&self, reference: GoalRef) -> LocalBoxFuture<'static, GoalActionOutcome> {
+  2766	        self.call("goals/resume", reference, None)
+  2767	    }
+  2768	
+  2769	    fn clear(&self, reference: GoalRef) -> LocalBoxFuture<'static, GoalActionOutcome> {
+  2770	        self.call("goals/clear", reference, None)
+  2771	    }
+  2772	}
+## rust/apps/dsh-gpui/src/remote.rs 318-393 shell consumes commands/execute
+   318	pub struct NativeCommandsNamespace {
+   319	    client: HostUnaryClient,
+   320	}
+   321	
+   322	#[async_trait]
+   323	impl CommandsNamespace for NativeCommandsNamespace {
+   324	    async fn execute(
+   325	        &self,
+   326	        session_id: SessionId,
+   327	        line: String,
+   328	        args: Vec<Value>,
+   329	    ) -> RemoteResult<Option<Value>> {
+   330	        #[derive(Serialize)]
+   331	        struct CommandRequest {
+   332	            #[serde(rename = "agentId")]
+   333	            agent_id: SessionId,
+   334	            line: String,
+   335	            #[serde(rename = "submittedAttachments")]
+   336	            submitted_attachments: Vec<Value>,
+   337	        }
+   338	        #[derive(serde::Deserialize)]
+   339	        struct Positional {
+   340	            #[serde(rename = "agentId")]
+   341	            agent_id: SessionId,
+   342	            line: String,
+   343	            #[serde(rename = "submittedAttachments")]
+   344	            submitted_attachments: Vec<Value>,
+   345	        }
+   346	        // The generated positional wire object names each argument directly; it
+   347	        // is not nested beneath a `request` key.  A tiny local wrapper keeps the
+   348	        // generic unary helper object-shaped without changing the wire contract.
+   349	        let rpc_id = uuid::Uuid::new_v4().to_string();
+   350	        let endpoint = "commands/execute";
+   351	        let body = json!({
+   352	            "type": "client-request",
+   353	            "rpcId": rpc_id,
+   354	            "method": endpoint,
+   355	            "payload": { "args": {
+   356	                "agentId": session_id,
+   357	                "line": line,
+   358	                "submittedAttachments": args,
+   359	            } },
+   360	        });
+   361	        let url = format!(
+   362	            "{}/api/{endpoint}",
+   363	            self.client.base_url().trim_end_matches('/')
+   364	        );
+   365	        let response = self
+   366	            .client
+   367	            .client
+   368	            .post(url)
+   369	            .header(reqwest::header::COOKIE, self.client.cookie())
+   370	            .header(reqwest::header::CONTENT_TYPE, "application/json")
+   371	            .json(&body)
+   372	            .send()
+   373	            .await
+   374	            .map_err(transport_error)?;
+   375	        let envelope: Value = response.json().await.map_err(transport_error)?;
+   376	        let result = envelope.get("result").cloned().unwrap_or(Value::Null);
+   377	        match result.get("ok").and_then(Value::as_bool) {
+   378	            Some(true) => Ok(result
+   379	                .get("value")
+   380	                .cloned()
+   381	                .filter(|value| !value.is_null())),
+   382	            Some(false) => {
+   383	                let server_failure: RemoteFailure =
+   384	                    serde_json::from_value(result.get("error").cloned().unwrap_or(Value::Null))
+   385	                        .map_err(|error| failure("gateway/internal", error.to_string()))?;
+   386	                Err(server_failure)
+   387	            }
+   388	            _ => Err(failure(
+   389	                "gateway/internal",
+   390	                "commands/execute returned an invalid result",
+   391	            )),
+   392	        }
+   393	    }
+## rust/apps/dsh/src/desktop.rs 166-209 desktop remote receives only llm/default/presets/plugin manager, no commands or goals service
+   166	    let admission = DesktopAdmission::new(secret, DESKTOP_PEER.into());
+   167	    let mut router = RpcRouter::new(Arc::new(admission));
+   168	    let llm_runtime = runtime.booted.runtime.get::<LlmRuntime>("llm");
+   169	    let default_model = runtime
+   170	        .booted
+   171	        .runtime
+   172	        .get::<AgentDefaultModelConfig>("agentDefaultModel");
+   173	    let agent_presets =
+   174	        runtime
+   175	            .booted
+   176	            .runtime
+   177	            .get::<dsh_preset_agent_preset_registry::units::u103b::Registry>("agentPresets");
+   178	    let permission_presets = runtime.permission_presets.clone();
+   179	    let plugin_manager = runtime
+   180	        .booted
+   181	        .runtime
+   182	        .get::<dsh_boot_plugin_manager::units::u094b::manager::PluginManager>(
+   183	        dsh_boot_plugin_manager::units::u094b::manager::PLUGIN_MANAGER_SERVICE_KEY,
+   184	    );
+   185	    let gateway = match install_desktop_remote(
+   186	        &mut router,
+   187	        &backend_state_root,
+   188	        llm_runtime,
+   189	        default_model,
+   190	        agent_presets,
+   191	        permission_presets,
+   192	        plugin_manager,
+   193	    )
+   194	    .await
+   195	    {
+   196	        Ok(gateway) => gateway,
+   197	        Err(error) => {
+   198	            runtime.mark_transport_failed();
+   199	            let message = format!("dsh desktop host Remote composition failed: {error:#}");
+   200	            runtime.shutdown().await;
+   201	            events
+   202	                .send(HostEvent::Fatal {
+   203	                    message,
+   204	                    diagnostic: None,
+   205	                })
+   206	                .await?;
+   207	            return Ok(ExitCode::FAILURE);
+   208	        }
+   209	    };

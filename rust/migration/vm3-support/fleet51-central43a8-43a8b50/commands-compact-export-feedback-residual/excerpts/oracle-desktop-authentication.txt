@@ -1,0 +1,7 @@
+# oracle checkout apps/desktop-host/src/index.ts:159-164
+   159	  await ctx.plugin(DesktopAuthentication, { readSecret: () => secret }).await()
+   160	  if (!canPublish()) return
+   161	  const admission = ctx.connection.authentication.authenticate({
+   162	    headers: { cookie: `dsh-desktop-session=${secret}` },
+   163	  })
+   164	  if ('rejection' in admission) throw new Error('Desktop authentication provider did not accept its startup credential')

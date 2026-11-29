@@ -1,0 +1,22 @@
+ 11143	        if snapshot != self.workspace_snapshot {
+ 11144	            let workspaces = snapshot.workspaces.clone();
+ 11145	            self.workspace_snapshot = snapshot;
+ 11146	            self.workspace_dialogs
+ 11147	                .update(cx, |dialog, cx| dialog.set_workspaces(workspaces, cx));
+ 11148	            self.publish_workspace_snapshot(cx);
+ 11149	        }
+ 11150	        self.rebind_file_workspace(
+ 11151	            workspace_snapshot.as_ref(),
+ 11152	            &api_list,
+ 11153	            active_session_id.as_ref(),
+ 11154	            active_workspace_hint.as_ref(),
+ 11155	            cx,
+ 11156	        );
+ 11157	        if self.workspace_picker_open
+ 11158	            && let Some(picker) = self.workspace_picker.clone()
+ 11159	        {
+ 11160	            let (choices, _) = self.workspace_choice_projection(cx);
+ 11161	            picker.update(cx, |picker, cx| picker.replace_choices(choices, cx));
+ 11162	        }
+ 11163	    }
+ 11164	

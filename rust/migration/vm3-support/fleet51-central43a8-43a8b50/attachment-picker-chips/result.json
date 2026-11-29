@@ -1,0 +1,26 @@
+{
+  "lane": "attachment-picker-chips",
+  "status": "fail",
+  "generated_utc": "2026-11-29T09:31:30Z",
+  "candidate_commit": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+  "central_commit": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "defect_count": 9,
+  "binary_built_at": "",
+  "runtime": {
+    "fresh_binary_verified": true,
+    "sha256_match": true,
+    "launched": false,
+    "blocked_reason": "/tmp/dsh51-runtime-lock owned by lane=workspace-ownership-race pid=80534; static evidence decisive; never stole lock",
+    "static_only": true
+  },
+  "fleet45_overlap": {
+    "fixed": ["APC-003", "APC-004", "APC-006", "APC-013"],
+    "residual": ["APC-001", "APC-005", "APC-008", "APC-010", "APC-011"],
+    "changed_shape": ["APC-002", "APC-012"],
+    "partially_fixed_residual": ["APC-007"],
+    "latent_moot": ["APC-009"],
+    "new": []
+  },
+  "summary": "Exact-candidate static validation of the fully rewritten composer attachment subsystem. 4 of 13 fleet45 defects fixed (subagent inline images, upload-state wake, non-ready inline fallback, non-continuable subagent refusal). 9 open: non-image files still upload instead of becoming @/path reference mentions and directories are silently swallowed (APC-001); the File slash row and native picker no longer exist at all — intake is drag-drop-only (APC-002); no upload cancellation or operation-token guard so stale events clobber retry state (APC-005); no next-paint/onRetire settlement in admission (APC-007); prompt/cancel access still hardcoded false (APC-008); refusal copy never projected and hover-only (APC-010); lightbox focus/Tab trap missing (APC-011); remote-access gating of intake removed entirely (APC-012); APC-009 latent. Runtime interaction blocked by shared lock; binaries sha256-verified fresh but unused."
+}

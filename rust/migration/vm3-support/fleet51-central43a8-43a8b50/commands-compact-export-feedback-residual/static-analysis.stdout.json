@@ -1,0 +1,28 @@
+{
+  "facts": {
+    "contract_commands_execute_not_composed": 35,
+    "contract_gpui_bc004": 35,
+    "backend_command_runtime_field": 2223,
+    "backend_command_runtime_new": 2546,
+    "backend_commands_list_registration": 5082,
+    "boot_command_runtime_new": 1013,
+    "mirror_hollow_agent_projection": 88,
+    "worker_methodless_named_service_fallback": 4808,
+    "worker_response_arraybuffer": 4250,
+    "worker_route_response_arraybuffer": 4250,
+    "gpui_execute_command_line": 12295,
+    "gpui_execute_error_only_branch": 12308,
+    "gpui_fixed_json_download": 20361,
+    "gpui_fixed_json_write": 20363,
+    "desktop_private_admission": 166,
+    "desktop_webserver_attach": 253
+  },
+  "grep_exit": {
+    "production_commands_execute_registration": 1,
+    "desktop_authentication_composition": 1,
+    "gpui_command_executed_listener": 1,
+    "gpui_export_route_use": 1,
+    "compaction_projection": 1,
+    "export_service_projection": 1
+  }
+}

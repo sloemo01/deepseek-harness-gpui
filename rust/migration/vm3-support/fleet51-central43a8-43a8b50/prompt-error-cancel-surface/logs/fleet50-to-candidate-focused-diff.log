@@ -1,0 +1,15 @@
+diff 2af33fae601a4cfcadca2582fa313f4737286564..43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 focused files
+ rust/apps/dsh-gpui/src/main.rs                     | 793 +++++++++++++++------
+ .../session-controller/src/units/u003/session.rs   |  11 +
+ 2 files changed, 603 insertions(+), 201 deletions(-)
+
+focused routing diff grep context
+grep_exit=1
+
+blob ids
+rust/apps/dsh-gpui/src/main.rs fleet50=b27fb4dcdc8e1c590b6f26800f80cd6ade0f85e5 candidate=ce7f4304788b92e42ad23317d8f9a3a52360ff9d equal=false
+rust/crates/api/session-controller/src/units/u003/session.rs fleet50=276a13ea85424493066c8b1541e7940af58a6602 candidate=dfd57c353bd19342c9e35c36e1d3ac628546c486 equal=false
+rust/crates/api/session-controller/src/units/u003/wire.rs fleet50=06c8415936b14c02f23e9d08ae3ff0d5debd22fe candidate=06c8415936b14c02f23e9d08ae3ff0d5debd22fe equal=true
+rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs fleet50=9725f122dd3f31b78060a57840b84963c2dbb82f candidate=9725f122dd3f31b78060a57840b84963c2dbb82f equal=true
+rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs fleet50=a3e09020d2877d028e9ae078e1d9ee4ad473c92f candidate=a3e09020d2877d028e9ae078e1d9ee4ad473c92f equal=true
+rust/crates/client/ui-core/src/states.rs fleet50=9138a82dd590dc2c634334ea80e83a341e51c821 candidate=9138a82dd590dc2c634334ea80e83a341e51c821 equal=true

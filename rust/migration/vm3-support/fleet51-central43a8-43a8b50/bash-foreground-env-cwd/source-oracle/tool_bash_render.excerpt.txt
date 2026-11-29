@@ -1,0 +1,20 @@
+# oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/shell/tool-bash/src/render.ts
+    11	/** Append the truncation notice (with the full-output spill path) to a stream's text. */
+    12	function streamText(output: CollectedOutput): string {
+    13	  if (!output.truncated) return output.text
+    14	  return `${output.text}\n[output truncated; full output: ${output.spillPath ?? '(unavailable)'}]`
+    15	}
+    52	  // A command may trap SIGTERM and exit 0 after timeout; still report interruption.
+    53	  if (result.timedOut) markers.push(`[timed out after ${result.timeoutMs}ms]`)
+    54	  // A kill from outside the call (the human stopping its job) is not a
+    55	  // command failure: the reason tells the model not to retry.
+    56	  if (result.stopped !== undefined) markers.push(`[stopped: ${result.stopped}]`)
+    57	  if (result.signal !== null) {
+    58	    markers.push(`[killed by signal: ${result.signal}]`)
+    59	  } else if (result.exitCode !== 0) {
+    60	    markers.push(`[exit code: ${result.exitCode}]`)
+    61	  }
+    62	  if (markers.length === 0) return body
+    63	
+    64	  if (!body.endsWith('\n')) body += '\n'
+    65	  return body + markers.join('\n')

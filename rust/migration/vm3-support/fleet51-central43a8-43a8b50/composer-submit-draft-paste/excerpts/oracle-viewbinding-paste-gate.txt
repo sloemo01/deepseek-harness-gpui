@@ -1,0 +1,15 @@
+155	        return
+156	      }
+157	      keyboard.submit(resolveSubmitMode(
+158	        g.busyEnter,
+159	        g.running,
+160	        accelerated ? 'accelerated' : 'enter',
+161	        g.steeringAvailable,
+162	      ), 'enter')
+163	    },
+164	    intakeFiles: (files, directories) => { gate.current.intakeFiles(files, directories) },
+165	    pasteText: (text) => {
+166	      if (gate.current.machineBusy || gate.current.locked) return
+167	      keyboard.paste(text)
+168	    },
+169	  })

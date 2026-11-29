@@ -1,0 +1,46 @@
+--- candidate rust/crates/api/session-controller/src/units/u002/composer.rs lines 2176-2198
+ 2176	                error.partial,
+ 2177	                Some(failure("TOOL_BATCH_EXECUTION", error.cause.to_string())),
+ 2178	            ),
+ 2179	        };
+ 2180	        finish_tool_batch(&self.agent, batch, scheduler_failure)
+ 2181	    }
+ 2182	
+ 2183	    async fn dispose(self: Box<Self>) -> Result<(), Failure> {
+ 2184	        self.tool_set.dispose();
+ 2185	        Ok(())
+ 2186	    }
+ 2187	}
+ 2188	
+ 2189	/// Shared production services needed to compose turns for every live agent.
+ 2190	#[derive(Clone)]
+ 2191	pub struct TurnCompositionServices {
+ 2192	    pub model: Arc<dyn ModelAdapter>,
+ 2193	    pub tool_registry: Arc<ToolRegistry>,
+ 2194	    pub system_prompt: Arc<SystemPrompt>,
+ 2195	    default_executor: Option<Arc<ToolExecutorRegistration>>,
+ 2196	    js_bridge: Option<Arc<dyn JsBridge>>,
+ 2197	}
+ 2198	
+--- candidate rust/crates/api/session-controller/src/units/u002/composer.rs lines 2265-2285
+ 2265	    agent: Arc<Agent>,
+ 2266	    driver: Arc<AgentLoop>,
+ 2267	    session: Arc<LiveAgentTurnSession>,
+ 2268	    hooks: Arc<AgentHookDispatcher>,
+ 2269	    _retry_registration: HookRegistration,
+ 2270	    _js_pre_step_registration: Option<HookRegistration>,
+ 2271	    _default_executor: Option<Arc<ToolExecutorRegistration>>,
+ 2272	    driving: AtomicBool,
+ 2273	    last_error: Mutex<Option<String>>,
+ 2274	}
+ 2275	
+ 2276	impl AgentTurnComposer {
+ 2277	    pub fn install(agent: Arc<Agent>, services: TurnCompositionServices) -> Arc<Self> {
+ 2278	        let frames = Arc::new(AssistantFrameHub::default());
+ 2279	        let mut session = LiveAgentTurnSession::with_system_prompt(
+ 2280	            agent.clone(),
+ 2281	            frames,
+ 2282	            services.system_prompt.clone(),
+ 2283	        );
+ 2284	        session.js_runtime_context = services.js_bridge.is_some();
+ 2285	        let session = Arc::new(session);

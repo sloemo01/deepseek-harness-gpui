@@ -1,0 +1,132 @@
+{
+  "enter_changed_pixels": true,
+  "identical_capture_groups": [
+    [
+      "screenshots/00c-paint-early-ac.png",
+      "screenshots/01-paint-early-b.png",
+      "screenshots/02-paint-early-c.png",
+      "screenshots/03-paint-early-d.png",
+      "screenshots/04-settled-preview-modal.png",
+      "screenshots/05-after-escape.png",
+      "screenshots/06-after-backdrop-click.png",
+      "screenshots/07-after-tab.png"
+    ],
+    [
+      "screenshots/09-after-modal-scroll.png",
+      "screenshots/10-after-continue-click.png",
+      "screenshots/11-after-composer-probe.png"
+    ]
+  ],
+  "implicit_dismissal_static": true,
+  "run": "run1",
+  "screenshot_count": 15,
+  "screenshots": [
+    {
+      "bytes": 2107077,
+      "file": "screenshots/00-paint-early-a.png",
+      "mode": "full-screen-fallback",
+      "sha256": "62514cd4fcc8ee2b9093155ccbef5a6f5b4779c5209658ade5007351c3b58b80",
+      "utc": "2026-11-29T09:36:41.901342Z"
+    },
+    {
+      "bytes": 69079,
+      "file": "screenshots/00a-paint-early-aa.png",
+      "mode": "window-1159",
+      "sha256": "5727de115bf12fcf5831fe275021d9e43824021f3c9b07b633d61232d3d8ec18",
+      "utc": "2026-11-29T09:36:42.274276Z"
+    },
+    {
+      "bytes": 107959,
+      "file": "screenshots/00b-paint-early-ab.png",
+      "mode": "window-1159",
+      "sha256": "3db7b580dae8d1970c098c9a831c19e1358d1384f6ab7aa771fbc40c4a4c396a",
+      "utc": "2026-11-29T09:36:42.565326Z"
+    },
+    {
+      "bytes": 101945,
+      "file": "screenshots/00c-paint-early-ac.png",
+      "mode": "window-1159",
+      "sha256": "98e92cb7f405a66a21034fe207e82e1261791c4d03ace8f3b7d8edd3e964b3ce",
+      "utc": "2026-11-29T09:36:43.005479Z"
+    },
+    {
+      "bytes": 101945,
+      "file": "screenshots/01-paint-early-b.png",
+      "mode": "window-1159",
+      "sha256": "98e92cb7f405a66a21034fe207e82e1261791c4d03ace8f3b7d8edd3e964b3ce",
+      "utc": "2026-11-29T09:36:43.237249Z"
+    },
+    {
+      "bytes": 101945,
+      "file": "screenshots/02-paint-early-c.png",
+      "mode": "window-1159",
+      "sha256": "98e92cb7f405a66a21034fe207e82e1261791c4d03ace8f3b7d8edd3e964b3ce",
+      "utc": "2026-11-29T09:36:43.506339Z"
+    },
+    {
+      "bytes": 101945,
+      "file": "screenshots/03-paint-early-d.png",
+      "mode": "window-1159",
+      "sha256": "98e92cb7f405a66a21034fe207e82e1261791c4d03ace8f3b7d8edd3e964b3ce",
+      "utc": "2026-11-29T09:36:43.959302Z"
+    },
+    {
+      "bytes": 101945,
+      "file": "screenshots/04-settled-preview-modal.png",
+      "mode": "window-1159",
+      "sha256": "98e92cb7f405a66a21034fe207e82e1261791c4d03ace8f3b7d8edd3e964b3ce",
+      "utc": "2026-11-29T09:36:45.160963Z"
+    },
+    {
+      "bytes": 101945,
+      "file": "screenshots/05-after-escape.png",
+      "mode": "window-1159",
+      "sha256": "98e92cb7f405a66a21034fe207e82e1261791c4d03ace8f3b7d8edd3e964b3ce",
+      "utc": "2026-11-29T09:36:46.737621Z"
+    },
+    {
+      "bytes": 101945,
+      "file": "screenshots/06-after-backdrop-click.png",
+      "mode": "window-1159",
+      "sha256": "98e92cb7f405a66a21034fe207e82e1261791c4d03ace8f3b7d8edd3e964b3ce",
+      "utc": "2026-11-29T09:36:47.818354Z"
+    },
+    {
+      "bytes": 101945,
+      "file": "screenshots/07-after-tab.png",
+      "mode": "window-1159",
+      "sha256": "98e92cb7f405a66a21034fe207e82e1261791c4d03ace8f3b7d8edd3e964b3ce",
+      "utc": "2026-11-29T09:36:48.557025Z"
+    },
+    {
+      "bytes": 89592,
+      "file": "screenshots/08-after-enter.png",
+      "mode": "window-1159",
+      "sha256": "cd1b6945e7ba3fd50a9321999781d0210f22599bfcf5dc9f3b326b2b8428aa99",
+      "utc": "2026-11-29T09:36:50.513262Z"
+    },
+    {
+      "bytes": 82851,
+      "file": "screenshots/09-after-modal-scroll.png",
+      "mode": "window-1159",
+      "sha256": "d5f75cf69ef64a6491840fa4396b986f6966c49dd0bd619a761bee70578f2268",
+      "utc": "2026-11-29T09:36:52.582507Z"
+    },
+    {
+      "bytes": 82851,
+      "file": "screenshots/10-after-continue-click.png",
+      "mode": "window-1159",
+      "sha256": "d5f75cf69ef64a6491840fa4396b986f6966c49dd0bd619a761bee70578f2268",
+      "utc": "2026-11-29T09:36:55.011560Z"
+    },
+    {
+      "bytes": 82851,
+      "file": "screenshots/11-after-composer-probe.png",
+      "mode": "window-1159",
+      "sha256": "d5f75cf69ef64a6491840fa4396b986f6966c49dd0bd619a761bee70578f2268",
+      "utc": "2026-11-29T09:36:56.544357Z"
+    }
+  ],
+  "scroll_changed_pixels": true,
+  "tab_static": true
+}

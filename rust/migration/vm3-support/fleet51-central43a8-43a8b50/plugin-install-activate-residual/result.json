@@ -1,0 +1,373 @@
+{
+  "lane": "plugin-install-activate-residual",
+  "status": "fail",
+  "candidate_commit": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+  "central_commit": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "generated_at": "2026-11-29T09:46:26.610621Z",
+  "runtime": {
+    "manifest_present": true,
+    "manifest_candidate_commit": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+    "binary_built_at": "2026-11-29T09:24:01.185045+00:00",
+    "sha256_verified": true,
+    "probe_script": "runtime_probe.py",
+    "actions_file": "runtime-actions.jsonl",
+    "launched": false,
+    "lock_policy": "atomic mkdir /tmp/dsh51-runtime-lock; owner/pid written; never stolen",
+    "blocked_reason": "",
+    "lock_acquired": true,
+    "lock_acquired_at": "2026-11-29T09:44:30.832196Z",
+    "lock_released_at": "2026-11-29T09:44:58.641100Z",
+    "completed": true,
+    "exit_code": 0,
+    "cli_install_probe": "pass: local-file install exited 0 and activation persisted as aaa-fleet51-plugin in profile package bundles; launch 2026-11-29T09:44:30.836634Z finish 2026-11-29T09:44:31.103598Z",
+    "gui_launch": "pass: dsh-gpui pid 13197 backend Ready; launch 2026-11-29T09:44:31.104543Z; ready observed 2026-11-29T09:44:46.240118Z",
+    "gui_screenshots": "01-initial.png at 2026-11-29T09:44:52.887981Z; 02-plugins-panel.png at 2026-11-29T09:44:57.541421Z",
+    "gui_observation": "Plugins panel visibly has no Discover/Installed tab strip and reports `Could not read all plugins, possibly due to a network problem`; this corroborates PIM-001 composition absence while CLI persistence itself passes"
+  },
+  "fleet45_overlap": {
+    "fixed": 0,
+    "residual": 15,
+    "changed": 1,
+    "stale": 0,
+    "new": 0,
+    "note": "PIM-006 is changed/partially fixed: stop-profile and bundle-in-use guards plus post-remove reconcile were added, but actual production publication remains blocked by PAM-D1/PAM-D6. All other fleet45 defects remain residual. Central remote transport composition improved but does not close manager semantics."
+  },
+  "pass_fail_matrix": [
+    {
+      "surface": "binary manifest candidate/hash freshness",
+      "result": "pass",
+      "evidence": "manifest candidate matches 43a8b500; sha256 and sizes match both binaries; built_at 2026-11-29T09:24:01.185045+00:00"
+    },
+    {
+      "surface": "exact oracle/candidate static comparison",
+      "result": "pass",
+      "evidence": "all candidate citations extracted with git show at exact commit; oracle commit 4b399c39a6d1479cd84ca591b4d7c88e24d38a96"
+    },
+    {
+      "surface": "desktop pluginManager unary Remote namespace composition",
+      "result": "pass-new-central-remediation",
+      "evidence": "desktop.rs:179-193 obtains booted manager; web backend.rs:4678-4736 registers the fixed 15-method oracle namespace; desktop_remote.rs:41-80 maps positional arguments"
+    },
+    {
+      "surface": "plugin manager forwarded-event transport composition",
+      "result": "pass-new-central-remediation",
+      "evidence": "desktop.rs:365-371 mounts ApiRemotesPlugin; u010b/remote_events.rs allowlists plugin-manager changed/install-log/install-state/update-state. This transport fix does not close missing manager emissions."
+    },
+    {
+      "surface": "Discover tab composition",
+      "result": "fail",
+      "defect": "PIM-001",
+      "runtime_evidence": "02-plugins-panel.png visibly lacks Discover/Installed tab strip"
+    },
+    {
+      "surface": "install progress/log events",
+      "result": "fail",
+      "defect": "PIM-002"
+    },
+    {
+      "surface": "install cancellation state machine",
+      "result": "fail",
+      "defect": "PIM-003"
+    },
+    {
+      "surface": "git/tarball install target resolution",
+      "result": "fail",
+      "defect": "PIM-004"
+    },
+    {
+      "surface": "registry inspection classification",
+      "result": "fail",
+      "defect": "PIM-005"
+    },
+    {
+      "surface": "removal lifecycle guards/publication",
+      "result": "partial-changed",
+      "defect": "PIM-006"
+    },
+    {
+      "surface": "version-list registry selection/classification",
+      "result": "fail",
+      "defect": "PIM-007"
+    },
+    {
+      "surface": "update target precheck",
+      "result": "fail",
+      "defect": "PIM-008"
+    },
+    {
+      "surface": "update progress/recovery",
+      "result": "fail",
+      "defect": "PIM-009"
+    },
+    {
+      "surface": "Git spec-host preflight",
+      "result": "fail",
+      "defect": "PIM-010"
+    },
+    {
+      "surface": "live HMR activation",
+      "result": "fail",
+      "defect": "PAM-D1"
+    },
+    {
+      "surface": "overridden row enablement reporting",
+      "result": "fail",
+      "defect": "PAM-D2"
+    },
+    {
+      "surface": "management bundle protection",
+      "result": "fail",
+      "defect": "PAM-D3"
+    },
+    {
+      "surface": "enable-time validation before persistence",
+      "result": "fail",
+      "defect": "PAM-D4"
+    },
+    {
+      "surface": "plugin-contributed settings/config visibility",
+      "result": "fail",
+      "defect": "PAM-D5"
+    },
+    {
+      "surface": "startup-only package publication",
+      "result": "fail",
+      "defect": "PAM-D6"
+    },
+    {
+      "surface": "bundle selection persistence write",
+      "result": "static-pass-with-defect",
+      "evidence": "manager.rs:226-265/983-1008 writes bundle selections, but PAM-D4 shows semantic validation is not complete before writing"
+    },
+    {
+      "surface": "row enablement persistent patch write",
+      "result": "static-pass-with-defect",
+      "evidence": "manager.rs:1011-1068 invokes write_plugin_enabled; patch.rs:347-439 validates then atomically writes; PAM-D2 leaves overridden reporting wrong"
+    },
+    {
+      "surface": "runtime probe",
+      "result": "pass/control-completed",
+      "evidence": "lock acquired/released; CLI local install activation persisted; GUI backend ready and screenshots captured"
+    }
+  ],
+  "defect_count": 16,
+  "defects": [
+    {
+      "id": "PIM-001",
+      "severity": "critical",
+      "surface": "Discover tab composition",
+      "classification": "residual",
+      "reproduction": "Open the GPUI Plugins page and enumerate tabs; Discover cannot be present because the app never composes the market crate.",
+      "oracle_ref": "packages/client/ui-plugin-market/src/client/index.ts:35-57",
+      "candidate_ref": "rust/apps/dsh-gpui/Cargo.toml:41; rust/apps/dsh-gpui/src/plugin_manager.rs:19-36",
+      "evidence": "Exact candidate grep finds dsh-client-ui-plugin-market only in the market crate manifest, not in dsh-gpui; GPUI plugin page file is byte-identical to fleet45.",
+      "status": "open"
+    },
+    {
+      "id": "PIM-002",
+      "severity": "high",
+      "surface": "install progress/log events",
+      "classification": "residual",
+      "reproduction": "Start an install with requestId and subscribe to plugin-manager/install-state and install-log; only the initial installing state exists and no per-registry attempt or output chunks are emitted.",
+      "oracle_ref": "packages/boot/plugin-manager/src/index.ts:982-1048,1223-1258",
+      "candidate_ref": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:211-220,1088-1141,1906",
+      "evidence": "operation_options leaves on_output unset; exact grep has PLUGIN_MANAGER_INSTALL_LOG_EVENT only at its declaration and install-state emissions only at lines 1089/1330.",
+      "status": "open"
+    },
+    {
+      "id": "PIM-003",
+      "severity": "high",
+      "surface": "install cancellation state machine",
+      "classification": "residual",
+      "reproduction": "Cancel during post-pnpm apply: TooLate is impossible because applying is never set true. Cancel during pnpm returns Cancelled immediately rather than after process settlement/restoration.",
+      "oracle_ref": "packages/boot/plugin-manager/src/index.ts:1104-1105,1133-1148",
+      "candidate_ref": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:108-111,1097,1317-1335",
+      "evidence": "Exact grep shows applying only as a field, false initialization, and readback; no assignment to true exists.",
+      "status": "open"
+    },
+    {
+      "id": "PIM-004",
+      "severity": "critical",
+      "surface": "git/tarball install target resolution",
+      "classification": "residual",
+      "reproduction": "With zzz-existing alphabetically last, install git/tarball package aaa-plugin without an internal expected hint; Rust can select zzz-existing rather than requiring exactly one before/after dependency delta.",
+      "oracle_ref": "packages/boot/plugin-manager/src/index.ts:1081-1090",
+      "candidate_ref": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1177-1200; rust/crates/boot/plugin-manager/src/units/u094c/operations.rs:927-1034",
+      "evidence": "manager.rs still falls back to dependencies.keys().last(); operations validate an expected package only when options.expected was supplied.",
+      "status": "open"
+    },
+    {
+      "id": "PIM-005",
+      "severity": "high",
+      "surface": "registry inspection classification",
+      "classification": "residual",
+      "reproduction": "Configure an unreachable primary registry or malformed pnpm view output and inspect a package; transport/parse outcomes are dropped or collapsed to not-found.",
+      "oracle_ref": "packages/boot/plugin-manager/src/index.ts:663-674,897-925",
+      "candidate_ref": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:913-978",
+      "evidence": "`let Ok(answer) = answer else { continue }` discards transport errors, nonzero/malformed output is not classified through the oracle attempt model, and final output is always NotFound.",
+      "status": "open"
+    },
+    {
+      "id": "PIM-006",
+      "severity": "critical",
+      "surface": "removal lifecycle guards/publication",
+      "classification": "changed-residual",
+      "reproduction": "Remove a running startup-only bundle or fiber-active bundle: stop-profile/bundle-in-use guards now exist. However post-remove startup-only package publication still does not occur because production HMR is unusable (PAM-D1) and the no-HMR branch never refreshes pluginPackages (PAM-D6).",
+      "oracle_ref": "packages/boot/plugin-manager/src/index.ts:1156-1187,1326-1349",
+      "candidate_ref": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1401-1464",
+      "evidence": "Central 43a8b500 added StopProfile and BundleInUse guards plus a second apply_reload after pnpm remove. The removal-specific lifecycle is partially fixed, but the oracle publication semantics remain open through the cross-cutting D1/D6 defects.",
+      "status": "open"
+    },
+    {
+      "id": "PIM-007",
+      "severity": "high",
+      "surface": "version-list registry selection/classification",
+      "classification": "residual",
+      "reproduction": "Install from a custom registry then call listVersions without explicit registry; Rust asks configured defaults rather than installed_from. Make one detail read fail; Rust breaks detail lookup and still returns Listed.",
+      "oracle_ref": "packages/boot/plugin-manager/src/index.ts:679-724,883-925",
+      "candidate_ref": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1523-1558,1583-1638",
+      "evidence": "installed_from is written and used for removal only; list_versions never consults it. Detail transport/parse failures break the loop but still return Listed.",
+      "status": "open"
+    },
+    {
+      "id": "PIM-008",
+      "severity": "critical",
+      "surface": "update target precheck",
+      "classification": "residual",
+      "reproduction": "Under HMR update to a nonexistent, non-bundle, or incompatible newer registry version; oracle fails at step=check before mutation while Rust removes the installed bundle before install discovers failure.",
+      "oracle_ref": "packages/boot/plugin-manager/src/index.ts:727-766,853-875",
+      "candidate_ref": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1686-1788",
+      "evidence": "After semver/Git shape validation the code constructs name@version and removes before install; no registry existence, bundle declaration, or compatibility check runs before mutation.",
+      "status": "open"
+    },
+    {
+      "id": "PIM-009",
+      "severity": "critical",
+      "surface": "update progress/recovery",
+      "classification": "residual",
+      "reproduction": "Subscribe to plugin-manager/update-state during an update; no events exist. Update a Git bundle with an unreachable host or make target enablement fail; Rust lacks the oracle precheck, cleanup, and previous-registry restore.",
+      "oracle_ref": "packages/boot/plugin-manager/src/index.ts:746-807",
+      "candidate_ref": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1756-1862,1908",
+      "evidence": "Exact grep finds PLUGIN_MANAGER_UPDATE_STATE_EVENT only at declaration. Restore still uses options.registry at line 1844 rather than previousRegistry/installed_from, and enable-failed targets are not removed before restore.",
+      "status": "open"
+    },
+    {
+      "id": "PIM-010",
+      "severity": "high",
+      "surface": "Git spec-host preflight",
+      "classification": "residual",
+      "reproduction": "Install a GitHub spec while github.com is unreachable; oracle stops before pnpm with failedAt=spec-host, while Rust proceeds directly to pnpm.",
+      "oracle_ref": "packages/boot/plugin-manager/src/index.ts:1000-1046",
+      "candidate_ref": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1105-1141; rust/crates/boot/plugin-manager/src/units/u094a/git_transport.rs:52-75",
+      "evidence": "The transport helper exists only in u094a/tests; exact tree grep shows no production manager invocation.",
+      "status": "open"
+    },
+    {
+      "id": "PAM-D1",
+      "severity": "high",
+      "surface": "live HMR activation",
+      "classification": "residual",
+      "reproduction": "Toggle a plugin/bundle in a standard product profile; oracle can live-reconcile through hmr, while Rust cannot obtain a concrete native Hmr service from the legacy-admitted JavaScript row.",
+      "oracle_ref": "packages/bundle/base/cordis.patch.yml:27-30; packages/boot/plugin-manager/src/index.ts:1357-1366",
+      "candidate_ref": "rust/crates/boot/app-boot/src/units/u093a/inventory.rs:434-437,784-787; rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:2286-2302",
+      "evidence": "@deepseek-ai/dsh-hmr remains an explicit legacy admission pending native factory implementation. Native HmrPlugin exists in its crate but is absent from register_builtin_factories; plugin manager does ctx.get::<dsh_boot_hmr::Hmr>, which a legacy JS service cannot satisfy.",
+      "status": "open"
+    },
+    {
+      "id": "PAM-D2",
+      "severity": "high",
+      "surface": "setPluginEnabled overridden reporting",
+      "classification": "residual",
+      "reproduction": "Use a higher-priority layer forcing the opposite row state, call setPluginEnabled under HMR, and compare application; Rust never rereads current row state or returns overridden.",
+      "oracle_ref": "packages/boot/plugin-manager/src/index.ts:937-946",
+      "candidate_ref": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1038-1058",
+      "evidence": "Exact grep finds no ChangeApplication::Overridden assignment in manager.rs.",
+      "status": "open"
+    },
+    {
+      "id": "PAM-D3",
+      "severity": "high",
+      "surface": "management bundle protection",
+      "classification": "residual",
+      "reproduction": "Call pluginManager/setBundleEnabled enabled=false for a bundle containing plugin-manager or hmr; oracle refuses management-required while Rust persists removal.",
+      "oracle_ref": "packages/boot/plugin-manager/src/index.ts:1291-1317",
+      "candidate_ref": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:983-1008",
+      "evidence": "Read-only metadata is computed for list rows, but set_bundle_enabled never consults it and contains no management-required refusal.",
+      "status": "open"
+    },
+    {
+      "id": "PAM-D4",
+      "severity": "high",
+      "surface": "enable-time platform/compatibility/patch validation",
+      "classification": "residual",
+      "reproduction": "Directly enable an unsupported-platform, incompatible, or malformed-patch bundle; oracle refuses before persistence, Rust persists selection before semantic validation.",
+      "oracle_ref": "packages/boot/plugin-manager/src/index.ts:1278-1289",
+      "candidate_ref": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:226-265,983-1008",
+      "evidence": "persist_bundle_selection checks only readable manifest and presence of dsh.bundle.patch before write_profile_bundles; platform/compatibility/composed-row validation is not a pre-write gate.",
+      "status": "open"
+    },
+    {
+      "id": "PAM-D5",
+      "severity": "high",
+      "surface": "plugin-contributed settings/configuration visibility",
+      "classification": "residual",
+      "reproduction": "Install/enable a bundle contributing plugins.item, plugins.bundle.config, plugins.row.config, or settings.section; the contribution is invisible in GPUI.",
+      "oracle_ref": "packages/client/ui-plugin-manager/src/client/config-ledger.ts:52-88",
+      "candidate_ref": "rust/apps/dsh-gpui/src/plugin_manager.rs:777-826,1406-1510",
+      "evidence": "GPUI initializes ConfigLedger::default, assigns only ledger.items with four hard-coded official entries, and renders only those hard-coded cards. No ledger.bundles/rows/sections assignment exists.",
+      "status": "open"
+    },
+    {
+      "id": "PAM-D6",
+      "severity": "medium",
+      "surface": "startup-only package-resolution publication",
+      "classification": "residual",
+      "reproduction": "In a startup-only profile enable or remove a bundle; oracle refreshes pluginPackages before reload where safe, while Rust only validates composition and reports restart-required.",
+      "oracle_ref": "packages/boot/plugin-manager/src/index.ts:1326-1349",
+      "candidate_ref": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:356-379,2303-2305",
+      "evidence": "apply_reload either invokes HMR or validates composed rows; exact grep finds no refresh_packages/pluginPackages refresh equivalent in manager. Retrieval of pluginPackages at line 2305 is only inventory metadata projection.",
+      "status": "open"
+    }
+  ],
+  "artifact_files": [
+    "result.json",
+    "evidence.md",
+    "commands.log",
+    "freshness-runtime.log",
+    "binary-verification.json",
+    "runtime-actions.jsonl",
+    "candidate-key-excerpts.txt",
+    "oracle-key-excerpts.txt",
+    "remote-surface-excerpts.txt",
+    "mechanical-grep.txt",
+    "mechanical-semantic-grep.txt",
+    "file-drift.txt",
+    "relevant-diff-stat.txt",
+    "manager-diff-head.txt",
+    "gpui-cargo.diff",
+    "runtime_probe.py",
+    "macgui.py",
+    "find-window.swift",
+    "01-initial.png",
+    "02-plugins-panel.png",
+    "cli-install-analysis.json",
+    "cli-install-profile-package.json",
+    "cli-install-stdout.log",
+    "cli-install-stderr.log",
+    "gpui-stdout.log",
+    "gpui-stderr.log",
+    "gpui.pid",
+    "accessibility-window-elements.txt",
+    "runtime-probe.exitcode"
+  ],
+  "constraints": {
+    "product_source_edited": false,
+    "committed": false,
+    "pushed": false,
+    "pr_opened": false,
+    "branch_switched": false,
+    "cargo_build_or_dependency_install": false,
+    "large_runtime_state_copied": false
+  }
+}

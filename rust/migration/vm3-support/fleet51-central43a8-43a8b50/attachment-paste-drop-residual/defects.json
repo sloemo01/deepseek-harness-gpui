@@ -1,0 +1,129 @@
+[
+  {
+    "id": "AP-1",
+    "severity": "major",
+    "classification": "residual-expanded; image paste is a regression from the fleet45 fixed surface",
+    "title": "Clipboard file/image paste does not produce composer attachments",
+    "oracle": [
+      "packages/client/ui-conversation/src/client/input/file-intake.ts:21-34",
+      "packages/client/ui-conversation/src/client/input/editor/keymap.ts:342-358"
+    ],
+    "evidence": [
+      "rust/crates/ui-prelude/src/composer_view.rs:203-207",
+      "rust/crates/client/ui-conversation/src/units/u121b/keymap.rs:327-356",
+      "usage-grep.txt: PasteImages/handle_paste have no production callers",
+      "gpui-0.2.2/src/platform.rs:1502-1515",
+      "gpui-0.2.2/src/platform/mac/platform.rs:1102-1136"
+    ],
+    "reproduction": "Copy a PNG, PDF, or folder in Finder and press Cmd+V in the focused composer. Oracle intake creates an image/file/folder attachment or reference. Candidate handles only item.text() and inserts text; its oracle-shaped file paste keymap is never called. GPUI clipboard entries expose only strings/images and no generic file/directory objects."
+  },
+  {
+    "id": "AP-2",
+    "severity": "major",
+    "classification": "residual",
+    "title": "No document-level paste routing to the main or most-recent composer is wired",
+    "oracle": [
+      "packages/client/ui-conversation/src/client/input/file-intake.ts:41-99"
+    ],
+    "evidence": [
+      "rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:1-5,120-156",
+      "rust/crates/client/ui-conversation/src/units/u119a/slots.rs:913-928",
+      "usage-grep.txt: ComposerFileIntake appears only in definitions/types/tests/exports"
+    ],
+    "reproduction": "Copy an image or file, focus the transcript/non-editable area, and press Cmd+V. Oracle routes the clipboard files to the most-recent accepting composer or main composer. Candidate has no GPUI document adapter/listener or production registration, so nothing reaches intake."
+  },
+  {
+    "id": "AP-3",
+    "severity": "major",
+    "classification": "residual-narrowed/changed; composer-container drops now exist, document overlay workflow remains absent",
+    "title": "Document-wide drop recognition, oracle overlay, and blocked feedback are still unwired",
+    "oracle": [
+      "packages/client/ui-attachment/src/client/drop-events.ts:24-94",
+      "packages/client/ui-attachment/src/client/ComposerAttachments.tsx:45-61"
+    ],
+    "evidence": [
+      "rust/apps/dsh-gpui/src/main.rs:19750-19764,20285-20299",
+      "rust/crates/client/ui-attachment/src/units/u146a/mod.rs:184-245",
+      "rust/crates/client/ui-attachment/src/units/u146a/view.rs:230-264,1367-1384",
+      "rust/crates/client/ui-file-drag/src/units/u168a/mod.rs:57-100",
+      "usage-grep.txt: drag_enter/drop_items/render_file_drag_overlay have no production callers"
+    ],
+    "reproduction": "Drag a file over the transcript/window outside the bottom/hero composer container. Oracle immediately shows a full-window accept or blocked overlay and dropping is document-level. Candidate only attaches two composer-container wrappers with a blue drag_over background; transcript/window drops are ignored and blocked intake has no overlay state."
+  },
+  {
+    "id": "AP-4",
+    "severity": "major",
+    "classification": "residual",
+    "title": "Desktop path-reference classification is bypassed; directories silently vanish and reference chips are not produced",
+    "oracle": [
+      "packages/client/ui-conversation/src/client/apply.ts:496-538"
+    ],
+    "evidence": [
+      "rust/crates/client/ui-conversation/src/units/u121a/apply.rs:563-615",
+      "usage-grep.txt: classify_file_intake only definition/test",
+      "rust/apps/dsh-gpui/src/main.rs:13250-13335"
+    ],
+    "reproduction": "Drop /tmp/report.pdf and /tmp/folder onto the composer. Oracle inserts absolute-path file/folder reference chips for path-bearing non-images/directories and uploads only images/pathless files. Candidate uploads the PDF bytes and silently skips the directory with path.is_dir() continue."
+  },
+  {
+    "id": "AP-5",
+    "severity": "major",
+    "classification": "residual-expanded; pinning remains absent and refusal classification is now erased before projection",
+    "title": "Host-refusal failure states are misclassified as retryable and cannot be click/tap pinned",
+    "oracle": [
+      "packages/client/ui-attachment/src/client/ComposerAttachments.tsx:87-118"
+    ],
+    "evidence": [
+      "rust/crates/client/file-upload/src/units/u167a/error.rs:13-36",
+      "rust/apps/dsh-gpui/src/main.rs:1465-1473,1509-1568,13157-13168",
+      "rust/crates/client/ui-attachment/src/units/u146a/view.rs:688-713,1235-1243",
+      "gpui-0.2.2/src/elements/div.rs:536-553,2817-2828"
+    ],
+    "reproduction": "Cause a Host image refusal (for example an unsupported/refused image). Oracle renders a nonretryable warning whose refusal explanation is pinned by click/tap. Candidate reduces the structured RemoteError to error.message, always projects Failed{retryable:true}, sets image refusal=None, and even manual refusal projections use only a hover tooltip."
+  },
+  {
+    "id": "AP-6",
+    "severity": "major",
+    "classification": "residual-narrowed; verbatim file storage fixed, normalized image object publication still diverges",
+    "title": "Canonical image object publication still lacks digest-verified dedup, read-only mode, and durable directory publication",
+    "oracle": [
+      "packages/attachment/attachment-local/src/store.ts:190-227,349-381",
+      "packages/attachment/attachment-local/src/file-store.ts:93-140"
+    ],
+    "evidence": [
+      "rust/crates/attachment/attachment-local/src/units/u009b/canonical_store.rs:104-148,240-372,630-678,725-779",
+      "rust/apps/web/src/command_plane.rs:842-850"
+    ],
+    "reproduction": "Corrupt an existing normalized image object and save the same normalized bytes again. Oracle digest-verifies EEXIST and returns ATTACHMENT_CORRUPT through publishImmutableObject; candidate publish_object returns success merely because metadata exists. Its image path also skips chmod 0400 and parent-directory sync. The file/file-objects/files/<digest>/<name> alias path is now oracle-shaped and passes static inspection."
+  },
+  {
+    "id": "AP-7",
+    "severity": "minor",
+    "classification": "residual",
+    "title": "Pure-horizontal wheel pans over the chip rail are consumed",
+    "oracle": [
+      "packages/client/ui-attachment/src/AttachmentRail.tsx:100-122"
+    ],
+    "evidence": [
+      "rust/crates/client/ui-attachment/src/units/u146a/mod.rs:477-501",
+      "rust/crates/client/ui-attachment/src/units/u146a/view.rs:1284-1310"
+    ],
+    "reproduction": "Use a pure horizontal trackpad pan at either end of an overflowing attachment rail. Oracle returns when deltaY===0 so the gesture stays native/chains. Candidate special-cases delta_y==0 to Some(delta_x), scrolls, and calls stop_propagation."
+  },
+  {
+    "id": "AP-8",
+    "severity": "major",
+    "classification": "regressed/residual-expanded; fleet45 card-local drop was gated, candidate container drop is ungated",
+    "title": "GPUI drop intake bypasses locked/machine-busy/admission state even though the correct gate exists",
+    "oracle": [
+      "packages/client/ui-conversation/src/client/apply.ts:498-532",
+      "packages/client/ui-attachment/src/client/drop-events.ts:24-94"
+    ],
+    "evidence": [
+      "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:242-246",
+      "rust/apps/dsh-gpui/src/main.rs:13213-13335,19757-19763,20292-20298",
+      "fleet45-comparison-excerpts.txt: fleet45 input_bar.rs:1032-1037 gated card drop by decision.can_accept_drop"
+    ],
+    "reproduction": "While the composer is locked, adjudicating/submitting/sending, or machine-busy, drop a file onto the composer container. Oracle canAcceptDrop/apply refuses and shows blocked feedback. Candidate computes can_accept_drop in the pure input derivation but never consults it in either drop adapter or intake_composer_paths; only the noncontinuable-subagent case is refused."
+  }
+]

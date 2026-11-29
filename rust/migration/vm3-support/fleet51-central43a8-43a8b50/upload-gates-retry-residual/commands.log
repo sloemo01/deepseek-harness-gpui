@@ -1,0 +1,45 @@
+# exact commands, lane upload-gates-retry-residual, fleet51 candidate 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0
+# all times UTC; repository mutations: none
+
+2026-11-29T09:24:22Z  mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/upload-gates-retry-residual
+2026-11-29T09:24:22Z  cat /Users/devin/dsh-fleet51-runtime/build-manifest.json
+  -> candidate_commit 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0, built_at 2026-11-29T09:24:01.185045+00:00, build_exit 0
+2026-11-29T09:26:42Z  shasum -a 256 /Users/devin/dsh-fleet51-runtime/dsh /Users/devin/dsh-fleet51-runtime/dsh-gpui
+  -> dsh be62aee2580458e204500ab219d94e7d59dcc6fd544984ff34e035013b6ecea3 (manifest match)
+  -> dsh-gpui cf5f032354012adb096204fa55e91c0b5eb1c6f6888c5e52fa1d6a26abd49a67 (manifest match)
+2026-11-29T09:26:42Z  stat -f '%N mtime=%Sm size=%z' -t '%Y-%m-%dT%H:%M:%SZ' /Users/devin/dsh-fleet51-runtime/dsh /Users/devin/dsh-fleet51-runtime/dsh-gpui
+  -> sizes 58126752 and 59335840; exact UTC mtimes verified later in runtime-verify.txt as 2026-11-29T09:24:01.009701Z and 2026-11-29T09:24:01.073174Z
+2026-11-29T09:25:03Z  git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0
+  -> commit
+2026-11-29T09:25:04Z  git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs > /tmp/fleet51-upg-src/main.rs
+2026-11-29T09:25:04Z  git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u119a/service.rs > /tmp/fleet51-upg-src/service.rs
+2026-11-29T09:25:04Z  git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs > /tmp/fleet51-upg-src/input_bar.rs
+2026-11-29T09:25:04Z  git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/file-upload/src/units/u167a/host.rs > /tmp/fleet51-upg-src/upload_host.rs
+2026-11-29T09:25:04Z  git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/file-upload/src/units/u167a/http.rs > /tmp/fleet51-upg-src/upload_http.rs
+2026-11-29T09:25:04Z  git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u121a/apply.rs > /tmp/fleet51-upg-src/apply.rs
+2026-11-29T09:26:10Z  python3 - <<'PY' ... exact needle scan of extracted candidate and oracle files ... PY
+2026-11-29T09:28:20Z  git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+  -> 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+2026-11-29T09:28:48Z  cp fleet45 upload driver/{macgui.py,find-window.swift,seed-settings.json,runtime_smoke.py} into artifact driver/
+2026-11-29T09:28:48Z  python3 - <<'PY' ... rewrite only lane/commit/runtime-root/lock/tmp paths and manifest shape in copied runtime_smoke.py ... PY
+2026-11-29T09:28:49Z  python3 -m py_compile artifact/driver/runtime_smoke.py
+  -> driver-ready
+2026-11-29T09:29:44Z  python3 - <<'PY' ... write numbered small excerpts, static-mechanical-checks.json, oracle-mechanical-checks.json ... PY
+2026-11-29T09:29:30Z  git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 94dca89161d346718661593dcac0d0b06be36273 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-conversation/src/units/u119a/service.rs rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs rust/crates/client/ui-conversation/src/units/u121a/apply.rs rust/crates/client/file-upload/src/units/u167a/host.rs rust/crates/client/file-upload/src/units/u167a/http.rs
+  -> main.rs 5413 changed lines; input_bar.rs 239 changed lines; service/apply/host/http absent from diff (byte-identical)
+2026-11-29T09:29:50Z  ls -ld /tmp/dsh51-runtime-lock; cat /tmp/dsh51-runtime-lock/owner
+  -> owner lane=memory-payload-node-attribution pid=79016 acquired=2026-11-29T09:29:33Z; lock not stolen
+2026-11-29T09:33:28Z  ls -ld /tmp/dsh51-runtime-lock; cat /tmp/dsh51-runtime-lock/owner
+  -> owner memory-base-light pid=59795 created_utc=2026-11-29T09:33:22.045418Z; lock not stolen
+2026-11-29T09:32:20Z  python3 - <<'PY' ... verify binary sha256/size/mtime into runtime-verify.txt ... PY
+2026-11-29T09:33:08Z  python3 - <<'PY' ... write defects.json and pass-fail-matrix.json ... PY
+2026-11-29T09:35:59Z  ls -ld /tmp/dsh51-runtime-lock; cat /tmp/dsh51-runtime-lock/owner
+  -> owner lane=right-sidebar-panels-residual pid=85566 acquired=2026-11-29T09:35:47.974623Z; lock not stolen
+2026-11-29T09:36:10Z  git show <candidate>:rust/crates/client/file-upload/src/units/u167a/http.rs | nl -ba | sed -n '75,110p;160,170p' > excerpts/rust-upload-http-gates-75-110-160-170.txt
+2026-11-29T09:36:10Z  git show <candidate>:rust/crates/client/ui-conversation/src/units/u121a/apply.rs | nl -ba | sed -n '464,500p' > excerpts/rust-apply-move-draft-464-500.txt
+2026-11-29T09:36:30Z  rm -rf /tmp/fleet51-upg-src artifact/driver/__pycache__
+  -> temporary exact-source extraction removed; artifact contains only small excerpts/logs/JSON/driver text
+2026-11-29T09:37:21Z  ls -ld /tmp/dsh51-runtime-lock; cat /tmp/dsh51-runtime-lock/owner
+  -> owner lane=file-glob-grep-tools-residual pid=95719 acquired=2026-11-29T09:36:57Z; lock not stolen
+2026-11-29T09:39:23Z  ls -ld /tmp/dsh51-runtime-lock; cat /tmp/dsh51-runtime-lock/owner
+  -> owner lane=file-glob-grep-tools-residual pid=95719 acquired=2026-11-29T09:36:57Z; runtime remained blocked; lock not stolen

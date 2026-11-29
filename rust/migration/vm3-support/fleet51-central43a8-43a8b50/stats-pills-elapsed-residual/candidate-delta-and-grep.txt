@@ -1,0 +1,44 @@
+# Relevant exact-source delta from fleet50 candidate 2af33fae to fleet51 candidate 43a8b500
+ rust/apps/dsh-gpui/src/main.rs | 793 ++++++++++++++++++++++++++++++-----------
+ 1 file changed, 592 insertions(+), 201 deletions(-)
+
+# name-status
+M	rust/apps/dsh-gpui/src/main.rs
+
+# exact candidate grep evidence
+--- derive_stats_from_browser_rows
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs:107:    derive_stats_from_browser_rows, derive_stats_from_conversation_nodes, session_stats_projection,
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs:19001:            .unwrap_or_else(|| derive_stats_from_browser_rows(&transcript.rows));
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:196:pub fn derive_stats_from_browser_rows(rows: &[BrowserTranscriptRow]) -> WindowStats {
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:986:            derive_stats_from_browser_rows(&[assistant("settled"), assistant("running"), tool]);
+--- if let (Some(start), Some(first))
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:219:                    if let (Some(start), Some(first)) =
+--- for child in &call.sub_calls
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:202:        for child in &call.sub_calls {
+--- StatsPillGesture::CloseOutside
+--- click_mouse_down_position
+--- ToggleAt
+--- suppressed_toggle
+--- ContextMeterGesture::Toggle
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs:5442:                    ContextMeterGesture::Toggle => this.context_meter.toggle(),
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs:324:        .on_click(move |_, window, cx| toggle(ContextMeterGesture::Toggle, window, cx))
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1197:                        ContextMeterGesture::Toggle => this.context_meter.toggle(),
+--- on_mouse_down_out
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs:14940:                    .on_mouse_down_out(move |_, window, cx| {
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs:15808:                                        .on_mouse_down_out(cx.listener(|this, _, window, cx| {
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs:16498:                        .on_mouse_down_out(cx.listener(|this, _, _, cx| {
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs:16757:                        .on_mouse_down_out(cx.listener(|this, _, _, cx| {
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:703:        .on_mouse_down_out(move |_, window, cx| close(StatsPillGesture::Close(stat), window, cx))
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:734:        .on_mouse_down_out(move |_, window, cx| close(StatsPillGesture::Close(stat), window, cx));
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs:479:            .on_mouse_down_out(move |_, window, cx| close(ContextMeterGesture::Close, window, cx));
+--- close_stats_popover_on_escape
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs:7807:    fn close_stats_popover_on_escape(&mut self, event: &KeyDownEvent, cx: &mut Context<Self>) {
+--- event.keystroke.key == "escape"
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs:7808:        if event.keystroke.key == "escape"
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs:788:                if event.keystroke.key == "escape" {
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs:326:            if event.keystroke.key == "escape" {
+--- context_meter.close
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs:5443:                    ContextMeterGesture::Close => this.context_meter.close(),
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1198:                        ContextMeterGesture::Close => this.context_meter.close(),
+--- .on_key_down(cx.listener(Self::escape_key_down))
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs:20695:            .on_key_down(cx.listener(Self::escape_key_down))

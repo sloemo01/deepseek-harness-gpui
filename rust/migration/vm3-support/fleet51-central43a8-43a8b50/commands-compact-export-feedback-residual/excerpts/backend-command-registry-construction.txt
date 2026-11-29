@@ -1,0 +1,27 @@
+# exact commit 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 rust/apps/web/src/backend.rs:2540-2565
+  2540	            projection_tokens: SyncMutex::new(HashMap::new()),
+  2541	            projection_session_ids,
+  2542	            next_projection_token: AtomicU64::new(1),
+  2543	            session_create_lock: AsyncMutex::new(()),
+  2544	            command_serving: SyncMutex::new(None),
+  2545	            skills: crate::skills::BrowserSkills::new()?,
+  2546	            command_runtime: Arc::new(CommandRuntime::new()),
+  2547	            plugin_manager: SyncMutex::new(plugin_manager),
+  2548	            agent_host,
+  2549	            default_model,
+  2550	            default_model_service,
+  2551	            model_registry,
+  2552	            session_event_objects: SyncMutex::new(HashMap::new()),
+  2553	            account,
+  2554	            settings,
+  2555	            shortcuts,
+  2556	            credentials,
+  2557	            home,
+  2558	            cwd,
+  2559	            _builtin_tool_registrations: vec![bash_registration],
+  2560	            _legacy_runtime: legacy_runtime,
+  2561	            _title_plane: title_plane,
+  2562	        });
+  2563	        backend.install_command_serving(Arc::new(SessionCommandServing::new(command_port)));
+  2564	        Ok(backend)
+  2565	    }

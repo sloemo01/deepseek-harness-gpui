@@ -1,0 +1,41 @@
+{
+  "acquisitions_by_this_lane": [
+    {
+      "acquired_at": "2026-11-29T09:35:19.813523Z",
+      "launch_pid": 86061,
+      "released_at": "2026-11-29T09:35:34.082320Z",
+      "use": "first probe; later judged oracle-incomparable because no model was selected and no skill/menu fixture existed"
+    },
+    {
+      "acquired_at": "2026-11-29T09:40:30.267241Z",
+      "launch_pid": 865,
+      "released_at": "2026-11-29T09:40:46.629257Z",
+      "use": "second probe; seeded default route did not produce an editable composer, pasted text never appeared"
+    }
+  ],
+  "contended_examples": [
+    {
+      "observed_at": "2026-11-29T09:26Z",
+      "owner": "sync-session-multiclient-residual"
+    },
+    {
+      "observed_at": "2026-11-29T09:33:22Z",
+      "owner": "memory-base-light",
+      "pid": 59795
+    },
+    {
+      "observed_at": "2026-11-29T09:36:57Z",
+      "owner": "file-glob-grep-tools-residual",
+      "pid": 95719
+    },
+    {
+      "observed_at": "2026-11-29T09:41:16Z",
+      "owner": "file-glob-grep-tools-residual",
+      "pid": 10282
+    }
+  ],
+  "final_probe": "skill/no-model retry was stopped while waiting at about 2026-11-29T09:42Z; it had not launched a process or acquired the lock",
+  "generated_at": "2026-11-29T09:42:59.427334Z",
+  "lock": "/tmp/dsh51-runtime-lock",
+  "never_stole_lock": true
+}

@@ -1,0 +1,9 @@
+{
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/stop-click-cancel-residual",
+  "binary_built_at": "2026-11-29T09:24:01.185045+00:00",
+  "central_commit": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+  "defect_count": 2,
+  "lane": "stop-click-cancel-residual",
+  "status": "fail",
+  "summary": "Fail: new central43a SCC-2 regression makes active streaming ordinary sessions show a pale send arrow instead of Stop, so two independent live primary-control clicks did not cancel; queue-after-Stop/UI-reset were blocked as cascades while backend keep-inbox logic remains statically correct. Residual SCC-1 remains: cancellation failures still bypass promptError toast because toast is hardcoded None and runtime.error renders as a transcript row."
+}

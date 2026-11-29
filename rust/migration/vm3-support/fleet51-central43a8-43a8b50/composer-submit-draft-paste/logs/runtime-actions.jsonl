@@ -1,0 +1,26 @@
+{"action": "runtime_lock_acquired", "utc": "2026-11-29T09:27:50.093220Z"}
+{"action": "launch", "binary": "/Users/devin/dsh-fleet51-runtime/dsh-gpui", "launch_utc": "2026-11-29T09:27:50.093439Z", "pid": 82325, "utc": "2026-11-29T09:27:50.095232Z"}
+{"action": "backend_ready", "exit": null, "ready": true, "utc": "2026-11-29T09:27:50.406250Z"}
+{"action": "screenshot", "bytes": 1498635, "file": "screenshots/00-boot.png", "sha256": "7ba72faa8b4f9910574169aacc6775b900f976b3797370b8c62dacb90951d84a", "taken_utc": "2026-11-29T09:27:51.777103Z", "utc": "2026-11-29T09:27:51.777286Z"}
+{"action": "key", "code": 45, "mods": ["command down"], "utc": "2026-11-29T09:27:51.779657Z"}
+{"action": "screenshot", "bytes": 1499293, "file": "screenshots/01-hero.png", "sha256": "7668fd5f7221b0caf8f4091a8fa88d5826bbddb8743dad37e9cf91db41c458c9", "taken_utc": "2026-11-29T09:27:53.621675Z", "utc": "2026-11-29T09:27:53.621757Z"}
+{"action": "click", "label": "hero-composer", "rx": 0.37, "ry": 0.54, "utc": "2026-11-29T09:27:53.763969Z", "x": 634, "y": 633}
+{"action": "set_clipboard", "chars": 35, "label": "line-ending-paste", "returncode": 0, "utc": "2026-11-29T09:27:54.484235Z", "utf8_hex": "70617374655f616c7068610d0a70617374655f626574610d70617374655f67616d6d61"}
+{"action": "key", "code": 9, "mods": ["command down"], "utc": "2026-11-29T09:27:54.484392Z"}
+{"action": "screenshot", "bytes": 1499114, "file": "screenshots/02-paste-line-endings.png", "sha256": "f4d0d8ad52a6e67bc87e20b23ded4e432a9143cf4ae5d7837ac77d82b94f23c1", "taken_utc": "2026-11-29T09:27:55.189123Z", "utc": "2026-11-29T09:27:55.189247Z"}
+{"action": "key", "code": 0, "mods": ["command down"], "utc": "2026-11-29T09:27:55.189356Z"}
+{"action": "key", "code": 51, "mods": [], "utc": "2026-11-29T09:27:55.269909Z"}
+{"action": "click", "label": "hero-composer-unicode", "rx": 0.37, "ry": 0.54, "utc": "2026-11-29T09:27:55.749303Z", "x": 634, "y": 633}
+{"action": "set_clipboard", "chars": 4, "label": "unicode-placeholder-paste", "returncode": 0, "utc": "2026-11-29T09:27:56.499916Z", "utf8_hex": "41efbfbcee848042"}
+{"action": "key", "code": 9, "mods": ["command down"], "utc": "2026-11-29T09:27:56.500070Z"}
+{"action": "screenshot", "bytes": 1494354, "file": "screenshots/03-unicode-before-submit.png", "sha256": "3505d4261f7103b53e4fcb80482644dbf90fc469b422641ce64319ec2949abcc", "taken_utc": "2026-11-29T09:27:56.964923Z", "utc": "2026-11-29T09:27:56.965033Z"}
+{"action": "key", "code": 36, "mods": [], "utc": "2026-11-29T09:27:56.965198Z"}
+{"action": "screenshot", "bytes": 1490927, "file": "screenshots/04-unicode-after-submit.png", "sha256": "7cf848acc895bf2e6e885037647b47f40207c8422538d0828918f9aa769b78a8", "taken_utc": "2026-11-29T09:27:58.568085Z", "utc": "2026-11-29T09:27:58.568176Z"}
+{"action": "key", "code": 45, "mods": ["command down"], "utc": "2026-11-29T09:27:58.568294Z"}
+{"action": "click", "label": "hero-composer-freeze", "rx": 0.37, "ry": 0.54, "utc": "2026-11-29T09:27:59.998220Z", "x": 634, "y": 633}
+{"action": "type", "chars": 20, "label": "freeze-draft", "text": "FLEET51 freeze probe", "utc": "2026-11-29T09:28:00.721654Z"}
+{"action": "freeze_probe_submit_then_type", "utc": "2026-11-29T09:28:00.806232Z"}
+{"action": "screenshot", "bytes": 1497360, "file": "screenshots/05-freeze-180ms.png", "sha256": "f5eeb7b2666de07d71dd93808ef9a8913d9d5bc03ca3bbcb17da0bad72a5e483", "taken_utc": "2026-11-29T09:28:01.147596Z", "utc": "2026-11-29T09:28:01.147684Z"}
+{"action": "screenshot", "bytes": 1496926, "file": "screenshots/06-freeze-1580ms.png", "sha256": "4573430462869f7e2996d062ba3acb8216ff095966a9b7fb7d68b22d88e6c2cd", "taken_utc": "2026-11-29T09:28:02.687067Z", "utc": "2026-11-29T09:28:02.687167Z"}
+{"action": "session_summary", "copied_raw": true, "event_count": 9, "source_in_temporary_profile": "/tmp/dsh51-composer-submit-draft-paste-runtime/project/desktop-backend/sessions/--private-tmp-dsh51-composer-submit-draft-paste-runtime-workspace--/session-18cb4633-c5a1-4939-b21b-ef4393393a0e/session.v4.jsonl.zstd", "user_texts": ["FLEET51 freeze probe"], "user_texts_hex": ["464c454554353120667265657a652070726f6265"], "utc": "2026-11-29T09:28:02.691664Z"}
+{"action": "runtime_lock_released", "utc": "2026-11-29T09:28:03.727985Z"}

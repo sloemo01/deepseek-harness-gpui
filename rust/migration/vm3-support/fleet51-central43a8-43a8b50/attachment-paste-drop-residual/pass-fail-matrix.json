@@ -1,0 +1,77 @@
+[
+  {
+    "surface": "focused composer image paste",
+    "fleet45": "pass/partial fixed",
+    "candidate": "fail-regression (AP-1)"
+  },
+  {
+    "surface": "clipboard generic file/directory paste",
+    "fleet45": "fail-residual",
+    "candidate": "fail-residual-expanded (AP-1)"
+  },
+  {
+    "surface": "document-level paste router",
+    "fleet45": "fail-residual",
+    "candidate": "fail-residual (AP-2)"
+  },
+  {
+    "surface": "drop directly on composer container",
+    "fleet45": "partial card-local",
+    "candidate": "partial-pass-static: container adapter exists, but classification/gates wrong (AP-3/AP-4/AP-8)"
+  },
+  {
+    "surface": "document-wide drop overlay/blocked feedback",
+    "fleet45": "fail-residual",
+    "candidate": "fail-residual-narrowed (AP-3)"
+  },
+  {
+    "surface": "desktop file/folder reference chips",
+    "fleet45": "fail-residual",
+    "candidate": "fail-residual (AP-4)"
+  },
+  {
+    "surface": "upload progress chip rendering",
+    "fleet45": "pass-static",
+    "candidate": "pass-static-still-present"
+  },
+  {
+    "surface": "failure chip retry/refusal semantics",
+    "fleet45": "fail-residual pinning",
+    "candidate": "fail-residual-expanded (AP-5)"
+  },
+  {
+    "surface": "verbatim file canonical layout/aliases/dedup/integrity/durability",
+    "fleet45": "fail-residual",
+    "candidate": "pass-static-fixed"
+  },
+  {
+    "surface": "normalized image canonical object publication",
+    "fleet45": "fail-residual as part of AP-6",
+    "candidate": "fail-residual-narrowed (AP-6)"
+  },
+  {
+    "surface": "pure-horizontal rail wheel chaining",
+    "fleet45": "fail-residual",
+    "candidate": "fail-residual (AP-7)"
+  },
+  {
+    "surface": "noncontinuable-subagent intake refusal",
+    "fleet45": "fail cross-lane",
+    "candidate": "partial-pass-static: explicit refusal exists at main.rs:13235-13249"
+  },
+  {
+    "surface": "locked/machine-busy/admission drop gate",
+    "fleet45": "fail cross-lane",
+    "candidate": "fail-residual-expanded/regressed (AP-8)"
+  },
+  {
+    "surface": "attachment submission is not text-only",
+    "fleet45": "pass-fixed",
+    "candidate": "pass-static-still-fixed at main.rs:13571-13614"
+  },
+  {
+    "surface": "runtime GUI probe",
+    "fleet45": "blocked lock contention",
+    "candidate": "blocked lock contention; static proof conclusive"
+  }
+]

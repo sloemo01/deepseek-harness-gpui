@@ -1,0 +1,22 @@
+{
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "derived": {
+    "independent_live_and_backend_numeric_token_spaces": true,
+    "registry_keys_only_numeric_token": true,
+    "native_failed_listener_never_invoked": true,
+    "restart_uses_already_true_stop_channel": true,
+    "control_clear_invokes_synchronous_listeners_while_manager_lockHeld": true,
+    "backend_rename_bypasses_title_service": true
+  },
+  "files": {
+    "rust/crates/session/session-projection/src/integration.rs": true,
+    "rust/apps/web/src/backend.rs": false,
+    "rust/crates/session/session-projection/src/units/u038a/mod.rs": true,
+    "rust/apps/dsh-gpui/src/remote.rs": true,
+    "rust/crates/api/session-controller/src/units/u003/manager.rs": true,
+    "rust/crates/api/session-controller/src/units/u003/projections.rs": true,
+    "rust/crates/api/session-controller/src/units/u003/service.rs": true,
+    "rust/crates/api/session-controller/src/units/u002/commands.rs": true,
+    "rust/crates/session/session-title/src/units/u037c/mod.rs": true
+  }
+}

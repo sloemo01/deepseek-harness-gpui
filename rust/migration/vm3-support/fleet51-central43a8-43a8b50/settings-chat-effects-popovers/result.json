@@ -1,0 +1,38 @@
+{
+ "lane": "settings-chat-effects-popovers",
+ "status": "fail",
+ "central_commit": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+ "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+ "generated_at": "2026-11-29T09:40:51Z",
+ "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/settings-chat-effects-popovers",
+ "binary_built_at": "2026-11-29T09:24:01.185045+00:00",
+ "defect_count": 19,
+ "summary": {
+  "passes": [
+   "direct copy parity for chat/theme/shortcuts/action-card/session-log/permission/access/enter surfaces",
+   "revisioned appearance/theme/font persistence helper",
+   "exact candidate binary sha256/size verification"
+  ],
+  "failures": [
+   "19 open defects",
+   "fleet45 D1-D13 remain residual or changed-but-residual",
+   "fleet50 D14-D17 remain residual",
+   "new settings-general copy and row-order regressions at 43a8b500"
+  ],
+  "runtime": "blocked: exact binary sha256/size verified (mtime freshness caveat recorded) but runtime lock was never acquired; no product process launched, no screenshots, no runtime behavioral pass/fail claimed"
+ },
+ "fleet_overlap": {
+  "fleet45_candidate": "94dca89161d346718661593dcac0d0b06be36273",
+  "fleet50_candidate": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "classification": "none fixed; D4/D5/D7/D9/D11 changed-but-residual; D1-D3/D6/D8/D10/D12-D17 residual; D18-D19 new at 43a8b500"
+ },
+ "defects_file": "defects.json",
+ "matrix_file": "pass-fail-matrix.json",
+ "evidence_file": "evidence.md",
+ "runtime_files": [
+  "runtime/binary-verification.json",
+  "runtime/actions.jsonl",
+  "runtime/runtime-observations.json",
+  "runtime/validate_runtime.py"
+ ]
+}

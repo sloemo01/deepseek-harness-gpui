@@ -1,0 +1,77 @@
+# exact candidate 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/shell/bash-sandbox/src/units/u112b/mod.rs
+   643	/// Fully-resolved execution settings. `sandbox_policy` is always complete.
+   644	#[derive(Debug, Clone)]
+   645	pub struct BashExecSpec {
+   646	    pub command: String,
+   647	    pub workdir: PathBuf,
+   648	    pub timeout: Duration,
+   649	    pub on_expiry: ExpiryPolicy,
+   650	    pub stdout_max_bytes: usize,
+   651	    pub cancellation: CancellationToken,
+   652	    pub stdin: Option<Vec<u8>>,
+   653	    pub env: BTreeMap<OsString, OsString>,
+   654	    pub sandbox_policy: SandboxExecutionPolicy,
+   655	}
+   656	
+   657	impl BashExecSpec {
+   658	    pub fn timeout(&self) -> Duration {
+   659	        self.timeout
+   660	    }
+   661	}
+   662	
+   663	/// Final captured stream in the model-facing shape.
+   664	#[derive(Debug, Clone, Default, PartialEq, Eq)]
+   665	pub struct CollectedOutput {
+   666	    pub text: String,
+   667	    pub truncated: bool,
+   668	}
+   669	
+   670	/// Settled foreground result.
+   671	#[derive(Debug, Clone, PartialEq, Eq)]
+   672	pub struct BashRunResult {
+   673	    pub exit_code: Option<i32>,
+   674	    /// Native signal number on Unix.
+   675	    pub signal: Option<i32>,
+   676	    pub timed_out: bool,
+   677	    pub aborted: bool,
+   678	    pub timeout: Duration,
+   679	    pub stdout: CollectedOutput,
+   680	    pub stderr: CollectedOutput,
+   681	    pub sandbox: Option<ShellSandboxInfo>,
+   682	}
+  1265	        let sandbox = self.sandbox();
+  1266	        Ok(BashRunResult {
+  1267	            exit_code: outcome.exit_code,
+  1268	            signal: outcome.signal,
+  1269	            timed_out,
+  1270	            aborted,
+  1271	            timeout: self.timeout,
+  1272	            stdout: collected(outcome.stdout),
+  1273	            stderr: collected(outcome.stderr),
+  1274	            sandbox: sandbox.or_else(|| {
+  1275	                if self.mode == SandboxMode::DangerFullAccess {
+  1276	                    Some(ShellSandboxInfo {
+  1277	                        mode: self.mode,
+  1278	                        denied: false,
+  1279	                        enforcement: None,
+  1280	                        runner_failed: false,
+  1281	                    })
+  1282	                } else {
+  1283	                    self.facts.as_ref().map(|facts| ShellSandboxInfo {
+  1284	                        mode: facts.mode,
+  1285	                        denied: false,
+  1286	                        enforcement: Some(facts.enforcement),
+  1287	                        runner_failed: false,
+  1288	                    })
+  1289	                }
+  1290	            }),
+  1291	        })
+  1292	    }
+  1293	}
+  1294	
+  1295	fn collected(read: OutputRead) -> CollectedOutput {
+  1296	    CollectedOutput {
+  1297	        text: String::from_utf8_lossy(&read.bytes).into_owned(),
+  1298	        truncated: read.lossy,
+  1299	    }
+  1300	}

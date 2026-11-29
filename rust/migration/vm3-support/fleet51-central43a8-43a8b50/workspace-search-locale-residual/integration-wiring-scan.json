@@ -1,0 +1,412 @@
+{
+  "backend_search": {
+    "hardcoded_listing_cap": [
+      {
+        "file": "rust/apps/dsh-gpui/src/workspace_files.rs",
+        "line": 39,
+        "text": "const SEARCH_LISTING_CAP: usize = 20_000;"
+      },
+      {
+        "file": "rust/apps/dsh-gpui/src/workspace_files.rs",
+        "line": 531,
+        "text": "if files.len() >= SEARCH_LISTING_CAP {"
+      },
+      {
+        "file": "rust/apps/dsh-gpui/src/workspace_files.rs",
+        "line": 620,
+        "text": "SEARCH_LISTING_CAP,"
+      }
+    ],
+    "hardcoded_result_cap": [
+      {
+        "file": "rust/apps/dsh-gpui/src/workspace_files.rs",
+        "line": 40,
+        "text": "const SEARCH_RESULT_CAP: usize = 500;"
+      },
+      {
+        "file": "rust/apps/dsh-gpui/src/workspace_files.rs",
+        "line": 619,
+        "text": "SEARCH_RESULT_CAP,"
+      }
+    ],
+    "merged_incomplete": [
+      {
+        "file": "rust/apps/dsh-gpui/src/workspace_files.rs",
+        "line": 622,
+        "text": "truncated |= result.truncated || result.incomplete;"
+      }
+    ],
+    "nested_negation_glob_acknowledged_missing": [
+      {
+        "file": "rust/apps/dsh-gpui/src/workspace_files.rs",
+        "line": 578,
+        "text": "/// Nested `.gitignore` files and negation/glob grammar remain backend work;"
+      }
+    ],
+    "ripgrep_spawn": [],
+    "root_gitignore_only": [
+      {
+        "file": "rust/apps/dsh-gpui/src/workspace_files.rs",
+        "line": 589,
+        "text": "if respect_gitignore && let Ok(text) = fs::read_to_string(self.root.join(\".gitignore\")) {"
+      }
+    ],
+    "symlink_as_file": [
+      {
+        "file": "rust/apps/dsh-gpui/src/workspace_files.rs",
+        "line": 439,
+        "text": "FsEntryKind::Symlink | FsEntryKind::Other => (NavigatorEntryKind::File, false),"
+      }
+    ],
+    "timeout_or_cancellation": [],
+    "timeout_scan_scope": "production lines before #[cfg(test)] only; no search timeout/cancellation hits"
+  },
+  "candidate_commit": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+  "conclusions": {
+    "directory_state_wired": false,
+    "hardcoded_files_tab_present": true,
+    "legacy_file_mutation_menu_literals_present": false,
+    "no_workspace_key_rendered": false,
+    "other_hardcoded_file_operation_copy_present": true,
+    "periodic_two_second_polling_present": false,
+    "retry_search_wired": false,
+    "ripgrep_backend_present": false,
+    "search_state_host_integration_present": false
+  },
+  "controller_capabilities": {
+    "set_directory_state": [
+      {
+        "file": "rust/crates/client/ui-sidebar-files/src/units/u162a/controller.rs",
+        "line": 214,
+        "text": "pub fn set_directory_state(&mut self, path: &str, state: DirectoryListingState) {"
+      },
+      {
+        "file": "rust/crates/client/ui-sidebar-files/src/units/u162a/controller.rs",
+        "line": 461,
+        "text": "controller.set_directory_state("
+      },
+      {
+        "file": "rust/crates/client/ui-sidebar-files/src/units/u162a/controller.rs",
+        "line": 470,
+        "text": "controller.set_directory_state(\"src\", DirectoryListingState::default());"
+      }
+    ],
+    "set_root_loading": [
+      {
+        "file": "rust/crates/client/ui-sidebar-files/src/units/u162a/controller.rs",
+        "line": 205,
+        "text": "pub fn set_root_loading(&mut self, loading: bool) {"
+      },
+      {
+        "file": "rust/crates/client/ui-sidebar-files/src/units/u162a/controller.rs",
+        "line": 352,
+        "text": "controller.set_root_loading(true);"
+      },
+      {
+        "file": "rust/crates/client/ui-sidebar-files/src/units/u162a/controller.rs",
+        "line": 354,
+        "text": "controller.set_root_loading(false);"
+      }
+    ],
+    "set_search_failure": [
+      {
+        "file": "rust/crates/client/ui-sidebar-files/src/units/u162a/controller.rs",
+        "line": 232,
+        "text": "pub fn set_search_failure(&mut self, failure: Option<String>) {"
+      }
+    ],
+    "set_search_incomplete": [
+      {
+        "file": "rust/crates/client/ui-sidebar-files/src/units/u162a/controller.rs",
+        "line": 236,
+        "text": "pub fn set_search_incomplete(&mut self, incomplete: bool) {"
+      }
+    ],
+    "set_search_omissions": [
+      {
+        "file": "rust/crates/client/ui-sidebar-files/src/units/u162a/controller.rs",
+        "line": 240,
+        "text": "pub fn set_search_omissions(&mut self, omissions: SearchOmissions) {"
+      }
+    ],
+    "set_search_pending": [
+      {
+        "file": "rust/crates/client/ui-sidebar-files/src/units/u162a/controller.rs",
+        "line": 226,
+        "text": "pub fn set_search_pending(&mut self, pending: bool) {"
+      }
+    ]
+  },
+  "empty_results": {
+    "empty_branch": [
+      {
+        "file": "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs",
+        "line": 784,
+        "text": ".child(files_copy(cx, \"search.empty\", &[]));"
+      }
+    ],
+    "empty_hint_branch": [
+      {
+        "file": "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs",
+        "line": 775,
+        "text": "let hint = self.controller.state().search_omissions.hint_key();"
+      }
+    ],
+    "omissions_state_default": [
+      {
+        "file": "rust/crates/client/ui-sidebar-files/src/units/u162a/controller.rs",
+        "line": 112,
+        "text": "search_omissions: SearchOmissions::default(),"
+      }
+    ]
+  },
+  "failure_pending": {
+    "pending_visual_branch": [
+      {
+        "file": "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs",
+        "line": 691,
+        "text": "let pending = self.controller.state().search_pending;"
+      }
+    ],
+    "raw_workspace_error_on_search_error": [
+      {
+        "file": "rust/apps/dsh-gpui/src/main.rs",
+        "line": 10190,
+        "text": "Err(error) => this.workspace_error = Some(error),"
+      }
+    ],
+    "raw_workspace_error_render": [
+      {
+        "file": "rust/apps/dsh-gpui/src/main.rs",
+        "line": 16275,
+        "text": ".child(error),"
+      }
+    ],
+    "retry_emit_in_view": [
+      {
+        "file": "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs",
+        "line": 765,
+        "text": "cx.emit(FilesNavigatorEvent::RetrySearch);"
+      }
+    ]
+  },
+  "generated_at": "2026-11-29T09:27:59.662847Z",
+  "hardcoded_or_unintegrated_copy": {
+    "enter_a_file_name": [
+      {
+        "file": "rust/apps/dsh-gpui/src/main.rs",
+        "line": 10674,
+        "text": "self.workspace_error = Some(\"Enter a file name\".into());"
+      }
+    ],
+    "files_tab_literal": [
+      {
+        "file": "rust/apps/dsh-gpui/src/main.rs",
+        "line": 14093,
+        "text": "self.open_dock_page(\"files\", \"Files\".into())"
+      }
+    ],
+    "legacy_file_mutation_menu_literals": [],
+    "other_file_operation_literals": [
+      {
+        "file": "rust/apps/dsh-gpui/src/main.rs",
+        "line": 10653,
+        "text": "self.workspace_status = Some(\"Select a file first\".into());"
+      },
+      {
+        "file": "rust/apps/dsh-gpui/src/main.rs",
+        "line": 10674,
+        "text": "self.workspace_error = Some(\"Enter a file name\".into());"
+      },
+      {
+        "file": "rust/apps/dsh-gpui/src/main.rs",
+        "line": 10752,
+        "text": "self.workspace_status = Some(\"Importing dropped files…\".into());"
+      }
+    ]
+  },
+  "input_gate": {
+    "byte_length_gate": [
+      {
+        "file": "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs",
+        "line": 246,
+        "text": "_ if key.len() == 1 && !key.chars().next().is_some_and(|c| c.is_control()) => {"
+      },
+      {
+        "file": "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs",
+        "line": 611,
+        "text": "} else if key.len() == 1"
+      }
+    ],
+    "native_input_or_ime_handling": []
+  },
+  "integration_calls": {
+    "no_workspace_key_render": [],
+    "retry_search_subscription_or_match": [],
+    "set_directory_state": [],
+    "set_search_failure": [],
+    "set_search_incomplete": [],
+    "set_search_omissions": [],
+    "set_search_pending": []
+  },
+  "locale_fallback": {
+    "fallback_loop": [
+      {
+        "file": "rust/crates/client/ui-sidebar-files/src/units/u162a/locales.rs",
+        "line": 948,
+        "text": "for candidate in [locale, Locale::En, Locale::Zh] {"
+      }
+    ],
+    "raw_key_fallback": [
+      {
+        "file": "rust/crates/client/ui-sidebar-files/src/units/u162a/locales.rs",
+        "line": 986,
+        "text": "let template = translate(locale, key).unwrap_or(key);"
+      }
+    ],
+    "sequential_replace": [
+      {
+        "file": "rust/crates/client/ui-sidebar-files/src/units/u162a/locales.rs",
+        "line": 978,
+        "text": "result = result.replace(&format!(\"{{{name}}}\"), value);"
+      }
+    ]
+  },
+  "ordering_highlight": {
+    "byte_ranges": [
+      {
+        "file": "rust/crates/client/ui-sidebar-files/src/units/u162a/model.rs",
+        "line": 123,
+        "text": "while let Some(at) = lower[cursor..].find(&query) {"
+      },
+      {
+        "file": "rust/crates/client/ui-sidebar-files/src/units/u162a/model.rs",
+        "line": 127,
+        "text": "length: query.len(),"
+      },
+      {
+        "file": "rust/crates/client/ui-sidebar-files/src/units/u162a/model.rs",
+        "line": 129,
+        "text": "cursor = start + query.len().max(1);"
+      }
+    ],
+    "first_lowercase_char_cmp": [
+      {
+        "file": "rust/crates/client/ui-sidebar-files/src/units/u162a/model.rs",
+        "line": 101,
+        "text": ".to_lowercase()"
+      },
+      {
+        "file": "rust/crates/client/ui-sidebar-files/src/units/u162a/model.rs",
+        "line": 104,
+        "text": ".cmp(&r.to_lowercase().next().unwrap_or(r));"
+      },
+      {
+        "file": "rust/crates/client/ui-sidebar-files/src/units/u162a/model.rs",
+        "line": 119,
+        "text": "let lower = text.to_lowercase();"
+      },
+      {
+        "file": "rust/crates/client/ui-sidebar-files/src/units/u162a/model.rs",
+        "line": 120,
+        "text": "let query = query.to_lowercase();"
+      }
+    ],
+    "slice_use": [
+      {
+        "file": "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs",
+        "line": 917,
+        "text": "name = name.child(row_name[at..range.start].to_string());"
+      },
+      {
+        "file": "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs",
+        "line": 923,
+        "text": ".child(row_name[range.start..end].to_string()),"
+      },
+      {
+        "file": "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs",
+        "line": 928,
+        "text": "name = name.child(row_name[at..].to_string());"
+      }
+    ]
+  },
+  "refresh_model": {
+    "polling_start": [],
+    "root_loading_false": [
+      {
+        "file": "rust/apps/dsh-gpui/src/main.rs",
+        "line": 10071,
+        "text": "view.controller.set_root_loading(false);"
+      }
+    ],
+    "root_loading_true": [
+      {
+        "file": "rust/apps/dsh-gpui/src/main.rs",
+        "line": 10059,
+        "text": "view.controller.set_root_loading(true);"
+      }
+    ],
+    "two_second_timer": [],
+    "watch_no_polling_comment": [
+      {
+        "file": "rust/apps/dsh-gpui/src/main.rs",
+        "line": 9951,
+        "text": "/// There is deliberately no polling fallback: the oracle reports"
+      }
+    ]
+  },
+  "row_geometry": {
+    "flat_left_padding": [
+      {
+        "file": "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs",
+        "line": 849,
+        "text": ".pl(px(10.0 + row.depth as f32 * 22.0))"
+      }
+    ],
+    "rounded_fill_same_row": [
+      {
+        "file": "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs",
+        "line": 851,
+        "text": ".rounded(px(radius::MD))"
+      }
+    ]
+  },
+  "workspace_target": {
+    "navigator_render": [
+      {
+        "file": "rust/apps/dsh-gpui/src/main.rs",
+        "line": 16285,
+        "text": ".child(self.files_navigator.clone()),"
+      }
+    ],
+    "none_binding": [
+      {
+        "file": "rust/apps/dsh-gpui/src/main.rs",
+        "line": 11311,
+        "text": "None => {"
+      }
+    ],
+    "unresolved_variant_use": [
+      {
+        "file": "rust/apps/dsh-gpui/src/main.rs",
+        "line": 2504,
+        "text": "FileWorkspaceTarget::Unresolved"
+      },
+      {
+        "file": "rust/apps/dsh-gpui/src/main.rs",
+        "line": 11284,
+        "text": "FileWorkspaceTarget::Unresolved => UNRESOLVED_FILE_WORKSPACE_KEY.to_owned(),"
+      },
+      {
+        "file": "rust/apps/dsh-gpui/src/main.rs",
+        "line": 11292,
+        "text": "FileWorkspaceTarget::Unresolved => None,"
+      },
+      {
+        "file": "rust/apps/dsh-gpui/src/main.rs",
+        "line": 22134,
+        "text": "FileWorkspaceTarget::Unresolved"
+      }
+    ]
+  }
+}

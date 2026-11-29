@@ -1,0 +1,31 @@
+--- packages/client/ui-primitives/src/markdown/MarkdownText.tsx:189-218
+   189	export const MarkdownText = memo(function MarkdownText({
+   190	  text, streaming = false, labels, fileMentions, pathImages, variant = 'body', omitHtml = false, textInteractionSource = false,
+   191	}: {
+   192	  text: string
+   193	  streaming?: boolean
+   194	  labels: MarkdownLabels
+   195	  fileMentions?: MarkdownFileMentions | undefined
+   196	  pathImages?: MarkdownPathImages | undefined
+   197	  variant?: 'body' | 'compact'
+   198	  omitHtml?: boolean
+   199	  textInteractionSource?: boolean
+   200	}) {
+   201	  const streamRef = useRef<StreamingRenderer | null>(null)
+   202	  const streamLabelsRef = useRef<MarkdownLabels>(labels)
+   203	  const children = useMemo(() => {
+   204	    if (!streaming) {
+   205	      streamRef.current = null
+   206	      return renderSettled(text, labels, fileMentions, pathImages, omitHtml)
+   207	    }
+   208	    if (streamRef.current === null || streamLabelsRef.current !== labels || streamRef.current.omitHtml !== omitHtml) {
+   209	      streamRef.current = new StreamingRenderer(labels, omitHtml)
+   210	      streamLabelsRef.current = labels
+   211	    }
+   212	    return streamRef.current.render(text)
+   213	  }, [text, streaming, labels, fileMentions, pathImages, omitHtml])
+   214	  return <div className={clsx(css.markdown, variant === 'compact' && css.compact)}
+   215	    data-text-interaction-source={textInteractionSource ? '' : undefined}
+   216	    data-markdown-variant={variant === 'compact' ? variant : undefined}
+   217	    onCopy={(event) => { copyKatexAsTex(event.nativeEvent, event.currentTarget) }}>{children}</div>
+   218	})

@@ -1,0 +1,1366 @@
+--- rust/apps/dsh/src/desktop.rs 160-210
+   160	    };
+   161	    for warning in &runtime.warnings {
+   162	        tracing::warn!("{warning}");
+   163	    }
+   164	    runtime.log_composition_diff();
+   165	
+   166	    let admission = DesktopAdmission::new(secret, DESKTOP_PEER.into());
+   167	    let mut router = RpcRouter::new(Arc::new(admission));
+   168	    let llm_runtime = runtime.booted.runtime.get::<LlmRuntime>("llm");
+   169	    let default_model = runtime
+   170	        .booted
+   171	        .runtime
+   172	        .get::<AgentDefaultModelConfig>("agentDefaultModel");
+   173	    let agent_presets =
+   174	        runtime
+   175	            .booted
+   176	            .runtime
+   177	            .get::<dsh_preset_agent_preset_registry::units::u103b::Registry>("agentPresets");
+   178	    let permission_presets = runtime.permission_presets.clone();
+   179	    let plugin_manager = runtime
+   180	        .booted
+   181	        .runtime
+   182	        .get::<dsh_boot_plugin_manager::units::u094b::manager::PluginManager>(
+   183	        dsh_boot_plugin_manager::units::u094b::manager::PLUGIN_MANAGER_SERVICE_KEY,
+   184	    );
+   185	    let gateway = match install_desktop_remote(
+   186	        &mut router,
+   187	        &backend_state_root,
+   188	        llm_runtime,
+   189	        default_model,
+   190	        agent_presets,
+   191	        permission_presets,
+   192	        plugin_manager,
+   193	    )
+   194	    .await
+   195	    {
+   196	        Ok(gateway) => gateway,
+   197	        Err(error) => {
+   198	            runtime.mark_transport_failed();
+   199	            let message = format!("dsh desktop host Remote composition failed: {error:#}");
+   200	            runtime.shutdown().await;
+   201	            events
+   202	                .send(HostEvent::Fatal {
+   203	                    message,
+   204	                    diagnostic: None,
+   205	                })
+   206	                .await?;
+   207	            return Ok(ExitCode::FAILURE);
+   208	        }
+   209	    };
+   210	    if let Some(authorization) = runtime
+--- rust/apps/dsh/src/desktop_remote.rs 748-824
+   748	/// Compose the native browser/desktop command plane and register its unary
+   749	/// Remote endpoints on the desktop Host router. The returned gateway is also
+   750	/// installed as the `/api/remote.mux` stream owner.
+   751	pub async fn install_desktop_remote(
+   752	    router: &mut RpcRouter,
+   753	    state_root: &Path,
+   754	    llm_runtime: Option<Arc<LlmRuntime>>,
+   755	    default_model: Option<Arc<AgentDefaultModelConfig>>,
+   756	    agent_presets: Option<Arc<AgentPresetRegistry>>,
+   757	    permission_presets: Option<PermissionPresetComposition>,
+   758	    plugin_manager: Option<Arc<PluginManager>>,
+   759	) -> anyhow::Result<Arc<TypertGatewayRuntime>> {
+   760	    let backend = dsh_app_web::backend::BrowserBackend::open_with_options(
+   761	        state_root,
+   762	        dsh_app_web::backend::BrowserBackendOptions {
+   763	            compose_plugin_manager: false,
+   764	            ..dsh_app_web::backend::BrowserBackendOptions::default()
+   765	        },
+   766	    )
+   767	    .await
+   768	    .map_err(|error| anyhow::anyhow!("desktop host backend failed to open: {error}"))?;
+   769	    if let Some(manager) = plugin_manager {
+   770	        backend.install_plugin_manager(manager);
+   771	    }
+   772	    let events = RemoteEventBroker::new(None);
+   773	    backend.install_settings_event_broker(events.clone());
+   774	    let dispatcher = dsh_app_web::backend::compose_dispatcher_with_backend_and_llm(
+   775	        backend.clone(),
+   776	        llm_runtime,
+   777	        default_model,
+   778	    );
+   779	    let dispatcher_unary_endpoints = dispatcher.unary_endpoints();
+   780	    let gateway = Arc::new(TypertGatewayRuntime::new(dispatcher, events));
+   781	
+   782	    if let Some(registry) = agent_presets {
+   783	        register(
+   784	            router,
+   785	            "agentPresets/list",
+   786	            Arc::new(AgentPresetListEndpoint {
+   787	                registry: registry.clone(),
+   788	            }),
+   789	        )?;
+   790	        register(
+   791	            router,
+   792	            "agentPresets/read",
+   793	            Arc::new(AgentPresetReadEndpoint { registry }),
+   794	        )?;
+   795	    }
+   796	    if let Some(composition) = permission_presets {
+   797	        register(
+   798	            router,
+   799	            "permissionPresets/catalog",
+   800	            Arc::new(PermissionCatalogEndpoint {
+   801	                service: permission_service(composition, backend)?,
+   802	            }),
+   803	        )?;
+   804	    }
+   805	
+   806	    // The desktop owner client may name every unary endpoint the composed
+   807	    // dispatcher implements, exactly as the oracle desktop Host exposes its
+   808	    // full gateway surface to the owner. Deriving the route set from the
+   809	    // dispatcher inventory — instead of a second handwritten copy — is the
+   810	    // durable fix for the missing-route defect class (`commands/list`,
+   811	    // `terminal/create` 404s): an implemented endpoint can never again be
+   812	    // left unregistered. The inventory is bounded by the dispatcher's
+   813	    // registered method set, and each registration is an Arc-owned endpoint
+   814	    // dropped with the router.
+   815	    for endpoint in dispatcher_unary_endpoints {
+   816	        let target: Arc<dyn RemoteEndpoint> = Arc::new(GatewayEndpoint {
+   817	            endpoint: endpoint.clone(),
+   818	            gateway: gateway.clone(),
+   819	        });
+   820	        register(router, &endpoint, target)?;
+   821	    }
+   822	
+   823	    Ok(gateway)
+   824	}
+--- rust/apps/web/src/backend.rs 2088-2197
+  2088	/// Live ownership of the legacy-tooling composition. Dropping the backend
+  2089	/// shuts the Cordis runtime down, which unwinds every JS plugin activation
+  2090	/// LIFO and terminates the worker through the bridge provider effect.
+  2091	pub struct LegacyToolingRuntime {
+  2092	    runtime: Option<dsh_cordis::Runtime>,
+  2093	}
+  2094	
+  2095	impl Drop for LegacyToolingRuntime {
+  2096	    fn drop(&mut self) {
+  2097	        if let Some(runtime) = self.runtime.take()
+  2098	            && let Ok(handle) = tokio::runtime::Handle::try_current()
+  2099	        {
+  2100	            handle.spawn(async move {
+  2101	                runtime.shutdown().await;
+  2102	            });
+  2103	        }
+  2104	    }
+  2105	}
+  2106	
+  2107	struct LegacyToolsPresence;
+  2108	
+  2109	#[dsh_prelude::async_trait]
+  2110	impl dsh_cordis::Plugin for LegacyToolsPresence {
+  2111	    fn name(&self) -> &'static str {
+  2112	        "legacy-tools-presence"
+  2113	    }
+  2114	
+  2115	    async fn apply(&self, ctx: &dsh_cordis::Context) -> dsh_prelude::anyhow::Result<()> {
+  2116	        // Native presence facts consumed by the worker's inject gate and
+  2117	        // capture-projection installation: `tools`/`systemPrompt` are backed
+  2118	        // by the real native services through the mirror. `workingDirectory`
+  2119	        // is a composition presence fact only; agent-less tool executions
+  2120	        // never consult it, and agent-ful working-directory resolution is a
+  2121	        // documented interop gap (see crate docs).
+  2122	        ctx.provide("tools", Arc::new(0_u8))?;
+  2123	        ctx.provide("systemPrompt", Arc::new(0_u8))?;
+  2124	        ctx.provide("workingDirectory", Arc::new(0_u8))?;
+  2125	        Ok(())
+  2126	    }
+  2127	}
+  2128	
+  2129	struct LegacyMirrorProvider {
+  2130	    mirror: Arc<dsh_core_tools::units::u022a::js_mirror::ToolRegistryMirror>,
+  2131	}
+  2132	
+  2133	#[dsh_prelude::async_trait]
+  2134	impl dsh_cordis::Plugin for LegacyMirrorProvider {
+  2135	    fn name(&self) -> &'static str {
+  2136	        "legacy-mirror-provider"
+  2137	    }
+  2138	
+  2139	    async fn apply(&self, ctx: &dsh_cordis::Context) -> dsh_prelude::anyhow::Result<()> {
+  2140	        let mirror: Arc<dyn dsh_cordis::js_bridge::JsToolMirror> = self.mirror.clone();
+  2141	        ctx.provide(
+  2142	            dsh_cordis::js_bridge::JS_TOOL_MIRROR_SERVICE_KEY,
+  2143	            Arc::new(dsh_cordis::js_bridge::JsToolMirrorService(mirror)),
+  2144	        )?;
+  2145	        Ok(())
+  2146	    }
+  2147	}
+  2148	
+  2149	/// Activate the oracle legacy-tooling composition against one native tool
+  2150	/// registry. Entries mount in order through the production
+  2151	/// `JsBridgePlugin` path, so every oracle activation semantic (config
+  2152	/// validation, inject gating, LIFO disposal, capture mirroring) is the one
+  2153	/// the profile loader applies.
+  2154	async fn activate_legacy_tooling(
+  2155	    tooling: &LegacyToolingConfig,
+  2156	    registry: Arc<ToolRegistry>,
+  2157	    cwd: &str,
+  2158	) -> Result<LegacyToolingRuntime, String> {
+  2159	    use dsh_cordis::js_bridge::{JsBridgePlugin, JsBridgeProvider, JsPluginSpec, NodeJsBridge};
+  2160	    let mirror =
+  2161	        dsh_core_tools::units::u022a::js_mirror::ToolRegistryMirror::new((*registry).clone());
+  2162	    let mut runtime = dsh_cordis::Runtime::new();
+  2163	    let bridge = Arc::new(NodeJsBridge::default());
+  2164	    runtime
+  2165	        .mount(&JsBridgeProvider::new(bridge))
+  2166	        .await
+  2167	        .map_err(|error| format!("legacy tooling bridge mount failed: {error}"))?;
+  2168	    runtime
+  2169	        .mount(&LegacyToolsPresence)
+  2170	        .await
+  2171	        .map_err(|error| format!("legacy tooling presence mount failed: {error}"))?;
+  2172	    runtime
+  2173	        .mount(&LegacyMirrorProvider { mirror })
+  2174	        .await
+  2175	        .map_err(|error| format!("legacy tooling mirror mount failed: {error}"))?;
+  2176	    let base_url = tooling.payload_root.display().to_string();
+  2177	    for entry in &tooling.entries {
+  2178	        let mut config = entry.config.clone();
+  2179	        if let Value::Object(map) = &mut config {
+  2180	            map.entry("cwd".to_owned())
+  2181	                .or_insert_with(|| Value::String(cwd.to_owned()));
+  2182	        }
+  2183	        let spec = JsPluginSpec::new(&entry.id, &entry.specifier)
+  2184	            .with_base_url(base_url.clone())
+  2185	            .with_config(config);
+  2186	        runtime
+  2187	            .mount(&JsBridgePlugin::new(spec))
+  2188	            .await
+  2189	            .map_err(|error| {
+  2190	                format!("legacy tool entry {} failed to activate: {error}", entry.id)
+  2191	            })?;
+  2192	    }
+  2193	    Ok(LegacyToolingRuntime {
+  2194	        runtime: Some(runtime),
+  2195	    })
+  2196	}
+  2197	
+--- rust/apps/web/src/backend.rs 2445-2525
+  2445	        let runtime = SessionPersistenceRuntime::new(Arc::new(persistence.clone()));
+  2446	        let terminals = TerminalController::new(
+  2447	            LocalTerminalRuntime::new(cwd.clone(), Arc::clone(&session_cwds)),
+  2448	            TerminalControllerConfig::default(),
+  2449	        );
+  2450	        let directory_picker = match options.directory_picker {
+  2451	            DirectoryPickerBackendKind::Native => {
+  2452	                ComposedDirectoryPicker::Native(NativeDirectoryPicker::new().capability())
+  2453	            }
+  2454	            DirectoryPickerBackendKind::Browse => ComposedDirectoryPicker::Browse(
+  2455	                BrowseDirectoryPicker::default().browse_capability(),
+  2456	            ),
+  2457	        };
+  2458	        let default_model = AgentModelSelection {
+  2459	            provider: std::env::var("DSH_BROWSER_MODEL_PROVIDER")
+  2460	                .unwrap_or_else(|_| "nvidia-nim".to_owned()),
+  2461	            model: std::env::var("DSH_BROWSER_MODEL")
+  2462	                .unwrap_or_else(|_| "nvidia/nemotron-3.5-bolt-e4b".to_owned()),
+  2463	            reasoning_effort: std::env::var("DSH_BROWSER_REASONING_EFFORT").ok(),
+  2464	        };
+  2465	        let api_key_resolver = Arc::new(BackendModelApiKeyResolver::new(
+  2466	            credentials.provider.clone(),
+  2467	        ));
+  2468	        let attachments = crate::command_plane::open_attachment_store(state_root);
+  2469	        let tool_registry = Arc::new(ToolRegistry::new());
+  2470	        let bash_registration = register_native_bash_tool(&tool_registry)?;
+  2471	        let legacy_runtime = match &options.legacy_tools {
+  2472	            Some(tooling) => {
+  2473	                Some(activate_legacy_tooling(tooling, tool_registry.clone(), &cwd).await?)
+  2474	            }
+  2475	            None => None,
+  2476	        };
+  2477	        // The session-title plane composes over the same live-agent registry
+  2478	        // the persistence runtime hands to the session host, so titles
+  2479	        // generate and stream for every agent the composition activates.
+  2480	        let title_plane = crate::title_plane::install_title_plane(
+  2481	            projections.as_ref(),
+  2482	            runtime.agents(),
+  2483	            api_key_resolver.clone(),
+  2484	        )?;
+  2485	        let titles = Arc::new(crate::title_plane::ServiceTitleFacade::new(
+  2486	            title_plane.service(),
+  2487	            runtime.agents(),
+  2488	        ));
+  2489	        let (services, shared) = crate::command_plane::command_plane_services(
+  2490	            workspace.clone(),
+  2491	            projections.clone(),
+  2492	            settings.clone(),
+  2493	            api_key_resolver.clone(),
+  2494	            attachments,
+  2495	            runtime.clone(),
+  2496	            TurnCompositionServices::nvidia_nim_with_api_key_resolver(
+  2497	                tool_registry,
+  2498	                api_key_resolver,
+  2499	            ),
+  2500	            crate::command_plane::ComposedModelRoute {
+  2501	                provider: default_model.provider.clone(),
+  2502	                model: default_model.model.clone(),
+  2503	            },
+  2504	            cwd.clone(),
+  2505	            Some(titles),
+  2506	        );
+  2507	        runtime.install_projection_runtime(projections.clone());
+  2508	        let model_registry = services.llm.clone();
+  2509	        let composition =
+  2510	            dsh_api_session_controller::units::u002::composition::NativeSessionComposition::compose(
+  2511	                services,
+  2512	            );
+  2513	        // The fork-query and upload facades late-bind exactly this one host;
+  2514	        // composition is fully assembled before any command can execute.
+  2515	        let _ = shared.host.set(composition.host.clone());
+  2516	        let default_model_service = shared.default_model.clone();
+  2517	        let agent_host = composition.host.clone();
+  2518	        let command_port = composition.command_port.clone();
+  2519	        let plugin_manager = if options.compose_plugin_manager {
+  2520	            Some(open_web_plugin_manager(state_root)?)
+  2521	        } else {
+  2522	            None
+  2523	        };
+  2524	        let backend = Arc::new(Self {
+  2525	            workspace,
+--- rust/crates/core/tools/src/units/u022a/js_mirror.rs 1-76
+     1	//! Mirror of captured legacy-JS tool registrations into the canonical native
+     2	//! [`ToolRegistry`].
+     3	//!
+     4	//! In the TypeScript oracle, tool plugins call `ctx.tools.register` against
+     5	//! the live registry service during `apply`. In the hybrid runtime those
+     6	//! plugins execute inside the isolated Node compatibility worker, so the
+     7	//! worker projects the registration surface, captures each oracle
+     8	//! `defineTool` projection verbatim, and keeps the execute/render closures
+     9	//! live in-process. This module is the native half of that seam: every capture
+    10	//! becomes one canonical [`ToolDefinition`] whose execute body dispatches
+    11	//! back into the worker through the bridge, preserving the oracle's
+    12	//! validation, execution, and rendering behavior byte-for-byte because the
+    13	//! same JavaScript closures perform them.
+    14	
+    15	use std::sync::{Arc, Mutex};
+    16	
+    17	use dsh_cordis::js_bridge::{
+    18	    JsBridge, JsToolCapture, JsToolExecFacts, JsToolInvocationHost, JsToolMirror,
+    19	};
+    20	use dsh_prelude::{
+    21	    serde_json::{self, Value},
+    22	    tokio,
+    23	};
+    24	
+    25	use dsh_prelude::async_trait;
+    26	use dsh_session_working_directory::units::u030c::{
+    27	    AgentFacade, HostFsFacade, LiveWorkingDirectoryAgent, WorkingDirectoryConfig,
+    28	    WorkingDirectoryService,
+    29	};
+    30	
+    31	use super::{ToolRegistration, ToolRegistry};
+    32	use crate::units::u022b::{HarnessError, TOOL_ABORTED, ToolDefinition, ToolOutputDefinition};
+    33	
+    34	/// Native mirror sink bound to one [`ToolRegistry`].
+    35	///
+    36	/// Registrations are retained for exactly the registry composition lifetime:
+    37	/// the oracle disposes tool registrations with the owning plugin fiber, but
+    38	/// the native runtime's shutdown already disposes every fiber before the
+    39	/// registry is dropped, so mirrored registrations never outlive the runtime
+    40	/// that serves them. Per-capture removal on plugin disposal remains a
+    41	/// documented interop gap; a disposed callback fails loud on invocation
+    42	/// instead of serving stale behavior.
+    43	pub struct ToolRegistryMirror {
+    44	    registry: ToolRegistry,
+    45	    registrations: Mutex<Vec<ToolRegistration>>,
+    46	    working_directory: Arc<WorkingDirectoryService>,
+    47	}
+    48	
+    49	impl ToolRegistryMirror {
+    50	    pub fn new(registry: ToolRegistry) -> Arc<Self> {
+    51	        let launch_directory = std::env::current_dir()
+    52	            .expect("launch directory must resolve for the working-directory service")
+    53	            .to_string_lossy()
+    54	            .into_owned();
+    55	        let service_directory = launch_directory.clone();
+    56	        let working_directory = WorkingDirectoryService::new(
+    57	            Arc::new(HostFsFacade),
+    58	            WorkingDirectoryConfig {
+    59	                default_directory: Some(service_directory),
+    60	            },
+    61	            move || launch_directory,
+    62	            None,
+    63	        )
+    64	        .expect("absolute launch directory constructs the working-directory service");
+    65	        Arc::new(Self {
+    66	            registry,
+    67	            registrations: Mutex::new(Vec::new()),
+    68	            working_directory,
+    69	        })
+    70	    }
+    71	
+    72	    /// Number of live mirrored registrations, exposed for interop diagnostics.
+    73	    pub fn mirrored_count(&self) -> usize {
+    74	        self.registrations.lock().expect("mirror poisoned").len()
+    75	    }
+    76	}
+--- rust/crates/core/tools/src/units/u022a/js_mirror.rs 122-300
+   122	impl JsToolMirror for ToolRegistryMirror {
+   123	    fn mirror_tool(
+   124	        &self,
+   125	        capture: &JsToolCapture,
+   126	        bridge: Arc<dyn JsBridge>,
+   127	    ) -> Result<(), String> {
+   128	        let callback_id = capture.callback_id.clone();
+   129	        let execute_bridge = bridge.clone();
+   130	        let execute_callback = callback_id.clone();
+   131	        let mirror_working_directory = self.working_directory.clone();
+   132	        let execute = move |args: Value, exec: crate::units::u022b::ToolRunContext| {
+   133	            let bridge = execute_bridge.clone();
+   134	            let callback_id = execute_callback.clone();
+   135	            let mirror_working_directory = mirror_working_directory.clone();
+   136	            Box::pin(async move {
+   137	                if exec.signal().aborted() {
+   138	                    return Err(HarnessError::abort(
+   139	                        "tool call aborted before dispatch",
+   140	                        "ABORTED_BEFORE_DISPATCH",
+   141	                    ));
+   142	                }
+   143	                let invocation_id = uuid::Uuid::new_v4().to_string();
+   144	                let mut invocation_host: Option<Arc<dyn JsToolInvocationHost>> = None;
+   145	                let (agent, session_id, cwd) = if let Some(agent) = exec.agent.as_ref() {
+   146	                    let session = agent.session();
+   147	                    let header = session.header();
+   148	                    let session_id = header.id.as_str().to_owned();
+   149	                    let facade_agent = LiveWorkingDirectoryAgent::new(agent.clone()).into_facade();
+   150	                    let facade_session = facade_agent.session();
+   151	                    let projected_cwd = mirror_working_directory.get(&facade_session);
+   152	                    invocation_host = Some(Arc::new(MirrorToolInvocationHost {
+   153	                        working_directory: mirror_working_directory.clone(),
+   154	                        agent: facade_agent,
+   155	                    }));
+   156	                    (
+   157	                        Some(serde_json::json!({
+   158	                            "id": agent.id().as_str(),
+   159	                            "session": {
+   160	                                "id": session_id,
+   161	                                "workingDirectory": projected_cwd,
+   162	                                "header": {
+   163	                                    "id": session_id,
+   164	                                    "cwd": header.cwd,
+   165	                                }
+   166	                            }
+   167	                        })),
+   168	                        Some(session_id),
+   169	                        Some(projected_cwd),
+   170	                    )
+   171	                } else {
+   172	                    (None, None, None)
+   173	                };
+   174	                let facts = JsToolExecFacts {
+   175	                    call_id: Some(exec.call_id.clone()),
+   176	                    root_call_id: Some(exec.root_call_id.clone()),
+   177	                    name: Some(exec.name.clone()),
+   178	                    schema: exec
+   179	                        .schema
+   180	                        .as_ref()
+   181	                        .map(|schema| serde_json::to_value(schema).unwrap_or(Value::Null)),
+   182	                    arguments: Some(args.clone()),
+   183	                    parent: exec.parent,
+   184	                    token: Some(exec.token),
+   185	                    agent,
+   186	                    session_id,
+   187	                    cwd,
+   188	                };
+   189	                crate::trace::tool_chain_trace(
+   190	                    "mirror_invoke_start",
+   191	                    dsh_prelude::serde_json::json!({
+   192	                        "callback_id": callback_id.clone(),
+   193	                        "invocation_id": invocation_id.clone(),
+   194	                        "call_id": exec.call_id.clone(),
+   195	                        "args": args.clone(),
+   196	                    }),
+   197	                );
+   198	                let signal = exec.signal();
+   199	                let invoke =
+   200	                    bridge.invoke_tool(&callback_id, &invocation_id, args, facts, invocation_host);
+   201	                tokio::select! {
+   202	                    outcome = invoke => {
+   203	                        let outcome = outcome.map_err(|error| execute_error(error.to_string()));
+   204	                        crate::trace::tool_chain_trace(
+   205	                            "mirror_invoke_outcome",
+   206	                            dsh_prelude::serde_json::json!({
+   207	                                "callback_id": callback_id.clone(),
+   208	                                "invocation_id": invocation_id.clone(),
+   209	                                "ok": outcome.is_ok(),
+   210	                                "value": outcome.as_ref().ok().map(|outcome| outcome.value.clone()),
+   211	                                "error": outcome.as_ref().err().map(|error| error.message.clone()),
+   212	                            }),
+   213	                        );
+   214	                        Ok(outcome?.value)
+   215	                    }
+   216	                    _ = signal.wait() => {
+   217	                        let abort_bridge = bridge.clone();
+   218	                        let abort_id = invocation_id.clone();
+   219	                        tokio::spawn(async move {
+   220	                            let _ = abort_bridge.abort_invocation(&abort_id, None).await;
+   221	                        });
+   222	                        Err(HarnessError::abort("tool call aborted", TOOL_ABORTED))
+   223	                    }
+   224	                }
+   225	            }) as crate::units::u022b::BoxFuture<'static, Result<Value, HarnessError>>
+   226	        };
+   227	
+   228	        let render_bridge = bridge.clone();
+   229	        let render_callback = callback_id.clone();
+   230	        let render = move |args: &Value, value: &Value| {
+   231	            // The oracle render surface is synchronous, while the bridge transport is
+   232	            // async. Render can execute on a Tokio worker inside the tool batcher, so
+   233	            // use block_in_place and the owning runtime when available: the worker's
+   234	            // stdout reader must remain scheduled while this thread waits. The thread
+   235	            // fallback only serves render calls made outside a runtime.
+   236	            let invoke = {
+   237	                let args = args.clone();
+   238	                let value = value.clone();
+   239	                let bridge = render_bridge.clone();
+   240	                let callback_id = render_callback.clone();
+   241	                async move {
+   242	                    bridge
+   243	                        .render_tool(&callback_id, args, value)
+   244	                        .await
+   245	                        .map_err(|error| execute_error(error.to_string()))
+   246	                }
+   247	            };
+   248	            let content = match tokio::runtime::Handle::try_current() {
+   249	                Ok(handle)
+   250	                    if matches!(
+   251	                        handle.runtime_flavor(),
+   252	                        tokio::runtime::RuntimeFlavor::MultiThread
+   253	                    ) =>
+   254	                {
+   255	                    tokio::task::block_in_place(|| handle.block_on(invoke))?
+   256	                }
+   257	                _ => std::thread::spawn(move || {
+   258	                    let runtime = tokio::runtime::Builder::new_current_thread()
+   259	                        .enable_all()
+   260	                        .build()
+   261	                        .map_err(|error| {
+   262	                            execute_error(format!("render runtime failed: {error}"))
+   263	                        })?;
+   264	                    runtime.block_on(invoke)
+   265	                })
+   266	                .join()
+   267	                .map_err(|_| execute_error("render dispatch thread panicked".to_owned()))??,
+   268	            };
+   269	            serde_json::from_value(content)
+   270	                .map_err(|error| execute_error(format!("malformed render content: {error}")))
+   271	        };
+   272	
+   273	        let definition = ToolDefinition {
+   274	            name: capture.name.clone(),
+   275	            description: capture.description.clone(),
+   276	            parameters: capture.parameters.clone(),
+   277	            defer_loading: capture.defer_loading,
+   278	            timeout_ms: capture.timeout_ms,
+   279	            output: ToolOutputDefinition {
+   280	                schema: capture.output_schema.clone(),
+   281	                render: Arc::new(render),
+   282	                presentation_meta: None,
+   283	            },
+   284	            execute: Arc::new(execute),
+   285	            project_content: None,
+   286	            finalize_content: None,
+   287	            is_concurrency_safe: None,
+   288	            present_call: None,
+   289	            present_result: None,
+   290	        };
+   291	        let registration = self
+   292	            .registry
+   293	            .register(Arc::new(definition))
+   294	            .map_err(|error| error.message)?;
+   295	        self.registrations
+   296	            .lock()
+   297	            .expect("mirror poisoned")
+   298	            .push(registration);
+   299	        Ok(())
+   300	    }
+--- rust/crates/api/session-controller/src/units/u002/composer.rs 2191-2318
+  2191	pub struct TurnCompositionServices {
+  2192	    pub model: Arc<dyn ModelAdapter>,
+  2193	    pub tool_registry: Arc<ToolRegistry>,
+  2194	    pub system_prompt: Arc<SystemPrompt>,
+  2195	    default_executor: Option<Arc<ToolExecutorRegistration>>,
+  2196	    js_bridge: Option<Arc<dyn JsBridge>>,
+  2197	}
+  2198	
+  2199	impl TurnCompositionServices {
+  2200	    pub fn new(model: Arc<dyn ModelAdapter>, tool_registry: Arc<ToolRegistry>) -> Self {
+  2201	        let default_executor =
+  2202	            dsh_core_tool_executor_native::units::u024a::apply(&tool_registry, None)
+  2203	                .ok()
+  2204	                .map(Arc::new);
+  2205	        Self {
+  2206	            model,
+  2207	            tool_registry,
+  2208	            system_prompt: Arc::new(SystemPrompt::new()),
+  2209	            default_executor,
+  2210	            js_bridge: None,
+  2211	        }
+  2212	    }
+  2213	
+  2214	    /// Attach the production JavaScript compatibility plane. Legacy oracle
+  2215	    /// plugins own context-injection listeners until their native factories
+  2216	    /// are complete; this seam invokes those listeners without letting the
+  2217	    /// worker own turn control or durable writes.
+  2218	    pub fn with_js_bridge(mut self, bridge: Arc<dyn JsBridge>) -> Self {
+  2219	        self.js_bridge = Some(bridge);
+  2220	        self
+  2221	    }
+  2222	
+  2223	    pub fn with_system_prompt(mut self, system_prompt: Arc<SystemPrompt>) -> Self {
+  2224	        self.system_prompt = system_prompt;
+  2225	        self
+  2226	    }
+  2227	
+  2228	    pub fn nvidia_nim_smoke(tool_registry: Arc<ToolRegistry>) -> Self {
+  2229	        Self::new(
+  2230	            Arc::new(OpenAiCompletionsModelAdapter::nvidia_nim()),
+  2231	            tool_registry,
+  2232	        )
+  2233	    }
+  2234	
+  2235	    /// NVIDIA NIM composition whose key resolution is owned by the host's
+  2236	    /// credential service, with process-environment fallback inside the client.
+  2237	    pub fn nvidia_nim_with_api_key_resolver(
+  2238	        tool_registry: Arc<ToolRegistry>,
+  2239	        resolver: Arc<dyn ModelApiKeyResolver>,
+  2240	    ) -> Self {
+  2241	        Self::new(
+  2242	            Arc::new(OpenAiCompletionsModelAdapter::nvidia_nim().with_api_key_resolver(resolver)),
+  2243	            tool_registry,
+  2244	        )
+  2245	    }
+  2246	}
+  2247	
+  2248	/// Whether this exact turn reached its durable terminal record. The oracle
+  2249	/// reports a live `agent/error` before attempting the terminal append; a later
+  2250	/// committed `turn/end` therefore supersedes the live failure, while a missing
+  2251	/// terminal means the driver failure is still the authoritative outcome.
+  2252	fn has_durable_turn_end(agent: &Agent, turn: u64) -> bool {
+  2253	    // No secondary per-turn cache is retained for this rare error path; the
+  2254	    // temporary event snapshot is dropped before the composer returns.
+  2255	    agent.events().iter().rev().any(|event| {
+  2256	        event.kind.as_str() == "turn/end"
+  2257	            && event.data.get("turn").and_then(Value::as_u64) == Some(turn)
+  2258	    })
+  2259	}
+  2260	
+  2261	/// React-loop-equivalent turn composer attached to one live Agent. It consumes
+  2262	/// the durable inbox, opens the live phase seam, drives `AgentLoop`, and loops
+  2263	/// honestly while queued input remains.
+  2264	pub struct AgentTurnComposer {
+  2265	    agent: Arc<Agent>,
+  2266	    driver: Arc<AgentLoop>,
+  2267	    session: Arc<LiveAgentTurnSession>,
+  2268	    hooks: Arc<AgentHookDispatcher>,
+  2269	    _retry_registration: HookRegistration,
+  2270	    _js_pre_step_registration: Option<HookRegistration>,
+  2271	    _default_executor: Option<Arc<ToolExecutorRegistration>>,
+  2272	    driving: AtomicBool,
+  2273	    last_error: Mutex<Option<String>>,
+  2274	}
+  2275	
+  2276	impl AgentTurnComposer {
+  2277	    pub fn install(agent: Arc<Agent>, services: TurnCompositionServices) -> Arc<Self> {
+  2278	        let frames = Arc::new(AssistantFrameHub::default());
+  2279	        let mut session = LiveAgentTurnSession::with_system_prompt(
+  2280	            agent.clone(),
+  2281	            frames,
+  2282	            services.system_prompt.clone(),
+  2283	        );
+  2284	        session.js_runtime_context = services.js_bridge.is_some();
+  2285	        let session = Arc::new(session);
+  2286	        let tools = Arc::new(CanonicalToolResolver::new(
+  2287	            agent.clone(),
+  2288	            services.tool_registry,
+  2289	        ));
+  2290	        let hooks = Arc::new(AgentHookDispatcher::new(
+  2291	            Some(agent.scope_key()),
+  2292	            services.system_prompt.scope_graph(),
+  2293	        ));
+  2294	        let retry_registration = hooks.register_request_error(
+  2295	            Some(agent.scope_key()),
+  2296	            Arc::new(DurableRequestRetryListener {
+  2297	                executor: dsh_llm_llm_retry::LlmRetryExecutor::new(agent.clone()),
+  2298	            }),
+  2299	        );
+  2300	        let js_pre_step_registration = services.js_bridge.as_ref().map(|bridge| {
+  2301	            hooks.register_pre_step(
+  2302	                Some(agent.scope_key()),
+  2303	                Arc::new(JsPreStepBridgeListener {
+  2304	                    bridge: bridge.clone(),
+  2305	                    agent: agent.clone(),
+  2306	                    mirrored_len: Mutex::new(0),
+  2307	                }),
+  2308	            )
+  2309	        });
+  2310	        let last_turn = agent.turn_boundary().last_turn;
+  2311	        let driver = Arc::new(AgentLoop::new_with_hooks(
+  2312	            agent.id(),
+  2313	            last_turn,
+  2314	            session.clone(),
+  2315	            services.model,
+  2316	            tools,
+  2317	            hooks.clone(),
+  2318	        ));
+--- rust/crates/fs/tool-fs/src/units/u107a/mod.rs 1-270
+     1	mod window;
+     2	
+     3	use async_trait::async_trait;
+     4	use dsh_fs_fs::units::u113a::tool_facade::{
+     5	    Tool, ToolContext, ToolError, ToolSchema, canonical_tool_schema,
+     6	};
+     7	use dsh_fs_fs::{
+     8	    EditRequest, EntryKind, FileSystem, FsError, FsErrorCode, FsTarget, FsVersion, WriteIntent,
+     9	};
+    10	use dsh_fs_fs_observation_policy::units::u112a::{Observations, WriteGuard};
+    11	use serde::Deserialize;
+    12	use serde_json::{Value, json};
+    13	use std::path::Path;
+    14	use std::sync::Arc;
+    15	pub use window::{ReadCaps, ReadResult};
+    16	
+    17	#[derive(Clone, Copy)]
+    18	pub enum Operation {
+    19	    Read(ReadCaps),
+    20	    Write,
+    21	    Edit,
+    22	}
+    23	
+    24	#[derive(Clone)]
+    25	pub enum ObservationPolicy {
+    26	    Disabled,
+    27	    Agentless,
+    28	    Session(Arc<Observations>),
+    29	}
+    30	
+    31	#[derive(Clone)]
+    32	pub struct FsTool {
+    33	    operation: Operation,
+    34	    provider: Arc<dyn FileSystem>,
+    35	    observations: ObservationPolicy,
+    36	}
+    37	
+    38	#[derive(Deserialize)]
+    39	#[serde(deny_unknown_fields)]
+    40	struct ReadArgs {
+    41	    file_path: String,
+    42	    offset: Option<f64>,
+    43	    limit: Option<f64>,
+    44	}
+    45	#[derive(Deserialize)]
+    46	#[serde(deny_unknown_fields)]
+    47	struct WriteArgs {
+    48	    file_path: String,
+    49	    content: String,
+    50	}
+    51	#[derive(Deserialize)]
+    52	#[serde(deny_unknown_fields)]
+    53	struct EditArgs {
+    54	    file_path: String,
+    55	    old_string: String,
+    56	    new_string: String,
+    57	    #[serde(default)]
+    58	    replace_all: bool,
+    59	}
+    60	
+    61	fn parse<T: serde::de::DeserializeOwned>(input: Value) -> Result<T, ToolError> {
+    62	    serde_json::from_value(input).map_err(|error| ToolError::invalid_args(error.to_string()))
+    63	}
+    64	
+    65	fn positive(value: Option<f64>, fallback: usize, field: &str) -> Result<usize, ToolError> {
+    66	    match value {
+    67	        None => Ok(fallback),
+    68	        Some(value) if value >= 1.0 && value < usize::MAX as f64 && value.fract() == 0.0 => {
+    69	            Ok(value as usize)
+    70	        }
+    71	        _ => Err(ToolError::invalid_args(format!(
+    72	            "{field} must be a positive integer"
+    73	        ))),
+    74	    }
+    75	}
+    76	
+    77	fn remediated(error: FsError, path: &Path) -> ToolError {
+    78	    let message = match error.code {
+    79	        FsErrorCode::NotObserved => format!(
+    80	            "cannot modify \"{}\": file has not been read — read the file, then retry",
+    81	            path.display()
+    82	        ),
+    83	        FsErrorCode::StaleVersion => format!("{error} — re-read the file, then retry"),
+    84	        _ => return error.into(),
+    85	    };
+    86	    ToolError::new("FsError", error.code.as_str(), message)
+    87	}
+    88	
+    89	impl FsTool {
+    90	    pub fn new(
+    91	        operation: Operation,
+    92	        provider: Arc<dyn FileSystem>,
+    93	        observations: ObservationPolicy,
+    94	    ) -> Self {
+    95	        Self {
+    96	            operation,
+    97	            provider,
+    98	            observations,
+    99	        }
+   100	    }
+   101	
+   102	    fn target(&self, cwd: &Path, input: &str) -> Result<FsTarget, ToolError> {
+   103	        if input.trim().is_empty() {
+   104	            return Err(ToolError::invalid_args(
+   105	                "file_path must be a non-empty string",
+   106	            ));
+   107	        }
+   108	        let path = Path::new(input);
+   109	        let path = if path.starts_with("~") {
+   110	            path.to_path_buf()
+   111	        } else {
+   112	            cwd.join(path)
+   113	        };
+   114	        self.provider.resolve(&path).map_err(Into::into)
+   115	    }
+   116	
+   117	    fn observe(&self, target: &FsTarget, version: Option<FsVersion>) {
+   118	        if let ObservationPolicy::Session(observations) = &self.observations {
+   119	            observations.observe(target, version);
+   120	        }
+   121	    }
+   122	
+   123	    fn run(&self, input: Value, context: &ToolContext) -> Result<Value, ToolError> {
+   124	        context.check_cancelled()?;
+   125	        match self.operation {
+   126	            Operation::Read(caps) => {
+   127	                let args: ReadArgs = parse(input)?;
+   128	                let offset = positive(args.offset, 1, "offset")?;
+   129	                let limit = positive(args.limit, caps.limit, "limit")?;
+   130	                if limit > caps.limit {
+   131	                    return Err(ToolError::invalid_args(format!(
+   132	                        "limit must be less than or equal to {}",
+   133	                        caps.limit
+   134	                    )));
+   135	                }
+   136	                let target = self.target(&context.cwd, &args.file_path)?;
+   137	                let Some(info) = self.provider.stat(&target)? else {
+   138	                    self.observe(&target, None);
+   139	                    return Err(FsError::at(
+   140	                        FsErrorCode::NotFound,
+   141	                        "read",
+   142	                        &target.display_path,
+   143	                        "not found",
+   144	                    )
+   145	                    .into());
+   146	                };
+   147	                if info.kind != EntryKind::File {
+   148	                    return Err(FsError::at(
+   149	                        FsErrorCode::NotRegularFile,
+   150	                        "read",
+   151	                        &target.display_path,
+   152	                        "not a regular file",
+   153	                    )
+   154	                    .into());
+   155	                }
+   156	                let data = self.provider.read_bytes(&target, caps.max_file_bytes)?;
+   157	                let result = window::build(&data, &target, offset, limit, caps, context)?;
+   158	                self.observe(&target, Some(info.version));
+   159	                serde_json::to_value(result).map_err(|error| {
+   160	                    ToolError::new("ToolError", "TOOL_RESULT_INVALID", error.to_string())
+   161	                })
+   162	            }
+   163	            Operation::Write => {
+   164	                let args: WriteArgs = parse(input)?;
+   165	                let target = self.target(&context.cwd, &args.file_path)?;
+   166	                let guard = match &self.observations {
+   167	                    ObservationPolicy::Disabled => None,
+   168	                    ObservationPolicy::Agentless => Some(WriteGuard::CreateIfAbsent),
+   169	                    ObservationPolicy::Session(observations) => {
+   170	                        Some(observations.write_intent(&target))
+   171	                    }
+   172	                };
+   173	                let intent = guard.as_ref().map(|guard| match guard {
+   174	                    WriteGuard::CreateIfAbsent => WriteIntent::CreateIfAbsent,
+   175	                    WriteGuard::ReplaceIfVersion(version) => WriteIntent::ReplaceIfVersion(version),
+   176	                });
+   177	                context.check_cancelled()?;
+   178	                let outcome = self
+   179	                    .provider
+   180	                    .write_text(&target, &args.content, intent)
+   181	                    .map_err(|error| remediated(error, &target.display_path))?;
+   182	                self.observe(&target, Some(outcome.version));
+   183	                Ok(
+   184	                    json!({"path":display_path(&target.key), "operation": if outcome.created { "create" } else { "update" },
+   185	                    "before":outcome.before, "after":outcome.after}),
+   186	                )
+   187	            }
+   188	            Operation::Edit => {
+   189	                let args: EditArgs = parse(input)?;
+   190	                if args.old_string.is_empty() {
+   191	                    return Err(ToolError::invalid_args(
+   192	                        "old_string must be a non-empty string",
+   193	                    ));
+   194	                }
+   195	                if args.old_string == args.new_string {
+   196	                    return Err(ToolError::invalid_args(
+   197	                        "old_string and new_string must differ",
+   198	                    ));
+   199	                }
+   200	                let target = self.target(&context.cwd, &args.file_path)?;
+   201	                let guard = match &self.observations {
+   202	                    ObservationPolicy::Disabled => None,
+   203	                    ObservationPolicy::Agentless => {
+   204	                        return Err(remediated(
+   205	                            FsError::new(FsErrorCode::NotObserved, "no session"),
+   206	                            &target.display_path,
+   207	                        ));
+   208	                    }
+   209	                    ObservationPolicy::Session(observations) => Some(
+   210	                        observations
+   211	                            .edit_intent(&target)
+   212	                            .map_err(|error| remediated(error, &target.display_path))?,
+   213	                    ),
+   214	                };
+   215	                context.check_cancelled()?;
+   216	                let outcome = self
+   217	                    .provider
+   218	                    .edit_text(
+   219	                        &target,
+   220	                        EditRequest {
+   221	                            old: &args.old_string,
+   222	                            new: &args.new_string,
+   223	                            replace_all: args.replace_all,
+   224	                        },
+   225	                        guard.as_ref(),
+   226	                    )
+   227	                    .map_err(|error| remediated(error, &target.display_path))?;
+   228	                self.observe(&target, Some(outcome.version));
+   229	                Ok(
+   230	                    json!({"path":display_path(&target.key), "before":outcome.before, "after":outcome.after}),
+   231	                )
+   232	            }
+   233	        }
+   234	    }
+   235	}
+   236	
+   237	fn display_path(path: &Path) -> String {
+   238	    path.to_string_lossy().into_owned()
+   239	}
+   240	
+   241	#[async_trait]
+   242	impl Tool for FsTool {
+   243	    fn schema(&self) -> ToolSchema {
+   244	        let field = |description| json!({"type":"string", "description":description});
+   245	        let (name, description, properties, required) = match self.operation {
+   246	            Operation::Read(caps) => (
+   247	                "read",
+   248	                "Read a UTF-8 text file and return line-numbered content.",
+   249	                json!({
+   250	                    "file_path":field("Path to read, resolved by the filesystem backend."),
+   251	                    "offset":{"type":"number", "description":"1-based first line to return. Defaults to 1."},
+   252	                    "limit":{"type":"number", "description":format!("Maximum number of lines to return. Defaults to {}.", caps.limit)}
+   253	                }),
+   254	                vec!["file_path"],
+   255	            ),
+   256	            Operation::Write => (
+   257	                "write",
+   258	                "Create or fully replace a UTF-8 text file.",
+   259	                json!({
+   260	                    "file_path":field("Path to write, resolved by the filesystem backend. Provide `file_path` before `content` in the arguments."),
+   261	                    "content":field("Full UTF-8 text content to write.")
+   262	                }),
+   263	                vec!["file_path", "content"],
+   264	            ),
+   265	            Operation::Edit => (
+   266	                "edit",
+   267	                "Edit an existing UTF-8 text file by replacing literal text.",
+   268	                json!({
+   269	                    "file_path":field("Path to edit, resolved by the filesystem backend. Provide `file_path` before `old_string` and `new_string` in the arguments."),
+   270	                    "old_string":field("Literal text to replace."),
+--- rust/crates/fs/tool-fs/src/units/u107a/window.rs 1-100
+     1	use dsh_fs_fs::units::u113a::tool_facade::{ToolContext, ToolError};
+     2	use dsh_fs_fs::{FsError, FsErrorCode, FsTarget};
+     3	use serde::{Deserialize, Serialize};
+     4	
+     5	#[derive(Clone, Copy)]
+     6	pub struct ReadCaps {
+     7	    pub limit: usize,
+     8	    pub max_line_length: usize,
+     9	    pub max_bytes: usize,
+    10	    pub max_file_bytes: u64,
+    11	}
+    12	
+    13	#[derive(Deserialize, Serialize)]
+    14	#[serde(rename_all = "camelCase")]
+    15	pub struct ReadResult {
+    16	    pub path: String,
+    17	    pub offset: usize,
+    18	    pub lines: Vec<Line>,
+    19	    pub total_lines: usize,
+    20	}
+    21	
+    22	#[derive(Deserialize, Serialize)]
+    23	pub struct Line {
+    24	    pub number: usize,
+    25	    pub text: String,
+    26	}
+    27	
+    28	pub fn build(
+    29	    bytes: &[u8],
+    30	    target: &FsTarget,
+    31	    offset: usize,
+    32	    limit: usize,
+    33	    caps: ReadCaps,
+    34	    context: &ToolContext,
+    35	) -> Result<ReadResult, ToolError> {
+    36	    let not_text = |detail| FsError::at(FsErrorCode::NotText, "read", &target.display_path, detail);
+    37	    if bytes[..bytes.len().min(8192)].contains(&0) {
+    38	        return Err(not_text("binary file").into());
+    39	    }
+    40	    let text = std::str::from_utf8(bytes).map_err(|_| not_text("invalid UTF-8 text"))?;
+    41	    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
+    42	    let mut lines = Vec::new();
+    43	    let mut total_lines = 0;
+    44	    let mut remaining = caps.max_bytes;
+    45	    let mut capped = false;
+    46	    for raw in text.split_terminator('\n') {
+    47	        context.check_cancelled()?;
+    48	        total_lines += 1;
+    49	        if total_lines < offset || lines.len() >= limit || capped {
+    50	            continue;
+    51	        }
+    52	        let raw = raw.strip_suffix('\r').unwrap_or(raw);
+    53	        let mut utf16 = raw.encode_utf16();
+    54	        let kept = utf16
+    55	            .by_ref()
+    56	            .take(caps.max_line_length)
+    57	            .collect::<Vec<_>>();
+    58	        let text = if utf16.next().is_some() {
+    59	            format!(
+    60	                "{}... (line truncated to {} chars)",
+    61	                String::from_utf16_lossy(&kept),
+    62	                caps.max_line_length
+    63	            )
+    64	        } else {
+    65	            raw.to_owned()
+    66	        };
+    67	        let length = text.len().saturating_add(usize::from(!lines.is_empty()));
+    68	        if length > remaining {
+    69	            capped = true;
+    70	            continue;
+    71	        }
+    72	        remaining -= length;
+    73	        lines.push(Line {
+    74	            number: total_lines,
+    75	            text,
+    76	        });
+    77	    }
+    78	    if offset > total_lines && !(offset == 1 && total_lines == 0) {
+    79	        return Err(FsError::new(
+    80	            FsErrorCode::NotFound,
+    81	            format!(
+    82	                "offset {offset} is out of range for \"{}\" ({total_lines} lines)",
+    83	                target.display_path.display()
+    84	            ),
+    85	        )
+    86	        .into());
+    87	    }
+    88	    Ok(ReadResult {
+    89	        path: super::display_path(&target.key),
+    90	        offset,
+    91	        lines,
+    92	        total_lines,
+    93	    })
+    94	}
+    95	
+    96	impl ReadResult {
+    97	    pub fn render(&self, limit: usize) -> String {
+    98	        use std::fmt::Write;
+    99	        let end = self
+   100	            .lines
+--- rust/crates/fs/tool-fs/src/units/u107a/text.rs 220-270
+   220	    if line_has_text {
+   221	        consume_line(&mut acc, strip_carriage_return(&line_buffer), request);
+   222	    }
+   223	
+   224	    if !acc.truncated_by_bytes
+   225	        && request.offset > acc.total_lines
+   226	        && !(acc.total_lines == 0 && request.offset == 1)
+   227	    {
+   228	        return Err(FsError::new(
+   229	            FsErrorCode::NotFound,
+   230	            format!(
+   231	                "offset {} is out of range for \"{}\" ({} lines)",
+   232	                request.offset, display_path, acc.total_lines
+   233	            ),
+   234	        ));
+   235	    }
+   236	    Ok(WindowResult {
+   237	        lines: acc.lines,
+   238	        total_lines: acc.total_lines,
+   239	        truncated_by_bytes: acc.truncated_by_bytes,
+   240	    })
+   241	}
+   242	
+   243	/// Format one OpenCode-style line-numbered read envelope exactly as the model
+   244	/// receives it, including continuation footers.
+   245	pub fn format_read_output(display_path: &str, outcome: &FileReadOutcome) -> String {
+   246	    let end_line = outcome
+   247	        .lines
+   248	        .last()
+   249	        .map_or(outcome.offset.saturating_sub(1), |line| line.number);
+   250	    let footer = if outcome.truncated_by_bytes {
+   251	        format!(
+   252	            "(Output capped. Showing lines {}-{}. Use offset={} to continue.)",
+   253	            outcome.offset,
+   254	            end_line,
+   255	            end_line + 1
+   256	        )
+   257	    } else if end_line < outcome.total_lines {
+   258	        format!(
+   259	            "(Showing lines {}-{} of {}. Use offset={} to continue.)",
+   260	            outcome.offset,
+   261	            end_line,
+   262	            outcome.total_lines,
+   263	            end_line + 1
+   264	        )
+   265	    } else {
+   266	        format!("(End of file - total {} lines)", outcome.total_lines)
+   267	    };
+   268	    let body = if outcome.lines.is_empty() {
+   269	        footer
+   270	    } else {
+--- rust/crates/fs/fs-local/src/local.rs 1-230
+     1	use dsh_fs_fs::{
+     2	    DirEntry, EditOutcome, EditRequest, EntryKind, FileSystem, FsError, FsErrorCode, FsInfo,
+     3	    FsResult, FsTarget, FsVersion, WriteIntent, WriteOutcome, apply_literal_edit,
+     4	    normalize_line_endings,
+     5	};
+     6	use std::fs::{self, File, Metadata};
+     7	use std::io::{self, Read, Write};
+     8	use std::path::{Path, PathBuf};
+     9	use std::sync::Mutex;
+    10	
+    11	const BINARY_SAMPLE_BYTES: usize = 8192;
+    12	
+    13	/// Unconfined host filesystem access. Mutations through one provider serialize;
+    14	/// version checks do not exclude changes by other processes.
+    15	pub struct LocalFileSystem {
+    16	    cwd: PathBuf,
+    17	    diff_basis_limit: usize,
+    18	    mutations: Mutex<()>,
+    19	}
+    20	
+    21	impl LocalFileSystem {
+    22	    pub fn new(cwd: &Path, diff_basis_limit: usize) -> FsResult<Self> {
+    23	        let cwd =
+    24	            std::path::absolute(cwd).map_err(|error| FsError::from_io("resolve", cwd, error))?;
+    25	        Ok(Self {
+    26	            cwd,
+    27	            diff_basis_limit,
+    28	            mutations: Mutex::new(()),
+    29	        })
+    30	    }
+    31	
+    32	    fn display_path(&self, path: &Path) -> FsResult<PathBuf> {
+    33	        if path.as_os_str().to_string_lossy().trim().is_empty() {
+    34	            return Err(FsError::new(
+    35	                FsErrorCode::NotFound,
+    36	                "file_path must be a non-empty string",
+    37	            ));
+    38	        }
+    39	        let joined = if let Ok(suffix) = path.strip_prefix("~") {
+    40	            std::env::home_dir().map_or_else(|| self.cwd.join(path), |home| home.join(suffix))
+    41	        } else {
+    42	            self.cwd.join(path)
+    43	        };
+    44	        std::path::absolute(&joined).map_err(|error| FsError::from_io("resolve", &joined, error))
+    45	    }
+    46	
+    47	    fn resolve_display(display_path: PathBuf) -> FsResult<FsTarget> {
+    48	        let mut missing = Vec::new();
+    49	        let mut ancestor = display_path.as_path();
+    50	        let key = loop {
+    51	            match fs::canonicalize(ancestor) {
+    52	                Ok(mut path) => {
+    53	                    if !missing.is_empty()
+    54	                        && !fs::metadata(&path)
+    55	                            .map_err(|error| FsError::from_io("resolve", &display_path, error))?
+    56	                            .is_dir()
+    57	                    {
+    58	                        return Err(invalid_parent(&display_path));
+    59	                    }
+    60	                    path.extend(missing.into_iter().rev());
+    61	                    break path;
+    62	                }
+    63	                Err(error) if error.kind() == io::ErrorKind::NotFound => {
+    64	                    if ancestor.ends_with("..") {
+    65	                        return Err(FsError::at(
+    66	                            FsErrorCode::NotFound,
+    67	                            "resolve",
+    68	                            &display_path,
+    69	                            "parent traversal crosses a missing directory",
+    70	                        ));
+    71	                    }
+    72	                    let Some((name, parent)) = ancestor.file_name().zip(ancestor.parent()) else {
+    73	                        return Err(FsError::from_io("resolve", &display_path, error));
+    74	                    };
+    75	                    missing.push(name);
+    76	                    ancestor = parent;
+    77	                }
+    78	                Err(error) if error.kind() == io::ErrorKind::NotADirectory => {
+    79	                    return Err(invalid_parent(&display_path));
+    80	                }
+    81	                Err(error) => return Err(FsError::from_io("resolve", &display_path, error)),
+    82	            }
+    83	        };
+    84	        Ok(FsTarget { key, display_path })
+    85	    }
+    86	
+    87	    fn lock_mutations(&self) -> FsResult<std::sync::MutexGuard<'_, ()>> {
+    88	        self.mutations.lock().map_err(|_| {
+    89	            FsError::new(
+    90	                FsErrorCode::IoError,
+    91	                "local filesystem mutation lock poisoned",
+    92	            )
+    93	        })
+    94	    }
+    95	}
+    96	
+    97	impl FileSystem for LocalFileSystem {
+    98	    fn resolve(&self, path: &Path) -> FsResult<FsTarget> {
+    99	        Self::resolve_display(self.display_path(path)?)
+   100	    }
+   101	
+   102	    fn stat(&self, target: &FsTarget) -> FsResult<Option<FsInfo>> {
+   103	        Ok(
+   104	            probe(fs::metadata(&target.key), "stat", &target.display_path)?
+   105	                .map(|metadata| info(&metadata)),
+   106	        )
+   107	    }
+   108	
+   109	    fn lstat(&self, path: &Path) -> FsResult<Option<FsInfo>> {
+   110	        let display = self.display_path(path)?;
+   111	        Ok(probe(fs::symlink_metadata(&display), "lstat", &display)?
+   112	            .map(|metadata| info(&metadata)))
+   113	    }
+   114	
+   115	    fn list_dir(&self, target: &FsTarget) -> FsResult<Vec<DirEntry>> {
+   116	        let display = &target.display_path;
+   117	        let metadata =
+   118	            fs::metadata(&target.key).map_err(|error| FsError::from_io("list", display, error))?;
+   119	        if !metadata.is_dir() {
+   120	            return Err(FsError::at(
+   121	                FsErrorCode::NotDirectory,
+   122	                "list",
+   123	                display,
+   124	                "not a directory",
+   125	            ));
+   126	        }
+   127	        let mut children = Vec::new();
+   128	        for entry in
+   129	            fs::read_dir(&target.key).map_err(|error| FsError::from_io("list", display, error))?
+   130	        {
+   131	            let name = entry
+   132	                .map_err(|error| FsError::from_io("list", display, error))?
+   133	                .file_name();
+   134	            let child = Self::resolve_display(display.join(&name))?;
+   135	            let child_info = probe(fs::metadata(&child.key), "list", &child.display_path)?
+   136	                .map(|metadata| info(&metadata));
+   137	            children.push(DirEntry {
+   138	                name,
+   139	                target: child,
+   140	                info: child_info,
+   141	            });
+   142	        }
+   143	        children.sort_unstable_by(|a, b| a.name.cmp(&b.name));
+   144	        Ok(children)
+   145	    }
+   146	
+   147	    fn read_text(&self, target: &FsTarget) -> FsResult<String> {
+   148	        decode(
+   149	            target,
+   150	            "read",
+   151	            read(target, "read", None)?,
+   152	            BINARY_SAMPLE_BYTES,
+   153	        )
+   154	    }
+   155	
+   156	    fn read_bytes(&self, target: &FsTarget, max_bytes: u64) -> FsResult<Vec<u8>> {
+   157	        read(target, "read", Some(max_bytes))
+   158	    }
+   159	
+   160	    fn write_text(
+   161	        &self,
+   162	        target: &FsTarget,
+   163	        text: &str,
+   164	        intent: Option<WriteIntent<'_>>,
+   165	    ) -> FsResult<WriteOutcome> {
+   166	        let _guard = self.lock_mutations()?;
+   167	        let metadata = probe(fs::metadata(&target.key), "write", &target.display_path)?;
+   168	        if metadata
+   169	            .as_ref()
+   170	            .is_some_and(|metadata| !metadata.is_file())
+   171	        {
+   172	            return Err(not_regular(target, "write"));
+   173	        }
+   174	        let intent = match intent {
+   175	            Some(WriteIntent::ReplaceIfVersion(expected)) => {
+   176	                let current = metadata
+   177	                    .as_ref()
+   178	                    .ok_or_else(|| stale(target, "write", "file no longer exists"))?;
+   179	                if &version(current) != expected {
+   180	                    return Err(stale(target, "write", "file changed since it was read"));
+   181	                }
+   182	                Some(WriteIntent::ReplaceIfVersion(expected))
+   183	            }
+   184	            Some(WriteIntent::CreateIfAbsent) if metadata.is_some() => {
+   185	                return Err(not_observed(target));
+   186	            }
+   187	            intent => intent,
+   188	        };
+   189	        let before = if metadata.is_some() && text.len() < self.diff_basis_limit {
+   190	            self.read_bytes(target, (self.diff_basis_limit - 1) as u64)
+   191	                .ok()
+   192	                .and_then(|raw| decode(target, "read", raw, usize::MAX).ok())
+   193	                .map(|text| normalize_line_endings(&text))
+   194	        } else {
+   195	            None
+   196	        };
+   197	        let version = publish(target, text, metadata.as_ref(), intent, "write")?;
+   198	        Ok(WriteOutcome {
+   199	            created: metadata.is_none(),
+   200	            version,
+   201	            before,
+   202	            after: normalize_line_endings(text),
+   203	        })
+   204	    }
+   205	
+   206	    fn edit_text(
+   207	        &self,
+   208	        target: &FsTarget,
+   209	        request: EditRequest<'_>,
+   210	        expected: Option<&FsVersion>,
+   211	    ) -> FsResult<EditOutcome> {
+   212	        let _guard = self.lock_mutations()?;
+   213	        let metadata = probe(fs::metadata(&target.key), "edit", &target.display_path)?
+   214	            .ok_or_else(|| stale(target, "edit", "file changed since it was read"))?;
+   215	        if !metadata.is_file() {
+   216	            return Err(not_regular(target, "edit"));
+   217	        }
+   218	        let current = version(&metadata);
+   219	        if expected.is_some_and(|expected| expected != &current) {
+   220	            return Err(stale(target, "edit", "file changed since it was read"));
+   221	        }
+   222	        let original = decode(target, "edit", read(target, "edit", None)?, usize::MAX)?;
+   223	        let before = normalize_line_endings(&original);
+   224	        let after = apply_literal_edit(&before, request, &target.display_path)?;
+   225	        let sample_end = original
+   226	            .char_indices()
+   227	            .nth(4096)
+   228	            .map_or(original.len(), |(index, _)| index);
+   229	        let sample = &original[..sample_end];
+   230	        let crlf = sample.matches("\r\n").count();
+--- grep production registration evidence
+git grep native_fs_tool/FsTool production apps+api: no hits outside tests; exact command output follows

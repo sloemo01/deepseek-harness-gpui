@@ -1,0 +1,162 @@
+{
+  "artifact_cleanup_note": "__pycache__ removed; no binaries, node_modules, target dirs, isolated-home payload caches, extraction trees, or runtime state are in artifacts.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/composer-icons-geometry-residual",
+  "artifact_inventory_note": "Inventory intentionally omitted from result.json to avoid stale/self hashes; artifact guide is in evidence.md and all required machine-readable matrices/logs are present.",
+  "binary_built_at": "2026-11-29T09:24:01.185045+00:00",
+  "binary_sha256": "cf5f032354012adb096204fa55e91c0b5eb1c6f6888c5e52fa1d6a26abd49a67",
+  "binary_verified_at": "2026-11-29T09:37:59.562551Z",
+  "central_commit": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+  "constraints_observed": {
+    "branch_switched": false,
+    "cargo_build_or_dependency_install": false,
+    "commit_or_push_or_pr": false,
+    "extra_worktree": false,
+    "large_runtime_state_copied": false,
+    "product_source_edited": false,
+    "runtime_lock_acquired_and_released": true,
+    "stale_runtime_used": false,
+    "temp_runtime_removed": true
+  },
+  "defect_count": 11,
+  "defects": [
+    {
+      "fleet45_overlap": "residual",
+      "id": "defect-sending-progress-cursor-residual",
+      "impact": "Sending still lacks the oracle progress mouse affordance.",
+      "oracle_expected": "a disabled sending primary keeps opacity 1 and uses cursor: progress",
+      "oracle_ref": "InputBar.module.css:421-431",
+      "reproduction": "Enter InputPhase::Sending and hover the primary button; inspect cursor.",
+      "rust_observed": "opacity branches remain correct, but no progress cursor branch exists; only enabled controls receive cursor_pointer",
+      "rust_ref": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:685; rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:691"
+    },
+    {
+      "fleet45_overlap": "residual",
+      "id": "defect-spinner-reduced-motion-residual",
+      "impact": "Reduced-motion users still receive full-speed rotation.",
+      "oracle_expected": "spinner duration 800ms normally and 2400ms under prefers-reduced-motion",
+      "oracle_ref": "InputBar.module.css:433-445",
+      "reproduction": "Enable reduced motion, enter InputPhase::Sending, and measure rotation cadence.",
+      "rust_observed": "normal duration remains hardcoded at 800ms; InputBar has no reduced-motion branch and shell motion facts are hardcoded false",
+      "rust_ref": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1126; rust/apps/dsh-gpui/src/main.rs:20482"
+    },
+    {
+      "fleet45_overlap": "residual",
+      "id": "defect-compact-row-gap-container-residual",
+      "impact": "Narrow windows can retain 12px gaps exactly where the oracle switches to 8px.",
+      "oracle_expected": "the row container itself compacts tools/modes/trailing gaps to 8px at inline width <=560px",
+      "oracle_ref": "InputBar.module.css:323-330",
+      "reproduction": "Resize a conversation so the actual card row is <=560px while resolve_content_width remains at its 680px floor; compare gaps.",
+      "rust_observed": "candidate chooses 8px from axis.composer_card_max_width <=560, but the nonembedded adaptive content width has a 680px floor, making the nominal card maximum 712px even when the actual row is narrower",
+      "rust_ref": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1030; rust/crates/client/ui-conversation/src/units/u119c/layout.rs:82; rust/crates/client/ui-conversation/src/units/u117c/width.rs:56"
+    },
+    {
+      "fleet45_overlap": "residual",
+      "id": "defect-empty-hero-dock-height",
+      "impact": "Empty hero composers still keep an extra strip below the card and vertical centering shifts.",
+      "oracle_expected": "hero dock is display:none when empty; docked row reserves 22px plus secondary font delta",
+      "oracle_ref": "InputBar.module.css:13-33",
+      "reproduction": "Open an empty hero composer with no dock/context-meter occupant and measure space beneath the card.",
+      "rust_observed": "dock_row is unconditional, always min_h(22px), has no hero-empty suppression, and omits the font-delta term; it also uses axis.content_width rather than max-width:100%",
+      "rust_ref": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1179; rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1188"
+    },
+    {
+      "fleet45_overlap": "residual",
+      "id": "defect-claim-hint-placement",
+      "impact": "Command ghost hints align as another block/run rather than inline after the command token.",
+      "oracle_expected": "claim hint is generated inline after the last draft paragraph and hidden while composing",
+      "oracle_ref": "InputBar.tsx:489-505; InputBar.module.css:210-220",
+      "reproduction": "Type a bare claiming command such as /goal and compare ghost-hint position.",
+      "rust_observed": "candidate still appends hint as a separate sibling div after the editor inside input",
+      "rust_ref": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:881"
+    },
+    {
+      "fleet45_overlap": "residual",
+      "id": "defect-plan-seat-unwired",
+      "impact": "Plan-mode state/control cannot appear in the composer mode row.",
+      "oracle_expected": "conversation.input.plan is rendered beside permission in the modes group when active",
+      "oracle_ref": "InputBar.tsx:530-533",
+      "reproduction": "Enable plan mode in a session and inspect mode chips beside Workspace Write.",
+      "rust_observed": "InputBar requests InputBarSlot::Plan, but production render_slot still has no Plan branch and falls through to None",
+      "rust_ref": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:996; rust/apps/dsh-gpui/src/main.rs:19170-19206"
+    },
+    {
+      "fleet45_overlap": "residual",
+      "id": "defect-hero-agent-preset-row-split",
+      "impact": "Standard mode/agent preset drops to its own line, adding vertical space and shifting the composer down.",
+      "oracle_expected": "workspace chip/menu, agent preset, and options are children of one flex row",
+      "oracle_ref": "ConversationContent.tsx:123-147; ConversationRoot.module.css:690-700; oracle hero screenshot",
+      "reproduction": "Open the blank-session hero and compare the workspace/Standard mode row with the oracle screenshot.",
+      "rust_observed": "candidate places workspace chip/menu in one row but appends agent_preset_seat as the next vertical flex-column sibling before the composer",
+      "rust_ref": "rust/apps/dsh-gpui/src/main.rs:19749"
+    },
+    {
+      "fleet45_overlap": "residual",
+      "id": "defect-control-row-model-compaction-not-driven",
+      "impact": "Long model names cannot switch text/icon form using the oracle crowding rule and will crowd or wrap incorrectly.",
+      "oracle_expected": "expanded tools/trailing demand is measured synchronously and data-model-compact collapses model text to icon only when needed",
+      "oracle_ref": "InputBar.tsx:145-149; control-row-layout.ts:10-29; InputBar.module.css:288-291; ModelSelect.module.css:69-80",
+      "reproduction": "Use a long model name in a narrowing row and compare the text-to-icon collapse point.",
+      "rust_observed": "the observer has no production caller, InputBar exposes no compact fact, and ModelPicker has no compact text/icon branch",
+      "rust_ref": "rust/crates/client/ui-conversation/src/units/u125b/skeleton_model.rs:395; rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1162; rust/apps/dsh-gpui/src/model_picker.rs:659"
+    },
+    {
+      "fleet45_overlap": "residual",
+      "id": "defect-permission-compact-hardcoded-off",
+      "impact": "Narrow composers keep long permission labels visible, consuming row width the oracle relinquishes.",
+      "oracle_expected": "permission label collapses to its mode glyph in a narrow composer row",
+      "oracle_ref": "PermissionSelect.module.css:87-97",
+      "reproduction": "Narrow the composer row below 460px with a glyph-bearing permission mode and compare label visibility.",
+      "rust_observed": "production projects PermissionSurface::Session with compact:false even though the view implements compact:true rendering",
+      "rust_ref": "rust/apps/dsh-gpui/src/main.rs:6930; rust/crates/client/ui-permission-presets/src/units/u147b/view.rs:396"
+    },
+    {
+      "fleet45_overlap": "residual",
+      "id": "defect-model-trigger-icon-always-visible-and-uncompacted",
+      "impact": "Even a wide composer shows/reserves a leading icon the oracle hides, shifting model text and changing row width/alignment; compact replacement still cannot occur.",
+      "oracle_expected": "the data/model glyph is display:none in the normal trigger and replaces model/effort text only when the composer row sets compact display variables",
+      "oracle_ref": "ModelSelect.tsx:521-528; ModelSelect.module.css:69-80",
+      "reproduction": "Open a session with a model selection and compare the normal-width model trigger with oracle; inspect the leading data icon before the label.",
+      "rust_observed": "the invalid blank glyph lookup is fixed at 43a8b500, but ModelPicker still unconditionally inserts the now-visible data-outline icon before the always-visible model label/effort",
+      "rust_ref": "rust/apps/dsh-gpui/src/model_picker.rs:659; rust/crates/client/ui-model-selection/src/units/u142b/mod.rs:2214"
+    },
+    {
+      "fleet45_overlap": "residual",
+      "id": "defect-stop-glyph-wrong-asset",
+      "impact": "Stop artwork remains larger and less rounded than oracle.",
+      "oracle_expected": "both independent-stop and primary-stop use the oracle rounded rectangle x/y=3,size=10,rx=3",
+      "oracle_ref": "InputBar.tsx:548-579 (rect x=3 y=3 width=10 height=10 rx=3)",
+      "reproduction": "Put the composer in interruptible or primary-stop state and compare glyph bounding box/radius.",
+      "rust_observed": "InputBar uses generic stop-fill (an 11x11-radius-1-style rounded square) even though composer-stop-exact exists and is unused",
+      "rust_ref": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1109; rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1116; rust/crates/ui-prelude/src/generated/icons.rs:337 versus unused rust/crates/ui-prelude/src/generated/icons.rs:785"
+    }
+  ],
+  "fixed_components": [
+    "fleet45 blank model-icon lookup: MODEL_COMMAND_ICON_GLYPH now resolves to exact data-outline artwork"
+  ],
+  "fleet45_overlap_counts": {
+    "fixed": 1,
+    "residual": 11,
+    "unchanged-pass": 12
+  },
+  "generated_at": "2026-11-29T09:44:19.148854Z",
+  "lane": "composer-icons-geometry-residual",
+  "launch_utc": "2026-11-29T09:40:13.062718Z",
+  "new_defects": [],
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "pass_count": 13,
+  "runtime_lock": {
+    "acquired_utc": "2026-11-29T09:40:13.062502Z",
+    "owner": "composer-icons-geometry-residual",
+    "path": "/tmp/dsh51-runtime-lock",
+    "released_utc": "2026-11-29T09:40:30.244691Z"
+  },
+  "runtime_status": "completed-with-interaction-caveat",
+  "screenshot_window_utc": [
+    "2026-11-29T09:40:16.488776Z",
+    "2026-11-29T09:40:29.199867Z"
+  ],
+  "stale_defects": [],
+  "status": "fail",
+  "summary": "FAIL at exact candidate 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0: 11 composer icon/geometry/model/mode-row defects remain residual. The fleet45 blank model-icon asset lookup is fixed, but the now-visible data icon is still unconditionally inserted and compaction is unwired. Fresh exact-binary runtime crops visually corroborate the leading model glyph and hero row divergence; static exact-object comparison supplies the complete pass/fail proof.",
+  "visual_caveats": "The controlled probe focused the hero composer but pasted text did not materialize before Enter in the 1440x900 run; consequently files named active-docked/active-claim are actually still hero states and are not used as proof of active-session submission or claim-hint rendering. The lane does not count an extra interaction defect because that behavior is owned by composer-submit-draft-paste."
+}

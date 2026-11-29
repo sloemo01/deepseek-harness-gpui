@@ -1,0 +1,44 @@
+--- oracle packages/core/tools/src/index.ts lines 111-153
+  111	  constructor(ctx: Context) {
+  112	    super(ctx, 'tools')
+  113	    ctx.systemPrompt.tools(({ scope, toolSet }) => {
+  114	      const executor = this.selectExecutor(scope)
+  115	      const description = executor.describe(this.definitions(scope, toolSet))
+  116	      return { ...description, knownNames: description.knownNames ?? [...this.view(scope).knownNames] }
+  117	    })
+  118	  }
+  119	
+  120	
+  121	  /**
+  122	   * Register globally or in the calling agent scope. Scoped tools shadow
+  123	   * globals; duplicates within one layer and the reserved `run_code` name fail.
+  124	   * @param definition - tool schema, execution, and optional finalization/presentation callbacks.
+  125	   * @param options - optional step-time activation condition.
+  126	   * @returns the exact disposer that unregisters the tool.
+  127	   */
+  128	  register(definition: ToolDefinition, options: ToolRegistrationOptions = {}): () => void {
+  129	    const name = definition.name
+  130	    const output = (definition as Partial<ToolDefinition>).output
+  131	    if (output === undefined || typeof output !== 'object'
+  132	      || typeof output.render !== 'function'
+  133	      || (output.presentationMeta !== undefined && typeof output.presentationMeta !== 'function')) {
+  134	      throw new TypeError(`tool "${name}" must declare output { schema, render, presentationMeta? }`)
+  135	    }
+  136	    assertSupportedJsonSchema(output.schema)
+  137	    const timeoutMs = definition.timeoutMs
+  138	    if (timeoutMs !== undefined
+  139	      && (!Number.isFinite(timeoutMs) || timeoutMs <= 0)) {
+  140	      throw new TypeError(`tool "${name}" timeoutMs must be a positive finite number`)
+  141	    }
+  142	    // Reserved unconditionally: any agent may select a code mode for itself,
+  143	    // so a name free to take under the deployment default would become a
+  144	    // collision the moment a preset mounted.
+  145	    if (name === RUN_CODE_NAME) {
+  146	      throw new Error(`tool name "${RUN_CODE_NAME}" is reserved for the PTC mode presentation transport and cannot be registered or shadowed`)
+  147	    }
+  148	    return this.layers.effect(
+  149	      this.ctx,
+  150	      layer => layer.tools.insert(name, { definition, when: options.when }),
+  151	      { label: 'tools.register()' },
+  152	    )
+  153	  }

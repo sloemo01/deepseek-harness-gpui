@@ -1,0 +1,12 @@
+binary verification
+2026-11-29T09:27:00Z
+be62aee2580458e204500ab219d94e7d59dcc6fd544984ff34e035013b6ecea3  /Users/devin/dsh-fleet51-runtime/dsh
+cf5f032354012adb096204fa55e91c0b5eb1c6f6888c5e52fa1d6a26abd49a67  /Users/devin/dsh-fleet51-runtime/dsh-gpui
+be62aee2580458e204500ab219d94e7d59dcc6fd544984ff34e035013b6ecea3  /tmp/dshcentralrel-target/release/dsh
+cf5f032354012adb096204fa55e91c0b5eb1c6f6888c5e52fa1d6a26abd49a67  /tmp/dshcentralrel-target/release/dsh-gpui
+/Users/devin/dsh-fleet51-runtime/dsh Nov 29 01:24:01 2026 58126752
+/Users/devin/dsh-fleet51-runtime/dsh-gpui Nov 29 01:24:01 2026 59335840
+/tmp/dshcentralrel-target/release/dsh Nov 29 01:17:15 2026 58126752
+/tmp/dshcentralrel-target/release/dsh-gpui Nov 29 01:20:52 2026 59335840
+source_worktree HEAD
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0

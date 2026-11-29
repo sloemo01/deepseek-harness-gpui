@@ -1,0 +1,7 @@
+{"t": "2026-11-29T09:32:58Z", "kind": "launch", "data": {"pid": 59428, "ts": 1795944778.499997}}
+{"t": "2026-11-29T09:32:58Z", "kind": "control-frame", "data": {"type": "starting", "runId": "7b9de16c-15ad-49b5-8ae8-35f103a4bd22"}}
+{"t": "2026-11-29T09:32:58Z", "kind": "auth-sent", "data": {}}
+{"t": "2026-11-29T09:32:58Z", "kind": "control-frame", "data": {"type": "ready", "url": "http://127.0.0.1:49952"}}
+{"t": "2026-11-29T09:32:58Z", "kind": "ready", "data": {"url": "http://127.0.0.1:49952"}}
+{"t": "2026-11-29T09:32:58Z", "kind": "supervisor-holding", "data": {}}
+{"t": "2026-11-29T09:33:14Z", "kind": "host-exited", "data": {"code": 0}}

@@ -1,0 +1,76 @@
+{
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/streaming-autoscroll-residual",
+  "artifacts": {
+    "binary_verification": "binary-verification.json",
+    "commands": "commands.txt",
+    "evidence": "evidence.md",
+    "matrix": "pass-fail-matrix.json",
+    "snippet_compare": "fleet45-to-fleet51-snippet-compare.json",
+    "static_checks": "static-checks.log"
+  },
+  "binary_built_at": "",
+  "binary_verification": {
+    "all_match": true,
+    "built_at": "2026-11-29T09:24:01.185045+00:00",
+    "candidate_commit": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+    "candidate_matches": true,
+    "files": {
+      "dsh": {
+        "expected_sha256": "be62aee2580458e204500ab219d94e7d59dcc6fd544984ff34e035013b6ecea3",
+        "expected_size": 58126752,
+        "matches_manifest": true,
+        "mtime_utc": "2026-11-29T09:24:01.009701Z",
+        "path": "/Users/devin/dsh-fleet51-runtime/dsh",
+        "sha256": "be62aee2580458e204500ab219d94e7d59dcc6fd544984ff34e035013b6ecea3",
+        "size": 58126752
+      },
+      "dsh-gpui": {
+        "expected_sha256": "cf5f032354012adb096204fa55e91c0b5eb1c6f6888c5e52fa1d6a26abd49a67",
+        "expected_size": 59335840,
+        "matches_manifest": true,
+        "mtime_utc": "2026-11-29T09:24:01.073174Z",
+        "path": "/Users/devin/dsh-fleet51-runtime/dsh-gpui",
+        "sha256": "cf5f032354012adb096204fa55e91c0b5eb1c6f6888c5e52fa1d6a26abd49a67",
+        "size": 59335840
+      }
+    },
+    "manifest": "/Users/devin/dsh-fleet51-runtime/build-manifest.json",
+    "verified_at": "2026-11-29T09:28:47.490391Z"
+  },
+  "candidate_commit": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+  "central_commit": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+  "changed_since_fleet45": "Relevant files changed, and reasoning rendering now contains shimmer chrome conditional on model.running, but exact mechanical comparison shows all decisive production operations unchanged. fleet45s 25 px label corrected to oracle FOLLOW_THRESHOLD=24 with <= comparison.",
+  "constraints": {
+    "branch_switched": false,
+    "cargo_build_or_dependency_install": false,
+    "commit_push_pr": false,
+    "product_source_edited": false,
+    "runtime_lock_stolen": false,
+    "runtime_process_launched": false,
+    "secret_written_to_artifacts": false,
+    "temporary_runtime_state_created": false
+  },
+  "defect_count": 6,
+  "fleet45_overlap": {
+    "SA-1": "residual",
+    "SA-2": "residual",
+    "SA-3": "residual",
+    "SA-4": "fixed-in-presence-only",
+    "SA-5": "residual",
+    "SA-6": "residual",
+    "SA-7": "residual"
+  },
+  "generated_at": "2026-11-29T09:33:11.501978Z",
+  "lane": "streaming-autoscroll-residual",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "runtime": {
+    "launch_at": "",
+    "launched": false,
+    "lock": "/tmp/dsh51-runtime-lock",
+    "observations": "runtime-lock-observations.txt",
+    "screenshot_times": [],
+    "status": "not-launched-shared-lock-foreign-owned-static-decisive"
+  },
+  "status": "fail",
+  "summary": "Fail by exact-candidate static oracle comparison at 43a8b500: all six fleet45 streaming/scroll behavior defects remain residual. Reasoning running state is still hard-coded false; assistant streaming never reaches Markdown rendering; row-count reset still re-pins; there is no oracle bottom tolerance; Back-to-bottom visibility still underreports release; and its click still performs a fixed reveal instead of restoring followTail. SA-4 remains fixed in presence only. Runtime was not launched because the shared serialized lock remained foreign-owned; no runtime evidence is claimed."
+}

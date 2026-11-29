@@ -1,0 +1,87 @@
+--- lines 17-69 ---
+   17	/// An unconfined local provider. Unix stop requests kill the child's process
+   18	/// group immediately; other platforms stop the direct child only.
+   19	#[derive(Default)]
+   20	pub struct LocalExecutionProvider;
+   21	
+   22	impl ExecutionProvider for LocalExecutionProvider {
+   23	    fn spawn(&self, spec: SpawnSpec) -> io::Result<Box<dyn RunningProcess>> {
+   24	        let runtime = tokio::runtime::Handle::try_current().map_err(io::Error::other)?;
+   25	        let killed = CancellationToken::default();
+   26	        let stopped = first_stop(&spec.cancellation, &killed, spec.deadline);
+   27	        let child = if stopped.is_some() {
+   28	            None
+   29	        } else {
+   30	            let mut command = Command::new(&spec.program);
+   31	            command
+   32	                .args(&spec.args)
+   33	                .current_dir(&spec.cwd)
+   34	                .env_clear()
+   35	                .envs(&spec.env)
+   36	                .stdin(if spec.stdin.is_some() {
+   37	                    Stdio::piped()
+   38	                } else {
+   39	                    Stdio::null()
+   40	                })
+   41	                .stdout(Stdio::piped())
+   42	                .stderr(Stdio::piped())
+   43	                .kill_on_drop(true);
+   44	            #[cfg(unix)]
+   45	            command.process_group(0);
+   46	            Some(command.spawn()?)
+   47	        };
+   48	
+   49	        let id = child.as_ref().and_then(Child::id);
+   50	        let tails = Arc::new(Mutex::new(Tails {
+   51	            stdout: OutputTail::new(spec.stdout_limit),
+   52	            stderr: OutputTail::new(spec.stderr_limit),
+   53	        }));
+   54	        let (events, listen) = broadcast::channel(EVENT_CAPACITY);
+   55	        let done = runtime.spawn(supervise(
+   56	            child,
+   57	            spec,
+   58	            stopped,
+   59	            killed.clone(),
+   60	            tails.clone(),
+   61	            events,
+   62	        ));
+   63	        Ok(Box::new(LocalProcess {
+   64	            id,
+   65	            killed,
+   66	            tails,
+   67	            listen: Some(listen),
+   68	            done,
+   69	        }))
+--- lines 174-189 ---
+  174	fn stop_child(child: &mut Child) -> io::Result<()> {
+  175	    #[cfg(unix)]
+  176	    if let Some(group) = child
+  177	        .id()
+  178	        .and_then(|id| rustix::process::Pid::from_raw(id as i32))
+  179	    {
+  180	        use rustix::io::Errno;
+  181	        use rustix::process::{Signal, kill_process_group};
+  182	        match kill_process_group(group, Signal::KILL) {
+  183	            Ok(()) => return Ok(()),
+  184	            Err(Errno::SRCH) => {}
+  185	            Err(error) => return Err(error.into()),
+  186	        }
+  187	    }
+  188	    child.start_kill()
+  189	}
+--- lines 260-274 ---
+  260	        while status.is_none() || stdout_open || stderr_open {
+  261	            tokio::select! {
+  262	                result = child.wait(), if status.is_none() => {
+  263	                    status = Some(result?);
+  264	                    drain_at = Some(drain_deadline(spec.drain_grace)?);
+  265	                }
+  266	                reason = stop_requested(&spec, &killed), if status.is_none() && outcome.stopped.is_none() && pipe_failure.is_none() => {
+  267	                    if let Some(exited) = child.try_wait()? {
+  268	                        status = Some(exited);
+  269	                        drain_at = Some(drain_deadline(spec.drain_grace)?);
+  270	                    } else {
+  271	                        outcome.stopped = Some(reason);
+  272	                        stop_child(&mut child)?;
+  273	                    }
+  274	                }

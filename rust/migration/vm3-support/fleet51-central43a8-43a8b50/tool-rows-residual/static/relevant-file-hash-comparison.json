@@ -1,0 +1,90 @@
+{
+  "rust/apps/dsh-gpui/src/main.rs": {
+    "94dca89161d346718661593dcac0d0b06be36273": {
+      "sha256": "9e3785eda64ff6820e3edbd4928ba64ef26ffa036998b44aebe2af32ef29908f",
+      "bytes": 945861
+    },
+    "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0": {
+      "sha256": "4b545e739bc3cf24a5788c5235c5997c3e61c9a3ad9ed107358d6da71fb35b31",
+      "bytes": 946737
+    },
+    "byte_identical": false
+  },
+  "rust/crates/client/ui-chat/src/browser.rs": {
+    "94dca89161d346718661593dcac0d0b06be36273": {
+      "sha256": "2d0751ca4372cf3e32211535686d91ffd7ad4135ff89f9109c9f888ded270e54",
+      "bytes": 89742
+    },
+    "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0": {
+      "sha256": "56e059e6e9ed32b6ec67808f586323e102f1a380cf55163401137de51d3a2657",
+      "bytes": 94253
+    },
+    "byte_identical": false
+  },
+  "rust/crates/client/ui-chat/src/units/u115a/transcript.rs": {
+    "94dca89161d346718661593dcac0d0b06be36273": {
+      "sha256": "e12c548b322aca81d72c1b929b6972acaf1081ef78bea46aeb2c77aadb3c4aa0",
+      "bytes": 105699
+    },
+    "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0": {
+      "sha256": "6dd6ab318c1388083ec1d6ca171b3808ed39ab2e8d77ec4eb550c2a070f0760f",
+      "bytes": 106358
+    },
+    "byte_identical": false
+  },
+  "rust/crates/client/ui-chat/src/units/u115a/view.rs": {
+    "94dca89161d346718661593dcac0d0b06be36273": {
+      "sha256": "c30e1bd44a38ebee45bd861a68b5754791fbf0dece99c34d335d0f456185c43e",
+      "bytes": 77741
+    },
+    "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0": {
+      "sha256": "abba64ee0d2d2e036553fcf9bd6048a1e4e1ab401fb5cc69b576d37d1dce9c0f",
+      "bytes": 77488
+    },
+    "byte_identical": false
+  },
+  "rust/crates/client/ui-tool/src/units/u127a/assembly.rs": {
+    "94dca89161d346718661593dcac0d0b06be36273": {
+      "sha256": "69700259cc5fc7e071bec3582a4915f967725e8b59dd240bd15cf58eb80ce8c2",
+      "bytes": 8041
+    },
+    "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0": {
+      "sha256": "f7d760d615f46689b1eb971ff26f01d5a6f15a36d960fd4b24ff5bba82b57fa7",
+      "bytes": 4629
+    },
+    "byte_identical": false
+  },
+  "rust/crates/client/ui-tool/src/units/u127a/render.rs": {
+    "94dca89161d346718661593dcac0d0b06be36273": {
+      "sha256": "39a172afb328ac4a6c4dc530a688540928c8ef3d51e291182b12df097fb4fbca",
+      "bytes": 53724
+    },
+    "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0": {
+      "sha256": "74725422df74e3851ea8bd07d1b86a416d79fd001eb7b34e7e9f39e00112b2c7",
+      "bytes": 54089
+    },
+    "byte_identical": false
+  },
+  "rust/crates/client/ui-tool/src/units/u127a/cards.rs": {
+    "94dca89161d346718661593dcac0d0b06be36273": {
+      "sha256": "f409840fb613068b5479e7662b700ef739ccce48e939b9179b97260c6c840ded",
+      "bytes": 39906
+    },
+    "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0": {
+      "sha256": "f409840fb613068b5479e7662b700ef739ccce48e939b9179b97260c6c840ded",
+      "bytes": 39906
+    },
+    "byte_identical": true
+  },
+  "rust/crates/client/ui-tool/src/units/u127a/row.rs": {
+    "94dca89161d346718661593dcac0d0b06be36273": {
+      "sha256": "39142cbf56dc68535962c9133530ea34117abef643962dcb79a2e8218f1c9a1f",
+      "bytes": 25267
+    },
+    "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0": {
+      "sha256": "39142cbf56dc68535962c9133530ea34117abef643962dcb79a2e8218f1c9a1f",
+      "bytes": 25267
+    },
+    "byte_identical": true
+  }
+}

@@ -1,0 +1,77 @@
+[
+  {
+    "evidence": "oracle EmptyHero.tsx:38-60 and HeroShell.module.css:152-200; candidate ui-conversation/u117c/hero.rs:24-80",
+    "result": "pass",
+    "surface": "Workspace-chip internal composition and metrics (folder/label/chevron, 28px height, 4px gap, 8px padding, 8px radius)"
+  },
+  {
+    "evidence": "logs/icon-comparison.json: ten regular-weight SVG strings exactly match oracle ICON_ARTWORK at strokeWidth 1",
+    "result": "pass",
+    "surface": "Base scoped SVG artwork for folder, pin, archive, ellipsis, triangle, agent preset, chevron"
+  },
+  {
+    "evidence": "oracle AgentPresetSeat.module.css:18-62; candidate u154a/style.rs:33-47 and views.rs:474-503",
+    "result": "static-pass",
+    "surface": "Agent-preset seat resting chip geometry/icon/chevron"
+  },
+  {
+    "evidence": "candidate row has flex/2px/4px/20+16 padding at main.rs:19733-19741 but no min-width:0; placement defect HSLG-001 remains",
+    "result": "partial/fail",
+    "surface": "Hero workspace row gap/margins/padding"
+  },
+  {
+    "evidence": "HSLG-001; oracle ConversationContent.tsx:123-147 versus candidate main.rs:19732-19749",
+    "result": "fail",
+    "surface": "Agent-preset placement beside workspace picker"
+  },
+  {
+    "evidence": "oracle relative-time.ts:25-36; candidate ui-workspace/u165c/view.rs:273-294",
+    "result": "pass",
+    "surface": "Compact timestamp bucketing"
+  },
+  {
+    "evidence": "oracle Rows.tsx:650-662 and Rows.module.css:219-236; candidate view.rs:1347-1381",
+    "result": "pass",
+    "surface": "Resting timestamp plus one passive pin"
+  },
+  {
+    "evidence": "HSLG-002; candidate view.rs:1386-1435 uses unreachable display:none plus visibility-only hover and a 16px ellipsis",
+    "result": "fail",
+    "surface": "Session-row hover quick-action reveal and context trigger"
+  },
+  {
+    "evidence": "oracle Rows.tsx:294-351; candidate view.rs:2980-2994",
+    "result": "pass",
+    "surface": "Activity priority (pending/running before unread completion)"
+  },
+  {
+    "evidence": "HSLG-003; candidate view.rs:3005-3029 is 10px loading-outline instead of 14px StateDot track-plus-arc",
+    "result": "fail",
+    "surface": "Running/ongoing marker artwork and size"
+  },
+  {
+    "evidence": "HSLG-004; candidate view.rs:1989-2013 hides folder but triangle itself remains display:none and is 16px",
+    "result": "fail, worsened since fleet45",
+    "surface": "Workspace folder-to-triangle hover replacement"
+  },
+  {
+    "evidence": "HSLG-007; candidate view.rs:2038-2083",
+    "result": "fail, post-fleet45 regression remains",
+    "surface": "Workspace-row hover actions/context trigger"
+  },
+  {
+    "evidence": "candidate ROW_HEIGHT=32 at view.rs:245 and radius::MD=12 at metrics.rs:7, matching oracle",
+    "result": "pass",
+    "surface": "Session row height/radius"
+  },
+  {
+    "evidence": "HSLG-005; candidate uses 2px focus-ring compensation, never uses PAINT_INSET=3 in view.rs",
+    "result": "fail",
+    "surface": "Transparent paint inset/content x-position"
+  },
+  {
+    "evidence": "HSLG-006; unconditional mt(ROW_GAP) at view.rs:1306 and flat loop view.rs:2755-2764",
+    "result": "fail",
+    "surface": "Flat-list first-row spacing"
+  }
+]

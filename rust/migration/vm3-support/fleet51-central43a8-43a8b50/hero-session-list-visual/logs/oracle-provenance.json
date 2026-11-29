@@ -1,0 +1,7 @@
+{
+  "oracle_repo": "/Users/devin/repos/deepseek-harness",
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "oracle_status_short_empty": true,
+  "reference_screenshot_sha256": "0e08ca6feeda2990586e10bbcbbd698565edd0ca0c3d39512c770b6bb28bb909",
+  "reference_screenshot_note": "Byte-identical oracle reference appears in fleet45 and fleet50; reuse is valid only because the oracle checkout remains at the same clean head. Candidate conclusions were independently regenerated from exact 43a8b500 source."
+}

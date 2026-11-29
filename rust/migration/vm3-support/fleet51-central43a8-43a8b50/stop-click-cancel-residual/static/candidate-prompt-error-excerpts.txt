@@ -1,0 +1,116 @@
+--- rust_crates_client_ui-conversation_src_units_u119c_prompt_error_rs.txt exact candidate lines 1-120
+     1	//! Prompt/stop failure surface model (`Session.promptError` in the oracle).
+     2	//!
+     3	//! The session controller owns failure publication. This module owns only the
+     4	//! composer toast decision: writer contention has recovery copy, attachment
+     5	//! refusals route through product limit copy, and every other remote failure
+     6	//! keeps its diagnostic message plus wire code.
+     7	
+     8	use super::input_bar::{ImageAttachmentLimits, attachment_error_text};
+     9	use crate::units::u117a::l10n;
+    10	
+    11	/// Operation whose failure the Session retained.
+    12	#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    13	pub enum PromptOperation {
+    14	    Send,
+    15	    Stop,
+    16	}
+    17	
+    18	/// Neutral shape of the wire failure facts consumed by the composer.
+    19	#[derive(Clone, Debug, PartialEq, Eq)]
+    20	pub struct PromptErrorSurface {
+    21	    pub operation: PromptOperation,
+    22	    pub code: String,
+    23	    pub message: String,
+    24	    /// `details.reason` for session/subagent attachment-invalid failures.
+    25	    pub attachment_reason: Option<String>,
+    26	}
+    27	
+    28	impl PromptErrorSurface {
+    29	    pub fn send(
+    30	        code: impl Into<String>,
+    31	        message: impl Into<String>,
+    32	        attachment_reason: Option<String>,
+    33	    ) -> Self {
+    34	        Self {
+    35	            operation: PromptOperation::Send,
+    36	            code: code.into(),
+    37	            message: message.into(),
+    38	            attachment_reason,
+    39	        }
+    40	    }
+    41	
+    42	    pub fn stop(code: impl Into<String>, message: impl Into<String>) -> Self {
+    43	        Self {
+    44	            operation: PromptOperation::Stop,
+    45	            code: code.into(),
+    46	            message: message.into(),
+    47	            attachment_reason: None,
+    48	        }
+    49	    }
+    50	}
+    51	
+    52	/// Exact InputBar promptError toast text. Operation identity deliberately
+    53	/// does not alter copy in the oracle; it remains useful diagnostic ownership
+    54	/// for the caller.
+    55	pub fn prompt_error_text(
+    56	    language: &str,
+    57	    error: &PromptErrorSurface,
+    58	    limits: Option<ImageAttachmentLimits>,
+    59	) -> String {
+    60	    if error.code == "session/writer-held" {
+    61	        return l10n::t(language, "error.sessionInUse", &[]);
+    62	    }
+    63	    if matches!(
+    64	        error.code.as_str(),
+    65	        "session/attachment-invalid" | "subagent/attachment-invalid"
+    66	    ) {
+    67	        return attachment_error_text(
+    68	            language,
+    69	            error.attachment_reason.as_deref().unwrap_or(""),
+    70	            limits,
+    71	        );
+    72	    }
+    73	    format!("{} ({})", error.message, error.code)
+    74	}
+    75	
+    76	#[cfg(test)]
+    77	mod tests {
+    78	    use super::*;
+    79	
+    80	    #[test]
+    81	    fn writer_held_uses_recovery_copy() {
+    82	        let error = PromptErrorSurface::send("session/writer-held", "held", None);
+    83	        assert_eq!(
+    84	            prompt_error_text("en", &error, None),
+    85	            "This session is already in use, possibly by another running DSH instance (such as dsh web or the desktop app). Quit other running DSH instances and try again."
+    86	        );
+    87	    }
+    88	
+    89	    #[test]
+    90	    fn attachment_refusal_uses_product_reason_copy() {
+    91	        let error = PromptErrorSurface::send(
+    92	            "session/attachment-invalid",
+    93	            "bad attachment",
+    94	            Some("MODEL_DOES_NOT_SUPPORT_IMAGES".into()),
+    95	        );
+    96	        assert_eq!(
+    97	            prompt_error_text("en", &error, None),
+    98	            "The current model does not support images; switch to a model that does"
+    99	        );
+   100	    }
+   101	
+   102	    #[test]
+   103	    fn ordinary_failures_keep_message_and_code() {
+   104	        let error = PromptErrorSurface::send("session/internal", "boom", None);
+   105	        assert_eq!(
+   106	            prompt_error_text("en", &error, None),
+   107	            "boom (session/internal)"
+   108	        );
+   109	        let stop = PromptErrorSurface::stop("session/not-running", "nothing running");
+   110	        assert_eq!(
+   111	            prompt_error_text("en", &stop, None),
+   112	            "nothing running (session/not-running)"
+   113	        );
+   114	    }
+   115	}

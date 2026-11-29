@@ -1,0 +1,49 @@
+{"action": "runtime_lock_wait", "attempts": 1, "elapsed_seconds": 0.0, "owner": "lane=commands-compact-export-feedback-residual; pid=71838; acquired=2026-11-29T09:34:51Z; ", "utc": "2026-11-29T09:34:56.684322Z"}
+{"action": "runtime_lock_wait", "attempts": 30, "elapsed_seconds": 29.1, "owner": "lane=slash-enter-execution-residual; pid=68487; acquired_at=2026-11-29T09:35:19.813178Z; ", "utc": "2026-11-29T09:35:25.825268Z"}
+{"action": "runtime_lock_acquired", "attempts": 52, "utc": "2026-11-29T09:35:47.974953Z", "wait_seconds": 51.291}
+{"action": "launch", "binary": "/Users/devin/dsh-fleet51-runtime/dsh-gpui", "binary_built_at": "2026-11-29T09:24:01.185045+00:00", "launch_at": "2026-11-29T09:35:47.975304Z", "pid": 86476, "utc": "2026-11-29T09:35:47.977965Z"}
+{"action": "gui", "args": ["activate", "86476"], "rc": 0, "stderr": "", "utc": "2026-11-29T09:35:49.574808Z"}
+{"action": "backend_ready", "process_exit": null, "ready": true, "utc": "2026-11-29T09:35:50.080896Z", "wait_ended_at": "2026-11-29T09:35:50.080837Z"}
+{"action": "gui", "args": ["shot", "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/right-sidebar-panels-residual/screenshots/00-backend-ready.png"], "rc": 0, "stderr": "", "utc": "2026-11-29T09:35:50.196965Z"}
+{"action": "screenshot", "bytes": 1494330, "captured_at": "2026-11-29T09:35:50.197743Z", "file": "screenshots/00-backend-ready.png", "sha256": "d20a6014f49995b62d0beeed493c855e7466c6a4c3145c13ce5163ce3c6d9fd9", "utc": "2026-11-29T09:35:50.197779Z"}
+{"action": "gui", "args": ["key", "48"], "rc": 0, "stderr": "", "utc": "2026-11-29T09:35:50.279735Z"}
+{"action": "gui", "args": ["key", "36"], "rc": 0, "stderr": "", "utc": "2026-11-29T09:35:50.612626Z"}
+{"action": "gui", "args": ["key", "48"], "rc": 0, "stderr": "", "utc": "2026-11-29T09:35:51.147294Z"}
+{"action": "gui", "args": ["key", "36"], "rc": 0, "stderr": "", "utc": "2026-11-29T09:35:51.480638Z"}
+{"action": "gui", "args": ["metrics", "86476"], "rc": 0, "stderr": "", "utc": "2026-11-29T09:35:52.072689Z"}
+{"action": "window_metrics", "height": 820, "utc": "2026-11-29T09:35:52.072849Z", "width": 1280, "x": 160, "y": 190}
+{"action": "gui", "args": ["click", "278", "303"], "rc": 0, "stderr": "", "utc": "2026-11-29T09:35:52.216015Z"}
+{"action": "gui", "args": ["click", "278", "303"], "rc": 0, "stderr": "", "utc": "2026-11-29T09:35:52.862734Z"}
+{"action": "gui", "args": ["shot", "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/right-sidebar-panels-residual/screenshots/probe-1-before.png"], "rc": 0, "stderr": "", "utc": "2026-11-29T09:35:57.983625Z"}
+{"action": "screenshot", "bytes": 1496185, "captured_at": "2026-11-29T09:35:57.984395Z", "file": "screenshots/probe-1-before.png", "sha256": "896e2b60a409990f36f05290a6e3360ed076888b1f98a923a3426904620c29e4", "utc": "2026-11-29T09:35:57.984421Z"}
+{"action": "gui", "args": ["key", "38", "command down"], "rc": 0, "stderr": "", "utc": "2026-11-29T09:35:58.066401Z"}
+{"action": "gui", "args": ["shot", "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/right-sidebar-panels-residual/screenshots/probe-1-after.png"], "rc": 0, "stderr": "", "utc": "2026-11-29T09:35:59.992039Z"}
+{"action": "screenshot", "bytes": 1517518, "captured_at": "2026-11-29T09:35:59.992891Z", "file": "screenshots/probe-1-after.png", "sha256": "593ab39d3f4f7269fe7f3b95ce6d6c17560674efdd97af3257cc9cac4fa65f44", "utc": "2026-11-29T09:35:59.992922Z"}
+{"action": "gui", "args": ["metrics", "86476"], "rc": 0, "stderr": "", "utc": "2026-11-29T09:36:00.126048Z"}
+{"action": "window_metrics", "height": 820, "utc": "2026-11-29T09:36:00.126203Z", "width": 1280, "x": 160, "y": 190}
+{"action": "dock_probe", "attempt": 1, "changed": true, "utc": "2026-11-29T09:36:00.226804Z"}
+{"action": "gui", "args": ["metrics", "86476"], "rc": 0, "stderr": "", "utc": "2026-11-29T09:36:00.363591Z"}
+{"action": "window_metrics", "height": 820, "utc": "2026-11-29T09:36:00.363730Z", "width": 1280, "x": 160, "y": 190}
+{"action": "gui", "args": ["metrics", "86476"], "rc": 0, "stderr": "", "utc": "2026-11-29T09:36:00.550293Z"}
+{"action": "window_metrics", "height": 820, "utc": "2026-11-29T09:36:00.550451Z", "width": 1280, "x": 160, "y": 190}
+{"action": "gui", "args": ["click", "1290", "698"], "rc": 0, "stderr": "", "utc": "2026-11-29T09:36:00.687312Z"}
+{"action": "gui", "args": ["shot", "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/right-sidebar-panels-residual/screenshots/02-more-menu.png"], "rc": 0, "stderr": "", "utc": "2026-11-29T09:36:01.818049Z"}
+{"action": "screenshot", "bytes": 1526979, "captured_at": "2026-11-29T09:36:01.818789Z", "file": "screenshots/02-more-menu.png", "sha256": "1a0ba076a98cc06838dca3e852fbb1ebdfdc2f4c881c212bab1f1dc3565d3fc0", "utc": "2026-11-29T09:36:01.818815Z"}
+{"action": "gui", "args": ["key", "53"], "rc": 0, "stderr": "", "utc": "2026-11-29T09:36:01.902272Z"}
+{"action": "gui", "args": ["click", "1274", "618"], "rc": 0, "stderr": "", "utc": "2026-11-29T09:36:02.552416Z"}
+{"action": "gui", "args": ["shot", "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/right-sidebar-panels-residual/screenshots/03-shell-menu.png"], "rc": 0, "stderr": "", "utc": "2026-11-29T09:36:04.178515Z"}
+{"action": "screenshot", "bytes": 1521684, "captured_at": "2026-11-29T09:36:04.179273Z", "file": "screenshots/03-shell-menu.png", "sha256": "1c5b582d0509dcf43b60e7ad62ccb229220e68a9bb665e3bc3780ae1f47e13f4", "utc": "2026-11-29T09:36:04.179300Z"}
+{"action": "gui", "args": ["click", "1274", "660"], "rc": 0, "stderr": "", "utc": "2026-11-29T09:36:04.322210Z"}
+{"action": "gui", "args": ["shot", "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/right-sidebar-panels-residual/screenshots/04-terminal-open.png"], "rc": 0, "stderr": "", "utc": "2026-11-29T09:36:08.450467Z"}
+{"action": "screenshot", "bytes": 1498062, "captured_at": "2026-11-29T09:36:08.451211Z", "file": "screenshots/04-terminal-open.png", "sha256": "becdbe443c0956bc9530048ddbba0179f92601efa549dfd0b5bcf8029bc41ae3", "utc": "2026-11-29T09:36:08.451238Z"}
+{"action": "gui", "args": ["click", "1160", "850"], "rc": 0, "stderr": "", "utc": "2026-11-29T09:36:08.596791Z"}
+{"action": "gui", "args": ["type", "echo RSP51_WRITABLE_OK"], "rc": 0, "stderr": "", "utc": "2026-11-29T09:36:09.192611Z"}
+{"action": "gui", "args": ["key", "36"], "rc": 0, "stderr": "", "utc": "2026-11-29T09:36:09.271759Z"}
+{"action": "gui", "args": ["shot", "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/right-sidebar-panels-residual/screenshots/05-terminal-echo.png"], "rc": 0, "stderr": "", "utc": "2026-11-29T09:36:11.396592Z"}
+{"action": "screenshot", "bytes": 1503676, "captured_at": "2026-11-29T09:36:11.397387Z", "file": "screenshots/05-terminal-echo.png", "sha256": "b2abe866f9c76bfce39f1ceb4508748b98f6586a9a3144df7bb29ab1658f35bb", "utc": "2026-11-29T09:36:11.397415Z"}
+{"action": "gui", "args": ["metrics", "86476"], "rc": 0, "stderr": "", "utc": "2026-11-29T09:36:11.529462Z"}
+{"action": "window_metrics", "height": 820, "utc": "2026-11-29T09:36:11.529612Z", "width": 1280, "x": 160, "y": 190}
+{"action": "runtime_complete", "opened": true, "terminal_opened": true, "utc": "2026-11-29T09:36:11.583208Z"}
+{"action": "gui", "args": ["activate", "86476"], "rc": 0, "stderr": "", "utc": "2026-11-29T09:36:11.676541Z"}
+{"action": "gui", "args": ["key", "12", "command down"], "rc": 0, "stderr": "", "utc": "2026-11-29T09:36:11.753283Z"}
+{"action": "runtime_lock_released", "utc": "2026-11-29T09:36:13.789985Z"}

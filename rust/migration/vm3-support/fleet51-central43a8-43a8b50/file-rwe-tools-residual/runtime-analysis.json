@@ -1,0 +1,64 @@
+{
+  "candidate_commit": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "runtime": {
+    "binary": "/Users/devin/dsh-fleet51-runtime/dsh",
+    "binary_built_at": "2026-11-29T09:24:01.185045+00:00",
+    "binary_verified_at": "2026-11-29T09:26:24Z",
+    "launch_timestamp": "2026-11-29T09:33:17Z",
+    "pid": 63994,
+    "ready_url": "http://127.0.0.1:50073",
+    "lock": "/tmp/dsh51-runtime-lock acquired 2026-11-29T09:33:17Z, released 2026-11-29T09:33:22Z",
+    "screenshot_time": null,
+    "request_tool_names": [
+      "bash"
+    ],
+    "request_tool_count": 1,
+    "read_write_edit_in_wire": {
+      "read": false,
+      "write": false,
+      "edit": false
+    },
+    "system_message_source": {
+      "kind": "system-prompt",
+      "sections": []
+    },
+    "system_content_count": 0,
+    "tool_call_names": [
+      "file"
+    ],
+    "tool_result_errors": [
+      {
+        "name": "ToolNotFoundError",
+        "code": "UNKNOWN_TOOL"
+      }
+    ],
+    "unknown_tool_text": "Error: unknown tool \"file\"",
+    "workspace_file_exists": false,
+    "probe_content": null,
+    "turn_end_seen": true,
+    "runtime_cache_caveat": "The shared default-home payload cache contained stale absolute package paths from another fleet run, visible in host-stderr.log. The absence verdict does not depend on that cache failure: production source composes presets=None and a fresh backend registry with only bash even when activation succeeds."
+  },
+  "static": {
+    "production_registry_compose": [
+      "rust/apps/dsh/src/desktop_remote.rs:760-765 opens BrowserBackend with only compose_plugin_manager=false; legacy_tools remains default None",
+      "rust/apps/web/src/backend.rs:2469-2475 creates a fresh ToolRegistry, registers native bash, and only optionally activates test-configured legacy tools",
+      "rust/apps/web/src/command_plane.rs:895-902 passes presets: None and fs: None into NativeSessionServices",
+      "rust/apps/dsh/src/desktop.rs:173-177 obtains agentPresets only for remote catalog endpoints, not the command-plane composition",
+      "git grep found no production use of FsTool/native_fs_tool; rust/crates/fs/tool-fs is not a dependency of any production crate at the candidate"
+    ],
+    "mirror_presentation": [
+      "rust/crates/cordis/src/js_bridge/mod.rs:419-430 JsToolCapture has no presentationMeta/presentCall/presentResult callback facet",
+      "rust/crates/core/tools/src/units/u022a/js_mirror.rs:273-290 constructs mirrored ToolDefinition with presentation_meta None, project_content None, present_call None, present_result None"
+    ],
+    "prompt_capture": [
+      "rust/crates/cordis/src/js_bridge/node_worker.rs:3361-3373 captures ctx.systemPrompt.section calls",
+      "repository-wide git grep finds no production consumer of prompt_section_captures outside the bridge data structure/worker",
+      "rust/crates/api/session-controller/src/units/u002/composer.rs:2207-2210 defaults to Arc::new(SystemPrompt::new())"
+    ],
+    "observation_identity": [
+      "rust/crates/cordis/src/js_bridge/node_worker.rs:5898-5908 reconstructs a fresh plain session object for every invocation",
+      "oracle packages/fs/fs-observation-policy/src/index.ts:23-40 keys observation state in a WeakMap by the agent.session object identity"
+    ]
+  }
+}

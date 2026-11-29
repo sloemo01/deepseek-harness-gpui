@@ -1,0 +1,15 @@
+verified_at=2026-11-29T09:29:00Z
+manifest=/Users/devin/dsh-fleet51-runtime/build-manifest.json
+manifest_candidate=43a8b500b647d1f89bd4100fd6a8a2da04bec9a0
+manifest_built_at=2026-11-29T09:24:01.185045+00:00
+file=/tmp/dshcentralrel-target/release/dsh
+sha256=be62aee2580458e204500ab219d94e7d59dcc6fd544984ff34e035013b6ecea3
+size=58126752
+local_mtime=2026-11-29T01:17:15-0800
+mtime_epoch=1795943835
+file=/tmp/dshcentralrel-target/release/dsh-gpui
+sha256=cf5f032354012adb096204fa55e91c0b5eb1c6f6888c5e52fa1d6a26abd49a67
+size=59335840
+local_mtime=2026-11-29T01:20:52-0800
+mtime_epoch=1795944052
+conclusion=sha256 and size match manifest exactly for both binaries; filesystem mtimes (09:17:15Z/09:20:52Z) do not equal manifest mtime fields (09:24:01Z), recorded as a manifest-mtime discrepancy; no process launched because runtime lock was owned by another lane and static evidence is deterministic.

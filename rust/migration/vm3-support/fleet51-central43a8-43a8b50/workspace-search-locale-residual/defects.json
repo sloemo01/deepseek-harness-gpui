@@ -1,0 +1,308 @@
+{
+  "candidate_commit": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+  "defect_count": 15,
+  "defects": [
+    {
+      "fleet45_overlap": "residual",
+      "fleet51_verification": "Re-extracted exact candidate 43a8b500 with git show. Behavior-bearing ui-sidebar-files view/controller/model/locales and workspace_files.rs are byte-identical to fleet50; focused main workspace/search functions are byte-identical to fleet50 despite broader central refactors; fresh exact-candidate scans/probes confirm the same behavior-bearing integration gaps. No conclusion was copied without a candidate scan, hash, or probe.",
+      "id": "D1",
+      "notes": "Clipboard paste can insert Unicode, so this is specifically typing/IME input rejection. view.rs is byte-identical at exact candidate 43a8b500 and fleet50.",
+      "oracle_refs": [
+        "packages/client/ui-sidebar-files/src/client/FileNavigator.tsx:363-374"
+      ],
+      "reproduction": "Open the workspace Files search and type 空 or é. The Rust branch accepts only key.len()==1; String::len is bytes, so these UTF-8 characters are never appended. The oracle uses a native search input and onChange, so Unicode and IME composition work.",
+      "rust_refs": [
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs:218-250"
+      ],
+      "severity": "high",
+      "status": "confirmed-static-exact-candidate",
+      "title": "Non-ASCII and IME search input is still rejected"
+    },
+    {
+      "fleet45_overlap": "residual",
+      "fleet51_verification": "Re-extracted exact candidate 43a8b500 with git show. Behavior-bearing ui-sidebar-files view/controller/model/locales and workspace_files.rs are byte-identical to fleet50; focused main workspace/search functions are byte-identical to fleet50 despite broader central refactors; fresh exact-candidate scans/probes confirm the same behavior-bearing integration gaps. No conclusion was copied without a candidate scan, hash, or probe.",
+      "id": "D2",
+      "notes": "Fresh exact-candidate integration-wiring-scan.json finds zero set_search_omissions calls in main.rs.",
+      "oracle_refs": [
+        "packages/client/ui-sidebar-files/src/client/FileNavigator.tsx:120-140",
+        "packages/client/ui-sidebar-files/src/client/face.ts:532-538"
+      ],
+      "reproduction": "With hidden files not shown, search for text present only in .hiddenmatch.txt (or only in an excluded/ignored path) so the result set is empty. Oracle shows No matches plus the info control explaining hidden/excluded/ignored omissions; integrated Rust shows bare No matches because SearchOmissions stays default.",
+      "rust_refs": [
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs:771-806",
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/controller.rs:26-65,240-242",
+        "rust/apps/dsh-gpui/src/main.rs:9882-10097,10151-10201",
+        "integration-wiring-scan.json"
+      ],
+      "severity": "medium",
+      "status": "confirmed-static-exact-candidate",
+      "title": "Empty-search filter explanations are implemented in the view but never populated in the integrated shell"
+    },
+    {
+      "fleet45_overlap": "residual",
+      "fleet51_verification": "Re-extracted exact candidate 43a8b500 with git show. Behavior-bearing ui-sidebar-files view/controller/model/locales and workspace_files.rs are byte-identical to fleet50; focused main workspace/search functions are byte-identical to fleet50 despite broader central refactors; fresh exact-candidate scans/probes confirm the same behavior-bearing integration gaps. No conclusion was copied without a candidate scan, hash, or probe.",
+      "id": "D3",
+      "notes": "workspace_files.rs is byte-identical at exact candidate 43a8b500 and fleet50.",
+      "oracle_refs": [
+        "packages/client/ui-sidebar-files/src/client/FileNavigator.tsx:136-140",
+        "packages/client/ui-sidebar-files/src/client/face.ts:532-538",
+        "packages/api/workspace-files/src/search.ts:116-120"
+      ],
+      "reproduction": "Create enough files to pass the candidate 20,000-file scan cap or make a directory unreadable, then run a search. Oracle independently reports search.incomplete; candidate merges result.incomplete into truncated and never calls set_search_incomplete.",
+      "rust_refs": [
+        "rust/apps/dsh-gpui/src/workspace_files.rs:615-623",
+        "rust/apps/dsh-gpui/src/main.rs:10151-10201",
+        "integration-wiring-scan.json"
+      ],
+      "severity": "medium",
+      "status": "confirmed-static-exact-candidate",
+      "title": "Incomplete search is still folded into truncation and never surfaced distinctly"
+    },
+    {
+      "fleet45_overlap": "residual",
+      "fleet51_verification": "Re-extracted exact candidate 43a8b500 with git show. Behavior-bearing ui-sidebar-files view/controller/model/locales and workspace_files.rs are byte-identical to fleet50; focused main workspace/search functions are byte-identical to fleet50 despite broader central refactors; fresh exact-candidate scans/probes confirm the same behavior-bearing integration gaps. No conclusion was copied without a candidate scan, hash, or probe.",
+      "id": "D4",
+      "notes": "Fresh exact-candidate integration-wiring-scan.json finds zero set_search_failure calls and zero RetrySearch matches in main.rs.",
+      "oracle_refs": [
+        "packages/client/ui-sidebar-files/src/client/FileNavigator.tsx:144-160,406-418"
+      ],
+      "reproduction": "Make the backend search fail (for example remove/unreadable workspace root before issuing a query). Oracle renders localized search.failed plus search.retry. Candidate writes the raw error into workspace_error and paints it in the page header; the localized retry branch is unreachable and RetrySearch has no subscription arm.",
+      "rust_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:10151-10201,16268-16276",
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs:736-769",
+        "integration-wiring-scan.json"
+      ],
+      "severity": "medium",
+      "status": "confirmed-static-exact-candidate",
+      "title": "Search failure surface is not localized/retriable in the integrated shell"
+    },
+    {
+      "fleet45_overlap": "residual/changed",
+      "fleet51_verification": "Re-extracted exact candidate 43a8b500 with git show. Behavior-bearing ui-sidebar-files view/controller/model/locales and workspace_files.rs are byte-identical to fleet50; focused main workspace/search functions are byte-identical to fleet50 despite broader central refactors; fresh exact-candidate scans/probes confirm the same behavior-bearing integration gaps. No conclusion was copied without a candidate scan, hash, or probe.",
+      "id": "D5",
+      "notes": "fleet45 hardcoded right-click mutation label evidence remains stale because exact quoted menu literals are absent; the active hardcoded Files tab title remains. Other hardcoded file-operation status/error copy is still present but is not counted as a new lane defect.",
+      "oracle_refs": [
+        "packages/client/ui-sidebar-files/src/client/definition.tsx:20-36",
+        "packages/client/ui-sidebar-files/src/client/locales.ts"
+      ],
+      "reproduction": "Run in zh or another non-English locale and open the Files page. The dock tab is hardcoded “Files” instead of localized type.label.",
+      "rust_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:14091-14094",
+        "integration-wiring-scan.json"
+      ],
+      "severity": "medium",
+      "status": "confirmed-static-exact-candidate",
+      "title": "Hardcoded English workspace-files copy remains in active integrated UI"
+    },
+    {
+      "fleet45_overlap": "residual",
+      "fleet51_verification": "Re-extracted exact candidate 43a8b500 with git show. Behavior-bearing ui-sidebar-files view/controller/model/locales and workspace_files.rs are byte-identical to fleet50; focused main workspace/search functions are byte-identical to fleet50 despite broader central refactors; fresh exact-candidate scans/probes confirm the same behavior-bearing integration gaps. No conclusion was copied without a candidate scan, hash, or probe.",
+      "id": "D6",
+      "notes": "Fresh exact-candidate integration-wiring-scan.json finds no directory-state host wiring. scan_visible still collapses directory failures/truncation into aggregate scan behavior.",
+      "oracle_refs": [
+        "packages/client/ui-sidebar-files/src/client/FileTree.tsx:276-311",
+        "packages/client/ui-sidebar-files/src/client/workspace-tree.ts:89-120"
+      ],
+      "reproduction": "Expand nested directories covering four cases: an empty directory, a hidden-only directory, a directory with more entries than the listing cap, and an unreadable directory. Candidate renders only basic empty/emptyHidden lines; oracle also preserves per-directory loading, localized failure, and truncated notes. Candidate never supplies DirectoryListingState and scan_visible collapses directory failures/truncation into one aggregate result or one whole-scan error.",
+      "rust_refs": [
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs:932-999",
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/controller.rs:9-24,213-224",
+        "rust/apps/dsh-gpui/src/workspace_files.rs:444-516",
+        "integration-wiring-scan.json"
+      ],
+      "severity": "medium",
+      "status": "confirmed-static-exact-candidate",
+      "title": "Per-directory loading/failure/truncation notes are not integrated; empty/hidden-only support is only partial"
+    },
+    {
+      "fleet45_overlap": "residual",
+      "fleet51_verification": "Re-extracted exact candidate 43a8b500 with git show. Behavior-bearing ui-sidebar-files view/controller/model/locales and workspace_files.rs are byte-identical to fleet50; focused main workspace/search functions are byte-identical to fleet50 despite broader central refactors; fresh exact-candidate scans/probes confirm the same behavior-bearing integration gaps. No conclusion was copied without a candidate scan, hash, or probe.",
+      "id": "D7",
+      "notes": "The unresolved target still binds None in byte-identical focused workspace functions, while the normal navigator renders; noWorkspace remains a dictionary-only dead key.",
+      "oracle_refs": [
+        "packages/client/ui-sidebar-files/src/client/FilesBody.tsx:60-72"
+      ],
+      "reproduction": "Open the files surface while the active Session has no resolvable workspace directory. Oracle renders localized noWorkspace. Candidate either explicitly binds None and still renders the normal files shell with an empty root path/tree, or falls back to the launch/manual workspace for a cwd-less known Session; noWorkspace is a dead dictionary key.",
+      "rust_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:2463-2527,11267-11324,16259-16287",
+        "rendered-key-scan.json"
+      ],
+      "severity": "low-medium",
+      "status": "confirmed-static-exact-candidate",
+      "title": "Localized noWorkspace state is still absent"
+    },
+    {
+      "fleet45_overlap": "residual",
+      "fleet51_verification": "Re-extracted exact candidate 43a8b500 with git show. Behavior-bearing ui-sidebar-files view/controller/model/locales and workspace_files.rs are byte-identical to fleet50; focused main workspace/search functions are byte-identical to fleet50 despite broader central refactors; fresh exact-candidate scans/probes confirm the same behavior-bearing integration gaps. No conclusion was copied without a candidate scan, hash, or probe.",
+      "id": "D8",
+      "notes": "Synthesized ancestor directories make the divergence especially visible.",
+      "oracle_refs": [
+        "packages/client/ui-sidebar-files/src/client/face.ts:532-538",
+        "packages/api/workspace-files/src/search.ts:90-120"
+      ],
+      "reproduction": "Search a term matching both a directory and files beneath it. Oracle count is answer.value.matches.length, including directory matches; candidate counts only rendered rows whose kind is File, and reuses that file-only count for search.truncated.",
+      "rust_refs": [
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs:682-714,990-1004",
+        "rust/apps/dsh-gpui/src/workspace_files.rs:623-668"
+      ],
+      "severity": "low",
+      "status": "confirmed-static-exact-candidate",
+      "title": "Result-count semantics still diverge"
+    },
+    {
+      "fleet45_overlap": "residual/latent",
+      "fleet51_verification": "Re-extracted exact candidate 43a8b500 with git show. Behavior-bearing ui-sidebar-files view/controller/model/locales and workspace_files.rs are byte-identical to fleet50; focused main workspace/search functions are byte-identical to fleet50 despite broader central refactors; fresh exact-candidate scans/probes confirm the same behavior-bearing integration gaps. No conclusion was copied without a candidate scan, hash, or probe.",
+      "id": "D9",
+      "notes": "Dictionary completeness currently prevents user-visible fallback divergence for shipped keys, so severity remains low. Production locale fallback/interpolation code is byte-identical.",
+      "oracle_refs": [
+        "packages/client/locale/src/client/index.ts:356-377,470-487"
+      ],
+      "reproduction": "This is latent with today’s complete one-placeholder dictionaries: if a non-Chinese locale lacks a key that exists in zh but not en, Rust shows Chinese while oracle stops at its declared chain/English; replacement text containing a later placeholder can be re-substituted by Rust’s sequential replace but not by oracle’s single regex pass.",
+      "rust_refs": [
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/locales.rs:945-988"
+      ],
+      "severity": "low",
+      "status": "confirmed-static-exact-candidate",
+      "title": "Locale fallback chain and interpolation semantics still diverge"
+    },
+    {
+      "fleet45_overlap": "residual",
+      "fleet51_verification": "Re-extracted exact candidate 43a8b500 with git show. Behavior-bearing ui-sidebar-files view/controller/model/locales and workspace_files.rs are byte-identical to fleet50; focused main workspace/search functions are byte-identical to fleet50 despite broader central refactors; fresh exact-candidate scans/probes confirm the same behavior-bearing integration gaps. No conclusion was copied without a candidate scan, hash, or probe.",
+      "id": "D10",
+      "notes": "view.rs is byte-identical at exact candidate; central visual parity work did not change this flat-row structure. Runtime screenshot blocked, but the geometric difference is directly determined by layout construction.",
+      "oracle_refs": [
+        "packages/client/ui-sidebar-files/src/client/FileTree.tsx:219-238",
+        "packages/client/ui-sidebar-files/src/client/FileTree.module.css:8-42,56-69"
+      ],
+      "reproduction": "Expand nested/inner and hover or select beta.rs. Oracle nests a ul.level, so the child row box/fill begins 22px later; candidate flattens rows and puts 10+depth*22 inside left padding while the rounded fill still starts at the row’s full-width x origin.",
+      "rust_refs": [
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs:842-861"
+      ],
+      "severity": "medium",
+      "status": "confirmed-static-exact-candidate",
+      "title": "Nested row hover/selection fill geometry is still wrong"
+    },
+    {
+      "fleet45_overlap": "residual",
+      "fleet51_verification": "Re-extracted exact candidate 43a8b500 with git show. Behavior-bearing ui-sidebar-files view/controller/model/locales and workspace_files.rs are byte-identical to fleet50; focused main workspace/search functions are byte-identical to fleet50 despite broader central refactors; fresh exact-candidate scans/probes confirm the same behavior-bearing integration gaps. No conclusion was copied without a candidate scan, hash, or probe.",
+      "id": "D11",
+      "notes": "The older file2-before-file10 portion remains fixed, but the oracle collation contract is still not fully implemented.",
+      "oracle_refs": [
+        "packages/client/ui-sidebar-files/src/client/FileTree.tsx:184-192"
+      ],
+      "reproduction": "List/search siblings ä.txt, é.txt, e.txt, z.txt. Oracle Intl.Collator(numeric:true,sensitivity:base) orders accented Latin letters with their base letters before z in the probe environment; candidate Unicode-scalar lowercase ordering places z before ä/é. Probe JSON shows oracle order [ä,é,e,file2,file10,z,中] versus candidate transcription [e,file2,file10,z,ä,é,中].",
+      "rust_refs": [
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/model.rs:64-112,252-276",
+        "unicode-order-highlight-probe.json"
+      ],
+      "severity": "low-medium",
+      "status": "confirmed-static-exact-candidate",
+      "title": "Sibling ordering is only ASCII-natural, not oracle Intl.Collator collation"
+    },
+    {
+      "fleet45_overlap": "residual",
+      "fleet51_verification": "Re-extracted exact candidate 43a8b500 with git show. Behavior-bearing ui-sidebar-files view/controller/model/locales and workspace_files.rs are byte-identical to fleet50; focused main workspace/search functions are byte-identical to fleet50 despite broader central refactors; fresh exact-candidate scans/probes confirm the same behavior-bearing integration gaps. No conclusion was copied without a candidate scan, hash, or probe.",
+      "id": "D12",
+      "notes": "Fresh rg probe emitted only real.txt and not link.txt; candidate conversion still presents symlinks as file leaves.",
+      "oracle_refs": [
+        "packages/api/workspace-files/src/search.ts:1-18,44-120"
+      ],
+      "reproduction": "Use nested .gitignore files, negation/glob ignore rules, symlinked files, or workspaces exceeding 20,000 files/500 matches. Oracle runs packaged rg with native ignore behavior, excludes links, uses configurable defaults with timeout/cancellation and independent incomplete; candidate hand-walks directories, treats symlinks as searchable file leaves, applies only literal root .gitignore entries, hardcodes 500/20,000, has no timeout, and merges incomplete.",
+      "rust_refs": [
+        "rust/apps/dsh-gpui/src/workspace_files.rs:38-40,426-440,518-668",
+        "ripgrep-symlink-probe.json"
+      ],
+      "severity": "high",
+      "status": "confirmed-static-exact-candidate",
+      "title": "Backend search semantics are still not the oracle ripgrep contract"
+    },
+    {
+      "fleet45_overlap": "residual",
+      "fleet51_verification": "Re-extracted exact candidate 43a8b500 with git show. Behavior-bearing ui-sidebar-files view/controller/model/locales and workspace_files.rs are byte-identical to fleet50; focused main workspace/search functions are byte-identical to fleet50 despite broader central refactors; fresh exact-candidate scans/probes confirm the same behavior-bearing integration gaps. No conclusion was copied without a candidate scan, hash, or probe.",
+      "id": "D13",
+      "notes": "The visual branch exists, but exact candidate still lacks the host state transition.",
+      "oracle_refs": [
+        "packages/client/ui-sidebar-files/src/client/FileNavigator.tsx:393-404",
+        "packages/client/ui-sidebar-files/src/client/store.ts:438-447"
+      ],
+      "reproduction": "Type a query in a large workspace. During the 150ms debounce and filesystem scan, oracle shows the StateDot pending indicator and aria-busy; candidate never calls set_search_pending, so the status row behaves as if the prior/current rows are settled.",
+      "rust_refs": [
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs:682-714",
+        "rust/apps/dsh-gpui/src/main.rs:10151-10201",
+        "integration-wiring-scan.json"
+      ],
+      "severity": "low-medium",
+      "status": "confirmed-static-exact-candidate",
+      "title": "Search-pending status is never wired, so the integrated UI shows no ongoing-search indicator"
+    },
+    {
+      "fleet45_overlap": "residual",
+      "fleet51_verification": "Re-extracted exact candidate 43a8b500 with git show. Behavior-bearing ui-sidebar-files view/controller/model/locales and workspace_files.rs are byte-identical to fleet50; focused main workspace/search functions are byte-identical to fleet50 despite broader central refactors; fresh exact-candidate scans/probes confirm the same behavior-bearing integration gaps. No conclusion was copied without a candidate scan, hash, or probe.",
+      "id": "D14",
+      "notes": "This is independent of D1: typing ASCII i is enough; Unicode input rejection does not mask it.",
+      "oracle_refs": [
+        "packages/client/ui-sidebar-files/src/client/search-tree.ts:61-74"
+      ],
+      "reproduction": "Create İx.txt and search i (plain ASCII input suffices). Rust lowercases to i̇x.txt, finds byte range 0..1, then slices the original UTF-8 string inside the two-byte İ character; probe marks panic_if_sliced=true. Oracle uses a Unicode-aware case-insensitive regexp and valid string ranges.",
+      "rust_refs": [
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/model.rs:114-132",
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs:899-929",
+        "unicode-order-highlight-probe.json"
+      ],
+      "severity": "high",
+      "status": "confirmed-static-exact-candidate",
+      "title": "Unicode case-expansion highlight ranges can mis-highlight or panic on invalid UTF-8 byte boundaries"
+    },
+    {
+      "fleet45_overlap": "changed/partially-fixed",
+      "fleet51_verification": "Re-extracted exact candidate 43a8b500 with git show. Behavior-bearing ui-sidebar-files view/controller/model/locales and workspace_files.rs are byte-identical to fleet50; focused main workspace/search functions are byte-identical to fleet50 despite broader central refactors; fresh exact-candidate scans/probes confirm the same behavior-bearing integration gaps. No conclusion was copied without a candidate scan, hash, or probe.",
+      "id": "D15",
+      "notes": "The exact fleet45 regression “every 2 seconds” remains fixed: start_workspace_polling and its 2s timer are absent and watcher-driven refresh remains. The smaller loading-preservation divergence remains, so this is a changed residual rather than fully fixed.",
+      "oracle_refs": [
+        "packages/client/ui-sidebar-files/src/client/store.ts:326-336",
+        "packages/client/ui-sidebar-files/src/client/workspace-tree.ts:89-120"
+      ],
+      "reproduction": "Open the Files page with a populated tree, then press the page reload control or cause a watched filesystem invalidation. refresh_workspace sets root_loading true and the view chooses the loading branch instead of existing rows. Oracle marks a ready level refreshing while keeping entries visible.",
+      "rust_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:10046-10097",
+        "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs:741-742",
+        "integration-wiring-scan.json",
+        "source-identity.json"
+      ],
+      "severity": "low-medium",
+      "status": "confirmed-static-exact-candidate",
+      "title": "Refresh loading still replaces settled rows; the fleet45 every-2-second trigger is fixed"
+    }
+  ],
+  "fixed_fleet45_defects": [],
+  "fleet50_to_fleet51_drift": "At exact candidate 43a8b500, ui-sidebar-files view/controller/model/locales and workspace_files.rs are byte-identical to fleet50 2af33fae. Although main.rs as a whole changed, focused workspace/search functions navigator_changed, apply_file_entries, file_workspace_target_for_session, file_workspace_target_with_hint, refresh_workspace, spawn_workspace_search, and rebind_file_workspace are byte-identical to fleet50. Fresh scans at exact candidate still find no search/directory state host integration, no RetrySearch arm, no noWorkspace render, no ripgrep backend, and no two-second polling.",
+  "new_defects": [],
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "partially_fixed_or_changed_fleet45_defects": [
+    "D5",
+    "D15"
+  ],
+  "residual_fleet45_defects": [
+    "D1",
+    "D2",
+    "D3",
+    "D4",
+    "D5",
+    "D6",
+    "D7",
+    "D8",
+    "D9",
+    "D10",
+    "D11",
+    "D12",
+    "D13",
+    "D14",
+    "D15"
+  ],
+  "stale_fleet45_evidence": [
+    "fleet45 D5 right-click mutation literals “New file”, “New folder”, “Rename”, and “Delete” remain absent because the context menu shape changed; this does not fix the active hardcoded Files tab title",
+    "fleet45 D15 periodic two-second polling trigger remains absent; refresh-time loading replacement remains"
+  ],
+  "validated_at": "2026-11-29T09:30:05.745571Z",
+  "validation_method": "exact git-show source extraction at 43a8b500 plus mechanical oracle comparison/probes; runtime GUI blocked because another fleet51 lane owned the runtime lock and manifest mtime fields did not match binary filesystem mtimes, so no process was launched"
+}

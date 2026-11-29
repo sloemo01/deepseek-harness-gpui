@@ -1,0 +1,38 @@
+--- packages/client/ui-chat/src/client/chat/AssistantMarkdown.tsx:83-110
+    83	    switch (block.kind) {
+    84	      case 'text':
+    85	        rendered.push(
+    86	          <MarkdownText
+    87	            key={i}
+    88	            text={block.text}
+    89	            streaming={streaming}
+    90	            labels={labels}
+    91	            fileMentions={mentions}
+    92	            pathImages={pathImages}
+    93	            textInteractionSource={textInteractionSource}
+    94	          />,
+    95	        )
+    96	        break
+    97	      case 'reasoning':
+    98	        if (block.text.trim() === '') break
+    99	        rendered.push(
+   100	          <ProcessReasoning
+   101	            key={i}
+   102	            hidden={reasoningHidden}
+   103	            reveal={revealProcess}
+   104	            useGroupAction={useGroupAction}
+   105	          >
+   106	            <ReasoningRow text={block.text} running={streaming && i === last} usePresentation={usePresentation}
+   107	              useDisclosure={useDisclosure} renderSlot={renderSlot} textInteractionSource={textInteractionSource} t={t} />
+   108	          </ProcessReasoning>,
+   109	        )
+   110	        break
+--- packages/client/ui-chat/src/client/chat/AssistantMarkdown.tsx:148-155
+   148	  return (
+   149	    <div className={css.root} data-streaming={streaming || undefined}>
+   150	      <div className={css.body}>
+   151	        {rendered}
+   152	        {interrupted && (groupPart === undefined || groupPart === 'response'
+   153	          || !blocks.some(block => block.kind !== 'reasoning' && block.kind !== 'tool-call'))
+   154	          && <span className={css.stopped}>{t('message.stopped')}</span>}
+   155	      </div>

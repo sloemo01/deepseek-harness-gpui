@@ -1,0 +1,21 @@
+{
+ "generated_at": "2026-11-29T09:39:01Z",
+ "candidate": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+ "probes": {
+  "presentation_policy_not_referenced_by_production_shell": true,
+  "production_completed_process_rows_read_no_chat_preferences": true,
+  "transcript_user_fixed_14_22": true,
+  "assistant_markdown_body_now_theme_scaled": true,
+  "inline_code_missing_code_font_family_and_size": true,
+  "font_fallback_first_only": true,
+  "assistant_markdown_handler_none": true,
+  "transcript_direct_rpc_no_revision": true,
+  "enter_direct_rpc_no_revision": true,
+  "popupselect_absent": true,
+  "session_permission_compact_false_count": 2,
+  "permission_error_appended_as_sibling": true,
+  "settings_general_rust_only_group_copy_keys": 5,
+  "general_row_order_matches_oracle": false
+ },
+ "notes": "primitive_markdown_no_theme_font_sizes is true but no longer sufficient for production fenced-code parity because u115a/markdown_view.rs now implements fenced code with theme typography; the residual production defect is narrowed to inline code/remaining hardcoded surfaces."
+}

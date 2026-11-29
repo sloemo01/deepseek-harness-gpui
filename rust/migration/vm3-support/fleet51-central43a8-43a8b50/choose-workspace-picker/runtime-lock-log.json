@@ -1,0 +1,19 @@
+{
+  "lock": "/tmp/dsh51-runtime-lock",
+  "policy": "atomic mkdir only; this lane never removed or stole another owner",
+  "observations": [
+    {"utc":"2026-11-29T09:26:50Z","owner":"lane=sync-session-multiclient-residual pid=72178"},
+    {"utc":"2026-11-29T09:28:03Z","owner":"lane=right-sidebar-start-cards-residual pid=82629"},
+    {"utc":"2026-11-29T09:32:58Z","owner":"lane=terminal-basic-lifecycle-residual pid=56879"},
+    {"utc":"2026-11-29T09:34:01Z","owner":"lane=workspace-rows-icons-visual pid=68864"},
+    {"utc":"2026-11-29T09:34:25Z","owner":"lane=file-glob-grep-tools-residual pid=18773"},
+    {"utc":"2026-11-29T09:35:34.425972Z","owner":"lane=choose-workspace-picker pid=65910","event":"first lane acquisition"},
+    {"utc":"2026-11-29T09:35:47.916741Z","owner":"lane=choose-workspace-picker pid=65910","event":"released after lane harness fatal, before picker interaction"},
+    {"utc":"2026-11-29T09:36:41.336212Z","owner":"lane=runtime-smoke-version-preview pid=92248"},
+    {"utc":"2026-11-29T09:36:57Z","owner":"lane=file-glob-grep-tools-residual pid=95719"},
+    {"utc":"2026-11-29T09:41:01Z","owner":"lane=commands-compact-export-feedback-residual pid=1366"},
+    {"utc":"2026-11-29T09:41:16Z","owner":"lane=file-glob-grep-tools-residual pid=10282"},
+    {"utc":"2026-11-29T09:44:12Z","owner":"lane=file-glob-grep-tools-residual pid=10282","event":"still owned while choose-workspace-picker second driver waited"}
+  ],
+  "lane_harness_note": "The first acquisition seeded workspaces and launched exact dsh-gpui but the copied fleet48 macgui helper lacked ctypes pointer signatures and failed before the first click. This was a lane harness defect, not product evidence. The helper was replaced with the proven fleet51 typed version and the driver was restarted; the second driver hash-preflighted again and waited without stealing the lock."
+}

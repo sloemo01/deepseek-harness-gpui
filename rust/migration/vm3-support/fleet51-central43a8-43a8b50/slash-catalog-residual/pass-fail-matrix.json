@@ -1,0 +1,77 @@
+[
+  {
+    "surface": "trigger token detection",
+    "status": "pass",
+    "evidence": "u141b detect_trigger used; unit evolved (+replacement.rs/view.rs) but detection semantics retained"
+  },
+  {
+    "surface": "inline position hides input commands",
+    "status": "pass",
+    "evidence": "main.rs:12921-12925 Leading-or-no-input filter matches oracle service.ts:250"
+  },
+  {
+    "surface": "empty-query usage ordering",
+    "status": "partial",
+    "evidence": "main.rs:12968-12985 exact-name ordering incl. dead model arm; file/model rows never produced"
+  },
+  {
+    "surface": "typed query name/label keys",
+    "status": "partial",
+    "evidence": "main.rs:12958-12966 key shape matches; ranking fails SLASH-CATALOG-006"
+  },
+  {
+    "surface": "empty/no-match closure",
+    "status": "pass-with-residual",
+    "evidence": "main.rs:19145-19147 none when !loading && empty; SLASH-CATALOG-010 generations residual"
+  },
+  {
+    "surface": "loading skeleton",
+    "status": "partial",
+    "evidence": "aggregate two-bar skeleton; not per-source"
+  },
+  {
+    "surface": "catalog contents host+skill+client",
+    "status": "fail",
+    "evidence": "SLASH-CATALOG-001/005/012"
+  },
+  {
+    "surface": "canonical built-in recognition",
+    "status": "fail",
+    "evidence": "SLASH-CATALOG-003 regressed: definitionId removed entirely"
+  },
+  {
+    "surface": "icons",
+    "status": "fail",
+    "evidence": "SLASH-CATALOG-007"
+  },
+  {
+    "surface": "blocked/frozen state",
+    "status": "fail",
+    "evidence": "SLASH-CATALOG-008"
+  },
+  {
+    "surface": "popupSelect integration",
+    "status": "fail",
+    "evidence": "SLASH-CATALOG-002"
+  },
+  {
+    "surface": "popupSelect filtering core",
+    "status": "pass-unused",
+    "evidence": "u144b uses shared TextSearchIndex; unreachable in product; u078a mismatch remains"
+  },
+  {
+    "surface": "plus launcher draft preservation",
+    "status": "fail",
+    "evidence": "SLASH-CATALOG-009"
+  },
+  {
+    "surface": "stale/failure cache semantics",
+    "status": "fail",
+    "evidence": "SLASH-CATALOG-004"
+  },
+  {
+    "surface": "runtime visual comparison",
+    "status": "not-run",
+    "evidence": "binary sha256 verified vs fleet51 manifest (built 2026-11-29T09:24:01Z); /tmp/dsh51-runtime-lock held by lane=workspace-relaunch-autoselect pid=72361 alive at acquisition attempt; never stolen; static evidence decisive"
+  }
+]

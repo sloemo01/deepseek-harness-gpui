@@ -1,0 +1,60 @@
+{
+ "total_diffs": 0,
+ "locales": {
+  "en": {
+   "oracle_count": 4,
+   "rust_count": 4,
+   "diff_count": 0,
+   "diffs": []
+  },
+  "zh": {
+   "oracle_count": 4,
+   "rust_count": 4,
+   "diff_count": 0,
+   "diffs": []
+  },
+  "ja": {
+   "oracle_count": 4,
+   "rust_count": 4,
+   "diff_count": 0,
+   "diffs": []
+  },
+  "es": {
+   "oracle_count": 4,
+   "rust_count": 4,
+   "diff_count": 0,
+   "diffs": []
+  },
+  "fr": {
+   "oracle_count": 4,
+   "rust_count": 4,
+   "diff_count": 0,
+   "diffs": []
+  },
+  "de": {
+   "oracle_count": 4,
+   "rust_count": 4,
+   "diff_count": 0,
+   "diffs": []
+  },
+  "ru": {
+   "oracle_count": 4,
+   "rust_count": 4,
+   "diff_count": 0,
+   "diffs": []
+  },
+  "pt": {
+   "oracle_count": 4,
+   "rust_count": 4,
+   "diff_count": 0,
+   "diffs": []
+  }
+ },
+ "oracle_path": "packages/client/ui-conversation/src/client/locales.ts",
+ "rust_path": "rust/crates/client/ui-conversation/src/units/u117a/locales.rs",
+ "prefix": "settings.enter.",
+ "oracle_sha256": "12d313cb3b487204371887e08fa1c630550d89fadfc58c52017456ce0400087e",
+ "rust_sha256": "33353909c60a2a8c59797af62f4fa7de213598fdd34d48d950e9030a8c0210b1",
+ "oracle_blob": "2186b0e80c8289399f5c35a4823bd0826f94f774",
+ "rust_blob": "c1e8c5d81128a2742f2c3507c01cf794aa23e962"
+}

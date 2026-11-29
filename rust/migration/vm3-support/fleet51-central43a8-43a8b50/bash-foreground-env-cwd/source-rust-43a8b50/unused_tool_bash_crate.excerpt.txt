@@ -1,0 +1,113 @@
+# exact candidate 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/shell/tool-bash/src/units/u111a/mod.rs
+    14	const DESCRIPTION: &str = concat!(
+    15	    "Execute a bash command (`bash -c`) and return its stdout/stderr. ",
+    16	    "Each call runs in a fresh shell; pass `workdir` instead of using `cd`. ",
+    17	    "Managed `$DSH_*` variables expose current harness environment facts. ",
+    18	    "Long output is truncated to its tail; the full output is saved to a file whose path is reported when available. ",
+    19	    "Provide `description` before `command` in the arguments. ",
+    20	    "Before any delete or move, verify that the resolved absolute target path is the intended one; never run it against a computed path you have not checked. ",
+    21	    "An unset variable expands to an empty string, so guard variables in such paths with `${VAR:?}`. ",
+    22	    "Commands may run under a file sandbox; a blocked file operation is reported as `[sandbox: file access denied under <mode> mode]`, a policy denial: do not retry another way.",
+    23	);
+    24	
+    25	#[derive(Deserialize)]
+    26	#[serde(rename_all = "camelCase", deny_unknown_fields)]
+    27	struct Args {
+    28	    #[serde(rename = "description")]
+    29	    _description: String,
+    30	    command: String,
+    31	    timeout_ms: Option<f64>,
+    32	    workdir: Option<PathBuf>,
+    33	}
+    34	
+    35	#[derive(Debug, Serialize)]
+    36	pub struct Stream {
+    37	    pub text: String,
+    38	    pub truncated: bool,
+    39	}
+    40	
+    41	impl From<OutputRead> for Stream {
+    42	    fn from(read: OutputRead) -> Self {
+    43	        Self {
+    44	            text: read.text().into_owned(),
+    45	            truncated: read.lossy,
+    46	        }
+    47	    }
+    64	impl Foreground {
+    65	    pub fn render(&self) -> String {
+    66	        fn stream_text(stream: &Stream) -> String {
+    67	            if stream.truncated {
+    68	                format!(
+    69	                    "{}\n[output truncated; full output: (unavailable)]",
+    70	                    stream.text
+    71	                )
+    72	            } else {
+    73	                stream.text.clone()
+    74	            }
+    75	        }
+    76	
+    77	        let mut body = stream_text(&self.stdout);
+    78	        let stderr = stream_text(&self.stderr);
+    79	        if !stderr.is_empty() {
+    80	            if !body.is_empty() && !body.ends_with('\n') {
+    81	                body.push('\n');
+    82	            }
+    83	            body.push_str("[stderr]\n");
+    84	            body.push_str(&stderr);
+    85	        }
+    86	        if body.is_empty() {
+    87	            body.push_str("(no output)");
+    88	        }
+    89	        let mut append_marker = |text: String| {
+    90	            if !body.ends_with('\n') {
+    91	                body.push('\n');
+    92	            }
+    93	            body.push_str(&text);
+    94	        };
+    95	        if self.timed_out {
+    96	            append_marker(format!("[timed out after {}ms]", self.timeout_ms));
+    97	        }
+    98	        if let Some(signal) = &self.signal {
+    99	            append_marker(format!("[killed by signal: {signal}]"));
+   100	        } else if let Some(code) = self.exit_code.filter(|&code| code != 0) {
+   101	            append_marker(format!("[exit code: {code}]"));
+   102	        }
+   103	        body
+   104	    }
+   117	    pub async fn run(&self, input: Value, context: &ToolContext) -> Result<Foreground, ToolError> {
+   118	        let args: Args = serde_json::from_value(input)
+   119	            .map_err(|error| ToolError::invalid_args(error.to_string()))?;
+   120	        let timeout = args
+   121	            .timeout_ms
+   122	            .map(|milliseconds| {
+   123	                Duration::try_from_secs_f64(milliseconds / 1000.0)
+   124	                    .ok()
+   125	                    .filter(|timeout| !timeout.is_zero())
+   126	                    .ok_or_else(|| {
+   127	                        ToolError::invalid_args("timeoutMs must be a positive finite number")
+   128	                    })
+   129	            })
+   130	            .transpose()?;
+   131	        context.check_cancelled()?;
+   132	        let cwd = args
+   133	            .workdir
+   134	            .as_ref()
+   135	            .map_or_else(|| context.cwd.clone(), |path| context.cwd.join(path));
+   136	        let cancellation = CancellationToken::default();
+   137	        let spec = self
+   138	            .shell
+   139	            .resolve(ShellRequest {
+   140	                command: args.command,
+   141	                cwd: Some(cwd.clone()),
+   142	                timeout,
+   143	                cancellation: cancellation.clone(),
+   144	                env: self
+   145	                    .environment
+   146	                    .iter()
+   147	                    .map(|(key, value)| (key.clone(), Some(value.clone())))
+   148	                    .collect(),
+   149	                ..Default::default()
+   150	            })
+   151	            .map_err(|error| ToolError::invalid_args(error.to_string()))?;
+   152	        let timeout_ms = u64::try_from(spec.timeout().as_millis()).unwrap_or(u64::MAX);
+   153	        let process = self.shell.execute(spec).map_err(spawn_failure)?;

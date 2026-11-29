@@ -1,0 +1,5 @@
+Exact command artifacts:
+- commands.log: source extraction, grep, diff, and runtime-probe commands with working directories.
+- logs/mechanical-grep-evidence.txt: corrected grep invocations with exact stdout/stderr/exit statuses.
+- runtime-lock-status.txt: serialized runtime-lock ownership observations and probe termination.
+No cargo builds, broad test suites, dependency installs, worktrees, commits, pushes, branch switches, or product-source edits were performed.

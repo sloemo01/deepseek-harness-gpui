@@ -1,0 +1,206 @@
+--- candidate rust/apps/dsh/src/desktop_remote.rs lines 748-823
+  748	/// Compose the native browser/desktop command plane and register its unary
+  749	/// Remote endpoints on the desktop Host router. The returned gateway is also
+  750	/// installed as the `/api/remote.mux` stream owner.
+  751	pub async fn install_desktop_remote(
+  752	    router: &mut RpcRouter,
+  753	    state_root: &Path,
+  754	    llm_runtime: Option<Arc<LlmRuntime>>,
+  755	    default_model: Option<Arc<AgentDefaultModelConfig>>,
+  756	    agent_presets: Option<Arc<AgentPresetRegistry>>,
+  757	    permission_presets: Option<PermissionPresetComposition>,
+  758	    plugin_manager: Option<Arc<PluginManager>>,
+  759	) -> anyhow::Result<Arc<TypertGatewayRuntime>> {
+  760	    let backend = dsh_app_web::backend::BrowserBackend::open_with_options(
+  761	        state_root,
+  762	        dsh_app_web::backend::BrowserBackendOptions {
+  763	            compose_plugin_manager: false,
+  764	            ..dsh_app_web::backend::BrowserBackendOptions::default()
+  765	        },
+  766	    )
+  767	    .await
+  768	    .map_err(|error| anyhow::anyhow!("desktop host backend failed to open: {error}"))?;
+  769	    if let Some(manager) = plugin_manager {
+  770	        backend.install_plugin_manager(manager);
+  771	    }
+  772	    let events = RemoteEventBroker::new(None);
+  773	    backend.install_settings_event_broker(events.clone());
+  774	    let dispatcher = dsh_app_web::backend::compose_dispatcher_with_backend_and_llm(
+  775	        backend.clone(),
+  776	        llm_runtime,
+  777	        default_model,
+  778	    );
+  779	    let dispatcher_unary_endpoints = dispatcher.unary_endpoints();
+  780	    let gateway = Arc::new(TypertGatewayRuntime::new(dispatcher, events));
+  781	
+  782	    if let Some(registry) = agent_presets {
+  783	        register(
+  784	            router,
+  785	            "agentPresets/list",
+  786	            Arc::new(AgentPresetListEndpoint {
+  787	                registry: registry.clone(),
+  788	            }),
+  789	        )?;
+  790	        register(
+  791	            router,
+  792	            "agentPresets/read",
+  793	            Arc::new(AgentPresetReadEndpoint { registry }),
+  794	        )?;
+  795	    }
+  796	    if let Some(composition) = permission_presets {
+  797	        register(
+  798	            router,
+  799	            "permissionPresets/catalog",
+  800	            Arc::new(PermissionCatalogEndpoint {
+  801	                service: permission_service(composition, backend)?,
+  802	            }),
+  803	        )?;
+  804	    }
+  805	
+  806	    // The desktop owner client may name every unary endpoint the composed
+  807	    // dispatcher implements, exactly as the oracle desktop Host exposes its
+  808	    // full gateway surface to the owner. Deriving the route set from the
+  809	    // dispatcher inventory — instead of a second handwritten copy — is the
+  810	    // durable fix for the missing-route defect class (`commands/list`,
+  811	    // `terminal/create` 404s): an implemented endpoint can never again be
+  812	    // left unregistered. The inventory is bounded by the dispatcher's
+  813	    // registered method set, and each registration is an Arc-owned endpoint
+  814	    // dropped with the router.
+  815	    for endpoint in dispatcher_unary_endpoints {
+  816	        let target: Arc<dyn RemoteEndpoint> = Arc::new(GatewayEndpoint {
+  817	            endpoint: endpoint.clone(),
+  818	            gateway: gateway.clone(),
+  819	        });
+  820	        register(router, &endpoint, target)?;
+  821	    }
+  822	
+  823	    Ok(gateway)
+--- candidate rust/apps/dsh/src/desktop_remote.rs lines 2306-2374
+ 2306	        // Oracle anchor: the desktop client names these unary endpoints
+ 2307	        // (oracle `packages/experimental/liveshare/src/endpoint-classification.ts`
+ 2308	        // enumerates the client-namable surface; the desktop owner client may
+ 2309	        // call all of them). Each pinned endpoint the clone has migrated must
+ 2310	        // stay implemented AND registered.
+ 2311	        const PINNED_ORACLE_UNARY: &[&str] = &[
+ 2312	            "commands/list",
+ 2313	            "session/list",
+ 2314	            "session/create",
+ 2315	            "session/rename",
+ 2316	            "session/prompt",
+ 2317	            "session/cancel",
+ 2318	            "session/fork",
+ 2319	            "session/attachment",
+ 2320	            "session/events",
+ 2321	            "session/search",
+ 2322	            "session/projections",
+ 2323	            "session/modelCatalog",
+ 2324	            "session/selectModel",
+ 2325	            "session/updateQueue",
+ 2326	            "workspace/initializeDefault",
+ 2327	            "workspace/create",
+ 2328	            "workspace/rename",
+ 2329	            "workspace/delete",
+ 2330	            "workspace/insertBefore",
+ 2331	            "workspace/insertSessionBefore",
+ 2332	            "workspace/archiveSession",
+ 2333	            "workspace/unarchiveSession",
+ 2334	            "workspace/pinSession",
+ 2335	            "workspace/unpinSession",
+ 2336	            "settings/describe",
+ 2337	            "settings/update",
+ 2338	            "settings/replace",
+ 2339	            "settings/mutate",
+ 2340	            "settings/openSettingsDocument",
+ 2341	            "credentials/describe",
+ 2342	            "credentials/set",
+ 2343	            "credentials/unset",
+ 2344	            "terminal/shells",
+ 2345	            "terminal/environment",
+ 2346	            "terminal/list",
+ 2347	            "terminal/create",
+ 2348	            "terminal/rename",
+ 2349	            "terminal/close",
+ 2350	            "llm/listProviders",
+ 2351	            "llm/listConfigurableProviders",
+ 2352	            "llm/discoverModels",
+ 2353	            "account/getState",
+ 2354	            "account/startSignIn",
+ 2355	            "account/cancelSignIn",
+ 2356	            "account/signOut",
+ 2357	            "account/getProfile",
+ 2358	            "account/getBalance",
+ 2359	            "account/hasRunningAccountTasks",
+ 2360	            "directoryPicker/pick",
+ 2361	            "directoryPicker/list",
+ 2362	            "directoryPicker/createDirectory",
+ 2363	        ];
+ 2364	        for endpoint in PINNED_ORACLE_UNARY {
+ 2365	            assert!(
+ 2366	                inventory.iter().any(|implemented| implemented == endpoint),
+ 2367	                "oracle unary endpoint {endpoint} lost its dispatcher implementation"
+ 2368	            );
+ 2369	            assert!(
+ 2370	                probe.has_endpoint(endpoint),
+ 2371	                "oracle unary endpoint {endpoint} is not registered on the desktop router"
+ 2372	            );
+ 2373	        }
+ 2374	    }
+--- candidate rust/apps/dsh/src/desktop_remote.rs lines 2376-2433
+ 2376	    /// Runtime-evidence regression: `commands/list` must serve the real
+ 2377	    /// backend-owned command registry for a live Session, not 404.
+ 2378	    #[tokio::test]
+ 2379	    async fn desktop_remote_commands_list_serves_the_session_command_catalog() {
+ 2380	        let root = tempfile::tempdir().unwrap();
+ 2381	        let mut router = RpcRouter::new(Arc::new(Admit));
+ 2382	        let gateway =
+ 2383	            install_desktop_remote(&mut router, root.path(), None, None, None, None, None)
+ 2384	                .await
+ 2385	                .expect("desktop remote composition installs");
+ 2386	        let state = Arc::new(HostState::new(router.with_gateway(gateway)));
+ 2387	
+ 2388	        let project = root.path().join("project");
+ 2389	        std::fs::create_dir_all(&project).unwrap();
+ 2390	        let workspace = unary(
+ 2391	            state.clone(),
+ 2392	            "workspace/create",
+ 2393	            json!({"request":{"path":project.display().to_string()}}),
+ 2394	        )
+ 2395	        .await;
+ 2396	        assert_eq!(
+ 2397	            workspace["result"]["ok"], true,
+ 2398	            "workspace/create failed: {workspace}"
+ 2399	        );
+ 2400	        let workspace_id = workspace["result"]["value"]["workspace"]["workspaceId"]
+ 2401	            .as_str()
+ 2402	            .expect("workspace id")
+ 2403	            .to_owned();
+ 2404	        let created = unary(
+ 2405	            state.clone(),
+ 2406	            "session/create",
+ 2407	            json!({"request":{"workspaceId":workspace_id}}),
+ 2408	        )
+ 2409	        .await;
+ 2410	        assert_eq!(
+ 2411	            created["result"]["ok"], true,
+ 2412	            "session/create failed: {created}"
+ 2413	        );
+ 2414	        let session_id = created["result"]["value"]["sessionId"]
+ 2415	            .as_str()
+ 2416	            .expect("session id")
+ 2417	            .to_owned();
+ 2418	
+ 2419	        let listed = unary(
+ 2420	            state.clone(),
+ 2421	            "commands/list",
+ 2422	            json!({"agentId": session_id}),
+ 2423	        )
+ 2424	        .await;
+ 2425	        assert_eq!(
+ 2426	            listed["result"]["ok"], true,
+ 2427	            "commands/list failed — the b1d60b2a47 404 defect regressed: {listed}"
+ 2428	        );
+ 2429	        assert!(
+ 2430	            listed["result"]["value"].is_array(),
+ 2431	            "commands/list returns the name-sorted descriptor array: {listed}"
+ 2432	        );
+ 2433	    }

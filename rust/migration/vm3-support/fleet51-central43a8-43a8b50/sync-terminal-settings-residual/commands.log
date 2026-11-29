@@ -1,0 +1,24 @@
+$ git show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/remote.rs   # cwd=/Users/devin/repos/deepseek-harness-gpui
+$ git show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/api/session-controller/src/units/u003/session.rs   # cwd=/Users/devin/repos/deepseek-harness-gpui
+$ git show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/api/session-controller/src/units/u003/assistant_stream.rs   # cwd=/Users/devin/repos/deepseek-harness-gpui
+$ git show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/api/session-controller/src/units/u003/wire.rs   # cwd=/Users/devin/repos/deepseek-harness-gpui
+$ git show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs   # cwd=/Users/devin/repos/deepseek-harness-gpui
+$ git show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/models_host.rs   # cwd=/Users/devin/repos/deepseek-harness-gpui
+$ git show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/model_picker.rs   # cwd=/Users/devin/repos/deepseek-harness-gpui
+$ git show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/api/terminal-controller/src/units/u004c/model.rs   # cwd=/Users/devin/repos/deepseek-harness-gpui
+$ git show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/api/terminal-controller/src/units/u004c/reconnect.rs   # cwd=/Users/devin/repos/deepseek-harness-gpui
+$ git show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/api/terminal-controller/src/units/u004b/terminal.rs   # cwd=/Users/devin/repos/deepseek-harness-gpui
+$ git show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/web/src/backend.rs   # cwd=/Users/devin/repos/deepseek-harness-gpui
+$ git show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-model-selection/src/units/u142b/mod.rs   # cwd=/Users/devin/repos/deepseek-harness-gpui
+$ git grep -n -F "$events/result" 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- rust/apps/dsh-gpui/src   # cwd=/Users/devin/repos/deepseek-harness-gpui
+$ git grep -n -F waterfall 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- rust/apps/dsh-gpui/src   # cwd=/Users/devin/repos/deepseek-harness-gpui
+$ git grep -n -E "parse_remote_event|RemoteEventDownlink|interaction::" 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- rust/apps/dsh-gpui/src   # cwd=/Users/devin/repos/deepseek-harness-gpui
+$ git grep -n -F revision 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- rust/crates/api/session-controller/src/units/u003/assistant_stream.rs   # cwd=/Users/devin/repos/deepseek-harness-gpui
+$ git grep -n -F translate_follow 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- rust   # cwd=/Users/devin/repos/deepseek-harness-gpui
+$ git grep -n -F '$events/result' 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- rust/apps/dsh-gpui/src   # corrected literal grep; cwd=/Users/devin/repos/deepseek-harness-gpui
+$ git grep -n -F waterfall 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- rust/apps/dsh-gpui/src   # corrected literal grep; cwd=/Users/devin/repos/deepseek-harness-gpui
+$ git grep -n -E 'parse_remote_event|RemoteEventDownlink|interaction::' 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- rust/apps/dsh-gpui/src   # corrected quoted regex; cwd=/Users/devin/repos/deepseek-harness-gpui
+$ git diff --stat 2af33fae601a4cfcadca2582fa313f4737286564 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- rust/apps/dsh-gpui/src/remote.rs rust/apps/dsh-gpui/src/main.rs rust/apps/dsh-gpui/src/models_host.rs rust/crates/api/session-controller/src/units/u003 rust/crates/api/terminal-controller rust/crates/client/ui-model-selection   # cwd=/Users/devin/repos/deepseek-harness-gpui
+$ python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/sync-terminal-settings-residual/run_runtime_probe.py   # started 2026-11-29T09:28:41Z; never acquired lock; terminated 09:32:12Z before launch
+$ python3 <main-diff-term-scan-generator>   # wrote logs/main-diff-term-scan.json; scan of git diff --unified=8 fleet50..candidate main.rs chunks for lane terms
+$ git show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/remote.rs   # terminal mux excerpt lines 994-1011,1054-1199; cwd=/Users/devin/repos/deepseek-harness-gpui

@@ -1,0 +1,1341 @@
+
+## focused composer paste handles only clipboard text — rust/crates/ui-prelude/src/composer_view.rs @ 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0
+
+### lines 191-208
+   191	                "c" | "x" if shortcut && !mods.alt && !mods.shift => {
+   192	                    let selection = self.draft.selection();
+   193	                    if !selection.is_empty() {
+   194	                        cx.write_to_clipboard(ClipboardItem::new_string(
+   195	                            self.draft.text()[selection].to_owned(),
+   196	                        ));
+   197	                        if key == "x" {
+   198	                            changed = self.draft.delete(Motion::Left);
+   199	                        }
+   200	                    }
+   201	                    false
+   202	                }
+   203	                "v" if shortcut && !mods.alt && !mods.shift => {
+   204	                    if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) {
+   205	                        changed = self.draft.insert(&text);
+   206	                    }
+   207	                    false
+   208	                }
+
+
+## dead document paste router policy — rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs @ 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0
+
+### lines 1-52
+     1	//! Document-level paste routing across mounted composers.
+     2	//!
+     3	//! The browser oracle reads DOM relationships directly. Native GPUI instead
+     4	//! receives those relationships as capabilities from the render adapter; this
+     5	//! module keeps the exact routing policy platform-neutral and testable.
+     6	
+     7	use std::collections::BTreeSet;
+     8	use std::sync::Arc;
+     9	
+    10	/// One clipboard file. `directory` mirrors `webkitGetAsEntry()?.isDirectory`.
+    11	#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+    12	pub struct ClipboardFile {
+    13	    pub id: String,
+    14	    pub name: String,
+    15	    pub directory: bool,
+    16	}
+    17	
+    18	/// Clipboard files in clipboard order plus directory member identities.
+    19	pub fn clipboard_files(items: &[ClipboardFile]) -> (Vec<ClipboardFile>, BTreeSet<String>) {
+    20	    let files = items.to_vec();
+    21	    let directories = items
+    22	        .iter()
+    23	        .filter(|item| item.directory)
+    24	        .map(|item| item.id.clone())
+    25	        .collect();
+    26	    (files, directories)
+    27	}
+    28	
+    29	/// Composer paste destination fact/capability facade supplied by a native adapter.
+    30	pub trait ComposerFileIntakeTarget {
+    31	    /// Stable target identity.
+    32	    fn id(&self) -> usize;
+    33	    /// Whether the target's card is connected, outside hidden/inert subtrees,
+    34	    /// and inside the foreground modal when one exists.
+    35	    fn addressable(&self) -> bool;
+    36	    /// Whether this composer can currently accept files.
+    37	    fn accepts(&self) -> bool;
+    38	    /// Whether this is the main Conversation occurrence.
+    39	    fn main_occurrence(&self) -> bool;
+    40	    /// Whether focus is inside this composer's card.
+    41	    fn contains_focus(&self) -> bool;
+    42	    /// Receive files and directory identities.
+    43	    fn add(&self, files: Vec<ClipboardFile>, directories: Option<BTreeSet<String>>);
+    44	}
+    45	
+    46	/// Paste payload after the native event adapter has applied browser-equivalent
+    47	/// early-outs (`defaultPrevented`, editable-origin ownership, no file items).
+    48	pub struct PasteEvent {
+    49	    pub default_prevented: bool,
+    50	    pub origin_is_editable: bool,
+    51	    pub files: Vec<ClipboardFile>,
+    52	}
+
+### lines 120-156
+   120	    /// Most recently focused accepting composer, otherwise the main composer.
+   121	    pub fn paste_target(&self) -> Option<Arc<dyn ComposerFileIntakeTarget>> {
+   122	        let inner = self.inner.lock().expect("file intake poisoned");
+   123	        let candidates: Vec<_> = Self::addressable(&inner)
+   124	            .filter(|target| target.accepts())
+   125	            .cloned()
+   126	            .collect();
+   127	        if let Some(focused) = inner.focused {
+   128	            if let Some(target) = candidates.iter().find(|target| target.id() == focused) {
+   129	                return Some(Arc::clone(target));
+   130	            }
+   131	        }
+   132	        candidates
+   133	            .into_iter()
+   134	            .find(|target| target.main_occurrence())
+   135	    }
+   136	
+   137	    /// Route one document paste. Returns true when the event was consumed.
+   138	    pub fn paste(&self, event: PasteEvent) -> bool {
+   139	        if event.default_prevented || event.origin_is_editable || event.files.is_empty() {
+   140	            return false;
+   141	        }
+   142	        let Some(target) = self.paste_target() else {
+   143	            return false;
+   144	        };
+   145	        let directories: BTreeSet<String> = event
+   146	            .files
+   147	            .iter()
+   148	            .filter(|file| file.directory)
+   149	            .map(|file| file.id.clone())
+   150	            .collect();
+   151	        target.add(
+   152	            event.files,
+   153	            (!directories.is_empty()).then_some(directories),
+   154	        );
+   155	        true
+   156	    }
+
+
+## oracle-shaped keymap paste routing exists only platform-neutrally — rust/crates/client/ui-conversation/src/units/u121b/keymap.rs @ 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0
+
+### lines 327-356
+   327	    /// Paste routing: files are always offered to intake first; text suppresses
+   328	    /// the default and uses the shell sanitizer, while file-only paste is consumed.
+   329	    pub fn handle_paste(
+   330	        &mut self,
+   331	        payload: Option<&ComposerPastePayload>,
+   332	        handlers: &mut dyn ComposerKeymapHandlers,
+   333	    ) -> KeymapDisposition {
+   334	        let Some(payload) = payload else {
+   335	            return KeymapDisposition::Pass;
+   336	        };
+   337	        if !payload.files.is_empty() {
+   338	            handlers.intake_files(
+   339	                &payload.files,
+   340	                (!payload.directories.is_empty()).then_some(&payload.directories),
+   341	            );
+   342	        }
+   343	        if payload.text.is_empty() {
+   344	            return if payload.files.is_empty() {
+   345	                KeymapDisposition::Pass
+   346	            } else {
+   347	                KeymapDisposition::Consumed {
+   348	                    prevent_default: true,
+   349	                }
+   350	            };
+   351	        }
+   352	        handlers.paste_text(&payload.text);
+   353	        KeymapDisposition::Consumed {
+   354	            prevent_default: true,
+   355	        }
+   356	    }
+
+
+## correct drop capability derivation is not consumed by shell drop wiring — rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs @ 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0
+
+### lines 228-247
+   228	        steering_available,
+   229	        can_steer_queue,
+   230	        primary_stops,
+   231	        primary_retries,
+   232	        primary_disabled,
+   233	        interruptible,
+   234	        primary_submit_mode,
+   235	        plain_message_draft,
+   236	        primary_label_key,
+   237	        show_primary: !(if primary_stops {
+   238	            facts.cancel_denied
+   239	        } else {
+   240	            facts.prompt_denied
+   241	        }),
+   242	        can_accept_drop: !facts.upload_denied
+   243	            && facts.file_intake_available
+   244	            && (!facts.subagent || facts.continuable_subagent)
+   245	            && !locked
+   246	            && !machine_busy,
+   247	    }
+
+
+## dead oracle-shaped file/path classifier — rust/crates/client/ui-conversation/src/units/u121a/apply.rs @ 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0
+
+### lines 552-615
+   552	/// chip is a completed reference rather than a drill-down token.
+   553	pub fn format_completed_file_mention(path: &str) -> Option<String> {
+   554	    if unrepresentable_path(path) {
+   555	        return None;
+   556	    }
+   557	    if !path.chars().any(char::is_whitespace) {
+   558	        return Some(format!("@{path}"));
+   559	    }
+   560	    Some(format!("@\"{path}\""))
+   561	}
+   562	
+   563	/// Split a picked-file batch into uploads and file references using the exact
+   564	/// admission order and error precedence in the composer-bar inject callback.
+   565	pub fn classify_file_intake(
+   566	    files: &[HostFile],
+   567	    directories: &BTreeSet<String>,
+   568	    bridge: Option<&dyn HostPathBridge>,
+   569	) -> Result<FileIntakePlan, FileIntakeRejection> {
+   570	    let mut uploads = Vec::new();
+   571	    let mut references = Vec::new();
+   572	    for file in files {
+   573	        let directory = directories.contains(&file.id);
+   574	        if bridge.is_none() && directory {
+   575	            return Err(FileIntakeRejection::DirectoryDesktopOnly);
+   576	        }
+   577	        let path = bridge
+   578	            .map(|bridge| bridge.path_for(file))
+   579	            .unwrap_or_default();
+   580	        if directory && path.is_empty() {
+   581	            return Err(FileIntakeRejection::PathUnavailable);
+   582	        }
+   583	        if path.is_empty() || (!directory && is_image_media_type(&file.media_type)) {
+   584	            uploads.push(file.clone());
+   585	            continue;
+   586	        }
+   587	        let mention_path = if directory {
+   588	            format!("{path}/")
+   589	        } else {
+   590	            path.clone()
+   591	        };
+   592	        let Some(mention) = format_completed_file_mention(&mention_path) else {
+   593	            return Err(FileIntakeRejection::PathUnsupported);
+   594	        };
+   595	        let title = workspace_title_of(&path);
+   596	        let label = if title.is_empty() {
+   597	            file.name.as_str()
+   598	        } else {
+   599	            title
+   600	        };
+   601	        references.push(PlannedFileReference {
+   602	            mention,
+   603	            label: if directory {
+   604	                format!("{label}/")
+   605	            } else {
+   606	                label.to_string()
+   607	            },
+   608	            directory,
+   609	        });
+   610	    }
+   611	    Ok(FileIntakePlan {
+   612	        uploads,
+   613	        references,
+   614	    })
+   615	}
+
+
+## composer-container-only GPUI drop adapters — rust/apps/dsh-gpui/src/main.rs @ 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0
+
+### lines 19750-19764
+ 19750	                        .child({
+ 19751	                            let shell = cx.weak_entity();
+ 19752	                            div()
+ 19753	                                .size_full()
+ 19754	                                .drag_over::<gpui::ExternalPaths>(|style, _, _, _| {
+ 19755	                                    style.bg(gpui::blue().opacity(0.08))
+ 19756	                                })
+ 19757	                                .on_drop::<gpui::ExternalPaths>(move |paths, _, cx| {
+ 19758	                                    let paths = paths.paths().to_vec();
+ 19759	                                    let _ = shell.update(cx, |this, cx| {
+ 19760	                                        this.intake_composer_paths(&paths, cx);
+ 19761	                                    });
+ 19762	                                })
+ 19763	                                .child(self.composer(true, column, &snapshot, window, cx))
+ 19764	                        }),
+
+### lines 20285-20299
+ 20285	                        .child({
+ 20286	                            let shell = cx.weak_entity();
+ 20287	                            div()
+ 20288	                                .size_full()
+ 20289	                                .drag_over::<gpui::ExternalPaths>(|style, _, _, _| {
+ 20290	                                    style.bg(gpui::blue().opacity(0.08))
+ 20291	                                })
+ 20292	                                .on_drop::<gpui::ExternalPaths>(move |paths, _, cx| {
+ 20293	                                    let paths = paths.paths().to_vec();
+ 20294	                                    let _ = shell.update(cx, |this, cx| {
+ 20295	                                        this.intake_composer_paths(&paths, cx);
+ 20296	                                    });
+ 20297	                                })
+ 20298	                                .child(self.composer(false, column, &snapshot, window, cx))
+ 20299	                        }),
+
+
+## production shell path intake bypasses references and admission gate — rust/apps/dsh-gpui/src/main.rs @ 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0
+
+### lines 13213-13336
+ 13213	    fn intake_composer_paths(&mut self, paths: &[std::path::PathBuf], cx: &mut Context<Self>) {
+ 13214	        self.reconcile_composer_attachment_session(cx);
+ 13215	        let Some(session_id) = self
+ 13216	            .runtime
+ 13217	            .read(cx)
+ 13218	            .active_session_id
+ 13219	            .as_ref()
+ 13220	            .map(|session| session.as_str().to_owned())
+ 13221	        else {
+ 13222	            self.runtime.update(cx, |runtime, cx| {
+ 13223	                runtime.error = Some("File upload requires a connected session".to_owned());
+ 13224	                cx.notify();
+ 13225	            });
+ 13226	            return;
+ 13227	        };
+ 13228	        let Some(backend) = self.host_bridge.backend.clone() else {
+ 13229	            self.runtime.update(cx, |runtime, cx| {
+ 13230	                runtime.error = Some("File upload requires a connected Host".to_owned());
+ 13231	                cx.notify();
+ 13232	            });
+ 13233	            return;
+ 13234	        };
+ 13235	        let noncontinuable_child = self
+ 13236	            .runtime
+ 13237	            .read(cx)
+ 13238	            .session
+ 13239	            .as_ref()
+ 13240	            .and_then(|session| session.snapshot().subagent)
+ 13241	            .is_some_and(|address| address.mode != api::SubagentMode::Continuable);
+ 13242	        if noncontinuable_child {
+ 13243	            let text = cx.t(ns::CONVERSATION, "attachment.dropBlocked").to_string();
+ 13244	            self.runtime.update(cx, |runtime, cx| {
+ 13245	                runtime.error = Some(text);
+ 13246	                cx.notify();
+ 13247	            });
+ 13248	            return;
+ 13249	        }
+ 13250	        let files = paths
+ 13251	            .iter()
+ 13252	            .map(|path| {
+ 13253	                let media = composer_image_media_type(path);
+ 13254	                IntakeFile {
+ 13255	                    media_type: media
+ 13256	                        .map(|media| media.as_str().to_owned())
+ 13257	                        .unwrap_or_else(|| "application/octet-stream".to_owned()),
+ 13258	                    bytes: std::fs::metadata(path).map(|meta| meta.len()).unwrap_or(0),
+ 13259	                    directory: path.is_dir(),
+ 13260	                }
+ 13261	            })
+ 13262	            .collect::<Vec<_>>();
+ 13263	        let continuable_child = self
+ 13264	            .runtime
+ 13265	            .read(cx)
+ 13266	            .session
+ 13267	            .as_ref()
+ 13268	            .and_then(|session| session.snapshot().subagent)
+ 13269	            .is_some_and(|address| address.mode == api::SubagentMode::Continuable);
+ 13270	        let existing_images = self
+ 13271	            .composer_attachments
+ 13272	            .iter()
+ 13273	            .filter(|attachment| attachment.image)
+ 13274	            .collect::<Vec<_>>();
+ 13275	        if let Some(rejection) = intake_rejection(
+ 13276	            cx.global::<Catalog>().locale().code(),
+ 13277	            &files,
+ 13278	            existing_images.len(),
+ 13279	            existing_images
+ 13280	                .iter()
+ 13281	                .map(|attachment| attachment.bytes)
+ 13282	                .sum(),
+ 13283	            continuable_child,
+ 13284	            self.composer_image_limits(cx),
+ 13285	        ) {
+ 13286	            self.runtime.update(cx, |runtime, cx| {
+ 13287	                runtime.error = Some(rejection);
+ 13288	                cx.notify();
+ 13289	            });
+ 13290	            return;
+ 13291	        }
+ 13292	        let ordinary_session = self
+ 13293	            .runtime
+ 13294	            .read(cx)
+ 13295	            .session
+ 13296	            .as_ref()
+ 13297	            .is_some_and(|session| session.snapshot().subagent.is_none());
+ 13298	        for path in paths {
+ 13299	            if path.is_dir() {
+ 13300	                continue;
+ 13301	            }
+ 13302	            let name = path
+ 13303	                .file_name()
+ 13304	                .and_then(|name| name.to_str())
+ 13305	                .unwrap_or("file")
+ 13306	                .to_owned();
+ 13307	            let bytes = std::fs::metadata(path).map(|meta| meta.len()).unwrap_or(0);
+ 13308	            let media = composer_image_media_type(path);
+ 13309	            let id = uuid::Uuid::new_v4().to_string();
+ 13310	            let inline = media.is_some() && !ordinary_session;
+ 13311	            self.composer_attachments.push(NativeComposerAttachment {
+ 13312	                id: id.clone(),
+ 13313	                path: path.clone(),
+ 13314	                name: name.clone(),
+ 13315	                bytes,
+ 13316	                media_type: media.map(|media| media.as_str().to_owned()),
+ 13317	                image: media.is_some(),
+ 13318	                receipt_id: None,
+ 13319	                inline,
+ 13320	                uploading: !inline,
+ 13321	                progress: (!inline).then_some(0.0),
+ 13322	                failure: None,
+ 13323	            });
+ 13324	            if !inline {
+ 13325	                self.start_composer_attachment_upload(
+ 13326	                    id,
+ 13327	                    path.clone(),
+ 13328	                    name,
+ 13329	                    media,
+ 13330	                    session_id.clone(),
+ 13331	                    backend.clone(),
+ 13332	                );
+ 13333	            }
+ 13334	        }
+ 13335	        self.sync_composer_attachment_view(cx);
+ 13336	        cx.notify();
+
+
+## native attachment state erases refusal classification — rust/apps/dsh-gpui/src/main.rs @ 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0
+
+### lines 1443-1474
+  1443	/// One composer draft attachment retained by the native shell. `path` remains
+  1444	/// available for exact retry, while the Host receipt is the only prompt authority.
+  1445	#[derive(Clone, Debug)]
+  1446	struct NativeComposerAttachment {
+  1447	    id: String,
+  1448	    path: std::path::PathBuf,
+  1449	    name: String,
+  1450	    bytes: u64,
+  1451	    media_type: Option<String>,
+  1452	    image: bool,
+  1453	    receipt_id: Option<String>,
+  1454	    inline: bool,
+  1455	    uploading: bool,
+  1456	    progress: Option<f32>,
+  1457	    failure: Option<String>,
+  1458	}
+  1459	
+  1460	impl NativeComposerAttachment {
+  1461	    fn ready(&self) -> bool {
+  1462	        (self.inline || self.receipt_id.is_some()) && !self.uploading && self.failure.is_none()
+  1463	    }
+  1464	
+  1465	    fn upload_state(&self) -> ComposerUploadState {
+  1466	        if self.uploading {
+  1467	            ComposerUploadState::Loading(self.progress)
+  1468	        } else if self.failure.is_some() {
+  1469	            ComposerUploadState::Failed { retryable: true }
+  1470	        } else {
+  1471	            ComposerUploadState::Ready
+  1472	        }
+  1473	    }
+  1474	}
+
+### lines 1507-1569
+  1507	/// Upload through the migrated file-upload client and its Reqwest transport,
+  1508	/// authenticating the native client with the supervised Host's loopback cookie.
+  1509	async fn upload_composer_path(
+  1510	    backend: Arc<BackendController<ProcessBackend>>,
+  1511	    session_id: String,
+  1512	    path: std::path::PathBuf,
+  1513	    name: String,
+  1514	    image: Option<UploadImageMediaType>,
+  1515	    progress: dsh_client_file_upload::units::u167a::client::ProgressCallback,
+  1516	) -> Result<Value, String> {
+  1517	    let (base_url, cookie) = host_ready_metadata(&backend)
+  1518	        .await
+  1519	        .map_err(|error| error.describe())?;
+  1520	    let base_url = reqwest::Url::parse(&format!("{}/", base_url.trim_end_matches('/')))
+  1521	        .map_err(|error| format!("invalid Host URL: {error}"))?;
+  1522	    let mut headers = reqwest::header::HeaderMap::new();
+  1523	    headers.insert(
+  1524	        reqwest::header::COOKIE,
+  1525	        reqwest::header::HeaderValue::from_str(&cookie)
+  1526	            .map_err(|error| format!("invalid Host authentication cookie: {error}"))?,
+  1527	    );
+  1528	    let client = reqwest::Client::builder()
+  1529	        .default_headers(headers)
+  1530	        .build()
+  1531	        .map_err(|error| format!("file upload client construction failed: {error}"))?;
+  1532	    let runtime = FileUploadRuntime::new(
+  1533	        Arc::new(UnusableUploadRemote),
+  1534	        Arc::new(ReqwestUploadTransport::from_client(client, base_url)),
+  1535	    );
+  1536	    let bytes = tokio::fs::read(&path)
+  1537	        .await
+  1538	        .map_err(|error| format!("File read failed: {error}"))?;
+  1539	    let session_id = UploadSessionId::new(session_id);
+  1540	    let result = if let Some(media_type) = image {
+  1541	        runtime
+  1542	            .upload_image(
+  1543	                session_id,
+  1544	                bytes::Bytes::from(bytes),
+  1545	                media_type,
+  1546	                Some(name),
+  1547	                None,
+  1548	                Some(progress),
+  1549	            )
+  1550	            .await
+  1551	            .map(|receipt| receipt.map(|value| serde_json::to_value(value).unwrap_or(Value::Null)))
+  1552	    } else {
+  1553	        runtime
+  1554	            .upload(
+  1555	                session_id,
+  1556	                UploadData::Blob(bytes::Bytes::from(bytes)),
+  1557	                Some(name),
+  1558	                None,
+  1559	                Some(progress),
+  1560	            )
+  1561	            .await
+  1562	            .map(|receipt| receipt.map(|value| serde_json::to_value(value).unwrap_or(Value::Null)))
+  1563	    };
+  1564	    match result {
+  1565	        Ok(Ok(value)) => Ok(value),
+  1566	        Ok(Err(error)) => Err(error.message),
+  1567	        Err(error) => Err(error.to_string()),
+  1568	    }
+  1569	}
+
+### lines 13148-13181
+ 13148	    fn sync_composer_attachment_view(&mut self, cx: &mut Context<Self>) {
+ 13149	        let locale = cx.global::<Catalog>().locale();
+ 13150	        let accepting =
+ 13151	            self.runtime.read(cx).active_session_id.is_some() && self.host_bridge.backend.is_some();
+ 13152	        let items = self
+ 13153	            .composer_attachments
+ 13154	            .iter()
+ 13155	            .map(|attachment| {
+ 13156	                let upload = attachment.upload_state();
+ 13157	                if attachment.image {
+ 13158	                    let source = gpui::ImageSource::from(attachment.path.clone());
+ 13159	                    let mut projection = ComposerAttachmentProjection::image(
+ 13160	                        attachment.id.clone(),
+ 13161	                        attachment.name.clone(),
+ 13162	                        source.clone(),
+ 13163	                        source,
+ 13164	                        upload,
+ 13165	                    );
+ 13166	                    projection.bytes = Some(attachment.bytes as f64);
+ 13167	                    projection.refusal = None;
+ 13168	                    projection
+ 13169	                } else {
+ 13170	                    ComposerAttachmentProjection::file(
+ 13171	                        attachment.id.clone(),
+ 13172	                        attachment.name.clone(),
+ 13173	                        attachment.bytes as f64,
+ 13174	                        upload,
+ 13175	                    )
+ 13176	                }
+ 13177	            })
+ 13178	            .collect();
+ 13179	        self.composer_attachment_view.update(cx, |view, cx| {
+ 13180	            view.replace_projection(items, locale, accepting, None, cx);
+ 13181	        });
+
+
+## upload settlement and progress projection — rust/apps/dsh-gpui/src/main.rs @ 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0
+
+### lines 7327-7370
+  7327	            "composer-attachment/progress" => {
+  7328	                if let Ok(value) = event.result {
+  7329	                    let id = value.get("id").and_then(Value::as_str).unwrap_or("");
+  7330	                    let loaded = value.get("loaded").and_then(Value::as_f64);
+  7331	                    let total = value.get("total").and_then(Value::as_f64);
+  7332	                    if let Some(attachment) = self
+  7333	                        .composer_attachments
+  7334	                        .iter_mut()
+  7335	                        .find(|attachment| attachment.id == id)
+  7336	                    {
+  7337	                        attachment.progress = match (loaded, total) {
+  7338	                            (Some(loaded), Some(total)) if total > 0.0 => {
+  7339	                                Some((loaded / total).clamp(0.0, 1.0) as f32)
+  7340	                            }
+  7341	                            _ => None,
+  7342	                        };
+  7343	                    }
+  7344	                    self.sync_composer_attachment_view(cx);
+  7345	                }
+  7346	            }
+  7347	            "composer-attachment/settled" => {
+  7348	                if let Ok(value) = event.result {
+  7349	                    let id = value.get("id").and_then(Value::as_str).unwrap_or("");
+  7350	                    if let Some(attachment) = self
+  7351	                        .composer_attachments
+  7352	                        .iter_mut()
+  7353	                        .find(|attachment| attachment.id == id)
+  7354	                    {
+  7355	                        attachment.uploading = false;
+  7356	                        attachment.progress = None;
+  7357	                        if let Some(receipt) = value.get("receiptId").and_then(Value::as_str) {
+  7358	                            attachment.receipt_id = Some(receipt.to_owned());
+  7359	                            attachment.failure = None;
+  7360	                        } else {
+  7361	                            attachment.failure = value
+  7362	                                .get("error")
+  7363	                                .and_then(Value::as_str)
+  7364	                                .map(str::to_owned)
+  7365	                                .or_else(|| Some("Upload failed".to_owned()));
+  7366	                        }
+  7367	                    }
+  7368	                    self.sync_composer_attachment_view(cx);
+  7369	                }
+  7370	            }
+
+### lines 13437-13467
+ 13437	    fn composer_uploads_pending(&self) -> bool {
+ 13438	        self.composer_attachments.iter().any(|attachment| {
+ 13439	            attachment.uploading
+ 13440	                || (!attachment.inline
+ 13441	                    && attachment.receipt_id.is_none()
+ 13442	                    && attachment.failure.is_some())
+ 13443	        })
+ 13444	    }
+ 13445	
+ 13446	    fn composer_prompt_attachment_parts(&self) -> Vec<NativePromptAttachmentPart> {
+ 13447	        self.composer_attachments
+ 13448	            .iter()
+ 13449	            .filter(|attachment| attachment.ready())
+ 13450	            .map(|attachment| {
+ 13451	                if attachment.inline {
+ 13452	                    NativePromptAttachmentPart::InlineImage {
+ 13453	                        path: attachment.path.clone(),
+ 13454	                        media_type: attachment
+ 13455	                            .media_type
+ 13456	                            .clone()
+ 13457	                            .unwrap_or_else(|| "image/png".to_owned()),
+ 13458	                        name: Some(attachment.name.clone()),
+ 13459	                    }
+ 13460	                } else {
+ 13461	                    NativePromptAttachmentPart::Receipt(
+ 13462	                        attachment.receipt_id.clone().unwrap_or_default(),
+ 13463	                    )
+ 13464	                }
+ 13465	            })
+ 13466	            .collect()
+ 13467	    }
+
+### lines 13554-13614
+ 13554	    fn submit_composer_admission(
+ 13555	        &mut self,
+ 13556	        draft_text: String,
+ 13557	        input_mode: InputSubmitMode,
+ 13558	        cx: &mut Context<Self>,
+ 13559	    ) {
+ 13560	        if self.composer_submitting {
+ 13561	            return;
+ 13562	        }
+ 13563	        if self.composer_uploads_pending() {
+ 13564	            let text = cx.t(ns::CONVERSATION, "file.stillUploading").to_string();
+ 13565	            self.runtime.update(cx, |runtime, cx| {
+ 13566	                runtime.error = Some(text);
+ 13567	                cx.notify();
+ 13568	            });
+ 13569	            return;
+ 13570	        }
+ 13571	        let attachment_parts = self.composer_prompt_attachment_parts();
+ 13572	        let Some(body) = composer_submission_body(&draft_text).or(if attachment_parts.is_empty() {
+ 13573	            None
+ 13574	        } else {
+ 13575	            Some(String::new())
+ 13576	        }) else {
+ 13577	            return;
+ 13578	        };
+ 13579	        let echo_attachments = self
+ 13580	            .composer_attachments
+ 13581	            .iter()
+ 13582	            .filter(|attachment| attachment.ready())
+ 13583	            .map(|attachment| {
+ 13584	                if attachment.image {
+ 13585	                    api::PendingSubmissionAttachment::Image(api::session::PendingSubmissionImage {
+ 13586	                        preview_url: attachment.path.to_string_lossy().to_string(),
+ 13587	                        name: Some(attachment.name.clone()),
+ 13588	                        width: None,
+ 13589	                        height: None,
+ 13590	                    })
+ 13591	                } else {
+ 13592	                    api::PendingSubmissionAttachment::File(api::FileAttachmentRef {
+ 13593	                        id: attachment.receipt_id.clone().unwrap_or_default(),
+ 13594	                        name: Some(attachment.name.clone()),
+ 13595	                        media_type: attachment.media_type.clone(),
+ 13596	                        bytes: attachment.bytes,
+ 13597	                    })
+ 13598	                }
+ 13599	            })
+ 13600	            .collect();
+ 13601	        let prompt_mode = composer_prompt_mode(input_mode);
+ 13602	        let (accept_tx, mut accept_rx) = tokio::sync::mpsc::unbounded_channel();
+ 13603	        let on_accept: api::session::AcceptCallback = Arc::new(move || {
+ 13604	            let _ = accept_tx.send(());
+ 13605	        });
+ 13606	        let submission = self.runtime.update(cx, |runtime, _| {
+ 13607	            runtime.begin_text_submission(
+ 13608	                body,
+ 13609	                prompt_mode,
+ 13610	                echo_attachments,
+ 13611	                attachment_parts,
+ 13612	                Some(on_accept),
+ 13613	            )
+ 13614	        });
+
+
+## document surface/drop methods exist but have no GPUI production callers — rust/crates/client/ui-attachment/src/units/u146a/mod.rs @ 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0
+
+### lines 134-182
+   134	/// Whether a transfer is accepted for attachment processing.
+   135	///
+   136	/// Internal image drags count only over the composer card; external file drags are
+   137	/// document-wide. Unrelated mime types keep their native behavior.
+   138	pub fn transfer_drag(types: &[&str], over_composer: bool) -> Drag {
+   139	    let files = types.iter().any(|kind| *kind == "Files");
+   140	    let internal = types.iter().any(|kind| *kind == FILE_DRAG_TOKEN_TYPE);
+   141	    if !files && !internal {
+   142	        return Drag::Unrelated;
+   143	    }
+   144	    if internal && !over_composer {
+   145	        return Drag::Unrelated;
+   146	    }
+   147	    if internal {
+   148	        Drag::InternalImage
+   149	    } else {
+   150	        Drag::ExternalFiles
+   151	    }
+   152	}
+   153	
+   154	#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+   155	pub enum DropEffect {
+   156	    Copy,
+   157	    None,
+   158	}
+   159	
+   160	/// The drag-over effect published for a recognized attachment transfer.
+   161	pub fn drop_effect(can_accept: bool) -> DropEffect {
+   162	    if can_accept {
+   163	        DropEffect::Copy
+   164	    } else {
+   165	        DropEffect::None
+   166	    }
+   167	}
+   168	
+   169	/// Viewport-edge test from the document `dragleave` reset rule.
+   170	pub fn left_viewport(
+   171	    client_x: f32,
+   172	    client_y: f32,
+   173	    viewport_width: f32,
+   174	    viewport_height: f32,
+   175	) -> bool {
+   176	    client_x <= 0. || client_y <= 0. || client_x >= viewport_width || client_y >= viewport_height
+   177	}
+   178	
+   179	/// Whether a nonempty intake is forwarded to the owner's add-files callback.
+   180	pub fn forward_dropped<T>(files: &[Dropped<T>]) -> bool {
+   181	    !files.is_empty()
+   182	}
+
+### lines 184-245
+   184	#[derive(Default)]
+   185	pub struct Surface {
+   186	    drag_depth: usize,
+   187	    overlay: bool,
+   188	    preview: Option<String>,
+   189	}
+   190	
+   191	impl Surface {
+   192	    pub fn enter(&mut self, drag: Drag, over_composer: bool) -> bool {
+   193	        if !drag.recognized(over_composer) {
+   194	            return false;
+   195	        }
+   196	        self.drag_depth += 1;
+   197	        self.overlay |= drag == Drag::ExternalFiles;
+   198	        true
+   199	    }
+   200	
+   201	    pub fn leave(&mut self, drag: Drag, over_composer: bool, left_window: bool) {
+   202	        if drag.recognized(over_composer) {
+   203	            self.drag_depth = self.drag_depth.saturating_sub(1);
+   204	            if self.drag_depth == 0 || left_window {
+   205	                self.reset_drag();
+   206	            }
+   207	        }
+   208	    }
+   209	
+   210	    pub fn reset_drag(&mut self) {
+   211	        self.drag_depth = 0;
+   212	        self.overlay = false;
+   213	    }
+   214	
+   215	    pub fn overlay(&self) -> bool {
+   216	        self.overlay
+   217	    }
+   218	
+   219	    pub fn intake<T>(
+   220	        &mut self,
+   221	        drag: Drag,
+   222	        over_composer: bool,
+   223	        can_accept: bool,
+   224	        external: Vec<Dropped<T>>,
+   225	        internal: Option<T>,
+   226	    ) -> Intake<T> {
+   227	        if !drag.recognized(over_composer) {
+   228	            return Intake::Ignore;
+   229	        }
+   230	        self.reset_drag();
+   231	        if !can_accept {
+   232	            return Intake::Handled(Vec::new());
+   233	        }
+   234	        let files = if drag == Drag::InternalImage {
+   235	            internal.map_or(external, |item| {
+   236	                vec![Dropped {
+   237	                    item,
+   238	                    directory: false,
+   239	                }]
+   240	            })
+   241	        } else {
+   242	            external
+   243	        };
+   244	        Intake::Handled(files)
+   245	    }
+
+
+## attachment view refusal tooltip, overlay, and wheel bypass — rust/crates/client/ui-attachment/src/units/u146a/view.rs @ 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0
+
+### lines 230-264
+   230	    pub fn drag_enter(&mut self, drag: Drag, over_composer: bool, cx: &mut Context<Self>) -> bool {
+   231	        let recognized = self.surface.enter(drag, over_composer);
+   232	        if recognized {
+   233	            cx.notify();
+   234	        }
+   235	        recognized
+   236	    }
+   237	
+   238	    pub fn drag_leave(
+   239	        &mut self,
+   240	        drag: Drag,
+   241	        over_composer: bool,
+   242	        left_window: bool,
+   243	        cx: &mut Context<Self>,
+   244	    ) {
+   245	        self.surface.leave(drag, over_composer, left_window);
+   246	        cx.notify();
+   247	    }
+   248	
+   249	    pub fn drop_items<T>(
+   250	        &mut self,
+   251	        drag: Drag,
+   252	        over_composer: bool,
+   253	        external: Vec<Dropped<T>>,
+   254	        internal: Option<T>,
+   255	        cx: &mut Context<Self>,
+   256	    ) -> Intake<T> {
+   257	        let result = self
+   258	            .surface
+   259	            .intake(drag, over_composer, self.accepting, external, internal);
+   260	        if matches!(result, Intake::Handled(_)) {
+   261	            cx.notify();
+   262	        }
+   263	        result
+   264	    }
+
+### lines 688-713
+   688	        if (retry && item.image) || open {
+   689	            let label = if retry {
+   690	                self.label("file.retry", name)
+   691	            } else {
+   692	                message(self.locale, "image.openOriginal").into()
+   693	            };
+   694	            let action_id = item.id.clone();
+   695	            frame =
+   696	                interactive(frame, label, cx).on_click(cx.listener(move |this, _, window, cx| {
+   697	                    if retry {
+   698	                        cx.emit(AttachmentEvent::Retry(action_id.clone()));
+   699	                    } else {
+   700	                        this.open(action_id.clone(), window, cx);
+   701	                    }
+   702	                }));
+   703	        } else if refused && composer {
+   704	            frame = interactive(
+   705	                frame,
+   706	                item.refusal
+   707	                    .clone()
+   708	                    .unwrap_or_else(|| message(self.locale, "file.uploadFailed").to_owned())
+   709	                    .into(),
+   710	                cx,
+   711	            )
+   712	            .cursor_default();
+   713	        }
+
+### lines 1235-1243
+  1235	fn interactive(button: Stateful<Div>, label: SharedString, cx: &App) -> Stateful<Div> {
+  1236	    button
+  1237	        .focusable()
+  1238	        .tab_index(0)
+  1239	        .focus_ring_inset(cx)
+  1240	        .focus(|button| button.opacity(1.))
+  1241	        .cursor_pointer()
+  1242	        .tooltip(move |_, cx| cx.new(|_| Tooltip(label.clone())).into())
+  1243	}
+
+### lines 1284-1310
+  1284	            .track_scroll(&self.rail_scroll)
+  1285	            .on_scroll_wheel(cx.listener(
+  1286	                |this, event: &dsh_ui_prelude::gpui::ScrollWheelEvent, _, cx| {
+  1287	                    use dsh_ui_prelude::gpui::ScrollDelta;
+  1288	                    let (delta_x, delta_y, mode) = match event.delta {
+  1289	                        ScrollDelta::Pixels(delta) => (
+  1290	                            f32::from(delta.x),
+  1291	                            f32::from(delta.y),
+  1292	                            super::WheelDeltaMode::Pixel,
+  1293	                        ),
+  1294	                        ScrollDelta::Lines(delta) => {
+  1295	                            (delta.x, delta.y, super::WheelDeltaMode::Line)
+  1296	                        }
+  1297	                    };
+  1298	                    let client_width: f32 = this.rail_scroll.bounds().size.width.into();
+  1299	                    let step = if delta_y == 0. && delta_x != 0. {
+  1300	                        Some(delta_x)
+  1301	                    } else {
+  1302	                        super::rail_wheel_step(delta_x, delta_y, mode, client_width)
+  1303	                    };
+  1304	                    if let Some(step) = step {
+  1305	                        let offset = this.rail_scroll.offset();
+  1306	                        this.rail_scroll
+  1307	                            .set_offset(point(offset.x - px(step), offset.y));
+  1308	                        cx.stop_propagation();
+  1309	                        cx.notify();
+  1310	                    }
+
+### lines 1367-1384
+  1367	        let mut root = div()
+  1368	            .relative()
+  1369	            .min_w_0()
+  1370	            .when(composer, |root| root.px(px(10.)).pt(px(2.)).mb(px(-6.)))
+  1371	            .child(rail);
+  1372	        if self.surface.overlay() {
+  1373	            root = root.child(
+  1374	                deferred(
+  1375	                    anchored().position(point(px(0.), px(0.))).child(
+  1376	                        self.overlay(viewport.width.into(), cx)
+  1377	                            .relative()
+  1378	                            .w(viewport.width)
+  1379	                            .h(viewport.height),
+  1380	                    ),
+  1381	                )
+  1382	                .with_priority(2),
+  1383	            );
+  1384	        }
+
+
+## pure wheel helper correct but bypassed — rust/crates/client/ui-attachment/src/units/u146a/mod.rs @ 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0
+
+### lines 477-501
+   477	/// Convert the DOM wheel rule into horizontal rail travel.
+   478	///
+   479	/// Any tick with a vertical component is consumed. A diagonal pan keeps its
+   480	/// horizontal delta; otherwise vertical travel is normalized and clamped per tick.
+   481	/// Purely horizontal or zero-delta wheel events return `None` and remain native.
+   482	pub fn rail_wheel_step(
+   483	    delta_x: f32,
+   484	    delta_y: f32,
+   485	    mode: WheelDeltaMode,
+   486	    client_width: f32,
+   487	) -> Option<f32> {
+   488	    if delta_y == 0. {
+   489	        return None;
+   490	    }
+   491	    let scale = match mode {
+   492	        WheelDeltaMode::Pixel => 1.,
+   493	        WheelDeltaMode::Line => WHEEL_LINE_PX,
+   494	        WheelDeltaMode::Page => client_width,
+   495	    };
+   496	    Some(if delta_x != 0. {
+   497	        delta_x * scale
+   498	    } else {
+   499	        delta_y.signum() * (delta_y.abs() * scale).min(WHEEL_TICK_CLAMP_PX)
+   500	    })
+   501	}
+
+
+## legacy image object publication and oracle-shaped immutable file publication — rust/crates/attachment/attachment-local/src/units/u009b/canonical_store.rs @ 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0
+
+### lines 104-148
+   104	fn object_path(root: &Path, sha256: &str) -> PathBuf {
+   105	    root.join("objects").join(&sha256[..2]).join(sha256)
+   106	}
+   107	
+   108	/// Publish bytes as an immutable content-addressed object below `root`: a
+   109	/// temporary sibling plus rename so readers never observe a partial object,
+   110	/// with deduplication by digest when the object already exists.
+   111	async fn publish_object(root: &Path, sha256: &str, data: &[u8]) -> Result<(), CanonicalError> {
+   112	    let path = object_path(root, sha256);
+   113	    if tokio::fs::metadata(&path).await.is_ok() {
+   114	        return Ok(());
+   115	    }
+   116	    let parent = path.parent().expect("object path has shard parent");
+   117	    tokio::fs::create_dir_all(parent).await.map_err(|error| {
+   118	        CanonicalError::new(
+   119	            format!("unable to create attachment object directory: {error}"),
+   120	            "ATTACHMENT_WRITE_FAILED",
+   121	        )
+   122	    })?;
+   123	    let nonce = SystemTime::now()
+   124	        .duration_since(UNIX_EPOCH)
+   125	        .map(|duration| duration.as_nanos())
+   126	        .unwrap_or(0);
+   127	    let temporary = parent.join(format!(".{sha256}.tmp-{nonce}"));
+   128	    tokio::fs::write(&temporary, data).await.map_err(|error| {
+   129	        CanonicalError::new(
+   130	            format!("unable to write attachment object: {error}"),
+   131	            "ATTACHMENT_WRITE_FAILED",
+   132	        )
+   133	    })?;
+   134	    match tokio::fs::rename(&temporary, &path).await {
+   135	        Ok(()) => Ok(()),
+   136	        Err(error) => {
+   137	            let _ = tokio::fs::remove_file(&temporary).await;
+   138	            if tokio::fs::metadata(&path).await.is_ok() {
+   139	                Ok(())
+   140	            } else {
+   141	                Err(CanonicalError::new(
+   142	                    format!("unable to publish attachment object: {error}"),
+   143	                    "ATTACHMENT_WRITE_FAILED",
+   144	                ))
+   145	            }
+   146	        }
+   147	    }
+   148	}
+
+### lines 240-372
+   240	async fn stage_immutable_object(
+   241	    root: &Path,
+   242	    mut data: BoxStream<'static, Result<Bytes, std::io::Error>>,
+   243	) -> Result<StagedObject, CanonicalError> {
+   244	    use sha2::Digest as _;
+   245	    use tokio::io::AsyncWriteExt as _;
+   246	
+   247	    let staging = root.join("tmp");
+   248	    create_private_dir_all(&staging).await?;
+   249	    let temporary = staging.join(uuid::Uuid::new_v4().to_string());
+   250	    let mut staged = StagedObject {
+   251	        path: temporary,
+   252	        sha256: String::new(),
+   253	        bytes: 0,
+   254	        cleanup: true,
+   255	    };
+   256	    let mut file = tokio::fs::OpenOptions::new()
+   257	        .write(true)
+   258	        .create_new(true)
+   259	        .open(&staged.path)
+   260	        .await
+   261	        .map_err(|error| write_failure("write attachment object", error))?;
+   262	    #[cfg(unix)]
+   263	    {
+   264	        use std::os::unix::fs::PermissionsExt;
+   265	        tokio::fs::set_permissions(&staged.path, std::fs::Permissions::from_mode(0o600))
+   266	            .await
+   267	            .map_err(|error| write_failure("secure attachment staging object", error))?;
+   268	    }
+   269	    let mut hasher = sha2::Sha256::new();
+   270	    while let Some(chunk) = data.next().await {
+   271	        let chunk = chunk.map_err(|error| {
+   272	            CanonicalError::new(
+   273	                format!("unable to read attachment upload: {error}"),
+   274	                "ATTACHMENT_WRITE_FAILED",
+   275	            )
+   276	        })?;
+   277	        file.write_all(&chunk)
+   278	            .await
+   279	            .map_err(|error| write_failure("write attachment object", error))?;
+   280	        hasher.update(&chunk);
+   281	        staged.bytes = staged.bytes.saturating_add(chunk.len() as u64);
+   282	    }
+   283	    file.sync_all()
+   284	        .await
+   285	        .map_err(|error| write_failure("sync attachment object", error))?;
+   286	    drop(file);
+   287	    staged.sha256 = hasher
+   288	        .finalize()
+   289	        .iter()
+   290	        .map(|byte| format!("{byte:02x}"))
+   291	        .collect();
+   292	    Ok(staged)
+   293	}
+   294	
+   295	async fn make_readonly(path: &Path) -> Result<(), CanonicalError> {
+   296	    #[cfg(unix)]
+   297	    {
+   298	        use std::os::unix::fs::PermissionsExt;
+   299	        tokio::fs::set_permissions(path, std::fs::Permissions::from_mode(0o400))
+   300	            .await
+   301	            .map_err(|error| write_failure("protect attachment object", error))
+   302	    }
+   303	    #[cfg(not(unix))]
+   304	    {
+   305	        let mut permissions = tokio::fs::metadata(path)
+   306	            .await
+   307	            .map_err(|error| write_failure("protect attachment object", error))?
+   308	            .permissions();
+   309	        permissions.set_readonly(true);
+   310	        tokio::fs::set_permissions(path, permissions)
+   311	            .await
+   312	            .map_err(|error| write_failure("protect attachment object", error))
+   313	    }
+   314	}
+   315	
+   316	async fn publish_staged_object(
+   317	    root: &Path,
+   318	    target: &Path,
+   319	    mut staged: StagedObject,
+   320	) -> Result<(), CanonicalError> {
+   321	    let parent = target
+   322	        .parent()
+   323	        .expect("attachment object path has a parent");
+   324	    create_private_dir_all(parent).await?;
+   325	    match tokio::fs::hard_link(&staged.path, target).await {
+   326	        Ok(()) => {}
+   327	        Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
+   328	            let existing = digest_file(target)
+   329	                .await
+   330	                .map_err(|read_error| write_failure("verify attachment object", read_error))?;
+   331	            if existing != staged.sha256 {
+   332	                return Err(CanonicalError::new(
+   333	                    "Stored attachment failed integrity verification.",
+   334	                    "ATTACHMENT_CORRUPT",
+   335	                ));
+   336	            }
+   337	        }
+   338	        Err(error) => return Err(write_failure("publish attachment object", error)),
+   339	    }
+   340	    tokio::fs::remove_file(&staged.path)
+   341	        .await
+   342	        .map_err(|error| write_failure("remove attachment staging object", error))?;
+   343	    staged.cleanup = false;
+   344	    make_readonly(target).await?;
+   345	    sync_ancestors_below_root(root, parent).await
+   346	}
+   347	
+   348	async fn publish_immutable_alias(
+   349	    root: &Path,
+   350	    source: &Path,
+   351	    target: &Path,
+   352	    sha256: &str,
+   353	) -> Result<(), CanonicalError> {
+   354	    let parent = target.parent().expect("attachment alias path has a parent");
+   355	    create_private_dir_all(parent).await?;
+   356	    match tokio::fs::hard_link(source, target).await {
+   357	        Ok(()) => {}
+   358	        Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
+   359	            let existing = digest_file(target)
+   360	                .await
+   361	                .map_err(|read_error| write_failure("verify attachment alias", read_error))?;
+   362	            if existing != sha256 {
+   363	                return Err(CanonicalError::new(
+   364	                    "Stored attachment failed integrity verification.",
+   365	                    "ATTACHMENT_CORRUPT",
+   366	                ));
+   367	            }
+   368	        }
+   369	        Err(error) => return Err(write_failure("publish attachment alias", error)),
+   370	    }
+   371	    make_readonly(target).await?;
+   372	    sync_ancestors_below_root(root, parent).await
+
+### lines 438-496
+   438	/// Sanitize one caller display name into the oracle's safe stored leaf name.
+   439	/// Both client path separator styles are stripped, Windows-invalid characters
+   440	/// are replaced, device names are prefixed, and the result is bounded to 255
+   441	/// UTF-8 bytes without splitting a character.
+   442	fn file_leaf_name(value: Option<&str>) -> String {
+   443	    let Some(value) = value else {
+   444	        return "file".into();
+   445	    };
+   446	    let leaf = value.rsplit(['/', '\\']).next().unwrap_or(value);
+   447	    let mut clean = leaf
+   448	        .chars()
+   449	        .filter(|ch| !matches!(*ch, '\u{0}'..='\u{1f}' | '\u{7f}'))
+   450	        .map(|ch| {
+   451	            if matches!(ch, '<' | '>' | ':' | '"' | '|' | '?' | '*') {
+   452	                '_'
+   453	            } else {
+   454	                ch
+   455	            }
+   456	        })
+   457	        .collect::<String>()
+   458	        .trim()
+   459	        .trim_end_matches(['.', ' '])
+   460	        .to_owned();
+   461	    if is_windows_device_name(&clean) {
+   462	        clean = format!("_{clean}");
+   463	    }
+   464	    clean = utf8_prefix(&clean, 255)
+   465	        .trim_end_matches(['.', ' '])
+   466	        .to_owned();
+   467	    if clean.is_empty() || clean == "." || clean == ".." {
+   468	        "file".into()
+   469	    } else {
+   470	        clean
+   471	    }
+   472	}
+   473	
+   474	fn ensure_file_reference(reference: &FileAttachmentRef) -> Result<&str, CanonicalError> {
+   475	    let sha256 = attachment_digest(reference.attachment_id.as_str())?;
+   476	    if reference.name != file_leaf_name(Some(&reference.name)) {
+   477	        return Err(CanonicalError::new(
+   478	            "File attachment reference is invalid.",
+   479	            "INVALID_ATTACHMENT_REF",
+   480	        ));
+   481	    }
+   482	    Ok(sha256)
+   483	}
+   484	
+   485	fn stored_file_object_path(root: &Path, sha256: &str) -> PathBuf {
+   486	    root.join("file-objects").join(&sha256[..2]).join(sha256)
+   487	}
+   488	
+   489	fn stored_file_path(root: &Path, reference: &FileAttachmentRef) -> Result<PathBuf, CanonicalError> {
+   490	    let sha256 = ensure_file_reference(reference)?;
+   491	    Ok(root
+   492	        .join("files")
+   493	        .join(&sha256[..2])
+   494	        .join(sha256)
+   495	        .join(&reference.name))
+   496	}
+
+### lines 630-678
+   630	    async fn save_image(
+   631	        &self,
+   632	        input: SaveImageAttachment,
+   633	    ) -> Result<ImageAttachmentRef, CanonicalError> {
+   634	        let limits = self.limits.clone();
+   635	        let policy = self.policy;
+   636	        let prepared_input = input.clone();
+   637	        let (data, reference) = self
+   638	            .compression
+   639	            .run(async move { Self::prepare(&prepared_input, &limits, policy) })
+   640	            .await
+   641	            .map_err(canonical_error)??;
+   642	        let sha256 = attachment_digest(reference.attachment_id.as_str())?.to_owned();
+   643	        if sha256_hex(&data) != sha256 || data.len() as u64 != reference.bytes {
+   644	            return Err(CanonicalError::new(
+   645	                "Prepared attachment bytes do not match their reference.",
+   646	                "ATTACHMENT_CORRUPT",
+   647	            ));
+   648	        }
+   649	        publish_object(&self.root, &sha256, &data).await?;
+   650	        Ok(reference)
+   651	    }
+   652	
+   653	    async fn save_images(
+   654	        &self,
+   655	        inputs: Vec<SaveImageAttachment>,
+   656	    ) -> Result<Vec<ImageAttachmentRef>, CanonicalError> {
+   657	        self.validate_image_batch(&inputs)?;
+   658	        // Prepare every member before any publication so a refused batch
+   659	        // starts no writes, exactly as the oracle's saveImages.
+   660	        let mut prepared = Vec::with_capacity(inputs.len());
+   661	        for input in inputs {
+   662	            let limits = self.limits.clone();
+   663	            let policy = self.policy;
+   664	            prepared.push(
+   665	                self.compression
+   666	                    .run(async move { Self::prepare(&input, &limits, policy) })
+   667	                    .await
+   668	                    .map_err(canonical_error)??,
+   669	            );
+   670	        }
+   671	        let mut references = Vec::with_capacity(prepared.len());
+   672	        for (data, reference) in prepared {
+   673	            let sha256 = attachment_digest(reference.attachment_id.as_str())?.to_owned();
+   674	            publish_object(&self.root, &sha256, &data).await?;
+   675	            references.push(reference);
+   676	        }
+   677	        Ok(references)
+   678	    }
+
+### lines 725-779
+   725	    async fn save_file(
+   726	        &self,
+   727	        input: SaveFileAttachment,
+   728	    ) -> Result<FileAttachmentRef, CanonicalError> {
+   729	        let sha256 = sha256_hex(&input.data);
+   730	        let reference = FileAttachmentRef {
+   731	            attachment_id: dsh_attachment_attachment::units::u009a::types::AttachmentId::new(
+   732	                format!("sha256:{sha256}"),
+   733	            )
+   734	            .expect("sha256 digest identity is never empty"),
+   735	            name: file_leaf_name(input.name.as_deref()),
+   736	            bytes: input.data.len() as u64,
+   737	        };
+   738	        let data = input.data;
+   739	        let staged = stage_immutable_object(
+   740	            &self.root,
+   741	            Box::pin(dsh_prelude::futures::stream::once(async move {
+   742	                Ok::<Bytes, std::io::Error>(data)
+   743	            })),
+   744	        )
+   745	        .await?;
+   746	        if staged.sha256 != sha256 || staged.bytes != reference.bytes {
+   747	            return Err(CanonicalError::new(
+   748	                "Attachment bytes do not match their publication digest.",
+   749	                "ATTACHMENT_CORRUPT",
+   750	            ));
+   751	        }
+   752	        let object = stored_file_object_path(&self.root, &sha256);
+   753	        publish_staged_object(&self.root, &object, staged).await?;
+   754	        let alias = stored_file_path(&self.root, &reference)?;
+   755	        publish_immutable_alias(&self.root, &object, &alias, &sha256).await?;
+   756	        Ok(reference)
+   757	    }
+   758	
+   759	    async fn save_file_stream(
+   760	        &self,
+   761	        input: SaveFileStreamAttachment,
+   762	    ) -> Result<FileAttachmentRef, CanonicalError> {
+   763	        let name = file_leaf_name(input.name.as_deref());
+   764	        let staged = stage_immutable_object(&self.root, input.data).await?;
+   765	        let sha256 = staged.sha256.clone();
+   766	        let bytes = staged.bytes;
+   767	        let reference = FileAttachmentRef {
+   768	            attachment_id: dsh_attachment_attachment::units::u009a::types::AttachmentId::new(
+   769	                format!("sha256:{sha256}"),
+   770	            )
+   771	            .expect("sha256 digest identity is never empty"),
+   772	            name,
+   773	            bytes,
+   774	        };
+   775	        let object = stored_file_object_path(&self.root, &sha256);
+   776	        publish_staged_object(&self.root, &object, staged).await?;
+   777	        let alias = stored_file_path(&self.root, &reference)?;
+   778	        publish_immutable_alias(&self.root, &object, &alias, &sha256).await?;
+   779	        Ok(reference)
+
+
+## canonical store remains production-reachable — rust/apps/web/src/command_plane.rs @ 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0
+
+### lines 842-850
+   842	/// Open the canonical local attachment store below the harness state root,
+   843	/// exactly as the oracle's attachment-local plugin roots at `DSH_HOME`.
+   844	pub fn open_attachment_store(state_root: &std::path::Path) -> Arc<dyn AttachmentStore> {
+   845	    Arc::new(
+   846	        dsh_attachment_attachment_local::units::u009b::canonical_store::LocalAttachmentStore::open(
+   847	            state_root,
+   848	        ),
+   849	    )
+   850	}
+

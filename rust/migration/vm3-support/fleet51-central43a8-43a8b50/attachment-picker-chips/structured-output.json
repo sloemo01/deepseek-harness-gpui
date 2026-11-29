@@ -1,0 +1,9 @@
+{
+  "lane": "attachment-picker-chips",
+  "status": "fail",
+  "summary": "Exact-candidate static revalidation at 43a8b500 (fully rewritten attachment subsystem). 4 of 13 fleet45 defects fixed (APC-003 subagent inline images, APC-004 upload-state wake via 50ms drain+notify, APC-006 non-ready inline fallback, APC-013 non-continuable subagent refusal). 9 open: APC-001 non-image files upload as chips instead of @/path reference mentions, directories silently swallowed; APC-002 File slash row and native picker no longer exist at all (drag-drop-only intake, dead ordering code); APC-005 no cancellation/operation-token guard so stale events clobber retry; APC-007 echo ordering fixed but no next-paint/onRetire settlement; APC-008 prompt/cancel denied still hardcoded false; APC-009 file row label/icon latent; APC-010 refusal copy never projected, hover-only; APC-011 lightbox focus/Tab trap missing; APC-012 remote-access gating of intake removed entirely. Runtime blocked: shared lock owned by another lane; binaries sha256-verified against fresh manifest but never launched.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/attachment-picker-chips",
+  "defect_count": 9,
+  "central_commit": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+  "binary_built_at": ""
+}

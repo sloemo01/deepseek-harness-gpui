@@ -1,0 +1,72 @@
+## ComposerFileIntake GPUI/native production usage
+command: git -C /Users/devin/repos/deepseek-harness-gpui grep -n ComposerFileIntake 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- rust/apps/**/*.rs rust/crates/**/*.rs
+exit=0
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u119a/slots.rs:913:pub struct ComposerFileIntakeTarget {
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u119a/slots.rs:919:pub type ComposerFileIntakeDisposer = Box<dyn FnOnce() + Send>;
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u119a/slots.rs:921:pub type ComposerFileIntake =
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u119a/slots.rs:922:    Arc<dyn Fn(ComposerFileIntakeTarget) -> ComposerFileIntakeDisposer + Send + Sync>;
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u119a/slots.rs:928:    pub register_file_intake: ComposerFileIntake,
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:30:pub trait ComposerFileIntakeTarget {
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:56:pub struct ComposerFileIntake {
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:64:    targets: Vec<Arc<dyn ComposerFileIntakeTarget>>,
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:68:impl ComposerFileIntake {
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:71:    pub fn register(&mut self, target: Arc<dyn ComposerFileIntakeTarget>) -> impl FnMut() + use<> {
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:116:    ) -> impl Iterator<Item = &'a Arc<dyn ComposerFileIntakeTarget>> {
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:121:    pub fn paste_target(&self) -> Option<Arc<dyn ComposerFileIntakeTarget>> {
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:181:    impl ComposerFileIntakeTarget for Target {
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:216:        let mut intake = ComposerFileIntake::default();
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:245:        let mut intake = ComposerFileIntake::default();
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u125a/mod.rs:9:    ClipboardFile, ComposerFileIntake, ComposerFileIntakeTarget, PasteEvent, clipboard_files,
+
+
+## classify_file_intake production usage
+command: git -C /Users/devin/repos/deepseek-harness-gpui grep -n classify_file_intake 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- rust/apps/**/*.rs rust/crates/**/*.rs
+exit=0
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u121a/apply.rs:565:pub fn classify_file_intake(
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u121a/apply.rs:700:        let plan = classify_file_intake(&files, &dirs, Some(&Paths)).unwrap();
+
+
+## u146a drop_items production usage
+command: git -C /Users/devin/repos/deepseek-harness-gpui grep -n drop_items 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- rust/apps/**/*.rs rust/crates/**/*.rs
+exit=0
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-attachment/src/units/u146a/view.rs:249:    pub fn drop_items<T>(
+
+
+## u146a drag_enter production usage
+command: git -C /Users/devin/repos/deepseek-harness-gpui grep -n drag_enter 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- rust/apps/**/*.rs rust/crates/**/*.rs
+exit=0
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-attachment/src/browser.rs:298:    let drag_enter = Closure::wrap(Box::new(move |event: DragEvent| {
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-attachment/src/browser.rs:310:        document.add_event_listener_with_callback("dragenter", drag_enter.as_ref().unchecked_ref());
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-attachment/src/browser.rs:405:    drag_enter.forget();
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-attachment/src/units/u146a/view.rs:230:    pub fn drag_enter(&mut self, drag: Drag, over_composer: bool, cx: &mut Context<Self>) -> bool {
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-file-drag/src/units/u168a/mod.rs:30:    pub fn on_drag_enter(&mut self) {
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-file-drag/src/units/u168a/mod.rs:133:        s.on_drag_enter();
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-file-drag/src/units/u168a/mod.rs:134:        s.on_drag_enter();
+
+
+## PasteImages production usage
+command: git -C /Users/devin/repos/deepseek-harness-gpui grep -n PasteImages 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- rust/apps/**/*.rs rust/crates/**/*.rs
+exit=1
+
+
+## handle_paste production usage
+command: git -C /Users/devin/repos/deepseek-harness-gpui grep -n handle_paste 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- rust/apps/**/*.rs rust/crates/**/*.rs
+exit=0
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u121b/keymap.rs:329:    pub fn handle_paste(
+
+
+## GPUI ExternalPaths drop sites
+command: git -C /Users/devin/repos/deepseek-harness-gpui grep -n on_drop::<gpui::ExternalPaths> 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- rust/apps/**/*.rs rust/crates/**/*.rs
+exit=0
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs:19757:                                .on_drop::<gpui::ExternalPaths>(move |paths, _, cx| {
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs:20292:                                .on_drop::<gpui::ExternalPaths>(move |paths, _, cx| {
+
+
+## standalone file-drag overlay usage
+command: git -C /Users/devin/repos/deepseek-harness-gpui grep -n render_file_drag_overlay 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- rust/apps/**/*.rs rust/crates/**/*.rs
+exit=0
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-file-drag/src/units/u168a/mod.rs:58:pub fn render_file_drag_overlay(state: &FileDragState, locale: Locale, cx: &App) -> Option<Div> {
+
+
+## Scope note
+`rust/crates/client/ui-attachment/src/browser.rs` contains an independent browser document-drop adapter. The defects in this lane are scoped to the native GPUI shell/binary; that browser adapter is not evidence of GPUI wiring and does not call `u146a/view.rs` drag_enter/drop_items.

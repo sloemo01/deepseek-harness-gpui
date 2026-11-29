@@ -1,0 +1,9 @@
+{
+  "lane": "commands-goal-plan-permission-residual",
+  "status": "fail",
+  "summary": "Exact candidate runtime and static evidence fail: commands/execute, direct goals endpoints, and permissionPresets/set return 404; commands/list is empty; no command/goal/plan/permission state events occur; U+FEFF parser divergence remains latent.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/commands-goal-plan-permission-residual",
+  "defect_count": 5,
+  "central_commit": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+  "binary_built_at": "2026-11-29T09:24:01.185045+00:00"
+}

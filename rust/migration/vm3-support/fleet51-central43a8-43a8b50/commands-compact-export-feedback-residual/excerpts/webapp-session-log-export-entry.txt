@@ -1,0 +1,5 @@
+# exact commit 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 rust/crates/bundle/web-app/oracle/cordis.patch.yml:66-69
+    66	    # Browser Session export: `/export` command plus the shared download dialog.
+    67	    - id: session-log-download
+    68	      name: '@deepseek-ai/dsh-session-log-export'
+    69	

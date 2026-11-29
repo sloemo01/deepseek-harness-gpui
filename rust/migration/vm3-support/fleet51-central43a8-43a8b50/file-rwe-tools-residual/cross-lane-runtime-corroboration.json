@@ -1,0 +1,74 @@
+{
+  "source_artifact": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/stop-click-cancel-residual/session-events-excerpt.txt",
+  "note": "independent fleet51 lane runtime excerpt at same exact candidate; used only as corroboration while this lane waits for serialized lock",
+  "matching_events": [
+    {
+      "type": "system/message",
+      "seq": 4,
+      "time": 1795944457664,
+      "data": {
+        "turn": 1,
+        "step": 1,
+        "message": {
+          "id": "5ba74d21-57c5-4940-ad31-ffbf352cfb29",
+          "role": "system",
+          "content": [],
+          "source": {
+            "kind": "system-prompt",
+            "sections": []
+          }
+        }
+      },
+      "surfaceOp": "append"
+    },
+    {
+      "type": "request/header",
+      "seq": 6,
+      "time": 1795944457664,
+      "data": {
+        "header": {
+          "config": {
+            "provider": "nvidia-nim",
+            "model": "nvidia/nemotron-3.5-bolt-e4b"
+          },
+          "tools": [
+            {
+              "name": "bash",
+              "description": "Run a bash command in the shell and return its output.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "description": {
+                    "type": "string",
+                    "description": "Clear, concise description of what this command does in active voice, 5-10 words."
+                  },
+                  "command": {
+                    "type": "string",
+                    "description": "The bash command to execute."
+                  },
+                  "timeoutMs": {
+                    "type": "number",
+                    "description": "Timeout in milliseconds."
+                  }
+                },
+                "required": [
+                  "description",
+                  "command"
+                ]
+              }
+            }
+          ]
+        },
+        "reason": "initial"
+      }
+    }
+  ],
+  "tool_names": [
+    "bash"
+  ],
+  "system_source": {
+    "kind": "system-prompt",
+    "sections": []
+  },
+  "system_content_count": 0
+}

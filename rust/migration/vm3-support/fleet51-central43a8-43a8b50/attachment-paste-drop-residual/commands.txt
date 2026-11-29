@@ -1,0 +1,72 @@
+# Commands used for read-only validation. Long inline Python heredocs are preserved in generate-evidence.py; post-processing only rewrote artifact JSON/text under this directory.
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/attachment-paste-drop-residual
+cat /Users/devin/dsh-fleet51-runtime/build-manifest.json
+shasum -a256 /tmp/dshcentralrel-target/release/dsh /tmp/dshcentralrel-target/release/dsh-gpui
+stat -f '%N size=%z mtime=%Sm' -t '%Y-%m-%dT%H:%M:%S%z' /tmp/dshcentralrel-target/release/dsh /tmp/dshcentralrel-target/release/dsh-gpui
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -e '43a8b500b647d1f89bd4100fd6a8a2da04bec9a0^{commit}'
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 94dca89161d346718661593dcac0d0b06be36273 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- rust/crates/ui-prelude/src/composer_view.rs rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs rust/crates/client/ui-conversation/src/units/u119a/slots.rs rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs rust/crates/client/ui-conversation/src/units/u121a/apply.rs rust/crates/client/ui-attachment/src/units/u146a/mod.rs rust/crates/client/ui-attachment/src/units/u146a/view.rs rust/crates/attachment/attachment-local/src/units/u009b/canonical_store.rs rust/apps/dsh-gpui/src/main.rs rust/Cargo.toml
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+
+# Exact candidate source extraction used in rust-excerpts.txt:
+git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/ui-prelude/src/composer_view.rs | nl -ba | sed -n '191,208p'
+git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs | nl -ba | sed -n '1,156p'
+git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u121b/keymap.rs | nl -ba | sed -n '327,356p'
+git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs | nl -ba | sed -n '228,247p'
+git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u121a/apply.rs | nl -ba | sed -n '552,615p'
+git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs | nl -ba | sed -n '19750,19764p'
+git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs | nl -ba | sed -n '20285,20299p'
+git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs | nl -ba | sed -n '13213,13336p'
+git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs | nl -ba | sed -n '1443,1474p'
+git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs | nl -ba | sed -n '1507,1569p'
+git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs | nl -ba | sed -n '13148,13181p'
+git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs | nl -ba | sed -n '7327,7370p'
+git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs | nl -ba | sed -n '13437,13467p'
+git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs | nl -ba | sed -n '13554,13614p'
+git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-attachment/src/units/u146a/mod.rs | nl -ba | sed -n '134,245p'
+git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-attachment/src/units/u146a/mod.rs | nl -ba | sed -n '477,501p'
+git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-attachment/src/units/u146a/view.rs | nl -ba | sed -n '230,264p'
+git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-attachment/src/units/u146a/view.rs | nl -ba | sed -n '688,713p'
+git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-attachment/src/units/u146a/view.rs | nl -ba | sed -n '1235,1243p'
+git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-attachment/src/units/u146a/view.rs | nl -ba | sed -n '1284,1310p'
+git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-attachment/src/units/u146a/view.rs | nl -ba | sed -n '1367,1384p'
+git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/attachment/attachment-local/src/units/u009b/canonical_store.rs | nl -ba | sed -n '104,148p'
+git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/attachment/attachment-local/src/units/u009b/canonical_store.rs | nl -ba | sed -n '240,372p'
+git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/attachment/attachment-local/src/units/u009b/canonical_store.rs | nl -ba | sed -n '438,496p'
+git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/attachment/attachment-local/src/units/u009b/canonical_store.rs | nl -ba | sed -n '630,678p'
+git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/attachment/attachment-local/src/units/u009b/canonical_store.rs | nl -ba | sed -n '725,779p'
+git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/web/src/command_plane.rs | nl -ba | sed -n '842,850p'
+
+# Exact grep proofs (full output in usage-grep.txt):
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n ComposerFileIntake 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- 'rust/apps/**/*.rs' 'rust/crates/**/*.rs'
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n classify_file_intake 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- 'rust/apps/**/*.rs' 'rust/crates/**/*.rs'
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n drop_items 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- 'rust/apps/**/*.rs' 'rust/crates/**/*.rs'
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n drag_enter 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- 'rust/apps/**/*.rs' 'rust/crates/**/*.rs'
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n PasteImages 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- 'rust/apps/**/*.rs' 'rust/crates/**/*.rs'
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n handle_paste 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- 'rust/apps/**/*.rs' 'rust/crates/**/*.rs'
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n 'on_drop::<gpui::ExternalPaths>' 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- 'rust/apps/**/*.rs' 'rust/crates/**/*.rs'
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n render_file_drag_overlay 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- 'rust/apps/**/*.rs' 'rust/crates/**/*.rs'
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n 'ClipboardEntry::Image\|read_from_clipboard' 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- 'rust/apps/**/*.rs' 'rust/crates/**/*.rs'
+
+# Oracle/dependency extraction commands are mirrored one-for-one in oracle-excerpts.txt and gpui-dependency-excerpts.txt headers.
+nl -ba /Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/input/file-intake.ts | sed -n '1,105p'
+nl -ba /Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/input/editor/keymap.ts | sed -n '330,365p'
+nl -ba /Users/devin/repos/deepseek-harness/packages/client/ui-conversation/src/client/apply.ts | sed -n '490,545p'
+nl -ba /Users/devin/repos/deepseek-harness/packages/client/ui-attachment/src/client/drop-events.ts | sed -n '24,94p'
+nl -ba /Users/devin/repos/deepseek-harness/packages/client/ui-attachment/src/client/ComposerAttachments.tsx | sed -n '35,118p'
+nl -ba /Users/devin/repos/deepseek-harness/packages/client/ui-attachment/src/AttachmentRail.tsx | sed -n '90,130p'
+nl -ba /Users/devin/repos/deepseek-harness/packages/attachment/attachment-local/src/file-store.ts | sed -n '35,150p'
+nl -ba /Users/devin/repos/deepseek-harness/packages/attachment/attachment-local/src/store.ts | sed -n '190,227p'
+nl -ba /Users/devin/repos/deepseek-harness/packages/attachment/attachment-local/src/store.ts | sed -n '349,381p'
+nl -ba /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/gpui-0.2.2/src/platform.rs | sed -n '1495,1525p'
+nl -ba /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/gpui-0.2.2/src/platform/mac/platform.rs | sed -n '1095,1145p'
+nl -ba /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/gpui-0.2.2/src/elements/div.rs | sed -n '530,558p'
+nl -ba /Users/devin/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/gpui-0.2.2/src/elements/div.rs | sed -n '2812,2832p'
+
+# Runtime serialization attempts/observations; no GUI process was launched.
+mkdir /tmp/dsh51-runtime-lock
+printf 'observed_at=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"; if [ -d /tmp/dsh51-runtime-lock ]; then echo lock_present; cat /tmp/dsh51-runtime-lock/owner; else echo lock_absent; fi
+
+# Artifact generation/post-processing:
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/attachment-paste-drop-residual/generate-evidence.py
+python3 -m json.tool /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/attachment-paste-drop-residual/result.json >/dev/null
+git -C /Users/devin/repos/deepseek-harness-gpui status --short

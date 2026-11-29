@@ -1,0 +1,209 @@
+{
+  "lane": "commands-goal-plan-permission-residual",
+  "candidate_commit": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "generated_at": "2026-11-29T09:47:02Z",
+  "overall_status": "fail",
+  "validation_kind": "exact-candidate static comparison plus serialized runtime host-API probe of exact verified fleet51 binary",
+  "binary_manifest": {
+    "candidate_matches": true,
+    "built_at": "2026-11-29T09:24:01.185045+00:00",
+    "hashes_match": true,
+    "details": "binary-verification.json"
+  },
+  "pass_fail_matrix": [
+    {
+      "surface": "commands/list endpoint registration",
+      "oracle_expectation": "Remote CommandsService.list(agent) returns registered descriptors",
+      "candidate_result": "endpoint registered but reads backend-private empty registry",
+      "status": "fail"
+    },
+    {
+      "surface": "commands/execute endpoint registration",
+      "oracle_expectation": "Remote CommandsService.execute emits command/run then command/done/settled error",
+      "candidate_result": "no production remote endpoint registration found; GPUI shell consumes it",
+      "status": "fail"
+    },
+    {
+      "surface": "/goal execution and state effects",
+      "oracle_expectation": "slash command routes to goal service create/edit/pause/resume/clear; atomic goal/change activation ordering",
+      "candidate_result": "no executable production command path and no direct goals/* host endpoints",
+      "status": "fail"
+    },
+    {
+      "surface": "/plan execution and state effects",
+      "oracle_expectation": "slash command toggles durable plan/mode and reports outcomes",
+      "candidate_result": "no executable production command path; no plan-mode command descriptor can reach UI catalog",
+      "status": "fail"
+    },
+    {
+      "surface": "/permission execution and permissionPresets/set",
+      "oracle_expectation": "remote setPreset applies preset to live session and returns selection",
+      "candidate_result": "set route absent; direct composition CatalogLiveSessions always returns None",
+      "status": "fail"
+    },
+    {
+      "surface": "goal command parser whitespace",
+      "oracle_expectation": "JavaScript trim()/\\s treats U+FEFF as whitespace",
+      "candidate_result": "Rust trim()/char::is_whitespace does not; mechanically divergent but latent behind missing execution path",
+      "status": "fail"
+    },
+    {
+      "surface": "goal activation commit boundary",
+      "oracle_expectation": "process-local pendingActivation crosses synchronous append boundary and is observed by session/event hook",
+      "candidate_result": "fleet45 private-HashMap mechanism deleted, but no replacement executable production command path validates the boundary",
+      "status": "fail"
+    }
+  ],
+  "defects": [
+    {
+      "id": "GPPR51-001",
+      "severity": "critical",
+      "classification": "new-regression-relative-to-fleet45",
+      "status": "residual",
+      "title": "commands/execute is consumed by GPUI but has no production host composition",
+      "oracle_refs": [
+        "packages/interaction/commands/src/index.ts:314-319",
+        "packages/interaction/commands/src/index.ts:360-430"
+      ],
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/remote.rs:349-358",
+        "rust/apps/web/src/backend.rs:5082-5090",
+        "rust/migration/validation/gpui-desktop-backend-contract.md:34-37,65-66"
+      ],
+      "evidence": "Exact-candidate production host/backend grep for commands/execute has no hit. backend.rs registers only commands/list in this command surface. The migration contract itself says commands/execute is consumed but not composed (GPUI-BC-004).",
+      "expected_oracle": "POST-like remote execution dispatches the slash command, appends command/run, and emits command/done or a structured failure.",
+      "actual_candidate": "The GPUI slash transport calls commands/execute, but the desktop host has no such route, so command execution cannot start.",
+      "state_effects": "No command/run, command/done, goal/change, plan/mode, or permission mutation can occur through slash execution.",
+      "error_surfacing": "The only possible user-visible outcome is a host transport/404 error rather than oracle command lifecycle errors.",
+      "runtime_confirmation": "commands/execute and all slash-line probes returned HTTP 404 body \"not found\"."
+    },
+    {
+      "id": "GPPR51-002",
+      "severity": "critical",
+      "classification": "new-regression-relative-to-fleet45",
+      "status": "residual",
+      "title": "commands/list reads an isolated backend-private registry that starts empty and has no production registration bridge",
+      "oracle_refs": [
+        "packages/interaction/commands/src/index.ts:314-319"
+      ],
+      "candidate_refs": [
+        "rust/apps/web/src/backend.rs:2546",
+        "rust/apps/web/src/backend.rs:2636-2637",
+        "rust/apps/web/src/backend.rs:5082-5090",
+        "rust/crates/interaction/commands/src/units/u007c/runtime.rs:559-574",
+        "rust/crates/boot/app-boot/src/units/u093a/factories.rs:992-1014",
+        "rust/apps/dsh/src/desktop.rs:166-209"
+      ],
+      "evidence": "BrowserBackend constructs Arc::new(CommandRuntime::new()). CommandRuntime::new starts with empty global/scoped maps. Cordis CommandsPlugin separately constructs/mirrors another CommandRuntime. install_desktop_remote receives neither registry; commands/list invokes only backend.command_runtime().",
+      "expected_oracle": "Registered command descriptors including goal/plan/permission are visible per agent/scope.",
+      "actual_candidate": "The exposed list endpoint reads an empty disconnected registry, so the UI command catalog is structurally empty.",
+      "state_effects": "Slash input is not recognized as a command; main.rs falls through to ordinary composer submission when no catalog command exists.",
+      "error_surfacing": "No oracle unknown-command error is produced because execution is never reached.",
+      "runtime_confirmation": "commands/list returned HTTP 200 with ok=true and value=[] for a live session."
+    },
+    {
+      "id": "GPPR51-003",
+      "severity": "high",
+      "classification": "residual from fleet45 at exact candidate",
+      "status": "residual",
+      "title": "permissionPresets/set remains uncomposed and the direct service has no live-session lookup",
+      "oracle_refs": [
+        "packages/interaction/permission-presets/src/index.ts:271-280",
+        "packages/interaction/permission-presets/src/index.ts:325-327",
+        "packages/interaction/permission-presets/src/index.ts:343-355"
+      ],
+      "candidate_refs": [
+        "rust/apps/dsh/src/desktop_remote.rs:687-694",
+        "rust/apps/dsh/src/desktop_remote.rs:718-745",
+        "rust/apps/dsh/src/desktop_remote.rs:796-804",
+        "rust/crates/interaction/permission-presets/src/units/u006b/service.rs:633-655,697-718",
+        "rust/migration/validation/gpui-desktop-backend-contract.md:37,66",
+        "rust/apps/dsh-gpui/src/main.rs:3839"
+      ],
+      "evidence": "CatalogLiveSessions.get always returns None. desktop_remote registers permissionPresets/catalog but not permissionPresets/set; exact-candidate production grep has no set route. The migration contract labels this residual GPUI-BC-005.",
+      "expected_oracle": "setPreset resolves a live session, applies the requested preset, emits permission state effects, and returns PermissionSelection.",
+      "actual_candidate": "UI can shape and call the endpoint, but host routing cannot reach the service; even if routed, the current composition cannot resolve a live session.",
+      "state_effects": "No session permission selection changes.",
+      "error_surfacing": "Expected oracle errors such as unknown session/preset are replaced by route absence/transport failure.",
+      "runtime_confirmation": "permissionPresets/set returned HTTP 404 body \"not found\"."
+    },
+    {
+      "id": "GPPR51-004",
+      "severity": "high",
+      "classification": "newly classified surface at exact candidate (not a fleet45 overlap defect)",
+      "status": "new",
+      "title": "Direct goals/get/edit/pause/resume/clear remote endpoints are consumed by GPUI but not composed on desktop host",
+      "oracle_refs": [
+        "packages/goal/command-goal/src/index.ts:136-174",
+        "packages/goal/goal/src/index.ts:180-186,256-270,608-626"
+      ],
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:2671-2770",
+        "rust/apps/dsh/src/desktop.rs:166-209",
+        "rust/apps/dsh/src/desktop_remote.rs:796-821"
+      ],
+      "evidence": "Exact-candidate gpui main calls goals/get/edit/pause/resume/clear. install_desktop_remote is passed no goal service and desktop_remote registers no goals/* endpoints; exact production grep for those route literals is absent.",
+      "expected_oracle": "Goal mutations commit through goal service methods and the activation boundary with durable goal/change events.",
+      "actual_candidate": "Direct goal UI actions cannot reach any host implementation.",
+      "state_effects": "No goal create/edit/pause/resume/clear state effect through direct remotes.",
+      "error_surfacing": "UI receives transport/route absence instead of typed goal revision/not-found/domain errors.",
+      "runtime_confirmation": "goals/get and goals/pause shape probes returned HTTP 404 body \"not found\"."
+    },
+    {
+      "id": "GPPR51-005",
+      "severity": "medium",
+      "classification": "residual latent oracle divergence; exact implementation byte-identical to fleet45",
+      "status": "residual",
+      "title": "Goal command parser whitespace differs from JavaScript for U+FEFF",
+      "oracle_refs": [
+        "packages/goal/command-goal/src/index.ts:35-45"
+      ],
+      "candidate_refs": [
+        "rust/crates/goal/command-goal/src/units/u035b/mod.rs:263-315"
+      ],
+      "evidence": "Node probe: edit\\uFEFFx parses as edit and raw \\uFEFF trims away. Exact rustc probe output: {\"rust_feff_trim_len\":1,\"rust_feff_is_whitespace\":false,\"rust_edit_feff_matches\":false}. Rust edit_rest uses char::is_whitespace, which excludes U+FEFF.",
+      "expected_oracle": "JavaScript trim and /\\s/ treat U+FEFF as whitespace.",
+      "actual_candidate": "Rust trim/is_whitespace do not treat U+FEFF as whitespace.",
+      "state_effects": "If command execution is restored, `edit<FEFF>objective` would not enter the edit branch unlike oracle.",
+      "error_surfacing": "Latent behind GPPR51-001/002; not independently user-visible in current production candidate.",
+      "runtime_confirmation": "Whitespace variants could not reach the parser because commands/execute is absent; runtime confirms the divergence remains latent rather than independently surfaceable."
+    }
+  ],
+  "non_defect_notes": [
+    "Fleet45 GPPR-002 private activation HashMap implementation is gone because rust/apps/web/src/command_handlers.rs is deleted in the candidate. It is therefore superseded rather than literally residual, but activation is not validated as fixed because no production command execution replacement exists.",
+    "Rust direct goal service append/commit logic may be internally close to oracle, but exact direct desktop composition does not expose it; internal unit quality does not repair product behavior.",
+    "permissionPresets/catalog registration exists and is not itself counted as a defect."
+  ],
+  "runtime": {
+    "status": "completed",
+    "binary_built_at": "2026-11-29T09:24:01.185045+00:00",
+    "lock_acquired_at": "2026-11-29T09:45:23Z",
+    "process_launch_at": "2026-11-29T09:45:35Z",
+    "probe_completed_at": "2026-11-29T09:45:36Z",
+    "lock_released_at": "2026-11-29T09:45:36Z",
+    "cleanup_completed_at": "2026-11-29T09:45:39Z",
+    "pid": 13570,
+    "url": "http://127.0.0.1:51846",
+    "session_id": "session-20feea09-a4af-4ae4-aa0f-4ab4f5d0a87b",
+    "headline": {
+      "commands_list_names": [],
+      "execute_http": 404,
+      "permission_set_http": 404,
+      "goals_get_http": 404
+    },
+    "session_event_records": 0,
+    "details": "runtime-probe.json and runtime-analysis.json"
+  },
+  "artifact_files": [
+    "result.json",
+    "evidence.md",
+    "commands.txt",
+    "binary-verification.json",
+    "static-analysis.json",
+    "runtime-analysis.json (when runtime completes)",
+    "src/rust-excerpts.txt",
+    "src/oracle-excerpts.txt",
+    "logs/*"
+  ]
+}

@@ -1,0 +1,93 @@
+--- lines 592-618 ---
+  592	    /// The current lifecycle state: `running` while turn-driving owns the
+  593	    /// agent, `idle` otherwise (maintenance does not publish `running`).
+  594	    pub fn status(&self) -> AgentRuntimeStatus {
+  595	        let guard = self.inner.phase.lock().expect("agent phase lock poisoned");
+  596	        match &guard.phase {
+  597	            Phase::Running { .. } => AgentRuntimeStatus::Running,
+  598	            Phase::Idle { .. } | Phase::Maintenance { .. } => AgentRuntimeStatus::Idle,
+  599	        }
+  600	    }
+  601	
+  602	    /// The turn number of the running driver phase, when one owns the agent.
+  603	    pub fn active_turn(&self) -> Option<u64> {
+  604	        let guard = self.inner.phase.lock().expect("agent phase lock poisoned");
+  605	        match &guard.phase {
+  606	            Phase::Running { turn, .. } => Some(*turn),
+  607	            _ => None,
+  608	        }
+  609	    }
+  610	
+  611	    /// Complete pending inbox state.
+  612	    pub fn inbox_state(&self) -> InboxState {
+  613	        self.inner
+  614	            .inbox
+  615	            .lock()
+  616	            .expect("agent inbox lock poisoned")
+  617	            .clone()
+  618	    }
+--- lines 923-986 ---
+  923	    /// Route identified input to an inbox boundary and optionally wake the
+  924	    /// driver, mirroring oracle `Agent.send`. Waking input submitted after
+  925	    /// active cancellation is reclassified to the next-turn lane. The wake
+  926	    /// itself is delivered to wake observers after the splice commits.
+  927	    pub fn send(
+  928	        &self,
+  929	        message: UserMessage,
+  930	        target: InboxTarget,
+  931	        wakeup: bool,
+  932	    ) -> Result<(), AgentError> {
+  933	        let waking_after_abort = wakeup && {
+  934	            let guard = self.inner.phase.lock().expect("agent phase lock poisoned");
+  935	            match &guard.phase {
+  936	                Phase::Idle { .. } => false,
+  937	                Phase::Maintenance { cancel, .. } | Phase::Running { cancel, .. } => {
+  938	                    cancel.is_cancelled()
+  939	                }
+  940	            }
+  941	        };
+  942	        let resolved = if waking_after_abort {
+  943	            InboxTarget::NextTurn
+  944	        } else {
+  945	            target
+  946	        };
+  947	        self.inbox_append(resolved, message)?;
+  948	        if wakeup {
+  949	            if waking_after_abort {
+  950	                let mut guard = self.inner.phase.lock().expect("agent phase lock poisoned");
+  951	                match &mut guard.phase {
+  952	                    Phase::Maintenance { wake_requested, .. }
+  953	                    | Phase::Running { wake_requested, .. } => *wake_requested = true,
+  954	                    Phase::Idle { .. } => {}
+  955	                }
+  956	            }
+  957	            self.emit_wake();
+  958	        }
+  959	        Ok(())
+  960	    }
+  961	
+  962	    fn emit_wake(&self) {
+  963	        let guard = self
+  964	            .inner
+  965	            .wake_observers
+  966	            .lock()
+  967	            .expect("wake observer lock poisoned");
+  968	        for observer in guard.iter() {
+  969	            observer();
+  970	        }
+  971	    }
+  972	
+  973	    /// Queue an ordinary follow-up turn and wake the driver.
+  974	    pub fn followup(&self, message: UserMessage) -> Result<(), AgentError> {
+  975	        self.send(message, InboxTarget::NextTurn, true)
+  976	    }
+  977	
+  978	    /// Submit steering for the nearest step.
+  979	    pub fn steer(&self, message: UserMessage) -> Result<(), AgentError> {
+  980	        self.send(message, InboxTarget::NextStep, true)
+  981	    }
+  982	
+  983	    /// Queue model-facing context for the next pre-step without waking.
+  984	    pub fn inject(&self, message: UserMessage) -> Result<(), AgentError> {
+  985	        self.send(message, InboxTarget::NextStep, false)
+  986	    }

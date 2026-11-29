@@ -1,0 +1,14 @@
+# exact candidate 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/boot/app-boot/Cargo.toml
+    30	dsh-core-tools = { path = "../../core/tools" }
+    31	dsh-jobs-jobs-local = { path = "../../jobs/jobs-local" }
+    32	dsh-jobs-tool-jobs = { path = "../../jobs/tool-jobs" }
+    33	dsh-sandbox-sandbox = { path = "../../sandbox/sandbox" }
+    34	dsh-sandbox-sandbox-local = { path = "../../sandbox/sandbox-local" }
+    35	dsh-sandbox-sandbox-policy = { path = "../../sandbox/sandbox-policy" }
+    36	dsh-shell-shell = { path = "../../shell/shell" }
+    37	dsh-shell-bash-sandbox = { path = "../../shell/bash-sandbox" }
+    38	dsh-shell-pwsh-sandbox = { path = "../../shell/pwsh-sandbox" }
+    39	dsh-shell-shell-env = { path = "../../shell/shell-env" }
+    40	dsh-subprocess-subprocess = { path = "../../subprocess/subprocess" }
+    41	dsh-subprocess-subprocess-local = { path = "../../subprocess/subprocess-local" }
+    42	dsh-prelude = { path = "../../prelude" }

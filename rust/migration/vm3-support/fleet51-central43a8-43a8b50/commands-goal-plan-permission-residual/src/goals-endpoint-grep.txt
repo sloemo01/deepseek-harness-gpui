@@ -1,0 +1,7 @@
+goals endpoint grep production host/backend
+gpui consumer
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs:2671:            "goals/get",
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs:2755:            "goals/edit",
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs:2762:        self.call("goals/pause", reference, None)
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs:2766:        self.call("goals/resume", reference, None)
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs:2770:        self.call("goals/clear", reference, None)

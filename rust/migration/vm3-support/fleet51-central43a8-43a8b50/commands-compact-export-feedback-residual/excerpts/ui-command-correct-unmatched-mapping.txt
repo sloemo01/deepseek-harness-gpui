@@ -1,0 +1,24 @@
+# exact commit 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 rust/crates/client/ui-commands/src/units/u144b/surface.rs:601-623
+   601	/// Map one completed `command.execute` admission. An unmatched line reports an
+   602	/// error outcome; an admitted command reports plain success because the host
+   603	/// executor durably logged the lifecycle. A handler error result reports an
+   604	/// error outcome only when the submission carried attachments, so the composer
+   605	/// keeps draft and attachments for correction. The returned name is the
+   606	/// `command/executed` acknowledgment payload when the outcome was admitted.
+   607	pub fn admit_outcome(
+   608	    line: &str,
+   609	    result: Option<&HostCommandResult>,
+   610	    attachments: usize,
+   611	) -> (AdmitOutcome, Option<String>) {
+   612	    let Some(result) = result else {
+   613	        return (
+   614	            AdmitOutcome::Error(format!("unknown or malformed command: {line}")),
+   615	            None,
+   616	        );
+   617	    };
+   618	    let name = submitted_command_name(line);
+   619	    if attachments > 0 && result.is_error {
+   620	        return (AdmitOutcome::Error(result.text.clone()), Some(name));
+   621	    }
+   622	    (AdmitOutcome::Success, Some(name))
+   623	}

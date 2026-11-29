@@ -1,0 +1,16 @@
+runtime lock observations (exact times UTC)
+final observation 2026-11-29T09:32:02Z
+probe waiter started 2026-11-29T09:28:41Z
+observed owners while waiting:
+2026-11-29T09:28:41Z lane=composer-icons-geometry-residual pid=79237 acquired=2026-11-29T09:29:00.784057Z (observed shortly after)
+2026-11-29T09:29:33Z lane=memory-payload-node-attribution pid=79016 still held at later observation
+current owner file:
+lane=workspace-ownership-race
+pid=41244
+acquired=2026-11-29T09:32:00Z
+
+probe action log:
+{"action": "start", "commit": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0", "lane": "sync-terminal-settings-residual", "utc": "2026-11-29T09:28:41.099389Z"}
+{"action": "find_window_helper_compiled", "utc": "2026-11-29T09:28:41.547885Z"}
+
+probe outcome: waiter terminated before acquiring /tmp/dsh51-runtime-lock at 2026-11-29T09:32:12Z; no dsh/dsh-gpui process was launched by this lane. Temporary probe state removed; /tmp/dsh51-stsr-find-window removed. Runtime evidence therefore not used for any verdict.

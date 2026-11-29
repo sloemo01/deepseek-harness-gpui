@@ -1,0 +1,123 @@
+git show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs lines 1095-1215
+
+1095:                 div().flex().flex_none().items_center()
+1096:             };
+1097:             trailing = trailing.child(seat.child(activity));
+1098:         }
+1099: 
+1100:         if decision.interruptible && !facts.cancel_denied {
+1101:             let mut stop = Self::circular_button(
+1102:                 "composer-independent-stop",
+1103:                 stop_label.clone(),
+1104:                 false,
+1105:                 true,
+1106:                 false,
+1107:                 cx,
+1108:             )
+1109:             .child(icon("stop-fill").size(16.0));
+1110:             stop = stop.on_click(cx.listener(|_, _, _, cx| cx.emit(InputBarEvent::Stop)));
+1111:             trailing = trailing.child(stop);
+1112:         }
+1113: 
+1114:         if decision.show_primary {
+1115:             let icon_element: AnyElement = if decision.primary_stops {
+1116:                 icon("stop-fill").size(16.0).into_any_element()
+1117:             } else if decision.sending {
+1118:                 svg()
+1119:                     .path(icon_asset_path(
+1120:                         "composer-sending-exact",
+1121:                         IconWeight::Regular,
+1122:                     ))
+1123:                     .size(px(16.0))
+1124:                     .with_animation(
+1125:                         "composer-send-spin",
+1126:                         Animation::new(Duration::from_millis(800)).repeat(),
+1127:                         |element, progress| {
+1128:                             element.with_transformation(Transformation::rotate(radians(
+1129:                                 progress * std::f32::consts::TAU,
+1130:                             )))
+1131:                         },
+1132:                     )
+1133:                     .into_any_element()
+1134:             } else if decision.primary_retries {
+1135:                 svg()
+1136:                     .path(icon_asset_path("triangle-right-fill", IconWeight::Regular))
+1137:                     .size(px(16.0))
+1138:                     .with_transformation(Transformation::scale(dsh_ui_prelude::gpui::size(
+1139:                         1.5, 1.5,
+1140:                     )))
+1141:                     .into_any_element()
+1142:             } else {
+1143:                 icon("composer-send-exact").size(16.0).into_any_element()
+1144:             };
+1145:             let mut primary = Self::circular_button(
+1146:                 "composer-primary",
+1147:                 primary_label,
+1148:                 decision.primary_disabled,
+1149:                 true,
+1150:                 decision.sending,
+1151:                 cx,
+1152:             )
+1153:             .child(icon_element);
+1154:             if !decision.primary_disabled {
+1155:                 primary = primary.on_click(cx.listener(|this, _, _, cx| this.emit_primary(cx)));
+1156:             }
+1157:             trailing = trailing.child(primary);
+1158:         }
+1159: 
+1160:         let mut control_row = div()
+1161:             .flex()
+1162:             .flex_wrap()
+1163:             .items_center()
+1164:             .justify_between()
+1165:             .gap(px(composer_metrics::ROW_GAP))
+1166:             .pt(px(4.0))
+1167:             .px(px(8.0))
+1168:             .pb(px(8.0))
+1169:             .min_w_0();
+1170:         control_row = control_row.child(tools).child(trailing);
+1171:         card = card.child(control_row);
+1172:         root = root.child(card);
+1173: 
+1174:         let dock = if self.props.variant == ConversationPresentation::Docked && input_present {
+1175:             self.render_slot(InputBarSlot::Dock, decision.locked, popover_viewport, cx)
+1176:         } else {
+1177:             None
+1178:         };
+1179:         let mut dock_row = div()
+1180:             .w_full()
+1181:             .max_w(px(axis.content_width))
+1182:             .mx_auto()
+1183:             .pt(px(4.0))
+1184:             .flex()
+1185:             .items_center()
+1186:             .justify_center()
+1187:             .gap(px(12.0))
+1188:             .min_h(px(22.0));
+1189:         if let Some(dock) = dock {
+1190:             dock_row = dock_row.child(dock);
+1191:         }
+1192:         if !facts.activity_expanded {
+1193:             let entity = cx.entity();
+1194:             let dispatch: ContextMeterDispatch = Rc::new(move |gesture, _, cx| {
+1195:                 let _ = entity.update(cx, |this, cx| {
+1196:                     match gesture {
+1197:                         ContextMeterGesture::Toggle => this.context_meter.toggle(),
+1198:                         ContextMeterGesture::Close => this.context_meter.close(),
+1199:                     }
+1200:                     cx.notify();
+1201:                 });
+1202:             });
+1203:             if let Some(meter) = render_context_meter(
+1204:                 &self.context_meter,
+1205:                 &language,
+1206:                 &dispatch,
+1207:                 popover_viewport,
+1208:                 cx,
+1209:             ) {
+1210:                 dock_row = dock_row.child(meter);
+1211:             }
+1212:         }
+1213:         root.child(dock_row)
+1214:     }
+1215: }

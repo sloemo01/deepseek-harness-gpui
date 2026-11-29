@@ -1,0 +1,441 @@
+=== memory harness exact candidate ===
+     1	//! Whole-app RSS measurement gate for the native GPUI desktop product.
+     2	//!
+     3	//! The harness launches the real `dsh-gpui` shell with its real `dsh` Host in
+     4	//! an isolated profile, samples the externally visible process-tree RSS with
+     5	//! `ps`, waits for backend readiness, measures quiescent growth, and checks
+     6	//! that the owned tree exits. It intentionally uses process boundaries rather
+     7	//! than in-process heap estimates: the 150 MiB product budget is whole-app RSS.
+     8	
+     9	use std::collections::{BTreeSet, HashMap};
+    10	use std::fs;
+    11	use std::io;
+    12	use std::path::{Path, PathBuf};
+    13	use std::process::{Child, Command, Stdio};
+    14	use std::thread::sleep;
+    15	use std::time::{Duration, Instant};
+    16	
+    17	pub const DEFAULT_TOTAL_RSS_BUDGET_MIB: f64 = 150.0;
+    18	pub const DEFAULT_QUIESCENT_GROWTH_BUDGET_MIB: f64 = 16.0;
+    19	
+    20	#[derive(Clone, Debug)]
+    21	pub struct GateConfig {
+    22	    pub shell_binary: PathBuf,
+    23	    pub host_binary: PathBuf,
+    24	    pub instance_dir: PathBuf,
+    25	    pub startup_timeout: Duration,
+    26	    pub warmup: Duration,
+    27	    pub measurement: Duration,
+    28	    pub total_budget_mib: f64,
+    29	    pub growth_budget_mib: f64,
+    30	    pub allow_debug: bool,
+    31	}
+    32	
+    33	#[derive(Clone, Debug, PartialEq, Eq)]
+    34	pub struct ProcessRow {
+    35	    pub pid: u32,
+    36	    pub ppid: u32,
+    37	    pub rss_kib: u64,
+    38	}
+    39	
+    40	/// Parse `ps -axo pid=,ppid=,rss=` output.
+    41	pub fn parse_ps_table(text: &str) -> Vec<ProcessRow> {
+    42	    text.lines()
+    43	        .filter_map(|line| {
+    44	            let mut fields = line.split_whitespace();
+    45	            let pid = fields.next()?.parse().ok()?;
+    46	            let ppid = fields.next()?.parse().ok()?;
+    47	            let rss_kib = fields.next()?.parse().ok()?;
+    48	            Some(ProcessRow { pid, ppid, rss_kib })
+    49	        })
+    50	        .collect()
+    51	}
+    52	
+    53	/// Select one root process and every descendant visible in one process table.
+    54	pub fn process_tree(rows: &[ProcessRow], root: u32) -> Vec<ProcessRow> {
+    55	    let mut children: HashMap<u32, Vec<u32>> = HashMap::new();
+    56	    let by_pid: HashMap<u32, &ProcessRow> = rows.iter().map(|row| (row.pid, row)).collect();
+    57	    for row in rows {
+    58	        children.entry(row.ppid).or_default().push(row.pid);
+    59	    }
+    60	    let mut selected = Vec::new();
+    61	    let mut seen = BTreeSet::new();
+    62	    let mut stack = vec![root];
+    63	    while let Some(pid) = stack.pop() {
+    64	        if !seen.insert(pid) {
+    65	            continue;
+    66	        }
+    67	        if let Some(row) = by_pid.get(&pid) {
+    68	            selected.push((*row).clone());
+    69	        }
+    70	        if let Some(child_pids) = children.get(&pid) {
+    71	            stack.extend(child_pids.iter().copied());
+    72	        }
+    73	    }
+    74	    selected.sort_by_key(|row| row.pid);
+    75	    selected
+    76	}
+    77	
+    78	#[derive(Clone, Debug, PartialEq, Eq)]
+    79	pub struct ProcessSample {
+    80	    pub elapsed_ms: u128,
+    81	    pub shell_rss_kib: u64,
+    82	    pub descendant_rss_kib: u64,
+    83	    pub total_rss_kib: u64,
+    84	    pub process_count: usize,
+    85	    pub pids: Vec<u32>,
+    86	}
+    87	
+    88	pub fn sample_process_tree(root: u32, elapsed_ms: u128) -> io::Result<ProcessSample> {
+    89	    let output = Command::new("ps")
+    90	        .arg("-axo")
+    91	        .arg("pid=,ppid=,rss=")
+    92	        .output()?;
+    93	    if !output.status.success() {
+    94	        return Err(io::Error::other(format!(
+    95	            "ps exited with {}",
+    96	            output.status
+    97	        )));
+    98	    }
+    99	    let rows = parse_ps_table(&String::from_utf8_lossy(&output.stdout));
+   100	    let tree = process_tree(&rows, root);
+   101	    let shell_rss_kib = tree
+   102	        .iter()
+   103	        .find(|row| row.pid == root)
+   104	        .map_or(0, |row| row.rss_kib);
+   105	    let descendant_rss_kib = tree
+   106	        .iter()
+   107	        .filter(|row| row.pid != root)
+   108	        .map(|row| row.rss_kib)
+   109	        .sum();
+   110	    Ok(ProcessSample {
+   111	        elapsed_ms,
+   112	        shell_rss_kib,
+   113	        descendant_rss_kib,
+   114	        total_rss_kib: shell_rss_kib + descendant_rss_kib,
+   115	        process_count: tree.len(),
+   116	        pids: tree.into_iter().map(|row| row.pid).collect(),
+   117	    })
+   118	}
+   119	
+   120	#[derive(Clone, Debug, PartialEq, Eq)]
+=== validation README ===
+     1	# Platform and Packaging Parity Validation Harness
+     2	
+     3	Automated oracle-driven validation harness for the `platform-packaging-parity` Fusion track. Companion to [platform-packaging-parity-audit.md](../fusion/platform-packaging-parity-audit.md).
+     4	
+     5	## What it checks
+     6	
+     7	1. **Oracle integrity (must pass today)**:
+     8	   - Desktop app icons, Windows tray ICO, welcome/update renderer assets, and Windows NSIS installer assets exist on disk, pass PNG/ICO header checks, and are tracked in `rust/migration/asset-inventory.json`.
+     9	   - `rust/crates/ui-prelude/src/metrics.rs` matches the TypeScript window chrome constants in `apps/desktop/src/main.ts` and `apps/desktop/src/windows-layout.ts`.
+    10	   - `apps/desktop/scripts/macos-entitlements.plist`, `apps/desktop/scripts/electron-builder-config.mjs`, `apps/desktop/installer/locales/`, and `apps/desktop/packaging/README.md` preserve the signing, notarization, deep-link (`dsh`), 8-locale, NSIS, and Linux non-release contracts.
+    11	   - Host protocol v5, `dsh-app` scheme, quit-inspection (2s), crash-report wait (1s), login-shell timeout (10s), fullscreen exit timeout (5s), and update schedule defaults match the TypeScript oracle.
+    12	2. **Rust/GPUI implementation parity probes (tracks open gaps)**:
+    13	   - Audits `rust/apps/dsh-gpui/src/main.rs`, `rust/crates/ui-prelude/src/window.rs`, and `rust/crates/ui-prelude/src/assets.rs` for required native shell capabilities (hidden initial window, Welcome window, single-instance lock, `dsh://open` deep link, Windows tray + background notice, cancellable quit confirmation, macOS/Windows native menus, TTF/OTF brand fonts instead of raw `.woff2`, and configurable app ID).
+    14	
+    15	## Running
+    16	
+    17	From the repository root:
+    18	
+    19	```sh
+    20	cargo test --manifest-path rust/migration/validation/platform-packaging-harness/Cargo.toml
+    21	cargo run --manifest-path rust/migration/validation/platform-packaging-harness/Cargo.toml -- --json
+    22	```
+    23	
+    24	Pass `--strict` once all native shell gaps are implemented to enforce zero open parity gaps in CI:
+    25	
+    26	```sh
+    27	cargo run --manifest-path rust/migration/validation/platform-packaging-harness/Cargo.toml -- --strict
+    28	```
+    29	
+    30	## Whole-app memory RSS gate
+    31	
+    32	`memory-rss-harness` launches the real `dsh-gpui` shell and `dsh` Host in an
+    33	isolated desktop profile, waits for Host readiness, samples the complete
+    34	process tree with `ps`, enforces the 150 MiB base/light-use whole-app RSS
+    35	budget and a bounded quiescent-growth budget, then verifies process-tree
+    36	cleanup. Release binaries are required by default because the product budget
+    37	is a release-build contract.
+    38	
+    39	Build the product binaries, then run:
+    40	
+    41	```sh
+    42	cargo build --manifest-path rust/Cargo.toml --release -p dsh-gpui -p dsh
+    43	cargo run --manifest-path rust/migration/validation/memory-rss-harness/Cargo.toml -- --json
+    44	```
+    45	
+    46	Useful development overrides:
+    47	
+    48	```sh
+    49	# Diagnose with a debug build without treating the result as release evidence.
+    50	CARGO_TARGET_DIR=/path/to/target cargo run --manifest-path rust/migration/validation/memory-rss-harness/Cargo.toml -- --allow-debug --measure-only
+    51	
+    52	# Explicit binaries and evidence directory.
+    53	cargo run --manifest-path rust/migration/validation/memory-rss-harness/Cargo.toml -- \
+    54	  --shell /path/to/dsh-gpui --host /path/to/dsh --instance /tmp/dsh-memory-evidence
+    55	```
+    56	
+    57	A failing `backend_ready` check is an integration failure, not memory evidence:
+    58	fix the launch owner first, then rerun the gate. Samples print shell,
+    59	descendant, and total RSS separately so regressions can be routed to the UI or
+    60	Host owner.
+=== runtime_boot node/materializer excerpts ===
+   430	        .output()
+   431	        .with_context(|| format!("spawn {}", node.display()))?;
+   432	    if !output.status.success() {
+   433	        return Err(anyhow!(
+   434	            "legacy payload materialization failed: {}",
+   435	            String::from_utf8_lossy(&output.stderr)
+   436	        ));
+   437	    }
+   438	    let stdout = String::from_utf8(output.stdout).context("materializer stdout is not utf-8")?;
+   439	    let line = stdout
+   440	        .lines()
+   441	        .rev()
+   442	        .find(|line| !line.trim().is_empty())
+   443	        .ok_or_else(|| anyhow!("legacy payload materializer produced no report"))?;
+   444	    let report: serde_json::Value = serde_json::from_str(line)
+   445	        .with_context(|| format!("parse legacy payload materializer report {line:?}"))?;
+   446	    if let Some(missing) = report
+   447	        .get("missing")
+   448	        .and_then(serde_json::Value::as_array)
+   449	        .filter(|missing| !missing.is_empty())
+   450	    {
+   451	        return Err(anyhow!(
+   452	            "legacy payload materialization could not resolve source modules: {}",
+   453	            serde_json::to_string(missing)?
+   454	        ));
+   455	    }
+   456	    let packages = report
+   457	        .get("packages")
+   458	        .and_then(serde_json::Value::as_array)
+   459	        .ok_or_else(|| anyhow!("legacy payload materializer report has no packages"))?
+   460	        .iter()
+   461	        .filter_map(|package| {
+   462	            let name = package.get("name")?.as_str()?.to_owned();
+   463	            let dir = PathBuf::from(package.get("dir")?.as_str()?);
+   464	            let version = package
+   465	                .get("version")
+   466	                .and_then(serde_json::Value::as_str)
+   467	                .map(str::to_owned);
+   468	            Some((name, dir, version))
+   469	        })
+   470	        .collect::<Vec<_>>();
+  1000	fn bridge_with_loader(loader: Option<&Path>) -> Arc<NodeJsBridge> {
+  1001	    let mut config = NodeJsBridgeConfig::default();
+  1002	    if let Some(node) = std::env::var_os("DSH_NODE_EXECUTABLE").filter(|value| !value.is_empty()) {
+  1003	        config.node_bin = PathBuf::from(node);
+  1004	    }
+  1005	    if let Some(loader) = loader {
+  1006	        config.node_args.push("--experimental-loader".into());
+  1007	        config.node_args.push(loader.to_string_lossy().into_owned());
+  1008	    }
+  1009	    Arc::new(NodeJsBridge::new(config))
+  1010	}
+  1011	
+  1012	#[cfg(test)]
+  1013	fn bridge() -> Arc<NodeJsBridge> {
+  1014	    bridge_with_loader(None)
+  1015	}
+  1016	
+  1017	/// Compose and activate one profile. Startup failure is loud and the partially
+  1018	/// mounted tree is unwound by the loader before this returns an error.
+  1019	pub async fn boot_profile(options: RuntimeBootOptions) -> Result<RuntimeBoot> {
+  1020	    ensure!(
+  1021	        !options.profile_name.is_empty(),
+  1022	        "profile boot requires a profile name"
+  1023	    );
+  1024	    tracing::info!(profile = %options.profile_name, "profile boot: composing entries");
+  1025	    let composition = compose(&options)?;
+  1026	    tracing::info!(
+  1027	        profile = %options.profile_name,
+  1028	        entries = composition.tree.entries.len(),
+  1029	        "profile boot: composition settled"
+  1030	    );
+  1031	    let (environment, mut warnings) = launch_environment(&options)?;
+  1032	    let scope = EvalScope {
+  1033	        env: environment.values(),
+  1034	        cwd: Some(options.cwd.clone()),
+  1035	        dsh_home: Some(options.home.clone()),
+  1036	        ..EvalScope::default()
+  1037	    }
+  1038	    .with_service(
+  1039	        "profileContext",
+  1040	        serde_json::json!({
+  1041	            "name": composition.name.clone(),
+  1042	            "dir": composition.directory.clone(),
+  1043	        }),
+  1044	    );
+  1045	    warnings.extend(composition.warnings.iter().cloned());
+  1046	
+  1047	    let mut registry = Registry::default();
+  1048	    app_boot::register_builtin_factories(&mut registry);
+  1049	    registry.register_default(
+  1050	        "@deepseek-ai/dsh-plugin-manager",
+  1051	        Arc::new(PluginManagerNativeFactory::default()),
+  1052	    );
+  1053	    registry.register_default(
+  1054	        "@deepseek-ai/dsh-plugin-manager/tools",
+  1055	        Arc::new(PluginManagerToolNativeFactory::default()),
+  1056	    );
+  1057	    let inventory = app_boot::inventory_composition(&composition, &registry);
+  1058	    let mut legacy_entry_names = BTreeSet::new();
+  1059	    collect_admitted_legacy_names(&composition.tree.entries, &mut legacy_entry_names);
+  1060	    let legacy_entries = legacy_entry_names.into_iter().collect::<Vec<_>>();
+  1061	    tracing::info!(
+  1062	        legacy_entries = legacy_entries.len(),
+  1063	        "profile boot: materializing legacy payload"
+  1064	    );
+  1065	    let materialized =
+  1066	        materialize_legacy_payload(&options.install_directory, &options.home, &legacy_entries)?;
+  1067	    tracing::info!(
+  1068	        packages = materialized.as_ref().map_or(0, Vec::len),
+  1069	        "profile boot: legacy payload settled"
+  1070	    );
+  1071	
+  1072	    let install_anchor = install_anchor(&options.install_directory);
+  1073	    let resolution_profile = app_boot::profile::load_profile_directory(
+  1074	        "dsh",
+  1075	        &composition.directory,
+  1076	        &install_anchor,
+  1077	        true,
+  1078	    )
+  1079	    .map_err(|message| anyhow!(message))?;
+  1080	    let mut resolution = app_boot::profile::create_runtime_resolution(
+  1081	        &install_anchor,
+  1082	        Some(&resolution_profile),
+  1083	        &options.home,
+  1084	    )
+  1085	    .map_err(|message| anyhow!(message))?;
+  1086	    if let Some(materialized) = &materialized {
+  1087	        overlay_materialized_payload(&mut resolution, &install_anchor, materialized);
+  1088	    }
+  1089	    let plugin_packages = dsh_boot_app_boot::units::u093d::PluginPackagesPlugin::new(
+  1090	        dsh_boot_app_boot::units::u093d::PluginPackagesConfig {
+  1091	            resolution: Some(resolution.clone()),
+  1092	        },
+  1093	    );
+  1094	    let packages = resolution
+  1095	        .entries
+  1096	        .iter()
+  1097	        .map(|entry| (entry.name.clone(), entry.package_dir.clone()))
+  1098	        .collect();
+  1099	    let resolution_loader = write_resolution_loader(&options.home, &resolution)?;
+  1100	    let node_bridge = bridge_with_loader(Some(&resolution_loader));
+  1101	    let bridge: Arc<dyn JsBridge> = node_bridge.clone();
+  1102	    let facade = JsCompatFacade::new(bridge.clone());
+  1103	    let permission_presets = permission_preset_composition(&composition, &facade, &scope).await?;
+  1104	
+  1105	    let profile_directory = composition.directory.clone();
+  1106	    registry.set_legacy_resolver(Arc::new(RuntimeLegacyResolver {
+  1107	        install_directory: options.install_directory.clone(),
+  1108	        profile_directory,
+  1109	        packages,
+  1110	    }));
+  1111	
+  1112	    let (exit_sender, exit_requests) = watch::channel(None::<u8>);
+  1113	    let exit = Arc::new(AppExit(Arc::new(move |code| {
+  1114	        exit_sender.send_replace(Some(code));
+  1115	    })));
+  1116	    let ready = Arc::new(AppReady::default());
+  1117	    let launcher = Launcher {
+  1118	        args: options.args.clone(),
+  1119	        exit,
+  1120	        ready: Some(ready.clone()),
+  1121	    };
+  1122	    let required = options.required_entries.unwrap_or_else(|| {
+  1123	        required_startup_entry_ids()
+  1124	            .into_iter()
+  1125	            .map(str::to_owned)
+  1126	            .collect()
+  1127	    });
+  1128	    let profile_context_provider = PluginManagerProfileContextProvider {
+  1129	        context: PluginManagerProfileContext {
+  1130	            name: options.profile_name.clone(),
+  1131	            dir: composition.directory.clone(),
+  1132	            patch_path: resolution_profile.patch_path.clone(),
+  1133	            install_anchor: install_anchor.clone(),
+  1134	            started_bundles: resolution_profile
+  1135	                .layers
+  1228	        inventory,
+  1229	        boot_diff,
+  1230	        permission_presets,
+  1231	        ready,
+  1232	        exit_requests,
+  1233	    })
+  1234	}
+  1235	
+  1236	/// Mirrorable facts for one live agent. `parentSessionId`/`cwd` are the
+  1237	/// session-header facts plugin code reads synchronously in the oracle.
+  1238	fn agent_facts(agent: &Arc<dsh_core_agent::Agent>) -> dsh_prelude::serde_json::Value {
+  1239	    let header = agent.header();
+  1240	    dsh_prelude::serde_json::json!({
+  1241	        "id": agent.id().to_string(),
+  1242	        "parentSessionId": header.parent_session.map(|id| id.to_string()),
+  1243	        "cwd": header.cwd,
+  1244	        "isSubagent": agent.is_subagent(),
+  1245	    })
+  1246	}
+  1247	
+  1248	fn agent_roster_facts(registry: &LiveAgentRegistry) -> Vec<dsh_prelude::serde_json::Value> {
+  1249	    registry.list().iter().map(agent_facts).collect()
+  1250	}
+  1251	
+  1252	/// Native owner of the worker's agent-plane and subagent-plane projection
+  1253	/// operations. Every operation re-resolves exact live identity facts against
+  1254	/// the canonical registries, so a serialized worker reference carries
+  1255	/// authority only while the oracle's exact-live rule would.
+=== materializer npm excerpts ===
+   125	  return file ? { pkg, file } : undefined;
+   126	}
+   127	
+   128	function resolveRelativeSource(importer, specifier) {
+   129	  const base = path.resolve(path.dirname(importer), specifier);
+   130	  const candidates = [base];
+   131	  if (base.endsWith('.js')) candidates.push(`${base.slice(0, -3)}.ts`);
+   132	  if (base.endsWith('.mjs')) candidates.push(`${base.slice(0, -4)}.ts`);
+   133	  return resolveExisting(candidates);
+   134	}
+   135	
+   136	function ensureTypescript() {
+   137	  const toolsDir = path.join(outputParent, '.build-tools');
+   138	  const moduleDir = path.join(toolsDir, 'node_modules/typescript');
+   139	  if (!fs.existsSync(path.join(moduleDir, 'package.json'))) {
+   140	    fs.mkdirSync(toolsDir, { recursive: true });
+   141	    fs.writeFileSync(path.join(toolsDir, 'package.json'), JSON.stringify({ private: true, type: 'module' }));
+   142	    const rootManifest = readJson(path.join(sourceRoot, 'package.json'));
+   143	    const typescriptSpec = lockedVersion('.', 'typescript') || rootManifest.devDependencies?.typescript || rootManifest.dependencies?.typescript || '6.0.3';
+   144	    const npm = process.env.DSH_NPM_EXECUTABLE || 'npm';
+   145	    run(npm, ['install', '--omit=dev', '--ignore-scripts', '--no-audit', '--no-fund', `typescript@${typescriptSpec}`], { cwd: toolsDir });
+   146	  }
+   147	  return createRequire(import.meta.url)(moduleDir);
+   148	}
+   149	
+   150	fs.mkdirSync(outputParent, { recursive: true });
+   151	const ts = ensureTypescript();
+   152	
+   153	function moduleSpecifiers(text, file) {
+   154	  const source = ts.createSourceFile(
+   155	    file,
+   380	  }
+   381	}
+   382	
+   383	try {
+   384	  fs.writeFileSync(path.join(tmpDir, 'package.json'), JSON.stringify({ private: true, type: 'module' }));
+   385	  const npm = process.env.DSH_NPM_EXECUTABLE || 'npm';
+   386	  const installs = [...externalInstalls.entries()].map(([dep, version]) => `${dep}@${version}`);
+   387	  if (installs.length) {
+   388	    run(npm, ['install', '--omit=dev', '--ignore-scripts', '--no-audit', '--no-fund', ...installs], { cwd: tmpDir });
+   389	  }
+   390	
+   391	  const installedPackages = [];
+   392	  const installedRoot = path.join(tmpDir, 'node_modules');
+   393	  const addInstalledPackage = (dir) => {
+   394	    const file = path.join(dir, 'package.json');
+   395	    if (!fs.existsSync(file)) return;
+   396	    try {
+   397	      const manifest = readJson(file);
+   398	      if (manifest?.name && !workspacePackages.has(manifest.name)) {
+   399	        installedPackages.push({ name: manifest.name, dir, version: manifest.version });
+   400	      }

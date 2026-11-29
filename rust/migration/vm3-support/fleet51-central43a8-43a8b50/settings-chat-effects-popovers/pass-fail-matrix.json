@@ -1,0 +1,90 @@
+{
+ "generated_at": "2026-11-29T09:39:01Z",
+ "rows": [
+  {
+   "surface": "settings general copy",
+   "status": "fail",
+   "evidence": "locale-diff.json: 5 rust-only keys \u00d7 8 locales = 40 diffs"
+  },
+  {
+   "surface": "chat settings copy",
+   "status": "pass",
+   "evidence": "chat-settings-diff.json: 22 keys \u00d7 8 locales, 0 diffs"
+  },
+  {
+   "surface": "theme copy",
+   "status": "pass",
+   "evidence": "theme-diff.json: 25 keys \u00d7 8 locales, 0 diffs"
+  },
+  {
+   "surface": "shortcuts copy",
+   "status": "pass",
+   "evidence": "shortcuts-diff.json: 56 keys \u00d7 8 locales, 0 diffs"
+  },
+  {
+   "surface": "action cards settings copy",
+   "status": "pass",
+   "evidence": "actioncards-diff.json: 5 keys \u00d7 8 locales, 0 diffs"
+  },
+  {
+   "surface": "session log copy",
+   "status": "pass",
+   "evidence": "sessionlog-diff.json: 4 keys \u00d7 8 locales, 0 diffs"
+  },
+  {
+   "surface": "permission settings copy",
+   "status": "pass",
+   "evidence": "permission-diff.json: 12 keys \u00d7 8 locales, 0 diffs"
+  },
+  {
+   "surface": "permission access popup copy",
+   "status": "pass",
+   "evidence": "permission-access-diff.json: 17 keys \u00d7 8 locales, 0 diffs"
+  },
+  {
+   "surface": "enter behavior copy",
+   "status": "pass",
+   "evidence": "enterbehavior-diff.json: 4 keys \u00d7 8 locales, 0 diffs"
+  },
+  {
+   "surface": "general row order",
+   "status": "fail",
+   "evidence": "row-order.json: grouped/reordered; oracle flat slot order not preserved"
+  },
+  {
+   "surface": "transcript/chat effect settings",
+   "status": "fail",
+   "evidence": "F51-SCE-D1..D3 residual"
+  },
+  {
+   "surface": "font effects",
+   "status": "fail",
+   "evidence": "F51-SCE-D4..D6,D17"
+  },
+  {
+   "surface": "link opening effect",
+   "status": "fail",
+   "evidence": "F51-SCE-D7"
+  },
+  {
+   "surface": "settings optimistic/revision semantics",
+   "status": "fail",
+   "evidence": "F51-SCE-D8,D9"
+  },
+  {
+   "surface": "permission popovers",
+   "status": "fail",
+   "evidence": "F51-SCE-D10..D13"
+  },
+  {
+   "surface": "settings custom popovers",
+   "status": "fail",
+   "evidence": "F51-SCE-D14..D16"
+  },
+  {
+   "surface": "runtime",
+   "status": "blocked",
+   "evidence": "runtime/runtime-observations.json: exact hashes verified, runtime lock never acquired; no product process launched"
+  }
+ ]
+}

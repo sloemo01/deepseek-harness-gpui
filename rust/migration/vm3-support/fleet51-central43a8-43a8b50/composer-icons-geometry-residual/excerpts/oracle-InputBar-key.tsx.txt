@@ -1,0 +1,33 @@
+git show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-conversation/src/client/skeleton/InputBar.tsx lines 130-160
+
+130:   // failures retain the diagnostic message and code.
+131:   useEffect(() => {
+132:     if (promptError === null) return
+133:     const { error } = promptError
+134:     if (error.code === 'session/writer-held') {
+135:       showToast(t('error.sessionInUse'))
+136:       return
+137:     }
+138:     showToast(error.code === 'session/attachment-invalid' || error.code === 'subagent/attachment-invalid'
+139:       ? attachmentErrorText(t, error.details.reason, imageLimits)
+140:       : `${error.message} (${error.code})`)
+141:   }, [promptError, showToast, t, imageLimits])
+142:   useEffect(() => {
+143:     if (notice?.level === 'error') showToast(notice.text)
+144:   }, [notice, showToast])
+145:   const rowRef = useRef<HTMLDivElement | null>(null)
+146:   useLayoutEffect(() => {
+147:     const row = rowRef.current
+148:     if (row === null) return
+149:     return observeControlRow(row)
+150:   }, [])
+151:   const cardRef = useRef<HTMLDivElement | null>(null)
+152:   const scrollRef = useRef<HTMLDivElement | null>(null)
+153: 
+154:   const continuable = subagent?.address.mode === 'continuable'
+155:   const disabled = removed || inert || !live || blocked !== undefined
+156:   const locked = disabled
+157:   // The model seat is the ONE control a block leaves live: every block this
+158:   // contract has is cleared by choosing a model, so locking it too would leave
+159:   // the composer asking for the only thing it prevents. The other reasons to
+160:   // be disabled do lock it — there is no session to choose a model for.

@@ -1,0 +1,60 @@
+{
+  "generated_at": "2026-11-29T09:29:10.285245Z",
+  "method": "exact substring counts in git-show blobs for both candidates; line movement and unrelated edits do not count as behavior changes",
+  "operations": [
+    {
+      "label": "SA-1 reasoning running hardcoded false",
+      "needle": "reasoning_row_model(text, false, open, true)",
+      "source": "transcript",
+      "fleet45_count": 1,
+      "fleet51_count": 1,
+      "operation_unchanged": true,
+      "needle_sha256": "2f7ae40d4bb5b5c7aa3e41a9bc3af37f98cc2e7ce0021daf7cd80f56dd59a56c"
+    },
+    {
+      "label": "SA-2 assistant render uses settled whole-document call",
+      "needle": "markdown_document(text, None, cx)",
+      "source": "transcript",
+      "fleet45_count": 1,
+      "fleet51_count": 1,
+      "operation_unchanged": true,
+      "needle_sha256": "c5ee1f7cbe1eb9ece84724dee9f71b53c0ae66fb1a86b9a0d9c02a3f67e52c10"
+    },
+    {
+      "label": "SA-3 row-count change invokes list reset",
+      "needle": "self.transcript_list.reset(row_count);",
+      "source": "main",
+      "fleet45_count": 1,
+      "fleet51_count": 1,
+      "operation_unchanged": true,
+      "needle_sha256": "7c357cf001867e1cd2dca9a0ef21d0e26514dd6c5a1e3378ce385307e9ae6da9"
+    },
+    {
+      "label": "SA-5 gpui dependency remains 0.2.2",
+      "needle": "gpui = \"0.2.2\"",
+      "source": "cargo",
+      "fleet45_count": 1,
+      "fleet51_count": 1,
+      "operation_unchanged": true,
+      "needle_sha256": "0124a2d7f33f1f2fe99e4ae9caee2d9ed3c1340385a299716c36710a3c7eeae2"
+    },
+    {
+      "label": "SA-6 visibility uses final-row-out-of-visible-range test",
+      "needle": "event.is_scrolled && event.visible_range.end < event.count",
+      "source": "main",
+      "fleet45_count": 1,
+      "fleet51_count": 1,
+      "operation_unchanged": true,
+      "needle_sha256": "4b8f9e6e25d99585cb8eccdda3008332b71262b59853cd837c76897ad02822bc"
+    },
+    {
+      "label": "SA-7 click reveals final row",
+      "needle": "scroll_to_reveal_item(row_count - 1)",
+      "source": "main",
+      "fleet45_count": 1,
+      "fleet51_count": 1,
+      "operation_unchanged": true,
+      "needle_sha256": "a0f9bb2e1a080b71832047f111e4b2dae15635582fb6460ba4c6df38875933a2"
+    }
+  ]
+}

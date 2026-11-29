@@ -1,0 +1,180 @@
+    10	export const TurnProcessNodeView = memo(function TurnProcessNodeView({
+    11	  node, turnProcess, t,
+    12	}: ChatNodeViewProps<'turn-process'>) {
+    13	  if (turnProcess === undefined) throw new Error('turn-process node requires Turn process owner state')
+    14	  const open = !turnProcess.foldable || turnProcess.open
+    15	  const turn = node.location.kind === 'turn' || node.location.kind === 'step'
+    16	    ? node.location.turn
+    17	    : undefined
+    18	  if (turn?.status !== 'closed') return null
+    19	  const canCollapse = turnProcess.foldable && turnProcess.hasContent && !turnProcessAlwaysOpen(node)
+    20	  const reason = turn.end?.data.reason.kind
+    21	  const stopped = reason === 'aborted' || reason === 'interrupted'
+    22	  const elapsedMs = turn.start === undefined || turn.end === undefined ? undefined
+    23	    : Math.max(1000, turn.end.time - turn.start.time)
+    24	  const duration = elapsedMs === undefined || stopped || reason === 'error' ? undefined
+    25	    : formatRunDuration(elapsedMs, t)
+    26	  // Other end reasons retain elapsed time; only stops and failure replace it.
+    27	  const label = stopped ? t('message.stopped')
+    28	    : reason === 'error' ? t('message.turnProcess.failed')
+    29	      : duration === undefined ? t('message.turnProcess.worked')
+    30	        : t('message.turnProcess.took')
+    31	  const announcement = stopped ? t('message.stopped')
+    32	    : reason === 'error' ? t('message.turnProcess.failed')
+    33	      : t('message.turnProcess.worked')
+    34	  return (
+    35	    <>
+    36	      <span className={a11yCss.visuallyHidden} role="status" aria-live="polite" aria-atomic="true">{announcement}</span>
+    37	      <button
+    38	        type="button"
+    39	        className={css.root}
+    40	        data-open={open || undefined}
+    41	        data-turn-process={node.data.turn}
+    42	        data-turn-process-messages={node.data.messageCount}
+    43	        data-turn-process-tool-calls={node.data.toolCallCount}
+    44	        data-turn-process-subagents={node.data.subagentCount}
+    45	        disabled={!canCollapse}
+    46	        aria-expanded={turnProcess.hasContent ? open : undefined}
+    47	        onClick={(event) => {
+    48	          event.currentTarget.focus()
+    49	          turnProcess.setOpen(!open)
+    50	        }}
+    51	      >
+    52	        <span className={css.label}>
+    53	          {label}
+    54	          {duration?.map((part, index) => (
+    55	            <span key={index} className={part.numeric ? css.durationNumber : undefined}>{part.text}</span>
+    56	          ))}
+    57	        </span>
+    58	        {canCollapse && <IconChevronDownOutlineRegular className={css.chevron} />}
+    59	      </button>
+    60	    </>
+    61	  )
+    62	})
+
+     4	export interface TurnProcessSpec {
+     5	  readonly turn: number
+     6	  /** Stable control-node anchor source, including currently ineligible evidence. */
+     7	  readonly controlAnchorSeq: number
+     8	  readonly processStartSeq: number
+     9	  readonly answerAnchorSeq: number | null
+    10	  readonly answerStep: number | null
+    11	  readonly inlineReasoning: boolean
+    12	  /** Reply-bearing durable Assistant messages before the final answer. */
+    13	  readonly messageCount: number
+    14	  /** Durable non-subagent Tool calls recorded by this Turn. */
+    15	  readonly toolCallCount: number
+    16	  /** Tool calls whose configured name identifies a subagent delegation. */
+    17	  readonly subagentCount: number
+    18	}
+    19	
+    20	/**
+    21	 * Compare immutable Turn-process specifications by their published fields.
+    22	 * @param left - previous specification.
+    23	 * @param right - next specification.
+    24	 * @returns whether both values describe the same process presentation.
+    25	 */
+    26	export function sameTurnProcessSpec(left: TurnProcessSpec, right: TurnProcessSpec): boolean {
+
+   104	      spec: processSpec,
+   105	      foldable,
+   106	      hasContent: !interleavedInput && (processSpec.inlineReasoning || (keepReplies
+   107	        ? processPresentation?.hasNonReplyProcess === true
+   108	        : processPresentation?.hasExternalProcess === true)),
+   109	      open: processOpen,
+   110	      setOpen,
+   111	    }, [
+   112	    foldable, interleavedInput, keepReplies, processOpen, processSpec,
+   113	    processPresentation?.hasExternalProcess, processPresentation?.hasNonReplyProcess, setOpen,
+   114	  ])
+   115	  const controllerInactive = routedNode?.kind === 'turn-process'
+   116	    && foldCompleted && !foldable
+   117	  const processHidden = controllerInactive || (foldable && processMember && !processOpen)
+   118	  const revealProcess = useCallback(() => {
+   119	    if (processMember) setOpen(true)
+   120	  }, [processMember, setOpen])
+   121	  const wrapperRef = useGroupAction(processHidden, revealProcess)
+   122	  const [disclosureReset] = useState(() => createSnapshotStore(0))
+   123	  const turnData = turnDataOf(routedNode)
+   124	  const hookContext = useMemo<ChatNodeHookContext>(
+   125	    () => ({ turnData, disclosureReset, useGroupAction }), [turnData, disclosureReset, useGroupAction],
+   126	  )
+   127	  useEffect(() => {
+   128	    if (processMember && processHidden && wrapperRef.current !== null && hiddenOrCollapsing(wrapperRef.current)) {
+   129	      disclosureReset.set(disclosureReset.getSnapshot() + 1)
+   130	    }
+   131	  }, [processMember, processHidden, wrapperRef, disclosureReset])
+   132	  const owner = useMemo<ChatNodeOwnerProps | null>(() => node === undefined
+   133	    ? null
+   134	    : {
+   135	      ...groupPart === undefined ? {} : { groupPart },
+   136	      cwd,
+   137	      openFile,
+   138	      inspectCall,
+   139	      forkAt,
+   140	      loadImage,
+   141	      turnProcess,
+   142	    }, [
+   143	    node, groupPart, cwd, openFile, inspectCall, forkAt,
+   144	    loadImage, turnProcess,
+   145	  ])
+   146	  if (routedNode === undefined || owner === null) return null
+   147	  // Runtime dispatch owns the correlation: every Node's discriminant is the
+   148	  // keyed-slot entry passed alongside that same Node. TypeScript does not
+   149	  // distribute an object containing a union into a union of objects itself.
+   150	  const routedOwner = { ...owner, node: routedNode } as RoutedChatNodeOwner
+   151	  const flowKey = groupPart === undefined || groupPart === 'response' ? routedNode.key : JSON.stringify([routedNode.key, groupPart])
+   152	  return (
+   153	    <div
+   154	      ref={wrapperRef}
+   155	      className={css.flowItem}
+   156	      data-chat-anchor-key={flowKey}
+   157	      data-chat-flow-key={flowKey}
+   158	      data-chat-paging-anchor={routedNode.kind !== 'turn-process' || undefined}
+   159	      data-chat-node-key={routedNode.key}
+   160	      data-chat-group-part={groupPart}
+   161	      data-chat-flow-kind={routedNode.kind}
+   162	      data-chat-turn={turn}
+   163	      data-turn-process-member={processMember || undefined}
+   164	      data-turn-process-hidden={processHidden || undefined}
+   165	    >
+   166	      {renderSlot('conversation.chat.node', routedOwner, {
+   167	        entryKey: routedNode.kind,
+   168	        hookContext,
+   169	        fallback: (
+   170	          <JsonBlock
+   171	            label={t('message.unknownSurface', { type: routedNode.kind })}
+   172	            payload={routedNode.data}
+   173	            truncatedLabel={total => t('json.truncated', { total })}
+   174	          />
+   175	        ),
+   176	      })}
+   177	    </div>
+   178	  )
+   179	})
+
+    11	export function useDisclosure(version = 0): ReturnType<UseDisclosure> {
+    12	  const [expandedVersion, setExpandedVersion] = useState<number | null>(null)
+    13	  const expanded = expandedVersion === version
+    14	  const setExpanded = useCallback((open: boolean) => {
+    15	    setExpandedVersion(open ? version : null)
+    16	  }, [version])
+    17	  const toggle = useCallback(() => {
+    18	    setExpandedVersion(previous => previous === version ? null : version)
+    19	  }, [version])
+    20	  return { expanded, setExpanded, toggle }
+    21	}
+    22	
+    23	/**
+    24	 * Bind a Hook without subscribing until a component calls it.
+    25	 * @param reset - stable source whose version advances when the seat is hidden by its Turn.
+    26	 * @returns a Hook with independent open state for each invocation.
+    27	 */
+    28	export function bindDisclosure(reset: ObservableSnapshot<number>): UseDisclosure {
+    29	  const subscribe = (listener: () => void) => reset.subscribe(listener)
+    30	  const getSnapshot = () => reset.getSnapshot()
+    31	  return function useBoundDisclosure() {
+    32	    const version = useSyncExternalStore(subscribe, getSnapshot)
+    33	    return useDisclosure(version)
+    34	  }
+    35	}

@@ -1,0 +1,18 @@
+{
+  "lock": "/tmp/dsh51-runtime-lock",
+  "first_wait": {
+    "started_utc": "2026-11-29T09:27:42.092504Z",
+    "timeout_utc": "2026-11-29T09:35:42.478787Z",
+    "result": "timeout-after-480s",
+    "evidence": "logs/runtime-actions-first-wait.jsonl"
+  },
+  "second_wait": {
+    "started_utc": "2026-11-29T09:38:44.326036Z",
+    "terminated_utc": "2026-11-29T09:41:40Z approximate (SIGTERM before acquisition; exact termination recorded by shell exit 143)",
+    "result": "terminated-before-acquisition-after-continuous-contention",
+    "evidence": "logs/runtime-actions.jsonl",
+    "foreign_lock_stolen": false,
+    "product_process_launched": false
+  },
+  "note": "The second wait was terminated because observed lock holders were multi-minute lanes and the static defect verdict was already decisive; no foreign owner was removed and no app process tree was started."
+}

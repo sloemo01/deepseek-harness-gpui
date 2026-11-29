@@ -1,0 +1,147 @@
+   115	## Display modes
+   116	
+   117	Settings → General → Work details offers four modes for choosing how much tool-call detail to show: Compact `compact`, Standard `standard`, Detailed `detailed`, and Verbose `verbose`.
+   118	
+   119	| Behavior | Compact | Standard | Detailed | Verbose |
+   120	|---|---|---|---|---|
+   121	| Process-group header | Category summary | Summary and live task detail | Hidden in running Turns; retained in historical Turns | Hidden |
+   122	| Process-group body | Initially collapsed | Initially collapsed | Directly visible without a group-level height cap in running Turns; manual disclosure in historical Turns | Directly visible without a group-level height cap in running and historical Turns |
+   123	| Settled reasoning preview | Hidden | First line | First line | First line |
+   124	| Individual reasoning and tool bodies | Manual expansion | Manual expansion | Manual expansion | Manual expansion |
+   125	| Eligible completed Turn | Initially collapsed | Initially collapsed | Initially collapsed | Always open; duration/status header cannot collapse it |
+   126	
+   127	### Defaults and saving preferences
+   128	
+   129	Work details uses the Host setting `ui-chat.transcriptView`. The client reads it according to these rules:
+   130	
+   131	- Saved values for the four modes are used directly, regardless of changes to defaults.
+   132	- Legacy `normal` and `expanded` values display as `detailed`, without automatically rewriting the saved values on disk.
+   133	- When the setting is missing, `null`, or invalid, Desktop uses `standard` and non-Desktop Web uses `detailed`. Each client also uses its default before Host settings arrive; invalid values in other settings still fail validation.
+   134	
+   135	Reading a default does not automatically save configuration. When the user changes modes, the selected value is saved through Host settings and stays process-local when settings cannot persist writes. Desktop onboarding writes preferences according to its rules when completed or skipped.
+   136	
+   137	<a id="collapse-timing"></a>
+   138	### Collapse timing
+   139	
+   140	Settings → General → Collapse work details appears directly below Work details and is independent of the display mode. On completion is the default and retains immediate folding and tail positioning. On next message enables delayed folding and its coordinated transitions. The choice is saved as `ui-chat.collapseTiming` through the same Host profile settings as Work details and is restored after reload or reopening the app. Profiles without a saved value use On completion without writing that default. It does not write browser storage or Session data.
+   141	
+   142	With On next message, the latest exchange keeps its running presentation after completion: Compact and Standard retain their process headers, and Detailed retains its flat process rows. An exchange starts with the Turn whose first Step admits human input and includes every later Turn until the next such Turn, so a Turn woken by a notice (a settled subagent, goal round, schedule, or job) leaves the preceding Turns of its exchange expanded. A pending ordinary transcript submission or a Turn that opens a newer exchange ends this exemption without clearing the reader's manual whole-Turn choice; a bare Turn start does not, because the host claims the waking input before it logs Step 1. Inner disclosures reset only when their outer process actually hides. Queued input and steering alone do not end it. The latest exchange of a reopened Session also receives the exemption, starting at the first loaded Turn when the loaded window holds no opening Turn; manual whole-Turn choices still take precedence. Switching back to On completion ends the exemption immediately.
+   143	
+   144	When a new message triggers a fold, process details close in one movement with no second scroll after the fold. If this client sent the message, or the reader was following the tail, the transcript lands on the new message; otherwise, such as a message from another tab or a queued message delivered after the previous Turn, the content the reader is looking at stays still. Off-screen steps do not add bottom space; only the space needed to preserve the visible movement remains when the retained answer and new message cannot fill it. Content added during the fold updates its remaining movement. Reopening every closing row cancels that movement and releases obsolete bottom space. A reading gesture interrupts automatic following; finishing the fold does not resume it.
+   145	
+   146	Verbose retains its flat process rows under either timing. Failed, stopped, and interleaved-input Turns retain their existing whole-Turn eligibility rules; delayed folding can still postpone Detailed's conversion from flat rows to historical groups.
+   147	
+   148	<a id="folded-replies"></a>
+   149	### Replies after collapse
+   150	
+   151	Settings → General → Replies after collapse appears directly below Collapse work details and chooses which Assistant replies stay visible when a Turn's process folds. All replies is the default: every reply stays visible and only reasoning, tool calls, and step groups fold; a Turn whose range holds only replies offers no collapse action. Final answer only folds intermediate replies with the process and keeps only the final answer visible. The choice is saved as `ui-chat.foldedReplies` through the same Host profile settings and applies immediately to already rendered Turns without remounting their rows. Verbose never folds a Turn, so the setting is hidden while Verbose is selected.
+
+   210	| Input | Membership and segmentation |
+   211	|---|---|
+   212	| Non-blank Assistant reasoning | Append one `reasoning` reference for that Assistant to the current group, creating a group if necessary. |
+   213	| Assistant reply | End the preceding group and emit an independent `response` reference. If the same Node has reasoning, append that reasoning before ending the group. |
+   214	| Node at `process` or an outer position: `model-retry`, Turn inputs, `turn-error`, `turn-max-tokens`, `turn-tail`, and the `turn-process` control | End the preceding group and retain the Node as an independent root. |
+   215	| Other visible Nodes owned by a Turn without a position, including tools | Append the whole Node to the current group, creating a group if necessary. |
+   216	| Node from another Turn or without a Turn | Break the same-Turn sequence. A Node without a Turn remains independent, including an unsplit Assistant. |
+   217	| Hidden Nodes, system prompts, and `permission` commands | Excluded from the grouping input; they neither join nor split a group. |
+   218	
+   219	A reply contains non-blank text, an image, or another visible block; reasoning and tool-call protocol blocks do not count as a reply. An Assistant with neither non-blank reasoning nor reply content contributes no reference. Group creation requires a member, so metadata-only Turns create no empty group.
+   220	
+   221	### Examples
+   222	
+   223	`A` denotes an Assistant Node, `T` a tool Node, and `G[...]` a process group. Arrows show input or root-reference order; examples share one Turn unless stated otherwise.
+   224	
+   225	| Input sequence | Grouped roots |
+   226	|---|---|
+   227	| `A1(thought, reply) → T1` in one Step | `G[A1.reasoning] → A1.response → G[T1]` |
+   228	| `T1(step=1) → A2(thought, step=2) → T2` | `G[T1, A2.reasoning, T2]` |
+   229	| `T1 → steering → T2` | `G[T1] → steering → G[T2]` |
+   230	| `T1(turn=1) → U(no turn) → T2(turn=1)` | `G[T1] → U → G[T2]` |
+   231	| `A1(reply)` | `A1.response`, without a process group |
+   232	| `read → bash → subagent_codex` without an intervening reply or input | One group; changing tool category does not split it. |
+   233	| `run_code` with nested `read` and `bash` calls | One group member for the `run_code` tool Node; its nested calls do not create separate roots. |
+   234	| A tool receives a failed result | Update that member without splitting its group; a separate `turn-error` Node does split the sequence. |
+   235	
+   236	Replies and independent separators close preceding groups immediately, even while the Turn is running. The final group also closes when another Turn or unscoped Node follows it, or when its Turn has status `closed`. Any other or unavailable Turn status alone does not close that trailing group. Regrouping after a separator disappears may reopen it.
+   237	
+   238	-----
+
+   129	    const flush = (closed: boolean): void => {
+   130	      const first = pending[0]
+   131	      if (first === undefined) return
+   132	      const retained = this.extendedGroup(pending, added)
+   133	      const key = retained?.key ?? brandString<GroupKey>(JSON.stringify(['process', first.key, first.groupPart ?? null]))
+   134	      const previous = this.groups.get(key)
+   135	      const before = previous?.snapshot
+   136	      const group = previous !== undefined && sameMembers(previous.members, pending)
+   137	        ? previous : new ProcessGroup(key, this.turn, pending)
+   138	      group.refresh(input, closed || input.timeline.turns.get(this.turn)?.status === 'closed')
+   139	      groups.set(group.key, group)
+   140	      emit(first.key, { kind: 'group', key: group.key })
+   141	      for (const member of pending) membership.set(member.key, group.key)
+   142	      if (group.snapshot !== before) upserts.push(group.snapshot)
+   143	      pending = []
+   144	    }
+   145	    let previous: NodeKey | undefined
+   146	    let followed = false
+   147	    for (const key of input.readTurn(this.turn)) {
+   148	      const position = readPosition(input, key)
+   149	      if (previous !== undefined && position.previous !== previous) flush(true)
+   150	      previous = key
+   151	      followed = position.next !== undefined
+   152	      const node = readNode(input, key)
+   153	      if (isAtOrOutside(node, 'process')) {
+   154	        flush(true)
+   155	        emit(key, { kind: 'node', key })
+   156	      } else if (node.kind === 'assistant-step') {
+   157	        // One Node, two rows: reasoning joins the step run, a reply stands outside it.
+   158	        if (reasoning(node)) pending.push({ kind: 'node', key, groupPart: 'reasoning' })
+   159	        if (reply(node)) {
+   160	          flush(true)
+   161	          emit(key, { kind: 'node', key, groupPart: 'response' })
+   162	        }
+   163	      } else pending.push({ kind: 'node', key })
+   164	    }
+   165	    flush(followed)
+   166	    const removes = [...this.groups.keys()].filter(key => !groups.has(key))
+   167	    this.groups = groups
+   168	    this.membership = membership
+   169	    this.roots = roots
+   170	    return { upserts, removes }
+   171	  }
+
+   136	export function processActivity(nodes: readonly ChatNode[]): ProcessActivitySummary {
+   137	  const counts = new Map<ProcessActivity, number>()
+   138	  const seen = new Set<string>()
+   139	  let running: RunningProcessActivity | undefined
+   140	  let runningDetail = ''
+   141	  let runningTime = -Infinity
+   142	  let preparing: boolean | undefined
+   143	  const visit = (tool: ToolCallBlock): void => {
+   144	    if (seen.has(tool.callId)) return
+   145	    seen.add(tool.callId)
+   146	    const call = isRunningTool(tool) ? tool : tool.call
+   147	    if (call !== null) {
+   148	      const kind = activity(call.name)
+   149	      if (isRunningTool(tool) && tool.time >= runningTime) {
+   150	        running = kind
+   151	        preparing = tool.phase === 'preparing'
+   152	        runningDetail = liveToolDetail(tool.name, tool.args)
+   153	        runningTime = tool.time
+   154	      }
+   155	      counts.set(kind, (counts.get(kind) ?? 0) + 1)
+   156	    }
+   157	    for (const child of tool.subCalls) visit(child)
+   158	  }
+   159	  for (const node of nodes) {
+   160	    if (node.kind === 'tool-call') visit(node.data.root)
+   161	  }
+   162	  if (running === undefined) runningDetail = liveReasoningDetail(nodes)
+   163	  if (nodes.length > 0 && nodes.every(node => node.kind === 'context')) counts.set('context', nodes.length)
+   164	  return {
+   165	    counts: [...counts].map(([kind, count]) => ({ kind, count })).sort((a, b) => b.count - a.count),
+   166	    running,
+   167	    runningDetail,
+   168	    ...preparing ? { preparing: true } : {},
+   169	  }
+   170	}

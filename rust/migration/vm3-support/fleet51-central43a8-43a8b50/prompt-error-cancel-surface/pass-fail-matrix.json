@@ -1,0 +1,51 @@
+{
+  "generated_at": "2026-11-29T09:39:22.442485Z",
+  "overall": "fail-static-even-before-runtime",
+  "rows": [
+    {
+      "check": "runtime manifest exactness and binary sha256/size freshness",
+      "evidence": "binary-verification.json; manifest candidate exactly 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0; built_at 2026-11-29T09:24:01.185045+00:00; both sha256 and sizes matched at verified_at 2026-11-29T09:35:48.121598Z",
+      "result": "pass"
+    },
+    {
+      "check": "object Session.cancel records prompt_error op=Stop on failure",
+      "evidence": "rust/crates/api/session-controller/src/units/u003/session.rs:608-632; oracle session.ts:371-388",
+      "result": "pass-static"
+    },
+    {
+      "check": "oracle-format prompt-error helper exists in Rust ui crates",
+      "evidence": "prompt_error.rs:55-74 and ui-core states.rs:439-456 format writer-held/attachment/generic message (code); neither is called by rust/apps",
+      "result": "pass-static but inert"
+    },
+    {
+      "check": "GPUI consumes session prompt_error for composer toast",
+      "evidence": "git grep prompt_error|promptError|PromptError under rust/apps at exact candidate exits 1 with no hits; logs/static-grep.log",
+      "result": "fail"
+    },
+    {
+      "check": "InputBarFacts carries a real composer toast",
+      "evidence": "rust/apps/dsh-gpui/src/main.rs:19082-19083 hardcodes notice/toast to None; InputBarFacts toast type/render exists at input_bar.rs:81-82 and 787-804",
+      "result": "fail"
+    },
+    {
+      "check": "cancel failure stays out of shell transcript rows",
+      "evidence": "stop_composer writes error.to_string() to runtime.error at main.rs:13691-13704; runtime_error is appended as transcript Row::Error at main.rs:19956-19961",
+      "result": "fail"
+    },
+    {
+      "check": "generic failure copy order matches oracle message (code)",
+      "evidence": "wire.rs:126-129 Display is code: message; oracle InputBar.tsx:138-140 expects `${error.message} (${error.code})`",
+      "result": "fail"
+    },
+    {
+      "check": "transient 3s hold + 1s fade oracle Toast behavior",
+      "evidence": "oracle Toast.tsx:7-20,46-60 implements hold/fade/onDone; candidate input_bar.rs:787-804 only paints a static facts.toast row and rust/apps never supplies or clears it",
+      "result": "fail-latent"
+    },
+    {
+      "check": "runtime forced-cancel failure measurement",
+      "evidence": "Exact fresh binary launched under owned lock at 2026-11-29T09:36:13.794180Z; active turn started, but no enabled square Stop control was present (02 screenshot and empty blue detection). Fallback click at 09:36:34.273994Z hit the pale/disabled send control; no turn/end or interruption and no proven session.cancel invocation. Host-kill screenshots show transcript-painted red runtime errors and no composer toast, but they are not a proven cancel failure.",
+      "result": "inconclusive-runtime"
+    }
+  ]
+}

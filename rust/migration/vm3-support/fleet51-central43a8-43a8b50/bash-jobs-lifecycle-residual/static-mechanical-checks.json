@@ -1,0 +1,27 @@
+{
+  "generated_at": "2026-11-29T09:38:41.384891Z",
+  "candidate_commit": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+  "checks": {
+    "gpui_backend_registers_only_builtin_bash_before_optional_legacy": true,
+    "gpui_desktop_remote_leaves_legacy_tools_default_none": true,
+    "gpui_builtin_bash_schema_mentions_run_in_background": false,
+    "gpui_builtin_bash_output_schema_open_object": true,
+    "native_profile_base_composes_jobs_tool_bash_tool_jobs": true,
+    "native_schema_has_run_in_background": true,
+    "native_schema_oracle_exact_background_description": false,
+    "native_timeout_text_promotes": false,
+    "native_background_ack_exact": false,
+    "native_background_ack_actual_running_in_background": true,
+    "native_foreground_timeout_promotion_implemented": true,
+    "native_cwd_uses_header_not_working_directory_ensure": true,
+    "native_env_profile_facts_missing_at_call_site": true,
+    "native_job_source_spill_hardcoded_none": true,
+    "native_normalized_bash_foreground_spill_hardcoded_none": true,
+    "job_output_marked_concurrency_safe": true,
+    "tool_wait_pinned_future_dropped_on_user_steer": true,
+    "jobs_facade_errors_erase_identity": true,
+    "jobs_facade_kill_maps_err_to_already_finished": true,
+    "production_subprocess_stop_uses_sigkill_only": true,
+    "production_subprocess_process_group_present": true
+  }
+}

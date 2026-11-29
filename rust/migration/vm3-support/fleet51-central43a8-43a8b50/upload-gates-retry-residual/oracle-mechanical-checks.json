@@ -1,0 +1,102 @@
+{
+  "files": [
+    {
+      "lines": 653,
+      "needle_lines": {
+        "Promise.allSettled": [
+          197
+        ],
+        "const promptDenied": [],
+        "const uploadFor": [
+          252
+        ],
+        "controller !== controller": [
+          395,
+          408,
+          414,
+          430
+        ],
+        "onRetire: (settlement)": [
+          297
+        ],
+        "one or more files have not finished uploading": [
+          255,
+          497
+        ],
+        "uploads[attachment.id] !== undefined": [
+          264
+        ]
+      },
+      "path": "packages/client/ui-conversation/src/client/service.ts",
+      "sha256": "b29e4bd4cfc078913595674680645fc1c41f30007dd81fa1d203437b92525123"
+    },
+    {
+      "lines": 606,
+      "needle_lines": {
+        "const canAcceptDrop": [
+          277
+        ],
+        "if (uploadDenied || locked || machineBusy": [
+          248
+        ],
+        "installDraftFilePicker": [
+          34,
+          300
+        ],
+        "type=\"file\"": [
+          524
+        ],
+        "useAccess('fileUploads/upload')": [
+          65
+        ],
+        "useAccess('session/cancel')": [
+          64
+        ],
+        "useAccess('session/prompt')": [
+          63
+        ]
+      },
+      "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+      "sha256": "15c941869aa1cf9cf0a98033174514f6de0d05b3c8835c0ad91975e7afd09e4a"
+    },
+    {
+      "lines": 594,
+      "needle_lines": {
+        "const ordinary =": [
+          381,
+          527
+        ],
+        "createDrafts(sessionId, uploads, ordinary)": [
+          528
+        ],
+        "inputHub.pickFiles": [
+          309
+        ],
+        "name: 'file'": [
+          305
+        ]
+      },
+      "path": "packages/client/ui-conversation/src/client/apply.ts",
+      "sha256": "c6f348c9f78d5d0e786b29c43b591617e7c69625358c679aa6a5ba4462ffe96d"
+    },
+    {
+      "lines": 980,
+      "needle_lines": {
+        "bindFilePicker": [
+          218,
+          738
+        ],
+        "canPickFiles": [
+          749
+        ],
+        "pickFiles()": [
+          757
+        ]
+      },
+      "path": "packages/client/ui-conversation/src/client/input/facade.ts",
+      "sha256": "9cd89ab9fcf9b9bbecddb4fe043e6e9a1935d289bd8515f62234ba374fb6acfd"
+    }
+  ],
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "oracle_repo": "/Users/devin/repos/deepseek-harness"
+}

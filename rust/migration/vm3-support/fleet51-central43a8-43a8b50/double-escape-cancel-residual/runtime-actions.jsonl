@@ -1,0 +1,26 @@
+{"action": "runtime_script_start", "utc": "2026-11-29T09:28:13.612961Z"}
+{"action": "binary_verified", "built_at": "2026-11-29T09:24:01.185045+00:00", "utc": "2026-11-29T09:28:13.669482Z"}
+{"action": "lock_busy", "owner": "lane=right-sidebar-start-cards-residual pid=82629 acquired=2026-11-29T09:28:03Z", "utc": "2026-11-29T09:28:13.669828Z"}
+{"action": "lock_busy", "owner": "lane=workspace-ownership-race pid=80534 acquired=2026-11-29T09:28:56Z", "utc": "2026-11-29T09:28:56.859322Z"}
+{"action": "lock_busy", "owner": "lane=composer-icons-geometry-residual pid=79237 acquired=2026-11-29T09:29:00.784057Z", "utc": "2026-11-29T09:29:00.878846Z"}
+{"action": "lock_busy", "owner": "lane=workspace-relaunch-autoselect pid=99131 acquired=2026-11-29T09:29:12.916611Z", "utc": "2026-11-29T09:29:12.930722Z"}
+{"action": "lock_busy", "owner": "lane=memory-payload-node-attribution pid=79016 acquired=2026-11-29T09:29:33Z", "utc": "2026-11-29T09:29:34.029274Z"}
+{"action": "lock_busy", "owner": "lane=workspace-relaunch-autoselect pid=24210 acquired=2026-11-29T09:31:38.756487Z", "utc": "2026-11-29T09:31:39.515041Z"}
+{"action": "lock_busy", "owner": "lane=workspace-ownership-race pid=41244 acquired=2026-11-29T09:32:00Z", "utc": "2026-11-29T09:32:00.632331Z"}
+{"action": "lock_busy", "owner": "lane=workspace-rows-icons-visual pid=36155 token=1795944693192449000 acquired=2026-11-29T09:32:03.720262Z", "utc": "2026-11-29T09:32:04.657399Z"}
+{"action": "lock_busy", "owner": "lane=stop-click-cancel-residual pid=48842 acquired_at=2026-11-29T09:32:25.355655Z", "utc": "2026-11-29T09:32:25.759794Z"}
+{"action": "lock_busy", "owner": "lane=terminal-basic-lifecycle-residual pid=56879 acquired=2026-11-29T09:32:58Z", "utc": "2026-11-29T09:32:58.896694Z"}
+{"action": "lock_busy", "owner": "lane=file-rwe-tools-residual pid=28225 acquired_at=2026-11-29T09:33:17Z", "utc": "2026-11-29T09:33:17.979657Z"}
+{"action": "lock_busy", "owner": "memory-base-light pid=59795 created_utc=2026-11-29T09:33:22.045418Z", "utc": "2026-11-29T09:33:23.000608Z"}
+{"action": "lock_busy", "owner": "lane=workspace-rows-icons-visual pid=68864 token=1795944840624367000 acquired=2026-11-29T09:34:01.456276Z", "utc": "2026-11-29T09:34:02.171542Z"}
+{"action": "lock_busy", "owner": "lane=commands-compact-export-feedback-residual pid=64834 acquired=2026-11-29T09:34:22Z", "utc": "2026-11-29T09:34:23.271687Z"}
+{"action": "lock_busy", "owner": "lane=file-glob-grep-tools-residual pid=18773 acquired=2026-11-29T09:34:25Z", "utc": "2026-11-29T09:34:26.284062Z"}
+{"action": "lock_busy", "owner": "lane=commands-compact-export-feedback-residual pid=71838 acquired=2026-11-29T09:34:51Z", "utc": "2026-11-29T09:34:51.377559Z"}
+{"action": "lock_busy", "owner": "lane=composer-icons-geometry-residual pid=72129 acquired=2026-11-29T09:35:04.731599Z", "utc": "2026-11-29T09:35:05.448474Z"}
+{"action": "lock_busy", "owner": "lane=slash-enter-execution-residual pid=68487 acquired_at=2026-11-29T09:35:19.813178Z", "utc": "2026-11-29T09:35:20.532639Z"}
+{"action": "lock_busy", "owner": "lane=choose-workspace-picker pid=65910 token=1795944815726141000 acquired=2026-11-29T09:35:34.425972Z", "utc": "2026-11-29T09:35:34.613588Z"}
+{"action": "lock_busy", "owner": "lane=right-sidebar-panels-residual pid=85566 acquired=2026-11-29T09:35:47.974623Z", "utc": "2026-11-29T09:35:48.722108Z"}
+{"action": "lock_busy", "owner": "lane=prompt-error-cancel-surface pid=86480 acquired_at=2026-11-29T09:36:13.792962Z", "utc": "2026-11-29T09:36:13.848116Z"}
+{"action": "lock_busy", "owner": "lane=runtime-smoke-version-preview pid=92248 acquired=2026-11-29T09:36:41.336212Z", "utc": "2026-11-29T09:36:41.966633Z"}
+{"action": "lock_busy", "owner": "lane=file-glob-grep-tools-residual pid=95719 acquired=2026-11-29T09:36:57Z", "utc": "2026-11-29T09:36:58.054416Z"}
+{"action": "lock_timeout", "utc": "2026-11-29T09:38:14.636174Z"}

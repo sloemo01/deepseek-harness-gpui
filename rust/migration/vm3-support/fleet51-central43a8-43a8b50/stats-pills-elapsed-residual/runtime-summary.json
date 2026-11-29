@@ -1,0 +1,33 @@
+{
+  "binary": "/Users/devin/dsh-fleet51-runtime/dsh-gpui",
+  "binary_built_at": "2026-11-29T09:24:01.185045+00:00",
+  "binary_verification": {
+    "binary": "/Users/devin/dsh-fleet51-runtime/dsh-gpui",
+    "binary_built_at": "2026-11-29T09:24:01.185045+00:00",
+    "candidate_commit": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+    "candidate_matches": true,
+    "manifest_mtime": "2026-11-29T09:24:01.073174+00:00",
+    "mtime_epoch": 1795944241.0731745,
+    "mtime_matches": true,
+    "mtime_ns": 1795944241073174446,
+    "sha256": "cf5f032354012adb096204fa55e91c0b5eb1c6f6888c5e52fa1d6a26abd49a67",
+    "sha256_matches": true,
+    "size_bytes": 59335840,
+    "size_matches": true,
+    "verified_at": "2026-11-29T09:29:13.834454Z"
+  },
+  "candidate_commit": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+  "central_commit": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+  "driver": "driver/runtime_validate.py",
+  "launched_at": null,
+  "lock": "/tmp/dsh51-runtime-lock",
+  "lock_acquired": false,
+  "lock_wait_started_at": "2026-11-29T09:29:13Z",
+  "lock_wait_stopped_at": "2026-11-29T09:32:20Z",
+  "reason": "The mandated cross-lane mkdir lock remained continuously owned by other fleet51 lanes. This lane never stole the lock and never launched dsh/dsh-gpui; static exact-candidate validation is complete.",
+  "runtime_state_removed": true,
+  "screenshot_time": null,
+  "screenshots": [],
+  "seeded_input_log": "logs/seeded-session.v4.jsonl",
+  "status": "blocked-runtime-lock"
+}

@@ -1,0 +1,11 @@
+git cat-file -t 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0  (in /Users/devin/repos/deepseek-harness-gpui)
+git show 43a8b500...:rust/apps/dsh-gpui/src/main.rs > /tmp/f51-main.rs
+git show 94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs > /tmp/f45-main.rs
+grep -n PopupSelectController|popup|model|definition_id|GuardTier|blocked|commands/list|skills/list /tmp/f51-main.rs
+git grep -c definitionId 43a8b500 -- rust/
+git grep -ln PopupSelectController 43a8b500 -- rust/
+git diff 94dca89 43a8b500 --stat -- rust/crates/client/ui-commands rust/crates/client/ui-input-trigger rust/crates/util/text-search
+sha256 of u078a/mod.rs, u144b/mod.rs, u141b/mod.rs at both commits
+node compare-textsearch.mjs  (re-run at this validation)
+sha256sum /tmp/dshcentralrel-target/release/dsh /tmp/dshcentralrel-target/release/dsh-gpui  (matches fleet51 manifest)
+mkdir /tmp/dsh51-runtime-lock  -> File exists (lane=workspace-relaunch-autoselect pid=72361, alive); not stolen

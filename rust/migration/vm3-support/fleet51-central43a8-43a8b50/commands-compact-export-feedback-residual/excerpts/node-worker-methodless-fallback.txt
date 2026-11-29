@@ -1,0 +1,22 @@
+# exact commit 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 rust/crates/cordis/src/js_bridge/node_worker.rs:4790-4810
+  4790	function makeContextView(scope, effectiveEnv) {
+  4791	  const { dshHomePath, dshPath } = makePathHelpers(scope, effectiveEnv);
+  4792	  const services = Object.assign(Object.create(null), scope?.services ?? {});
+  4793	  const serviceNames = new Set(scope?.serviceNames ?? []);
+  4794	  const ctxObj = Object.create(null);
+  4795	  ctxObj.dshHomePath = dshHomePath;
+  4796	  ctxObj.dshPath = dshPath;
+  4797	  ctxObj.baseUrl = bridgeLoaderBaseUrl;
+  4798	  const lookup = (name) => {
+  4799	    // Every projected service is method-based in the oracle; a sanitized
+  4800	    // scope copy is methodless transport data (loader entry hydration, child
+  4801	    // scope snapshots) and can never be the oracle service value. Live worker
+  4802	    // provisions and bridge projections therefore always win over it; the
+  4803	    // scope copy remains the fallback for data-only services, which have no
+  4804	    // bridge projection. Deliberate shadows still win through own properties
+  4805	    // on injected child contexts, never through this lookup.
+  4806	    if (serviceRegistry[name] !== undefined) return serviceRegistry[name];
+  4807	    if (Object.prototype.hasOwnProperty.call(services, name)) return services[name];
+  4808	    if (serviceNames.has(name)) return {};
+  4809	    return undefined;
+  4810	  };

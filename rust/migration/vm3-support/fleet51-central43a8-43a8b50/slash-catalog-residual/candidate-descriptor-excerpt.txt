@@ -1,0 +1,13 @@
+    attachments: bool,
+}
+
+#[derive(Clone, Debug, serde::Deserialize)]
+struct NativeCommandDescriptor {
+    name: String,
+    description: String,
+    input: Option<NativeCommandInputDescriptor>,
+}
+
+#[derive(Clone, Debug, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct NativeSkillEntry {

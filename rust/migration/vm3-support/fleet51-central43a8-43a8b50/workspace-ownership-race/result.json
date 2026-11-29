@@ -1,0 +1,215 @@
+{
+  "lane": "workspace-ownership-race",
+  "status": "fail",
+  "central_commit": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+  "candidate_commit": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/workspace-ownership-race",
+  "defect_count": 5,
+  "binary_built_at": "2026-11-29T09:24:01.185045+00:00",
+  "binary_verification": {
+    "binary": "dsh",
+    "built_at": "2026-11-29T09:24:01.185045+00:00",
+    "candidate_commit": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+    "commit_matches": true,
+    "manifest_path": "/Users/devin/dsh-fleet51-runtime/build-manifest.json",
+    "manifest_sha256": "be62aee2580458e204500ab219d94e7d59dcc6fd544984ff34e035013b6ecea3",
+    "manifest_size": 58126752,
+    "mtime_epoch": 1795943835.9262266,
+    "sha256": "be62aee2580458e204500ab219d94e7d59dcc6fd544984ff34e035013b6ecea3",
+    "sha256_matches": true,
+    "size": 58126752,
+    "size_matches": true,
+    "verified_at": "2026-11-29T09:31:52Z"
+  },
+  "runtime": {
+    "status": "completed",
+    "started_at": "2026-11-29T09:31:52Z",
+    "finished_at": "2026-11-29T09:32:03Z",
+    "lock": {
+      "acquired": true,
+      "checked_at": "2026-11-29T09:32:00Z",
+      "owner_observed_or_written": "lane=workspace-ownership-race\npid=41244\nacquired=2026-11-29T09:32:00Z\n",
+      "path": "/tmp/dsh51-runtime-lock",
+      "waited_seconds": 7.657531976699829
+    },
+    "launch_a": {
+      "launched_at": "2026-11-29T09:32:00Z",
+      "ready_at": "2026-11-29T09:32:01Z",
+      "url": "http://127.0.0.1:49689"
+    },
+    "launch_b": {
+      "launched_at": "2026-11-29T09:32:01Z",
+      "ready_at": "2026-11-29T09:32:02Z",
+      "url": "http://127.0.0.1:49699"
+    },
+    "launch_c": {
+      "launched_at": "2026-11-29T09:32:02Z",
+      "ready_at": "2026-11-29T09:32:03Z",
+      "url": "http://127.0.0.1:49703"
+    },
+    "host_a_killed_at": "2026-11-29T09:32:02Z",
+    "screenshot_time": null,
+    "note": "second runtime run is primary because it includes the projection-alias probe; runtime-result-first.json preserves the first independent pass"
+  },
+  "defects": [
+    {
+      "id": "WOR-CAND-001",
+      "title": "Production session/create bypasses the assembled Agent-ownership command plane",
+      "severity": "high",
+      "fleet45_overlap": "residual",
+      "candidate_refs": [
+        "rust/apps/web/src/backend.rs:2510-2518",
+        "rust/apps/web/src/backend.rs:2563",
+        "rust/apps/web/src/backend.rs:3917-4058",
+        "rust/apps/web/src/backend.rs:4021-4029",
+        "rust/apps/web/src/backend.rs:5093-5102",
+        "rust/crates/api/session-controller/src/units/u002/composition.rs:236-292",
+        "rust/crates/api/session-controller/src/units/u002/commands.rs:281-337"
+      ],
+      "oracle_refs": [
+        "packages/api/session-controller/src/agent.ts:213-233",
+        "packages/api/session-controller/src/agent.ts:321-380",
+        "packages/api/session-controller/src/commands.ts:120-158"
+      ],
+      "reproduction": "Inspect exact unary registration or invoke session/create: production behavior is completed by BrowserBackend::session_create direct persistence logic. The assembled command port exists and is installed, but the unary endpoint never delegates to it. Targeted block hashes show resolve_session_create/session_create byte-identical to fleet45 and fleet50.",
+      "runtime_evidence": "No-fault duplicate probes pass externally, so the observable defect is ownership/lifecycle integration rather than simple duplication."
+    },
+    {
+      "id": "WOR-CAND-002",
+      "title": "Production session/rename bypasses owner resolution and returns the wrong writer-ownership error",
+      "severity": "high",
+      "fleet45_overlap": "residual",
+      "candidate_refs": [
+        "rust/apps/web/src/backend.rs:2891-2927",
+        "rust/apps/web/src/backend.rs:2899-2906",
+        "rust/apps/web/src/backend.rs:4060-4088",
+        "rust/apps/web/src/backend.rs:5119-5128",
+        "rust/crates/api/session-controller/src/units/u002/commands.rs:396-418",
+        "rust/crates/api/session-controller/src/units/u002/commands.rs:862-866",
+        "rust/crates/api/session-controller/src/units/u002/agent.rs:758-762"
+      ],
+      "oracle_refs": [
+        "packages/api/session-controller/src/commands.ts:202-218",
+        "packages/api/session-controller/src/agent.ts:200-202"
+      ],
+      "reproduction": "Host A held wo-held-1795944720. Host B called session/rename for that id at exact candidate. Observed remote error session/unavailable with details {}; oracle expects session/writer-held with sessionId. Foreign write was rejected and did not enter the durable log.",
+      "runtime_evidence": {
+        "__remote_error__": {
+          "code": "session/unavailable",
+          "details": {},
+          "message": "session \"wo-held-1795944720\" is already owned by an active write handle"
+        }
+      }
+    },
+    {
+      "id": "WOR-CAND-003",
+      "title": "Write-handle rollback is incomplete on creation/resume/activation failure",
+      "severity": "high",
+      "fleet45_overlap": "residual",
+      "candidate_refs": [
+        "rust/apps/web/src/backend.rs:4021-4029",
+        "rust/crates/session/session-persistence/src/runtime.rs:482-490",
+        "rust/crates/session/session-persistence/src/runtime.rs:503-542",
+        "rust/crates/session/session-persistence/src/runtime.rs:593-626",
+        "rust/crates/api/session-controller/src/units/u002/live.rs:852-900"
+      ],
+      "oracle_refs": [
+        "packages/core/agent/src/index.ts:182-195",
+        "packages/session/session-persistence-jsonl/src/index.ts:514-557"
+      ],
+      "reproduction": "Interleave failure after writer acquisition/materialization but before ownership transfer: explicit flush, live registration, preset binding, or activation failure. Candidate detaches/removes local state or propagates after publication instead of completing write-handle close/lease/claim rollback before failure visibility. detach_without_close and persistence runtime blocks are byte-identical to fleet45/fleet50.",
+      "runtime_evidence": "Static fault-injection defect; not forceable through public no-fault runtime probes."
+    },
+    {
+      "id": "WOR-CAND-004",
+      "title": "Blankness/turn-start recheck happens only after write acquisition or Agent activation, without rollback close",
+      "severity": "medium-high",
+      "fleet45_overlap": "residual; direct-production ownership aspect newly clarified at this revalidation",
+      "candidate_refs": [
+        "rust/apps/web/src/backend.rs:3880-3914",
+        "rust/apps/web/src/backend.rs:3883-3904",
+        "rust/crates/api/session-controller/src/units/u002/agent.rs:497-630",
+        "rust/crates/api/session-controller/src/units/u002/agent.rs:584-603",
+        "rust/crates/api/session-controller/src/units/u002/live.rs:852-900",
+        "rust/crates/api/session-controller/src/units/u002/live.rs:1093-1165"
+      ],
+      "oracle_refs": [
+        "packages/api/session-controller/src/agent.ts:367-380",
+        "packages/api/session-controller/src/agent.ts:404-412"
+      ],
+      "reproduction": "Race interleaving: a create contender passively observes a blank cold session; before write acquisition, another owner appends turn/start and closes. Oracle rechecks blankness in pre-publication reuseSetup and rolls back the acquired writer before minting. Candidate direct resolve_session_create resumes/materializes the prior session, rechecks only afterward, and returns a minted id without closing that writer. The assembled u002 controller likewise activates/publishes before its is_blank recheck.",
+      "runtime_evidence": "Static race/fault defect; the public no-fault runtime probes cannot force the required turn/start interleaving. Exacerbates prior-session ownership state even when duplicate id prevention externally passes."
+    },
+    {
+      "id": "WOR-CAND-005",
+      "title": "Cold/live projection token namespaces alias across distinct sessions",
+      "severity": "medium-high",
+      "fleet45_overlap": "not-in-fleet45; fleet50-newly-observed preexisting latent, residual at candidate",
+      "candidate_refs": [
+        "rust/apps/web/src/backend.rs:2213-2216",
+        "rust/apps/web/src/backend.rs:2644-2670",
+        "rust/crates/session/session-projection/src/integration.rs:170-181",
+        "rust/crates/session/session-projection/src/integration.rs:260-264",
+        "rust/crates/session/session-projection/src/units/u038a/mod.rs:1184-1199",
+        "rust/crates/session/session-projection/src/units/u038a/mod.rs:1294-1304"
+      ],
+      "oracle_refs": [
+        "packages/session/session-projection/src/index.ts:238-253",
+        "packages/session/session-projection/src/index.ts:838-854",
+        "packages/api/session-controller/src/list.ts:111-159"
+      ],
+      "reproduction": "At exact candidate, Host B minted session-2a29882f-af3f-4a6e-bbff-9c28bcf8db31 while Host A held wo-held-1795944720; Host A renamed held session; after SIGKILL/relaunch Host C first read minted projections (title null, asOfSeq -1), then read held projections (title owner rename), then read minted projections again. The blank minted replacement then reported title owner rename while its asOfSeq remained -1.",
+      "runtime_evidence": {
+        "alias_reproduced": true,
+        "held_asOfSeq": 0,
+        "held_session_id": "wo-held-1795944720",
+        "held_title": "owner rename",
+        "minted_asOfSeq_after": -1,
+        "minted_asOfSeq_before": -1,
+        "minted_session_id": "session-2a29882f-af3f-4a6e-bbff-9c28bcf8db31",
+        "minted_title_after": "owner rename",
+        "minted_title_before": null
+      }
+    }
+  ],
+  "working_at_candidate": [
+    "same-process concurrent duplicate prevention",
+    "cross-process contender mints replacement while writer held",
+    "foreign rename is rejected and not committed",
+    "owner rename persists once with committed seq",
+    "SIGKILLed owner relaunch reuses prior blank without duplication",
+    "held id appears once in session list",
+    "kernel lease primitive mechanically close to oracle"
+  ],
+  "artifacts": {
+    "evidence": "evidence.md",
+    "pass_fail_matrix": "pass-fail-matrix.json",
+    "static_analysis": "static-analysis.json",
+    "runtime_result": "runtime-result.json",
+    "runtime_result_first": "runtime-result-first.json",
+    "runtime_summary": "runtime-summary.json",
+    "runtime_harness": "runtime_validate.py",
+    "binary_verification": "binary-verification.json",
+    "build_manifest_copy": "build-manifest-copy.json",
+    "candidate_excerpts": "candidate-excerpts.txt",
+    "oracle_excerpts": "oracle-excerpts.txt",
+    "commands": "commands.txt",
+    "host_logs": [
+      "host-a.stderr.log",
+      "host-b.stderr.log",
+      "host-c.stderr.log"
+    ],
+    "binary_freshness": "binary-freshness.json",
+    "binary_freshness_script": "verify_binary_freshness.py"
+  },
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "summary": "Exact candidate runtime passes no-fault duplicate prevention, foreign-write rejection, and SIGKILL/relaunch blank recovery, but all four fleet45 ownership/write-handle defects remain residual; the blankness defect includes the direct create path retaining a newly acquired writer when a post-acquisition turn/start recheck mints instead. Runtime also reconfirmed cross-session projection-token aliasing.",
+  "generated_at": "2026-11-29T09:35:44.984423+00:00",
+  "binary_freshness": {
+    "file": "binary-freshness.json",
+    "dsh_mtime_iso": "2026-11-29T09:17:15.926227+00:00",
+    "dsh_manifest_mtime": "2026-11-29T09:24:01.009701+00:00",
+    "mtime_exact_string_matches": false,
+    "note": "actual executable mtime differs from manifest file-entry timestamp; hash and size exactly match, and manifest built_at is the build completion/manifest emission time"
+  }
+}

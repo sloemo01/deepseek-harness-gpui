@@ -1,0 +1,59 @@
+14057:     fn open_dock_page(&mut self, kind: &str, title: String) -> String {
+14058:         let existing = [&self.terminal_sidebar.layout.primary]
+14059:             .into_iter()
+14060:             .chain(self.terminal_sidebar.layout.secondary.iter())
+14061:             .chain(self.terminal_sidebar.layout.floating.values())
+14062:             .flat_map(|pane| pane.tabs.iter())
+14063:             .find(|tab| tab.id == kind)
+14064:             .map(occurrence_key);
+14065:         if let Some(key) = existing {
+14066:             self.select_terminal_tab(&key);
+14067:             self.terminal_sidebar.layout.expanded = true;
+14068:             self.terminal_sidebar.hidden = false;
+14069:             return key;
+14070:         }
+14071:         let guide_key = self
+14072:             .active_right_tab()
+14073:             .filter(|tab| tab.guide)
+14074:             .map(|tab| occurrence_key(&tab));
+14075:         let content = uuid::Uuid::new_v4().to_string();
+14076:         let key = self.terminal_sidebar.open_content(
+14077:             kind,
+14078:             Some(format!("sidebar://{kind}/{content}")),
+14079:             Some(content),
+14080:             Some(title),
+14081:         );
+14082:         if let Some(guide_key) = guide_key {
+14083:             self.terminal_sidebar.close(&guide_key);
+14084:             self.terminal_sidebar.layout.expanded = true;
+14085:             self.terminal_sidebar.hidden = false;
+14086:             self.terminal_sidebar.layout.primary.active = Some(key.clone());
+14087:         }
+14088:         key
+14089:     }
+14090: 
+14091:     fn open_files_page(&mut self) -> String {
+14092:         self.files_open = true;
+14093:         self.open_dock_page("files", "Files".into())
+14094:     }
+14095: 
+14096:     fn open_browser_page(&mut self) -> String {
+14097:         self.open_dock_page("browser", "Browser".into())
+14098:     }
+14099: 
+14100:     fn ensure_browser_view(&mut self, key: &str, cx: &mut Context<Self>) -> Entity<BrowserTabView> {
+14101:         if let Some(view) = self.browser_views.get(key) {
+14102:             return view.clone();
+14103:         }
+14104:         let initial = self.browser_store.borrow().by_tab.get(key).cloned();
+14105:         let controller = BrowserController::new(
+14106:             key,
+14107:             "https://app.deepseek.local",
+14108:             initial,
+14109:             self.browser_store.clone(),
+14110:         );
+14111:         let view = cx.new(|cx| BrowserTabView::new(controller, cx));
+14112:         self.browser_views.insert(key.to_owned(), view.clone());
+14113:         view
+14114:     }
+14115: 

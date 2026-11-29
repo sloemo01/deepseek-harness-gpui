@@ -1,0 +1,8 @@
+runtime_capture_status=not_attempted
+reason=another fleet51 lane owned /tmp/dsh51-runtime-lock at validation observation; runtime lock was never acquired and no dsh/dsh-gpui process tree was started
+lock_observed_at=2026-11-29T09:29:27Z owner=lane=workspace-relaunch-autoselect pid=99131
+binary_manifest_candidate=43a8b500b647d1f89bd4100fd6a8a2da04bec9a0
+binary_sha256_size=matched manifest for both binaries
+binary_mtime_verification=filesystem mtimes differed from manifest mtime fields; see binary-verification.txt
+launch_timestamp=
+screenshot_timestamp=

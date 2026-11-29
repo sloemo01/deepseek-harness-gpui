@@ -1,0 +1,239 @@
+{
+  "lane": "file-glob-grep-tools-residual",
+  "status": "fail",
+  "summary": "FAIL: exact central43a8 runtime and static evidence revalidate 9 current glob/grep defects. Force-enabled legacy tool-fs-search loads but never reaches the model wire because the required native subprocess service is not projected/live in the JS worker; request/header advertises only bash. Metadata/presenters, post-execute spill, production native registration, native ripgrep semantics, sampling/Unicode/parse edges, and GPUI search-card interactions remain defective. Fleet45 D10 worktree/cancellation is reclassified stale for the current legacy-worker composition rather than copied as a live defect.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/file-glob-grep-tools-residual",
+  "defect_count": 9,
+  "central_commit": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+  "binary_built_at": "2026-11-29T09:24:01.185045+00:00",
+  "oracle": {
+    "path": "/Users/devin/repos/deepseek-harness",
+    "head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96"
+  },
+  "binary_verification": {
+    "manifest": "/Users/devin/dsh-fleet51-runtime/build-manifest.json",
+    "verified_at": "2026-11-29T09:30:24Z",
+    "dsh_sha256": "be62aee2580458e204500ab219d94e7d59dcc6fd544984ff34e035013b6ecea3",
+    "dsh_gpui_sha256": "cf5f032354012adb096204fa55e91c0b5eb1c6f6888c5e52fa1d6a26abd49a67",
+    "exact_candidate": true
+  },
+  "runtime": {
+    "lock": "/tmp/dsh51-runtime-lock; acquired/released by mkdir owner lane=file-glob-grep-tools-residual; never stolen",
+    "default_probe": {
+      "launch_timestamp": "2026-11-29T09:34:26Z",
+      "pid": 71778,
+      "ready_timestamp": "2026-11-29T09:34:44Z",
+      "finished_cleanup": "2026-11-29T09:34:51Z",
+      "request_header_tools": [
+        "bash"
+      ],
+      "observation": "no glob/grep tool definitions; model fell back to bash commands named glob/grep; corroborating but composition had unrelated preset/payload warnings",
+      "artifacts": [
+        "default-runtime-events.jsonl",
+        "default-runtime-glob-grep-durable-events.json",
+        "default-durable-session-tool-events.jsonl",
+        "default-host-stderr.log"
+      ]
+    },
+    "targeted_probe": {
+      "launch_timestamp": "2026-11-29T09:41:16Z",
+      "pid": 11538,
+      "ready_timestamp": "2026-11-29T09:41:25Z",
+      "prompt_timestamp": "2026-11-29T09:41:26Z",
+      "wait_finished": "2026-11-29T09:44:27Z",
+      "cleanup_finished": "2026-11-29T09:44:30Z",
+      "force_enabled_tool_fs_search": true,
+      "legacy_modules_mounted": {
+        "workingDirectory": "host-stderr.log:349",
+        "tool-fs-search": "host-stderr.log:350"
+      },
+      "request_header_event": {
+        "seq": 6,
+        "time": 1795945286016,
+        "tools": [
+          "bash"
+        ]
+      },
+      "tool_call_names": [],
+      "durable_tool_turn_lines": 0,
+      "model_completion": "not received within 180s; irrelevant because request/header is emitted before generation",
+      "screenshot_timestamp": null,
+      "artifacts": [
+        "runtime-events.jsonl",
+        "runtime-glob-grep-durable-events.json",
+        "targeted-request-header.json",
+        "host-stderr.log",
+        "host-stdout.log"
+      ]
+    }
+  },
+  "defects": [
+    {
+      "id": "D1",
+      "severity": "critical",
+      "classification": "residual",
+      "summary": "JS capture/mirror drops presentationMeta, presenters, and concurrency facts, so glob/grep result wire events cannot carry oracle search metadata"
+    },
+    {
+      "id": "D2",
+      "severity": "critical",
+      "classification": "residual",
+      "summary": "worker tools/post-execute listeners remain isolated from native post-execute; no spillStore projection, preventing over-cap complete-result spill/recovery locator"
+    },
+    {
+      "id": "D3",
+      "severity": "critical",
+      "classification": "residual-changed",
+      "summary": "production still legacy-admits tool-fs-search with no native factory; central43a8 removed fleet45 narrow backend hand-registration rather than repairing production"
+    },
+    {
+      "id": "D4",
+      "severity": "major",
+      "classification": "residual",
+      "summary": "native over-cap glob sampling interleaves round-robin selections instead of oracle grouped-by-entry ordering when sampling is enabled"
+    },
+    {
+      "id": "D5",
+      "severity": "critical",
+      "classification": "residual",
+      "summary": "native run_ripgrep lacks signal/timeout/grace/bounded-capture/packaged-binary semantics and blocks in Command::output()"
+    },
+    {
+      "id": "D6",
+      "severity": "minor",
+      "classification": "residual",
+      "summary": "Unicode literal directory prefixes produce different rg argv because Rust char::is_alphanumeric is broader than oracle ASCII \\w"
+    },
+    {
+      "id": "D7",
+      "severity": "minor",
+      "classification": "residual",
+      "summary": "malformed rg JSON scalar and negative/non-u64 line-number parser edge behavior differs from oracle"
+    },
+    {
+      "id": "D8",
+      "severity": "critical",
+      "classification": "residual",
+      "summary": "GPUI search card lacks oracle summary/copy/collapse/head-tail interactions and uses file count as shown match count"
+    },
+    {
+      "id": "D9",
+      "severity": "critical",
+      "classification": "residual",
+      "summary": "native subprocess is not projected/live in the JS worker; required tool-fs-search injection never activates, proven by force-enabled runtime request header advertising only bash"
+    }
+  ],
+  "fleet45_nondefect_reclassifications": [
+    {
+      "id": "D10",
+      "classification": "stale/not-current-production-defect",
+      "summary": "fleet45 private-mirror working-directory analysis did not account for legacy worker-local services. Production workingDirectory/fs-sandbox are legacy in the worker; mirrored execution bridges host cancellation into a worker AbortController. The private mirror projection remains a latent future-native hazard but is not the live oracle search path at central43a8."
+    }
+  ],
+  "pass_static": [
+    "native pipeline/batch preserve an existing result.meta into root tool/result data.meta",
+    "u127a/cards.rs search metadata narrowing is close to oracle, though unreachable because D1",
+    "worker-local legacy working-directory/worktree architecture preserves the oracle access-waterfall/cancellation shape when those plugins are active (limited static evidence; end-to-end blocked by D9)"
+  ],
+  "pass_fail_matrix": [
+    [
+      "production glob/grep activation/execution",
+      "fail-runtime",
+      "residual D9 + changed D3"
+    ],
+    [
+      "tool/result.meta for glob/grep",
+      "fail-static",
+      "residual D1"
+    ],
+    [
+      "presenters/concurrency",
+      "fail-static",
+      "residual D1"
+    ],
+    [
+      "wire envelope if meta exists",
+      "pass-static",
+      "unchanged"
+    ],
+    [
+      "over-cap recovery spill",
+      "fail-static",
+      "residual D2"
+    ],
+    [
+      "production native registration/config/prompt",
+      "fail-static",
+      "residual-changed D3"
+    ],
+    [
+      "sampling-enabled glob order",
+      "fail-mechanical",
+      "residual D4"
+    ],
+    [
+      "timeout/cancellation/ripgrep binary in native port",
+      "fail-static",
+      "residual D5"
+    ],
+    [
+      "Unicode pruning argv",
+      "fail-mechanical",
+      "residual D6"
+    ],
+    [
+      "malformed scalar/negative line parser edge",
+      "fail-mechanical",
+      "residual D7"
+    ],
+    [
+      "worktree cleanup access/cancellation",
+      "not-current/stale-static",
+      "stale D10"
+    ],
+    [
+      "search metadata narrowing",
+      "pass-static",
+      "unchanged but blocked by D1"
+    ],
+    [
+      "search card visuals/interactions",
+      "fail-static",
+      "residual D8"
+    ]
+  ],
+  "artifacts": {
+    "binary-verification.txt": "binary-verification.txt",
+    "candidate-excerpts.txt": "candidate-excerpts.txt",
+    "candidate-file-hashes.txt": "candidate-file-hashes.txt",
+    "commands.log": "commands.log",
+    "default-driver-stderr.txt": "default-driver-stderr.txt",
+    "default-driver-stdout.txt": "default-driver-stdout.txt",
+    "default-durable-session-tool-events.jsonl": "default-durable-session-tool-events.jsonl",
+    "default-host-stderr.log": "default-host-stderr.log",
+    "default-host-stdout.log": "default-host-stdout.log",
+    "default-runtime-events.jsonl": "default-runtime-events.jsonl",
+    "default-runtime-glob-grep-durable-events.json": "default-runtime-glob-grep-durable-events.json",
+    "drive_desktop_host.py": "drive_desktop_host.py",
+    "driver-stderr.txt": "driver-stderr.txt",
+    "driver-stdout.txt": "driver-stdout.txt",
+    "durable-session-tool-events.jsonl": "durable-session-tool-events.jsonl",
+    "evidence.md": "evidence.md",
+    "host-stderr.log": "host-stderr.log",
+    "host-stdout.log": "host-stdout.log",
+    "lock-wait.log": "lock-wait.log",
+    "mechanical-comparison.json": "mechanical-comparison.json",
+    "oracle-excerpts.txt": "oracle-excerpts.txt",
+    "oracle-probe-output.json": "oracle-probe-output.json",
+    "oracle-probe-stderr.txt": "oracle-probe-stderr.txt",
+    "probe-oracle.ts": "probe-oracle.ts",
+    "probe-rust-static-model.py": "probe-rust-static-model.py",
+    "run_locked.sh": "run_locked.sh",
+    "runtime-events.jsonl": "runtime-events.jsonl",
+    "runtime-glob-grep-durable-events.json": "runtime-glob-grep-durable-events.json",
+    "rust-static-model-output.json": "rust-static-model-output.json",
+    "static-grep-evidence.txt": "static-grep-evidence.txt",
+    "targeted-request-header.json": "targeted-request-header.json"
+  },
+  "artifact_discipline": "text/JSON/scripts only; no binaries/node_modules/payload caches/target dirs/extraction trees retained; /tmp/dsh51-globgrep-* deleted by driver cleanup"
+}

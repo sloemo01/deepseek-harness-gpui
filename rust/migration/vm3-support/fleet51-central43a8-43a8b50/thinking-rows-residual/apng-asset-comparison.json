@@ -1,0 +1,12 @@
+{
+  "checked_at": "2026-11-29T09:29:35.102422Z",
+  "candidate_commit": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+  "rust_path": "rust/crates/ui-prelude/assets/ui-chat/running-whale@2x.png",
+  "oracle_path": "packages/client/ui-chat/src/client/assets/running-whale@2x.png",
+  "rust_sha256": "0fd990d118113d19af7af4480f2b55d610b103451a08be6f7bf5a146823f8bd3",
+  "oracle_sha256": "0fd990d118113d19af7af4480f2b55d610b103451a08be6f7bf5a146823f8bd3",
+  "rust_bytes": 21631,
+  "oracle_bytes": 21631,
+  "byte_identical": true,
+  "apng_acTL_chunk": true
+}

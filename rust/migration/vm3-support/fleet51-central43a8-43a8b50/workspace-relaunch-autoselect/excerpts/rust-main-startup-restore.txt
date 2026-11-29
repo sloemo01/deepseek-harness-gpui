@@ -1,0 +1,463 @@
+===== candidate rust/apps/dsh-gpui/src/main.rs:1872-2028 install_session_runtime blanking and initial replay publication =====
+1872: fn install_session_runtime(
+1873:     runtime_entity: Entity<ChatRuntime>,
+1874:     sessions: std::sync::Arc<ClientSessions>,
+1875:     terminals: Arc<ClientTerminals>,
+1876:     session_id: api::SessionId,
+1877:     workspace_hint: Option<WorkspaceSessionHint>,
+1878:     cx: &mut App,
+1879: ) {
+1880:     let Ok(reference) = sessions.retain(
+1881:         SessionTarget::Session(session_id.clone()),
+1882:         "mainView",
+1883:         vec!["conversation".into()],
+1884:         Some(true),
+1885:         None,
+1886:     ) else {
+1887:         let _ = runtime_entity.update(cx, |runtime, cx| {
+1888:             runtime.error = Some("Unable to retain session".into());
+1889:             cx.notify();
+1890:         });
+1891:         return;
+1892:     };
+1893:     let reference = Arc::new(reference);
+1894:     let entity = runtime_entity.clone();
+1895:     let generation = entity.update(cx, |runtime, cx| {
+1896:         let generation = runtime.session_generation.wrapping_add(1);
+1897:         runtime.session_generation = generation;
+1898:         let previous_session = runtime.active_session_id.clone();
+1899:         if previous_session.as_ref() != Some(&session_id) {
+1900:             // One bounded native recent view: evict the prior holder (or drop
+1901:             // the current target's helper reference because mainView owns it now).
+1902:             runtime.recent_session_view = None;
+1903:             runtime.recent_session_view = previous_session.and_then(|previous| {
+1904:                 retain_recent_session_view(&sessions, runtime.workspaces.as_ref(), &previous)
+1905:                     .map(|reference| (previous, reference))
+1906:             });
+1907:         }
+1908:         if let Some(previous) = runtime.session_runtime.take() {
+1909:             drop(previous);
+1910:         }
+1911:         runtime.session_runtime =
+1912:             Some(SessionRuntimeOwner::new(generation, Arc::clone(&reference)));
+1913:         runtime.active_session_id = Some(session_id.clone());
+1914:         runtime.active_session_blank = if workspace_hint.is_some() {
+1915:             Some(true)
+1916:         } else {
+1917:             sessions
+1918:                 .list_snapshot()
+1919:                 .by_id
+1920:                 .get(&session_id)
+1921:                 .map(|summary| summary.blank)
+1922:         };
+1923:         runtime.session = None;
+1924:         runtime.sessions = Some(sessions.clone());
+1925:         runtime.terminals = Some(terminals.clone());
+1926:         let replace_hint = workspace_hint.is_some()
+1927:             || runtime
+1928:                 .active_workspace_hint
+1929:                 .as_ref()
+1930:                 .map(|hint| &hint.session_id)
+1931:                 != Some(&session_id);
+1932:         if replace_hint {
+1933:             runtime.active_workspace_hint = workspace_hint;
+1934:         }
+1935:         runtime.error = None;
+1936:         runtime.replace_window(Vec::new(), ComposerProjectionValues::default());
+1937:         cx.notify();
+1938:         generation
+1939:     });
+1940: 
+1941:     let weak = entity.downgrade();
+1942:     let ready_reference = Arc::clone(&reference);
+1943:     let task = cx.spawn(async move |cx| match ready_reference.ready().await {
+1944:         Ok(binding) => {
+1945:             let source = binding.event_source.clone();
+1946:             let initial_window = source.snapshot();
+1947:             let initial_revision = initial_window.revision;
+1948:             let initial_entries = initial_window.entries;
+1949:             let initial_projections = composer_projection_values(&binding.session);
+1950:             let Some(entity) = weak.upgrade() else {
+1951:                 return;
+1952:             };
+1953:             let published = entity
+1954:                 .update(cx, |runtime, cx| {
+1955:                     if !runtime.owns_session_generation(generation) {
+1956:                         return false;
+1957:                     }
+1958:                     runtime.session = Some(binding.session.clone());
+1959:                     runtime.sessions = Some(sessions.clone());
+1960:                     runtime.terminals = Some(terminals.clone());
+1961:                     runtime.replace_window(initial_entries, initial_projections.clone());
+1962:                     cx.notify();
+1963:                     true
+1964:                 })
+1965:                 .unwrap_or(false);
+1966:             if !published {
+1967:                 return;
+1968:             }
+1969:             drop(entity);
+1970: 
+1971:             let session = binding.session.clone();
+1972:             let watched_session_id = session_id.clone();
+1973:             cx.spawn(async move |cx| {
+1974:                 // Coalesce synchronous event/projection publication into one
+1975:                 // bounded notification. The latest window is reread once per
+1976:                 // generation instead of cloning it on a fixed polling timer.
+1977:                 let (notice_tx, mut notice_rx) = tokio::sync::mpsc::channel::<()>(1);
+1978:                 let event_notice = notice_tx.clone();
+1979:                 let unsubscribe_events = source.subscribe(Arc::new(move || {
+1980:                     let _ = event_notice.try_send(());
+1981:                 }));
+1982:                 let projection_notice = notice_tx.clone();
+1983:                 let unsubscribe_projections =
+1984:                     session.projections.subscribe_any(Arc::new(move || {
+1985:                         let _ = projection_notice.try_send(());
+1986:                     }));
+1987:                 let _ = notice_tx.try_send(());
+1988:                 drop(notice_tx);
+1989:                 let mut revision = initial_revision;
+1990:                 let mut last_projections = Some(initial_projections);
+1991:                 loop {
+1992:                     tokio::select! {
+1993:                         notice = notice_rx.recv() => {
+1994:                             if notice.is_none() {
+1995:                                 break;
+1996:                             }
+1997:                         }
+1998:                         _ = gpui::Timer::after(std::time::Duration::from_secs(1)) => {}
+1999:                     }
+2000:                     while notice_rx.try_recv().is_ok() {}
+2001:                     let Some(entity) = weak.upgrade() else {
+2002:                         break;
+2003:                     };
+2004:                     let session_still_active = entity
+2005:                         .update(cx, |runtime, _| runtime.owns_session_generation(generation))
+2006:                         .unwrap_or(false);
+2007:                     if !session_still_active {
+2008:                         break;
+2009:                     }
+2010:                     let window = source.snapshot();
+2011:                     let projections = composer_projection_values(&session);
+2012:                     let events_changed = window.revision != revision;
+2013:                     let projections_changed = last_projections.as_ref() != Some(&projections);
+2014:                     if !events_changed && !projections_changed {
+2015:                         continue;
+2016:                     }
+2017:                     revision = window.revision;
+2018:                     last_projections = Some(projections.clone());
+2019:                     let entries = window.entries;
+2020:                     let keep_watching = entity
+2021:                         .update(cx, |runtime, cx| {
+2022:                             if !runtime.owns_session_generation(generation) {
+2023:                                 return false;
+2024:                             }
+2025:                             runtime.replace_window(entries, projections);
+2026:                             cx.notify();
+2027:                             true
+2028:                         })
+===== candidate rust/apps/dsh-gpui/src/main.rs:21340-21443 startup backend-ready workspace/session creation path =====
+21340:                             });
+21341:                             eprintln!("dsh-gpui: backend {state:?}");
+21342:                             if state == launch::BackendState::Ready && !connecting {
+21343:                                 connecting = true;
+21344:                                 let Some(backend) = backend.clone() else { continue };
+21345:                                 let tx = created_tx.clone();
+21346:                                 let workspace_changed_tx = workspace_changed_tx.clone();
+21347:                                 handle.spawn(async move {
+21348:                                     let result = async {
+21349:                                         let (_, host) = backend.host().ok_or("backend host unavailable")?;
+21350:                                         let process = host.process().ok_or("backend process unavailable")?;
+21351:                                         let ready = process.ready().await.map_err(|e| e.to_string())?;
+21352:                                         let client = remote::HostUnaryClient::new(
+21353:                                             ready.url,
+21354:                                             ready.authentication_cookie,
+21355:                                         );
+21356:                                         let workspace_remote =
+21357:                                             remote::NativeWorkspaceRemote::new(client.clone());
+21358:                                         let workspaces = Arc::new(
+21359:                                             workspace_api::ClientWorkspaceModel::new(Arc::new(workspace_remote)),
+21360:                                         );
+21361:                                         let workspace_notify = workspace_changed_tx.clone();
+21362:                                         let workspace_subscription = workspaces.subscribe_owned(Arc::new(move || {
+21363:                                             let _ = workspace_notify.try_send(());
+21364:                                         }));
+21365:                                         let follow = remote::NativeWorkspaceFollowControl::start(
+21366:                                             client.clone(),
+21367:                                             workspaces.clone(),
+21368:                                         );
+21369:                                         let terminal_remote = Arc::new(remote::NativeTerminalRemote::new(client.clone()));
+21370:                                         let terminal_storage = terminal::FileKeyValueStorage::new(
+21371:                                             launch::instance_directory().join("terminal-client.json"),
+21372:                                         );
+21373:                                         let terminals = ClientTerminals::start(terminal_remote, terminal_storage);
+21374:                                         let remotes = remote::native_session_remotes(client.base_url(), client.cookie());
+21375:                                         let sessions = ClientSessions::new(remotes);
+21376:                                         let session_control = remote::NativeSessionControl::start(
+21377:                                             client.clone(),
+21378:                                             sessions.clone(),
+21379:                                         );
+21380:                                         for _ in 0..16 {
+21381:                                             let workspace_ready = matches!(
+21382:                                                 workspaces.snapshot().phase,
+21383:                                                 WorkspaceListPhase::Ready
+21384:                                             );
+21385:                                             let sessions_ready = matches!(
+21386:                                                 sessions.list_snapshot().phase,
+21387:                                                 api::SessionListPhase::Ready
+21388:                                             );
+21389:                                             if workspace_ready && sessions_ready {
+21390:                                                 break;
+21391:                                             }
+21392:                                             tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+21393:                                         }
+21394:                                         let mut snapshot = workspaces.snapshot();
+21395:                                         let session_list = sessions.list_snapshot();
+21396:                                         if snapshot.items.is_empty() && session_list.ids.is_empty() {
+21397:                                             let initialized = workspaces.initialize_default(None).await;
+21398:                                             if let workspace_api::RemoteResult::Err(error) = initialized {
+21399:                                                 Err(format!("{}: {}", error.code, error.message))?
+21400:                                             }
+21401:                                             snapshot = workspaces.snapshot();
+21402:                                         }
+21403:                                         let target = recent_workspace_id(&snapshot.items, &session_list);
+21404:                                         let (id, hint) = if let Some(target) = target {
+21405:                                             let hint = connect_workspace_session(
+21406:                                                 sessions.clone(),
+21407:                                                 workspaces.clone(),
+21408:                                                 target,
+21409:                                                 None,
+21410:                                             )
+21411:                                             .await?;
+21412:                                             (hint.session_id.clone(), Some(hint))
+21413:                                         } else {
+21414:                                             let cwd = std::env::current_dir()
+21415:                                                 .ok()
+21416:                                                 .map(|path| path.display().to_string());
+21417:                                             let id = sessions
+21418:                                                 .create(api::SessionCreateRequest {
+21419:                                                     workspace_id: None,
+21420:                                                     cwd,
+21421:                                                     session_id: None,
+21422:                                                     agent_preset: None,
+21423:                                                 })
+21424:                                                 .await
+21425:                                                 .map_err(|error| error.to_string())?;
+21426:                                             (id, None)
+21427:                                         };
+21428:                                         Ok::<_, String>((
+21429:                                             sessions,
+21430:                                             workspaces,
+21431:                                             follow,
+21432:                                             session_control,
+21433:                                             workspace_subscription,
+21434:                                             id,
+21435:                                             terminals,
+21436:                                             client,
+21437:                                             hint,
+21438:                                             tokio::runtime::Handle::current(),
+21439:                                         ))
+21440:                                     }
+21441:                                     .await;
+21442:                                     let _ = tx.send(result);
+21443:                                 });
+===== candidate rust/apps/dsh-gpui/src/main.rs:21451-21529 startup completion installs created session or terminal error =====
+21451:                         created = created_rx.recv() => {
+21452:                             let Some(result) = created else { break };
+21453:                             match result {
+21454:                                 Ok((
+21455:                                     sessions,
+21456:                                     workspaces,
+21457:                                     follow,
+21458:                                     session_control,
+21459:                                     workspace_subscription,
+21460:                                     id,
+21461:                                     terminals,
+21462:                                     client,
+21463:                                     hint,
+21464:                                     host_runtime,
+21465:                                 )) => {
+21466:                                     let mut workspace_invalidations = workspaces.invalidations();
+21467:                                     let (session_list_tx, mut session_list_invalidations) =
+21468:                                         tokio::sync::watch::channel(0_u64);
+21469:                                     let session_list_subscription = sessions.subscribe_list(Arc::new(move || {
+21470:                                         session_list_tx.send_modify(|revision| {
+21471:                                             *revision = revision.wrapping_add(1);
+21472:                                         });
+21473:                                     }));
+21474:                                     let sessions_for_runtime = sessions.clone();
+21475:                                     let terminals_for_runtime = terminals.clone();
+21476:                                     let _ = runtime.update(cx, |runtime, cx| {
+21477:                                         runtime.workspaces = Some(workspaces);
+21478:                                         runtime.workspace_follow = Some(follow);
+21479:                                         runtime.session_control = Some(session_control);
+21480:                                         runtime.workspace_subscription = Some(workspace_subscription);
+21481:                                         runtime.session_client = Some(client);
+21482:                                         runtime.host_runtime = Some(host_runtime);
+21483:                                         runtime.sessions = Some(sessions_for_runtime);
+21484:                                         runtime.terminals = Some(terminals_for_runtime);
+21485:                                         runtime.session_list_subscription = Some(session_list_subscription);
+21486:                                         runtime.error = None;
+21487:                                         cx.notify();
+21488:                                     });
+21489:                                     let runtime_for_invalidations = runtime.clone();
+21490:                                     cx.spawn(async move |cx| {
+21491:                                         loop {
+21492:                                             let workspace_changed = workspace_invalidations.changed();
+21493:                                             let sessions_changed = session_list_invalidations.changed();
+21494:                                             tokio::pin!(workspace_changed, sessions_changed);
+21495:                                             let alive = tokio::select! {
+21496:                                                 changed = &mut workspace_changed => changed.is_ok(),
+21497:                                                 changed = &mut sessions_changed => changed.is_ok(),
+21498:                                             };
+21499:                                             if !alive {
+21500:                                                 break;
+21501:                                             }
+21502:                                             if runtime_for_invalidations
+21503:                                                 .update(cx, |_, cx| cx.notify())
+21504:                                                 .is_err()
+21505:                                             {
+21506:                                                 break;
+21507:                                             }
+21508:                                         }
+21509:                                     })
+21510:                                     .detach();
+21511:                                     let _ = cx.update(|cx| {
+21512:                                         install_session_runtime(
+21513:                                             runtime.clone(),
+21514:                                             sessions,
+21515:                                             terminals,
+21516:                                             id,
+21517:                                             hint,
+21518:                                             cx,
+21519:                                         )
+21520:                                     });
+21521:                                 }
+21522:                                 Err(error) => {
+21523:                                     let _ = runtime.update(cx, |runtime, cx| {
+21524:                                         runtime.error = Some(error);
+21525:                                         cx.notify();
+21526:                                     });
+21527:                                 }
+21528:                             }
+21529:                         }
+===== candidate rust/apps/dsh-gpui/src/main.rs:2374-2426 connect_workspace_session named blank creation without declined-id refresh =====
+2374: async fn connect_workspace_session(
+2375:     sessions: Arc<ClientSessions>,
+2376:     workspaces: Arc<ClientWorkspaceModel>,
+2377:     workspace_id: String,
+2378:     agent_preset: Option<String>,
+2379: ) -> Result<WorkspaceSessionHint, String> {
+2380:     let workspace_snapshot = workspaces.snapshot();
+2381:     let workspace = workspace_snapshot
+2382:         .items
+2383:         .iter()
+2384:         .find(|workspace| workspace.workspace_id == workspace_id)
+2385:         .cloned()
+2386:         .ok_or_else(|| format!("unknown workspace {workspace_id}"))?;
+2387:     let session_list = sessions.list_snapshot();
+2388:     let blank = session_list.ids.iter().find(|id| {
+2389:         let Some(summary) = session_list.by_id.get(*id) else {
+2390:             return false;
+2391:         };
+2392:         let listed = summary
+2393:             .projection_values
+2394:             .as_ref()
+2395:             .and_then(|values| values.get("agentPreset"))
+2396:             .and_then(Value::as_str);
+2397:         let preset_compatible = agent_preset
+2398:             .as_deref()
+2399:             .is_none_or(|wanted| listed.is_none_or(|listed| listed == wanted));
+2400:         summary.blank
+2401:             && preset_compatible
+2402:             && summary.cwd.as_deref() == Some(workspace.path.as_str())
+2403:             && workspace
+2404:                 .session_ids
+2405:                 .iter()
+2406:                 .any(|member| member == id.as_str())
+2407:             && !workspace_snapshot
+2408:                 .archived_session_ids
+2409:                 .iter()
+2410:                 .any(|archived| archived == id.as_str())
+2411:     });
+2412:     let session_id = sessions
+2413:         .create(api::SessionCreateRequest {
+2414:             workspace_id: Some(api::WorkspaceId::new(workspace.workspace_id.clone())),
+2415:             cwd: None,
+2416:             session_id: blank.cloned(),
+2417:             agent_preset,
+2418:         })
+2419:         .await
+2420:         .map_err(|error| error.to_string())?;
+2421:     Ok(WorkspaceSessionHint {
+2422:         session_id,
+2423:         workspace_id: workspace.workspace_id,
+2424:         path: workspace.path,
+2425:     })
+2426: }
+===== candidate rust/apps/dsh-gpui/src/main.rs:10854-10895 manual workspace start path =====
+10854:     fn start_workspace_session(&mut self, workspace_id: String, cx: &mut Context<Self>) {
+10855:         let (sessions, workspaces, terminals) = {
+10856:             let runtime = self.runtime.read(cx);
+10857:             (
+10858:                 runtime.sessions.clone(),
+10859:                 runtime.workspaces.clone(),
+10860:                 runtime.terminals.clone(),
+10861:             )
+10862:         };
+10863:         let (Some(sessions), Some(workspaces), Some(terminals)) = (sessions, workspaces, terminals)
+10864:         else {
+10865:             return;
+10866:         };
+10867:         self.workspace_view_store
+10868:             .set_group_expanded(workspace_id.clone(), true);
+10869:         let runtime_entity = self.runtime.clone();
+10870:         cx.spawn(async move |_, cx| {
+10871:             let result =
+10872:                 connect_workspace_session(sessions.clone(), workspaces, workspace_id, None).await;
+10873:             match result {
+10874:                 Ok(hint) => {
+10875:                     let session_id = hint.session_id.clone();
+10876:                     let _ = cx.update(|cx| {
+10877:                         install_session_runtime(
+10878:                             runtime_entity,
+10879:                             sessions,
+10880:                             terminals,
+10881:                             session_id,
+10882:                             Some(hint),
+10883:                             cx,
+10884:                         )
+10885:                     });
+10886:                 }
+10887:                 Err(error) => {
+10888:                     let _ = runtime_entity.update(cx, |runtime, cx| {
+10889:                         runtime.error = Some(error);
+10890:                         cx.notify();
+10891:                     });
+10892:                 }
+10893:             }
+10894:         })
+10895:         .detach();
+===== candidate rust/apps/dsh-gpui/src/main.rs:12104-12125 manual session selection path =====
+12104:     fn select_workspace_session(&mut self, session: &str, cx: &mut Context<Self>) {
+12105:         self.composer_stats_open = ComposerStatsOpen::default();
+12106:         self.usage_open_turns.clear();
+12107:         self.copied_turn = None;
+12108:         self.publish_workspace_snapshot(cx);
+12109:         let runtime_state = self.runtime.read(cx);
+12110:         let Some((sessions, terminals)) = runtime_state
+12111:             .sessions
+12112:             .clone()
+12113:             .zip(runtime_state.terminals.clone())
+12114:         else {
+12115:             return;
+12116:         };
+12117:         let runtime_entity = self.runtime.clone();
+12118:         let session_id = api::SessionId::new(session);
+12119:         cx.spawn(async move |_, cx| {
+12120:             let _ = cx.update(|cx| {
+12121:                 install_session_runtime(runtime_entity, sessions, terminals, session_id, None, cx)
+12122:             });
+12123:         })
+12124:         .detach();
+12125:     }

@@ -1,0 +1,244 @@
+--- packages/compaction/command-compact/src/index.ts lines 1-6 ---
+1: /**
+2:  * Human-facing `/compact` command over the backend-independent compaction seam.
+3:  * @module @deepseek-ai/dsh-command-compact
+4:  */
+5: 
+6: import type { Context } from '@deepseek-ai/cordis'
+--- packages/compaction/command-compact/src/index.ts lines 101-107 ---
+101:     yield async () => { await Promise.allSettled(active) }
+102:     yield ctx.commands.register({
+103:       definitionId: brandString<CommandDefinitionId>('@deepseek-ai/dsh-command-compact'),
+104:       name: 'compact',
+105:       description: 'Compact older conversation history',
+106:       handler,
+107:     })
+--- packages/compaction/command-compact/src/index.ts lines 102-108 ---
+102:     yield ctx.commands.register({
+103:       definitionId: brandString<CommandDefinitionId>('@deepseek-ai/dsh-command-compact'),
+104:       name: 'compact',
+105:       description: 'Compact older conversation history',
+106:       handler,
+107:     })
+108:   }, 'command-compact lifecycle')
+
+--- packages/session-query/session-log-export/src/index.ts lines 79-85 ---
+79:  */
+80: export function apply(ctx: Context, config: Config = {}): void {
+81:   ctx.effect(() => ctx.commands.register({
+82:     definitionId: brandString<CommandDefinitionId>('@deepseek-ai/dsh-session-log-export'),
+83:     name: 'export',
+84:     description: 'Download this Session log as a ZIP archive',
+85:     handler: invocation => Promise.resolve(invocation.rawInput.trim() === ''
+--- packages/session-query/session-log-export/src/index.ts lines 80-86 ---
+80: export function apply(ctx: Context, config: Config = {}): void {
+81:   ctx.effect(() => ctx.commands.register({
+82:     definitionId: brandString<CommandDefinitionId>('@deepseek-ai/dsh-session-log-export'),
+83:     name: 'export',
+84:     description: 'Download this Session log as a ZIP archive',
+85:     handler: invocation => Promise.resolve(invocation.rawInput.trim() === ''
+86:       ? REQUESTED
+--- packages/session-query/session-log-export/src/index.ts lines 81-87 ---
+81:   ctx.effect(() => ctx.commands.register({
+82:     definitionId: brandString<CommandDefinitionId>('@deepseek-ai/dsh-session-log-export'),
+83:     name: 'export',
+84:     description: 'Download this Session log as a ZIP archive',
+85:     handler: invocation => Promise.resolve(invocation.rawInput.trim() === ''
+86:       ? REQUESTED
+87:       : { kind: 'error', text: 'The Web /export command does not accept a path.' }),
+
+--- packages/feedback/command-feedback/src/index.ts lines 5-11 ---
+5:  * authoritative log-only event and does not start model work. The append is
+6:  * eager but unflushed, so acknowledgement reports that the entry is logged,
+7:  * not that it reached disk.
+8:  * @module @deepseek-ai/dsh-command-feedback
+9:  */
+10: 
+11: import type { Context } from '@deepseek-ai/cordis'
+--- packages/feedback/command-feedback/src/index.ts lines 119-125 ---
+119:   ctx.plugin(SessionFeedbackService)
+120:   ctx.commands.register({
+121:     definitionId: brandString<CommandDefinitionId>('@deepseek-ai/dsh-command-feedback'),
+122:     name: 'feedback',
+123:     description: 'Record feedback about this session',
+124:     input: { hint: '<text>' },
+125:     recordInput: false,
+--- packages/feedback/command-feedback/src/index.ts lines 120-126 ---
+120:   ctx.commands.register({
+121:     definitionId: brandString<CommandDefinitionId>('@deepseek-ai/dsh-command-feedback'),
+122:     name: 'feedback',
+123:     description: 'Record feedback about this session',
+124:     input: { hint: '<text>' },
+125:     recordInput: false,
+126:     handler: executeFeedbackCommand,
+--- packages/feedback/command-feedback/src/index.ts lines 121-127 ---
+121:     definitionId: brandString<CommandDefinitionId>('@deepseek-ai/dsh-command-feedback'),
+122:     name: 'feedback',
+123:     description: 'Record feedback about this session',
+124:     input: { hint: '<text>' },
+125:     recordInput: false,
+126:     handler: executeFeedbackCommand,
+127:   })
+
+--- packages/goal/command-goal/src/index.ts lines 1-6 ---
+1: /**
+2:  * Human-facing `/goal` command over the persisted same-session goal domain.
+3:  * @module @deepseek-ai/dsh-command-goal
+4:  */
+5: 
+6: import type { Context } from '@deepseek-ai/cordis'
+--- packages/goal/command-goal/src/index.ts lines 192-198 ---
+192: export function apply(ctx: Context): void {
+193:   ctx.commands.register({
+194:     definitionId: brandString<CommandDefinitionId>('@deepseek-ai/dsh-command-goal'),
+195:     name: 'goal',
+196:     description: 'Set or view the goal for a long-running task',
+197:     input: { hint: '[<objective>|clear|edit <objective>|pause|resume]', attachments: true },
+198:     handler: invocation => executeGoalCommand(ctx, invocation),
+--- packages/goal/command-goal/src/index.ts lines 193-199 ---
+193:   ctx.commands.register({
+194:     definitionId: brandString<CommandDefinitionId>('@deepseek-ai/dsh-command-goal'),
+195:     name: 'goal',
+196:     description: 'Set or view the goal for a long-running task',
+197:     input: { hint: '[<objective>|clear|edit <objective>|pause|resume]', attachments: true },
+198:     handler: invocation => executeGoalCommand(ctx, invocation),
+199:   })
+--- packages/goal/command-goal/src/index.ts lines 194-200 ---
+194:     definitionId: brandString<CommandDefinitionId>('@deepseek-ai/dsh-command-goal'),
+195:     name: 'goal',
+196:     description: 'Set or view the goal for a long-running task',
+197:     input: { hint: '[<objective>|clear|edit <objective>|pause|resume]', attachments: true },
+198:     handler: invocation => executeGoalCommand(ctx, invocation),
+199:   })
+200: }
+
+--- packages/interaction/permission-presets/src/index.ts lines 261-267 ---
+261:     // activates only when a command registry is composed.
+262:     ctx.inject(['commands'], (commandCtx) => {
+263:       commandCtx.commands.register({
+264:         definitionId: brandString<CommandDefinitionId>('@deepseek-ai/dsh-permission-presets'),
+265:         name: 'permission',
+266:         description: 'Switch the permission preset (sandbox mode + approval policy)',
+267:         input: { hint: '<preset>' },
+--- packages/interaction/permission-presets/src/index.ts lines 262-268 ---
+262:     ctx.inject(['commands'], (commandCtx) => {
+263:       commandCtx.commands.register({
+264:         definitionId: brandString<CommandDefinitionId>('@deepseek-ai/dsh-permission-presets'),
+265:         name: 'permission',
+266:         description: 'Switch the permission preset (sandbox mode + approval policy)',
+267:         input: { hint: '<preset>' },
+268:         // No settlement text labels its value with this command's own name: a
+--- packages/interaction/permission-presets/src/index.ts lines 263-269 ---
+263:       commandCtx.commands.register({
+264:         definitionId: brandString<CommandDefinitionId>('@deepseek-ai/dsh-permission-presets'),
+265:         name: 'permission',
+266:         description: 'Switch the permission preset (sandbox mode + approval policy)',
+267:         input: { hint: '<preset>' },
+268:         // No settlement text labels its value with this command's own name: a
+269:         // surface that renders `name · text` (the web command row) would
+--- packages/interaction/permission-presets/src/index.ts lines 264-270 ---
+264:         definitionId: brandString<CommandDefinitionId>('@deepseek-ai/dsh-permission-presets'),
+265:         name: 'permission',
+266:         description: 'Switch the permission preset (sandbox mode + approval policy)',
+267:         input: { hint: '<preset>' },
+268:         // No settlement text labels its value with this command's own name: a
+269:         // surface that renders `name · text` (the web command row) would
+270:         // otherwise read `permission · Permission preset: workspace-write.`
+
+--- packages/plan/plan-mode/src/index.ts lines 19-25 ---
+19:  *
+20:  * See packages/plan/plan-mode/README.md.
+21:  *
+22:  * @module @deepseek-ai/dsh-plan-mode
+23:  */
+24: 
+25: import { Context, Service } from '@deepseek-ai/cordis'
+--- packages/plan/plan-mode/src/index.ts lines 249-255 ---
+249:     ctx.inject(['commands'], (commandCtx) => {
+250:       commandCtx.commands.register({
+251:         definitionId: brandString<CommandDefinitionId>('@deepseek-ai/dsh-plan-mode'),
+252:         name: 'plan',
+253:         description: 'Enter or leave plan mode',
+254:         input: { hint: '[off|message]', attachments: true },
+255:         handler: ({ agent, rawInput, attachments }) => {
+--- packages/plan/plan-mode/src/index.ts lines 250-256 ---
+250:       commandCtx.commands.register({
+251:         definitionId: brandString<CommandDefinitionId>('@deepseek-ai/dsh-plan-mode'),
+252:         name: 'plan',
+253:         description: 'Enter or leave plan mode',
+254:         input: { hint: '[off|message]', attachments: true },
+255:         handler: ({ agent, rawInput, attachments }) => {
+256:           const message = rawInput.trim()
+--- packages/plan/plan-mode/src/index.ts lines 251-257 ---
+251:         definitionId: brandString<CommandDefinitionId>('@deepseek-ai/dsh-plan-mode'),
+252:         name: 'plan',
+253:         description: 'Enter or leave plan mode',
+254:         input: { hint: '[off|message]', attachments: true },
+255:         handler: ({ agent, rawInput, attachments }) => {
+256:           const message = rawInput.trim()
+257:           if (message === 'off' && attachments.length > 0) {
+
+--- packages/interaction/commands/src/index.ts lines 200-214 ---
+200:       throw new TypeError(`command "${definition.name}" input hint must not be empty`)
+201:     }
+202:     if ('attachments' in rawInput && rawInput.attachments !== undefined && typeof rawInput.attachments !== 'boolean') {
+203:       throw new TypeError(`command "${definition.name}" input attachments flag must be a boolean`)
+204:     }
+205:     input = Object.freeze({
+206:       hint: rawInput.hint,
+207:       ...('attachments' in rawInput && rawInput.attachments === true) ? { attachments: true } : {},
+208:     })
+209:   }
+210:   const normalized = Object.freeze({
+211:     ...definition.definitionId === undefined ? {} : { definitionId: definition.definitionId },
+212:     name: definition.name,
+213:     description: definition.description,
+214:     ...input === undefined ? {} : { input },
+--- packages/interaction/commands/src/index.ts lines 211-225 ---
+211:     ...definition.definitionId === undefined ? {} : { definitionId: definition.definitionId },
+212:     name: definition.name,
+213:     description: definition.description,
+214:     ...input === undefined ? {} : { input },
+215:     ...definition.recordInput === undefined ? {} : { recordInput: definition.recordInput },
+216:     handler: definition.handler,
+217:   })
+218:   const descriptor = Object.freeze({
+219:     ...normalized.definitionId === undefined ? {} : { definitionId: normalized.definitionId },
+220:     name: normalized.name,
+221:     description: normalized.description,
+222:     ...normalized.input === undefined ? {} : { input: normalized.input },
+223:   })
+224:   return { definition: normalized, descriptor }
+225: }
+--- packages/interaction/commands/src/index.ts lines 308-322 ---
+308: 
+309:   /**
+310:    * List the effective immutable command descriptors for one agent.
+311:    * @param agent - exact receiving agent and scoped-layer key.
+312:    * @returns name-sorted descriptors after scoped shadowing.
+313:    */
+314:   @Remote
+315:   list(agent: Agent): readonly CommandDescriptor[] {
+316:     return Object.freeze([...this.view(agent).values()]
+317:       .map(command => command.descriptor)
+318:       // Names are unique in the effective view, so equality is impossible.
+319:       .sort((left, right) => left.name < right.name ? -1 : 1))
+320:   }
+321: 
+322:   /**
+--- packages/interaction/commands/src/index.ts lines 312-326 ---
+312:    * @returns name-sorted descriptors after scoped shadowing.
+313:    */
+314:   @Remote
+315:   list(agent: Agent): readonly CommandDescriptor[] {
+316:     return Object.freeze([...this.view(agent).values()]
+317:       .map(command => command.descriptor)
+318:       // Names are unique in the effective view, so equality is impossible.
+319:       .sort((left, right) => left.name < right.name ? -1 : 1))
+320:   }
+321: 
+322:   /**
+323:    * Resolve one effective command definition.
+324:    * @param agent - exact receiving agent and scoped-layer key.
+325:    * @param name - command name without a slash.
+326:    * @returns the scoped shadow or global definition.

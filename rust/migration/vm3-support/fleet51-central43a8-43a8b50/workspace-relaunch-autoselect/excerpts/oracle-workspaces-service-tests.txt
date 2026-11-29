@@ -1,0 +1,152 @@
+===== oracle tests workspaces-service.client.spec.ts:359-375 no create with startup history and default failure notification =====
+359:   it('requires explicit selection when the startup Session list contains history', async () => {
+360:     const b = bench({ workspaces: workspaceState(), sessions: sessionState([summary('history')]) })
+361:     await setImmediate()
+362:     expect(b.workspaces.initializeDefault).not.toHaveBeenCalled()
+363:     expect(b.sessions.create).not.toHaveBeenCalled()
+364:   })
+365: 
+366:   it('publishes a startup directory failure once without creating a Session', async () => {
+367:     const b = bench({ workspaces: workspaceState(), sessions: sessionState(), configureWorkspaces: (workspaces) => {
+368:       workspaces.initializeDefault.mockRejectedValueOnce(new Error('denied'))
+369:     } })
+370:     await vi.waitFor(() => { expect(b.notify).toHaveBeenCalledExactlyOnceWith({ kind: 'defaultWorkspaceFailed' }) })
+371:     b.workspaces.list.set(workspaceState())
+372:     await setImmediate()
+373:     expect(b.workspaces.initializeDefault).toHaveBeenCalledOnce()
+374:     expect(b.sessions.create).not.toHaveBeenCalled()
+375:     expect(b.notify).toHaveBeenCalledExactlyOnceWith({ kind: 'defaultWorkspaceFailed' })
+===== oracle tests workspaces-service.client.spec.ts:378-392 startup directory cancellation =====
+378:   it.each(['session', 'panel', 'disposal'] as const)('cancels startup directory preparation after %s navigation', async (kind) => {
+379:     const pending = Promise.withResolvers<WorkspaceView>()
+380:     const b = bench({ workspaces: workspaceState(), sessions: sessionState(), configureWorkspaces: (workspaces) => {
+381:       workspaces.initializeDefault.mockReturnValueOnce(pending.promise)
+382:     } })
+383:     if (kind === 'session') b.uiWorkspace.openSession(sid('manual'))
+384:     else if (kind === 'panel') b.layout.selectPanel('other-panel' as MainPanelId)
+385:     else await b.ctx.fiber.dispose()
+386:     expect(b.workspaces.initializeDefault.mock.calls[0]![0]?.aborted).toBe(true)
+387:     pending.resolve(workspace('default'))
+388:     await setImmediate()
+389:     expect(b.sessions.create).not.toHaveBeenCalled()
+390:     expect(b.sessions.retain.mock.calls.map(args => args[0])).toEqual(kind === 'session' ? [sid('manual')] : [])
+391:     expect(b.notify).not.toHaveBeenCalled()
+392:   })
+===== oracle tests workspaces-service.client.spec.ts:1142-1164 ineligible blank owner affinity =====
+1142:   it.each([
+1143:     { archived: true, cwd: '/w/a' },
+1144:     { archived: false, cwd: '/other' },
+1145:   ])('does not reclaim an ineligible saved blank: %j', async ({ archived, cwd }) => {
+1146:     persistSelection({ sessionId: sid('saved') })
+1147:     const b = bench({
+1148:       sessions: sessionState([summary('saved', { blank: true, cwd })]),
+1149:       workspaces: workspaceState([workspace('a', [sid('saved')])], archived ? [sid('saved')] : []),
+1150:     })
+1151:     await vi.waitFor(() => {
+1152:       expect(b.sessions.retain).toHaveBeenCalledExactlyOnceWith(sid('created-a'), { source: 'mainView', facets: { conversation: true } })
+1153:     })
+1154:     expect(b.sessions.create).toHaveBeenCalledExactlyOnceWith({ workspaceId: wid('a') })
+1155:   })
+1156: 
+1157:   it('restores a saved ungrouped blank directly', () => {
+1158:     persistSelection({ sessionId: sid('saved') })
+1159:     const b = bench({
+1160:       sessions: sessionState([summary('saved', { blank: true })]),
+1161:       workspaces: workspaceState(),
+1162:     })
+1163:     expect(b.sessions.retain).toHaveBeenCalledExactlyOnceWith(sid('saved'), { source: 'mainView', facets: { conversation: true } })
+1164:     expect(b.sessions.create).not.toHaveBeenCalled()
+===== oracle tests workspaces-service.client.spec.ts:1208-1218 declined blank projection refresh =====
+1208:   it('reloads the projections of a blank the Host declined so a stale blank row is corrected', async () => {
+1209:     const b = bench({
+1210:       sessions: sessionState([summary('stale', { blank: true, cwd: '/w/a' })], 'pending'),
+1211:       workspaces: workspaceState([workspace('a', [sid('stale')])]),
+1212:       configureSessions: (sessions) => { sessions.create.mockResolvedValueOnce(sid('fresh')) },
+1213:     })
+1214: 
+1215:     await expect(b.uiWorkspace.connectWorkspace(wid('a'))).resolves.toBe(sid('fresh'))
+1216: 
+1217:     expect(b.sessions.refreshProjections).toHaveBeenCalledExactlyOnceWith(sid('stale'))
+1218:   })
+===== oracle tests workspaces-service.client.spec.ts:1371-1392 restoration superseded by later navigation =====
+1371:   it.each(['workspace', 'panel'])('does not let saved blank restoration replace a later %s navigation', async (target) => {
+1372:     persistSelection({ sessionId: sid('saved') })
+1373:     const acquired = Promise.withResolvers<SessionId>()
+1374:     const created = Promise.withResolvers<SessionId>()
+1375:     const acquisitionDone = vi.fn()
+1376:     const b = bench({
+1377:       sessions: sessionState([summary('saved', { blank: true, cwd: '/w/a' })]),
+1378:       workspaces: workspaceState([workspace('a', [sid('saved')]), workspace('b')]),
+1379:       configureSessions: (sessions) => {
+1380:         sessions.create.mockImplementation(options => options?.sessionId === sid('saved')
+1381:           ? acquired.promise.then((id) => { acquisitionDone(); return id }) : created.promise)
+1382:       },
+1383:     })
+1384:     const opening = target === 'workspace' ? b.uiWorkspace.openWorkspace(wid('b')) : undefined
+1385:     if (target === 'panel') b.layout.selectPanel('other-panel' as MainPanelId)
+1386:     acquired.resolve(sid('saved'))
+1387:     await vi.waitFor(() => { expect(acquisitionDone).toHaveBeenCalledOnce() })
+1388:     expect(b.sessions.retain).not.toHaveBeenCalled()
+1389:     created.resolve(sid('created-b'))
+1390:     await opening
+1391:     expect(b.sessions.retain.mock.calls.map(([id]) => id)).toEqual(target === 'workspace' ? [sid('created-b')] : [])
+1392:   })
+===== oracle tests workspaces-service.client.spec.ts:1423-1440 retry after failed startup blank acquisition =====
+1423:   it('waits for a new catalog before retrying failed startup blank acquisition', async () => {
+1424:     persistSelection({ sessionId: sid('blank') })
+1425:     const failure = new Error('read failed')
+1426:     const warning = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+1427:     const b = bench({
+1428:       sessions: sessionState([summary('blank', { blank: true, cwd: '/w/a' })]),
+1429:       workspaces: workspaceState([workspace('a', [sid('blank')])]),
+1430:       configureSessions: (sessions) => { sessions.create.mockRejectedValueOnce(failure) },
+1431:     })
+1432:     await vi.waitFor(() => {
+1433:       expect(warning).toHaveBeenCalledWith('initial Session restoration failed:', failure)
+1434:     })
+1435:     expect(b.sessions.retain).not.toHaveBeenCalled()
+1436:     b.sessions.list.set(b.sessions.list.getSnapshot())
+1437:     await vi.waitFor(() => {
+1438:       expect(b.sessions.retain).toHaveBeenCalledExactlyOnceWith(sid('blank'), { source: 'mainView', facets: { conversation: true } })
+1439:     })
+1440:   })
+===== oracle tests workspaces-service.client.spec.ts:1534-1549 persisted subagent restoration =====
+1534:   it('restores a persisted subagent address without a parent catalog', () => {
+1535:     const address: SubagentAddress = {
+1536:       parentSessionId: sid('parent'),
+1537:       childSessionId: sid('child'),
+1538:       mode: 'continuable',
+1539:     }
+1540:     persistSelection({ sessionId: address.childSessionId, subagentAddress: address })
+1541: 
+1542:     const b = bench({
+1543:       workspaces: workspaceState(),
+1544:       sessions: sessionState(),
+1545:     })
+1546: 
+1547:     expect(b.sessions.retain).toHaveBeenCalledExactlyOnceWith(address, { source: 'mainView', facets: { conversation: true } })
+1548:     expect(b.sessions.refreshProjections).not.toHaveBeenCalled()
+1549:   })
+===== oracle tests workspaces-service.client.spec.ts:1570-1591 persisted session restore retry =====
+1570:   it('reports and retries a failed persisted Session restoration', async () => {
+1571:     const failure = new Error('restore failed')
+1572:     const warning = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+1573:     const sessions = sessionState([summary('saved')])
+1574:     persistSelection({ sessionId: sid('saved') })
+1575:     const b = bench({
+1576:       workspaces: workspaceState(),
+1577:       sessions,
+1578:       configureSessions: (face) => {
+1579:         face.retain.mockImplementationOnce(() => { throw failure })
+1580:       },
+1581:     })
+1582: 
+1583:     await vi.waitFor(() => {
+1584:       expect(warning).toHaveBeenCalledWith('initial Session restoration failed:', failure)
+1585:     })
+1586:     b.sessions.list.set(sessions)
+1587: 
+1588:     expect(b.sessions.retain).toHaveBeenCalledTimes(2)
+1589:     expect(b.sessions.retained).toHaveLength(1)
+1590:     expect(b.sessions.retained[0]!.reference.sessionId).toBe(sid('saved'))
+1591:   })

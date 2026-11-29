@@ -1,0 +1,266 @@
+{
+  "defects": [
+    {
+      "id": "UPG51-01",
+      "fleet45_overlap": "D1 residual and broadened; fileUploads/upload half regressed from fixed to failing",
+      "severity": "major",
+      "surface": "owner/principal permission behavior for prompt/cancel/upload",
+      "status": "residual-expanded",
+      "rust_reference": [
+        "rust/apps/dsh-gpui/src/main.rs:19076-19079",
+        "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:237-245"
+      ],
+      "oracle_reference": [
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:63-65"
+      ],
+      "reproduction_steps": [
+        "Project or relay a denied access answer for session/prompt, session/cancel, or fileUploads/upload for the active principal.",
+        "Oracle InputBar reads all three live through useAccess and withholds Send, Stop, or file intake.",
+        "GPUI never reads remote access in main.rs: prompt_denied and cancel_denied are hardcoded false, and upload_denied is derived only from session presence/non-continuable-subagent state. The controls and drop affordance remain visible."
+      ],
+      "evidence": [
+        "static-mechanical-checks.json",
+        "excerpts/rust-main-permission-facts-19050-19082.txt",
+        "excerpts/rust-inputbar-access-drop-upload-gate-237-249.txt",
+        "excerpts/oracle-inputbar-access-intake-picker.tsx"
+      ],
+      "mechanical_needles": {
+        "candidate_prompt_denied_false_line": 19076,
+        "candidate_cancel_denied_false_line": 19077,
+        "candidate_upload_denied_line": 19078,
+        "candidate_fileUploads_upload_occurrences_in_main": 0,
+        "candidate_remote_access_state_occurrences_in_main": 0
+      }
+    },
+    {
+      "id": "UPG51-02",
+      "fleet45_overlap": "D2 residual; shell duplicate is fixed but reusable service remains divergent",
+      "severity": "major",
+      "surface": "image draft failure/uploading state must reject service submission, not inline",
+      "status": "residual-in-library-mitigated-in-native-shell",
+      "rust_reference": [
+        "rust/crates/client/ui-conversation/src/units/u119a/service.rs:483-494",
+        "rust/apps/dsh-gpui/src/main.rs:13446-13466"
+      ],
+      "oracle_reference": [
+        "packages/client/ui-conversation/src/client/service.ts:252-264",
+        "packages/client/ui-conversation/src/client/service.ts:276-283"
+      ],
+      "reproduction_steps": [
+        "Call ConversationController send_session directly with an ordinary-session image draft whose upload row exists and is Uploading or Error.",
+        "Oracle uploadFor throws whenever an existing image upload row is absent from the ready set; only an image with no upload row may inline.",
+        "Rust service treats missing or non-ready identically and falls through to encode_image, sending bytes inline. The new native GPUI shell separately filters only ready attachments, so this is no longer the shell click path but remains a public/reusable controller mismatch."
+      ],
+      "evidence": [
+        "excerpts/rust-service-send-nonready-image-455-507.txt",
+        "excerpts/oracle-service-upload-acceptance-progress.ts",
+        "excerpts/rust-main-native-upload-retry-progress-13339-13466.txt"
+      ],
+      "mechanical_needles": {
+        "service_file_error_line": 477,
+        "service_ready_receipt_line": 486,
+        "service_encode_fallback_line": 492,
+        "oracle_error_line": 255,
+        "oracle_existing_image_upload_gate_lines": [
+          252,
+          264
+        ]
+      }
+    },
+    {
+      "id": "UPG51-03",
+      "fleet45_overlap": "new at candidate relative to fleet45 native shell; reusable service itself still has correct queueing",
+      "severity": "major",
+      "surface": "Host-projected maxConcurrentFileUploads gate",
+      "status": "new-native-shell-bypass",
+      "rust_reference": [
+        "rust/apps/dsh-gpui/src/main.rs:13324-13333",
+        "rust/apps/dsh-gpui/src/main.rs:13339-13378",
+        "rust/crates/client/ui-conversation/src/units/u119a/service.rs:704-798"
+      ],
+      "oracle_reference": [
+        "packages/client/ui-conversation/src/client/service.ts:448-460",
+        "packages/client/ui-conversation/src/client/service.ts:186-193"
+      ],
+      "reproduction_steps": [
+        "Set or project maxConcurrentFileUploads=1, then add several non-image files to one composer.",
+        "Oracle and the reusable Rust controller enqueue upload tasks and keep only one active upload.",
+        "Native GPUI calls start_composer_attachment_upload for every accepted path immediately and spawns one unbounded task per path; main.rs contains no maxConcurrentFileUploads or active-upload pump."
+      ],
+      "evidence": [
+        "excerpts/rust-main-native-upload-intake-13213-13338.txt",
+        "excerpts/rust-service-upload-queue-concurrency-704-798.txt",
+        "excerpts/oracle-service-upload-queue-concurrency-448-460.ts",
+        "static-mechanical-checks.json"
+      ],
+      "mechanical_needles": {
+        "main_maxConcurrentFileUploads_occurrences": 0,
+        "main_max_concurrent_file_uploads_occurrences": 0,
+        "service_pump_lines": [
+          771,
+          798
+        ],
+        "oracle_pump_lines": [
+          448,
+          460
+        ]
+      }
+    },
+    {
+      "id": "UPG51-04",
+      "fleet45_overlap": "D3 residual and worsened in the native shell",
+      "severity": "major",
+      "surface": "retry/stale progress/supersession isolation",
+      "status": "residual-expanded",
+      "rust_reference": [
+        "rust/apps/dsh-gpui/src/main.rs:7327-7369",
+        "rust/apps/dsh-gpui/src/main.rs:13388-13423",
+        "rust/apps/dsh-gpui/src/main.rs:1540-1560",
+        "rust/crates/client/ui-conversation/src/units/u119a/service.rs:827-839"
+      ],
+      "oracle_reference": [
+        "packages/client/ui-conversation/src/client/service.ts:382-396",
+        "packages/client/ui-conversation/src/client/service.ts:405-441"
+      ],
+      "reproduction_steps": [
+        "Start an upload, click Retry while the old request is still in flight or can still emit a late callback.",
+        "Oracle aborts the old controller and drops progress/settlement unless the current operation controller identity matches.",
+        "Native GPUI starts a second upload for the same attachment id without any cancellation token or operation generation; progress and settled events are matched only by attachment id. Late progress can overwrite the retry percentage and late settlement can incorrectly mark the retry failed or ready. The reusable Rust service still has the older id-only progress hole even though final settlement is token-guarded."
+      ],
+      "evidence": [
+        "excerpts/rust-main-progress-settled-events-7323-7370.txt",
+        "excerpts/rust-main-native-upload-retry-progress-13339-13466.txt",
+        "excerpts/rust-service-upload-progress-settlement-800-905.txt",
+        "excerpts/oracle-service-upload-acceptance-progress.ts"
+      ],
+      "mechanical_needles": {
+        "native_progress_handler_lines": [
+          7327,
+          7345
+        ],
+        "native_settled_handler_lines": [
+          7347,
+          7369
+        ],
+        "native_retry_reset_lines": [
+          13409,
+          13423
+        ],
+        "native_cancellation_none_lines": [
+          1547,
+          1558
+        ],
+        "service_progress_id_only_lines": [
+          827,
+          839
+        ],
+        "oracle_controller_identity_line": 395
+      }
+    },
+    {
+      "id": "UPG51-05",
+      "fleet45_overlap": "D4 residual",
+      "severity": "minor-major",
+      "surface": "echo-retirement attachment ownership after prompt acceptance",
+      "status": "residual",
+      "rust_reference": [
+        "rust/apps/dsh-gpui/src/main.rs:1757-1763",
+        "rust/apps/dsh-gpui/src/main.rs:13673-13678"
+      ],
+      "oracle_reference": [
+        "packages/client/ui-conversation/src/client/service.ts:285-319"
+      ],
+      "reproduction_steps": [
+        "Submit a prompt with attachments and let the Host accept it.",
+        "Oracle keeps draft ownership until the pending echo retires and uses onRetire to distinguish observed from unobserved retirement before release.",
+        "GPUI still passes on_retire: None and clear_ready_composer_attachments immediately after admission, so no observed/unobserved retirement transaction exists."
+      ],
+      "evidence": [
+        "excerpts/rust-main-submit-acceptance-13554-13692.txt",
+        "excerpts/oracle-service-upload-acceptance-progress.ts"
+      ],
+      "mechanical_needles": {
+        "on_retire_none_line": 1762,
+        "clear_after_admission_line": 13677,
+        "oracle_onretire_line": 297
+      }
+    },
+    {
+      "id": "UPG51-06",
+      "fleet45_overlap": "D5 residual in reusable service and expanded by native shell",
+      "severity": "minor-major",
+      "surface": "upload controller disposal/cancellation quiescence",
+      "status": "residual-expanded",
+      "rust_reference": [
+        "rust/crates/client/ui-conversation/src/units/u119a/service.rs:687-701",
+        "rust/apps/dsh-gpui/src/main.rs:13339-13378",
+        "rust/apps/dsh-gpui/src/main.rs:1536-1560"
+      ],
+      "oracle_reference": [
+        "packages/client/ui-conversation/src/client/service.ts:194-205",
+        "packages/client/ui-conversation/src/client/service.ts:438-458"
+      ],
+      "reproduction_steps": [
+        "Dispose the conversation controller or close the app while uploads are in flight.",
+        "Oracle aborts controllers, awaits Promise.allSettled(pendingFileUploads), then clears state.",
+        "The reusable Rust controller aborts/drains/clears synchronously and never awaits spawned tasks. The native GPUI shell is worse: upload_composer_path is invoked with cancellation None, remove/retry do not cancel old work, and app quit handling has no upload quiescence path."
+      ],
+      "evidence": [
+        "excerpts/rust-service-create-drafts-dispose-680-705.txt",
+        "excerpts/rust-main-native-upload-retry-progress-13339-13466.txt",
+        "excerpts/oracle-service-upload-acceptance-progress.ts"
+      ],
+      "mechanical_needles": {
+        "service_dispose_lines": [
+          687,
+          701
+        ],
+        "oracle_dispose_await_line": 197,
+        "native_cancellation_none_lines": [
+          1547,
+          1558
+        ]
+      }
+    },
+    {
+      "id": "UPG51-07",
+      "fleet45_overlap": "D7 changed: non-continuable drop gate fixed, but the picker path itself regressed/missing",
+      "severity": "major",
+      "surface": "/file picker action and picker intake gates",
+      "status": "new-native-shell-regression",
+      "rust_reference": [
+        "rust/apps/dsh-gpui/src/main.rs:12200-12238",
+        "rust/apps/dsh-gpui/src/main.rs:12295-12316",
+        "rust/apps/dsh-gpui/src/main.rs:13213-13338"
+      ],
+      "oracle_reference": [
+        "packages/client/ui-conversation/src/client/apply.ts:302-310",
+        "packages/client/ui-conversation/src/client/input/facade.ts:738-760",
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:298-300",
+        "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:522-529"
+      ],
+      "reproduction_steps": [
+        "Open slash commands and choose /file in the oracle: the client contribution runs inputHub.pickFiles, whose availability is the live canAcceptDrop gate, then a native file input supplies intakeFiles.",
+        "In GPUI, slash rows are populated only from the Host commands/list RPC; choosing an inputless command executes session.command(line). There is no prompt_for_paths, no bindFilePicker equivalent, and no local file-dialog action. The fleet45 picker implementation was removed rather than gated.",
+        "Drop intake now refuses non-continuable subagents correctly, but picker upload parity and the picker-specific locked/machineBusy/uploadDenied lifecycle are absent."
+      ],
+      "evidence": [
+        "excerpts/rust-main-command-catalog-12200-12238.txt",
+        "excerpts/rust-main-command-file-execution-12295-12316.txt",
+        "excerpts/oracle-apply-file-action-subagent.ts",
+        "excerpts/oracle-input-facade-picker.ts",
+        "excerpts/oracle-inputbar-access-intake-picker.tsx",
+        "static-mechanical-checks.json"
+      ],
+      "mechanical_needles": {
+        "candidate_prompt_for_paths_occurrences": 0,
+        "candidate_bindFilePicker_occurrences": 0,
+        "candidate_commands_list_line": 12216,
+        "oracle_file_action_lines": [
+          305,
+          309
+        ]
+      }
+    }
+  ]
+}

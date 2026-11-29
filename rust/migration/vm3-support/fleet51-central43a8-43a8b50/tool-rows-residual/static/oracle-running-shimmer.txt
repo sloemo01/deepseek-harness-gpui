@@ -1,0 +1,76 @@
+   100	            <button
+   101	              type="button"
+   102	              className={clsx(css.leading, leadingClassName)}
+   103	              aria-label={title}
+   104	              aria-expanded={open}
+   105	              onClick={toggleFromLeading}
+   106	            >
+   107	              {leading}
+   108	            </button>
+   109	          ) : (
+   110	            <span className={clsx(css.leading, leadingClassName)}>
+   111	              {leading}
+   112	            </span>
+   113	          )}
+   114	          <TextShimmer active={running} className={contentClassName} contentClassName={contentLayoutClassName}>
+   115	            <TextShimmer className={clsx(css.title, titleClassName)}>{title}</TextShimmer>
+   116	            {(keepContentWhenOpen || !open) && collapsedContent}
+   117	          </TextShimmer>
+   118	        </div>
+   119	        {headerAccessory}
+   120	      </div>
+   121	      {open && children}
+   122	    </div>
+   123	  )
+   124	})
+
+    29	/**
+    30	 * Render text with one shared highlight while retaining selectable, accessible content.
+    31	 * Nested instances inherit the outer animation. Keep icons outside; mark decorative
+    32	 * separators with data-shimmer-decoration so their background follows the highlight.
+    33	 * Active children also render in an inert, clipped decoration; supply only presentation.
+    34	 * @param props - localized text, running state, and owner styling.
+    35	 * @returns retained text and its optional decorative highlight.
+    36	 */
+    37	export const TextShimmer = memo(function TextShimmer({ children, active = false, className, contentClassName }: TextShimmerProps) {
+    38	  const decorative = useContext(DecorativeCopy)
+    39	  if (decorative !== undefined) return <TextContent className={className}>{children}</TextContent>
+    40	  const content = typeof children === 'string' ? <TextContent>{children}</TextContent> : children
+    41	  return (
+    42	    <span className={clsx(css.root, className)} data-shimmer={active || undefined}>
+    43	      <DecorativeCopy.Provider value={false}>
+    44	        <span className={clsx(css.content, contentClassName)}>{content}</span>
+    45	      </DecorativeCopy.Provider>
+    46	      {active && (
+    47	        // React 18 forwards inert as an empty string; a boolean is dropped.
+    48	        <span className={css.decoration} aria-hidden="true" {...{ inert: '' }}>
+    49	          <span className={css.sweep}>
+    50	            <DecorativeCopy.Provider value>
+    51	              <span className={clsx(css.content, css.highlight, contentClassName)}>{content}</span>
+    52	            </DecorativeCopy.Provider>
+    53	          </span>
+    54	        </span>
+    55	      )}
+    56	    </span>
+    57	  )
+    58	})
+
+   460	    <div className={css.root} data-variant={variant} data-tool={toolName} data-state={state}>
+   461	      {status !== null && <span className={css.visuallyHidden}>{status}</span>}
+   462	      <DisclosureRow
+   463	        rowClassName={css.row}
+   464	        leadingClassName={css.leading}
+   465	        titleClassName={css.title}
+   466	        icon={icon}
+   467	        title={title}
+   468	        running={running}
+   469	        open={open}
+   470	        expandable={expandable}
+   471	        expandOnRowClick
+   472	        keepContentWhenOpen
+   473	        onToggle={toggleExpand}
+   474	        collapsedContent={collapsedContent}
+   475	      >
+   476	        {expandedContent}
+   477	      </DisclosureRow>
+   478	    </div>

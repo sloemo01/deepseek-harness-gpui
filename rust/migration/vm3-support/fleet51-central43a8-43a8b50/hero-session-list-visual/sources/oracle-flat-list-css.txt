@@ -1,0 +1,17 @@
+# oracle working tree packages/client/ui-workspace/src/client/rows/WorkspaceBrowser.module.css
+
+# lines 387-400
+   387	/* Rows keep their natural height inside the list seat's scroller. */
+   388	.list {
+   389	  flex: 1;
+   390	  min-height: 0;
+   391	  overflow: visible;
+   392	  /* Clears the shell's bottom fade at the end of the list. */
+   393	  padding-bottom: 16px;
+   394	}
+   395	
+   396	.flatList > * + *,
+   397	.searchTree > [role='treeitem'] + [role='treeitem'],
+   398	.groupSection > * + * {
+   399	  margin-top: 2px;
+   400	}

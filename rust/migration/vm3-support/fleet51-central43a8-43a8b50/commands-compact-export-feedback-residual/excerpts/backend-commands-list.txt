@@ -1,0 +1,17 @@
+# exact commit 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 rust/apps/web/src/backend.rs:5078-5093
+  5078	    });
+  5079	    // Oracle anchor: `packages/interaction/commands/src/index.ts` `list` —
+  5080	    // name-sorted effective descriptors of the receiving agent's scope after
+  5081	    // scoped shadowing, read live from the one backend-owned registry.
+  5082	    register_unary(&mut dispatcher, "commands", "list", vec!["agentId"], {
+  5083	        let backend = backend.clone();
+  5084	        Arc::new(move |args, _invocation| {
+  5085	            let backend = backend.clone();
+  5086	            Box::pin(async move {
+  5087	                let agent_id: String = decode(&args, 0, "commands/list agentId")?;
+  5088	                let scope = ScopeKey::new(agent_id);
+  5089	                encode(backend.command_runtime().list(Some(&scope)))
+  5090	            })
+  5091	        })
+  5092	    });
+  5093	    register_unary(&mut dispatcher, "session", "create", vec!["request"], {

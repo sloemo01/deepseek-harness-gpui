@@ -1,0 +1,16 @@
+{
+  "activation_persisted": true,
+  "bundles": [
+    "@deepseek-ai/dsh-base",
+    "aaa-fleet51-plugin"
+  ],
+  "dependencies": {
+    "aaa-fleet51-plugin": "link:/tmp/dsh51-plugin-install-activate-residual/pkg"
+  },
+  "exit_code": 0,
+  "finished_utc": "2026-11-29T09:44:31.103598Z",
+  "launch_utc": "2026-11-29T09:44:30.836634Z",
+  "package_json_present": true,
+  "stderr_bytes": 113,
+  "stdout_bytes": 297
+}

@@ -1,0 +1,205 @@
+--- packages/client/ui-permission-presets/src/client/index.ts:165,180p
+   165	  })
+   166	
+   167	  ctx.effect(() => () => { controller.dispose() }, 'ui-permission: settings row directory')
+   168	
+   169	  ctx.slots.inject('settings.general.item', () => ctx.slots.register({
+   170	    name: 'settings.general.item',
+   171	    id: 'permission',
+   172	    order: -20,
+   173	    locale: 'settings.permission',
+   174	    inject: injected,
+   175	  }, PermissionRow))
+   176	
+   177	  ctx.slots.inject('conversation.input.permission', () => ctx.slots.register({
+   178	    name: 'conversation.input.permission',
+   179	    locale: PERMISSION_ACCESS_NS,
+   180	    inject: (sessionId: SessionId): PermissionSelectInjected => ({
+--- packages/client/locale/src/client/index.ts:618,632p
+   618	    return {
+   619	      setLocale: (id) => { locale.setLocale(id) },
+   620	    }
+   621	  }
+   622	  ctx.slots.inject('settings.general.item', () => ctx.slots.register({
+   623	    name: 'settings.general.item',
+   624	    id: 'language',
+   625	    order: 0,
+   626	    store,
+   627	    locale: SETTINGS_NS,
+   628	    inject: injected,
+   629	  }, LanguageRow))
+   630	}
+--- packages/client/ui-theme/src/client/index.ts:626,652p
+   626	    return {
+   627	      setTheme: (id) => { theme.setTheme(id) },
+   628	    }
+   629	  }
+   630	  ctx.slots.inject('settings.general.item', () => ctx.slots.register({
+   631	    name: 'settings.general.item',
+   632	    id: 'appearance',
+   633	    order: 10,
+   634	    store,
+   635	    locale: SETTINGS_NS,
+   636	    inject: injected,
+   637	  }, AppearanceRow))
+   638	
+   639	  ctx.slots.inject('settings.general.item', () => ctx.slots.register({
+   640	    name: 'settings.general.item',
+   641	    id: 'font-size',
+   642	    order: 11,
+   643	    store: fontStore,
+   644	    locale: SETTINGS_NS,
+   645	    inject: (actions: BoundActions<typeof fontStore>): FontSettingsInjected => {
+   646	      fontBound = actions
+   647	      sync(theme.getTheme())
+   648	      return {
+   649	        setFontFamily: (role, value) => { theme.setFontFamily(role, value) },
+   650	        setFontSize: (role, px) => { theme.setFontSize(role, px) },
+   651	      }
+   652	    },
+--- packages/client/ui-chat/src/client/apply.ts:168,220p
+   168	  ctx.inject(['sidebarRightTabs'], (scope) => {
+   169	    const tabs = scope.sidebarRightTabs
+   170	    const browserAvailable: ObservableSnapshot<boolean> = {
+   171	      getSnapshot: () => tabs.get('browser') !== undefined,
+   172	      subscribe: listener => tabs.subscribe(listener),
+   173	    }
+   174	    scope.slots.inject('settings.general.item', () => scope.slots.register({
+   175	      name: 'settings.general.item',
+   176	      id: 'link-opening',
+   177	      order: 17,
+   178	      locale: NS,
+   179	      inject: (): LinkOpeningRowInjected => ({
+   180	        hooks: { linkOpening, browserAvailable },
+   181	        setLinkOpening: (destination) => {
+   182	          linkOpening.set(destination)
+   183	          void chatSettings.set('linkOpening', destination).catch((_error: unknown) => {
+   184	            // The local choice remains usable when persistence is unavailable.
+   185	          })
+   186	        },
+   187	      }),
+   188	    }, LinkOpeningRow))
+   189	  })
+   190	  const transcriptView = new TranscriptViewPolicy(chatSettings, 'dshDesktop' in globalThis ? 'standard' : DEFAULT_TRANSCRIPT_VIEW_MODE)
+   191	  const presentation = derivePresentationPolicy(transcriptView.mode, transcriptView.collapseTiming, transcriptView.foldedReplies)
+   192	  const performancePolicy = new PerformanceUsagePolicy(chatSettings)
+   193	  ctx.effect(() => () => { transcriptView.dispose(); performancePolicy.dispose() })
+   194	  const performanceUsage = performancePolicy.mode
+   195	  registerChatNodeRenderers(ctx, performanceUsage, presentation)
+   196	  ctx.slots.registerFactory({
+   197	    name: 'conversation.chat.user.content', scope: 'session', locale: NS,
+   198	    children: { 'conversation.chat.user.images': { kind: 'single', scope: 'session' } },
+   199	  }, UserContent)
+   200	
+   201	  ctx.slots.inject('settings.general.item', () => ctx.slots.register({
+   202	    name: 'settings.general.item',
+   203	    id: 'performance-usage',
+   204	    order: 30,
+   205	    locale: NS,
+   206	    inject: (): PerformanceUsageRowInjected => ({
+   207	      hooks: { performanceUsage },
+   208	      setPerformanceUsage: (mode) => { performancePolicy.setMode(mode) },
+   209	    }),
+   210	  }, PerformanceUsageRow))
+   211	
+   212	  ctx.slots.inject('settings.general.item', () => ctx.slots.register({
+   213	    name: 'settings.general.item',
+   214	    id: 'transcript-view',
+   215	    order: 12,
+   216	    locale: NS,
+   217	    inject: (): TranscriptViewRowInjected => ({
+   218	      hooks: {
+   219	        transcriptView: transcriptView.mode,
+   220	        collapseTiming: transcriptView.collapseTiming,
+--- packages/client/ui-shortcuts/src/client/index.ts:38,50p
+    38	    ctx.effect(() => ctx.shortcuts.registerFixed(command), `shortcuts: ${command.id}`)
+    39	  }
+    40	  const injected = () => ({ platform: ctx.shortcuts.platform, runtime: ctx.shortcuts.runtime, edit, recording, describeBinding,
+    41	    hooks: { catalog: ctx.shortcuts.catalog, config: ctx.shortcuts.config, fixedCatalog: ctx.shortcuts.fixedCatalog } })
+    42	  ctx.slots.inject('settings.general.item', () => ctx.slots.register({
+    43	    name: 'settings.general.item', id: 'shortcuts', order: 16, locale: 'shortcuts', store,
+    44	    inject: injected,
+    45	  }, ShortcutsRow))
+    46	  ctx.slots.inject('shell.overlay', () => {
+    47	    const disposeCommand = ctx.shortcuts.register({
+    48	      id: 'shortcuts.open' as ShortcutCommandId, label: () => t('open'), aliases: ['shortcuts', 'keyboard shortcuts'],
+    49	      defaults: {
+    50	        'desktop:macos': { code: 'Slash', modifiers: ['primary'] },
+--- packages/client/ui-conversation/src/client/apply.ts:190,205p
+   190	    ctx.configForms.get<ConversationSettings>(CONVERSATION_SETTINGS_NAMESPACE),
+   191	  )
+   192	
+   193	  ctx.effect(() => () => { submissionPolicy.dispose() })
+   194	
+   195	  ctx.slots.inject('settings.general.item', () => ctx.slots.register({
+   196	    name: 'settings.general.item',
+   197	    id: 'composer-enter',
+   198	    order: 20,
+   199	    locale: NS,
+   200	    inject: (): EnterBehaviorRowInjected => ({
+   201	      hooks: { busyEnter: submissionPolicy.busyEnter },
+   202	      setBusyEnter: (behavior) => { submissionPolicy.setBusyEnter(behavior) },
+   203	    }),
+   204	  }, EnterBehaviorRow))
+   205	
+--- packages/client/ui-action-cards/src/client/mount.ts:55,66p
+    55	    { name: 'conversation.chat.markdown.fence', key: ACTION_CARD_FENCE, id: '@deepseek-ai/dsh-client-ui-action-cards/block' }, HiddenCardBlock,
+    56	  ))
+    57	  const form = ctx.configForms.get<CardSettings>(SETTINGS_NAMESPACE)
+    58	  ctx.effect(() => ctx.configForms.whileServed([SETTINGS_NAMESPACE], () => ctx.slots.inject('settings.general.item', () =>
+    59	    ctx.slots.register({
+    60	      name: 'settings.general.item', id: 'action-cards', order: 40, locale: 'actionCards',
+    61	      inject: (): SettingsRowInjected => ({ hooks: { cardSettings: form }, setEnabled: enabled => form.set('enabled', enabled) }),
+    62	    }, SettingsRow))), 'action-cards: settings row')
+    63	}
+--- packages/client/ui-settings-session-log/src/client/index.ts:32,42p
+    32	    hooks: { upload: form, mutation: preference.state },
+    33	    setEnabled: enabled => preference.setEnabled(enabled),
+    34	    dismiss: () => { preference.dismiss() },
+    35	  })
+    36	  ctx.effect(() => ctx.configForms.whileServed([namespace], () => ctx.slots.inject('settings.general.item', () =>
+    37	    ctx.slots.register({ name: 'settings.general.item', id: namespace, order: 90, locale, inject: face }, UploadRow))))
+    38	  ctx.slots.inject('shell.overlay', () => ctx.slots.register({
+    39	    name: 'shell.overlay', id: 'session-log-upload-toast', locale, inject: face,
+    40	  }, UploadToast))
+    41	}
+--- packages/client/ui-settings-general/src/client/index.ts:82,120p
+    82	 * section, each once its slot declaration is on the ledger.
+    83	 * @param ctx - client root context.
+    84	 */
+    85	export function apply(ctx: ClientContext): void {
+    86	  ctx.slots.inject('settings.general.item', () => ctx.slots.register({
+    87	    name: 'settings.general.item', id: 'developer-tools', order: 15, locale: NS,
+    88	    inject: (): DeveloperToolsRowInjected => ({
+    89	      hooks: { developerTools: ctx.configForms.developerTools.enabled },
+    90	      setEnabled: async (enabled) => {
+    91	        const settings = ctx.configForms.get<{ enabled: boolean }>('ui-settings')
+    92	        const previous = settings.getSnapshot().value?.enabled
+    93	        const timestamp = Date.now()
+    94	        await ctx.configForms.developerTools.setEnabled(enabled)
+    95	        if (previous !== undefined && previous !== enabled && settings.getSnapshot().value?.enabled === enabled) {
+    96	          ctx.get('productAnalytics')?.track('code_work_view_toggle', { is_enabled: enabled }, timestamp)
+    97	        }
+    98	      },
+    99	    }),
+   100	  }, DeveloperToolsRow))
+   101	  // Version information follows the core preferences.
+   102	  ctx.slots.inject('settings.general.item', () => ctx.slots.register({
+   103	    name: 'settings.general.item', id: 'current-version', order: 100, locale: NS,
+   104	  }, CurrentVersionRow))
+   105	  ctx.effect(() => ctx.locale.register(NS, { zh, en, ja, es, fr, de, ru, pt }), 'ui-settings-general: dictionaries')
+   106	  const connection = ctx.get('connection') as ConnectionHandle
+   107	  const carrier = (globalThis as typeof globalThis & { dshDesktop?: { protocolVersion: number; updates?: DesktopUpdateBridge } }).dshDesktop
+   108	  const desktopUpdate = new DesktopUpdateSource(carrier?.protocolVersion === 1 ? carrier.updates : undefined)
+   109	  ctx.effect(() => () => { desktopUpdate.dispose() }, 'ui-settings-general: desktop update carrier')
+   110	  const channelBridge = carrier?.protocolVersion === 1 ? carrier.updates?.channels : undefined
+   111	  if (channelBridge !== undefined) {
+   112	    const channel = new DesktopChannelSource(channelBridge)
+   113	    ctx.effect(() => () => { channel.dispose() }, 'ui-settings-general: desktop channel')
+   114	    ctx.slots.inject('settings.general.item', () => ctx.slots.register({
+   115	      name: 'settings.general.item', id: 'desktop-update-channel', order: 95, locale: NS,
+   116	      inject: () => ({ hooks: { channel: channel.store }, select: (value: 'nightly' | 'stable') => channel.select(value) }),
+   117	    }, DesktopChannelRow))
+   118	    ctx.slots.inject('shell.overlay', () => ctx.slots.register({
+   119	      name: 'shell.overlay', id: 'desktop-channel-toast', locale: NS,
+   120	      inject: () => ({ hooks: { channel: channel.store },

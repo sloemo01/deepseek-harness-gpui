@@ -1,0 +1,39 @@
+{
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/upload-gates-retry-residual",
+  "binary_built_at": "2026-11-29T09:24:01.073174+00:00",
+  "binary_verified_at": "2026-11-29T09:32:20Z",
+  "central_commit": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+  "defect_count": 7,
+  "defect_ids": [
+    "UPG51-01",
+    "UPG51-02",
+    "UPG51-03",
+    "UPG51-04",
+    "UPG51-05",
+    "UPG51-06",
+    "UPG51-07"
+  ],
+  "fleet45_classification": {
+    "D1 prompt/cancel access": "residual-expanded; upload access also regressed",
+    "D2 image non-ready service rejection": "residual-in-library; native shell path mitigated",
+    "D3 stale retry progress": "residual-expanded",
+    "D4 echo retirement ownership": "residual",
+    "D5 disposal quiescence": "residual-expanded",
+    "D6 continuable-subagent image staging": "fixed-in-native-drop-path",
+    "D7 non-continuable/picker intake gates": "changed: drop refusal fixed, picker missing/new regression",
+    "fixed surfaces": "host/http/cross-session gates and prompt acceptance race remain pass-static",
+    "new at candidate43a8": [
+      "UPG51-03 maxConcurrentFileUploads bypass",
+      "UPG51-07 /file picker regression"
+    ]
+  },
+  "generated_at": "2026-11-29T09:35:56.911236Z",
+  "lane": "upload-gates-retry-residual",
+  "launched_at": "",
+  "manifest_built_at": "2026-11-29T09:24:01.185045+00:00",
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "runtime_status": "blocked-lock-contention",
+  "screenshot_at": "",
+  "status": "fail",
+  "summary": "Static exact-candidate revalidation found 7 defects: prompt/cancel/upload access not live; reusable service non-ready image inline; native maxConcurrentFileUploads bypass; retry/stale progress and settlement supersession; missing echo-retirement ownership; missing disposal/cancellation quiescence; /file picker regression. Continuable-subagent inline behavior and non-continuable drop gating are fixed; host/http/cross-session gates and prompt acceptance race remain passing. Runtime GUI was not launched because /tmp/dsh51-runtime-lock remained owned by other lanes."
+}

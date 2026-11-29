@@ -1,0 +1,28 @@
+73:   ctx.effect(() => ctx.locale.register(namespace, { zh, en, ja, es, fr, de, ru, pt }), 'ui-sidebar-browser.copy')
+74:   ctx.effect(() => ctx.sidebarRightTabs.register({ ...browserDefinition(t), keepMounted: desktop !== undefined }), 'ui-sidebar-browser.type')
+75:   const installFrames = (scope: Context, factory: (sessionId: BrowserBodyProps['sessionId']) => BrowserPageFactory): void => {
+76:     const controllers = new Map<BrowserBodyProps['sessionId'], BrowserInjected>()
+77:     scope.effect(() => async () => {
+78:       const pending = [...controllers.values()].map(controller => controller.dispose())
+79:       controllers.clear()
+80:       await Promise.all(pending)
+81:     }, 'ui-sidebar-browser.frames')
+82:     scope.effect(() => scope.slots.inject('sidebar.right.pane.tab', () => scope.slots.register({
+83:       name: 'sidebar.right.pane.tab', key: BROWSER_ID, locale: namespace, store,
+84:       inject: (sessionId, actions) => {
+85:         const existing = controllers.get(sessionId)
+86:         if (existing !== undefined) {
+87:           existing.rebind(actions)
+88:           return existing
+89:         }
+90:         const controller = createBrowserControllers(actions, factory(sessionId), tabId =>
+91:           openTabs.getSnapshot().some(tab => tab.sessionId === sessionId && tab.tabId === tabId))
+92:         controllers.set(sessionId, controller)
+93:         return controller
+94:       },
+95:     }, BrowserBody)), 'ui-sidebar-browser.body')
+96:   }
+97:   if (desktop === undefined) installFrames(ctx, () => createIframePage)
+98:   else ctx.inject(['workspaces'], (scope) => {
+99:     installFrames(scope, sessionId => options => createElectronPage(options, desktop,
+100:       signal => browserWorkspace(scope.workspaces.list, sessionId, signal)))

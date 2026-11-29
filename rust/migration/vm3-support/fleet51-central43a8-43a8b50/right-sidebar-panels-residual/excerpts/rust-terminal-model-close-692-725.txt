@@ -1,0 +1,34 @@
+692:     /// Explicitly terminate this view's process independently of its UI lifetime.
+693:     pub async fn close(&self) -> Result<(), String> {
+694:         let _close_operation = self.close_lock.lock().await;
+695:         if self.state.get_snapshot().phase == TerminalViewPhase::Closed {
+696:             return Ok(());
+697:         }
+698:         self.patch(TerminalViewState {
+699:             phase: TerminalViewPhase::Closing,
+700:             writable: false,
+701:             error: None,
+702:             issue: None,
+703:             ..self.state.get_snapshot()
+704:         });
+705:         self.detach();
+706:         // Even a refused or lost creation response may leave an allocation to
+707:         // close. Join the refresh/create critical section before issuing close,
+708:         // matching the oracle's `await this.creation` ordering.
+709:         let _creation = self.operation_lock.lock().await;
+710:         match self.remote.close(&self.session_id, &self.id).await {
+711:             Ok(()) => {
+712:                 self.inventory.remove(&self.id);
+713:                 self.patch(TerminalViewState {
+714:                     phase: TerminalViewPhase::Closed,
+715:                     writable: false,
+716:                     ..self.state.get_snapshot()
+717:                 });
+718:                 Ok(())
+719:             }
+720:             Err(error) => {
+721:                 self.fail(&error);
+722:                 Err(error)
+723:             }
+724:         }
+725:     }

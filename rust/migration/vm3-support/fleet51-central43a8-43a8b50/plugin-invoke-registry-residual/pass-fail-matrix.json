@@ -1,0 +1,82 @@
+[
+  {
+    "id": "PIR-P1",
+    "surface": "commands/list desktop host endpoint existence",
+    "candidate_static": "pass",
+    "classification": "still-fixed endpoint registration",
+    "evidence": "backend.rs registers commands/list at exact candidate line 5082; desktop_remote.rs:806-821 derives owner routes from dispatcher inventory and pins it in tests lines 2311-2313/2376-2433.",
+    "runtime": "runtime_pending_lock"
+  },
+  {
+    "id": "PIR-D1",
+    "surface": "commands/list effective catalog contents",
+    "candidate_static": "fail",
+    "classification": "residual fleet45 PIR-D1 plus first-party catalog regression",
+    "evidence": "backend.rs:2546 creates a fresh empty CommandRuntime; no backend registration call exists; BrowserBackendOptions has no command-runtime injection; desktop.rs extracts pluginManager but not commands. The booted profile mirror registers into a different profile-owned runtime.",
+    "runtime": "not-needed-for-statically-empty-registry; runtime runtime_pending_lock"
+  },
+  {
+    "id": "PIR-N2",
+    "surface": "commands/execute desktop host endpoint / slash invocation",
+    "candidate_static": "fail",
+    "classification": "new regression relative fleet48 pass; documented residual GPUI-BC-004 at candidate",
+    "evidence": "zero occurrences of commands/execute in backend.rs and no registration; GPUI remote.rs:350 posts commands/execute; validation doc line 35 explicitly says it is not composed.",
+    "runtime": "not-needed-for-absent-endpoint; runtime runtime_pending_lock"
+  },
+  {
+    "id": "PIR-N1",
+    "surface": "first-party command registry/catalog composition",
+    "candidate_static": "fail",
+    "classification": "changed/regressed: fleet48 handwritten catalog exact pass removed with command_handlers.rs",
+    "evidence": "oracle registrations require compact/export/feedback/goal/permission/plan rows; candidate production backend statically has zero registrations because command_handlers.rs was deleted and no replacement registration path reaches backend command_runtime.",
+    "runtime": "runtime_pending_lock"
+  },
+  {
+    "id": "PIR-D2",
+    "surface": "installed/legacy plugin ctx.tools.register reaching production model registry",
+    "candidate_static": "fail",
+    "classification": "residual fleet45 PIR-D2",
+    "evidence": "profile ToolsPlugin mirror exists, but backend.rs:2469 creates a fresh ToolRegistry for model turns; BrowserBackendOptions cannot inject the booted registry; desktop_remote default legacy_tools None; desktop extracts no tools service; composer consumes services.tool_registry.",
+    "runtime": "not-viable-without-production-wiring"
+  },
+  {
+    "id": "PIR-D3",
+    "surface": "plugin_manager model tool in active GPUI model registry",
+    "candidate_static": "fail",
+    "classification": "residual fleet45 PIR-D3, changed implementation",
+    "evidence": "runtime_boot.rs now registers PluginManagerToolNativeFactory into the booted profile, but zero PluginManagerTool/tool-plugin-manager references occur in the active web backend/session-controller/core-tools composition; backend model registry receives bash plus optional legacy_tools only.",
+    "runtime": "statically-decisive"
+  },
+  {
+    "id": "PIR-D4",
+    "surface": "plugin_manager authorization adapter",
+    "candidate_static": "fail",
+    "classification": "residual fleet45 PIR-D4",
+    "evidence": "PluginManagerAuthorization occurs only in u094c/tools.rs as trait/wrapper/key/consumption; no implementation/provider exists in rust/, and execution returns APPROVAL_UNAVAILABLE when absent.",
+    "runtime": "masked-by-active-registry-absence"
+  },
+  {
+    "id": "PIR-P2",
+    "surface": "pluginManager/* UI remote namespace",
+    "candidate_static": "pass",
+    "classification": "still-pass",
+    "evidence": "15 oracle @Remote method names exact-order comparison in static-analysis.json.",
+    "runtime": "runtime_pending_lock"
+  },
+  {
+    "id": "PIR-P3",
+    "surface": "chat-visible command lifecycle state mapping",
+    "candidate_static": "partial-pass",
+    "classification": "still-pass-for-state-mapping",
+    "evidence": "u115a fold maps absent/success/failure outcome to running/ok/error and carries multiline body at candidate transcript.rs:337-390.",
+    "runtime": "runtime_pending_lock"
+  },
+  {
+    "id": "PIR-D5",
+    "surface": "chat command multiline body disclosure/visual parity",
+    "candidate_static": "fail",
+    "classification": "residual fleet45 PIR-D5",
+    "evidence": "correct u126a renderer exists but render_command_node_view has only its definition reference; live GPUI path uses u115a render_command_status_row, which appends body unconditionally with no expanded state, chevron, command icon, or disclosure interaction.",
+    "runtime": "runtime_pending_lock"
+  }
+]

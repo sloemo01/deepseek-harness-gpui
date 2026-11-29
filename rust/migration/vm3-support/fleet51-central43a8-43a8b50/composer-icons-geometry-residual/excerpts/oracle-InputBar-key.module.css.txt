@@ -1,0 +1,57 @@
+git show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/client/ui-conversation/src/client/skeleton/InputBar.module.css lines 1-55
+
+1: 
+2: .root {
+3:   display: flex;
+4:   flex-direction: column;
+5:   align-items: center;
+6:   /* Side pads ride the shared clearance (figma Input_Bottom drew L32/R32/B8;
+7:      the sides narrow with the shared width axis); the bottom gradient mask
+8:      is owned by the chat scroller. No top pad: the composer stack's gap owns
+9:      the space above; the status strip still carries its own margin. */
+10:   padding: 0 var(--dsh-composer-side-clearance) 4px;
+11: }
+12: 
+13: .dock {
+14:   display: flex;
+15:   align-items: center;
+16:   justify-content: center;
+17:   gap: 12px;
+18:   max-width: 100%;
+19:   padding-top: 4px;
+20: }
+21: 
+22: /* The docked composer reserves one statistics row before its readings
+23:    arrive, so the projections landing never change the composer height. The
+24:    row height matches the readings: a 20px secondary line plus 1px block
+25:    padding (ui-chat StatsPills `.pill`, ContextMeter `.trigger`). A minimum,
+26:    not a fixed height, so taller readings still size the row. */
+27: .root:not(.hero) > .dock {
+28:   min-height: calc(22px + var(--dsh-content-font-delta-secondary, 0px));
+29: }
+30: 
+31: .hero .dock:empty {
+32:   display: none;
+33: }
+34: 
+35: .hero {
+36:   /* No bottom pad in the centered hero, but the side clearance must survive:
+37:      the hero wrapper is full-width on narrow viewports, so this padding is
+38:      the only thing keeping the card off the edges there. */
+39:   padding: 0 var(--dsh-composer-side-clearance);
+40: }
+41: 
+42: .notice {
+43:   width: 100%;
+44:   max-width: var(--dsh-composer-card-max-width);
+45:   margin-bottom: 6px;
+46:   padding: 4px 8px;
+47:   border-radius: var(--dsw-radius-md);
+48:   background: var(--dsw-alias-interactive-bg-hover);
+49:   color: var(--dsw-alias-label-secondary);
+50:   font-size: 12px;
+51:   line-height: 18px;
+52: }
+53: 
+54: .card {
+55:   box-sizing: border-box;

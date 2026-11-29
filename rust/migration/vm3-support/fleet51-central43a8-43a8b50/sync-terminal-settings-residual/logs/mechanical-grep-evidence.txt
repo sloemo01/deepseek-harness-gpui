@@ -1,0 +1,35 @@
+## $events/result literal
+$ git grep -n -F '$events/result' 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- rust/apps/dsh-gpui/src
+exit=1
+stdout:
+stderr:
+
+
+## waterfall literal
+$ git grep -n -F waterfall 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- rust/apps/dsh-gpui/src
+exit=1
+stdout:
+stderr:
+
+
+## RemoteEventDownlink/integration symbols
+$ git grep -n -E 'parse_remote_event|RemoteEventDownlink|interaction::' 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- rust/apps/dsh-gpui/src
+exit=1
+stdout:
+stderr:
+
+
+## revision token in assistant_stream.rs
+$ git grep -n -F revision 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- rust/crates/api/session-controller/src/units/u003/assistant_stream.rs
+exit=1
+stdout:
+stderr:
+
+
+## translate_follow production use
+$ git grep -n -F translate_follow 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- rust
+exit=0
+stdout:
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/api/session-controller/src/units/u002/transport.rs:215:    pub fn translate_follow(
+stderr:
+

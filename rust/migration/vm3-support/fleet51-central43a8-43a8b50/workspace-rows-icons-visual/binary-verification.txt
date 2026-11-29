@@ -1,0 +1,31 @@
+manifest=/Users/devin/dsh-fleet51-runtime/build-manifest.json
+{
+  "candidate_commit": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+  "central_branch": "gpui-rust-rewrite",
+  "built_at": "2026-11-29T09:24:01.185045+00:00",
+  "source_worktree": "/Users/devin/dsh-central-baea",
+  "target_dir": "/tmp/dshcentralrel-target",
+  "build_log": "/Users/devin/dsh-central43a8-release.log",
+  "build_exit": 0,
+  "files": {
+    "dsh": {
+      "sha256": "be62aee2580458e204500ab219d94e7d59dcc6fd544984ff34e035013b6ecea3",
+      "size": 58126752,
+      "mtime": "2026-11-29T09:24:01.009701+00:00"
+    },
+    "dsh-gpui": {
+      "sha256": "cf5f032354012adb096204fa55e91c0b5eb1c6f6888c5e52fa1d6a26abd49a67",
+      "size": 59335840,
+      "mtime": "2026-11-29T09:24:01.073174+00:00"
+    }
+  }
+}
+
+sha256 verification
+be62aee2580458e204500ab219d94e7d59dcc6fd544984ff34e035013b6ecea3  /Users/devin/dsh-fleet51-runtime/dsh
+cf5f032354012adb096204fa55e91c0b5eb1c6f6888c5e52fa1d6a26abd49a67  /Users/devin/dsh-fleet51-runtime/dsh-gpui
+
+stat
+/Users/devin/dsh-fleet51-runtime/dsh Nov 29 01:24:01 2026 58126752
+/Users/devin/dsh-fleet51-runtime/dsh-gpui Nov 29 01:24:01 2026 59335840
+verified_at=2026-11-29T09:28:36Z

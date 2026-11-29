@@ -1,0 +1,12 @@
+# Focused oracle/candidate renderer comparison for production-reachable preparation timeout
+Input value: {"kind":"foreground","exitCode":null,"signal":null,"timedOut":true,"timeoutMs":1000,"stdout":{"text":"","truncated":false},"stderr":{"text":"","truncated":false}}
+Oracle basis: packages/shell/tool-bash/src/render.ts:52-60 (`result.exitCode !== 0`; template interpolation renders null as `null`) plus production preparation-timeout shape at packages/shell/tool-bash/src/index.ts:365-381.
+Candidate basis: rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:1160-1169 (`as_i64() != Some(0)` then `unwrap_or_default()`) plus production null construction at :1759-1770.
+
+--- oracle expected
++++ candidate actual
+@@
+ (no output)
+ [timed out after 1000ms]
+-[exit code: null]
++[exit code: 0]

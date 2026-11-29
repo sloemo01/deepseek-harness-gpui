@@ -1,0 +1,18 @@
+        self.ensure_command_catalog(cx);
+        self.ensure_skill_catalog(cx);
+        self.reconcile_composer_attachment_session(cx);
+        self.sync_goal_surface(column, cx);
+        let composer_attachment_count = self.composer_attachments.len();
+        let composer_uploads_pending = self.composer_uploads_pending();
+        let draft = self.composer_draft_text(cx);
+        let caret = self.composer.read(cx).editor().read(cx).draft().caret();
+        let trigger_hit = detect_trigger(
+            &draft,
+            caret,
+            TriggerGuard {
+                tier: GuardTier::Plain,
+            },
+        );
+        if let Some(hit) = &trigger_hit {
+            self.ensure_reference_menu(hit, cx);
+        } else {

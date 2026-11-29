@@ -1,0 +1,21 @@
+130:   ctx.inject(['shortcuts'], (ctx) => {
+131:     ctx.effect(() => ctx.shortcuts.register({
+132:       id: 'workspace.files' as ShortcutCommandId, label: () => t('guide.title'), aliases: ['workspace files', 'files'],
+133:       defaults: {
+134:         'desktop:macos': { code: 'KeyP', modifiers: ['primary'] },
+135:         'desktop:windows': { code: 'KeyP', modifiers: ['primary'] },
+136:         'desktop:linux': { code: 'KeyP', modifiers: ['primary'] },
+137:         'web:macos': { code: 'KeyP', modifiers: ['primary', 'alt'] },
+138:         'web:windows': { code: 'KeyP', modifiers: ['primary', 'alt'] },
+139:       },
+140:       // Each tab plugin owns its command's availability, localized refusal, and tab kind.
+141:       /* jscpd:ignore-start */
+142:       regions: ['page', 'editable', 'terminal'], modals: [],
+143:       resolve: ({ target: element }) => {
+144:         const target = ctx.sidebarRight.commandTarget(element)
+145:         if (target === undefined) return { status: 'blocked', reason: t('shortcut.noSession') }
+146:         /* jscpd:ignore-end */
+147:         return { status: 'handled', run: () => {
+148:           // A docked tab with a navigator beside its content that can draw a tree keeps it:
+149:           // the navigator is shown and its search field takes the keyboard.
+150:           const placed = target.tabId === undefined ? undefined : beside.get(target.sessionId)?.get(target.tabId)

@@ -1,0 +1,18 @@
+# Exact validation command record; secret values were never written or printed.
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/prompt-error-cancel-surface
+cat /Users/devin/dsh-fleet51-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet51-runtime/dsh /Users/devin/dsh-fleet51-runtime/dsh-gpui
+stat -f '%N %z %m %Sm' /Users/devin/dsh-fleet51-runtime/dsh /Users/devin/dsh-fleet51-runtime/dsh-gpui
+
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0
+git -C /Users/devin/repos/deepseek-harness-gpui show -s --format='%H%n%ci%n%s' 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'prompt_error|promptError|PromptError' 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- rust/apps rust/crates/client rust/crates/api/session-controller
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'prompt_error|promptError|PromptError' 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- rust/apps
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'toast: None|notice: None|runtime\.error|Row::Error' 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- rust/apps/dsh-gpui/src/main.rs
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'InputBarEvent::Stop|primary_stops|stop_composer|session\.cancel' 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs rust/apps/dsh-gpui/src/main.rs
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 2af33fae601a4cfcadca2582fa313f4737286564 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- rust/apps/dsh-gpui/src/main.rs rust/crates/api/session-controller/src/units/u003/session.rs rust/crates/api/session-controller/src/units/u003/wire.rs rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs rust/crates/client/ui-core/src/states.rs
+# exact-source excerpts were produced with git show 43a8b500...:<path> | nl -ba | sed -n ...; see excerpts/rust-candidate.txt
+# oracle excerpts were produced with nl -ba on /Users/devin/repos/deepseek-harness at HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96; see excerpts/oracle.txt
+
+# Runtime driver invocation (environment contained NVIDIA_NIM_API_KEY and DEEPSEEK_API_KEY secret substitutions; values not logged):
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/prompt-error-cancel-surface/run-runtime.py > runtime-driver.stdout.log 2> runtime-driver.stderr.log; echo $? > runtime-driver.exitcode

@@ -1,0 +1,4 @@
+source_worktree=/Users/devin/dsh-central-baea
+head=43a8b500b647d1f89bd4100fd6a8a2da04bec9a0
+status_short_lines=0
+checked_at_utc=2026-11-29T09:37:26Z

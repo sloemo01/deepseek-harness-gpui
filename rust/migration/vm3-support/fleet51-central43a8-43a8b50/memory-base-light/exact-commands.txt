@@ -1,0 +1,18 @@
+# exact validation commands (run from artifact directory)
+python3 -m py_compile measure_memory.py
+/usr/bin/python3 measure_memory.py > measure-memory-stdout.json 2> measure-memory-stderr.log
+python3 finalize.py
+
+# measure_memory.py internally performs:
+# 1. shasum -a 256 /Users/devin/dsh-fleet51-runtime/dsh /Users/devin/dsh-fleet51-runtime/dsh-gpui
+# 2. atomic mkdir /tmp/dsh51-runtime-lock and writes owner/pid inside
+# 3. launches /Users/devin/dsh-fleet51-runtime/dsh-gpui with:
+#    HOME=/tmp/dsh51-memory-base-light-profile-hxy41k5m/home
+#    DSH_HOME=/tmp/dsh51-memory-base-light-profile-hxy41k5m/home/.dsh
+#    DSH_DESKTOP_INSTANCE_DIR=/tmp/dsh51-memory-base-light-profile-hxy41k5m/instance
+#    DSH_DESKTOP_RUNTIME_DIR=/Users/devin/dsh-central-baea
+#    DSH_DESKTOP_PROJECT_DIR=/tmp/dsh51-memory-base-light-profile-hxy41k5m/home/.dsh/profiles/desktop
+#    DSH_DESKTOP_HOST=/Users/devin/dsh-fleet51-runtime/dsh
+# 4. samples with /bin/ps -axo pid=,ppid=,pgid=,rss=,args=
+# 5. injects activation/Cmd-B/click/draft-typing light-use events and captures /usr/sbin/screencapture -x light-use-screen.png
+# 6. SIGTERM/SIGKILLs only the measured process group, removes the isolated profile, and removes the lock

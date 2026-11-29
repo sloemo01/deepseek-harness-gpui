@@ -1,0 +1,76 @@
+{
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/slash-enter-execution-residual",
+  "binary_built_at": "2026-11-29T09:24:01.185045+00:00",
+  "central_commit": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+  "defect_count": 5,
+  "defects": [
+    {
+      "classification": "residual",
+      "id": "D1",
+      "severity": "high",
+      "title": "Cold/failed catalog can leak known slash command text as ordinary prompt"
+    },
+    {
+      "classification": "residual",
+      "id": "D2",
+      "severity": "high",
+      "title": "Claimed command arguments are not protected by claimed trigger guard"
+    },
+    {
+      "classification": "residual-narrowed",
+      "id": "D3",
+      "severity": "high",
+      "title": "Empty/no-highlight menus still swallow Enter and navigation"
+    },
+    {
+      "classification": "residual",
+      "id": "D4",
+      "severity": "high",
+      "title": "commands.execute admission miss Ok(false)/undefined is silently discarded"
+    },
+    {
+      "classification": "new-regression",
+      "id": "D5",
+      "severity": "critical",
+      "title": "Input commands regressed to optimistic detached execution without frozen transaction, failure draft retention, or attachment semantics"
+    }
+  ],
+  "fleet_overlap": {
+    "fixed": [
+      "stale-cache fresh nonempty menu Enter subpart of fleet45 D3"
+    ],
+    "new_or_regressed": [
+      "D5 input-command transaction/failure retention/attachment semantics"
+    ],
+    "residual": [
+      "D1 catalog strong-wait/failure cache",
+      "D2 claimed trigger guard",
+      "D3 empty/no-highlight menu keyboard arbitration",
+      "D4 detached admission miss notice"
+    ],
+    "stale_or_no_longer_applicable": []
+  },
+  "generated_at": "2026-11-29T09:44:49.476237Z",
+  "lane": "slash-enter-execution-residual",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "primary_evidence": [
+    "evidence.md",
+    "pass-fail-matrix.json",
+    "static-analysis.json",
+    "candidate-main-excerpts.txt",
+    "candidate-crates-excerpts.txt",
+    "oracle-typescript-excerpts.txt",
+    "logs/function-continuity.json",
+    "logs/binary-verification.json",
+    "runtime-lock-observations.json"
+  ],
+  "runtime": {
+    "behavioral_confirmation": "inconclusive_not_counted",
+    "details": "See evidence.md, runtime-lock-observations.json, runtime-results-inconclusive-no-model.json, runtime-results-inconclusive-invalid-model.json.",
+    "hash_verified": true,
+    "lock_never_stolen": true
+  },
+  "schema_version": 1,
+  "status": "fail",
+  "summary": "Exact-candidate static validation fails: typed slash Enter still lacks catalog strong-wait/retry, claimed arguments still use Plain trigger guard, empty/no-highlight menus still capture keys, detached admission misses remain silent, and central43a8 newly regresses input commands into optimistic detached execution without frozen transaction/failure restoration/attachment semantics. The stale-cache fresh nonempty menu Enter subpart is fixed. Runtime probes were serialized and binary hashes matched, but no runtime GUI pass/fail was counted because neither completed probe reached an oracle-comparable editable/model-ready command-menu state."
+}

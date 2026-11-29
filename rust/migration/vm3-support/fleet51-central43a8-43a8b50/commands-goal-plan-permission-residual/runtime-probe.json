@@ -1,0 +1,118 @@
+{
+  "url": "http://127.0.0.1:51846",
+  "pid": 13570,
+  "secret_shape_len": 43,
+  "launched_at": "2026-11-29T09:45:35Z",
+  "session_create": {
+    "status": 200,
+    "body": {
+      "type": "server-response",
+      "rpcId": "probe-create",
+      "result": {
+        "ok": true,
+        "value": {
+          "sessionId": "session-20feea09-a4af-4ae4-aa0f-4ab4f5d0a87b"
+        }
+      }
+    }
+  },
+  "session_id": "session-20feea09-a4af-4ae4-aa0f-4ab4f5d0a87b",
+  "commands_list": {
+    "status": 200,
+    "body": {
+      "type": "server-response",
+      "rpcId": "probe-list",
+      "result": {
+        "ok": true,
+        "value": []
+      }
+    }
+  },
+  "commands_execute_shape_probe": {
+    "status": 404,
+    "body": "not found"
+  },
+  "goals_get_shape_probe": {
+    "status": 404,
+    "body": "not found"
+  },
+  "goals_pause_shape_probe": {
+    "status": 404,
+    "body": "not found"
+  },
+  "command_results": {
+    "goal_create": {
+      "status": 404,
+      "body": "not found"
+    },
+    "goal_status": {
+      "status": 404,
+      "body": "not found"
+    },
+    "goal_pause": {
+      "status": 404,
+      "body": "not found"
+    },
+    "goal_resume": {
+      "status": 404,
+      "body": "not found"
+    },
+    "goal_unknown_edit": {
+      "status": 404,
+      "body": "not found"
+    },
+    "goal_clear": {
+      "status": 404,
+      "body": "not found"
+    },
+    "plan_on": {
+      "status": 404,
+      "body": "not found"
+    },
+    "plan_off": {
+      "status": 404,
+      "body": "not found"
+    },
+    "permission_status": {
+      "status": 404,
+      "body": "not found"
+    },
+    "permission_read_only": {
+      "status": 404,
+      "body": "not found"
+    },
+    "permission_feff": {
+      "status": 404,
+      "body": "not found"
+    },
+    "permission_unknown": {
+      "status": 404,
+      "body": "not found"
+    },
+    "unknown_command": {
+      "status": 404,
+      "body": "not found"
+    },
+    "plain_text": {
+      "status": 404,
+      "body": "not found"
+    }
+  },
+  "permission_presets_set": {
+    "status": 404,
+    "body": "not found"
+  },
+  "session_events": {
+    "status": 200,
+    "body": {
+      "type": "server-response",
+      "rpcId": "probe-events",
+      "result": {
+        "ok": true,
+        "value": {
+          "records": []
+        }
+      }
+    }
+  }
+}

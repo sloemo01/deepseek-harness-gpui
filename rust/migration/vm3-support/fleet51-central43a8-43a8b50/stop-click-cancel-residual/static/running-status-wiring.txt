@@ -1,0 +1,286 @@
+# exact candidate running-state/static wiring evidence
+
+## git grep production handle_session_status / observe_agent_running_status / api-session/status
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/api/session-controller/src/units/u003/manager.rs:847:    pub fn handle_session_status(&self, session_id: &SessionId, running: bool) {
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/api/session-controller/src/units/u003/service.rs:628:    pub fn handle_session_status(&self, session_id: &SessionId, running: bool) {
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/api/session-controller/src/units/u003/service.rs:629:        self.manager.handle_session_status(session_id, running)
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/api/session-controller/src/units/u010b/remote_events.rs:12:pub const API_SESSION_STATUS: &str = "api-session/status";
+
+## manager.rs 846-861
+   846	    /// Apply one live Agent running-state change.
+   847	    pub fn handle_session_status(&self, session_id: &SessionId, running: bool) {
+   848	        {
+   849	            let mut state = self.lock();
+   850	            if !state.disposed && running {
+   851	                state.engaged_sessions.insert(session_id.clone());
+   852	            }
+   853	        }
+   854	        self.record_mutation(SessionListMutation::Status {
+   855	            session_id: session_id.clone(),
+   856	            running,
+   857	            agent_available: true,
+   858	        });
+   859	        if let Some(session) = self.lock().sessions.get(session_id).cloned() {
+   860	            session.handle_running(running);
+   861	        }
+
+## service.rs 618-633
+   618	    /// Apply one Session Controller live-control frame.
+   619	    pub fn handle_control_frame(self: &Arc<Self>, frame: SessionControlFrame) {
+   620	        self.manager.handle_control_frame(frame)
+   621	    }
+   622	    pub fn handle_session_added(self: &Arc<Self>, summary: SessionSummary) {
+   623	        self.manager.handle_session_added(summary)
+   624	    }
+   625	    pub fn handle_session_removed(&self, session_id: &SessionId) {
+   626	        self.manager.handle_session_removed(session_id)
+   627	    }
+   628	    pub fn handle_session_status(&self, session_id: &SessionId, running: bool) {
+   629	        self.manager.handle_session_status(session_id, running)
+   630	    }
+   631	    pub fn handle_session_activity(&self, session_id: &SessionId, updated_at: i64) {
+   632	        self.manager.handle_session_activity(session_id, updated_at)
+   633	    }
+
+## manager refresh_list applies only list summaries lines 573-580
+   573	                        for summary in state.summaries.clone() {
+   574	                            if let Some(session) = state.sessions.get(&summary.session_id) {
+   575	                                session.handle_blank(
+   576	                                    summary.blank
+   577	                                        && !state.engaged_sessions.contains(&summary.session_id),
+   578	                                );
+   579	                                session.handle_running(summary.running);
+   580	                            }
+
+## fleet45->candidate live.rs removal diff (running status bridge)
+diff --git a/rust/crates/api/session-controller/src/units/u002/live.rs b/rust/crates/api/session-controller/src/units/u002/live.rs
+index cc69403ab..55e6a90e8 100644
+--- a/rust/crates/api/session-controller/src/units/u002/live.rs
++++ b/rust/crates/api/session-controller/src/units/u002/live.rs
+@@ -51,32 +51,8 @@ use crate::units::u002::wire::{
+ };
+ use crate::units::u003::wire::SessionId as WireSessionId;
+ use crate::units::u010b::assistant_streams::SessionAssistantStreamsListener;
+ 
+-/// Mirror the oracle `agent/status` fan-out for one live registry. The sink
+-/// receives `(agent.id, status === 'running')` synchronously at every Agent
+-/// status edge for Agents already live and every Agent created later.
+-pub fn observe_agent_running_status(
+-    registry: &LiveAgentRegistry,
+-    sink: impl Fn(&CoreSessionId, bool) + Send + Sync + 'static,
+-) {
+-    let sink = Arc::new(sink);
+-    let attach = |agent: &Arc<Agent>, sink: Arc<dyn Fn(&CoreSessionId, bool) + Send + Sync>| {
+-        let id = agent.id();
+-        agent.observe_status(move |status| {
+-            sink(&id, status == AgentRuntimeStatus::Running);
+-        });
+-    };
+-    for agent in registry.list() {
+-        attach(&agent, sink.clone());
+-    }
+-    registry.observe_lifecycle(move |agent, edge| {
+-        if edge == AgentLifecycleEdge::Created {
+-            attach(agent, sink.clone());
+-        }
+-    });
+-}
+-
+ /// Convert a core Session header into the exact browser wire shape.
+ pub fn core_header_to_wire(header: &CoreSessionHeader) -> SessionWireHeader {
+     SessionWireHeader {
+         version: i64::from(header.version),
+@@ -174,23 +150,10 @@ impl CommandAgentFacade for LiveAgentFacade {
+     fn status(&self) -> String {
+         <Self as AgentFacade>::status(self)
+     }
+ 
+-    fn session_event_len(&self) -> usize {
+-        self.agent.session().len()
+-    }
+-
+-    fn session_events_from(&self, offset: usize) -> Vec<SessionWireEvent> {
+-        self.agent
+-            .session()
+-            .events_from(offset, usize::MAX)
+-            .iter()
+-            .map(core_event_to_wire)
+-            .collect()
+-    }
+-
+-    fn session_object_id(&self) -> u64 {
+-        self.agent.session().object_id()
++    fn session_events(&self) -> Vec<SessionWireEvent> {
++        <Self as AgentFacade>::events(self)
+     }
+ 
+     fn inherited_event_count(&self) -> usize {
+         <Self as AgentFacade>::inherited_event_count(self)
+@@ -204,8 +167,16 @@ impl CommandAgentFacade for LiveAgentFacade {
+         })
+     }
+ 
+     fn select_model(&self, selection: &ModelSelection) -> Result<(), String> {
++        let core_selection = dsh_core_agent::units::u031b::ModelSelection {
++            provider: selection.provider.clone(),
++            model: selection.model.clone(),
++            reasoning_effort: selection.reasoning_effort.clone(),
++        };
++        if !self.agent.model_selection_record_needed(&core_selection) {
++            return Ok(());
++        }
+         let mut data = dsh_prelude::serde_json::Map::new();
+         data.insert("provider".into(), selection.provider.clone().into());
+         data.insert("model".into(), selection.model.clone().into());
+         if let Some(effort) = &selection.reasoning_effort {
+@@ -594,24 +565,19 @@ impl SessionView for LiveSessionProjectionView {
+         self.session.len() as u64
+     }
+ 
+     fn event_at(&self, seq: u64) -> Option<ProjectionEvent> {
+-        let offset = usize::try_from(seq).ok()?;
+         self.session
+-            .events_from(offset, 1)
+-            .first()
++            .events()
++            .get(usize::try_from(seq).ok()?)
+             .map(projection_event)
+     }
+ 
+     fn snapshot_events(&self, start: u64, end: u64) -> Vec<ProjectionEvent> {
+
+## broader exact candidate grep rust/apps + rust/crates
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/api/remotes/src/units/u010b/host.rs:445:            .find(|entry| entry.event == "api-session/status")
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/api/remotes/src/units/u010b/remote_events.rs:74:    emit_session("api-session/status", SessionIdentity),
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/api/remotes/src/units/u010b/remote_events.rs:147:            Self::ApiSessionStatus => "api-session/status",
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/api/session-controller/src/units/u003/manager.rs:847:    pub fn handle_session_status(&self, session_id: &SessionId, running: bool) {
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/api/session-controller/src/units/u003/service.rs:628:    pub fn handle_session_status(&self, session_id: &SessionId, running: bool) {
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/api/session-controller/src/units/u003/service.rs:629:        self.manager.handle_session_status(session_id, running)
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/api/session-controller/src/units/u010b/remote_events.rs:12:pub const API_SESSION_STATUS: &str = "api-session/status";
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-session-status/src/units/u145c/status.rs:88:    /// Remote `api-session/status` event. Running facts survive catalog rows so
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/core/agent/src/live.rs:640:    /// after each transition commits, mirroring the `agent/status` emit mode.
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/experimental/liveshare/src/units/u049d/endpoint_classification.rs:258:    "event:api-session/status",
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/experimental/liveshare/src/units/u058d/viewer_access_policy.rs:186:            "event:api-session/status",
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/extensions/tool-cordis/src/units/u091/catalog.rs:455:        let event = query_event_api(Some("agent/status"), event_api()).unwrap();
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/extensions/tool-cordis/src/units/u091/data/api-catalog.json:11386:      "name": "agent/status",
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/extensions/tool-cordis/src/units/u091/data/api-catalog.json:11388:      "signature": "'agent/status'(this: Scoped<Agent>, payload: { agent: Agent; status: AgentStatus }): void",
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/extensions/tool-cordis/src/units/u091/data/api-catalog.json:11472:      "name": "api-session/status",
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/extensions/tool-cordis/src/units/u091/data/api-catalog.json:11474:      "signature": "'api-session/status'(sessionId: SessionId, running: boolean): void",
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/goal/goal-round-driver/src/units/u029b/driver.rs:661:    /// `agent/status`: only the idle edge performs cancellation settlement and scheduling.
+
+## remote.rs session/control generation consumes only SessionControlFrame projections lines 1678-1769
+  1678	/// Owns the reconnecting `session/control` stream generation chain feeding
+  1679	/// Host projection frames into the Client Session state. Each carrier
+  1680	/// generation reinstalls the client state exactly as the oracle's connection
+  1681	/// generation does: `handle_connected` realigns sequence spaces before the
+  1682	/// opening baseline arrives, then frames apply in order. Dropping the control
+  1683	/// aborts the carrier.
+  1684	pub struct NativeSessionControl {
+  1685	    stop: watch::Sender<bool>,
+  1686	    task: tokio::task::JoinHandle<()>,
+  1687	}
+  1688	
+  1689	impl NativeSessionControl {
+  1690	    pub fn start(client: HostUnaryClient, sessions: Arc<ClientSessions>) -> Self {
+  1691	        let (stop, stop_rx) = watch::channel(false);
+  1692	        let task = tokio::spawn(async move {
+  1693	            loop {
+  1694	                if *stop_rx.borrow() {
+  1695	                    break;
+  1696	                }
+  1697	                session_control_generation(client.clone(), sessions.clone()).await;
+  1698	                if *stop_rx.borrow() {
+  1699	                    break;
+  1700	                }
+  1701	                tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+  1702	            }
+  1703	        });
+  1704	        Self { stop, task }
+  1705	    }
+  1706	}
+  1707	
+  1708	impl Drop for NativeSessionControl {
+  1709	    fn drop(&mut self) {
+  1710	        self.stop.send_replace(true);
+  1711	        self.task.abort();
+  1712	    }
+  1713	}
+  1714	
+  1715	async fn session_control_generation(client: HostUnaryClient, sessions: Arc<ClientSessions>) {
+  1716	    let result: RemoteResult<()> = async {
+  1717	        let request = mux_request(client.base_url(), client.cookie()).map_err(transport_error)?;
+  1718	        let (socket, _) = tokio_tungstenite::connect_async(request)
+  1719	            .await
+  1720	            .map_err(transport_error)?;
+  1721	        let (mut writer, mut reader) = socket.split();
+  1722	        let stream_id = uuid::Uuid::new_v4().to_string();
+  1723	        let open = json!({
+  1724	            "type": "open",
+  1725	            "streamId": stream_id,
+  1726	            "endpoint": "session/control",
+  1727	            "payload": { "args": {} },
+  1728	        });
+  1729	        writer
+  1730	            .send(Message::Text(open.to_string().into()))
+  1731	            .await
+  1732	            .map_err(transport_error)?;
+  1733	        // The carrier is open: realign every projection sequence space before
+  1734	        // the generation's opening baseline, mirroring the oracle's
+  1735	        // connection-generation `handleConnected` ordering.
+  1736	        sessions.handle_connected();
+  1737	        let mut baseline = false;
+  1738	        while let Some(message) = reader.next().await {
+  1739	            let message = message.map_err(transport_error)?;
+  1740	            let Message::Text(text) = message else {
+  1741	                if matches!(message, Message::Close(_)) {
+  1742	                    break;
+  1743	                }
+  1744	                continue;
+  1745	            };
+  1746	            let frame: Value = serde_json::from_str(&text).map_err(transport_error)?;
+  1747	            match frame.get("type").and_then(Value::as_str) {
+  1748	                Some("item") => {
+  1749	                    let value = frame.get("value").cloned().unwrap_or(Value::Null);
+  1750	                    let control_frame: SessionControlFrame = serde_json::from_value(value)
+  1751	                        .map_err(|error| failure("gateway/result-invalid", error.to_string()))?;
+  1752	                    match (&control_frame, baseline) {
+  1753	                        (SessionControlFrame::Baseline { .. }, true) => {
+  1754	                            return Err(failure(
+  1755	                                "gateway/result-invalid",
+  1756	                                "session/control emitted more than one baseline",
+  1757	                            ));
+  1758	                        }
+  1759	                        (SessionControlFrame::Baseline { .. }, false) => baseline = true,
+  1760	                        (SessionControlFrame::Projection { .. }, false) => {
+  1761	                            return Err(failure(
+  1762	                                "gateway/result-invalid",
+  1763	                                "session/control emitted a projection before its baseline",
+  1764	                            ));
+  1765	                        }
+  1766	                        _ => {}
+  1767	                    }
+  1768	                    sessions.handle_control_frame(control_frame);
+  1769	                }
+
+## manager handle_control_frame only seeds/applies projection values lines 742-762
+   742	    /// Apply a complete control baseline or one later per-event projection frame.
+   743	    pub fn handle_control_frame(self: &Arc<Self>, frame: SessionControlFrame) {
+   744	        match frame {
+   745	            SessionControlFrame::Baseline { value } => {
+   746	                for (session_id, block) in value.projections {
+   747	                    self.projection_store(&session_id).seed(&block);
+   748	                }
+   749	            }
+   750	            SessionControlFrame::Projection {
+   751	                session_id,
+   752	                seq,
+   753	                changes,
+   754	            } => {
+   755	                let store = self.projection_store(&session_id);
+   756	                for change in changes {
+   757	                    store.apply(change.key, change.val, seq);
+   758	                }
+   759	            }
+   760	        }
+   761	        self.mark_dirty();
+   762	    }

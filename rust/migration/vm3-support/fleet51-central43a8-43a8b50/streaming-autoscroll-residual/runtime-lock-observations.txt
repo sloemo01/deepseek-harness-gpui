@@ -1,0 +1,5 @@
+2026? actual-check-time=2026-11-29T09:30:12.679879000Z
+09:25:55Z owner=hero-session-list-visual pid=66663
+09:27:56Z owner=composer-submit-draft-paste pid=77969
+09:29:12Z owner=composer-icons-geometry-residual pid=79237
+No dsh/dsh-gpui process was launched by this lane while foreign owners held /tmp/dsh51-runtime-lock.

@@ -1,0 +1,36 @@
+$ git grep -n -E prompt_error|promptError|PromptError <commit> -- rust/apps
+exit=1
+
+$ git grep -n -E toast: None|notice: None|runtime.error|Row::Error <commit> -- rust/apps/dsh-gpui/src/main.rs
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs:1888:            runtime.error = Some("Unable to retain session".into());
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs:1935:        runtime.error = None;
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs:2045:                    runtime.error = Some(error);
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs:5229:                        runtime.error = Some(text);
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs:6329:            workspace_notice: None,
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs:7102:                    runtime.error = Some(format!("permission switch failed: {failure}"));
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs:10889:                        runtime.error = Some(error);
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs:11026:                    runtime.error = Some("no workspace is available for a new session".into());
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs:11061:                        runtime.error = Some(error);
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs:12152:                runtime.error = Some("Session fork is unavailable until the host connects".into());
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs:12191:                        runtime.error = Some(error.to_string());
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs:12229:                            runtime.error = Some(error.to_string());
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs:12310:                    runtime.error = Some(error.to_string());
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs:13223:                runtime.error = Some("File upload requires a connected session".to_owned());
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs:13230:                runtime.error = Some("File upload requires a connected Host".to_owned());
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs:13245:                runtime.error = Some(text);
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs:13287:                runtime.error = Some(rejection);
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs:13519:                            runtime.error = Some(steer_failed_text.clone());
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs:13566:                runtime.error = Some(text);
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs:13668:                        runtime.error = Some(message);
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs:13699:                    runtime.error = Some(error.to_string());
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs:19082:            notice: None,
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs:19083:            toast: None,
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs:19957:                transcript_rows.push(Row::Error {
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs:21336:                                    runtime.error = Some(message.clone());
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs:21486:                                        runtime.error = None;
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs:21524:                                        runtime.error = Some(error);
+exit=0
+
+$ git grep -n facts.toast input_bar
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:787:        if let Some((text, seq)) = &facts.toast {
+exit=0

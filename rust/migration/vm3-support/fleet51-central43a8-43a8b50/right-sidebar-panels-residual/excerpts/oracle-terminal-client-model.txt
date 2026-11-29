@@ -1,0 +1,47 @@
+104:   /**
+105:    * Attach the DOM lifetime, starting the chosen shell or reconnecting the saved process.
+106:    * @returns a detach callback that leaves the terminal process alive.
+107:    */
+108:   mount(): () => void {
+109:     this.mounted = true
+110:     const state = this.state.getSnapshot()
+111:     if (state.phase === 'idle') void this.refresh()
+112:     else if (state.info !== undefined && state.phase !== 'failed' && state.phase !== 'closed') this.connect()
+113:     return () => {
+114:       this.mounted = false
+115:       this.detach()
+116:     }
+117:   }
+118: 
+119:   /**
+120:    * Start or explicitly retry this tab, sharing Session discovery with other views.
+121:    * New identities allocate directly; confirmed or restored terminals cannot be replaced.
+122:    * @returns after environment lookup and creation or recovery settle.
+123:    */
+124:   refresh(): Promise<void> {
+125:     if (this.creation !== undefined) return this.creation
+126:     if (this.loading !== undefined) return this.loading
+127:     if (this.closing !== undefined || this.lifetime.signal.aborted) return Promise.resolve()
+128:     const retry = this.state.getSnapshot().phase !== 'idle'
+129:     this.patch({ phase: 'loading', error: undefined, issue: undefined })
+130:     this.loading = (async () => {
+131:       const [environment, available] = await Promise.all([
+132:         this.remote.environment(this.sessionId, this.lifetime.signal),
+133:         this.createWhenMissing ? undefined : this.inventory.read(retry),
+134:       ])
+135:       if (this.stopped()) return
+136:       this.patch({ environment: valueOf(environment) })
+137:       const info = available?.get(this.id)
+138:       if (info !== undefined) this.adopt(info)
+139:       else if (this.createWhenMissing) {
+140:         let path = this.shellPath
+141:         if (path === undefined) {
+142:           const shells = valueOf(await this.remote.shells(this.sessionId, this.lifetime.signal))
+143:           const previous = preferredShell()
+144:           path = shells.find(shell => shell.path === previous)?.path ?? shells[0]?.path
+145:         }
+146:         if (this.stopped()) return
+147:         if (path !== undefined) rememberShell(path)
+148:         await this.create(valueOf(environment), path)
+149:       }
+150:       else throw new TerminalViewError('missingTerminal')

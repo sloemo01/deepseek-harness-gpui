@@ -1,0 +1,60 @@
+===== candidate rust/apps/dsh-gpui/src/main.rs:1077-1110 conversation shell catalog/settling/hero phase =====
+1077: fn conversation_shell_phase(
+1078:     session_present: bool,
+1079:     live_session_blank: Option<bool>,
+1080:     live_awaiting_first_turn: Option<bool>,
+1081:     live_prompt_attempted: Option<bool>,
+1082:     live_running: bool,
+1083:     live_open_state: Option<api::OpenState>,
+1084:     binding_pending: bool,
+1085:     selected_session_blank: Option<bool>,
+1086:     conversation_active: bool,
+1087: ) -> ConversationShellPhase {
+1088:     if !session_present {
+1089:         return ConversationShellPhase::Hero;
+1090:     }
+1091:     let blank = live_session_blank.or(selected_session_blank);
+1092:     let nonblank_active = blank == Some(false) && live_awaiting_first_turn != Some(true);
+1093:     let active = conversation_active || live_running || nonblank_active;
+1094:     let shell_blank = !active && live_prompt_attempted != Some(true);
+1095:     if !shell_blank {
+1096:         return ConversationShellPhase::Active;
+1097:     }
+1098:     // A reference starts opening as soon as it is retained. Before the native
+1099:     // binding is installed there is no live open state, which is the same
+1100:     // replay-settling window rather than evidence of a blank home session.
+1101:     let loading = binding_pending || live_open_state == Some(api::OpenState::Loading);
+1102:     if loading && selected_session_blank != Some(true) {
+1103:         return ConversationShellPhase::Settling;
+1104:     }
+1105:     if live_open_state == Some(api::OpenState::Open) || selected_session_blank == Some(true) {
+1106:         ConversationShellPhase::Hero
+1107:     } else {
+1108:         ConversationShellPhase::Active
+1109:     }
+1110: }
+===== candidate rust/apps/dsh-gpui/src/main.rs:1112-1135 composer placeholder blankness =====
+1112: fn composer_placeholder_mode(
+1113:     session_present: bool,
+1114:     live_session_blank: Option<bool>,
+1115:     live_open_state: Option<api::OpenState>,
+1116:     selected_session_blank: Option<bool>,
+1117:     transcript_has_rows: bool,
+1118: ) -> ComposerPlaceholderMode {
+1119:     if transcript_has_rows
+1120:         || live_session_blank == Some(false)
+1121:         || selected_session_blank == Some(false)
+1122:     {
+1123:         return ComposerPlaceholderMode::Session;
+1124:     }
+1125:     if !session_present
+1126:         || selected_session_blank == Some(true)
+1127:         || (live_session_blank == Some(true) && live_open_state == Some(api::OpenState::Open))
+1128:     {
+1129:         ComposerPlaceholderMode::Hero
+1130:     } else {
+1131:         // An existing Session whose blankness is still unknown is settling,
+1132:         // not a hero. The oracle keeps hero copy out of that loading state.
+1133:         ComposerPlaceholderMode::Session
+1134:     }
+1135: }

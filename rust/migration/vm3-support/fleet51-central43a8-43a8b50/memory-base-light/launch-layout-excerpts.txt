@@ -1,0 +1,122 @@
+=== dsh-gpui launch host path exact candidate ===
+   155	        }
+   156	    }
+   157	}
+   158	
+   159	/// `DSH_DESKTOP_HOST` names the Host executable; otherwise a sibling `dsh`
+   160	/// binary is used. The exact absence reason stays user-visible because a shell
+   161	/// without this child cannot compose sessions, terminal controllers, or settings.
+   162	fn host_launch(instance_dir: &std::path::Path) -> Result<HostLaunch, String> {
+   163	    let program = std::env::var_os("DSH_DESKTOP_HOST")
+   164	        .map(PathBuf::from)
+   165	        .or_else(|| {
+   166	            let sibling = std::env::current_exe().ok()?.with_file_name("dsh");
+   167	            sibling.is_file().then_some(sibling)
+   168	        })
+   169	        .ok_or_else(|| {
+   170	            "desktop backend executable is unavailable: set DSH_DESKTOP_HOST or place a dsh binary beside dsh-gpui".to_owned()
+   171	        })?;
+   172	    let layout = desktop_runtime::layout(instance_dir);
+   173	    if let Err(error) = desktop_runtime::ensure_project_profile(&layout.project_dir) {
+   174	        return Err(format!(
+   175	            "desktop project profile initialization failed at {}: {error}",
+   176	            layout.project_dir.display()
+   177	        ));
+   178	    }
+   179	    let primary_runtime = std::env::var_os("DSH_PRIMARY_RUNTIME")
+   180	        .map(PathBuf::from)
+   181	        .unwrap_or_else(|| layout.runtime_dir.join("runtime/primary-runtime"));
+   182	    let mut env = vec![
+   183	        (
+   184	            "DSH_DESKTOP_RUNTIME_DIR".into(),
+   185	            layout.runtime_dir.clone().into(),
+   186	        ),
+   187	        (
+   188	            "DSH_DESKTOP_PROJECT_DIR".into(),
+   189	            layout.project_dir.clone().into(),
+   190	        ),
+   191	        ("DSH_PRIMARY_RUNTIME".into(), primary_runtime.into()),
+   192	    ];
+   193	    for key in ["DSH_INSTALL_DIR", "DSH_RUNTIME_DIR", "DSH_HOME"] {
+   194	        if let Some(value) = std::env::var_os(key).filter(|value| !value.is_empty()) {
+   195	            env.push((key.into(), value));
+   196	        }
+   197	    }
+   198	    Ok(HostLaunch {
+   199	        program,
+   200	        args: vec![
+   201	            "desktop-host".into(),
+   202	            layout.runtime_dir.clone().into_os_string(),
+   203	            layout.project_dir.clone().into_os_string(),
+   204	        ],
+   205	        env,
+   206	        cwd: Some(layout.project_dir),
+   207	    })
+   208	}
+   209	
+   210	/// Profile-scoped ownership directory, overridable for isolated profiles.
+   211	pub(crate) fn instance_directory() -> PathBuf {
+   212	    if let Some(directory) = std::env::var_os("DSH_DESKTOP_INSTANCE_DIR") {
+   213	        return directory.into();
+   214	    }
+   215	    let home = std::env::var_os("HOME").map_or_else(std::env::temp_dir, PathBuf::from);
+   216	    if cfg!(target_os = "macos") {
+   217	        home.join("Library/Application Support/dsh-gpui")
+   218	    } else if let Some(state) = std::env::var_os("XDG_STATE_HOME") {
+   219	        PathBuf::from(state).join("dsh-gpui")
+   220	    } else {
+   221	        home.join(".local/state/dsh-gpui")
+   222	    }
+   223	}
+   224	
+   225	fn tracing_error(message: &str) {
+=== desktop runtime layout exact candidate ===
+    64	            .ancestors()
+    65	            .find(|ancestor| looks_like_install(ancestor))
+    66	        {
+    67	            return found.to_path_buf();
+    68	        }
+    69	    }
+    70	    Path::new(env!("CARGO_MANIFEST_DIR"))
+    71	        .ancestors()
+    72	        .nth(3)
+    73	        .unwrap_or_else(|| Path::new("."))
+    74	        .to_path_buf()
+    75	}
+    76	
+    77	fn user_home() -> PathBuf {
+    78	    std::env::var_os("HOME")
+    79	        .map(PathBuf::from)
+    80	        .or_else(|| std::env::var_os("USERPROFILE").map(PathBuf::from))
+    81	        .unwrap_or_else(std::env::temp_dir)
+    82	}
+    83	
+    84	/// Harness home precedence from `packages/util/home-paths`: `DSH_HOME`, then
+    85	/// the operating-system home's `.dsh` directory.
+    86	pub fn dsh_home() -> PathBuf {
+    87	    non_empty_env("DSH_HOME").unwrap_or_else(|| user_home().join(".dsh"))
+    88	}
+    89	
+    90	/// Resolve runtime/project locations for one shell-owned Desktop instance.
+    91	/// The project argument is the shared mutable `profiles/desktop` directory,
+    92	/// not the single-instance control directory.
+    93	pub fn layout(_instance_dir: &Path) -> DesktopRuntimeLayout {
+    94	    let project_dir = non_empty_env("DSH_DESKTOP_PROJECT_DIR")
+    95	        .unwrap_or_else(|| dsh_home().join("profiles").join("desktop"));
+    96	    DesktopRuntimeLayout {
+    97	        runtime_dir: discover_runtime_dir(),
+    98	        project_dir,
+    99	    }
+   100	}
+   101	
+   102	fn write_missing(path: &Path, bytes: &[u8]) -> io::Result<()> {
+   103	    if path.try_exists()? {
+   104	        return Ok(());
+   105	    }
+   106	    let temporary = path.with_extension("dsh-new");
+   107	    let result = (|| {
+   108	        let mut file = fs::File::create_new(&temporary)?;
+   109	        #[cfg(unix)]
+   110	        file.set_permissions(fs::Permissions::from_mode(0o600))?;
+   111	        file.write_all(bytes)?;
+   112	        file.sync_all()

@@ -1,0 +1,24 @@
+{
+  "oracle_pass": true,
+  "route_static_pass": true,
+  "registry_split_static_defect": true,
+  "regression_test_exact": false,
+  "checks": {
+    "oracle_catalog_exactly_six": true,
+    "oracle_order_name_sorted": true,
+    "backend_commands_list_registered": true,
+    "backend_reads_backend_owned_registry": true,
+    "backend_constructs_own_empty_registry": true,
+    "runtime_sorts_by_name": true,
+    "profile_factory_constructs_separate_registry": true,
+    "profile_commands_mirror_registers_into_factory_runtime": true,
+    "exactly_two_production_command_runtime_instances": true,
+    "only_command_runtime_accessor_use_is_endpoint_read": true,
+    "desktop_registers_dispatcher_inventory": true,
+    "host_404_only_unregistered": true,
+    "wire_omits_absent_optional_fields": true,
+    "gpui_calls_commands_list": true,
+    "unary_client_surfaces_non_success_http": true,
+    "desktop_regression_test_pins_exact_catalog": false
+  }
+}

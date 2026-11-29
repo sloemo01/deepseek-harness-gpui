@@ -1,0 +1,88 @@
+   250	                                ),
+   251	                        )
+   252	                    }),
+   253	            )
+   254	    }
+   255	
+   256	    fn family_row(&self, role: FontRole, cx: &mut Context<Self>) -> impl gpui::IntoElement {
+   257	        let palette = &cx.theme().palette;
+   258	        let snapshot = self.runtime.snapshot();
+   259	        let locale = self.locale.clone();
+   260	        let value = snapshot.font_families.get(role).to_owned();
+   261	        div()
+   262	            .flex()
+   263	            .items_center()
+   264	            .gap(px(8.0))
+   265	            .py(px(16.0))
+   266	            .border_b(px(0.5))
+   267	            .border_color(palette.alias_border_l2)
+   268	            .child(
+   269	                div()
+   270	                    .flex_1()
+   271	                    .min_w_0()
+   272	                    .pr(px(48.0))
+   273	                    .child(
+   274	                        div()
+   275	                            .text_size(px(14.0))
+   276	                            .line_height(px(22.0))
+   277	                            .child(locales::t(
+   278	                                &locale,
+   279	                                &format!("fontFamily.{}.title", role.as_str()),
+   280	                            )),
+   281	                    )
+   282	                    .child(
+   283	                        div()
+   284	                            .mt(px(4.0))
+   285	                            .text_size(px(12.0))
+   286	                            .line_height(px(18.0))
+   287	                            .text_color(palette.alias_label_tertiary)
+   288	                            .child(locales::t(
+   289	                                &locale,
+   290	                                &format!("fontFamily.{}.description", role.as_str()),
+   291	                            )),
+   292	                    ),
+   293	            )
+   294	            .child(
+   295	                div()
+   296	                    .h(px(36.0))
+   297	                    .w(px(220.0))
+   298	                    .px(px(10.0))
+   299	                    .rounded(px(8.0))
+   300	                    .bg(palette.alias_bg_module_platform)
+   301	                    .flex()
+   302	                    .items_center()
+   303	                    .text_size(px(14.0))
+   304	                    .text_color(if value.is_empty() {
+   305	                        palette.alias_label_tertiary
+   306	                    } else {
+   307	                        palette.alias_label_primary
+   308	                    })
+   309	                    .child(if value.is_empty() {
+   310	                        locales::t(&locale, "fontFamily.placeholder")
+   311	                    } else {
+   312	                        value
+   313	                    }),
+   314	            )
+   315	    }
+   316	}
+   317	
+   318	impl Render for FontSettingsGroup {
+   319	    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl gpui::IntoElement {
+   320	        let mut group = div()
+   321	            .flex()
+   322	            .flex_col()
+   323	            .child(self.size_row(FontRole::Text, cx, true));
+   324	        if self.open {
+   325	            group = group.child(
+   326	                div()
+   327	                    .id("font-settings-region")
+   328	                    .child(self.family_row(FontRole::Text, cx))
+   329	                    .child(self.family_row(FontRole::Code, cx))
+   330	                    .child(self.size_row(FontRole::Code, cx, false))
+   331	                    .child(self.family_row(FontRole::Terminal, cx))
+   332	                    .child(self.size_row(FontRole::Terminal, cx, false)),
+   333	            );
+   334	        }
+   335	        group
+   336	    }
+   337	}

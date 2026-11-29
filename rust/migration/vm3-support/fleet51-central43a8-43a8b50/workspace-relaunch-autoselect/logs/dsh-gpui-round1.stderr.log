@@ -1,0 +1,3 @@
+dsh-gpui: backend Starting
+dsh-gpui: backend Ready
+dsh-gpui: session control stream generation failed: gateway/internal: Host transport failed: WebSocket protocol error: Connection reset without closing handshake

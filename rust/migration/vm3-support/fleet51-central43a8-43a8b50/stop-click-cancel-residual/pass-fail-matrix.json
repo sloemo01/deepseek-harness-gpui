@@ -1,0 +1,57 @@
+[
+  {
+    "check": "runtime binary manifest exactness and sha256/mtime freshness",
+    "evidence": "binary-verification.json; manifest candidate exactly matched 43a8b500; dsh/dsh-gpui sha256 and size matched; built_at 2026-11-29T09:24:01.185045+00:00",
+    "result": "pass"
+  },
+  {
+    "check": "Rust InputBar primary-stop derivation mechanically matches oracle shape",
+    "evidence": "candidate input_bar.rs:175-190 vs oracle InputBar.tsx:376-382; static/candidate-inputbar-excerpts.txt and static/oracle-excerpts.txt",
+    "result": "pass-static"
+  },
+  {
+    "check": "Rust primary click has a Stop event path to session.cancel",
+    "evidence": "input_bar.rs:635-642 emits Stop; main.rs:5233 routes InputBarEvent::Stop; main.rs:13691-13705 awaits session.cancel",
+    "result": "pass-static"
+  },
+  {
+    "check": "Cancel operation preserves queued inbox work",
+    "evidence": "commands.rs:837-860; live.rs:268-271; core agent live.rs:995-1023 keeps inbox when keep_inbox=true, matching oracle commands.ts:524-541",
+    "result": "pass-static"
+  },
+  {
+    "check": "Queued prompt admission while first turn is active",
+    "evidence": "queue run seq10 agent/inbox/spliced inserted STOPTEST QUEUED at 2026-11-29T09:27:38.464Z after seq1 turn/start at 09:27:37.663Z and before any turn/end",
+    "result": "pass-runtime"
+  },
+  {
+    "check": "Active streaming ordinary session presents Stop primary control",
+    "defect": "SCC-2",
+    "evidence": "nq-02-streaming-before-stop.png 2.854s after turn/start shows streaming output and a pale upward send arrow, not stop-fill; saturated-blue circular detector found zero components in both runs; oracle requires Host agent/status -> api-session/status -> ClientSessions.handleSessionStatus (index.ts:210-212, client/index.ts:125-129, manager.ts:707-710), but that chain is absent in exact candidate GPUI wiring",
+    "result": "fail"
+  },
+  {
+    "check": "Live streaming Stop click cancellation",
+    "defect": "SCC-2",
+    "evidence": "no-queue run click at screen (1258,960) 2026-11-29T09:32:48.801829Z; queue run click at (1258,960) 2026-11-29T09:27:39.104880Z; neither produced turn/end, assistant interrupted, nor trace/cancel evidence",
+    "result": "fail"
+  },
+  {
+    "check": "Live queue preservation after Stop",
+    "defect": "SCC-2",
+    "evidence": "queue stayed inserted and was never consumed because Stop could not be invoked; backend keep-inbox path itself remains pass-static",
+    "result": "blocked-cascade"
+  },
+  {
+    "check": "Live UI reset after cancellation",
+    "defect": "SCC-2",
+    "evidence": "cancellation never occurred; post-click screenshots remained visually identical with the same pale send control",
+    "result": "blocked-cascade"
+  },
+  {
+    "check": "Cancellation failure uses composer promptError toast rather than shell transcript error row",
+    "defect": "SCC-1",
+    "evidence": "main.rs:13697-13700 writes failure to runtime.error; main.rs:19082-19083 hardcodes notice/toast None; main.rs:19956-19960 renders runtime.error as transcript Row::Error; no rust/apps prompt_error consumer",
+    "result": "fail"
+  }
+]

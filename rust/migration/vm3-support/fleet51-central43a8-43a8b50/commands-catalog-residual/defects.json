@@ -1,0 +1,55 @@
+[
+  {
+    "id": "commands-catalog-registry-split-empty-catalog",
+    "classification": "residual at 43a8b500: same registry-split/empty-catalog defect observed at fleet50 remains; changed/regressed relative to fleet45 exact-catalog pass. The older missing-route/404 defect is fixed, not residual.",
+    "severity": "high",
+    "summary": "commands/list is routed and returns HTTP 200, but result.value is an empty array rather than the exact six-command oracle catalog. Static control flow shows the endpoint reads a BrowserBackend-owned CommandRuntime constructed empty, while the production profile CommandsFactory constructs and populates a distinct CommandRuntime; no production accessor use registers into the backend-owned instance.",
+    "expected": "HTTP 200 result.value exactly oracle-catalog.expected.json in name order compact/export/feedback/goal/permission/plan with exact definitionId, description, input hint, and attachments metadata.",
+    "actual": "HTTP 200 result.ok=true but result.value == [] at 2026-11-29T09:27:49.980825Z",
+    "reproduction_steps": [
+      "Verify /Users/devin/dsh-fleet51-runtime/build-manifest.json candidate_commit is 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 and sha256/size match both binaries.",
+      "Acquire mkdir lock /tmp/dsh51-runtime-lock and write lane/pid owner metadata.",
+      "Launch /Users/devin/dsh-fleet51-runtime/dsh desktop-host /Users/devin/dsh-central-baea <temp-project> using the production fd-3 desktop control channel and private desktop-auth credential.",
+      "POST session/create with {\"request\":{\"cwd\":<temp-workspace>}}.",
+      "POST the GPUI-shaped unary envelope to /api/commands/list with {\"agentId\":<sessionId>}.",
+      "Observe HTTP 200 {\"result\":{\"ok\":true,\"value\":[]}} instead of the six oracle rows."
+    ],
+    "static_proof": {
+      "backend_empty_construction": "rust/apps/web/src/backend.rs line 2546",
+      "backend_endpoint_read": "rust/apps/web/src/backend.rs line 5089",
+      "profile_separate_construction": "rust/crates/boot/app-boot/src/units/u093a/factories.rs line 1013",
+      "profile_commands_service": "rust/crates/boot/app-boot/src/units/u093a/factories.rs line 993",
+      "mirror_registration_target": "rust/crates/interaction/commands/src/units/u007c/js_mirror.rs line 161",
+      "only_accessor_use": "backend-command-runtime-uses.txt contains only the commands/list endpoint read",
+      "production_instances": "production-command-runtime-instances.txt shows production construction in backend.rs and factories.rs (other occurrences are tests)"
+    },
+    "runtime_evidence": {
+      "binary_built_at": "2026-11-29T09:24:01.185045+00:00",
+      "binary_sha256": "be62aee2580458e204500ab219d94e7d59dcc6fd544984ff34e035013b6ecea3",
+      "launch_at": "2026-11-29T09:27:48.823116Z",
+      "ready_at": "2026-11-29T09:27:49.942948Z",
+      "session_create_status": 200,
+      "commands_list_status": 200,
+      "request_started_at": "2026-11-29T09:27:49.980460Z",
+      "response_finished_at": "2026-11-29T09:27:49.980825Z",
+      "actual_value": [],
+      "exact_oracle_catalog_equal": false,
+      "not_404": true,
+      "shutdown_returncode": 0
+    },
+    "environment_note": "host.stderr.log contains shared legacy-payload-cache path warnings from the first runtime run. Those warnings cannot explain away the defect: exact-candidate static wiring proves even fully successful command registration targets the separate CommandsFactory runtime, not the backend registry read by commands/list. The observed runtime response exactly matches that independent static prediction.",
+    "kind": "product-runtime"
+  },
+  {
+    "id": "commands-list-regression-test-underpins-empty-array",
+    "classification": "residual coverage defect at 43a8b500; unchanged from fleet50 in the byte-identical desktop_remote.rs blob.",
+    "severity": "medium",
+    "summary": "desktop_remote_commands_list_serves_the_session_command_catalog only asserts result.value.is_array(), so the observed empty array passes the regression test and the exact six-command oracle contract is not pinned.",
+    "expected": "assert decoded value equals the exact oracle catalog array including ordering/metadata/input attachments",
+    "actual": "rust/apps/dsh/src/desktop_remote.rs line 2430 only requires an array; no compact/export/feedback/goal/permission/plan rows or exact equality assertion appear in the test body.",
+    "reproduction_steps": [
+      "Inspect the exact candidate test body in rust/apps/dsh/src/desktop_remote.rs beginning at line 2379; it ends with an array-shape assertion rather than exact catalog equality."
+    ],
+    "kind": "test-coverage"
+  }
+]

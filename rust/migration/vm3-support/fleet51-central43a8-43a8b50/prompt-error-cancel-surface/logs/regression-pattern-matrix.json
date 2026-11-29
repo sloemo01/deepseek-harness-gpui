@@ -1,0 +1,89 @@
+{
+  "generated_at": "2026-11-29T09:34:38.580080Z",
+  "patterns": {
+    "candidate": {
+      "apps_prompt_error_grep_exit": 1,
+      "cancel_failure_to_runtime_error_lines": {
+        "direct_error_to_string": [
+          13699
+        ],
+        "via_failure_variable": []
+      },
+      "cancel_failure_to_runtime_error_present": true,
+      "commit": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+      "main_blob": "ce7f4304788b92e42ad23317d8f9a3a52360ff9d",
+      "row_error_lines": [
+        19957
+      ],
+      "session_blob": "dfd57c353bd19342c9e35c36e1d3ac628546c486",
+      "session_records_stop_prompt_error": true,
+      "toast_none_lines_near_input_facts": [
+        19083
+      ],
+      "wire_code_colon_message": true
+    },
+    "fleet45": {
+      "apps_prompt_error_grep_exit": 1,
+      "cancel_failure_to_runtime_error_lines": {
+        "direct_error_to_string": [],
+        "via_failure_variable": [
+          13529
+        ]
+      },
+      "cancel_failure_to_runtime_error_present": true,
+      "commit": "94dca89161d346718661593dcac0d0b06be36273",
+      "main_blob": "2029d100da008ff61b9ecdc3b2544d224c0dc71d",
+      "row_error_lines": [
+        19946
+      ],
+      "session_blob": "c93507d55db6eec0a4bfb27c36ff14e33c45407e",
+      "session_records_stop_prompt_error": true,
+      "toast_none_lines_near_input_facts": [
+        19049
+      ],
+      "wire_code_colon_message": true
+    },
+    "fleet48": {
+      "apps_prompt_error_grep_exit": 1,
+      "cancel_failure_to_runtime_error_lines": {
+        "direct_error_to_string": [],
+        "via_failure_variable": [
+          13805
+        ]
+      },
+      "cancel_failure_to_runtime_error_present": true,
+      "commit": "95f4830e7a686e3877023d3e25579d64674e42f2",
+      "main_blob": "f64275145af0772fd9348afdebafc77001b2c40b",
+      "row_error_lines": [
+        20102
+      ],
+      "session_blob": "c93507d55db6eec0a4bfb27c36ff14e33c45407e",
+      "session_records_stop_prompt_error": true,
+      "toast_none_lines_near_input_facts": [
+        19205
+      ],
+      "wire_code_colon_message": true
+    },
+    "fleet50": {
+      "apps_prompt_error_grep_exit": 1,
+      "cancel_failure_to_runtime_error_lines": {
+        "direct_error_to_string": [
+          13520
+        ],
+        "via_failure_variable": []
+      },
+      "cancel_failure_to_runtime_error_present": true,
+      "commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+      "main_blob": "b27fb4dcdc8e1c590b6f26800f80cd6ade0f85e5",
+      "row_error_lines": [
+        19746
+      ],
+      "session_blob": "276a13ea85424493066c8b1541e7940af58a6602",
+      "session_records_stop_prompt_error": true,
+      "toast_none_lines_near_input_facts": [
+        18844
+      ],
+      "wire_code_colon_message": true
+    }
+  }
+}

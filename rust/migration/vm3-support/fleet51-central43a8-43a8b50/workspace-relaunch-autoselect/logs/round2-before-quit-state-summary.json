@@ -1,0 +1,37 @@
+{
+  "captured_at": "2026-11-29T09:31:59.653605Z",
+  "files": [
+    {
+      "path": "sessions/--Users-devin-Documents-deepseek-harness-default-workspace--/session-12d2e686-8799-41b6-babc-7bc276552bf7/session.lock",
+      "size": 0
+    },
+    {
+      "path": "sessions/--Users-devin-Documents-deepseek-harness-default-workspace--/session-12d2e686-8799-41b6-babc-7bc276552bf7/session.v4.jsonl.zstd",
+      "size": 181
+    },
+    {
+      "path": "sessions/--Users-devin-Documents-deepseek-harness-default-workspace--/session-bcf928c5-188e-4085-8a85-56c6a24f1cbe/session.lock",
+      "size": 0
+    },
+    {
+      "path": "sessions/--Users-devin-Documents-deepseek-harness-default-workspace--/session-bcf928c5-188e-4085-8a85-56c6a24f1cbe/session.v4.jsonl.zstd",
+      "size": 1363
+    },
+    {
+      "path": "settings.json",
+      "size": 1646
+    },
+    {
+      "path": "workspace/global.json",
+      "size": 211
+    },
+    {
+      "path": "workspace/records/1bb0bce0-0c36-4060-89c8-40238c007daf.json",
+      "size": 317
+    }
+  ],
+  "round": "round2-before-quit",
+  "selection": {
+    "exists": false
+  }
+}

@@ -1,0 +1,46 @@
+git show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u125b/skeleton_model.rs lines 339-382
+
+339: pub fn control_row_needs_compact(measurement: &ControlRowMeasurement) -> bool {
+340:     let available = measurement.row_width - measurement.padding_left - measurement.padding_right;
+341:     let widths: Vec<f32> = measurement
+342:         .child_widths
+343:         .iter()
+344:         .copied()
+345:         .filter(|width| *width > 0.0)
+346:         .collect();
+347:     let needed: f32 =
+348:         widths.iter().sum::<f32>() + widths.len().saturating_sub(1) as f32 * measurement.column_gap;
+349:     needed > available
+350: }
+351: 
+352: /// Native owner of the control-row observer state. Each resize, mutation, or
+353: /// font-loading notification calls [`ControlRowObserver::measure`]
+354: /// synchronously, matching `observeControlRow`; disposal stops later events.
+355: pub struct ControlRowObserver {
+356:     compact: bool,
+357:     connected: bool,
+358: }
+359: 
+360: impl ControlRowObserver {
+361:     pub fn observe(initial: &ControlRowMeasurement) -> Self {
+362:         let mut observer = Self {
+363:             compact: false,
+364:             connected: true,
+365:         };
+366:         observer.measure(initial);
+367:         observer
+368:     }
+369: 
+370:     /// Measure expanded demand. The host must clear its compact presentation
+371:     /// before collecting `child_widths`, exactly as the DOM observer removes
+372:     /// `data-model-compact` before measuring.
+373:     pub fn measure(&mut self, measurement: &ControlRowMeasurement) -> bool {
+374:         if self.connected {
+375:             self.compact = control_row_needs_compact(measurement);
+376:         }
+377:         self.compact
+378:     }
+379: 
+380:     pub fn compact(&self) -> bool {
+381:         self.compact
+382:     }

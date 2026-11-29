@@ -1,0 +1,188 @@
+{
+  "lane": "bash-jobs-lifecycle-residual",
+  "generated_at": "2026-11-29T09:38:26.959552Z",
+  "candidate_commit": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+  "rows": [
+    {
+      "id": "GPUI-JOBS-TOOLING-ABSENT",
+      "status": "fail",
+      "fleet45_overlap": "new",
+      "severity": "critical",
+      "surface": "direct GPUI BrowserBackend / desktop remote",
+      "evidence": [
+        "rust/apps/web/src/backend.rs:1776-1795 (BrowserBackendOptions defaults legacy_tools: None)",
+        "rust/apps/web/src/backend.rs:1969-2085 (foreground-only bash shim)",
+        "rust/apps/web/src/backend.rs:2469-2476 (fresh registry plus optional legacy only)"
+      ]
+    },
+    {
+      "id": "BASH-SCHEMA-BACKGROUND",
+      "status": "fail",
+      "fleet45_overlap": "residual",
+      "severity": "high",
+      "surface": "native profile and GPUI",
+      "evidence": [
+        "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:789-814 (native parameter copy)",
+        "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:822-927 (native output schema)",
+        "rust/apps/web/src/backend.rs:1969-1988 (GPUI shim schema/open output)"
+      ]
+    },
+    {
+      "id": "BASH-BG-ACK-TEXT",
+      "status": "fail",
+      "fleet45_overlap": "residual",
+      "severity": "medium",
+      "surface": "native profile; absent in GPUI",
+      "evidence": [
+        "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:1068-1078",
+        "rust/apps/web/src/backend.rs:1973-1977 (no background input)"
+      ]
+    },
+    {
+      "id": "BASH-CWD-PROJECTION",
+      "status": "fail",
+      "fleet45_overlap": "residual",
+      "severity": "high",
+      "surface": "native profile and GPUI",
+      "evidence": [
+        "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:1970-1984",
+        "rust/apps/web/src/backend.rs:2007,2015"
+      ]
+    },
+    {
+      "id": "BASH-ENV-BUILTINS",
+      "status": "fail",
+      "fleet45_overlap": "residual",
+      "severity": "medium",
+      "surface": "native profile; worse in GPUI",
+      "evidence": [
+        "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:1977-1984",
+        "rust/crates/shell/shell-env/src/units/u114a/mod.rs:334-376",
+        "rust/apps/web/src/backend.rs:2012-2019"
+      ]
+    },
+    {
+      "id": "BASH-SPILL-LOSS",
+      "status": "fail",
+      "fleet45_overlap": "residual",
+      "severity": "high",
+      "surface": "native profile and GPUI",
+      "evidence": [
+        "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:1425-1444",
+        "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:1320-1366",
+        "rust/crates/subprocess/subprocess-local/src/local.rs:17-69"
+      ]
+    },
+    {
+      "id": "JOBS-OUTPUT-CONCURRENCY",
+      "status": "fail",
+      "fleet45_overlap": "residual",
+      "severity": "medium",
+      "surface": "native profile; job tool absent in GPUI",
+      "evidence": [
+        "rust/crates/boot/app-boot/src/units/u093a/jobs_factories.rs:635-657",
+        "rust/crates/jobs/jobs-local/src/units/u039c/registry.rs:729-751"
+      ]
+    },
+    {
+      "id": "JOBS-WAITER-LEAK",
+      "status": "fail",
+      "fleet45_overlap": "residual",
+      "severity": "high",
+      "surface": "native profile; job tool absent in GPUI",
+      "evidence": [
+        "rust/crates/jobs/tool-jobs/src/units/u037b/execute.rs:194-224",
+        "rust/crates/boot/app-boot/src/units/u093a/jobs_factories.rs:668-686",
+        "rust/crates/jobs/jobs-local/src/units/u039c/registry.rs:837-874"
+      ]
+    },
+    {
+      "id": "JOBS-ERROR-IDENTITY",
+      "status": "fail",
+      "fleet45_overlap": "residual",
+      "severity": "medium",
+      "surface": "native profile; job tool absent in GPUI",
+      "evidence": [
+        "rust/crates/boot/app-boot/src/units/u093a/jobs_factories.rs:337-400",
+        "rust/crates/boot/app-boot/src/units/u093a/jobs_factories.rs:407-415"
+      ]
+    },
+    {
+      "id": "PROC-KILL-ESCALATION",
+      "status": "fail",
+      "fleet45_overlap": "residual",
+      "severity": "high",
+      "surface": "native profile production provider and GPUI",
+      "evidence": [
+        "rust/crates/subprocess/subprocess-local/src/local.rs:17-69,174-189,260-274",
+        "rust/apps/web/src/backend.rs:2012-2031"
+      ]
+    },
+    {
+      "id": "JOBS-PRODUCTION-NOTICE-WIRING",
+      "status": "fail",
+      "fleet45_overlap": "residual",
+      "severity": "high",
+      "surface": "direct GPUI BrowserBackend",
+      "evidence": [
+        "rust/apps/web/src/backend.rs:2469-2499",
+        "rust/apps/dsh/src/desktop_remote.rs:760-765",
+        "rust/crates/boot/app-boot/src/units/u093a/jobs_factories.rs:467-564 (native-profile wiring not reached by GPUI)"
+      ]
+    },
+    {
+      "id": "BASH-TIMEOUT-PROMOTION-MISSING",
+      "status": "fail",
+      "fleet45_overlap": "residual",
+      "severity": "high",
+      "surface": "GPUI residual; native-profile core mostly fixed but schema residual",
+      "evidence": [
+        "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:1702-1791,2021-2072",
+        "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:794-797",
+        "rust/apps/web/src/backend.rs:2027-2053"
+      ]
+    },
+    {
+      "id": "PROC-PROCESS-GROUP-ESCAPE",
+      "status": "fail",
+      "fleet45_overlap": "residual",
+      "severity": "high",
+      "surface": "GPUI residual; native profile fixed",
+      "evidence": [
+        "rust/apps/web/src/backend.rs:2012-2031",
+        "rust/crates/subprocess/subprocess-local/src/local.rs:48-69,174-189 (native-profile contrast)"
+      ]
+    },
+    {
+      "id": "JOBS-COMPLETION-IDLE-STATUS",
+      "status": "fail",
+      "fleet45_overlap": "new",
+      "severity": "medium",
+      "surface": "native profile; job tools absent in GPUI",
+      "evidence": [
+        "rust/crates/boot/app-boot/src/units/u093a/jobs_factories.rs:819-874",
+        "rust/crates/core/agent/src/live.rs:592-599,973-986"
+      ]
+    },
+    {
+      "id": "JOBS-KILL-LOCKOUT",
+      "status": "pass-static",
+      "fleet45_overlap": "fixed",
+      "severity": "medium",
+      "surface": "native profile",
+      "evidence": [
+        "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:1491-1521,1570-1607"
+      ]
+    },
+    {
+      "id": "JOBS-BASH-OUTCOME-DETAIL",
+      "status": "pass-static",
+      "fleet45_overlap": "fixed",
+      "severity": "low",
+      "surface": "native profile",
+      "evidence": [
+        "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:1447-1489"
+      ]
+    }
+  ]
+}

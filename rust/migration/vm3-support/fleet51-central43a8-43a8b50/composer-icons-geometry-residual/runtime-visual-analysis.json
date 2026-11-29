@@ -1,0 +1,42 @@
+{
+  "binary_built_at": "2026-11-29T09:24:01.185045+00:00",
+  "binary_verified_at": "2026-11-29T09:37:59.562551Z",
+  "controlled_runtime_status": "completed",
+  "controlled_screenshot_window": "2026-11-29T09:40:16.488776Z..2026-11-29T09:40:29.199867Z",
+  "generated_at": "2026-11-29T09:43:45.128232Z",
+  "interaction_caveat": "The controlled probe focused the hero composer but pasted text did not materialize before Enter in the 1440x900 run; consequently files named active-docked/active-claim are actually still hero states and are not used as proof of active-session submission or claim-hint rendering. The lane does not count an extra interaction defect because that behavior is owned by composer-submit-draft-paste.",
+  "launch_utc": "2026-11-29T09:40:13.062718Z",
+  "lock": {
+    "acquired_utc": "2026-11-29T09:40:13.062502Z",
+    "owner": "composer-icons-geometry-residual",
+    "path": "/tmp/dsh51-runtime-lock",
+    "released_utc": "2026-11-29T09:40:30.244691Z"
+  },
+  "not_used_as_proof": [
+    "screenshots/03-active-narrow-composer.png timing races asynchronous model projection and is not sufficient by itself to judge compact behavior",
+    "missing permission chip in the seeded no-default-permission profile, because the oracle reference environment is not matched for permission configuration"
+  ],
+  "runtime_state_removed": true,
+  "visual_observations": [
+    {
+      "candidate_evidence": "screenshots/04-new-hero-after-session.png and crops/candidate-model-trigger-crop.png",
+      "observation": "A leading data-outline-like glyph is visible immediately before the Select model label and chevron. Oracle crop crops/oracle-model-trigger-crop.png has no leading glyph before DeepSeek-V4.1-Flash High. This visually corroborates defect-model-trigger-icon-always-visible-and-uncompacted; exact static proof is model_picker.rs:641,659-675 plus ModelSelect.module.css display variables.",
+      "surface": "model trigger normal width"
+    },
+    {
+      "candidate_evidence": "screenshots/04-new-hero-after-session.png and crops/candidate-workspace-row-crop.png",
+      "observation": "The workspace chip is alone in the captured row; the oracle crop shows Default workspace and Standard mode adjacent in one row. Exact static proof is main.rs:19732-19749 where agent_preset_seat is appended as a separate vertical child after the workspace row. Runtime profile data is treated as corroboration, not the sole proof.",
+      "surface": "hero workspace/preset row"
+    },
+    {
+      "candidate_evidence": "screenshots/04-new-hero-after-session.png",
+      "observation": "Plus and primary send controls are circular and visually consistent with the oracle diameter/artwork rows that pass mechanically.",
+      "surface": "circular buttons"
+    },
+    {
+      "candidate_evidence": "crops/corroborating-active-docked-composer-crop.png",
+      "observation": "A crop derived from the concurrent composer-submit-draft-paste lane exact-candidate runtime screenshot (same manifest binary, taken 2026-11-29T09:27:58Z) shows the docked composer trailing Select model control also carrying the leading glyph. Used only as corroboration because it is cross-lane evidence.",
+      "surface": "docked composer corroboration"
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+--- packages/client/ui-chat/src/client/chat/ChatView.tsx:306-317
+   306	      {!scroll.followingTail && (
+   307	        <div className={css.toBottomSlot}>
+   308	          <button
+   309	            type="button"
+   310	            className={css.toBottom}
+   311	            aria-label={t('chat.toBottom')}
+   312	            onClick={scroll.returnToBottom}
+   313	          >
+   314	            <IconChevronDownOutlineRegular size={16} />
+   315	          </button>
+   316	        </div>
+   317	      )}

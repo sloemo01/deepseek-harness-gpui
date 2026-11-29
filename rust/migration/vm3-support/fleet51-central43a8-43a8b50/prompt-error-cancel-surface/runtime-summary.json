@@ -1,0 +1,107 @@
+{
+  "backend_ready_at": "2026-11-29T09:36:29.430146Z",
+  "binary_built_at": "2026-11-29T09:24:01.185045+00:00",
+  "binary_verified_at": "2026-11-29T09:35:48.121598Z",
+  "blue_detection_before_host_kill": {
+    "action": "blue_detection_before_host_kill",
+    "circular": [],
+    "components": [],
+    "height": 820,
+    "utc": "2026-11-29T09:36:34.083163Z",
+    "width": 1280
+  },
+  "cancel_trace_lines": [],
+  "cleanup": "process tree killed, lane temp directory absent after run, owned runtime lock released before another lane acquired it",
+  "driver_exitcode": "0",
+  "generated_at": "2026-11-29T09:38:49.089926Z",
+  "host_child_kill": {
+    "action": "host_child_killed",
+    "pid": 91093,
+    "utc": "2026-11-29T09:36:34.118553Z"
+  },
+  "launch_time": "2026-11-29T09:36:13.794180Z",
+  "lock_acquired_at": "2026-11-29T09:36:13.793174Z",
+  "lock_released_at": "2026-11-29T09:36:40.645204Z",
+  "measurement_interpretation": "Runtime is inconclusive for the specific cancel-RPC failure surface: the candidate did not present an enabled Stop control during the active ordinary turn, the fallback click landed on the disabled/pale send control, durable events contain no turn/end or assistant interruption, and no session.cancel invocation can be proven. The red transcript text results from killing the supervised host and demonstrates runtime.error-style transcript painting generally, not a proven cancel failure. Static exact-source routing therefore remains the decisive evidence for PE-CANCEL-1.",
+  "process_id": 91081,
+  "runtime_executed": true,
+  "screenshot_times": {
+    "01-initial.png": "2026-11-29T09:36:32.710182Z",
+    "02-streaming-before-host-kill.png": "2026-11-29T09:36:33.705710Z",
+    "03-immediately-after-failed-stop.png": "2026-11-29T09:36:35.358965Z",
+    "04-after-toast-window.png": "2026-11-29T09:36:39.408716Z"
+  },
+  "screenshots": {
+    "01-initial.png": {
+      "action": "screenshot",
+      "bytes": 73373,
+      "file": "01-initial.png",
+      "sha256": "310fe736d601878641573c8a03f4c749d4ebfda28c753e757499df2dc166f701",
+      "utc": "2026-11-29T09:36:32.710182Z",
+      "window": [
+        160,
+        190,
+        1280,
+        820
+      ],
+      "window_id": "1151"
+    },
+    "02-streaming-before-host-kill.png": {
+      "action": "screenshot",
+      "bytes": 85988,
+      "file": "02-streaming-before-host-kill.png",
+      "sha256": "f61143df09e439622252c877e88e388c2f74a426b519b43bb13968a057a2a911",
+      "utc": "2026-11-29T09:36:33.705710Z",
+      "window": [
+        160,
+        190,
+        1280,
+        820
+      ],
+      "window_id": "1151"
+    },
+    "03-immediately-after-failed-stop.png": {
+      "action": "screenshot",
+      "bytes": 250828,
+      "file": "03-immediately-after-failed-stop.png",
+      "sha256": "630367155ddf1dd7ff140fe6f6a6ef09799961d6b5f5af1f0fd530dda3546c3d",
+      "utc": "2026-11-29T09:36:35.358965Z",
+      "window": [
+        160,
+        190,
+        1280,
+        820
+      ],
+      "window_id": "1151"
+    },
+    "04-after-toast-window.png": {
+      "action": "screenshot",
+      "bytes": 250828,
+      "file": "04-after-toast-window.png",
+      "sha256": "630367155ddf1dd7ff140fe6f6a6ef09799961d6b5f5af1f0fd530dda3546c3d",
+      "utc": "2026-11-29T09:36:39.408716Z",
+      "window": [
+        160,
+        190,
+        1280,
+        820
+      ],
+      "window_id": "1151"
+    }
+  },
+  "stop_click": {
+    "action": "click",
+    "label": "stop-after-host-kill-fallback",
+    "rx": 0.858,
+    "ry": 0.939,
+    "utc": "2026-11-29T09:36:34.273994Z",
+    "x": 1258,
+    "y": 960
+  },
+  "temp_exists_after_run": false,
+  "visual_observation": {
+    "02-streaming-before-host-kill.png": "Active user turn is visible with initial numeric output, but composer lower-right control is the pale upward-send affordance, not an active square Stop control; saturated-blue detector found no stop component.",
+    "03-immediately-after-failed-stop.png": "After supervised host kill and fallback click, red host/backend failure text is painted in the transcript viewport; no composer toast/banner is visible.",
+    "04-after-toast-window.png": "Same image after the oracle toast lifetime; red transcript text remains and no composer toast/banner is visible."
+  }
+}

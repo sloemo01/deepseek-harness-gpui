@@ -1,0 +1,56 @@
+[
+  {
+    "surface": "binary freshness",
+    "expected": "manifest exact candidate and sha256/size match",
+    "actual": "both dsh and dsh-gpui match manifest",
+    "status": "pass"
+  },
+  {
+    "surface": "runtime serialization",
+    "expected": "mkdir /tmp/dsh51-runtime-lock held for measurement and removed after controlled shutdown",
+    "actual": "acquired 2026-11-29T09:27:48Z, released 2026-11-29T09:27:50Z, shutdown rc 0",
+    "status": "pass"
+  },
+  {
+    "surface": "commands/list no 404",
+    "expected": "non-404 successful route",
+    "actual": "HTTP 200 OK, result.ok=true",
+    "status": "pass"
+  },
+  {
+    "surface": "oracle catalog metadata",
+    "expected": "six exact rows",
+    "actual": "all oracle literals mechanically matched at file/line refs in static-analysis.json",
+    "status": "pass"
+  },
+  {
+    "surface": "exact runtime catalog",
+    "expected": "compact/export/feedback/goal/permission/plan exact ordering and metadata",
+    "actual": "[]",
+    "status": "fail"
+  },
+  {
+    "surface": "registry population wiring",
+    "expected": "commands/list reads the same registry receiving first-party registrations",
+    "actual": "backend endpoint reads an empty backend-owned instance; registrations target a separate CommandsFactory instance",
+    "status": "fail"
+  },
+  {
+    "surface": "regression coverage",
+    "expected": "test pins exact six-row catalog",
+    "actual": "test only asserts array shape",
+    "status": "fail"
+  },
+  {
+    "surface": "wire optional-field shape",
+    "expected": "input/attachments omitted unless present; camelCase descriptor",
+    "actual": "candidate serde shape matches oracle projection statically",
+    "status": "pass"
+  },
+  {
+    "surface": "artifact/temp hygiene",
+    "expected": "small logs/JSON/source excerpts only; temp roots removed",
+    "actual": "no /tmp/dsh51-commands-catalog-* roots remain; no binaries/node_modules/target dirs copied",
+    "status": "pass"
+  }
+]

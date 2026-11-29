@@ -1,0 +1,25 @@
+{"action": "runtime_lock_observed", "owner": "lane=composer-submit-draft-paste; pid=77969; acquired=2026-11-29T09:27:50.092898Z", "utc": "2026-11-29T09:28:00.206521Z"}
+{"action": "runtime_lock_observed", "owner": "lane=right-sidebar-start-cards-residual; pid=82629; acquired=2026-11-29T09:28:03Z", "utc": "2026-11-29T09:28:20.270423Z"}
+{"action": "runtime_lock_observed", "owner": "lane=right-sidebar-start-cards-residual; pid=82629; acquired=2026-11-29T09:28:03Z", "utc": "2026-11-29T09:28:40.360930Z"}
+{"action": "runtime_lock_observed", "owner": "lane=workspace-ownership-race; pid=80534; acquired=2026-11-29T09:28:56Z", "utc": "2026-11-29T09:29:00.437467Z"}
+{"action": "runtime_lock_observed", "owner": "lane=workspace-relaunch-autoselect; pid=99131; acquired=2026-11-29T09:29:12.916611Z", "utc": "2026-11-29T09:29:20.528152Z"}
+{"action": "runtime_lock_observed", "owner": "lane=memory-payload-node-attribution; pid=79016; acquired=2026-11-29T09:29:33Z", "utc": "2026-11-29T09:29:40.596158Z"}
+{"action": "runtime_lock_observed", "owner": "lane=memory-payload-node-attribution; pid=79016; acquired=2026-11-29T09:29:33Z", "utc": "2026-11-29T09:30:00.694091Z"}
+{"action": "runtime_lock_observed", "owner": "lane=memory-payload-node-attribution; pid=79016; acquired=2026-11-29T09:29:33Z", "utc": "2026-11-29T09:30:20.862945Z"}
+{"action": "runtime_lock_observed", "owner": "lane=memory-payload-node-attribution; pid=79016; acquired=2026-11-29T09:29:33Z", "utc": "2026-11-29T09:30:40.977946Z"}
+{"action": "runtime_lock_observed", "owner": "lane=memory-payload-node-attribution; pid=79016; acquired=2026-11-29T09:29:33Z", "utc": "2026-11-29T09:31:00.078258Z"}
+{"action": "runtime_lock_observed", "owner": "lane=memory-payload-node-attribution; pid=79016; acquired=2026-11-29T09:29:33Z", "utc": "2026-11-29T09:31:20.157049Z"}
+{"action": "runtime_lock_observed", "owner": "lane=workspace-relaunch-autoselect; pid=24210; acquired=2026-11-29T09:31:38.756487Z", "utc": "2026-11-29T09:31:40.238993Z"}
+{"action": "runtime_lock_observed", "owner": "lane=workspace-relaunch-autoselect; pid=24210; acquired=2026-11-29T09:31:38.756487Z", "utc": "2026-11-29T09:32:00.320393Z"}
+{"action": "runtime_lock_observed", "owner": "lane=workspace-rows-icons-visual pid=36155 token=1795944693192449000; acquired=2026-11-29T09:32:03.720262Z", "utc": "2026-11-29T09:32:20.424747Z"}
+{"action": "runtime_lock_observed", "owner": "lane=stop-click-cancel-residual; pid=48842; acquired_at=2026-11-29T09:32:25.355655Z", "utc": "2026-11-29T09:32:40.532614Z"}
+{"action": "runtime_lock_observed", "owner": "lane=terminal-basic-lifecycle-residual; pid=56879; acquired=2026-11-29T09:32:58Z", "utc": "2026-11-29T09:33:00.634586Z"}
+{"action": "runtime_lock_observed", "owner": "lane=file-rwe-tools-residual; pid=28225; acquired_at=2026-11-29T09:33:17Z", "utc": "2026-11-29T09:33:20.766278Z"}
+{"action": "runtime_lock_observed", "owner": "memory-base-light pid=59795 created_utc=2026-11-29T09:33:22.045418Z", "utc": "2026-11-29T09:33:40.868671Z"}
+{"action": "runtime_lock_observed", "owner": "memory-base-light pid=59795 created_utc=2026-11-29T09:33:22.045418Z", "utc": "2026-11-29T09:34:00.995241Z"}
+{"action": "runtime_lock_observed", "owner": "lane=workspace-rows-icons-visual pid=68864 token=1795944840624367000; acquired=2026-11-29T09:34:01.456276Z", "utc": "2026-11-29T09:34:20.103893Z"}
+{"action": "runtime_lock_observed", "owner": "lane=file-glob-grep-tools-residual; pid=18773; acquired=2026-11-29T09:34:25Z", "utc": "2026-11-29T09:34:40.181597Z"}
+{"action": "runtime_lock_observed", "owner": "lane=commands-compact-export-feedback-residual; pid=71838; acquired=2026-11-29T09:34:51Z", "utc": "2026-11-29T09:35:00.282460Z"}
+{"action": "runtime_lock_observed", "owner": "lane=slash-enter-execution-residual; pid=68487; acquired_at=2026-11-29T09:35:19.813178Z", "utc": "2026-11-29T09:35:20.387979Z"}
+{"action": "runtime_lock_observed", "owner": "lane=choose-workspace-picker pid=65910 token=1795944815726141000; acquired=2026-11-29T09:35:34.425972Z", "utc": "2026-11-29T09:35:40.465873Z"}
+{"action": "runtime_lock_timeout", "utc": "2026-11-29T09:35:42.478787Z"}

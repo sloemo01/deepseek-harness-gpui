@@ -1,0 +1,224 @@
+{
+  "candidate_commit": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+  "defects": [
+    {
+      "id": "CEF51-01",
+      "severity": "critical",
+      "classification": "residual",
+      "fleet45_overlap": "CEF-01/CEF-04 execution-plane precondition changed; direct command_handlers.rs implementation is gone, but production execution is still absent",
+      "fleet50_overlap": "CEF50-01 exact residual: contract, desktop inventory registration, boot registry, mirror runtime, and no-hit grep are unchanged; backend registry blocks are byte-identical despite unrelated backend edits",
+      "title": "commands/execute is not composed and the two production command registries are disconnected",
+      "candidate_refs": [
+        "rust/migration/validation/gpui-desktop-backend-contract.md:35",
+        "rust/migration/validation/gpui-desktop-backend-contract.md:65",
+        "rust/apps/dsh/src/desktop_remote.rs:806-823",
+        "rust/apps/web/src/backend.rs:2219-2223",
+        "rust/apps/web/src/backend.rs:2546",
+        "rust/apps/web/src/backend.rs:5082-5090",
+        "rust/crates/boot/app-boot/src/units/u093a/factories.rs:982-1014"
+      ],
+      "oracle_refs": [
+        "packages/interaction/commands/src/index.ts:314-320",
+        "packages/interaction/commands/src/index.ts:360-430"
+      ],
+      "evidence": [
+        "excerpts/contract-commands-gap.txt",
+        "excerpts/backend-command-registry-construction.txt",
+        "excerpts/backend-commands-list.txt",
+        "excerpts/boot-separate-command-runtime.txt",
+        "excerpts/desktop-remote-inventory-registration.txt",
+        "static-analysis.json greps.production_commands_execute_registration exit 1"
+      ],
+      "reproduction": "Launch the exact fleet51 desktop host, create/open a session, then POST the canonical unary envelope for commands/execute with {agentId,line,submittedAttachments}. Oracle exposes @Remote execute and returns undefined only for an admission miss. Candidate has no production commands/execute dispatcher/router registration at all; commands/list is separately served from a backend-owned CommandRuntime::new() while legacy command registrations are mirrored into a different boot CommandsPlugin CommandRuntime::new(). The exact candidate contract itself marks commands/execute not composed (GPUI-BC-004).",
+      "impact": "Every slash-command execution surface in this lane fails before compact/feedback/export behavior can run; the visible catalog can also be empty because it reads the wrong registry."
+    },
+    {
+      "id": "CEF51-02",
+      "severity": "major",
+      "classification": "residual-changed",
+      "fleet45_overlap": "CEF-01 changed residual: the fleet45 unsupported CatalogCommandHandler file no longer exists, so that exact unsupported fallback is stale, but /compact remains nonfunctional",
+      "fleet50_overlap": "CEF50-02 exact residual latent implementation shape: js_mirror.rs and node_worker.rs are byte-identical to fleet50",
+      "title": "/compact cannot reach the oracle compaction seam through the hollow legacy command mirror",
+      "candidate_refs": [
+        "rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:83-100",
+        "rust/crates/cordis/src/js_bridge/node_worker.rs:4708-4786",
+        "rust/crates/cordis/src/js_bridge/node_worker.rs:4798-4809",
+        "rust/crates/cordis/src/js_bridge/node_worker.rs:5942-5963"
+      ],
+      "oracle_refs": [
+        "packages/compaction/command-compact/src/index.ts:13",
+        "packages/compaction/command-compact/src/index.ts:59-80",
+        "packages/compaction/command-compact/src/index.ts:86-108"
+      ],
+      "evidence": [
+        "excerpts/command-mirror-hollow-agent.txt",
+        "excerpts/node-worker-projections.txt",
+        "excerpts/node-worker-methodless-fallback.txt",
+        "excerpts/oracle-compact-execute.txt",
+        "static-analysis.json greps.compaction_projection exit 1"
+      ],
+      "reproduction": "Compose the web-app profile and invoke /compact after repairing CEF51-01. Oracle injects the live compaction service and calls ctx.compaction.compactNow(invocation.agent, invocation.signal, invocation.commandId); a fresh session returns exactly \"No compactable history yet.\" The candidate bridge installs no compaction projection and otherwise returns methodless transport data or {} for named services; the invocation agent is only id/sessionId/session.id. The closure therefore cannot call the real compaction seam with a real Agent.",
+      "impact": "User-visible /compact cannot compact or produce the oracle fresh-session result even when the endpoint gap is repaired."
+    },
+    {
+      "id": "CEF51-03",
+      "severity": "major",
+      "classification": "residual-changed",
+      "fleet45_overlap": "CEF-02 changed residual: the fleet45 direct wrong-kind/literal-anonymous implementation is deleted, but no faithful replacement exists",
+      "fleet50_overlap": "CEF50-03 exact residual latent implementation shape: relevant mirror and worker files are byte-identical to fleet50",
+      "title": "/feedback cannot append feedback/record through the mirrored hollow Session",
+      "candidate_refs": [
+        "rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:83-100",
+        "rust/crates/cordis/src/js_bridge/node_worker.rs:5942-5963",
+        "rust/crates/interaction/commands/src/units/u007c/runtime.rs:756-784"
+      ],
+      "oracle_refs": [
+        "packages/feedback/command-feedback/src/index.ts:59-64",
+        "packages/feedback/command-feedback/src/index.ts:74-82",
+        "packages/feedback/command-feedback/src/index.ts:118-127"
+      ],
+      "evidence": [
+        "excerpts/command-mirror-hollow-agent.txt",
+        "excerpts/node-worker-command-invocation.txt",
+        "excerpts/command-runtime-execute-oracle-shape.txt",
+        "excerpts/oracle-feedback-record.txt",
+        "excerpts/oracle-feedback-registration.txt"
+      ],
+      "reproduction": "Invoke /feedback hello after repairing CEF51-01. Oracle recordFeedback calls invocation.agent.session.append('feedback/record', ...) and acknowledges getOrCreateAnonymousUserId(), while recordInput:false suppresses raw feedback in command/run. Candidate supplies invocation.agent.session as a plain object containing only id, so session.append is absent before any durable event can be written. The native runtime carries record_input correctly, but production execution cannot reach the handler.",
+      "impact": "No oracle durable feedback event or correct acknowledgement is possible through the production hybrid command path."
+    },
+    {
+      "id": "CEF51-04",
+      "severity": "major",
+      "classification": "residual",
+      "fleet45_overlap": "CEF-03 residual",
+      "fleet50_overlap": "CEF50-04 exact residual: execute_command_line block is byte-identical to fleet50, shifted from 12116 to 12295 by unrelated GPUI edits",
+      "title": "Detached/no-input unmatched command admission remains silent in GPUI",
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:12295-12316",
+        "rust/apps/dsh-gpui/src/main.rs:5219",
+        "rust/apps/dsh-gpui/src/main.rs:12407",
+        "rust/crates/api/session-controller/src/units/u003/session.rs:650-670",
+        "rust/crates/client/ui-commands/src/units/u144b/surface.rs:601-623"
+      ],
+      "oracle_refs": [
+        "packages/interaction/commands/src/index.ts:360-370"
+      ],
+      "evidence": [
+        "excerpts/gpui-execute-command-line.txt",
+        "excerpts/session-command-remote-bool.txt",
+        "excerpts/ui-command-correct-unmatched-mapping.txt",
+        "static-analysis.json relevant_block_comparisons_fleet50_to_candidate"
+      ],
+      "reproduction": "After a production commands/execute endpoint exists, type or menu-pick a bare command that is not admitted so Session.command resolves Ok(false). Oracle admission misses return undefined and the shared UI mapping reports \"unknown or malformed command: {line}\". GPUI executes inside `if let Err(error)` only and discards Ok(false), so no local error or notice appears. CEF51-01 currently masks this by making the call fail earlier.",
+      "impact": "Users receive no feedback for unknown/malformed or unadmitted commands on detached composer/menu paths."
+    },
+    {
+      "id": "CEF51-05",
+      "severity": "major",
+      "classification": "residual",
+      "fleet45_overlap": "CEF-04 residual",
+      "fleet50_overlap": "CEF50-05 exact residual: exact candidate grep still has no production command/executed listener or export route use in GPUI",
+      "title": "Successful /export has no GPUI download/modal hook",
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:12295-12316"
+      ],
+      "oracle_refs": [
+        "packages/session-query/session-log-export/src/client/index.ts:82-84",
+        "packages/session-query/session-log-export/src/client/controller.ts:113-126"
+      ],
+      "evidence": [
+        "excerpts/oracle-export-menu-and-command-listener.txt",
+        "excerpts/oracle-export-download-controller.txt",
+        "static-analysis.json greps.gpui_command_executed_listener exit 1",
+        "static-analysis.json greps.gpui_export_route_use exit 1"
+      ],
+      "reproduction": "After command execution is composed, submit /export and let it succeed. Oracle listens for command/executed with commandName export and result.kind success, then invokes SessionLogDownloadController.download; the controller HEADs /api/session.export?sessionId=...&includeDescendants=true before browser save/modal behavior. Candidate GPUI only awaits session.command and has no post-success action, no command/executed listener, and no session.export/includeDescendants use.",
+      "impact": "Even a perfectly executed /export command produces no download in the GPUI product surface."
+    },
+    {
+      "id": "CEF51-06",
+      "severity": "major",
+      "classification": "residual",
+      "fleet45_overlap": "CEF-05 residual",
+      "fleet50_overlap": "CEF50-06 exact residual: fixed-JSON menu block is byte-identical to fleet50, shifted from 20145-20154 to 20353-20368",
+      "title": "Session-menu download writes fixed JSON instead of oracle ZIP flow",
+      "candidate_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:20353-20368"
+      ],
+      "oracle_refs": [
+        "packages/session-query/session-log-export/src/client/index.ts:62-71",
+        "packages/session-query/session-log-export/src/client/controller.ts:113-126",
+        "packages/session-query/session-log-export/src/index.ts:217-233"
+      ],
+      "evidence": [
+        "excerpts/gpui-session-download-fixed-json.txt",
+        "excerpts/oracle-export-menu-and-command-listener.txt",
+        "excerpts/oracle-export-download-controller.txt",
+        "static-analysis.json relevant_block_comparisons_fleet50_to_candidate"
+      ],
+      "reproduction": "Open the GPUI session-header menu and choose Download session log. Candidate serializes only the in-memory snapshot with serde_json::to_string_pretty and silently ignores failure while overwriting $HOME/Downloads/dsh-session-log.json. Oracle menu action invokes the download controller, which uses the authenticated includeDescendants=true ZIP endpoint and save/modal flow.",
+      "impact": "Artifact type, content completeness, descendant/attachment coverage, overwrite behavior, error reporting, and user save/modal behavior all diverge from oracle."
+    },
+    {
+      "id": "CEF51-07",
+      "severity": "major",
+      "classification": "residual-changed",
+      "fleet45_overlap": "CEF-06 stale as originally framed: the inactive Rust-native archive port is no longer the production-path explanation; the hybrid bridge defect remains and is byte-identical to fleet50",
+      "fleet50_overlap": "CEF50-07 exact residual",
+      "title": "Production hybrid export archive path is unavailable and response streaming/backpressure is lost",
+      "candidate_refs": [
+        "rust/crates/boot/app-boot/src/units/u093a/inventory.rs:514-522",
+        "rust/crates/bundle/web-app/oracle/cordis.patch.yml:66-69",
+        "rust/crates/cordis/src/js_bridge/node_worker.rs:4708-4786",
+        "rust/crates/cordis/src/js_bridge/node_worker.rs:4798-4809",
+        "rust/crates/cordis/src/js_bridge/node_worker.rs:4245-4251",
+        "rust/crates/cordis/src/js_bridge/node_worker.rs:5981-6005"
+      ],
+      "oracle_refs": [
+        "packages/session-query/session-log-export/src/index.ts:187-225",
+        "packages/session-query/session-log-export/src/archive.ts:620-690"
+      ],
+      "evidence": [
+        "authenticated-export-archive-observation.json",
+        "host.stderr.log workspace sessionPersistence.list failure",
+        "excerpts/session-log-export-legacy-admission.txt",
+        "excerpts/webapp-session-log-export-entry.txt",
+        "excerpts/node-worker-projections.txt",
+        "excerpts/node-worker-methodless-fallback.txt",
+        "excerpts/connection-fetch-route-buffering.txt",
+        "excerpts/node-worker-response-buffering.txt",
+        "excerpts/oracle-export-service-requirements.txt",
+        "excerpts/oracle-archive-streaming.txt",
+        "static-analysis.json greps.export_service_projection exit 1"
+      ],
+      "reproduction": "With the legacy session-log-export module active, request GET /api/session.export?sessionId=<id>&includeDescendants=true. Oracle requires live sessionQuery, sessionPersistence, attachments, and optional sessions services and streams compressed entries incrementally with a bounded capacity gate. The fresh runtime proves the route is active: after exchanging the launch token for an ordinary signed web-owner cookie, HEAD and GET both return 500 and GET body is exactly \"session log export failed to read the stored log\" (48 bytes), with no ZIP magic. Static exact-source evidence explains the failure: the bridge installs no faithful sessionPersistence or sessions projections for the native stores. Legacy session-query and attachment modules can be live inside the worker, but named-but-unprojected native services can become methodless {} placeholders that pass the oracle undefined checks and then fail when flush/open/read methods are called; host.stderr.log independently shows the same bridge pattern as `this.ctx.sessionPersistence.list is not a function` in another plugin. Independently, both the mirrored node:http route and Rust-to-JS response serialization consume response.arrayBuffer() before writing/returning bytes, so even a successful stream is fully buffered at least twice and cannot preserve oracle incremental backpressure.",
+      "impact": "The ZIP route cannot faithfully produce descendant/attachment archives in production, and large exports lose bounded-memory streaming behavior."
+    },
+    {
+      "id": "CEF51-08",
+      "severity": "major",
+      "classification": "residual",
+      "fleet45_overlap": "CEF-07 residual",
+      "fleet50_overlap": "CEF50-08 exact residual composition gap: apps/dsh desktop.rs is byte-identical to fleet50; authentication-token exists but is not the oracle desktop credential provider",
+      "title": "Export route desktop-owner authentication remains uncomposed for the GPUI private credential",
+      "candidate_refs": [
+        "rust/apps/dsh/src/desktop.rs:166-168",
+        "rust/apps/dsh/src/desktop.rs:245-254",
+        "rust/crates/host/authentication-token/src/units/u010c/browser_auth.rs:786-807"
+      ],
+      "oracle_refs": [
+        "apps/desktop-host/src/index.ts:159-164",
+        "packages/host/authentication-desktop/src/index.ts:23-41"
+      ],
+      "evidence": [
+        "excerpts/desktop-private-admission.txt",
+        "excerpts/desktop-webserver-attach.txt",
+        "excerpts/oracle-desktop-authentication.txt",
+        "static-analysis.json greps.desktop_authentication_composition exit 1"
+      ],
+      "reproduction": "Launch desktop-host and request HEAD or GET /api/session.export using the same dsh-desktop-session private cookie that authorizes owner RPC. Oracle explicitly activates DesktopAuthentication and validates its startup credential before publishing ready; that cookie is an owner credential for required web routes. Candidate uses the secret only in RPC DesktopAdmission and composes token authentication, whose authenticator only accepts generated dsh-auth-* signed cookies; exact grep finds no DesktopAuthentication/authentication-desktop composition in apps/dsh, boot, or bundles.",
+      "impact": "Required plugin web routes such as session.export reject the desktop owner credential before archive generation; GPUI cannot use the oracle authenticated export flow."
+    }
+  ]
+}

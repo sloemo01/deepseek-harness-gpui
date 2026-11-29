@@ -1,0 +1,64 @@
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs:7807:    fn close_stats_popover_on_escape(&mut self, event: &KeyDownEvent, cx: &mut Context<Self>) {
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs:7808:        if event.keystroke.key == "escape"
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs:9727:    fn escape_key_down(
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs:9733:        if gpui_key_identity(&event.keystroke).code == "Escape" {
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs:10721:            "escape" => self.operation = None,
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs:12322:                "escape" => {
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs:12377:            "escape" => {
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs:14167:            "escape" => self.cancel_terminal_rename(window, cx),
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs:14241:                "escape" => Some("\x1b".into()),
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs:14945:                        if key == "escape" || (key == "tab" && event.keystroke.modifiers.shift) {
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs:20695:            .on_key_down(cx.listener(Self::escape_key_down))
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs:21279:            KeyBinding::new("escape", CloseDrawer, None),
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/model_picker.rs:704:                    "escape" => {
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/workspace_files.rs:384:    /// rejects `..`, NULs, separators with platform escape meaning, and symlink
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/workspace_files.rs:385:    /// escapes without requiring the final path to exist.
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/workspace_files.rs:404:            return Err(format!("path '{workspace_path}' escapes the workspace"));
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/workspace_files.rs:797:                .map_err(|_| format!("import escaped workspace: {}", destination.display()))?
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/shortcuts/src/units/u144a/mod.rs:25:    /// Maximum interval between independent Escape presses for stopping a reply.
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs:282:/// deferred breakdown panel. Outside-pointer and Escape gestures are routed
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs:326:            if event.keystroke.key == "escape" {
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:760:                    "up" | "down" | "home" | "end" | "enter" | "tab" | "escape"
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u121a/apply.rs:401:            code: "Escape",
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u121b/keymap.rs:243:    /// Escape closes overlay chrome first, then arbitration decides whether
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u121b/keymap.rs:245:    pub fn handle_escape(
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u121b/keymap.rs:252:        if handlers.arbitrate(ArbitrateKey::Escape, self.event_composing(event, now_ms))
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:1://! Platform-neutral Escape shortcut gate and double-press orchestration.
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:4://! [`EscapeKeyEvent`]/[`EscapeTargetFacts`]. The ordering and invalidation rules
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:14:pub struct EscapeKeyEvent {
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:24:impl EscapeKeyEvent {
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:39:pub struct EscapeTargetFacts {
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:50:impl EscapeTargetFacts {
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:67:pub trait EscapeSessionBinding: Send + Sync {
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:75:pub struct EscapeShortcut {
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:77:    binding: Arc<dyn EscapeSessionBinding>,
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:80:impl EscapeShortcut {
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:81:    pub fn new(interval: Duration, binding: Arc<dyn EscapeSessionBinding>) -> Self {
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:89:    /// Handle one Escape keydown. Returns true when the native adapter must
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:94:        key: EscapeKeyEvent,
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:95:        target: &EscapeTargetFacts,
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:123:        // Consume every valid first/second Escape in an active conversation,
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:142:    impl EscapeSessionBinding for Binding {
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:162:        let mut shortcut = EscapeShortcut::new(Duration::from_millis(800), Arc::new(Binding));
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:166:        let facts = EscapeTargetFacts {
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:169:            ..EscapeTargetFacts::default()
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:171:        let key = EscapeKeyEvent {
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:173:            ..EscapeKeyEvent::default()
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:176:        assert!(shortcut.keydown(EscapeKeyEvent::default(), &facts, cancel.clone()));
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:177:        assert!(shortcut.keydown(EscapeKeyEvent::default(), &facts, cancel));
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u121c/stop.rs:1://! Double-Escape stop sequencing, with timer ownership inside the sequence.
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u121c/stop.rs:29:/// One short-lived first Escape press, cleared before accepted cancellation runs.
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-conversation/src/units/u121c/stop.rs:82:    /// Accept one eligible, non-repeated Escape against freshly resolved state.
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-shortcuts/src/units/u142c/capture.rs:19:        "escape" => "Escape",
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-shortcuts/src/units/u142c/capture.rs:99:        logical: if matches!(code.as_str(), "Escape" | "Tab" | "Dead") {
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-shortcuts/src/units/u142c/fixed.rs:36:        ("dismiss", vec!["Esc"], vec![binding("Escape")]),
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-shortcuts/src/units/u142c/fixed.rs:68:        assert_eq!(rows[2].bindings[0].code, "Escape");
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-shortcuts/src/units/u142c/mod.rs:32:    ("fixed.dismiss", &["Escape"]),
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-shortcuts/src/units/u142c/mod.rs:274:        "Escape" => "Esc",
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-shortcuts/src/units/u142c/mod.rs:371:        } else if chord.code == "Escape" {
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-shortcuts/src/units/u142c/mod.rs:372:            "Escape".to_owned()
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-shortcuts/src/units/u142c/mod.rs:474:        if (!chords || !focused) && key.logical == "Escape" && key.modifiers.is_empty() {
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-shortcuts/src/units/u142c/mod.rs:645:            recorder.down(key("Escape", "Escape"), false, false, Some),
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-shortcuts/src/units/u142c/mod.rs:651:    fn web_escape_cancels_even_outside_the_recorder_and_tab_can_navigate() {
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-shortcuts/src/units/u142c/mod.rs:654:            recorder.down(key("Escape", "Escape"), true, false, Some),
+43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-shortcuts/src/units/u142c/view.rs:1384:        if event.keystroke.key == "escape"

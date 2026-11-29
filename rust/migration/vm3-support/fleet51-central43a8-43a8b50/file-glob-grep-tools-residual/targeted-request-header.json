@@ -1,0 +1,61 @@
+{
+  "source_session_file": "/tmp/dsh51-globgrep-20261129T094116Z/.../session.v4.jsonl.zstd (temp runtime state; deleted by driver)",
+  "extracted_at": "2026-11-29T09:43:46Z",
+  "request_header_tools": [
+    "bash"
+  ],
+  "tool_call_names": [],
+  "event_count": 2,
+  "selected_events": [
+    {
+      "type": "session",
+      "version": 4,
+      "id": "session-54a777be-7c0c-4274-8f65-d09ffcb42609",
+      "createdAt": 1795945286009,
+      "isSeeded": false,
+      "delegationDepth": 0,
+      "cwd": "/private/tmp/dsh51-globgrep-20261129T094116Z/workspace"
+    },
+    {
+      "type": "request/header",
+      "seq": 6,
+      "time": 1795945286016,
+      "data": {
+        "header": {
+          "config": {
+            "provider": "nvidia-nim",
+            "model": "nvidia/nemotron-3.5-bolt-e4b"
+          },
+          "tools": [
+            {
+              "name": "bash",
+              "description": "Run a bash command in the shell and return its output.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "description": {
+                    "type": "string",
+                    "description": "Clear, concise description of what this command does in active voice, 5-10 words."
+                  },
+                  "command": {
+                    "type": "string",
+                    "description": "The bash command to execute."
+                  },
+                  "timeoutMs": {
+                    "type": "number",
+                    "description": "Timeout in milliseconds."
+                  }
+                },
+                "required": [
+                  "description",
+                  "command"
+                ]
+              }
+            }
+          ]
+        },
+        "reason": "initial"
+      }
+    }
+  ]
+}

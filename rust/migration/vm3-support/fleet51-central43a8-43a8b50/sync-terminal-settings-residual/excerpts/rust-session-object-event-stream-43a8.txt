@@ -1,0 +1,280 @@
+--- git show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/api/session-controller/src/units/u003/session.rs:689-737 ---
+   689	        let weak_publish: Weak<Self> = Arc::downgrade(self);
+   690	        let publish: JournalListener = Arc::new(move |change| {
+   691	            if let Some(session) = weak_publish.upgrade() {
+   692	                session.accept_event_change(generation, change);
+   693	            }
+   694	        });
+   695	        let weak_failed: Weak<Self> = Arc::downgrade(self);
+   696	        let failed: StreamFailureListener = Arc::new(move |error| {
+   697	            if let Some(session) = weak_failed.upgrade() {
+   698	                session.fail_event_stream(generation, error);
+   699	            }
+   700	        });
+   701	        let stream = self
+   702	            .remote
+   703	            .event_streams
+   704	            .create(self.session_address(), publish, failed);
+   705	        self.lock().events = Some(stream.clone());
+   706	        match stream.open(HISTORY_PAGE_OPTIONS).await {
+   707	            Ok(()) => {
+   708	                let mut state = self.lock();
+   709	                if generation == state.open_generation
+   710	                    && state
+   711	                        .events
+   712	                        .as_ref()
+   713	                        .is_some_and(|candidate| Arc::ptr_eq(candidate, &stream))
+   714	                {
+   715	                    state.open_state = OpenState::Open;
+   716	                    drop(state);
+   717	                    self.mark_dirty();
+   718	                }
+   719	                Ok(())
+   720	            }
+   721	            Err(error) => {
+   722	                let mut state = self.lock();
+   723	                if generation == state.open_generation
+   724	                    && state
+   725	                        .events
+   726	                        .as_ref()
+   727	                        .is_some_and(|candidate| Arc::ptr_eq(candidate, &stream))
+   728	                {
+   729	                    state.events = None;
+   730	                    state.open_state = OpenState::Error;
+   731	                    state.open_error = Some(error.clone());
+   732	                }
+   733	                drop(state);
+   734	                self.mark_dirty();
+   735	                Err(error)
+   736	            }
+   737	        }
+--- git show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/api/session-controller/src/units/u003/session.rs:749-832 ---
+   749	    /// Extend history by the ordinary page budget.  At most one ordinary page
+   750	    /// is active; `deferConsumption` leaves a prepared page unpublished.
+   751	    pub async fn load_older(self: &Arc<Self>, defer_consumption: bool) {
+   752	        self.consume_older();
+   753	        let _permit = self.older_lock.lock().await;
+   754	        let (generation, before_seq, stream) = {
+   755	            let state = self.lock();
+   756	            if state.open_state != OpenState::Open
+   757	                || !state.has_more
+   758	                || state.history_load_status == HistoryLoadStatus::Loading
+   759	                || state.older_request.is_some()
+   760	            {
+   761	                return;
+   762	            }
+   763	            let Some(stream) = state.events.clone() else {
+   764	                return;
+   765	            };
+   766	            (state.open_generation, state.base_seq, stream)
+   767	        };
+   768	        {
+   769	            let mut state = self.lock();
+   770	            state.older_request = Some(OlderHistoryRequest {
+   771	                generation,
+   772	                before_seq,
+   773	                page: None,
+   774	                invalidated: false,
+   775	                recovering: false,
+   776	                consuming: false,
+   777	            });
+   778	            state.history_load_status = HistoryLoadStatus::Loading;
+   779	        }
+   780	        self.mark_dirty();
+   781	        let result = stream
+   782	            .prepend(SessionPrependOptions {
+   783	                before_seq,
+   784	                max_messages: HISTORY_PAGE_OPTIONS.max_messages,
+   785	                turn_window: HISTORY_PAGE_OPTIONS.turn_window.clone(),
+   786	            })
+   787	            .await;
+   788	        let mut should_consume = false;
+   789	        {
+   790	            let mut state = self.lock();
+   791	            if generation == state.open_generation {
+   792	                let page = state
+   793	                    .older_request
+   794	                    .as_ref()
+   795	                    .and_then(|request| request.page.clone());
+   796	                match (&result, page) {
+   797	                    (Ok(()), Some(page)) => {
+   798	                        let first_seq = page.entries.first().map(|entry| entry.seq() as i64);
+   799	                        let no_progress = match first_seq {
+   800	                            Some(seq) => seq >= before_seq,
+   801	                            None => page.has_more,
+   802	                        };
+   803	                        state.history_load_status = if no_progress {
+   804	                            HistoryLoadStatus::Error
+   805	                        } else {
+   806	                            HistoryLoadStatus::PendingConsumption
+   807	                        };
+   808	                        should_consume = state.history_load_status
+   809	                            == HistoryLoadStatus::PendingConsumption
+   810	                            && (!defer_consumption || page.entries.is_empty());
+   811	                    }
+   812	                    (Ok(()), None) | (Err(_), _) => {
+   813	                        state.history_load_status = HistoryLoadStatus::Error;
+   814	                        state.older_request = None;
+   815	                    }
+   816	                }
+   817	                if state
+   818	                    .older_request
+   819	                    .as_ref()
+   820	                    .is_some_and(|request| request.invalidated)
+   821	                {
+   822	                    state.older_request.as_mut().expect("checked").recovering = true;
+   823	                    state.history_load_status = HistoryLoadStatus::Loading;
+   824	                    stream.restart();
+   825	                }
+   826	            }
+   827	        }
+   828	        self.mark_dirty();
+   829	        if should_consume {
+   830	            self.consume_older();
+   831	        }
+   832	    }
+--- git show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/api/session-controller/src/units/u003/session.rs:981-1005 ---
+   981	    pub async fn resync(self: &Arc<Self>) {
+   982	        if self.lock().open_state == OpenState::Cold {
+   983	            return;
+   984	        }
+   985	        let (generation, stream) = {
+   986	            let mut state = self.lock();
+   987	            state.open_generation += 1;
+   988	            let generation = state.open_generation;
+   989	            state.older_request = None;
+   990	            state.history_load_status = HistoryLoadStatus::Idle;
+   991	            let stream = state.events.take();
+   992	            state.open_state = OpenState::Cold;
+   993	            state.open_error = None;
+   994	            state.base_seq = 0;
+   995	            (generation, stream)
+   996	        };
+   997	        if let Some(stream) = stream {
+   998	            stream.dispose().await;
+   999	        }
+  1000	        if self.lock().open_generation != generation {
+  1001	            return;
+  1002	        }
+  1003	        self.mark_dirty();
+  1004	        let _ = self.open().await;
+  1005	    }
+--- git show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/api/session-controller/src/units/u003/session.rs:1081-1118 ---
+  1081	    /// Keep only the last page visible and buffer older entries in the event stream.
+  1082	    pub fn buffer_older(self: &Arc<Self>) {
+  1083	        self.consume_older();
+  1084	        let snapshot = self.event_source.snapshot();
+  1085	        let start = tail_page_start(&snapshot.entries, PAGE_MESSAGES, 2);
+  1086	        if start == 0 || start >= snapshot.entries.len() {
+  1087	            return;
+  1088	        }
+  1089	        let older = snapshot.entries[..start].to_vec();
+  1090	        if older.iter().any(|entry| entry.as_event().is_none()) {
+  1091	            return;
+  1092	        }
+  1093	        let first = snapshot.entries[start].clone();
+  1094	        let Some(first_event) = first.as_event() else {
+  1095	            return;
+  1096	        };
+  1097	        let stream = {
+  1098	            let state = self.lock();
+  1099	            if state.open_state != OpenState::Open
+  1100	                || state.older_request.is_some()
+  1101	                || state.pending_history.is_some()
+  1102	            {
+  1103	                return;
+  1104	            }
+  1105	            state.events.clone()
+  1106	        };
+  1107	        let Some(stream) = stream else { return };
+  1108	        stream.buffer_older(older, first_event.seq, snapshot.has_more);
+  1109	        {
+  1110	            let mut state = self.lock();
+  1111	            state.base_seq = first_event.seq;
+  1112	            state.has_more = true;
+  1113	            state.history_was_partial = true;
+  1114	        }
+  1115	        self.event_source
+  1116	            .replace(snapshot.entries[start..].to_vec(), true);
+  1117	        self.mark_dirty();
+  1118	    }
+--- git show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/api/session-controller/src/units/u003/session.rs:1174-1224 ---
+  1174	    /// Apply one contiguous journal update already reconciled by the Remote stream.
+  1175	    fn accept_event_change(
+  1176	        self: &Arc<Self>,
+  1177	        generation: u64,
+  1178	        change: super::remote::SessionJournalChange,
+  1179	    ) {
+  1180	        if self.lock().open_generation != generation {
+  1181	            return;
+  1182	        }
+  1183	        match change {
+  1184	            super::remote::SessionJournalChange::Replace {
+  1185	                entries,
+  1186	                has_more,
+  1187	                projections,
+  1188	                assistant_stream,
+  1189	            } => {
+  1190	                self.install_window(entries, has_more, projections, assistant_stream);
+  1191	            }
+  1192	            super::remote::SessionJournalChange::Prepend { entries, has_more } => {
+  1193	                let buffered = {
+  1194	                    let mut state = self.lock();
+  1195	                    if let Some(request) = state.older_request.as_mut() {
+  1196	                        request.page = Some(OlderHistoryPage {
+  1197	                            entries: entries.clone(),
+  1198	                            has_more,
+  1199	                        });
+  1200	                        true
+  1201	                    } else {
+  1202	                        false
+  1203	                    }
+  1204	                };
+  1205	                if !buffered {
+  1206	                    self.prepend_window(entries, has_more);
+  1207	                }
+  1208	            }
+  1209	            super::remote::SessionJournalChange::Append { entry } => {
+  1210	                let result = self.lock().assistant_stream.accept_durable(entry);
+  1211	                if let Some(result) = result {
+  1212	                    self.publish_assistant_entry(result);
+  1213	                }
+  1214	            }
+  1215	            super::remote::SessionJournalChange::AssistantStream { frame } => {
+  1216	                let result = self.lock().assistant_stream.accept_frame(frame);
+  1217	                if let Some(result) = result {
+  1218	                    self.publish_assistant_entry(result);
+  1219	                }
+  1220	            }
+  1221	        }
+  1222	    }
+  1223	
+  1224	    /// Replace the complete contiguous window and apply page-owned projection metadata.
+--- git show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/api/session-controller/src/units/u003/session.rs:1308-1315 ---
+  1308	    fn publish_assistant_entry(self: &Arc<Self>, result: ClientAssistantStreamResult) {
+  1309	        match result {
+  1310	            ClientAssistantStreamResult::Rebaseline => {
+  1311	                let stream = self.lock().events.clone();
+  1312	                if let Some(stream) = stream {
+  1313	                    stream.restart();
+  1314	                }
+  1315	            }
+--- git show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/api/session-controller/src/units/u003/session.rs:1681-1698 ---
+  1681	    fn fail_event_stream(&self, generation: u64, error: RemoteFailure) {
+  1682	        let stream = {
+  1683	            let mut state = self.lock();
+  1684	            if generation != state.open_generation {
+  1685	                return;
+  1686	            }
+  1687	            state.open_generation += 1;
+  1688	            state.older_request = None;
+  1689	            state.history_load_status = HistoryLoadStatus::Idle;
+  1690	            let stream = state.events.take();
+  1691	            state.open_state = OpenState::Error;
+  1692	            state.open_error = Some(error);
+  1693	            stream
+  1694	        };
+  1695	        if let Some(stream) = stream {
+  1696	            tokio::spawn(async move { stream.dispose().await });
+  1697	        }
+  1698	        self.mark_dirty();

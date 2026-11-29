@@ -1,0 +1,17 @@
+# Exact commands used for validation evidence. All candidate product reads use `git show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:<path>` inside /Users/devin/repos/deepseek-harness-gpui; no product source was edited.
+
+date -u +%Y-%m-%dT%H:%M:%SZ
+cat /Users/devin/dsh-fleet51-runtime/build-manifest.json
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/bash-jobs-lifecycle-residual/static-evidence-generator.py
+if [ -d /tmp/dsh51-runtime-lock ]; then echo locked; cat /tmp/dsh51-runtime-lock/owner; else echo free; fi
+
+# Representative exact-source inspections (also embedded in generated excerpts):
+git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/web/src/backend.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh/src/desktop_remote.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/boot/app-boot/src/units/u093a/jobs_factories.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/jobs/tool-jobs/src/units/u037b/execute.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/jobs/jobs-local/src/units/u039c/registry.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/subprocess/subprocess-local/src/local.rs
+
+# Oracle files were read directly from /Users/devin/repos/deepseek-harness at commit 4b399c39a6d1479cd84ca591b4d7c88e24d38a96.

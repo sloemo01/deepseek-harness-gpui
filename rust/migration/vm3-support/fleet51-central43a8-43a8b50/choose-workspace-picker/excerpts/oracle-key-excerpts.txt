@@ -1,0 +1,1073 @@
+===== packages/client/ui-workspace/src/client/WorkspacePicker.tsx:70-270
+    70	  createWorkspace,
+    71	  useDirectoryFlow,
+    72	  renderDirectoryFlow,
+    73	  onPick,
+    74	  onClose,
+    75	  addOnly = false,
+    76	  onBusyChange,
+    77	  side = 'bottom',
+    78	  selectedId,
+    79	}: WorkspacePickFlowProps) {
+    80	  // Without an owner-provided anchor, the menu remains hidden.
+    81	  const absentAnchor = useRef<HTMLElement>(null)
+    82	  const workspaceSnapshot = useWorkspaces(state => state)
+    83	  const workspaces = workspaceSnapshot.items
+    84	  const showSearch = !addOnly && workspaces.length > 1
+    85	  const [query, setQuery] = useState('')
+    86	  if ((!open || !showSearch) && query !== '') setQuery('')
+    87	  const [errorOpen, setErrorOpen] = useState(false)
+    88	  const [modalError, setModalError] = useState<string | null>(null)
+    89	  const [flowOpen, setFlowOpen] = useState(false)
+    90	  const [pickingFolder, setPickingFolder] = useState(false)
+    91	  // One picking interaction at a time: while the flow is open (native chooser
+    92	  // pending, browse dialog up) or its pick is being adopted, every other
+    93	  // menu action stays disabled — a late outcome must not race a concurrent
+    94	  // selection or adoption.
+    95	  const flowBusy = flowOpen || pickingFolder
+    96	  useEffect(() => { onBusyChange?.(flowBusy) }, [flowBusy, onBusyChange])
+    97	
+    98	  // The occupied hole gates the picking affordance: with no composed flow the
+    99	  // entry simply is not there (the seam's documented no-flow default). The
+   100	  // framework-bound hook keeps occupancy live: flow plugins activate (and
+   101	  // HMR-reload) independently of this menu's renders.
+   102	  const flowAvailable = useDirectoryFlow(occupied => occupied)
+   103	  // An occupant that unloads mid-interaction leaves nobody to cancel: an
+   104	  // open flow over an empty hole withdraws so the menu actions come back.
+   105	  // flowOpen is a dependency because the flow can also OPEN over an already
+   106	  // empty hole (Choose again after the occupant unloaded with the error
+   107	  // dialog up) — that transition must snap back too, not just occupancy loss.
+   108	  useEffect(() => {
+   109	    if (flowOpen && !flowAvailable) setFlowOpen(false)
+   110	  }, [flowOpen, flowAvailable])
+   111	  const addEntries: MenuEntry[] = flowAvailable
+   112	    ? [{ id: ADD_WORKSPACE, label: t('menu.addWorkspace'), icon: <IconPlusOutlineRegular size={16} />, disabled: flowBusy }]
+   113	    : []
+   114	  // With workspaces listed, the add action pins below the scroll region
+   115	  // (divider + always visible); otherwise it IS the menu.
+   116	  const pinAdd = !addOnly && workspaces.length > 0
+   117	  // The resolved name, not `t`, is the memo dependency: the bound seat keeps
+   118	  // its identity across a language switch.
+   119	  const defaultWorkspaceName = t('workspace.defaultName')
+   120	  const listed = useMemo(() => {
+   121	    if (!pinAdd) return []
+   122	    const rows = workspaces.map(workspace => ({
+   123	      id: workspace.workspaceId,
+   124	      title: workspaceDisplayTitle(workspace.title, defaultWorkspaceName),
+   125	      path: workspace.path,
+   126	    }))
+   127	    const suffixes = distinguishingPathSuffixes(rows)
+   128	    return rows.map(row => ({ ...row, suffix: suffixes.get(row.id) }))
+   129	  }, [pinAdd, workspaces, defaultWorkspaceName])
+   130	  const searchIndex = useMemo(() => open && showSearch
+   131	    ? new TextSearchIndex(listed, ({ title, path }) => ({ fuzzy: [title], substring: [path] }))
+   132	    : undefined, [open, showSearch, listed])
+   133	  const matching = searchIndex?.search(query) ?? listed
+   134	  const items: MenuEntry[] = pinAdd
+   135	    ? matching.map(({ id, title, path, suffix }) => ({
+   136	      id,
+   137	      // The title gives way first, so the suffix that tells the rows apart
+   138	      // stays visible; the native tooltip carries the full path.
+   139	      label: suffix === undefined
+   140	        ? title
+   141	        : (
+   142	          <span className={css.disambiguated} title={path}>
+   143	            <span className={css.title}>{title}</span>
+   144	            {' '}
+   145	            <span className={css.pathSuffix}>{suffix}</span>
+   146	          </span>
+   147	        ),
+   148	      icon: <IconFolderCloseRegular size={16} />,
+   149	      disabled: flowBusy,
+   150	    }))
+   151	    : addEntries
+   152	  // Nothing listed and nothing to add with (a composition that mounts this
+   153	  // package without any directory-picker): an empty popover would claim a
+   154	  // choice that does not exist, so the anchor gesture shows nothing at all.
+   155	  const menuIsEmpty = !pinAdd && addEntries.length === 0
+   156	
+   157	  const closeModal = (): void => {
+   158	    setErrorOpen(false)
+   159	    setModalError(null)
+   160	  }
+   161	
+   162	  /** Adopt a picked directory; failures land in the folder-error dialog (Choose again reopens the flow). */
+   163	  const adoptDirectory = (path: string): Promise<void> =>
+   164	    createWorkspace({ path }).then((workspace) => {
+   165	      setFlowOpen(false)
+   166	      onPick(workspace.workspaceId)
+   167	    }).catch((reason: unknown) => {
+   168	      setModalError(reason instanceof Error ? reason.message : String(reason))
+   169	      setFlowOpen(false)
+   170	      setErrorOpen(true)
+   171	    })
+   172	
+   173	  const openDirectoryFlow = useCallback((): void => {
+   174	    onClose()
+   175	    setErrorOpen(false)
+   176	    setModalError(null)
+   177	    setFlowOpen(true)
+   178	  }, [onClose])
+   179	
+   180	  // A menu exists to disambiguate between targets. With no workspaces listed
+   181	  // and the add action the only entry left, the anchor gesture IS that action:
+   182	  // a one-row popover would cost a click and offer nothing to choose between.
+   183	  // The owner's open request is consumed the same way selecting the entry
+   184	  // would consume it (close the popover, raise the flow). An empty list is
+   185	  // only final once the baseline lands — until then the menu stays up with its
+   186	  // loading status instead of jumping into a flow the arriving list would have
+   187	  // made unnecessary; the add-only surface lists nothing and never waits.
+   188	  const listSettled = addOnly || workspaceSnapshot.phase === 'ready'
+   189	  const addIsTheOnlyEntry = !pinAdd && listSettled && addEntries.length === 1
+   190	  // `flowBusy` gates this exactly as it disables the equivalent menu entry: a
+   191	  // pick still being adopted owns the surface until it settles.
+   192	  useEffect(() => {
+   193	    if (open && addIsTheOnlyEntry && !flowBusy) openDirectoryFlow()
+   194	  }, [open, addIsTheOnlyEntry, flowBusy, openDirectoryFlow])
+   195	
+   196	  /** Owner side of the flow conversation: adopt keeps the flow open (busy) until the Host answers. */
+   197	  const flowOwner: DirectoryFlowOwnerProps = {
+   198	    open: flowOpen,
+   199	    busy: pickingFolder,
+   200	    onPicked: (path) => {
+   201	      setPickingFolder(true)
+   202	      void adoptDirectory(path).finally(() => { setPickingFolder(false) })
+   203	    },
+   204	    onCancel: () => { setFlowOpen(false) },
+   205	    onError: (message) => {
+   206	      setFlowOpen(false)
+   207	      setModalError(message)
+   208	      setErrorOpen(true)
+   209	    },
+   210	  }
+   211	
+   212	  const handleSelect = (id: string): void => {
+   213	    if (id === ADD_WORKSPACE) {
+   214	      openDirectoryFlow()
+   215	      return
+   216	    }
+   217	    onPick(id as WorkspaceId)
+   218	  }
+   219	
+   220	  return (
+   221	    <>
+   222	      <Menu
+   223	        open={open && !addIsTheOnlyEntry && !menuIsEmpty}
+   224	        anchor={null}
+   225	        items={items}
+   226	        {...pinAdd ? { footer: addEntries } : {}}
+   227	        search={showSearch ? {
+   228	          label: t('picker.search'),
+   229	          value: query,
+   230	          onChange: setQuery,
+   231	          emptyMessage: t('picker.noResults'),
+   232	          skipAutoFocusOnTouch: true,
+   233	        } : undefined}
+   234	        maxVisibleRows={pinAdd ? VISIBLE_WORKSPACE_ROWS : undefined}
+   235	        selectedId={selectedId}
+   236	        onSelect={handleSelect}
+   237	        onClose={onClose}
+   238	        side={side}
+   239	        portal
+   240	        anchorRef={anchorRef ?? absentAnchor}
+   241	      />
+   242	      {open && !addIsTheOnlyEntry && !menuIsEmpty && workspaceSnapshot.phase === 'pending' && <div className={css.menuStatus} role="status">{t('picker.loading')}</div>}
+   243	      {renderDirectoryFlow(flowOwner)}
+   244	      <Modal
+   245	        open={errorOpen}
+   246	        onClose={closeModal}
+   247	        closeLabel={t('close')}
+   248	        title={t('folderError.title')}
+   249	        footer={(
+   250	          <>
+   251	            <Button variant="outline" className={css.modalAction} onClick={closeModal}>{t('cancel')}</Button>
+   252	            {/* Retrying needs an occupant to serve the flow; without one the
+   253	              * button would open a flow nobody can answer or cancel. */}
+   254	            <Button variant="primary" className={css.modalAction} disabled={!flowAvailable} onClick={openDirectoryFlow}>{t('folderError.retry')}</Button>
+   255	          </>
+   256	        )}
+   257	      >
+   258	        <div className={css.modalError} role="alert">{modalError}</div>
+   259	      </Modal>
+   260	    </>
+   261	  )
+   262	}
+   263	
+   264	/**
+   265	 * The flow inputs both picker surfaces forward unchanged; each surface
+   266	 * supplies only the render function of its own directory-flow hole.
+   267	 */
+   268	type PickerSurfaceProps = Pick<
+   269	  WorkspacePickFlowProps,
+   270	  't' | 'open' | 'anchorRef' | 'useWorkspaces' | 'createWorkspace' | 'useDirectoryFlow' | 'selectedId' | 'onPick' | 'onClose'
+===== packages/client/ui-primitives/src/Menu.tsx:250-510
+   250	  const walkIndex = useRef<number | null>(null)
+   251	  /**
+   252	   * The control that had the keyboard when this menu opened — its own trigger,
+   253	   * which an anchor that wraps several controls (a split button) would not be
+   254	   * able to name by position.
+   255	   */
+   256	  const triggerRef = useRef<HTMLElement | null>(null)
+   257	  const selectingWithTab = useRef(false)
+   258	
+   259	  /**
+   260	   * Hand the keyboard back to the trigger that opened the menu — or, when the
+   261	   * anchor never held it, to the anchor's first button. Focus left on a removed
+   262	   * row otherwise falls to the page body, where the next Tab restarts from the
+   263	   * top of the page.
+   264	   * @param navigation - whether explicit keyboard traversal should retain its focus indicator.
+   265	   */
+   266	  const refocusAnchor = (navigation = false): void => {
+   267	    const remembered = triggerRef.current
+   268	    const trigger = returnFocus?.() ?? (remembered?.isConnected ? remembered : anchorRef?.current) ?? null
+   269	    const target = trigger !== null && document.contains(trigger) && !(trigger as HTMLButtonElement).disabled
+   270	      ? trigger : rootRef.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')
+   271	    if (target == null) return
+   272	    if (navigation) target.focus()
+   273	    else focusWithoutRing(target)
+   274	  }
+   275	
+   276	  /**
+   277	   * Post-selection focus, for the paths where the rows unmount with the list.
+   278	   * A selection whose owner keeps the menu open is left alone, and so is an
+   279	   * owner that moved focus itself (a presented file card hands it to its
+   280	   * preview button): only a keyboard left on the closing list (or on the body
+   281	   * its removal produced) comes back to the trigger.
+   282	   */
+   283	  const refocusAfterSelection = (): void => {
+   284	    const navigation = selectingWithTab.current
+   285	    queueMicrotask(() => {
+   286	      if (openRef.current && exitingRef.current === undefined) return
+   287	      const active = document.activeElement
+   288	      if (active === null || active === document.body || listRef.current?.contains(active) === true
+   289	        || submenu.contains(active)) refocusAnchor(navigation)
+   290	    })
+   291	  }
+   292	  const exitingRef = useRef(exiting)
+   293	  exitingRef.current = exiting
+   294	  const openRef = useRef(open)
+   295	  openRef.current = open
+   296	  const submenu = useMenuSubmenu({ open: open && exiting === undefined, items, footer, listRef, searchRowsRef, refocusAnchor })
+   297	  const submenuEvents = useRef<Pick<typeof submenu, 'contains' | 'activeList' | 'returnToParent'>>(submenu)
+   298	  submenuEvents.current = submenu
+   299	  const close = useRef(onClose)
+   300	  close.current = onClose
+   301	  const anchorName = `--dsh-menu-trigger-${menuId.replaceAll(':', '')}`
+   302	  const [externalAnchor, setExternalAnchor] = useState<HTMLElement | null>(null)
+   303	  const positioned = !portal || anchorRef === undefined || externalAnchor !== null
+   304	  // External refs can attach after this component or replace their element
+   305	  // without changing ref identity. Publish the anchor after all refs commit.
+   306	  useEffect(() => {
+   307	    if (!open || !portal || anchorRef === undefined) {
+   308	      setExternalAnchor(null)
+   309	      return
+   310	    }
+   311	    const element = anchorRef.current
+   312	    setExternalAnchor(element)
+   313	    if (element === null) return
+   314	    const previous = element.style.getPropertyValue('anchor-name')
+   315	    const priority = element.style.getPropertyPriority('anchor-name')
+   316	    element.style.setProperty('anchor-name', anchorName)
+   317	    return () => { element.style.setProperty('anchor-name', previous, priority) }
+   318	  })
+   319	  useEffect(() => {
+   320	    if (!open || !portal || exiting !== undefined) return
+   321	    const currentAnchor = (): HTMLElement | null => returnFocus?.() ?? (anchorRef === undefined ? rootRef.current : anchorRef.current)
+   322	    const element = currentAnchor()
+   323	    if (element === null) return
+   324	    let dismissed = false
+   325	    const check = (): void => {
+   326	      const current = currentAnchor()
+   327	      if (dismissed || (current !== null && current.isConnected && current.closest('[inert], [hidden]') === null)) return
+   328	      dismissed = true
+   329	      close.current()
+   330	    }
+   331	    const observer = new MutationObserver(check)
+   332	    observer.observe(element.ownerDocument.documentElement, {
+   333	      subtree: true, childList: true, attributes: true, attributeFilter: ['inert', 'hidden'],
+   334	    })
+   335	    check()
+   336	    return () => { observer.disconnect() }
+   337	  }, [open, portal, exiting, anchorRef, externalAnchor, returnFocus])
+   338	  const { arm: armClose, cancel: cancelClose } = usePointerGrace(onClose)
+   339	
+   340	  // Opening remembers where the keyboard was, so closing can hand it back to
+   341	  // that control — an anchor wrapping several (a split button) cannot be asked
+   342	  // for it by position. Declared before the autoFocus effect so the capture
+   343	  // sees the trigger, not the row autoFocus is about to focus.
+   344	  useEffect(() => {
+   345	    if (!open) return
+   346	    openedByTouch.current = touchModality()
+   347	    const active = document.activeElement
+   348	    triggerRef.current = active instanceof HTMLElement && active !== document.body
+   349	      && (anchorRef !== undefined || anchorPoint !== undefined || rootRef.current?.contains(active) === true)
+   350	      ? active : null
+   351	  }, [open])
+   352	
+   353	  useEffect(() => {
+   354	    if (open && positioned && exiting === undefined && hasSearch
+   355	      && !(skipAutoFocusOnTouch && openedByTouch.current)
+   356	      && !isBehindModal(triggerRef.current ?? rootRef.current)) {
+   357	      searchRef.current?.focus({ preventScroll: true })
+   358	    }
+   359	  }, [open, positioned, exiting, hasSearch, skipAutoFocusOnTouch])
+   360	
+   361	  useEffect(() => {
+   362	    if (!open || !positioned || exiting !== undefined || !autoFocus || hasSearch
+   363	      || listRef.current?.contains(document.activeElement) || submenu.contains(document.activeElement)) return
+   364	    const first = menuButtons(listRef.current)[0]
+   365	    walkIndex.current = first === undefined ? null : 0
+   366	    if (first !== undefined) focusWithoutRing(first)
+   367	  }, [open, autoFocus, hasSearch, items.length, footer?.length, positioned, exiting])
+   368	
+   369	  useEffect(() => {
+   370	    if (!open || exiting !== undefined) {
+   371	      walkIndex.current = null
+   372	      return
+   373	    }
+   374	    const composition = observeComposition(document)
+   375	    const onPointerDown = (e: PointerEvent) => {
+   376	      if (!(e.target instanceof Node) || (contextual && e.button === 2)) return
+   377	      // The portaled list is outside the anchor subtree; check both.
+   378	      if (rootRef.current?.contains(e.target) === true || anchorRef?.current?.contains(e.target) === true) return
+   379	      if (isExternalTrigger?.(e.target) === true) return
+   380	      if (listRef.current?.contains(e.target) === true || submenuEvents.current.contains(e.target)) return
+   381	      onClose()
+   382	    }
+   383	    // Activating another popup trigger closes this menu even when that trigger
+   384	    // isolates its presses from its owners, as the shared context-menu button
+   385	    // does: its pointerdown never reaches the listener above, so the
+   386	    // activating click is caught in the capture phase instead.
+   387	    const onOtherTrigger = (e: MouseEvent) => {
+   388	      const trigger = e.target instanceof Element ? e.target.closest('[aria-haspopup]') : null
+   389	      if (trigger === null || rootRef.current?.contains(trigger) === true || anchorRef?.current?.contains(trigger) === true) return
+   390	      if (isExternalTrigger?.(trigger) === true) return
+   391	      if (listRef.current?.contains(trigger) === true || submenuEvents.current.contains(trigger)) return
+   392	      onClose()
+   393	    }
+   394	    const onKeyDown = (e: KeyboardEvent) => {
+   395	      if (composition.guards(e) || isBehindModal(triggerRef.current ?? rootRef.current)
+   396	        || e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey) return
+   397	      // Where the keyboard is, computed once: the menu owns it when it holds a
+   398	      // row or sits on its anchor region.
+   399	      const focused = document.activeElement
+   400	      const inSearch = focused !== null && focused === searchRef.current
+   401	      const onClearSearch = !inSearch && searchFieldRef.current?.contains(focused) === true
+   402	      const insideList = listRef.current?.contains(focused) === true || submenuEvents.current.contains(focused)
+   403	      const anchored = focused === returnFocus?.() || anchorRef?.current?.contains(focused) === true
+   404	        || rootRef.current?.contains(focused) === true || insideList || (hasSearch && focused === triggerRef.current)
+   405	      if (inSearch && e.key === 'Enter' && !e.shiftKey) {
+   406	        e.preventDefault()
+   407	        if (!e.repeat) menuButtons(viewportRef.current).find(button =>
+   408	          button.getAttribute('role') === 'menuitem' && button.getAttribute('aria-disabled') !== 'true')?.click()
+   409	        return
+   410	      }
+   411	      if (e.key === 'Escape' && !e.shiftKey) {
+   412	        e.preventDefault()
+   413	        if (e.repeat) return
+   414	        if (submenuEvents.current.returnToParent()) return
+   415	        // Closing hands the keyboard back when the menu had it — and, as this
+   416	        // primitive always did for autoFocus menus, when it held the keyboard
+   417	        // and lost it again (a row that unmounted under it).
+   418	        onClose()
+   419	        if (anchored || autoFocus) refocusAnchor()
+   420	      }
+   421	      if (e.key === 'ArrowLeft' && anchored && submenuEvents.current.returnToParent()) {
+   422	        e.preventDefault()
+   423	        return
+   424	      }
+   425	      if (e.key === 'ArrowRight' && insideList && focused instanceof HTMLButtonElement
+   426	        && focused.getAttribute('aria-haspopup') === 'menu') {
+   427	        e.preventDefault()
+   428	        focused.click()
+   429	        return
+   430	      }
+   431	      // Tab settles like Enter and Shift+Tab leaves like Escape, so a menu's
+   432	      // keys mean what they mean in the composer. Only a keyboard already on
+   433	      // the trigger or inside the list is intercepted: Tab elsewhere on the
+   434	      // page keeps the browser's traversal even while a menu is open.
+   435	      if (e.key === 'Tab') {
+   436	        const list = submenuEvents.current.activeList(focused)
+   437	        if (list === null || !anchored) return
+   438	        if ((!e.shiftKey && inSearch && hasSearchClear) || (e.shiftKey && onClearSearch)) return
+   439	        if (e.shiftKey) {
+   440	          e.preventDefault()
+   441	          onClose()
+   442	          refocusAnchor(true)
+   443	          return
+   444	        }
+   445	        // Tab settles a focused row. Other controls inside the list keep
+   446	        // native traversal unless they belong to the search field.
+   447	        if (insideList && !inSearch && !onClearSearch) {
+   448	          if (focused instanceof Element && focused.getAttribute('role') === 'menuitem') {
+   449	            e.preventDefault()
+   450	            if (focused.getAttribute('aria-disabled') === 'true') {
+   451	              onClose()
+   452	              refocusAnchor(true)
+   453	              return
+   454	            }
+   455	            selectingWithTab.current = true
+   456	            try { (focused as HTMLElement).click() }
+   457	            finally { selectingWithTab.current = false }
+   458	          }
+   459	          return
+   460	        }
+   461	        const row = menuButtons(list)[0]
+   462	        if (row === undefined) {
+   463	          if (inSearch || onClearSearch) {
+   464	            e.preventDefault()
+   465	            searchRef.current?.focus()
+   466	          }
+   467	          return
+   468	        }
+   469	        e.preventDefault()
+   470	        row.focus()
+   471	        walkIndex.current = 0
+   472	        return
+   473	      }
+   474	      // Arrows walk the list whether or not the menu focused its first item on
+   475	      // open, so `autoFocus` chooses only that entry behavior. A keyboard still
+   476	      // on the anchor enters at the end the step comes from — unless it already
+   477	      // walked, in which case the walk resumes where it left off. The walk resumes
+   478	      // from where it last put focus, not from `document.activeElement`: a row
+   479	      // that refused focus (a hidden portal frame, a detached node) would
+   480	      // otherwise re-enter at the near end on every press and the walk would
+   481	      // alternate between two rows.
+   482	      if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return
+   483	      if (inSearch && (e.key === 'Home' || e.key === 'End')) return
+   484	      const list = submenuEvents.current.activeList(focused)
+   485	      if (list === null || !anchored) return
+   486	      const buttons = menuButtons(list)
+   487	      if (buttons.length === 0) return
+   488	      const index = buttons.indexOf(focused as HTMLButtonElement)
+   489	      const from = index >= 0 ? index : inSearch || onClearSearch ? null : walkIndex.current
+   490	      const next = e.key === 'Home' ? 0 : e.key === 'End' ? buttons.length - 1
+   491	        : from === null
+   492	          ? (e.key === 'ArrowDown' ? 0 : buttons.length - 1)
+   493	          : (from + (e.key === 'ArrowDown' ? 1 : -1) + buttons.length) % buttons.length
+   494	      e.preventDefault()
+   495	      walkIndex.current = next
+   496	      buttons[next]?.focus()
+   497	    }
+   498	    // A pointerdown inside a cross-origin iframe (a sandboxed HTML preview)
+   499	    // never reaches this document; the focus move it causes blurs the window
+   500	    // instead. Only that case closes: an app or tab switch leaves the
+   501	    // document's focus where it was, so activeElement is not an iframe.
+   502	    const onWindowBlur = () => {
+   503	      if (document.activeElement instanceof HTMLIFrameElement) onClose()
+   504	    }
+   505	    document.addEventListener('pointerdown', onPointerDown)
+   506	    document.addEventListener('click', onOtherTrigger, true)
+   507	    const onEscape = (event: KeyboardEvent): void => { if (event.key === 'Escape') onKeyDown(event) }
+   508	    const onOtherKey = (event: KeyboardEvent): void => { if (event.key !== 'Escape') onKeyDown(event) }
+   509	    document.addEventListener('keydown', onOtherKey)
+   510	    document.addEventListener('keydown', onEscape, true)
+===== packages/client/ui-primitives/src/Menu.module.css:25-225
+    25	  --dsh-menu-row-height: 34px;
+    26	}
+    27	
+    28	/* Primary cards grow with their content between compact and readable bounds. */
+    29	.list {
+    30	  position: absolute;
+    31	  top: calc(100% + 4px);
+    32	  left: 0;
+    33	  z-index: 100;
+    34	  min-width: min(144px, calc(100vw - 24px));
+    35	  max-width: min(360px, calc(100vw - 24px));
+    36	}
+    37	
+    38	/* Legacy slots can render no rows; keep empty context popups out of layout. */
+    39	.list[data-context-menu]:not([data-menu-popup]):not(:has([role='menuitem'])) {
+    40	  display: none;
+    41	}
+    42	
+    43	/* Every candidate reserves layout-window margins while browser zoom moves the page. */
+    44	.portal {
+    45	  --dsh-menu-window-top: max(12px, var(--dsh-frame-overlay-top, 12px));
+    46	  position: fixed;
+    47	  position-area: none;
+    48	  top: max(var(--dsh-menu-window-top), calc(anchor(bottom) + 4px));
+    49	  bottom: 12px;
+    50	  left: max(12px, anchor(left));
+    51	  right: 12px;
+    52	  justify-self: start;
+    53	  align-self: start;
+    54	  margin: 0;
+    55	  position-try-fallbacks: --dsh-menu-wide-below, --dsh-menu-above, --dsh-menu-wide-above, --dsh-menu-window, --dsh-menu-wide-window;
+    56	  width: max-content;
+    57	  height: fit-content;
+    58	  z-index: 1100;
+    59	}
+    60	.portal[data-anchor-side='top'] {
+    61	  top: var(--dsh-menu-window-top);
+    62	  bottom: max(12px, calc(anchor(top) + 4px));
+    63	  align-self: end;
+    64	  position-try-fallbacks: --dsh-menu-wide-above, --dsh-menu-below, --dsh-menu-wide-below, --dsh-menu-window, --dsh-menu-wide-window;
+    65	}
+    66	.portal[data-anchor-side='right'] {
+    67	  top: max(var(--dsh-menu-window-top), anchor(top));
+    68	  bottom: 12px;
+    69	  left: max(12px, calc(anchor(right) + 4px));
+    70	  right: 12px;
+    71	  position-try-fallbacks: --dsh-menu-left, --dsh-menu-wide-below, --dsh-menu-window, --dsh-menu-wide-window;
+    72	}
+    73	.portal[data-anchor-align='end']:not([data-anchor-side='right']) {
+    74	  left: 12px;
+    75	  right: max(12px, anchor(right));
+    76	  justify-self: end;
+    77	  --dsh-menu-wide-align: start;
+    78	}
+    79	.portal[data-match-anchor-width] { min-width: min(anchor-size(width), calc(100vw - 24px)); }
+    80	.portal[data-context-menu] { --dsh-menu-window-top: 12px; }
+    81	
+    82	@position-try --dsh-menu-below {
+    83	  top: max(var(--dsh-menu-window-top), calc(anchor(bottom) + 4px));
+    84	  bottom: 12px;
+    85	  align-self: start;
+    86	}
+    87	@position-try --dsh-menu-above {
+    88	  top: var(--dsh-menu-window-top);
+    89	  bottom: max(12px, calc(anchor(top) + 4px));
+    90	  align-self: end;
+    91	}
+    92	@position-try --dsh-menu-wide-below {
+    93	  top: max(var(--dsh-menu-window-top), calc(anchor(bottom) + 4px));
+    94	  bottom: 12px;
+    95	  left: 12px;
+    96	  right: 12px;
+    97	  align-self: start;
+    98	  justify-self: safe var(--dsh-menu-wide-align, end);
+    99	}
+   100	@position-try --dsh-menu-wide-above {
+   101	  top: var(--dsh-menu-window-top);
+   102	  bottom: max(12px, calc(anchor(top) + 4px));
+   103	  left: 12px;
+   104	  right: 12px;
+   105	  align-self: end;
+   106	  justify-self: safe var(--dsh-menu-wide-align, end);
+   107	}
+   108	@position-try --dsh-menu-left {
+   109	  left: 12px;
+   110	  right: max(12px, calc(anchor(left) + 4px));
+   111	  justify-self: end;
+   112	}
+   113	/* A tall card keeps its trigger alignment before horizontal clamping is needed. */
+   114	@position-try --dsh-menu-window {
+   115	  top: var(--dsh-menu-window-top);
+   116	  bottom: 12px;
+   117	  align-self: safe start;
+   118	}
+   119	
+   120	@position-try --dsh-menu-wide-window {
+   121	  top: var(--dsh-menu-window-top);
+   122	  left: 12px;
+   123	  right: 12px;
+   124	  bottom: 12px;
+   125	  align-self: safe start;
+   126	  justify-self: safe var(--dsh-menu-wide-align, end);
+   127	}
+   128	
+   129	/* Open above the anchor (empty-state workspace chip: figma 122:9481). */
+   130	.sideTop {
+   131	  top: auto;
+   132	  bottom: calc(100% + 4px);
+   133	}
+   134	
+   135	.alignEnd {
+   136	  left: auto;
+   137	  right: 0;
+   138	}
+   139	
+   140	/* Tall lists scroll within the layout viewport, independently of pinch zoom.
+   141	 * Child cards use their own body portal, so a scrolling parent never clips them. */
+   142	.scrollable {
+   143	  max-height: calc(100vh - 12px - max(12px, var(--dsh-frame-overlay-top, 12px)));
+   144	  max-height: calc(100dvh - 12px - max(12px, var(--dsh-frame-overlay-top, 12px)));
+   145	}
+   146	
+   147	.viewport {
+   148	  display: flex;
+   149	  flex-direction: column;
+   150	  min-height: 0;
+   151	  max-height: calc(var(--dsh-menu-visible-rows) * var(--dsh-menu-row-height));
+   152	}
+   153	
+   154	.scrollable .viewport {
+   155	  overflow-y: auto;
+   156	}
+   157	
+   158	/* Pinned rows below the scroll region; l2 hairline (l1 is near-invisible on
+   159	 * the menu surface) mirrors the .separator spacing. */
+   160	.footer {
+   161	  flex: none;
+   162	  display: flex;
+   163	  flex-direction: column;
+   164	  margin-top: 3px;
+   165	  padding-top: 3px;
+   166	  border-top: 0.5px solid var(--dsw-alias-border-l2);
+   167	}
+   168	
+   169	.list[data-context-menu] .footer:has(> .separator:first-child) {
+   170	  margin-top: 0;
+   171	  padding-top: 0;
+   172	  border-top: none;
+   173	}
+   174	
+   175	.searchRows {
+   176	  display: flex;
+   177	  flex-direction: column;
+   178	  min-height: 0;
+   179	}
+   180	
+   181	.list:has(> .search) {
+   182	  min-width: min(216px, calc(100vw - 24px));
+   183	}
+   184	
+   185	.search {
+   186	  --dsh-search-field-height: var(--dsh-menu-row-height);
+   187	}
+   188	
+   189	.searchStatus {
+   190	  box-sizing: border-box;
+   191	  min-block-size: var(--dsh-menu-row-height);
+   192	  display: flex;
+   193	  align-items: center;
+   194	  padding: 6px 8px;
+   195	  font-size: 13px;
+   196	  line-height: 20px;
+   197	  color: var(--dsw-alias-label-secondary);
+   198	}
+   199	
+   200	.itemWrap {
+   201	  position: relative;
+   202	}
+   203	
+   204	/* Menu cell: compact text, icon, and selection spacing. */
+   205	.item {
+   206	  display: flex;
+   207	  align-items: center;
+   208	  gap: 6px;
+   209	  width: 100%;
+   210	  min-height: var(--dsh-menu-row-height);
+   211	  padding: 6px 8px;
+   212	  border: none;
+   213	  border-radius: var(--dsw-radius-md);
+   214	  background: transparent;
+   215	  cursor: pointer;
+   216	  font-size: 13px;
+   217	  line-height: 20px;
+   218	  color: var(--dsw-alias-label-primary);
+   219	  text-align: left;
+   220	}
+   221	
+   222	@media (hover: hover) {
+   223	  .item:hover:not(:disabled):not([aria-disabled='true']) {
+   224	    background: var(--dsw-alias-interactive-bg-hover);
+   225	  }
+===== packages/client/ui-primitives/src/SearchField.module.css:1-60
+     1	.field {
+     2	  flex: none;
+     3	  display: flex;
+     4	  align-items: center;
+     5	  gap: 6px;
+     6	  width: 100%;
+     7	  height: calc(var(--dsh-search-field-height, 32px) + 3px + 0.5px);
+     8	  margin: 0;
+     9	  margin-block-end: 3px;
+    10	  padding: 0 8px 3px;
+    11	  box-sizing: border-box;
+    12	  border-block-end: 0.5px solid var(--dsw-alias-border-l2);
+    13	  background: transparent;
+    14	  cursor: text;
+    15	  color: var(--dsw-alias-label-tertiary);
+    16	  overflow: hidden;
+    17	}
+    18	
+    19	.leading,
+    20	.clear {
+    21	  flex: none;
+    22	  display: inline-flex;
+    23	  align-items: center;
+    24	  justify-content: center;
+    25	  border: none;
+    26	  border-radius: var(--dsw-radius-sm);
+    27	  padding: 0;
+    28	  background: transparent;
+    29	}
+    30	
+    31	.leading {
+    32	  width: 14px;
+    33	  color: var(--dsw-alias-menu-icon);
+    34	}
+    35	
+    36	.clear {
+    37	  cursor: pointer;
+    38	  width: 24px;
+    39	  height: 24px;
+    40	  color: var(--dsw-alias-label-secondary);
+    41	}
+    42	
+    43	.clear:focus-visible {
+    44	  outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+    45	  outline-offset: -2px;
+    46	}
+    47	
+    48	@media (hover: hover) {
+    49	  .clear:hover {
+    50	    background: var(--dsw-alias-interactive-bg-hover);
+    51	  }
+    52	}
+    53	
+    54	.input {
+    55	  flex: 1;
+    56	  width: 0;
+    57	  min-width: 0;
+    58	  border: none;
+    59	  outline: none;
+    60	  background: transparent;
+===== packages/client/ui-conversation/src/client/skeleton/ConversationContent.tsx:100-160
+   100	    session === undefined || inputState === undefined ? undefined : { session, input: inputState }
+   101	
+   102	  // The chip is a selector; label resolution walks the flow top-down:
+   103	  //   1. a just-picked workspace (pending) → its title;
+   104	  //   2. cold start, no session yet → placeholder ("Choose workspace");
+   105	  //   3. the blank session's workspace is in the list → its title;
+   106	  //   4. list still loading → cwd folder name bridges so the title does not
+   107	  //      flash on refresh (empty cwd → placeholder);
+   108	  //   5. list ready but no owning workspace (deleted from the sidebar) →
+   109	  //      placeholder, never the deleted folder's name via cwd.
+   110	  // A title still automatic reads in the reader's language, matching the
+   111	  // sidebar row the same Workspace has there.
+   112	  const storedChipTitle = pendingWorkspace?.title
+   113	    ?? (sessionId === undefined
+   114	      ? undefined
+   115	      : sessionWorkspace?.title
+   116	        ?? (workspaces.phase === 'ready' || cwd === undefined || cwd === ''
+   117	          ? undefined
+   118	          : workspaceLabel(cwd)))
+   119	  const chipTitle = storedChipTitle === undefined
+   120	    ? undefined
+   121	    : workspaceDisplayTitle(storedChipTitle, t('workspace.defaultName'))
+   122	
+   123	  const heroWorkspaceRow = (
+   124	    <div className={css.heroWorkspaceRow}>
+   125	      <WorkspaceChip
+   126	        buttonRef={pickerAnchor}
+   127	        label={chipTitle}
+   128	        menuOpen={pickerOpen}
+   129	        onClick={() => { setPickerOpen(open => !open) }}
+   130	        t={t}
+   131	      />
+   132	      {renderSlot('conversation.hero.workspace', {
+   133	        open: pickerOpen,
+   134	        anchorRef: pickerAnchor,
+   135	        selectedId: pendingWorkspaceId ?? sessionWorkspace?.workspaceId,
+   136	        onPick: (workspaceId) => {
+   137	          setPickerOpen(false)
+   138	          setPendingWorkspaceId(workspaceId)
+   139	          void props.onWorkspaceSelected(workspaceId, moveDraft).catch(() => {
+   140	            setPendingWorkspaceId(current => current === workspaceId ? undefined : current)
+   141	          })
+   142	        },
+   143	        onClose: () => { setPickerOpen(false) },
+   144	      })}
+   145	      {renderSlot('conversation.hero.agentPreset', {})}
+   146	      {sessionId === undefined ? null : <div className={css.heroOptions}>{renderSlot('conversation.hero.options', {})}</div>}
+   147	    </div>
+   148	  )
+   149	
+   150	  // The placeholder chip ("Choose workspace") and the Workspace-trigger input travel
+   151	  // together: no workspace picked yet (cold start, no session at all), or a
+   152	  // blank session whose workspace vanished (deleted from the sidebar). The
+   153	  // bar is ONE session-maybe slot rendered unconditionally — inert is a prop,
+   154	  // not a different tree, so the textarea DOM survives the transition.
+   155	  const inert = sessionId === undefined || (hero && chipTitle === undefined)
+   156	  // A raised block is the same inert posture with the blocker's own reason:
+   157	  // one disabled textarea, never a second tree. The no-workspace state wins
+   158	  // when both hold — picking a workspace is the earlier prerequisite.
+   159	  const blocked = !inert && composerBlock !== undefined
+   160	  const inputBar = renderSlot('conversation.composer.bar', {
+===== packages/client/ui-conversation/src/client/skeleton/ConversationRoot.module.css:680-710
+   680	     8 above the card (its margin-top restores 12 under the hero chrome). */
+   681	  gap: 8px;
+   682	  /* Foot inside the centered box floats the stack a bit above true center. */
+   683	  padding-bottom: 32px;
+   684	  /* Card cap + both clearances: the hero input card lands at exactly the same
+   685	     width as the docked composer at every viewport. */
+   686	  width: min(calc(var(--dsh-composer-card-max-width) + 2 * var(--dsh-composer-side-clearance)), 100%);
+   687	  z-index: 1;
+   688	}
+   689	
+   690	.heroWorkspaceRow {
+   691	  display: flex;
+   692	  align-items: center;
+   693	  gap: 2px;
+   694	  min-width: 0;
+   695	  margin-top: 4px;
+   696	  /* figma drew px 8; left nudged +12 so the chip's folder glyph lines up
+   697	     closer to the card's inner controls below; right keeps the trailing
+   698	     preset seat off the card edge. */
+   699	  padding: 0 16px 0 20px;
+   700	}
+   701	
+   702	/* Plugin options share the row, pushed to its right edge. */
+   703	.heroOptions {
+   704	  display: flex;
+   705	  flex: none;
+   706	  align-items: center;
+   707	  gap: 2px;
+   708	  min-width: 0;
+   709	  margin-left: auto;
+   710	}
+===== packages/client/ui-conversation/src/client/skeleton/HeroShell.module.css:140-185
+   140	  z-index: 10;
+   141	  display: flex;
+   142	  align-items: center;
+   143	  min-width: 0;
+   144	  /* figma 75:8208 workspace row: px 8 above the card. */
+   145	  padding-left: 8px;
+   146	}
+   147	
+   148	/* Folder + label + chevron — transparent at rest; fill only on hover / open.
+   149	   Overflow-driven degradation, no breakpoint: the label shrinks with an
+   150	   ellipsis down to nothing, so folder and chevron always sit snug against
+   151	   whatever text remains — full text, ellipsized text, or none. */
+   152	.workspace {
+   153	  display: inline-flex;
+   154	  align-items: center;
+   155	  gap: 4px;
+   156	  max-width: min(100%, 360px);
+   157	  min-height: 28px;
+   158	  padding: 0 8px;
+   159	  border: none;
+   160	  border-radius: var(--dsw-radius-sm);
+   161	  background: transparent;
+   162	  color: var(--dsw-alias-label-primary);
+   163	  font-size: 13px;
+   164	  line-height: 20px;
+   165	  font-weight: 500;
+   166	  cursor: pointer;
+   167	}
+   168	
+   169	.workspace[aria-expanded='true'] {
+   170	  background: var(--dsw-alias-interactive-bg-hover);
+   171	}
+   172	
+   173	@media (hover: hover) {
+   174	  .workspace:not(:disabled):hover {
+   175	    background: var(--dsw-alias-interactive-bg-hover);
+   176	  }
+   177	}
+   178	
+   179	/* Locked form (bound guidance state): a static echo — no hover feedback, no
+   180	   pointer affordance; label keeps full contrast. */
+   181	.workspace:disabled {
+   182	  cursor: default;
+   183	}
+   184	
+   185	.folder {
+===== packages/client/ui-workspace/src/client/WorkspacePicker.module.css:1-60
+     1	/* The adoption error dialog's footer and message styles; the dialog itself is
+     2	 * the shared Modal (same figma dialog family as the browser's own dialogs). */
+     3	.modalAction {
+     4	  min-width: 72px;
+     5	}
+     6	
+     7	.modalError,
+     8	.menuStatus {
+     9	  margin-top: 8px;
+    10	  font-size: 12px;
+    11	  line-height: 18px;
+    12	}
+    13	
+    14	.modalError {
+    15	  color: var(--dsw-alias-state-error-primary);
+    16	}
+    17	
+    18	.menuStatus,
+    19	.pathSuffix {
+    20	  color: var(--dsw-alias-label-secondary);
+    21	}
+    22	
+    23	/* A same-titled Workspace row: the title shrinks first and the path suffix
+    24	 * keeps at least the leading segments that tell the rows apart. */
+    25	.disambiguated {
+    26	  display: flex;
+    27	  gap: 4px;
+    28	  min-width: 0;
+    29	}
+    30	
+    31	.title,
+    32	.pathSuffix {
+    33	  min-width: 0;
+    34	  overflow: hidden;
+    35	  text-overflow: ellipsis;
+    36	}
+    37	
+    38	.pathSuffix {
+    39	  flex: none;
+    40	  max-width: 75%;
+    41	}
+===== packages/api/workspace-controller/src/default-workspace.ts:1-45
+     1	/**
+     2	 * Fixed first-use Workspace naming, shared by the Host that creates the
+     3	 * directory and by browser consumers that label the resulting row. A pure fold
+     4	 * with no imports, so client bundles inline it instead of requesting a
+     5	 * module-table row this package does not publish.
+     6	 * @module @deepseek-ai/dsh-api-workspace-controller/default-workspace
+     7	 */
+     8	
+     9	/**
+    10	 * Leaf directory name of the first-use Workspace under
+    11	 * `<Documents>/deepseek-harness`. Language-neutral, so one installation keeps
+    12	 * one on-disk path across language switches. The registry derives the initial
+    13	 * title from this same segment, which is the title
+    14	 * {@link workspaceDisplayTitle} recognizes as automatic.
+    15	 */
+    16	export const DEFAULT_WORKSPACE_DIRECTORY = 'default-workspace'
+    17	
+    18	/**
+    19	 * The text one Workspace is labeled with. A Workspace still carrying the
+    20	 * automatic first-use title reads as the caller's localized default name; every
+    21	 * other title reads verbatim in every language. A title the user typed as
+    22	 * exactly {@link DEFAULT_WORKSPACE_DIRECTORY} is labeled as the default too;
+    23	 * nothing else depends on the distinction.
+    24	 * @param title - stored Workspace title.
+    25	 * @param localizedDefault - the default Workspace name in the active language.
+    26	 * @returns the title to display.
+    27	 */
+    28	export function workspaceDisplayTitle(title: string, localizedDefault: string): string {
+    29	  return title === DEFAULT_WORKSPACE_DIRECTORY ? localizedDefault : title
+    30	}
+===== packages/util/text-search/src/index.ts:85-215
+    85	
+    86	/** Letters with a built-in stroke that decomposition leaves intact, mapped to their base letter. */
+    87	const STROKED: Readonly<Record<string, string>> = {
+    88	  'ø': 'o', 'Ø': 'O', 'ł': 'l', 'Ł': 'L', 'đ': 'd', 'Đ': 'D', 'ð': 'd', 'Ð': 'D', 'ı': 'i', 'ħ': 'h', 'Ħ': 'H', 'ŧ': 't', 'Ŧ': 'T',
+    89	}
+    90	const STROKED_CHAR = /[øØłŁđĐðÐıħĦŧŦ]/gu
+    91	
+    92	/** Width- and diacritic-insensitive form that keeps case, so camel-case humps survive for word starts. */
+    93	function strip(value: string): string {
+    94	  // Printable ASCII has no width forms or combining marks, and most keys are ASCII.
+    95	  if (PRINTABLE_ASCII.test(value)) return value
+    96	  return value.normalize('NFKD').replace(DIACRITIC, '').normalize('NFKC').replace(STROKED_CHAR, char => STROKED[char] as string)
+    97	}
+    98	
+    99	/** Case-, width-, and diacritic-insensitive form used for substring tests. */
+   100	function fold(value: string): string {
+   101	  return strip(value).toLowerCase()
+   102	}
+   103	
+   104	/** One fuzzy key prepared at build; word starts and fuzzysort targets fill in on first fuzzy attempt. */
+   105	interface PreparedName {
+   106	  readonly stripped: string
+   107	  readonly folded: string
+   108	  /** Word-start positions of `stripped`, computed on the first fuzzy attempt. */
+   109	  starts: readonly number[] | undefined
+   110	  /** fuzzysort targets of `stripped` from one word start onward, prepared on first use. */
+   111	  readonly tails: Map<number, Prepared>
+   112	}
+   113	
+   114	/** One item's keys prepared at build. */
+   115	interface PreparedKeys {
+   116	  readonly fuzzy: readonly PreparedName[]
+   117	  readonly substring: readonly string[]
+   118	}
+   119	
+   120	/** One query term in the two forms the tiers compare. */
+   121	interface Term {
+   122	  readonly stripped: string
+   123	  readonly folded: string
+   124	}
+   125	
+   126	/** Prepared key strings of one index, by original string; an update reuses the entries its items still use. */
+   127	interface Preparations {
+   128	  readonly fuzzy: Map<string, PreparedName>
+   129	  readonly substring: Map<string, string>
+   130	}
+   131	
+   132	/**
+   133	 * Prepare one item's keys, reusing an earlier index's preparation of the same string.
+   134	 * @param keys - the item's search text.
+   135	 * @param reuse - preparations of the index being updated, if any.
+   136	 * @param into - preparations of the index being built; receives every string this item uses.
+   137	 */
+   138	function prepareKeys(keys: SearchKeys, reuse: Preparations | undefined, into: Preparations): PreparedKeys {
+   139	  const fuzzy = (keys.fuzzy ?? []).flatMap((value) => {
+   140	    if (value === undefined || value === '') return []
+   141	    let name = into.fuzzy.get(value) ?? reuse?.fuzzy.get(value)
+   142	    if (name === undefined) {
+   143	      const stripped = strip(value)
+   144	      name = { stripped, folded: stripped.toLowerCase(), starts: undefined, tails: new Map() }
+   145	    }
+   146	    into.fuzzy.set(value, name)
+   147	    return [name]
+   148	  })
+   149	  const substring = (keys.substring ?? []).flatMap((value) => {
+   150	    if (value === undefined || value === '') return []
+   151	    const folded = into.substring.get(value) ?? reuse?.substring.get(value) ?? fold(value)
+   152	    into.substring.set(value, folded)
+   153	    return [folded]
+   154	  })
+   155	  return { fuzzy, substring }
+   156	}
+   157	
+   158	/** Prepare every item's keys. */
+   159	function build<T>(items: readonly T[], keys: (item: T) => SearchKeys, reuse: Preparations | undefined): {
+   160	  readonly keys: readonly PreparedKeys[]
+   161	  readonly preparations: Preparations
+   162	} {
+   163	  const preparations: Preparations = { fuzzy: new Map(), substring: new Map() }
+   164	  return { keys: items.map(item => prepareKeys(keys(item), reuse, preparations)), preparations }
+   165	}
+   166	
+   167	/** Whether every character of `term` occurs in `text` in order; a cheap filter before fuzzysort. */
+   168	function inOrder(term: string, text: string): boolean {
+   169	  let at = 0
+   170	  for (const char of term) {
+   171	    at = text.indexOf(char, at)
+   172	    if (at === -1) return false
+   173	    at += char.length
+   174	  }
+   175	  return true
+   176	}
+   177	
+   178	/**
+   179	 * The best fuzzysort score of a term over the subsequences of `name` that start at a word start.
+   180	 * fuzzysort reports one alignment per target, so each word start whose character equals the term's
+   181	 * first character is tried as its own target.
+   182	 */
+   183	function fuzzyNameScore(term: Term, name: PreparedName): number | undefined {
+   184	  if (!inOrder(term.folded, name.folded)) return undefined
+   185	  if (name.starts === undefined) {
+   186	    const starts: number[] = []
+   187	    let index = 0
+   188	    for (const char of name.stripped) {
+   189	      if (wordStart(name.stripped, index)) starts.push(index)
+   190	      index += char.length
+   191	    }
+   192	    name.starts = starts
+   193	  }
+   194	  const first = codePointAt(term.stripped, 0).toLowerCase()
+   195	  let best: number | undefined
+   196	  for (const start of name.starts) {
+   197	    if (codePointAt(name.stripped, start).toLowerCase() !== first) continue
+   198	    let tail = name.tails.get(start)
+   199	    if (tail === undefined) {
+   200	      // An uncached target: fuzzysort's own target cache would grow with every distinct name for the process lifetime.
+   201	      tail = fuzzysort.prepare(name.stripped.slice(start))
+   202	      name.tails.set(start, tail)
+   203	    }
+   204	    const result = fuzzysort.single(term.stripped, tail)
+   205	    if (result !== null && wordStart(name.stripped, start + (result.indexes[0] as number))) {
+   206	      best = best === undefined ? result.score : Math.max(best, result.score)
+   207	    }
+   208	  }
+   209	  return best
+   210	}
+   211	
+   212	/** The best score of one term over one item's keys, or undefined when no key matches. */
+   213	function termScore(term: Term, keys: PreparedKeys): number | undefined {
+   214	  let best: number | undefined
+   215	  const take = (score: number): void => { best = best === undefined ? score : Math.max(best, score) }

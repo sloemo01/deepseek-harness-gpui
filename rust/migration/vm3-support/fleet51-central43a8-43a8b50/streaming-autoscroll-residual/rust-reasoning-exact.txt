@@ -1,0 +1,94 @@
+--- rust/crates/client/ui-chat/src/units/u116b/reasoning.rs:95-133 @ 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0
+    95	/// Prepared reasoning-row state independent of the widget toolkit.
+    96	#[derive(Clone, Debug, PartialEq, Eq)]
+    97	pub struct ReasoningRowModel {
+    98	    pub raw_text: String,
+    99	    pub text: String,
+   100	    pub running: bool,
+   101	    pub expanded: bool,
+   102	    pub hidden: bool,
+   103	    pub summary: String,
+   104	    pub preview: bool,
+   105	}
+   106	
+   107	/// Apply the exact preparation, hidden-signature, summary, and preview rules.
+   108	pub fn reasoning_row_model(
+   109	    raw_text: impl Into<String>,
+   110	    running: bool,
+   111	    expanded: bool,
+   112	    settled_reasoning_preview: bool,
+   113	) -> ReasoningRowModel {
+   114	    let raw_text = raw_text.into();
+   115	    let text = reasoning_text(&raw_text).to_owned();
+   116	    let hidden = text != raw_text && text.trim().is_empty();
+   117	    let summary_text = if running {
+   118	        latest_completed_paragraph_first_line(&text)
+   119	    } else {
+   120	        first_line(&text).to_owned()
+   121	    };
+   122	    let summary = summary_text.replace("**", "");
+   123	    let preview = !expanded && !summary.is_empty() && (running || settled_reasoning_preview);
+   124	    ReasoningRowModel {
+   125	        raw_text,
+   126	        text,
+   127	        running,
+   128	        expanded,
+   129	        hidden,
+   130	        summary,
+   131	        preview,
+   132	    }
+   133	}
+--- rust/crates/client/ui-chat/src/units/u116b/reasoning.rs:169-221 @ 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0
+   169	    if model.preview {
+   170	        header = header
+   171	            .child(
+   172	                div()
+   173	                    .flex_none()
+   174	                    .size(px(2.0))
+   175	                    .mx(px(8.0))
+   176	                    .rounded(px(1.0))
+   177	                    .bg(palette.alias_label_caption),
+   178	            )
+   179	            .child(
+   180	                div()
+   181	                    .flex_1()
+   182	                    .min_w_0()
+   183	                    .overflow_hidden()
+   184	                    .whitespace_nowrap()
+   185	                    .text_color(palette.alias_label_tertiary)
+   186	                    .child(
+   187	                        div()
+   188	                            .overflow_hidden()
+   189	                            .text_ellipsis()
+   190	                            .when(model.running, |element| {
+   191	                                element.text_color(palette.alias_label_shimmer)
+   192	                            })
+   193	                            .child(model.summary.clone()),
+   194	                    ),
+   195	            );
+   196	    }
+   197	    let header = action_control(
+   198	        ElementId::Name(format!("reasoning-row-{key}").into()),
+   199	        header,
+   200	        toggle,
+   201	        cx,
+   202	    );
+   203	    let mut root = div().flex().flex_col().min_w_0().child(header);
+   204	    if !model.expanded {
+   205	        root = root.h(px(24.0 + delta));
+   206	    }
+   207	    if model.expanded {
+   208	        let body = expanded_body.unwrap_or_else(|| markdown_document(&model.text, None, cx));
+   209	        root = root.child(
+   210	            div()
+   211	                .min_w_0()
+   212	                .pt(px(4.0))
+   213	                .pb(px(4.0))
+   214	                .pl(px(22.0))
+   215	                .text_size(px(13.0))
+   216	                .line_height(px(20.0))
+   217	                .text_color(palette.alias_label_secondary)
+   218	                .child(body),
+   219	        );
+   220	    }
+   221	    root.into_any_element()

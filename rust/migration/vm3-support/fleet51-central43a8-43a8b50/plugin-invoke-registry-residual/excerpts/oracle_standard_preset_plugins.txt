@@ -1,0 +1,47 @@
+--- oracle packages/bundle/web-app/presets/standard.patch.yml lines 21-29
+   21	          - id: tool-bash
+   22	            name: '@deepseek-ai/dsh-tool-bash'
+   23	            disabled: !!js process.platform === 'win32'
+   24	          - id: tool-pwsh
+   25	            name: '@deepseek-ai/dsh-tool-pwsh'
+   26	            disabled: !!js process.platform !== 'win32'
+   27	          - id: tool-fs
+   28	            name: '@deepseek-ai/dsh-tool-fs'
+   29	            config:
+--- oracle packages/bundle/web-app/presets/standard.patch.yml lines 47-59
+   47	          - id: command-goal
+   48	            name: '@deepseek-ai/dsh-command-goal'
+   49	          - id: tool-goal
+   50	            name: '@deepseek-ai/dsh-tool-goal'
+   51	          - id: planning
+   52	            name: cordis:group
+   53	            group: true
+   54	            isolate:
+   55	              planMode: true
+   56	            config:
+   57	              - id: plan-mode
+   58	                name: '@deepseek-ai/dsh-plan-mode'
+   59	                config:
+--- oracle packages/bundle/web-app/presets/standard.patch.yml lines 72-83
+   72	          - id: compaction
+   73	            name: cordis:group
+   74	            group: true
+   75	            isolate:
+   76	              compaction: true
+   77	              toolResultPruner: true
+   78	            config:
+   79	              - id: compaction-basic
+   80	                name: '@deepseek-ai/dsh-compaction-basic'
+   81	              - id: command-compact
+   82	                name: '@deepseek-ai/dsh-command-compact'
+   83	              - id: tool-result-pruner
+--- oracle packages/bundle/web-app/presets/standard.patch.yml lines 128-136
+  128	          - id: tool-cordis
+  129	            name: '@deepseek-ai/dsh-tool-cordis'
+  130	          - id: present
+  131	            name: '@deepseek-ai/dsh-tool-present'
+  132	          - id: tool-office
+  133	            name: '@deepseek-ai/dsh-tool-office'
+  134	          - id: tool-plugin-manager
+  135	            name: '@deepseek-ai/dsh-plugin-manager/tools'
+  136	            disabled: !!js "!ctx.get('profileContext')"

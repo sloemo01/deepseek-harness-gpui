@@ -1,0 +1,761 @@
+  6000	            cx.new(|cx| ThemeAppearanceRow::new(theme_runtime.clone(), locale.code(), cx));
+  6001	        let font_settings_group =
+  6002	            cx.new(|cx| FontSettingsGroup::new(theme_runtime.clone(), locale.code(), window, cx));
+  6003	        let transcript_bridge = host_bridge.clone();
+  6004	        let transcript_events = host_events.clone();
+  6005	        let transcript_settings = cx.new(|_| {
+  6006	            TranscriptViewRowView::new(Arc::new(move |selection, _, _| {
+  6007	                let (key, value) = match selection {
+  6008	                    TranscriptPreferenceSelection::Mode(mode) => ("transcriptView", mode.as_str()),
+  6009	                    TranscriptPreferenceSelection::CollapseTiming(timing) => {
+  6010	                        ("collapseTiming", timing.as_str())
+  6011	                    }
+  6012	                    TranscriptPreferenceSelection::FoldedReplies(replies) => {
+  6013	                        ("foldedReplies", replies.as_str())
+  6014	                    }
+  6015	                };
+  6016	                transcript_bridge.spawn_rpc(
+  6017	                    "settings/mutate",
+  6018	                    vec![
+  6019	                        json!("ui-chat"),
+  6020	                        json!([{ "op": "set", "path": [key], "value": value }]),
+  6021	                    ],
+  6022	                    transcript_events.clone(),
+  6023	                );
+  6024	            }))
+  6025	        });
+  6026	        let enter_bridge = host_bridge.clone();
+  6027	        let enter_events = host_events.clone();
+  6028	        let enter_behavior_row = cx.new(|cx| {
+  6029	            EnterBehaviorRow::new(
+  6030	                InputSubmitMode::Queue,
+  6031	                move |behavior| {
+  6032	                    let value = match behavior {
+  6033	                        InputSubmitMode::Queue => "queue",
+  6034	                        InputSubmitMode::Steer => "steer",
+  6035	                    };
+  6036	                    enter_bridge.spawn_rpc(
+  6037	                        "settings/mutate",
+  6038	                        vec![
+  6039	                            json!("ui-conversation"),
+  6040	                            json!([{ "op": "set", "path": ["busyEnter"], "value": value }]),
+  6041	                        ],
+  6042	                        enter_events.clone(),
+  6043	                    );
+  6044	                },
+  6045	                cx,
+  6046	            )
+  6047	        });
+  6867	    fn project_permission_picker(&mut self, cx: &mut Context<Self>) {
+  6868	        let configured = self
+  6869	            .setting("permission", "defaultPreset")
+  6870	            .and_then(Value::as_str)
+  6871	            .map(str::to_owned);
+  6872	        let revision = self
+  6873	            .settings_values
+  6874	            .get("permission")
+  6875	            .and_then(|namespace| namespace.get("revision"))
+  6876	            .and_then(Value::as_u64)
+  6877	            .unwrap_or(0);
+  6878	        let catalog = self.permission_directory.value().cloned().or_else(|| {
+  6879	            self.permission_directory
+  6880	                .failure()
+  6881	                .map(|_| permission_domain::Catalog {
+  6882	                    session_options: Vec::new(),
+  6883	                    default_options: Vec::new(),
+  6884	                    default_preset: String::new(),
+  6885	                })
+  6886	        });
+  6887	        let locale = cx.global::<Catalog>().locale();
+  6888	        let writable = self.settings_writable;
+  6889	        self.permission_picker.update(cx, |picker, cx| {
+  6890	            picker.project(
+  6891	                catalog,
+  6892	                PermissionSurface::Settings {
+  6893	                    configured,
+  6894	                    revision,
+  6895	                    writable,
+  6896	                },
+  6897	                locale,
+  6898	                cx,
+  6899	            );
+  6900	        });
+  6901	    }
+  7708	        let writable = self.settings_writable;
+  7709	        self.appearance_row.update(cx, |row, cx| {
+  7710	            row.set_writable(writable, cx);
+  7711	            row.sync(cx);
+  7712	        });
+  7713	        self.font_settings_group.update(cx, |row, cx| {
+  7714	            row.set_writable(writable, cx);
+  7715	            row.sync(cx);
+  7716	        });
+  7717	        let transcript_mode = TranscriptViewMode::parse_saved(
+  7718	            self.setting("ui-chat", "transcriptView")
+  7719	                .and_then(Value::as_str),
+  7720	            TranscriptViewMode::Standard,
+  7721	        );
+  7722	        let collapse_timing = self
+  7723	            .setting("ui-chat", "collapseTiming")
+  7724	            .and_then(Value::as_str)
+  7725	            .and_then(CollapseTiming::parse)
+  7726	            .unwrap_or_default();
+  7727	        let folded_replies = self
+  7728	            .setting("ui-chat", "foldedReplies")
+  7729	            .and_then(Value::as_str)
+  7730	            .and_then(FoldedReplies::parse)
+  7731	            .unwrap_or_default();
+  7732	        self.transcript_settings.update(cx, |view, cx| {
+  7733	            view.mode = transcript_mode;
+  7734	            view.collapse_timing = collapse_timing;
+  7735	            view.folded_replies = folded_replies;
+  7736	            view.width = self.last_viewport;
+  7737	            cx.notify();
+  7738	        });
+  7739	        if let Some(behavior) = self
+  7740	            .setting("ui-conversation", "busyEnter")
+  7741	            .and_then(Value::as_str)
+  7742	        {
+  7743	            let behavior = match behavior {
+  7744	                "steer" => Some(InputSubmitMode::Steer),
+  7745	                "queue" => Some(InputSubmitMode::Queue),
+  7746	                _ => None,
+  7747	            };
+  7748	            if let Some(behavior) = behavior {
+  7749	                self.enter_behavior_row.update(cx, |row, cx| {
+  7750	                    row.sync(behavior, cx);
+  7751	                });
+  7752	            }
+  7753	        }
+  7754	        if let Some(enabled) = self
+  7755	            .setting("ui-settings", "enabled")
+  7756	            .and_then(Value::as_bool)
+  7757	        {
+  7758	            self.developer_tools = enabled;
+  7759	            self.agent_preset_developer_tools.set(enabled);
+  7760	            if !enabled {
+  7761	                *self.agent_preset_stage.borrow_mut() = AgentPresetStage::default();
+  7762	                let seat = self.agent_preset_seat_controller.clone();
+  7763	                cx.spawn(async move |_, _| {
+  7764	                    seat.apply().await;
+  7765	                })
+  7766	                .detach();
+  7767	            }
+  7768	            self.reconcile_agent_preset_coding_tools(cx);
+  7769	        }
+  7770	        if let Some(enabled) = self
+  7771	            .setting("session-log-deepseek", "enabled")
+  7772	            .and_then(Value::as_bool)
+  7773	        {
+  7774	            self.session_log_upload = enabled;
+  7775	        }
+  7776	        self.sync_account_onboarding(cx);
+  7777	        if let Some(enabled) = self
+  7778	            .setting("action-cards", "enabled")
+  7779	            .and_then(Value::as_bool)
+  7780	        {
+  7781	            self.action_cards_enabled = enabled;
+  7782	        }
+  7783	        let revision = self
+  7784	            .settings_values
+  7785	            .get("agent-preset-registry")
+  7786	            .and_then(|namespace| namespace.get("revision"))
+  7787	            .and_then(Value::as_u64);
+  7788	        self.agent_preset_form.set(PresetFormSnapshot {
+  7789	            status: ConfigFormStatus::Ready,
+  7790	            writable: self.settings_writable,
+  7791	            revision,
+  7792	        });
+  7793	        self.reload_agent_preset_surfaces(cx);
+  7794	        if previous_performance_mode != self.performance_usage_mode() {
+  7795	            apply_stats_pill_gesture(
+  7796	                &mut self.composer_stats_open,
+  7797	                dsh_client_ui_chat::units::u115a::stats_pills::StatsPillGesture::CloseAll,
+  7798	            );
+  7799	        }
+  7800	        self.sync_chat_preference_rows(cx);
+  7801	    }
+  7802	
+  7803	    fn setting(&self, ns: &str, key: &str) -> Option<&Value> {
+  7804	        self.settings_values.get(ns)?.get("value")?.get(key)
+  7805	    }
+  7806	
+  7807	    fn close_stats_popover_on_escape(&mut self, event: &KeyDownEvent, cx: &mut Context<Self>) {
+  7808	        if event.keystroke.key == "escape"
+  7809	            && self.composer_stats_open != ComposerStatsOpen::default()
+  7810	        {
+  7811	            self.composer_stats_open = ComposerStatsOpen::default();
+  7812	            cx.notify();
+  7813	        }
+  7814	    }
+  7815	
+  7816	    fn performance_usage_mode(&self) -> PerformanceUsageMode {
+  7817	        match self
+  7818	            .setting("ui-chat", "performanceUsage")
+  7819	            .and_then(Value::as_str)
+  7820	        {
+  7821	            Some("compact") => PerformanceUsageMode::Compact,
+  7822	            _ => PerformanceUsageMode::Detailed,
+  7823	        }
+  7824	    }
+  7825	
+  7826	    /// Mirror the Chat-owned General settings rows from the authoritative Host
+  7827	    /// section. GPUI is the desktop composition, so an absent transcript-mode
+  7828	    /// preference uses Standard rather than the Web client's Detailed default.
+  7829	    fn sync_chat_preference_rows(&mut self, cx: &mut Context<Self>) {
+  7830	        let mode = TranscriptViewMode::parse_saved(
+  7831	            self.setting("ui-chat", "transcriptView")
+  7832	                .and_then(Value::as_str),
+  7833	            TranscriptViewMode::Standard,
+  7834	        );
+  7835	        let timing = self
+  7836	            .setting("ui-chat", "collapseTiming")
+  7837	            .and_then(Value::as_str)
+  7838	            .and_then(CollapseTiming::parse)
+  7839	            .unwrap_or_default();
+  7840	        let replies = self
+  7841	            .setting("ui-chat", "foldedReplies")
+  7842	            .and_then(Value::as_str)
+  7843	            .and_then(FoldedReplies::parse)
+  7844	            .unwrap_or_default();
+  7845	        let width = self.last_viewport;
+  7846	        self.transcript_settings.update(cx, |row, cx| {
+  7847	            row.mode = mode;
+  7848	            row.collapse_timing = timing;
+  7849	            row.folded_replies = replies;
+  7850	            row.width = width;
+  7851	            cx.notify();
+  7852	        });
+  7853	    }
+  7854	
+  7855	    fn persist_setting(&mut self, ns: &'static str, key: &'static str, value: Value) {
+  7856	        self.persist_settings_ops(
+  7857	            ns,
+  7858	            vec![json!({ "op": "set", "path": [key], "value": value })],
+  7859	        );
+  7860	    }
+  7861	
+  7862	    fn persist_settings_ops(&mut self, ns: &'static str, ops: Vec<Value>) {
+  7863	        if ops.is_empty() {
+  7864	            return;
+  7865	        }
+  7866	        let revision = self
+  7867	            .settings_values
+  7868	            .get(ns)
+  7869	            .and_then(|namespace| namespace.get("revision"))
+  7870	            .and_then(Value::as_u64);
+  7871	        let args = settings_mutate_args(ns, Value::Array(ops), revision);
+  7872	        self.host_bridge
+  7873	            .spawn_rpc_named("settings/mutate", args, self.host_events.clone());
+  7874	    }
+  7875	
+  8012	    fn configured_family(normalized: &str, fallback: &str) -> String {
+  8013	        let first = normalized
+  8014	            .split(',')
+  8015	            .next()
+  8016	            .map(str::trim)
+  8017	            .unwrap_or_default()
+  8018	            .trim_matches('"')
+  8019	            .trim_matches('\'');
+  8020	        if first.is_empty() {
+  8021	            fallback.to_owned()
+  8022	        } else {
+  8023	            first.to_owned()
+  8024	        }
+  8025	    }
+  8026	
+  8027	    fn apply_theme_snapshot(&mut self, snapshot: &ThemeSnapshot, cx: &mut Context<Self>) {
+  8028	        let text_family = Self::configured_family(
+  8029	            snapshot.font_families.get(FontRole::Text),
+  8030	            &self.default_text_family,
+  8031	        );
+  8032	        let code_family = Self::configured_family(
+  8033	            snapshot.font_families.get(FontRole::Code),
+  8034	            &self.default_code_family,
+  8035	        );
+  8036	        cx.update_global::<Theme, _>(|theme, _| {
+  8037	            theme.set_preference(snapshot.preference);
+  8038	            theme.typography.text_family = text_family.into();
+  8039	            theme.typography.code_family = code_family.into();
+  8040	            theme
+  8041	                .typography
+  8042	                .set_content_font_size(snapshot.font_sizes.get(FontRole::Text) as f32);
+  8043	            theme.typography.code_font_size = snapshot.font_sizes.get(FontRole::Code) as f32;
+  8044	        });
+  8045	    }
+ 18025	        let permission_unavailable =
+ 18026	            self.settings_descriptor_ready && !self.settings_values.contains_key("permission");
+ 18027	        if !permission_unavailable {
+ 18028	            display = display.child(self.permission_picker.clone());
+ 18029	            let mut permission_error = self
+ 18030	                .permission_descriptor_error
+ 18031	                .clone()
+ 18032	                .or_else(|| self.permission_directory.failure().cloned())
+ 18033	                .or_else(|| self.permission_error.clone());
+ 18034	            if permission_error.is_none()
+ 18035	                && let Some(catalog) = self.permission_directory.value()
+ 18036	            {
+ 18037	                let configured = self
+ 18038	                    .setting("permission", "defaultPreset")
+ 18039	                    .and_then(Value::as_str);
+ 18040	                let revision = self
+ 18041	                    .settings_values
+ 18042	                    .get("permission")
+ 18043	                    .and_then(|namespace| namespace.get("revision"))
+ 18044	                    .and_then(Value::as_u64)
+ 18045	                    .unwrap_or(0);
+ 18046	                if catalog
+ 18047	                    .default_choices(configured, revision, self.settings_writable)
+ 18048	                    .is_err()
+ 18049	                {
+ 18050	                    permission_error =
+ 18051	                        Some("permission catalog does not advertise its current default".into());
+ 18052	                }
+ 18053	            }
+ 18054	            if let Some(error) = permission_error {
+ 18055	                display = display.child(
+ 18056	                    div()
+ 18057	                        .py(px(6.0))
+ 18058	                        .text_size(px(12.0))
+ 18059	                        .line_height(px(18.0))
+ 18060	                        .text_color(p.alias_label_tertiary)
+ 18061	                        .child(Self::bounded_text(&error, 240)),
+ 18062	                );
+ 18063	            }
+ 18064	        }
+ 18065	
+ 18066	        let menu_open = self.language_menu_open;
+ 18067	        let mut language_control = div().relative().flex_none().child(
+ 18068	            div()
+ 18069	                .id("settings-language-selector")
+ 18070	                .flex()
+ 18071	                .items_center()
+ 18072	                .gap(px(12.0))
+ 18073	                .h(px(36.0))
+ 18074	                .px(px(14.0))
+ 18075	                .rounded(px(radius::MD))
+ 18076	                .bg(p.alias_bg_module_platform)
+ 18077	                .hover(|style| style.bg(p.alias_interactive_bg_hover))
+ 18078	                .cursor_pointer()
+ 18079	                .text_size(px(14.0))
+ 18080	                .line_height(px(22.0))
+ 18081	                .text_color(p.alias_label_primary)
+ 18082	                .on_mouse_down(
+ 18083	                    MouseButton::Left,
+ 18084	                    cx.listener(|this, _, _, cx| {
+ 18085	                        this.language_menu_open = !this.language_menu_open;
+ 18086	                        cx.stop_propagation();
+ 18087	                        cx.notify();
+ 18088	                    }),
+ 18089	                )
+ 18090	                .child(language_label)
+ 18091	                .child(
+ 18092	                    icon("chevron-down-outline")
+ 18093	                        .size(16.0)
+ 18094	                        .color(p.alias_label_primary),
+ 18095	                ),
+ 18096	        );
+ 18097	        if menu_open {
+ 18098	            language_control = language_control.child(
+ 18099	                div()
+ 18100	                    .absolute()
+ 18101	                    .top(px(40.0))
+ 18102	                    .right(px(0.0))
+ 18103	                    .min_w(px(144.0))
+ 18104	                    .p(px(4.0))
+ 18105	                    .rounded(px(dsh_ui_prelude::metrics::radius::LG))
+ 18106	                    .bg(p.menu_surface_fill)
+ 18107	                    .shadow(cx.theme().elevation_prominent(p.alias_border_l1))
+ 18108	                    .flex()
+ 18109	                    .flex_col()
+ 18110	                    .children(
+ 18111	                        [
+ 18112	                            Locale::Zh,
+ 18113	                            Locale::En,
+ 18114	                            Locale::Ja,
+ 18115	                            Locale::Es,
+ 18116	                            Locale::Fr,
+ 18117	                            Locale::De,
+ 18118	                            Locale::Ru,
+ 18119	                            Locale::Pt,
+ 18120	                        ]
+ 18121	                        .into_iter()
+ 18122	                        .map(|option| {
+ 18123	                            let selected = option == locale;
+ 18124	                            div()
+ 18125	                                .id(SharedString::from(format!(
+ 18126	                                    "settings-language-option-{}",
+ 18127	                                    option.code()
+ 18128	                                )))
+ 18129	                                .flex()
+ 18130	                                .items_center()
+ 18131	                                .gap(px(6.0))
+ 18132	                                .min_h(px(34.0))
+ 18133	                                .py(px(6.0))
+ 18134	                                .px(px(8.0))
+ 18135	                                .rounded(px(dsh_ui_prelude::metrics::radius::MD))
+ 18136	                                .cursor_pointer()
+ 18137	                                .text_size(px(13.0))
+ 18138	                                .line_height(px(20.0))
+ 18139	                                .text_color(p.alias_label_primary)
+ 18140	                                .hover(|style| style.bg(p.alias_interactive_bg_hover))
+ 18141	                                .on_mouse_down(
+ 18142	                                    MouseButton::Left,
+ 18143	                                    cx.listener(move |this, _, _, cx| {
+ 18144	                                        if this.settings_writable {
+ 18145	                                            this.select_locale(option, cx);
+ 18146	                                        }
+ 18147	                                        cx.stop_propagation();
+ 18148	                                    }),
+ 18149	                                )
+ 18150	                                .child(div().flex_1().min_w_0().child(option.endonym()))
+ 18151	                                .when(selected, |check| {
+ 18152	                                    check.child(
+ 18153	                                        icon("check-outline")
+ 18154	                                            .size(14.0)
+ 18155	                                            .color(p.alias_label_primary),
+ 18156	                                    )
+ 18157	                                })
+ 18158	                        }),
+ 18159	                    ),
+ 18160	            );
+ 18161	        }
+ 18162	        let preferences = div()
+ 18163	            .flex()
+ 18164	            .flex_col()
+ 18165	            .child(self.settings_row(
+ 18166	                language_title,
+ 18167	                None,
+ 18168	                Some(language_control.into_any_element()),
+ 18169	                cx,
+ 18170	            ))
+ 18171	            .child(self.appearance_row.clone())
+ 18172	            .child(self.font_settings_group.clone());
+ 18173	        page = page.child(group("general.group.general", preferences));
+ 18174	        display = display.child(self.transcript_settings.clone());
+ 18175	
+ 18176	        let dev_title = settings_shell::copy(locale, "developerTools.title");
+ 18177	        let dev_description = settings_shell::copy(locale, "developerTools.description");
+ 18178	        let toggle_label = if self.developer_tools {
+ 18179	            cx.t(ns::COMMON, "close")
+ 18180	        } else {
+ 18181	            cx.t(ns::COMMON, "ok")
+ 18182	        };
+ 18183	        let enabled = self.developer_tools;
+ 18184	        let developer_tools = self.settings_row(
+ 18185	            dev_title,
+ 18186	            Some(dev_description.into()),
+ 18187	            Some(
+ 18188	                switch_visual(enabled, cx)
+ 18189	                    .id("settings-developer-tools")
+ 18190	                    .cursor_pointer()
+ 18191	                    .on_click(cx.listener(move |this, _, window, cx| {
+ 18192	                        this.handle_settings_gesture(
+ 18193	                            settings_shell::Gesture::ToggleDeveloperTools(!enabled),
+ 18194	                            window,
+ 18195	                            cx,
+ 18196	                        );
+ 18197	                    }))
+ 18198	                    .into_any_element(),
+ 18199	            ),
+ 18200	            cx,
+ 18201	        );
+ 18202	        let _ = toggle_label;
+ 18203	
+ 18204	        let shortcut_keys = self
+ 18205	            .shortcut_system
+ 18206	            .registry
+ 18207	            .catalog()
+ 18208	            .into_iter()
+ 18209	            .find(|row| row.id.0 == "shortcuts.open")
+ 18210	            .map_or_else(Vec::new, |row| row.keys);
+ 18211	        let mut shortcut_row = shortcut_ui::settings_row(
+ 18212	            shortcut_ui::copy_message(locale, "settings"),
+ 18213	            shortcut_ui::copy_message(locale, "description"),
+ 18214	            shortcut_ui::copy_message(locale, "view"),
+ 18215	            &shortcut_keys,
+ 18216	            p,
+ 18217	            cx.listener(|this, _, window, cx| this.open_shortcut_reference(window, cx)),
+ 18218	        );
+ 18219	        if !shortcut_keys.is_empty() {
+ 18220	            let label = shortcut_ui::copy_message(locale, "global-hint").to_owned();
+ 18221	            let keys = shortcut_keys.clone();
+ 18222	            shortcut_row = shortcut_row.tooltip(move |_, cx| {
+ 18223	                cx.new(|_| ShortcutTooltip {
+ 18224	                    label: label.clone().into(),
+ 18225	                    keys: keys.clone(),
+ 18226	                })
+ 18227	                .into()
+ 18228	            });
+ 18229	        }
+ 18230	        let interaction = div()
+ 18231	            .flex()
+ 18232	            .flex_col()
+ 18233	            .child(self.enter_behavior_row.clone());
+ 18234	
+ 18235	        let link_opening = self
+ 18236	            .setting("ui-chat", "linkOpening")
+ 18237	            .and_then(Value::as_str)
+ 18238	            .and_then(LinkOpening::parse)
+ 18239	            .unwrap_or_default();
+ 18240	        let link_label = chat_t(
+ 18241	            locale,
+ 18242	            match link_opening {
+ 18243	                LinkOpening::Sidebar => "settings.links.sidebar",
+ 18244	                LinkOpening::NewTab => "settings.links.newTab",
+ 18245	            },
+ 18246	        );
+ 18247	        let interaction = interaction
+ 18248	            .child(self.settings_row(
+ 18249	                chat_t(locale, "settings.links.title"),
+ 18250	                Some(chat_t(locale, "settings.links.description").into()),
+ 18251	                Some(self.settings_button(
+ 18252	                    "settings-link-opening",
+ 18253	                    link_label.into(),
+ 18254	                    |this, _, cx| {
+ 18255	                        let current = this
+ 18256	                            .setting("ui-chat", "linkOpening")
+ 18257	                            .and_then(Value::as_str)
+ 18258	                            .and_then(LinkOpening::parse)
+ 18259	                            .unwrap_or_default();
+ 18260	                        let next = match current {
+ 18261	                            LinkOpening::Sidebar => LinkOpening::NewTab,
+ 18262	                            LinkOpening::NewTab => LinkOpening::Sidebar,
+ 18263	                        };
+ 18264	                        this.persist_setting("ui-chat", "linkOpening", json!(next.as_str()));
+ 18265	                        cx.notify();
+ 18266	                    },
+ 18267	                    cx,
+ 18268	                )),
+ 18269	                cx,
+ 18270	            ))
+ 18271	            .child(shortcut_row);
+ 18272	
+ 18273	        let performance = self
+ 18274	            .setting("ui-chat", "performanceUsage")
+ 18275	            .and_then(Value::as_str)
+ 18276	            .and_then(PerformanceUsageMode::parse)
+ 18277	            .unwrap_or_default();
+ 18278	        let performance_label = chat_t(
+ 18279	            locale,
+ 18280	            match performance {
+ 18281	                PerformanceUsageMode::Compact => "settings.performance.compact",
+ 18282	                PerformanceUsageMode::Detailed => "settings.performance.detailed",
+ 18283	            },
+ 18284	        );
+ 18285	        let performance_row = self
+ 18286	            .settings_row(
+ 18287	                chat_t(locale, "settings.performance.title"),
+ 18288	                Some(chat_t(locale, "settings.performance.description").into()),
+ 18289	                Some(self.settings_button(
+ 18290	                    "settings-performance-usage",
+ 18291	                    performance_label.into(),
+ 18292	                    |this, _, cx| {
+ 18293	                        let current = this
+ 18294	                            .setting("ui-chat", "performanceUsage")
+ 18295	                            .and_then(Value::as_str)
+ 18296	                            .and_then(PerformanceUsageMode::parse)
+ 18297	                            .unwrap_or_default();
+ 18298	                        let next = match current {
+ 18299	                            PerformanceUsageMode::Compact => PerformanceUsageMode::Detailed,
+ 18300	                            PerformanceUsageMode::Detailed => PerformanceUsageMode::Compact,
+ 18301	                        };
+ 18302	                        this.persist_setting("ui-chat", "performanceUsage", json!(next.as_str()));
+ 18303	                        cx.notify();
+ 18304	                    },
+ 18305	                    cx,
+ 18306	                )),
+ 18307	                cx,
+ 18308	            )
+ 18309	            .border_b(px(0.0));
+ 18310	
+ 18311	        // Oracle `configForms.whileServed` lifetimes: each feature row exists
+ 18312	        // only while the Host serves its owning settings namespace, so a
+ 18313	        // composition without the owner plugin shows no trace of the row.
+ 18314	        if self.settings_served.contains("action-cards") {
+ 18315	            display = display.child(
+ 18316	                self.settings_row(
+ 18317	                    action_cards_copy(locale, "settings.title")
+ 18318	                        .unwrap_or("Personalized recommendations"),
+ 18319	                    Some(
+ 18320	                        action_cards_copy(locale, "settings.description")
+ 18321	                            .unwrap_or("")
+ 18322	                            .into(),
+ 18323	                    ),
+ 18324	                    Some(
+ 18325	                        switch_visual(self.action_cards_enabled, cx)
+ 18326	                            .id("settings-action-cards")
+ 18327	                            .cursor_pointer()
+ 18328	                            .on_click(cx.listener(move |this, _, _, cx| {
+ 18329	                                let enabled = !this.action_cards_enabled;
+ 18330	                                this.action_cards_enabled = enabled;
+ 18331	                                this.persist_setting("action-cards", "enabled", json!(enabled));
+ 18332	                                cx.notify();
+ 18333	                            }))
+ 18334	                            .into_any_element(),
+ 18335	                    ),
+ 18336	                    cx,
+ 18337	                ),
+ 18338	            );
+ 18339	        }
+ 18340	
+ 18341	        page = page
+ 18342	            .child(group(
+ 18343	                "general.group.display",
+ 18344	                display.child(developer_tools).child(performance_row),
+ 18345	            ))
+ 18346	            .child(group("general.group.interaction", interaction));
+ 18347	
+ 18348	        if self.settings_served.contains("session-log-deepseek") {
+ 18349	            page = page.child(group(
+ 18350	                "general.group.data",
+ 18351	                div().child(
+ 18352	                    self.settings_row(
+ 18353	                        session_log_copy(locale, "title").unwrap_or("Session log"),
+ 18354	                        Some(session_log_copy(locale, "description").unwrap_or("").into()),
+ 18355	                        Some(
+ 18356	                            switch_visual(self.session_log_upload, cx)
+ 18357	                                .id("settings-session-log-upload")
+ 18358	                                .cursor_pointer()
+ 18359	                                .on_click(cx.listener(move |this, _, _, cx| {
+ 18360	                                    let enabled = !this.session_log_upload;
+ 18361	                                    this.session_log_upload = enabled;
+ 18362	                                    this.persist_setting(
+ 18363	                                        "session-log-deepseek",
+ 18364	                                        "enabled",
+ 18365	                                        json!(enabled),
+ 18366	                                    );
+ 18367	                                    cx.notify();
+ 18368	                                }))
+ 18369	                                .into_any_element(),
+ 18370	                        ),
+ 18371	                        cx,
+ 18372	                    )
+ 18373	                    .border_b(px(0.0)),
+ 18374	                ),
+ 18375	            ));
+ 18376	        }
+ 18377	
+ 18378	        let channel_snapshot = self.settings_desktop_channel.snapshot().clone();
+ 18379	        let mut updates =
+ 18380	            div()
+ 18381	                .flex()
+ 18382	                .flex_col()
+ 18383	                .child(desktop_shell::views::render_desktop_channel_row(
+ 18384	                    &channel_snapshot,
+ 18385	                    self.desktop_channel_menu_open,
+ 18386	                    locale,
+ 18387	                    &self.settings_dispatch,
+ 18388	                    cx,
+ 18389	                ));
+ 18390	
+ 18391	        if let Some(version) = client_build_version() {
+ 18392	            updates = updates.child(desktop_shell::views::render_current_version_row(
+ 18393	                version, locale, cx,
+ 18394	            ));
+ 18395	        }
+ 18396	        page.child(group("general.group.updates", updates))
+ 19776	            let width = conv::chat_content_width(column);
+ 19777	            let mut terminal_rows =
+ 19778	                completed_turn_rows(&turn_statuses, &snapshot.turn_facts, chat_locale);
+ 19779	            for row in &mut terminal_rows {
+ 19780	                if let Row::TurnStatus { seq, .. } = row {
+ 19781	                    *seq = seq.saturating_mul(1024).saturating_sub(1);
+ 19782	                }
+ 19783	            }
+ 19784	            let browser_rows = browser_rows_tail_within(
+ 19785	                &snapshot,
+ 19786	                chat_language,
+ 19787	                self.transcript_limits.max_item_bytes,
+ 19788	                self.transcript_limits.max_items,
+ 19789	                self.transcript_limits.max_bytes,
+ 19790	            );
+ 19791	            let mut base_rows = browser_rows;
+ 19792	            base_rows.extend(terminal_rows);
+ 19793	            base_rows.sort_by_key(Row::seq);
+ 19794	            if !turn_statuses.is_empty() {
+ 19795	                let session = compaction_session
+ 19796	                    .as_ref()
+ 19797	                    .map_or("offline", |session| session.as_str());
+ 19798	                base_rows = completed_process_rows(
+ 19799	                    base_rows,
+ 19800	                    &turn_statuses,
+ 19801	                    session,
+ 19802	                    &self.process_open_rows.borrow(),
+ 19803	                    chat_locale,
+ 19804	                );
+ 19805	            }
+ 19806	            let mut transcript_rows = merge_turn_tail_rows(base_rows, turn_tail_rows);
+ 19807	            if live_open_state == Some(api::OpenState::Loading)
+ 19808	                || (shell_phase == ConversationShellPhase::Settling && live_open_state.is_none())
+ 19809	            {
+ 19810	                transcript_rows.insert(
+ 19811	                    0,
+ 19812	                    Row::Notice {
+ 19813	                        seq: 0,
+ 19814	                        text: chat_t(chat_locale, "chat.loadingHistory"),
+ 19815	                    },
+ 19816	                );
+ 19817	            }
+ 19818	            if session_running || running_turn_start_ms.is_some() {
+ 19819	                transcript_rows.push(Row::RunningStatus {
+ 19820	                    start_time_ms: running_turn_start_ms,
+ 19821	                    now_ms: chrono::Utc::now().timestamp_millis(),
+ 19822	                    holding: !session_running && running_turn_start_ms.is_some(),
+ 19823	                });
+ 19824	            }
+ 19825	            retain_rows_tail_within(
+ 19826	                &mut transcript_rows,
+ 19827	                self.transcript_limits.max_items,
+ 19828	                self.transcript_limits.max_bytes,
+ 19829	            );
+ 19830	            let transcript_session_key_for_skills = compaction_session
+ 20042	                    let process_key = match &transcript_rows[index] {
+ 20043	                        Row::Reasoning { seq, .. } => Some(format!("reasoning:{seq}")),
+ 20044	                        Row::Tool { seq, call_id, .. } => Some(format!("tool:{seq}:{call_id}")),
+ 20045	                        Row::Process { seq, .. } => Some(format!("group:{seq}")),
+ 20046	                        Row::TurnStatus { seq, .. } => Some(format!("turn:{seq}")),
+ 20047	                        _ => None,
+ 20048	                    };
+ 20049	                    if let Some(identity) = process_key {
+ 20050	                        let key = format!("{transcript_session_key}:{identity}");
+ 20051	                        let open = shell_entity
+ 20052	                            .read(cx)
+ 20053	                            .process_open_rows
+ 20054	                            .borrow()
+ 20055	                            .contains(&key);
+ 20056	                        let entity = shell_entity.clone();
+ 20057	                        let toggle = Rc::new(move |_: &mut Window, cx: &mut App| {
+ 20058	                            let _ = entity.update(cx, |this, cx| {
+ 20059	                                let mut rows = this.process_open_rows.borrow_mut();
+ 20060	                                if let Some(index) = rows.iter().position(|row| row == &key) {
+ 20061	                                    rows.remove(index);
+ 20062	                                } else {
+ 20063	                                    rows.push_back(key.clone());
+ 20064	                                }
+ 20065	                                while rows.len() > 128 {
+ 20066	                                    rows.pop_front();
+ 20067	                                }
+ 20068	                                drop(rows);
+ 20069	                                cx.notify();
+ 20070	                            });
+ 20071	                        })
+ 20072	                            as dsh_client_ui_chat::units::u116b::controls::RowCallback;
+ 20073	                        let inspect = match &transcript_rows[index] {
+ 20074	                            Row::Tool { call_id, .. } => {
+ 20075	                                let call_id = call_id.clone();
+ 20076	                                let entity = shell_entity.clone();
+ 20077	                                Some(Rc::new(move |_: &mut Window, cx: &mut App| {
+ 20078	                                    let _ = entity.update(cx, |this, cx| {
+ 20079	                                        this.open_trajectory_inspect(call_id.clone(), cx);
+ 20080	                                    });
+ 20081	                                }) as dsh_client_ui_chat::units::u116b::controls::RowCallback)
+ 20082	                            }
+ 20083	                            _ => None,
+ 20084	                        };
+ 20085	                        process_interaction = Some(ProcessRowInteraction { open, toggle, inspect });
+ 20086	                    } else {
+ 20087	                        process_interaction = None;
+ 20088	                    }
+ 20089	                    if let Row::TurnTail {
+ 20090	                        data,

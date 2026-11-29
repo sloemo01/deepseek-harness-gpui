@@ -1,0 +1,123 @@
+--- candidate rust/crates/client/ui-chat/src/units/u115a/transcript.rs lines 337-390
+  337	                    }),
+  338	                    ConversationNode::Command {
+  339	                        command_id: _,
+  340	                        name,
+  341	                        outcome,
+  342	                        compaction,
+  343	                        ..
+  344	                    } => {
+  345	                        if let Some(compaction) = compaction {
+  346	                            out.push(Row::Compaction {
+  347	                                seq,
+  348	                                summary_event_seq: compaction.summary_event_seq,
+  349	                                shadowed_item_count: compaction.shadowed_item_count,
+  350	                                shadowed_token_count: compaction.shadowed_token_count,
+  351	                                progress: None,
+  352	                                manual: true,
+  353	                                fallback_summary: outcome
+  354	                                    .as_ref()
+  355	                                    .and_then(|outcome| outcome.text.clone()),
+  356	                            });
+  357	                        } else {
+  358	                            let running = name.as_deref() == Some("compact");
+  359	                            let summary = match outcome {
+  360	                                None => {
+  361	                                    if running {
+  362	                                        t(lang, "message.compaction.running", &[])
+  363	                                    } else {
+  364	                                        t(lang, "command.running", &[])
+  365	                                    }
+  366	                                }
+  367	                                Some(outcome) => outcome.text.clone().unwrap_or_else(|| {
+  368	                                    if outcome.success {
+  369	                                        t(lang, "command.done", &[])
+  370	                                    } else {
+  371	                                        t(lang, "command.failed", &[])
+  372	                                    }
+  373	                                }),
+  374	                            };
+  375	                            let body = outcome
+  376	                                .as_ref()
+  377	                                .and_then(|outcome| outcome.text.clone())
+  378	                                .filter(|text| text.contains('\n'));
+  379	                            out.push(Row::Command {
+  380	                                seq,
+  381	                                title: name
+  382	                                    .clone()
+  383	                                    .unwrap_or_else(|| t(lang, "command.title", &[])),
+  384	                                summary,
+  385	                                state: match outcome {
+  386	                                    None => "running".into(),
+  387	                                    Some(outcome) if outcome.success => "ok".into(),
+  388	                                    Some(_) => "error".into(),
+  389	                                },
+  390	                                body,
+--- candidate rust/crates/client/ui-chat/src/units/u115a/transcript.rs lines 1148-1200
+ 1148	fn render_command_status_row(
+ 1149	    title: &str,
+ 1150	    summary: &str,
+ 1151	    state: &str,
+ 1152	    body: Option<&str>,
+ 1153	    cx: &App,
+ 1154	) -> gpui::AnyElement {
+ 1155	    let c = cx.theme().palette;
+ 1156	    let color = match state {
+ 1157	        "error" => c.alias_state_error_primary,
+ 1158	        "ok" => c.alias_state_success_primary,
+ 1159	        _ => c.alias_label_tertiary,
+ 1160	    };
+ 1161	    let mut card = div().flex().flex_col().py(px(2.0)).child(
+ 1162	        div()
+ 1163	            .flex()
+ 1164	            .flex_row()
+ 1165	            .items_center()
+ 1166	            .h(px(24.0))
+ 1167	            .rounded(px(6.0))
+ 1168	            .text_size(px(13.0))
+ 1169	            .child(div().flex_none().child(title.to_owned()))
+ 1170	            .child(
+ 1171	                div()
+ 1172	                    .flex_none()
+ 1173	                    .size(px(2.0))
+ 1174	                    .mx(px(8.0))
+ 1175	                    .rounded(px(1.0))
+ 1176	                    .bg(c.alias_label_caption),
+ 1177	            )
+ 1178	            .child(
+ 1179	                div()
+ 1180	                    .flex_1()
+ 1181	                    .min_w_0()
+ 1182	                    .overflow_hidden()
+ 1183	                    .whitespace_nowrap()
+ 1184	                    .text_ellipsis()
+ 1185	                    .text_color(color)
+ 1186	                    .child(summary.to_owned()),
+ 1187	            ),
+ 1188	    );
+ 1189	    if let Some(body) = body {
+ 1190	        card = card.child(
+ 1191	            div()
+ 1192	                .mt(px(4.0))
+ 1193	                .pl(px(24.0))
+ 1194	                .text_size(px(12.0))
+ 1195	                .text_color(c.alias_label_secondary)
+ 1196	                .child(body.to_owned()),
+ 1197	        );
+ 1198	    }
+ 1199	    card.into_any_element()
+ 1200	}
+--- candidate rust/crates/client/ui-chat/src/units/u115a/transcript.rs lines 2017-2029
+ 2017	        Row::Command {
+ 2018	            title,
+ 2019	            summary,
+ 2020	            state,
+ 2021	            body,
+ 2022	            ..
+ 2023	        } => render_command_status_row(title, summary, state, body.as_deref(), cx),
+ 2024	        Row::Compaction { .. } => render_compaction_row(row, None, cx),
+ 2025	        Row::SystemPrompt { text, update, .. } => {
+ 2026	            let interaction = system_prompt.expect(
+ 2027	                "rendering a system-prompt row requires shell disclosure interaction state",
+ 2028	            );
+ 2029	            render_system_prompt_row(

@@ -1,0 +1,82 @@
+2026-11-29T09:29:37.133335Z $ git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/migration/validation/gpui-desktop-backend-contract.md
+2026-11-29T09:29:37.146647Z $ git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/web/src/backend.rs
+2026-11-29T09:29:37.161855Z $ git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/web/src/backend.rs
+2026-11-29T09:29:37.177351Z $ git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/web/src/backend.rs
+2026-11-29T09:29:37.193124Z $ git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh/src/desktop_remote.rs
+2026-11-29T09:29:37.207095Z $ git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/boot/app-boot/src/units/u093a/factories.rs
+2026-11-29T09:29:37.220671Z $ git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/interaction/commands/src/units/u007c/js_mirror.rs
+2026-11-29T09:29:37.234912Z $ git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/interaction/commands/src/units/u007c/runtime.rs
+2026-11-29T09:29:37.248796Z $ git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/cordis/src/js_bridge/node_worker.rs
+2026-11-29T09:29:37.264519Z $ git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/cordis/src/js_bridge/node_worker.rs
+2026-11-29T09:29:37.279829Z $ git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/cordis/src/js_bridge/node_worker.rs
+2026-11-29T09:29:37.295015Z $ git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/cordis/src/js_bridge/node_worker.rs
+2026-11-29T09:29:37.310547Z $ git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/cordis/src/js_bridge/node_worker.rs
+2026-11-29T09:29:37.325346Z $ git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs
+2026-11-29T09:29:37.342497Z $ git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/api/session-controller/src/units/u003/session.rs
+2026-11-29T09:29:37.355992Z $ git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-commands/src/units/u144b/surface.rs
+2026-11-29T09:29:37.370510Z $ git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs
+2026-11-29T09:29:37.387620Z $ git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh/src/desktop.rs
+2026-11-29T09:29:37.402505Z $ git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh/src/desktop.rs
+2026-11-29T09:29:37.415382Z $ git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/boot/app-boot/src/units/u093a/inventory.rs
+2026-11-29T09:29:37.429206Z $ git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/bundle/web-app/oracle/cordis.patch.yml
+2026-11-29T09:29:37.445457Z $ git -C /Users/devin/repos/deepseek-harness-gpui show 94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh/src/desktop_remote.rs
+2026-11-29T09:29:37.460767Z $ git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh/src/desktop_remote.rs
+2026-11-29T09:29:37.474139Z $ git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh/src/desktop_remote.rs
+2026-11-29T09:29:37.486823Z $ git -C /Users/devin/repos/deepseek-harness-gpui show 94dca89161d346718661593dcac0d0b06be36273:rust/apps/web/src/backend.rs
+2026-11-29T09:29:37.502999Z $ git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/web/src/backend.rs
+2026-11-29T09:29:37.517943Z $ git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/web/src/backend.rs
+2026-11-29T09:29:37.533291Z $ git -C /Users/devin/repos/deepseek-harness-gpui show 94dca89161d346718661593dcac0d0b06be36273:rust/crates/boot/app-boot/src/units/u093a/factories.rs
+2026-11-29T09:29:37.549406Z $ git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/boot/app-boot/src/units/u093a/factories.rs
+2026-11-29T09:29:37.563077Z $ git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/boot/app-boot/src/units/u093a/factories.rs
+2026-11-29T09:29:37.576177Z $ git -C /Users/devin/repos/deepseek-harness-gpui show 94dca89161d346718661593dcac0d0b06be36273:rust/crates/interaction/commands/src/units/u007c/js_mirror.rs
+2026-11-29T09:29:37.593948Z $ git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/interaction/commands/src/units/u007c/js_mirror.rs
+2026-11-29T09:29:37.607392Z $ git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/interaction/commands/src/units/u007c/js_mirror.rs
+2026-11-29T09:29:37.620928Z $ git -C /Users/devin/repos/deepseek-harness-gpui show 94dca89161d346718661593dcac0d0b06be36273:rust/crates/interaction/commands/src/units/u007c/runtime.rs
+2026-11-29T09:29:37.638421Z $ git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/interaction/commands/src/units/u007c/runtime.rs
+2026-11-29T09:29:37.651851Z $ git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/interaction/commands/src/units/u007c/runtime.rs
+2026-11-29T09:29:37.664786Z $ git -C /Users/devin/repos/deepseek-harness-gpui show 94dca89161d346718661593dcac0d0b06be36273:rust/crates/cordis/src/js_bridge/node_worker.rs
+2026-11-29T09:29:37.680275Z $ git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/cordis/src/js_bridge/node_worker.rs
+2026-11-29T09:29:37.693775Z $ git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/cordis/src/js_bridge/node_worker.rs
+2026-11-29T09:29:37.707434Z $ git -C /Users/devin/repos/deepseek-harness-gpui show 94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh-gpui/src/main.rs
+2026-11-29T09:29:37.726977Z $ git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh-gpui/src/main.rs
+2026-11-29T09:29:37.743802Z $ git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs
+2026-11-29T09:29:37.761750Z $ git -C /Users/devin/repos/deepseek-harness-gpui show 94dca89161d346718661593dcac0d0b06be36273:rust/crates/api/session-controller/src/units/u003/session.rs
+2026-11-29T09:29:37.781535Z $ git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/api/session-controller/src/units/u003/session.rs
+2026-11-29T09:29:37.795277Z $ git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/api/session-controller/src/units/u003/session.rs
+2026-11-29T09:29:37.810996Z $ git -C /Users/devin/repos/deepseek-harness-gpui show 94dca89161d346718661593dcac0d0b06be36273:rust/crates/client/ui-commands/src/units/u144b/surface.rs
+2026-11-29T09:29:37.828154Z $ git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/client/ui-commands/src/units/u144b/surface.rs
+2026-11-29T09:29:37.842883Z $ git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/client/ui-commands/src/units/u144b/surface.rs
+2026-11-29T09:29:37.859328Z $ git -C /Users/devin/repos/deepseek-harness-gpui show 94dca89161d346718661593dcac0d0b06be36273:rust/apps/dsh/src/desktop.rs
+2026-11-29T09:29:37.879515Z $ git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/apps/dsh/src/desktop.rs
+2026-11-29T09:29:37.894856Z $ git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh/src/desktop.rs
+2026-11-29T09:29:37.911489Z $ git -C /Users/devin/repos/deepseek-harness-gpui show 94dca89161d346718661593dcac0d0b06be36273:rust/crates/session-query/session-log-export/src/units/u030b/archive.rs
+2026-11-29T09:29:37.928834Z $ git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/crates/session-query/session-log-export/src/units/u030b/archive.rs
+2026-11-29T09:29:37.944869Z $ git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/session-query/session-log-export/src/units/u030b/archive.rs
+2026-11-29T09:29:37.960061Z $ git -C /Users/devin/repos/deepseek-harness-gpui show 94dca89161d346718661593dcac0d0b06be36273:rust/migration/validation/gpui-desktop-backend-contract.md
+2026-11-29T09:29:37.977119Z $ git -C /Users/devin/repos/deepseek-harness-gpui show 2af33fae601a4cfcadca2582fa313f4737286564:rust/migration/validation/gpui-desktop-backend-contract.md
+2026-11-29T09:29:37.991809Z $ git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/migration/validation/gpui-desktop-backend-contract.md
+2026-11-29T09:29:38.007166Z $ git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E register_unary\([^\n]*"commands"[^\n]*"execute"|register\([^\n]*commands/execute 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- rust/apps/web/src rust/apps/dsh/src rust/crates/boot
+2026-11-29T09:29:38.038740Z $ git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E DesktopAuthenticationProvider|authentication-desktop|dsh-host-authentication-desktop 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- rust/apps/dsh/src rust/crates/boot rust/crates/bundle
+2026-11-29T09:29:38.062989Z $ git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E command/executed 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- rust/apps/dsh-gpui/src
+2026-11-29T09:29:38.082993Z $ git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E session\.export|includeDescendants 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- rust/apps/dsh-gpui/src
+2026-11-29T09:29:38.115640Z $ git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E makeCompactionProjection|compaction = make|serviceRegistry\.compaction 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- rust/crates/cordis/src/js_bridge/node_worker.rs
+2026-11-29T09:29:38.139456Z $ git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E makeSessionQueryProjection|makeSessionPersistenceProjection|makeAttachmentsProjection|serviceRegistry\.sessionQuery|serviceRegistry\.sessionPersistence|serviceRegistry\.attachments 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- rust/crates/cordis/src/js_bridge/node_worker.rs
+2026-11-29T09:29:38.167624Z $ git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/web/src/backend.rs
+2026-11-29T09:29:38.184205Z $ git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/boot/app-boot/src/units/u093a/factories.rs
+2026-11-29T09:29:38.200842Z $ git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/interaction/commands/src/units/u007c/js_mirror.rs
+2026-11-29T09:29:38.218175Z $ git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/crates/cordis/src/js_bridge/node_worker.rs
+2026-11-29T09:29:38.233945Z $ git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs
+2026-11-29T09:29:38.249156Z $ git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh/src/desktop.rs
+2026-11-29T09:29:38.263203Z $ git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/migration/validation/gpui-desktop-backend-contract.md
+2026-11-29T09:29:38.277699Z $ git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+2026-11-29T09:32:11Z $ shasum -a 256 /Users/devin/dsh-fleet51-runtime/dsh /Users/devin/dsh-fleet51-runtime/dsh-gpui
+2026-11-29T09:32:11Z $ stat -f '%N size=%z mtime_epoch=%m mtime=%Sm' /Users/devin/dsh-fleet51-runtime/dsh /Users/devin/dsh-fleet51-runtime/dsh-gpui
+2026-11-29T09:32:11Z $ git -C /Users/devin/dsh-central-baea rev-parse HEAD
+2026-11-29T09:34:51Z $ python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/commands-compact-export-feedback-residual/validate_runtime.py
+2026-11-29T09:34:51Z runtime argv: /Users/devin/dsh-fleet51-runtime/dsh desktop-host /Users/devin/dsh-central-baea /tmp/dsh51-cef-residual-msjvvlgk/project
+2026-11-29T09:35:02Z runtime HTTP unary POSTs: /api/session/create then /api/commands/execute with rpcIds cef51-compact-bare, cef51-export-bare, cef51-export-args, cef51-feedback-empty, cef51-feedback-text, cef51-unmatched; exact envelopes in corresponding JSON artifacts
+2026-11-29T09:35:02Z runtime raw HTTP: HEAD and GET /api/session.export?sessionId=<created-session>&includeDescendants=true with private desktop-session cookie; exact statuses in export-route-observation.json
+2026-11-29T09:40:49Z archive probe waiter started: run_when_lock_free.sh (atomic mkdir /tmp/dsh51-runtime-lock; owner lane=commands-compact-export-feedback-residual pid inside)
+2026-11-29T09:41:01Z acquired lock; executed python3 validate_runtime.py with cwd /tmp; script internally verified sha256/size/mtime, launched /Users/devin/dsh-fleet51-runtime/dsh desktop-host --json --no-open --project <lane-temp>/project --workspace <lane-temp>/workspace with lane-private DSH_HOME
+2026-11-29T09:41:14Z runtime probes: POST /api/session/create; six POST /api/commands/execute cases; GET /api/session/events; HEAD/GET /api/session.export with generated private dsh-desktop-session cookie; local GET /?token=<redacted> to mint signed owner cookie; HEAD/GET /api/session.export with signed owner cookie; token/cookie values not persisted
+2026-11-29T09:41:16Z SIGTERM process group, shutdown returncode 0, lock removed, lane temp tree deleted

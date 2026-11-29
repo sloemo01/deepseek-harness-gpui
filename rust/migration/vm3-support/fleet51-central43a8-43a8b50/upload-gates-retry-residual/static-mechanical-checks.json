@@ -1,0 +1,319 @@
+{
+  "candidate_commit": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+  "extracted_at": "2026-11-29T09:29:44.632087Z",
+  "extraction": "git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:<path>",
+  "files": [
+    {
+      "lines": 23122,
+      "needle_lines": {
+        "\"commands/list\"": [
+          12216
+        ],
+        "accepted = accept_rx.recv()": [
+          13639
+        ],
+        "bindFilePicker": [],
+        "cancel_denied": [
+          19077
+        ],
+        "clear_ready_composer_attachments": [
+          13428,
+          13677
+        ],
+        "execute_command_line(line": [
+          5219
+        ],
+        "fileUploads/upload": [],
+        "fn composer_prompt_attachment_parts": [
+          13446
+        ],
+        "fn composer_uploads_pending": [
+          13437
+        ],
+        "fn intake_composer_paths": [
+          13213
+        ],
+        "fn retry_composer_attachment": [
+          13388
+        ],
+        "fn start_composer_attachment_upload": [
+          13339
+        ],
+        "let inline = media.is_some() && !ordinary_session": [
+          13310
+        ],
+        "maxConcurrentFileUploads": [],
+        "max_concurrent_file_uploads": [],
+        "on_retire: None": [
+          1762
+        ],
+        "prompt_denied": [
+          19076
+        ],
+        "prompt_for_paths": [],
+        "remote_access_state": [],
+        "unary_args::<Vec<NativeCommandDescriptor>>": [
+          12215
+        ],
+        "upload_denied": [
+          19078
+        ]
+      },
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "sha256": "4b545e739bc3cf24a5788c5235c5997c3e61c9a3ad9ed107358d6da71fb35b31"
+    },
+    {
+      "lines": 1085,
+      "needle_lines": {
+        "Promise.allSettled": [],
+        "active_file_uploads": [
+          332,
+          348,
+          401,
+          777,
+          791
+        ],
+        "encode_image": [
+          492,
+          611,
+          916
+        ],
+        "max_concurrent_file_uploads": [
+          333,
+          393,
+          402,
+          410,
+          774
+        ],
+        "one or more files have not finished uploading": [
+          477,
+          615
+        ],
+        "progress_uploads.update": [
+          831
+        ],
+        "pub fn create_drafts": [
+          511
+        ],
+        "pub fn dispose": [
+          687
+        ],
+        "pump_file_uploads(&self.inner)": [
+          742,
+          747
+        ],
+        "ready_receipt": [
+          486
+        ],
+        "same_token(&task.cancellation)": [
+          808,
+          882
+        ],
+        "uploads.contains_key(&progress_id)": [
+          832
+        ]
+      },
+      "path": "rust/crates/client/ui-conversation/src/units/u119a/service.rs",
+      "sha256": "b972f68bdd2677849c5cae9c56fe8e83e5e78826b8c3d2032f7474d634303d6b"
+    },
+    {
+      "lines": 1451,
+      "needle_lines": {
+        "EnterSubmissionEffect::UploadsHeld": [
+          445,
+          568,
+          1295,
+          1391
+        ],
+        "can_accept_drop": [
+          124,
+          242,
+          1429,
+          1431
+        ],
+        "facts.cancel_denied": [
+          188,
+          238,
+          1100
+        ],
+        "facts.prompt_denied": [
+          240
+        ],
+        "facts.uploads_pending": [
+          190,
+          207,
+          444
+        ],
+        "pub fn intake_rejection": [
+          331
+        ],
+        "show_primary": [
+          123,
+          237,
+          1114
+        ]
+      },
+      "path": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs",
+      "sha256": "2ce0802eca02510f8f71609274d54cfd542adc75b0ef41c02c9435e675aa3dbf"
+    },
+    {
+      "lines": 726,
+      "needle_lines": {
+        "pub fn move_draft": [
+          468
+        ],
+        "rebind_draft_files": [
+          461,
+          492
+        ]
+      },
+      "path": "rust/crates/client/ui-conversation/src/units/u121a/apply.rs",
+      "sha256": "8ea15918866e3a60bfab12f9a15daf57c545ba1e861ce72d6af77285c94e2547"
+    },
+    {
+      "lines": 687,
+      "needle_lines": {
+        "fn rollback": [
+          204
+        ],
+        "pub struct SessionKey": [
+          33
+        ],
+        "read_at_most": [
+          359,
+          624
+        ],
+        "subagent/attachment-invalid": [
+          579
+        ],
+        "type StagedFiles": [
+          165
+        ]
+      },
+      "path": "rust/crates/client/file-upload/src/units/u167a/host.rs",
+      "sha256": "fcf5f778be938036776b78afe3729bf8a6f7ef730664f3e6fefa5a3e32ce8107"
+    },
+    {
+      "lines": 173,
+      "needle_lines": {
+        "application/octet-stream": [
+          93,
+          94
+        ],
+        "cache-control": [
+          167
+        ],
+        "if request.method != \"POST\"": [
+          80
+        ],
+        "sessionId is required": [
+          105
+        ]
+      },
+      "path": "rust/crates/client/file-upload/src/units/u167a/http.rs",
+      "sha256": "5ef08533c601360079be6ee37eafa75953437d3bbbb168602eba23f225841f0c"
+    }
+  ],
+  "oracle": {
+    "files": [
+      {
+        "lines": 653,
+        "needle_lines": {
+          "Promise.allSettled": [
+            197
+          ],
+          "const promptDenied": [],
+          "const uploadFor": [
+            252
+          ],
+          "controller !== controller": [
+            395,
+            408,
+            414,
+            430
+          ],
+          "onRetire: (settlement)": [
+            297
+          ],
+          "one or more files have not finished uploading": [
+            255,
+            497
+          ],
+          "uploads[attachment.id] !== undefined": [
+            264
+          ]
+        },
+        "path": "packages/client/ui-conversation/src/client/service.ts",
+        "sha256": "b29e4bd4cfc078913595674680645fc1c41f30007dd81fa1d203437b92525123"
+      },
+      {
+        "lines": 606,
+        "needle_lines": {
+          "const canAcceptDrop": [
+            277
+          ],
+          "if (uploadDenied || locked || machineBusy": [
+            248
+          ],
+          "installDraftFilePicker": [
+            34,
+            300
+          ],
+          "type=\"file\"": [
+            524
+          ],
+          "useAccess('fileUploads/upload')": [
+            65
+          ],
+          "useAccess('session/cancel')": [
+            64
+          ],
+          "useAccess('session/prompt')": [
+            63
+          ]
+        },
+        "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+        "sha256": "15c941869aa1cf9cf0a98033174514f6de0d05b3c8835c0ad91975e7afd09e4a"
+      },
+      {
+        "lines": 594,
+        "needle_lines": {
+          "const ordinary =": [
+            381,
+            527
+          ],
+          "createDrafts(sessionId, uploads, ordinary)": [
+            528
+          ],
+          "inputHub.pickFiles": [
+            309
+          ],
+          "name: 'file'": [
+            305
+          ]
+        },
+        "path": "packages/client/ui-conversation/src/client/apply.ts",
+        "sha256": "c6f348c9f78d5d0e786b29c43b591617e7c69625358c679aa6a5ba4462ffe96d"
+      },
+      {
+        "lines": 980,
+        "needle_lines": {
+          "bindFilePicker": [
+            218,
+            738
+          ],
+          "canPickFiles": [
+            749
+          ],
+          "pickFiles()": [
+            757
+          ]
+        },
+        "path": "packages/client/ui-conversation/src/client/input/facade.ts",
+        "sha256": "9cd89ab9fcf9b9bbecddb4fe043e6e9a1935d289bd8515f62234ba374fb6acfd"
+      }
+    ],
+    "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+    "oracle_repo": "/Users/devin/repos/deepseek-harness"
+  }
+}

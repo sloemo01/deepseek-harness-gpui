@@ -1,0 +1,20 @@
+{
+  "status": "fail",
+  "assessment": {
+    "fresh_boot_base_rss_kib": 370272,
+    "fresh_boot_base_rss_mib": 361.594,
+    "fresh_boot_base_under_150mib": false,
+    "fresh_boot_base_window_peak_rss_kib": 370272,
+    "fresh_boot_base_window_peak_rss_mib": 361.594,
+    "light_use_rss_kib": 382240,
+    "light_use_rss_mib": 373.281,
+    "light_use_under_150mib": false,
+    "light_use_window_peak_rss_kib": 382240,
+    "light_use_window_peak_rss_mib": 373.281,
+    "startup_peak_rss_kib": 969904,
+    "startup_peak_rss_mib": 947.172,
+    "threshold_kib": 153600,
+    "measurement_method": "macOS /bin/ps RSS KiB, sum of GUI root plus recursive descendants and same launch process group"
+  },
+  "error": null
+}

@@ -1,0 +1,4 @@
+git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:<path>  # exact candidate source for every candidate excerpt
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E <pattern> 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- <paths>  # mechanical-grep.txt
+git -C /Users/devin/repos/deepseek-harness-gpui diff --name-only 95f4830e7a686e3877023d3e25579d64674e42f2 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- <relevant paths>
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD

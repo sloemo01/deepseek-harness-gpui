@@ -1,0 +1,12 @@
+{
+  "probe_at": "2026-11-29T09:26:08.541116Z",
+  "cwd": "/tmp/dsh51-rgprobe",
+  "command": "rg --files --sort=path --null --path-separator=/",
+  "returncode": 0,
+  "entries": [
+    "real.txt"
+  ],
+  "stderr": "",
+  "symlink_link_txt_emitted": false,
+  "oracle_implication": "ripgrep default --files excludes symlink leaves; candidate workspace_files.rs convert_child maps FsEntryKind::Symlink to a searchable file leaf."
+}

@@ -1,0 +1,8 @@
+# oracle checkout packages/interaction/commands/src/index.ts:314-320
+   314	  @Remote
+   315	  list(agent: Agent): readonly CommandDescriptor[] {
+   316	    return Object.freeze([...this.view(agent).values()]
+   317	      .map(command => command.descriptor)
+   318	      // Names are unique in the effective view, so equality is impossible.
+   319	      .sort((left, right) => left.name < right.name ? -1 : 1))
+   320	  }

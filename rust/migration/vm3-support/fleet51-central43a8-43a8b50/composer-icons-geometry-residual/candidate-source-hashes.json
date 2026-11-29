@@ -1,0 +1,51 @@
+{
+  "candidate": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+  "generated_at": "2026-11-29T09:28:31.869992Z",
+  "files": [
+    {
+      "path": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs",
+      "sha256": "2ce0802eca02510f8f71609274d54cfd542adc75b0ef41c02c9435e675aa3dbf",
+      "bytes": 51015
+    },
+    {
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "sha256": "4b545e739bc3cf24a5788c5235c5997c3e61c9a3ad9ed107358d6da71fb35b31",
+      "bytes": 946737
+    },
+    {
+      "path": "rust/apps/dsh-gpui/src/model_picker.rs",
+      "sha256": "b179a3535b3838868f15d59bd42cbab9e1ffff0d22d2f48d3673276494cd1344",
+      "bytes": 27131
+    },
+    {
+      "path": "rust/crates/client/ui-permission-presets/src/units/u147b/view.rs",
+      "sha256": "4ad04c6178b730293bba36fe1d9f9100479c4cb094f21e2449f53c3f34603043",
+      "bytes": 32062
+    },
+    {
+      "path": "rust/crates/client/ui-model-selection/src/units/u142b/mod.rs",
+      "sha256": "5ad1aa31d9bed67c3bcd6a3e15399ce33d3378c0f19397da24f01df83d9f9297",
+      "bytes": 138891
+    },
+    {
+      "path": "rust/crates/client/ui-conversation/src/units/u119c/layout.rs",
+      "sha256": "64e4e24e5d8196240a77c41c4be756c9084050122fa470a3f58424b6e7a7d772",
+      "bytes": 7472
+    },
+    {
+      "path": "rust/crates/client/ui-conversation/src/units/u117c/width.rs",
+      "sha256": "dc3a4fee9759b4a5615229655fea7d9f7280f4546b513dd743b7471d3c9ef30b",
+      "bytes": 15068
+    },
+    {
+      "path": "rust/crates/client/ui-conversation/src/units/u125b/skeleton_model.rs",
+      "sha256": "ee25a2d339ad0fab935fbc62e5e576aa79c6c6a9fa8af6b4f4ae6b1d237e24b4",
+      "bytes": 20536
+    },
+    {
+      "path": "rust/crates/ui-prelude/src/generated/icons.rs",
+      "sha256": "ccf31e4be17ed35a4104b6968865ba08796777dc9ed2e3c19db814b888c2f4f2",
+      "bytes": 190403
+    }
+  ]
+}

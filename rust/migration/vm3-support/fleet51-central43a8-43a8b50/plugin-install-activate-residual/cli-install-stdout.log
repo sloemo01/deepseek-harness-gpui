@@ -1,0 +1,9 @@
+Already up to date
+
+dependencies:
++ aaa-fleet51-plugin link:../../../../../../tmp/dsh51-plugin-install-activate-residual/pkg
+
+Update available! 12.8.1 → 12.23.0.
+Changelog: https://pnpm.io/v/12.23.0
+To update, run: curl -fsSL https://get.pnpm.io/install.sh | sh -
+Done in 148ms using pnpm v12.8.1

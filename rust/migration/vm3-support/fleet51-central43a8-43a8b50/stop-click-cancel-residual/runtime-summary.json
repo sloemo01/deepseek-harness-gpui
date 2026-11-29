@@ -1,0 +1,125 @@
+{
+  "binary_built_at": "2026-11-29T09:24:01.185045+00:00",
+  "binary_verified_at": "2026-11-29T09:26:54.995965Z",
+  "interference": "none observed; lock ownership transferred only after release",
+  "noqueue_run": {
+    "backend_ready_at": "2026-11-29T09:32:41.458562Z",
+    "blue_detection_before_stop": {
+      "action": "blue_detection_before_stop",
+      "circular": [],
+      "components": [],
+      "height": 820,
+      "utc": "2026-11-29T09:32:48.801704Z",
+      "width": 1280
+    },
+    "final_blue_detection": {
+      "action": "blue_detection_final",
+      "circular": [],
+      "components": [],
+      "height": 820,
+      "utc": "2026-11-29T09:32:57.229324Z",
+      "width": 1280
+    },
+    "launch_time": "2026-11-29T09:32:25.356572Z",
+    "lock_acquired_at": "2026-11-29T09:32:25.355845Z",
+    "mid_cancel_analysis": {
+      "action": "mid_cancel_analysis",
+      "assistant_interrupted": false,
+      "first_turn_end_seq": null,
+      "primary_inserted": true,
+      "queue_insert_seq": null,
+      "queue_remove_seq": null,
+      "queued_inserted": false,
+      "queued_removed": false,
+      "queued_user_message": false,
+      "turn1_end_before_queue_insert": null,
+      "turn2_start": false,
+      "turn_end_reasons": [],
+      "turn_start": 1,
+      "utc": "2026-11-29T09:32:53.930531Z"
+    },
+    "outcome": "2.854 seconds after turn/start, streaming output was visible and the composer still showed a pale upward send arrow rather than stop-fill; click at the primary control produced no cancellation evidence",
+    "process_id": 50050,
+    "screenshot_times": {
+      "nq-01-initial.png": "2026-11-29T09:32:44.887151Z",
+      "nq-02-streaming-before-stop.png": "2026-11-29T09:32:48.407868Z",
+      "nq-03-immediately-after-stop-click.png": "2026-11-29T09:32:49.874325Z",
+      "nq-04-after-cancel-settle.png": "2026-11-29T09:32:53.927095Z",
+      "nq-05-after-second-stop-or-inert-click.png": "2026-11-29T09:32:54.586131Z",
+      "nq-06-final-ui-reset.png": "2026-11-29T09:32:56.832353Z"
+    },
+    "session_analysis_file": "session-analysis-noqueue.json",
+    "stop_click": {
+      "action": "click",
+      "label": "primary-square-stop-fallback",
+      "rx": 0.858,
+      "ry": 0.939,
+      "utc": "2026-11-29T09:32:48.801829Z",
+      "x": 1258,
+      "y": 960
+    },
+    "turn1_start_event_time": "2026-11-29T09:32:45.553000Z"
+  },
+  "queue_run": {
+    "backend_ready_at": "2026-11-29T09:27:33.461249Z",
+    "blue_detection_before_stop": {
+      "action": "blue_detection_before_stop",
+      "circular": [],
+      "components": [],
+      "height": 820,
+      "utc": "2026-11-29T09:27:39.104764Z",
+      "width": 1280
+    },
+    "final_blue_detection": {
+      "action": "blue_detection_final",
+      "circular": [],
+      "components": [],
+      "height": 820,
+      "utc": "2026-11-29T09:27:47.523142Z",
+      "width": 1280
+    },
+    "launch_time": "2026-11-29T09:27:17.290151Z",
+    "lock_acquired_at": "2026-11-29T09:27:17.289343Z",
+    "mid_cancel_analysis": {
+      "action": "mid_cancel_analysis",
+      "assistant_interrupted": false,
+      "first_turn_end_seq": null,
+      "primary_inserted": true,
+      "queue_insert_seq": 10,
+      "queue_insert_time": 1795944458464,
+      "queue_remove_seq": null,
+      "queued_inserted": true,
+      "queued_removed": false,
+      "queued_user_message": false,
+      "turn1_end_before_queue_insert": null,
+      "turn2_start": false,
+      "turn_end_reasons": [],
+      "turn_start": 1,
+      "utc": "2026-11-29T09:27:44.235718Z"
+    },
+    "outcome": "queued prompt inserted as seq10 during unfinished turn1; no Stop control was visible/actionable; click produced no turn/end, no interrupted assistant, no queue removal, and no turn2",
+    "process_id": 78802,
+    "queued_insert_event_time": "2026-11-29T09:27:38.464000Z",
+    "screenshot_times": {
+      "01-initial.png": "2026-11-29T09:27:36.948828Z",
+      "02-streaming-before-queue.png": "2026-11-29T09:27:37.933766Z",
+      "03-after-queue-submit-streaming.png": "2026-11-29T09:27:38.707490Z",
+      "04-immediately-after-stop-click.png": "2026-11-29T09:27:40.189125Z",
+      "05-after-cancel-settle.png": "2026-11-29T09:27:44.231837Z",
+      "06-after-second-stop-or-inert-click.png": "2026-11-29T09:27:44.886029Z",
+      "07-final-ui-reset.png": "2026-11-29T09:27:47.126082Z"
+    },
+    "session_analysis_file": "session-analysis.json",
+    "stop_click": {
+      "action": "click",
+      "label": "primary-square-stop-fallback",
+      "rx": 0.858,
+      "ry": 0.939,
+      "utc": "2026-11-29T09:27:39.104880Z",
+      "x": 1258,
+      "y": 960
+    },
+    "turn1_start_event_time": "2026-11-29T09:27:37.663000Z"
+  },
+  "runtime_serialization": "both runs used mkdir lock /tmp/dsh51-runtime-lock, wrote owner/pid, killed their process trees, released the lock, and removed /tmp/dsh51-stop-click-cancel-{residual,noqueue}"
+}

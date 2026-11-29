@@ -1,0 +1,11 @@
+{
+  "reviewed_utc": "2026-11-29T09:31:27.135627Z",
+  "screenshots": {
+    "02-paste-line-endings.png": "Composer visibly contains three lines paste_alpha / paste_beta / paste_gamma after pasting CRLF/CR mixed text; corroborates line-ending normalization and insertion.",
+    "03-unicode-before-submit.png": "Composer visibly contains A<object-placeholder/missing-glyph>B after paste; corroborates that placeholder codepoints were not stripped before insertion.",
+    "04-unicode-after-submit.png": "Submitted user bubble and fallback title visibly retain the placeholder/missing-glyph between A and B; the composer is empty after exact-text admission. Runtime cannot distinguish which of U+FFFC/U+E100 rendered, but at least one placeholder survived.",
+    "05-freeze-180ms.png": "Immediately after the Enter+drift burst, the sent user bubble is FLEET51 freeze probe while the composer still contains the original text plus drift.",
+    "06-freeze-1580ms.png": "After settlement, the durable/sent row remains exactly FLEET51 freeze probe while the composer visibly contains FLEET51 freeze probedrift. This is inconsistent with immutable in-flight content and oracle committed-draft clearing."
+  },
+  "timing": "freeze burst action logged at 2026-11-29T09:28:00.806232Z; durable inbox acceptance event timestamp is 2026-11-29T09:28:00.849Z (42.768 ms later). Even if individual key delivery inside that narrow window is not independently timestamped, static source proves no editable gate and the final accepted/original-plus-drift state is only explainable through the candidate exact-equality clear path."
+}

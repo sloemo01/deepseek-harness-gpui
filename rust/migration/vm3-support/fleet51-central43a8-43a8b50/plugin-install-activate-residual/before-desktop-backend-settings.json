@@ -1,0 +1,14 @@
+{
+  "ui-settings-general": {
+    "value": {
+      "welcomeNoticeVersion": "2026-09-28.1"
+    },
+    "revision": 0
+  },
+  "ui-conversation": {
+    "value": {
+      "busyEnter": "queue"
+    },
+    "revision": 0
+  }
+}

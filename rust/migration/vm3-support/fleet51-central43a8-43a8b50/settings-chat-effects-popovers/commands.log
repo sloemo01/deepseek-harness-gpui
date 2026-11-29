@@ -1,0 +1,13 @@
+# Exact validation commands/commands equivalents used by this lane
+# All Rust candidate reads used immutable commit 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0; no checkout mutation.
+
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+git -C /Users/devin/repos/deepseek-harness status --short
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0
+git -C /Users/devin/repos/deepseek-harness-gpui show 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0:rust/apps/dsh-gpui/src/main.rs
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'popupSelect|command\.decorate|markdown_document\(text, None|compact: false|split\(',\'\)|ChatPresentationPolicy|presentation_policy_for' 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0 -- rust/apps/dsh-gpui rust/crates/client/ui-permission-presets rust/crates/client/ui-chat rust/crates/client/ui-conversation
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/settings-chat-effects-popovers/generate_static.py
+python3 -m py_compile /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/settings-chat-effects-popovers/runtime/validate_runtime.py
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/settings-chat-effects-popovers/runtime/validate_runtime.py   # stopped while waiting for /tmp/dsh51-runtime-lock; never acquired lock or launched product
+shasum -a 256 /tmp/dshcentralrel-target/release/dsh /tmp/dshcentralrel-target/release/dsh-gpui   # performed inside validate_runtime.py and compared with manifest
+stat -f '%Sm %N' -t '%Y-%m-%dT%H:%M:%SZ' /tmp/dshcentralrel-target/release/dsh /tmp/dshcentralrel-target/release/dsh-gpui  # performed inside validate_runtime.py

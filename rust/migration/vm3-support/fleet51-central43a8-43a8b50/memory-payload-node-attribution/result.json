@@ -1,0 +1,197 @@
+{
+  "lane": "memory-payload-node-attribution",
+  "status": "fail",
+  "summary": "FAIL: cold first launch still uses system node/npm for legacy payload materialization, peaking at 964.6 MiB tree RSS and writing 633.6 MiB under DSH_HOME; steady memory regressed to 362.3 MiB with one persistent uncapped 205.5 MiB Node worker. Worker restart/duplication and 45s idle leak checks passed.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet51-central43a8-43a8b50/memory-payload-node-attribution",
+  "defect_count": 2,
+  "central_commit": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+  "binary_built_at": "2026-11-29T09:24:01.185045+00:00",
+  "binary": {
+    "path": "/Users/devin/dsh-fleet51-runtime/dsh-gpui",
+    "sha256": "cf5f032354012adb096204fa55e91c0b5eb1c6f6888c5e52fa1d6a26abd49a67",
+    "manifest_sha256": "cf5f032354012adb096204fa55e91c0b5eb1c6f6888c5e52fa1d6a26abd49a67",
+    "matches_manifest": true,
+    "launch_at": "2026-11-29T09:29:34.029723Z",
+    "screenshot_at": "2026-11-29T09:30:10.019665Z",
+    "measure_end_at": "2026-11-29T09:31:19.427945Z"
+  },
+  "runtime_lock": {
+    "path": "/tmp/dsh51-runtime-lock",
+    "waiter_started_at": "2026-11-29T09:27:19Z",
+    "acquired_at": "2026-11-29T09:29:34Z",
+    "released_cleanup_end_at": "2026-11-29T09:31:38Z",
+    "stolen": false
+  },
+  "measurements": {
+    "tree_peak_kb": 987776,
+    "tree_peak_mib": 964.6,
+    "tree_peak_at": "2026-11-29T09:29:43.419243Z",
+    "tree_last_kb": 371008,
+    "tree_last_mib": 362.3,
+    "final45_growth_kb": 0,
+    "class_peaks_kb": {
+      "dsh-host": 65424,
+      "node-materializer": 488464,
+      "dsh-gpui": 95168,
+      "npm-install": 678752,
+      "node-worker": 210416
+    },
+    "class_last_kb": {
+      "dsh-host": 65424,
+      "node-materializer": 488464,
+      "dsh-gpui": 95168,
+      "npm-install": 678752,
+      "node-worker": 210416
+    },
+    "node_worker_share_last": 56.7,
+    "worker_restart_observation": {
+      "node_worker_pid_count": 1,
+      "node_worker_pids": [
+        9912
+      ],
+      "simultaneous_node_worker_peak": 1,
+      "simultaneous_node_related_peak": 2
+    }
+  },
+  "payload": {
+    "entry_count": 172,
+    "dsh_home_bytes": 664343945,
+    "legacy_payload_bytes": 664160031,
+    "isolated_root_bytes": 955934363,
+    "npm_cache_bytes": 291590418,
+    "report": {
+      "path": "/tmp/dsh51-memory-payload-node-attribution-profile/dsh-home/legacy-plugin-payload/0fbfbaab0731e7a9442e6a3a/.dsh-payload-complete.json",
+      "key": "0fbfbaab0731e7a9442e6a3a",
+      "package_count": 614,
+      "scannedFiles": 1306,
+      "compiledFiles": 2612,
+      "externals_count": 59,
+      "missing_count": 0
+    },
+    "compact_report_json_bytes": 133810
+  },
+  "static": {
+    "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+    "legacy_admissions": {
+      "fleet45_count": 134,
+      "candidate_count": 177,
+      "added_count": 43,
+      "removed_count": 0,
+      "added_sorted": [
+        "@deepseek-ai/dsh-client-ui-action-cards",
+        "@deepseek-ai/dsh-client-ui-agent-preset",
+        "@deepseek-ai/dsh-client-ui-agent-team",
+        "@deepseek-ai/dsh-client-ui-approval",
+        "@deepseek-ai/dsh-client-ui-attachment",
+        "@deepseek-ai/dsh-client-ui-brand-official",
+        "@deepseek-ai/dsh-client-ui-commands",
+        "@deepseek-ai/dsh-client-ui-creation-recommendations",
+        "@deepseek-ai/dsh-client-ui-entry-customization",
+        "@deepseek-ai/dsh-client-ui-file-actions",
+        "@deepseek-ai/dsh-client-ui-file-drag",
+        "@deepseek-ai/dsh-client-ui-goal",
+        "@deepseek-ai/dsh-client-ui-input-trigger",
+        "@deepseek-ai/dsh-client-ui-jobs",
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-ui-message-feedback",
+        "@deepseek-ai/dsh-client-ui-model-selection",
+        "@deepseek-ai/dsh-client-ui-open-in-app",
+        "@deepseek-ai/dsh-client-ui-permission-presets",
+        "@deepseek-ai/dsh-client-ui-plan",
+        "@deepseek-ai/dsh-client-ui-plugin-recommendations",
+        "@deepseek-ai/dsh-client-ui-reference",
+        "@deepseek-ai/dsh-client-ui-renderer",
+        "@deepseek-ai/dsh-client-ui-schedule",
+        "@deepseek-ai/dsh-client-ui-secret-mask",
+        "@deepseek-ai/dsh-client-ui-session",
+        "@deepseek-ai/dsh-client-ui-session-panel",
+        "@deepseek-ai/dsh-client-ui-settings-agent-loop",
+        "@deepseek-ai/dsh-client-ui-settings-session-log",
+        "@deepseek-ai/dsh-client-ui-settings-shell",
+        "@deepseek-ai/dsh-client-ui-settings-subagent",
+        "@deepseek-ai/dsh-client-ui-settings-web-search",
+        "@deepseek-ai/dsh-client-ui-shortcuts",
+        "@deepseek-ai/dsh-client-ui-sidebar",
+        "@deepseek-ai/dsh-client-ui-sidebar-browser",
+        "@deepseek-ai/dsh-client-ui-sidebar-files",
+        "@deepseek-ai/dsh-client-ui-sidebar-right",
+        "@deepseek-ai/dsh-client-ui-sidebar-terminal",
+        "@deepseek-ai/dsh-client-ui-skill",
+        "@deepseek-ai/dsh-client-ui-subagent",
+        "@deepseek-ai/dsh-client-ui-tool",
+        "@deepseek-ai/dsh-client-ui-user-questions",
+        "@deepseek-ai/dsh-client-ui-workflow-run"
+      ],
+      "removed_sorted": [],
+      "client_ui_candidate_count": 60
+    },
+    "heap_bound_hit_count": 0,
+    "key_file_name_status": [
+      "M\trust/apps/dsh/src/assets/legacy-payload-materializer.mjs",
+      "M\trust/apps/dsh/src/desktop.rs",
+      "M\trust/apps/dsh/src/runtime_boot.rs",
+      "D\trust/crates/boot/app-boot/src/units/u093a/desktop_plane.rs",
+      "M\trust/crates/boot/app-boot/src/units/u093a/inventory.rs",
+      "M\trust/crates/cordis/src/js_bridge/node_worker.rs"
+    ]
+  },
+  "pass_fail_matrix": {
+    "binary_manifest_freshness": "pass",
+    "runtime_lock": "pass",
+    "backend_ready": "pass",
+    "first_launch_avoids_system_node_npm": "fail",
+    "first_launch_peak_within_150mib": "fail",
+    "steady_memory_within_150mib": "fail",
+    "node_worker_bounded": "fail",
+    "worker_restart_loop_absent": "pass",
+    "boot_idle_growth_under_budget": "pass",
+    "process_tree_cleanup": "pass"
+  },
+  "defects": [
+    {
+      "id": "memory-attribution-D1-first-launch-payload",
+      "severity": "P1",
+      "classification": "residual_worse",
+      "title": "First-launch legacy payload materialization still uses system node/npm, peaks near 1 GiB, and writes about 634 MiB into DSH_HOME",
+      "evidence": [
+        "analysis.json tree peak 987776 KiB",
+        "payload-summary.json DSH_HOME 664343945 bytes",
+        "processes-seen.json pids 6483/6798",
+        "runtime_boot.rs:390-470",
+        "legacy-payload-materializer.mjs:136-147,383-389"
+      ],
+      "reproduction": "Run run_measurement_locked.sh exactly as recorded in exact-commands.txt with a fresh isolated HOME/DSH_HOME/NPM_CONFIG_CACHE."
+    },
+    {
+      "id": "memory-attribution-D2-node-worker-steady-memory",
+      "severity": "P1",
+      "classification": "residual_worse",
+      "title": "Persistent Node compatibility worker dominates steady memory; whole tree is 362.3 MiB versus the 150 MiB budget",
+      "evidence": [
+        "analysis.json final tree 371008 KiB",
+        "node worker final/peak 210416 KiB",
+        "zero max-old-space-size/max_semi_space hits",
+        "172 requested legacy entries versus fleet45 129",
+        "desktop_plane.rs deleted and 43 client-ui admissions added"
+      ],
+      "reproduction": "Run run_measurement_locked.sh and compare final RSS rows in rss-samples.jsonl/analysis.json with memory-rss-harness/src/lib.rs:17-18."
+    }
+  ],
+  "fleet45_overlap": {
+    "memory-attribution-D1-first-launch-payload": "residual_worse",
+    "memory-attribution-D2-node-worker-steady-memory": "residual_worse",
+    "memory-attribution-D2-worker-replaced-once": "changed_fixed_single_worker_no_restart_observed",
+    "memory-base-light-MEM-BASE-1-steady-tree-over-150": "residual_worse",
+    "memory-base-light-MEM-BASE-2-boot-install-explosion": "residual_worse"
+  },
+  "non_defect_confirmations": [
+    "exactly one long-lived node worker pid; simultaneous worker peak 1",
+    "final 45 second boot-only idle growth 0 KiB",
+    "all measured pids absent after cleanup and isolated root removed"
+  ],
+  "limitations": [
+    "cached second launch not run",
+    "long session/tool-use leak behavior not measured",
+    "full-report stdout transport regression risk noted statically but not counted because this boot reached Ready"
+  ]
+}

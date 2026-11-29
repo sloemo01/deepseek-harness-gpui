@@ -1,0 +1,519 @@
+{
+  "generated_at": "2026-11-29T09:29:38.277666Z",
+  "candidate_commit": "43a8b500b647d1f89bd4100fd6a8a2da04bec9a0",
+  "fleet45_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "fleet50_commit": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "file_comparisons": [
+    {
+      "path": "rust/apps/dsh/src/desktop_remote.rs",
+      "fleet45_sha256": "80e2c301635e7c8ed27c52bfc40d0b4924fc0af8b9486bf33221ecb3e4aa57d7",
+      "fleet45_exists": true,
+      "fleet50_sha256": "ee12981ba84f2d8fd713609ebb402ef67d1e0eae1fca3dd7824105122c12035e",
+      "fleet50_exists": true,
+      "candidate_sha256": "ee12981ba84f2d8fd713609ebb402ef67d1e0eae1fca3dd7824105122c12035e",
+      "candidate_exists": true,
+      "identical_to_fleet50": true,
+      "identical_to_fleet45": false
+    },
+    {
+      "path": "rust/apps/web/src/backend.rs",
+      "fleet45_sha256": "bea8ce734a03250f99bf9beefcdb594a44bef7ab15066b5989d279fdde7d5800",
+      "fleet45_exists": true,
+      "fleet50_sha256": "ecb0fc34ff33ac4fce981497e607000ce859e68687120f7df852bae69a4188b7",
+      "fleet50_exists": true,
+      "candidate_sha256": "692c37bfa313994e59f35e7898060f2bbc1ad3a91220309f66685335bc418808",
+      "candidate_exists": true,
+      "identical_to_fleet50": false,
+      "identical_to_fleet45": false
+    },
+    {
+      "path": "rust/crates/boot/app-boot/src/units/u093a/factories.rs",
+      "fleet45_sha256": "61c2deac9ee5c19609edd0c8e75f66af562700105fd9d0249c52f3a115a6c7fd",
+      "fleet45_exists": true,
+      "fleet50_sha256": "3be9e8357c7b2519edc65dd89021c07e5ef4672ead6445101efcf568d296e7e1",
+      "fleet50_exists": true,
+      "candidate_sha256": "3be9e8357c7b2519edc65dd89021c07e5ef4672ead6445101efcf568d296e7e1",
+      "candidate_exists": true,
+      "identical_to_fleet50": true,
+      "identical_to_fleet45": false
+    },
+    {
+      "path": "rust/crates/interaction/commands/src/units/u007c/js_mirror.rs",
+      "fleet45_sha256": null,
+      "fleet45_exists": false,
+      "fleet50_sha256": "5881b0a712dbb11c5d3777f900ef9e1075e1ff567761e4830a2eeeccea2c845f",
+      "fleet50_exists": true,
+      "candidate_sha256": "5881b0a712dbb11c5d3777f900ef9e1075e1ff567761e4830a2eeeccea2c845f",
+      "candidate_exists": true,
+      "identical_to_fleet50": true,
+      "identical_to_fleet45": false
+    },
+    {
+      "path": "rust/crates/interaction/commands/src/units/u007c/runtime.rs",
+      "fleet45_sha256": "cbb8440e44e6719dc70d8e4285922648b4ff6155c6a977d6a94b580a2f989645",
+      "fleet45_exists": true,
+      "fleet50_sha256": "5107c99683ebceab1db4e6419108656867e815fa50d498ddcac41c1f3e806205",
+      "fleet50_exists": true,
+      "candidate_sha256": "5107c99683ebceab1db4e6419108656867e815fa50d498ddcac41c1f3e806205",
+      "candidate_exists": true,
+      "identical_to_fleet50": true,
+      "identical_to_fleet45": false
+    },
+    {
+      "path": "rust/crates/cordis/src/js_bridge/node_worker.rs",
+      "fleet45_sha256": "5d12bba44302809587cf17d5ad9a5974819250f9214aa23915549038dbae4347",
+      "fleet45_exists": true,
+      "fleet50_sha256": "cf93fda383f84d11ffb29bb329a5d5ed93a3a0cfc4202b85a793a698c08e846c",
+      "fleet50_exists": true,
+      "candidate_sha256": "cf93fda383f84d11ffb29bb329a5d5ed93a3a0cfc4202b85a793a698c08e846c",
+      "candidate_exists": true,
+      "identical_to_fleet50": true,
+      "identical_to_fleet45": false
+    },
+    {
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "fleet45_sha256": "9e3785eda64ff6820e3edbd4928ba64ef26ffa036998b44aebe2af32ef29908f",
+      "fleet45_exists": true,
+      "fleet50_sha256": "cdd971555a9ed938101e7eb508942210bb9e47af7a5968d8f897bbb91ad246bc",
+      "fleet50_exists": true,
+      "candidate_sha256": "4b545e739bc3cf24a5788c5235c5997c3e61c9a3ad9ed107358d6da71fb35b31",
+      "candidate_exists": true,
+      "identical_to_fleet50": false,
+      "identical_to_fleet45": false
+    },
+    {
+      "path": "rust/crates/api/session-controller/src/units/u003/session.rs",
+      "fleet45_sha256": "a9d696a36492a613500a46d8525491cab3e5e1fffda7c385d776c8eaea966914",
+      "fleet45_exists": true,
+      "fleet50_sha256": "20cc57c8d252757e8e263a0a22c81a62f42575df13ba21c7f0c9220a1139f283",
+      "fleet50_exists": true,
+      "candidate_sha256": "1e0c24f9ddd399d04023ae4d6cbde49c03ad85055f4003005142ebc925ad2fe6",
+      "candidate_exists": true,
+      "identical_to_fleet50": false,
+      "identical_to_fleet45": false
+    },
+    {
+      "path": "rust/crates/client/ui-commands/src/units/u144b/surface.rs",
+      "fleet45_sha256": "837696be726eabc404e9b2659fc94c6df85161e0ac1bfde4684bd9fcc012e984",
+      "fleet45_exists": true,
+      "fleet50_sha256": "6dd29e9973eed676a0e8c4fb438ea05d9afe805ef6efae755745b7a08878951d",
+      "fleet50_exists": true,
+      "candidate_sha256": "6dd29e9973eed676a0e8c4fb438ea05d9afe805ef6efae755745b7a08878951d",
+      "candidate_exists": true,
+      "identical_to_fleet50": true,
+      "identical_to_fleet45": false
+    },
+    {
+      "path": "rust/apps/dsh/src/desktop.rs",
+      "fleet45_sha256": "b11df95275f9c5c3a1934f458ba5c68f64c88436061351df56ef6fc618c84684",
+      "fleet45_exists": true,
+      "fleet50_sha256": "365a9f2869022a1f8709105f614db20e8fc92633780a6a176eb0d5baff6b0f5d",
+      "fleet50_exists": true,
+      "candidate_sha256": "365a9f2869022a1f8709105f614db20e8fc92633780a6a176eb0d5baff6b0f5d",
+      "candidate_exists": true,
+      "identical_to_fleet50": true,
+      "identical_to_fleet45": false
+    },
+    {
+      "path": "rust/crates/session-query/session-log-export/src/units/u030b/archive.rs",
+      "fleet45_sha256": "2112e2ae99ab12cf45fa13148391ca487c2b82dd488e2f1483472830cb90f10f",
+      "fleet45_exists": true,
+      "fleet50_sha256": "2112e2ae99ab12cf45fa13148391ca487c2b82dd488e2f1483472830cb90f10f",
+      "fleet50_exists": true,
+      "candidate_sha256": "2112e2ae99ab12cf45fa13148391ca487c2b82dd488e2f1483472830cb90f10f",
+      "candidate_exists": true,
+      "identical_to_fleet50": true,
+      "identical_to_fleet45": true
+    },
+    {
+      "path": "rust/migration/validation/gpui-desktop-backend-contract.md",
+      "fleet45_sha256": null,
+      "fleet45_exists": false,
+      "fleet50_sha256": "6603055021786aa20c27c2fd4a3b23df330fe15cc8f42f9e28aaa3d9aedb5459",
+      "fleet50_exists": true,
+      "candidate_sha256": "6603055021786aa20c27c2fd4a3b23df330fe15cc8f42f9e28aaa3d9aedb5459",
+      "candidate_exists": true,
+      "identical_to_fleet50": true,
+      "identical_to_fleet45": false
+    }
+  ],
+  "greps": {
+    "production_commands_execute_registration": {
+      "pattern": "register_unary\\([^\\n]*\"commands\"[^\\n]*\"execute\"|register\\([^\\n]*commands/execute",
+      "paths": [
+        "rust/apps/web/src",
+        "rust/apps/dsh/src",
+        "rust/crates/boot"
+      ],
+      "exit": 1,
+      "stdout": "",
+      "stderr": "",
+      "hits": []
+    },
+    "desktop_authentication_composition": {
+      "pattern": "DesktopAuthenticationProvider|authentication-desktop|dsh-host-authentication-desktop",
+      "paths": [
+        "rust/apps/dsh/src",
+        "rust/crates/boot",
+        "rust/crates/bundle"
+      ],
+      "exit": 1,
+      "stdout": "",
+      "stderr": "",
+      "hits": []
+    },
+    "gpui_command_executed_listener": {
+      "pattern": "command/executed",
+      "paths": [
+        "rust/apps/dsh-gpui/src"
+      ],
+      "exit": 1,
+      "stdout": "",
+      "stderr": "",
+      "hits": []
+    },
+    "gpui_export_route_use": {
+      "pattern": "session\\.export|includeDescendants",
+      "paths": [
+        "rust/apps/dsh-gpui/src"
+      ],
+      "exit": 1,
+      "stdout": "",
+      "stderr": "",
+      "hits": []
+    },
+    "compaction_projection": {
+      "pattern": "makeCompactionProjection|compaction = make|serviceRegistry\\.compaction",
+      "paths": [
+        "rust/crates/cordis/src/js_bridge/node_worker.rs"
+      ],
+      "exit": 1,
+      "stdout": "",
+      "stderr": "",
+      "hits": []
+    },
+    "export_service_projection": {
+      "pattern": "makeSessionQueryProjection|makeSessionPersistenceProjection|makeAttachmentsProjection|serviceRegistry\\.sessionQuery|serviceRegistry\\.sessionPersistence|serviceRegistry\\.attachments",
+      "paths": [
+        "rust/crates/cordis/src/js_bridge/node_worker.rs"
+      ],
+      "exit": 1,
+      "stdout": "",
+      "stderr": "",
+      "hits": []
+    }
+  },
+  "line_facts": {
+    "contract_commands_execute_not_composed": 35,
+    "contract_gpui_bc004": 35,
+    "backend_command_runtime_field": 2223,
+    "backend_command_runtime_new": 2546,
+    "backend_commands_list_registration": 5082,
+    "boot_command_runtime_new": 1013,
+    "mirror_hollow_agent_projection": 88,
+    "worker_methodless_named_service_fallback": 4808,
+    "worker_response_arraybuffer": 4250,
+    "worker_route_response_arraybuffer": 4250,
+    "gpui_execute_command_line": 12295,
+    "gpui_execute_error_only_branch": 12308,
+    "gpui_fixed_json_download": 20361,
+    "gpui_fixed_json_write": 20363,
+    "desktop_private_admission": 166,
+    "desktop_webserver_attach": 253,
+    "worker_route_fetch_buffering": 4250,
+    "worker_bridge_response_serialize_buffering": 5997
+  },
+  "excerpts": [
+    {
+      "file": "excerpts/contract-commands-gap.txt",
+      "path": "rust/migration/validation/gpui-desktop-backend-contract.md",
+      "start": 30,
+      "end": 72,
+      "sha256": "6fdb09f27799ddf01597cf5b11777c1f4d298aad1820b8aa6898ce3971461258"
+    },
+    {
+      "file": "excerpts/backend-command-registry-field.txt",
+      "path": "rust/apps/web/src/backend.rs",
+      "start": 2217,
+      "end": 2225,
+      "sha256": "a1e84afe0ad2cdf7699e4639064a029d59e205bb2b82eb9be8004a633107a460"
+    },
+    {
+      "file": "excerpts/backend-command-registry-construction.txt",
+      "path": "rust/apps/web/src/backend.rs",
+      "start": 2540,
+      "end": 2565,
+      "sha256": "41dd436ff6c23c19fafc3d26e0a70cb5776e8a67d7a1e196c125951e84b5b5b8"
+    },
+    {
+      "file": "excerpts/backend-commands-list.txt",
+      "path": "rust/apps/web/src/backend.rs",
+      "start": 5078,
+      "end": 5093,
+      "sha256": "fae99225756cb6937f001735f143fe567aed6ebc2cb12d826f9421790b6236df"
+    },
+    {
+      "file": "excerpts/desktop-remote-inventory-registration.txt",
+      "path": "rust/apps/dsh/src/desktop_remote.rs",
+      "start": 806,
+      "end": 823,
+      "sha256": "410c971ca2587cd3509db3866f0715d8efb55f9eb76ed4c6bb5f0d0aa32fc9bd"
+    },
+    {
+      "file": "excerpts/boot-separate-command-runtime.txt",
+      "path": "rust/crates/boot/app-boot/src/units/u093a/factories.rs",
+      "start": 982,
+      "end": 1015,
+      "sha256": "4b636311ffe611cb69cc4d3f5bf933cb5896f15f52250ed91fdfb017ad38396c"
+    },
+    {
+      "file": "excerpts/command-mirror-hollow-agent.txt",
+      "path": "rust/crates/interaction/commands/src/units/u007c/js_mirror.rs",
+      "start": 74,
+      "end": 112,
+      "sha256": "c4a157acf67f7fb0ad8fa376df510791a50fac98962559b0313535ddd80752f3"
+    },
+    {
+      "file": "excerpts/command-runtime-execute-oracle-shape.txt",
+      "path": "rust/crates/interaction/commands/src/units/u007c/runtime.rs",
+      "start": 730,
+      "end": 790,
+      "sha256": "60dd1bcb15316188de4d0df057d76614e6ca43e230fafacc2df50cf50207c959"
+    },
+    {
+      "file": "excerpts/node-worker-projections.txt",
+      "path": "rust/crates/cordis/src/js_bridge/node_worker.rs",
+      "start": 4708,
+      "end": 4786,
+      "sha256": "b7def83e49a9078e1f2340ec1627d2672dacf040f31af9790f1256b0deadbc54"
+    },
+    {
+      "file": "excerpts/node-worker-methodless-fallback.txt",
+      "path": "rust/crates/cordis/src/js_bridge/node_worker.rs",
+      "start": 4790,
+      "end": 4810,
+      "sha256": "08f62d81f44356784ec2b20f1f1ed01a594ec1b4fc1aa2c1a23e186d980f0ad0"
+    },
+    {
+      "file": "excerpts/node-worker-command-invocation.txt",
+      "path": "rust/crates/cordis/src/js_bridge/node_worker.rs",
+      "start": 5942,
+      "end": 5967,
+      "sha256": "3a465c35b877b5bbfc32a40e6d215c1c1eb760ff2ca7a2e28cd17cf6e53c6d41"
+    },
+    {
+      "file": "excerpts/node-worker-response-buffering.txt",
+      "path": "rust/crates/cordis/src/js_bridge/node_worker.rs",
+      "start": 5981,
+      "end": 6005,
+      "sha256": "8cd5de25d68da1e29beb4aa53f649db197b69a7d307900e58d892145ce62adfd"
+    },
+    {
+      "file": "excerpts/connection-fetch-route-buffering.txt",
+      "path": "rust/crates/cordis/src/js_bridge/node_worker.rs",
+      "start": 4170,
+      "end": 4257,
+      "sha256": "ae69ec1cb9c5eeb110ddc35b5bbcd040fc00de12a1d2b95199c30928725f69b2"
+    },
+    {
+      "file": "excerpts/gpui-execute-command-line.txt",
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "start": 12295,
+      "end": 12316,
+      "sha256": "f76e5e9cca5f853e07fd794894ef11035e46b2fc5307de88d4c4bf534d0ff191"
+    },
+    {
+      "file": "excerpts/session-command-remote-bool.txt",
+      "path": "rust/crates/api/session-controller/src/units/u003/session.rs",
+      "start": 650,
+      "end": 670,
+      "sha256": "e65582b8e341751dfe677c6003bffad74af126dfd2885490838d55b2312d895e"
+    },
+    {
+      "file": "excerpts/ui-command-correct-unmatched-mapping.txt",
+      "path": "rust/crates/client/ui-commands/src/units/u144b/surface.rs",
+      "start": 601,
+      "end": 623,
+      "sha256": "04ddeffdad0bc6991728874afd73ca53944ff997bb3567663c5b73524bf13f1c"
+    },
+    {
+      "file": "excerpts/gpui-session-download-fixed-json.txt",
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "start": 20353,
+      "end": 20368,
+      "sha256": "dd87e1505f6b943af47b3c2bb93254f21b7aa4d930229f59eea30ac8f26ac66d"
+    },
+    {
+      "file": "excerpts/desktop-private-admission.txt",
+      "path": "rust/apps/dsh/src/desktop.rs",
+      "start": 166,
+      "end": 168,
+      "sha256": "d3c58910bd2589aa99dacf967e8f1117a5abfc2db278fcddabb73244be9b1eed"
+    },
+    {
+      "file": "excerpts/desktop-webserver-attach.txt",
+      "path": "rust/apps/dsh/src/desktop.rs",
+      "start": 245,
+      "end": 254,
+      "sha256": "db1081e82bb5ce83e28eaf85b029065e7c8e55bf5402b78d8182387e4cfc0726"
+    },
+    {
+      "file": "excerpts/session-log-export-legacy-admission.txt",
+      "path": "rust/crates/boot/app-boot/src/units/u093a/inventory.rs",
+      "start": 514,
+      "end": 522,
+      "sha256": "27893f6e359d8e4037fbd5511ad82763d941fa04e5817ed08889393a93dbeb14"
+    },
+    {
+      "file": "excerpts/webapp-session-log-export-entry.txt",
+      "path": "rust/crates/bundle/web-app/oracle/cordis.patch.yml",
+      "start": 66,
+      "end": 69,
+      "sha256": "85c7ecb5373bf86ea475331e1d0b7ff62a1cb0b05d2bf981e4572a7e875c343a"
+    },
+    {
+      "file": "excerpts/oracle-commands-list.txt",
+      "path": "packages/interaction/commands/src/index.ts",
+      "start": 314,
+      "end": 320,
+      "sha256": "4ede02edcfea9f2d3fef0e86384e064bd71ccb006a8d987c15d87bd86cb0c152",
+      "oracle": true
+    },
+    {
+      "file": "excerpts/oracle-commands-execute.txt",
+      "path": "packages/interaction/commands/src/index.ts",
+      "start": 360,
+      "end": 430,
+      "sha256": "2a41e3cfae433c6e892ac0d39ef91fbdb010a5cba30ecc6a8818e2c3162060a8",
+      "oracle": true
+    },
+    {
+      "file": "excerpts/oracle-compact-execute.txt",
+      "path": "packages/compaction/command-compact/src/index.ts",
+      "start": 59,
+      "end": 80,
+      "sha256": "e4bbf1270e471498a4c6c5cc97b4a51845559db696d5cd44e87228048f6c3a36",
+      "oracle": true
+    },
+    {
+      "file": "excerpts/oracle-compact-registration.txt",
+      "path": "packages/compaction/command-compact/src/index.ts",
+      "start": 86,
+      "end": 108,
+      "sha256": "d37f098cca70dc280f7cc682cc8464d798eddb1885c3385f3962eaebbd9254a8",
+      "oracle": true
+    },
+    {
+      "file": "excerpts/oracle-feedback-record.txt",
+      "path": "packages/feedback/command-feedback/src/index.ts",
+      "start": 59,
+      "end": 82,
+      "sha256": "ae4a9024019f89a74d669340d1191f67cad4dcb7607249fed142ded5c594a6a1",
+      "oracle": true
+    },
+    {
+      "file": "excerpts/oracle-feedback-registration.txt",
+      "path": "packages/feedback/command-feedback/src/index.ts",
+      "start": 118,
+      "end": 127,
+      "sha256": "21bc8945050917f1b7c89f44e6d452defeffbc35eb9045ffce8ee0670d431413",
+      "oracle": true
+    },
+    {
+      "file": "excerpts/oracle-export-menu-and-command-listener.txt",
+      "path": "packages/session-query/session-log-export/src/client/index.ts",
+      "start": 62,
+      "end": 84,
+      "sha256": "f916b9b71903477553e1801fc1bed6e002d3bb4a3a9c94ddcda388d15f1cefcc",
+      "oracle": true
+    },
+    {
+      "file": "excerpts/oracle-export-download-controller.txt",
+      "path": "packages/session-query/session-log-export/src/client/controller.ts",
+      "start": 113,
+      "end": 126,
+      "sha256": "ed80b1c9af042703c7772a1bc2807ff441699f54ee4e33cc2d6c290d4f597034",
+      "oracle": true
+    },
+    {
+      "file": "excerpts/oracle-export-command-route-registration.txt",
+      "path": "packages/session-query/session-log-export/src/index.ts",
+      "start": 80,
+      "end": 103,
+      "sha256": "4e5365537af7da90f6deddecd07a03beb3413720d9da97a818f1e2955713b9d5",
+      "oracle": true
+    },
+    {
+      "file": "excerpts/oracle-export-service-requirements.txt",
+      "path": "packages/session-query/session-log-export/src/index.ts",
+      "start": 187,
+      "end": 225,
+      "sha256": "c11ab85935df9cbf68507d5f9595f97ee59882e9c0875f5fd7388dea583ae0df",
+      "oracle": true
+    },
+    {
+      "file": "excerpts/oracle-archive-streaming.txt",
+      "path": "packages/session-query/session-log-export/src/archive.ts",
+      "start": 620,
+      "end": 690,
+      "sha256": "c88d13d6865c22dbb77be1ee85065be700eb77a07eb40e13abcb9e8f0768b20d",
+      "oracle": true
+    },
+    {
+      "file": "excerpts/oracle-desktop-authentication.txt",
+      "path": "apps/desktop-host/src/index.ts",
+      "start": 159,
+      "end": 164,
+      "sha256": "9aabb538f26d327e3aa7819bea00be218f13de05a7181464ddf6c36c1409316c",
+      "oracle": true
+    }
+  ],
+  "relevant_block_comparisons_fleet50_to_candidate": [
+    {
+      "name": "backend_registry_field",
+      "path": "rust/apps/web/src/backend.rs",
+      "fleet50_sha256": "976e4500fdc1dcd8a620da0ab6b45d4f26c5f86c24a3bb9b7feb1bc89633eca7",
+      "candidate_sha256": "976e4500fdc1dcd8a620da0ab6b45d4f26c5f86c24a3bb9b7feb1bc89633eca7",
+      "byte_identical": true,
+      "candidate_start_line": 2219,
+      "extraction_failure": false
+    },
+    {
+      "name": "backend_registry_constructor",
+      "path": "rust/apps/web/src/backend.rs",
+      "fleet50_sha256": "3b5233f081bb6bdd112e984e93ef7635d5dd1c2ded481a649a243f4d6ea9f001",
+      "candidate_sha256": "3b5233f081bb6bdd112e984e93ef7635d5dd1c2ded481a649a243f4d6ea9f001",
+      "byte_identical": true,
+      "candidate_start_line": 2546,
+      "extraction_failure": false
+    },
+    {
+      "name": "backend_commands_list_endpoint",
+      "path": "rust/apps/web/src/backend.rs",
+      "fleet50_sha256": "a4d7a9b757bb53f4774244a7fd0b3295776412b5dfc2140eba3f080c5af451e1",
+      "candidate_sha256": "a4d7a9b757bb53f4774244a7fd0b3295776412b5dfc2140eba3f080c5af451e1",
+      "byte_identical": true,
+      "candidate_start_line": 5079,
+      "extraction_failure": false
+    },
+    {
+      "name": "gpui_execute_command_line",
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "fleet50_sha256": "b3f653cbdd0b13927df7caa9389351110517d44bca4b097113127de67f54ff4f",
+      "candidate_sha256": "b3f653cbdd0b13927df7caa9389351110517d44bca4b097113127de67f54ff4f",
+      "byte_identical": true,
+      "candidate_start_line": 12295,
+      "extraction_failure": false
+    },
+    {
+      "name": "gpui_download_fixed_json",
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "fleet50_sha256": "1a9103b093d23b0cd34c3000bc0a721c0df52525b3432131aacc7501b58aef22",
+      "candidate_sha256": "1a9103b093d23b0cd34c3000bc0a721c0df52525b3432131aacc7501b58aef22",
+      "byte_identical": true,
+      "candidate_start_line": 20353,
+      "extraction_failure": false
+    }
+  ]
+}

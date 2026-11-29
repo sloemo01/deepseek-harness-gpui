@@ -1,0 +1,63 @@
+  1222	            .items_center()
+  1223	            .justify_center()
+  1224	            .child(if open && expandable {
+  1225	                icon("chevron-up-outline").size(14.0).color(row_color)
+  1226	            } else {
+  1227	                icon(icon_name(model.variant)).size(14.0).color(row_color)
+  1228	            }),
+  1229	    );
+  1230	    header = header.child(
+  1231	        div()
+  1232	            .flex_none()
+  1233	            .text_size(px(13.0))
+  1234	            .line_height(px(24.0))
+  1235	            .font_weight(
+  1236	                if model
+  1237	                    .tool_name
+  1238	                    .as_deref()
+  1239	                    .is_some_and(|name| name.starts_with("cordis_"))
+  1240	                {
+  1241	                    FontWeight::MEDIUM
+  1242	                } else {
+  1243	                    FontWeight::NORMAL
+  1244	                },
+  1245	            )
+  1246	            .child(SharedString::from(model.title.clone())),
+  1247	    );
+  1248	    if !summary_text.is_empty() {
+  1249	        header = header.child(
+  1250	            div()
+  1251	                .flex_none()
+  1252	                .w(px(2.0))
+  1253	                .h(px(2.0))
+  1254	                .rounded(px(1.0))
+
+  1254	                .rounded(px(1.0))
+  1255	                .mx(px(8.0))
+  1256	                .bg(p.alias_label_caption),
+  1257	        );
+  1258	        let can_open_file = model.file_path.is_some()
+  1259	            && actions.open_file.is_some()
+  1260	            && !settled_with_cue
+  1261	            && exit_label.is_none();
+  1262	        let can_open_url = model.href.is_some() && actions.open_url.is_some() && !settled_with_cue;
+  1263	        if can_open_file || can_open_url {
+  1264	            let link_body = || {
+  1265	                div()
+  1266	                    .flex_none()
+  1267	                    .min_w_0()
+  1268	                    .truncate()
+  1269	                    .underline()
+  1270	                    .cursor_pointer()
+  1271	                    .text_size(px(13.0))
+  1272	                    .line_height(px(24.0))
+  1273	                    .text_color(row_color)
+  1274	                    .child(SharedString::from(summary_text.clone()))
+  1275	            };
+  1276	            let link: AnyElement = if let (Some(path), Some(open_file)) =
+  1277	                (model.file_path.clone(), actions.open_file.clone())
+  1278	            {
+  1279	                let line = model.file_path_line;
+  1280	                link_body()
+  1281	                    .id(SharedString::from(format!("tool-file-link-{path}")))
+  1282	                    .on_click(move |_, window, cx| {

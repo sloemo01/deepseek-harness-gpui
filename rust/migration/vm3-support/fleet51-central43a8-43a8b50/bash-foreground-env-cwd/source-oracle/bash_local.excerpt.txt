@@ -1,0 +1,31 @@
+# oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:packages/shell/bash-local/src/index.ts
+   100	  static Config = z.object({
+   101	    cwd: z.string().volatile(),
+   102	    timeoutMs: z.number().default(120_000).volatile(),
+   103	    maxTimeoutMs: z.number().default(600_000).volatile(),
+   104	    maxOutputBytes: z.number().default(64_000).volatile(),
+   105	    maxSpillBytes: z.number().default(DEFAULT_MAX_SPILL_BYTES).volatile(),
+   106	    graceMs: z.number().default(DEFAULT_GRACE_MS).volatile(),
+   157	    const collect = (maxBytes: number): SubprocessCollect =>
+   158	      ({ maxBytes, spill: { maxBytes: this.config.maxSpillBytes.get() } })
+   159	    return {
+   160	      argv,
+   161	      cwd: spec.workdir,
+   162	      stdio: {
+   163	        stdin: spec.stdin !== undefined ? { data: spec.stdin } : 'ignore',
+   164	        stdout: collect(stdoutMaxBytes),
+   165	        stderr: collect(this.config.maxOutputBytes.get()),
+   166	      },
+   370	      result: (): Promise<ShellRunResult> => {
+   371	        resultPromise ??= proc.done.then(() => {
+   372	          // Infrastructure-failure parity with the historical foreground path:
+   373	          // a spawn that never produced a process rejects the projection.
+   374	          if (providerFailure !== undefined) throw providerFailure.error
+   375	          return {
+   376	            exitCode: proc.exitCode,
+   377	            signal: proc.signal,
+   378	            ...classify(),
+   379	            timeoutMs: spec.timeoutMs,
+   380	            stdout: finalOutput(collected.stdout),
+   381	            stderr: finalOutput(collected.stderr),
+   382	          }

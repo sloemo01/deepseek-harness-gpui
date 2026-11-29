@@ -1,0 +1,58 @@
+$ git diff --stat 2af33fa..43a8b500 relevant
+ rust/apps/dsh-gpui/src/main.rs                     | 793 +++++++++++++++------
+ rust/apps/dsh-gpui/src/models_host.rs              |   3 +-
+ .../session-controller/src/units/u003/session.rs   |  11 +
+ 3 files changed, 605 insertions(+), 202 deletions(-)
+
+$ git diff 2af33fa..43a8b500 session.rs
+diff --git a/rust/crates/api/session-controller/src/units/u003/session.rs b/rust/crates/api/session-controller/src/units/u003/session.rs
+index 276a13ea8..dfd57c353 100644
+--- a/rust/crates/api/session-controller/src/units/u003/session.rs
++++ b/rust/crates/api/session-controller/src/units/u003/session.rs
+@@ -1872,10 +1872,21 @@ mod tests {
+ 
+         async fn create(&self, _request: SessionCreateRequest) -> RemoteResult<SessionCreateValue> {
+             unreachable!("command forwarding test never creates")
+         }
+ 
++        async fn model_catalog(&self) -> RemoteResult<ModelCatalog> {
++            unreachable!("command forwarding test never reads the model catalog")
++        }
++
++        async fn select_model(
++            &self,
++            _request: SessionSelectModelRequest,
++        ) -> RemoteResult<SessionSelectModelValue> {
++            unreachable!("command forwarding test never selects a model")
++        }
++
+         async fn fork(&self, _request: SessionForkRequest) -> RemoteResult<SessionForkValue> {
+             unreachable!("command forwarding test never forks")
+         }
+ 
+         async fn projections(
+
+$ git diff 2af33fa..43a8b500 models_host.rs
+diff --git a/rust/apps/dsh-gpui/src/models_host.rs b/rust/apps/dsh-gpui/src/models_host.rs
+index e43218434..53c87b759 100644
+--- a/rust/apps/dsh-gpui/src/models_host.rs
++++ b/rust/apps/dsh-gpui/src/models_host.rs
+@@ -122,14 +122,15 @@ impl NativeModelsHost {
+         let Some(backend) = self.bridge.backend.clone() else {
+             return Err(dsh_prelude::anyhow::anyhow!(
+                 "desktop backend is unavailable"
+             ));
+         };
++        let http = self.bridge.http.clone();
+         let task = self
+             .bridge
+             .runtime
+-            .spawn(async move { host_rpc_typed(&backend, method, args).await });
++            .spawn(async move { host_rpc_typed(&http, &backend, method, args).await });
+         let value = task
+             .await
+             .map_err(|error| dsh_prelude::anyhow::anyhow!("Host task failed: {error}"))?;
+         let value = match value {
+             Ok(value) => value,
+
+main.rs diff chunks containing synchronization terms: none (machine scan)

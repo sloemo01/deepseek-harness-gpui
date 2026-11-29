@@ -1,0 +1,6 @@
+cp/sed adapted fleet45 driver and lock runner
+runtime dir /Users/devin/dsh-central-baea exact candidate
+killed pre-acquisition waiter; adapted driver to shared default DSH home payload cache before any launch
+prepared symlinked clean payload home and adapted driver for isolation
+first runtime preserved; stopped second clean-cache waiter before acquisition to avoid overwriting evidence
+removed symlinked clean payload home; no runtime lock held by lane

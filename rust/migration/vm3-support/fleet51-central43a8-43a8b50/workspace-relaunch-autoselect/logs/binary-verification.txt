@@ -1,0 +1,6 @@
+manifest candidate_commit: 43a8b500b647d1f89bd4100fd6a8a2da04bec9a0
+binary: /Users/devin/dsh-fleet51-runtime/dsh-gpui
+sha256 verified: cf5f032354012adb096204fa55e91c0b5eb1c6f6888c5e52fa1d6a26abd49a67
+size verified: 59335840
+binary built at: 2026-11-29T09:24:01.185045+00:00
+binary verification: True
