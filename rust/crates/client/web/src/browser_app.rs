@@ -656,9 +656,9 @@ async fn unary_call_with_signal(
     .to_string();
     let response = Request::post(&format!("/api/{endpoint}"))
         .header("content-type", "application/json")
+        .abort_signal(signal)
         .body(body)
         .map_err(|error| error.to_string())?
-        .abort_signal(signal)
         .send()
         .await
         .map_err(|error| error.to_string())?;
@@ -8567,7 +8567,8 @@ fn BrowserApprovalCard(state: ShellState, approval: BrowserApprovalInteraction) 
                 };
                 let args =
                     remote_event_result_args(&client_id, &event_id, json!(decision.wire_value()));
-                let result = post_remote_event_result(args).await;
+                let result =
+                    post_remote_event_result(args, current_remote_event_generation_signal()).await;
                 if result.is_err() {
                     state.pending_interactions.update(|rows| {
                         if let Some(BrowserPendingInteraction::Approval(approval)) =
