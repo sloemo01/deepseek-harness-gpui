@@ -1427,6 +1427,37 @@ fn settings_cancellation(
     }
 }
 
+struct ScopedLlmCancellation {
+    token: TokioCancellationToken,
+    forward_task: tokio::task::JoinHandle<()>,
+}
+
+impl Drop for ScopedLlmCancellation {
+    fn drop(&mut self) {
+        self.forward_task.abort();
+        self.token.cancel();
+    }
+}
+
+fn llm_cancellation(
+    signal: &dsh_api_gateway::units::u001::types::CancelToken,
+) -> ScopedLlmCancellation {
+    let token = TokioCancellationToken::new();
+    if signal.is_cancelled() {
+        token.cancel();
+    }
+    let gateway = signal.clone();
+    let forwarded = token.clone();
+    let forward_task = tokio::spawn(async move {
+        gateway.wait().await;
+        forwarded.cancel();
+    });
+    ScopedLlmCancellation {
+        token,
+        forward_task,
+    }
+}
+
 struct ScopedTerminalCancellation {
     token: TerminalCancelToken,
     forward_task: tokio::task::JoinHandle<()>,
@@ -5099,19 +5130,14 @@ pub fn compose_dispatcher_with_backend_and_llm(
                     )
                     .map_err(|error| bad_request(error.to_string()))?;
                     let base_url = request.base_url.clone();
-                    // The forwarder is one bounded task per invocation and is aborted on
-                    // completion, so cancellation bridges cannot accumulate in the runtime.
-                    let (signal, bridge) = bridged_tokio_cancellation(&invocation.signal);
-                    let discovered = llm
-                        .discover_models(&settings_ns, request, Some(signal))
-                        .await;
-                    bridge.abort();
-                    discovered
+                    let cancellation = llm_cancellation(&invocation.signal);
+                    llm.discover_models(&settings_ns, request, Some(cancellation.token.clone()))
+                        .await
                         .map_err(|error| {
                             let mut details = serde_json::Map::new();
-                            details.insert("settingsNs".into(), json!(settings_ns));
+                            details.insert("settingsNs".into(), Value::String(settings_ns));
                             if let Some(base_url) = base_url {
-                                details.insert("baseURL".into(), json!(base_url));
+                                details.insert("baseURL".into(), Value::String(base_url));
                             }
                             RemoteFailure::with_details(
                                 "llm/model-discovery-rejected",
