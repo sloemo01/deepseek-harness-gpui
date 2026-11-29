@@ -20,7 +20,6 @@ use dsh_core::events::{EventEnvelope, Message, MessageRole};
 use dsh_core_agent::Agent;
 use dsh_core_agent_loop::{Failure, PreStepDecision, PreStepHookInput};
 use dsh_core_scope::units::u041a::ScopeKey;
-use dsh_skill_skill::units::u031c::{self as skill_registry, escape_text};
 use dsh_core_system_prompt::units::u042a::render::{
     APPROVAL_POLICY_CONTEXT_ORDER, HARNESS_SOURCE_CONTEXT_ORDER, SUBAGENT_DELEGATION_CONTEXT_ORDER,
     WEB_SURFACE_CONTEXT_ORDER, WORKING_DIRECTORY_CONTEXT_ORDER,
@@ -28,6 +27,7 @@ use dsh_core_system_prompt::units::u042a::render::{
 use dsh_core_system_prompt::units::u042a::{
     ContributionText, PromptContext, PromptSection, SystemPrompt,
 };
+use dsh_skill_skill::units::u031c::{self as skill_registry, escape_text};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -325,11 +325,7 @@ fn incomplete_catalog_notice() -> &'static str {
     "Some skills could not be checked. Only confirmed skills are listed; a lower-priority definition of the same name may be selected when a preferred source is unavailable. Discovery will be retried on the next request."
 }
 
-fn catalog_user_message(
-    entries: &[(String, String)],
-    incomplete: bool,
-    update: bool,
-) -> Message {
+fn catalog_user_message(entries: &[(String, String)], incomplete: bool, update: bool) -> Message {
     let mut lines = Vec::new();
     lines.push("<system-reminder>".to_owned());
     if update {
@@ -415,7 +411,9 @@ fn catalog_history(events: &[EventEnvelope]) -> (bool, Option<String>) {
             continue;
         }
         let source = event.data.get("source");
-        if source.and_then(|source| source.get("kind")).and_then(Value::as_str)
+        if source
+            .and_then(|source| source.get("kind"))
+            .and_then(Value::as_str)
             != Some("skill-catalog")
         {
             continue;

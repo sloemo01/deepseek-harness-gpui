@@ -127,7 +127,11 @@ impl PreparedModel for PreparedProfileModel {
                 initial_delay_ms,
                 max_delay_ms,
                 jitter_ratio,
-            } => ("always", (initial_delay_ms, max_delay_ms, jitter_ratio), None),
+            } => (
+                "always",
+                (initial_delay_ms, max_delay_ms, jitter_ratio),
+                None,
+            ),
         };
         let mut value = json!({
             "mode": mode,
