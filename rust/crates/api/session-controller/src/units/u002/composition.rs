@@ -336,6 +336,7 @@ mod tests {
         Cancellation, Failure, FinishReason, ModelAdapter, ModelRequest, ModelRoute, ModelStream,
         PreparedModel, StreamChunk, TokenUsage,
     };
+    use dsh_core_system_prompt::units::u042a::{PromptSection, SystemPrompt};
     use dsh_core_tools::units::u022a::ToolRegistry;
     use dsh_prelude::futures::{StreamExt, stream};
     use std::time::{Duration, Instant};
@@ -544,18 +545,21 @@ mod tests {
     }
 
     fn composition() -> NativeSessionComposition {
-        composition_with_bridge(None)
+        composition_with_prompt(None, None)
     }
 
-    fn composition_with_bridge(
+    fn composition_with_prompt(
         bridge: Option<Arc<dyn dsh_cordis::js_bridge::JsBridge>>,
+        prompt: Option<Arc<SystemPrompt>>,
     ) -> NativeSessionComposition {
-        let turn_composition =
+        let mut turn_composition =
             TurnCompositionServices::new(Arc::new(ScriptedModel), Arc::new(ToolRegistry::new()));
-        let turn_composition = match bridge {
-            Some(bridge) => turn_composition.with_js_bridge(bridge),
-            None => turn_composition,
-        };
+        if let Some(bridge) = bridge {
+            turn_composition = turn_composition.with_js_bridge(bridge);
+        }
+        if let Some(prompt) = prompt {
+            turn_composition = turn_composition.with_system_prompt(prompt);
+        }
         NativeSessionComposition::compose(NativeSessionServices {
             materialized: Arc::new(MaterializedSessionMap::new()),
             persistence: None,
@@ -746,7 +750,31 @@ export function apply(ctx) {
             )
             .await
             .expect("activate context fixture plugin");
-        let composition = composition_with_bridge(Some(bridge.clone()));
+        struct ModelPersona(Arc<SystemPrompt>);
+
+        #[async_trait]
+        impl dsh_cordis::Plugin for ModelPersona {
+            fn name(&self) -> &'static str {
+                "model-persona"
+            }
+
+            async fn apply(&self, ctx: &dsh_cordis::Context) -> dsh_prelude::anyhow::Result<()> {
+                self.0.section(
+                    ctx,
+                    None,
+                    PromptSection::static_text("persona", 0, "Model: {{provider}}/{{model}}"),
+                )?;
+                Ok(())
+            }
+        }
+
+        let mut runtime = dsh_cordis::Runtime::new();
+        let prompt = Arc::new(SystemPrompt::new());
+        runtime
+            .mount(&ModelPersona(prompt.clone()))
+            .await
+            .expect("mount persona");
+        let composition = composition_with_prompt(Some(bridge.clone()), Some(prompt));
         let port: Arc<dyn SessionCommandPort> = composition.command_port.clone();
         port.create(u3::SessionCreateRequest {
             workspace_id: None,
@@ -807,6 +835,11 @@ export function apply(ctx) {
                     .map(str::to_owned)
             })
             .collect::<Vec<_>>();
+        assert!(agent.events().iter().any(|event| {
+            event.kind == "system/message"
+                && event.data.pointer("/message/content/0/text").and_then(Value::as_str)
+                    == Some("Model: fixture/fixture-model")
+        }));
         assert!(
             rows.windows(4).any(|window| {
                 window.iter().map(String::as_str).eq([
@@ -840,6 +873,7 @@ export function apply(ctx) {
             1
         );
         bridge.shutdown().await.expect("shutdown bridge");
+        runtime.shutdown().await;
         let _ = std::fs::remove_dir_all(&dir);
     }
 
