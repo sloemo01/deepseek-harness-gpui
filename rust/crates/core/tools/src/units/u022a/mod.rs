@@ -269,6 +269,7 @@ pub struct ToolRegistry {
     root_executor: Arc<RwLock<Option<Arc<ExecutorRecord>>>>,
     scoped_executors: Arc<RwLock<HashMap<ScopeKey, Arc<ExecutorRecord>>>>,
     mirrored_event_handler: Arc<RwLock<Option<js_mirror::ToolEventHandler>>>,
+    mirrored_file_intent: Arc<RwLock<Option<js_mirror::FileIntentHandler>>>,
 }
 
 impl Default for ToolRegistry {
@@ -304,6 +305,7 @@ impl ToolRegistry {
             root_executor: Arc::new(RwLock::new(None)),
             scoped_executors: Arc::new(RwLock::new(HashMap::new())),
             mirrored_event_handler: Arc::new(RwLock::new(None)),
+            mirrored_file_intent: Arc::new(RwLock::new(None)),
         }
     }
 
@@ -316,6 +318,10 @@ impl ToolRegistry {
     pub fn install_mirrored_event_handler(&self, handler: js_mirror::ToolEventHandler) {
         *self.mirrored_event_handler.write().expect("tool event handler lock poisoned") =
             Some(handler);
+    }
+
+    pub fn install_mirrored_file_intent_handler(&self, handler: js_mirror::FileIntentHandler) {
+        *self.mirrored_file_intent.write().expect("file intent handler lock poisoned") = Some(handler);
     }
 
     /// Observe every authoritative final result from pipelines constructed by

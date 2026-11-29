@@ -40,6 +40,7 @@ use dsh_core_tools::units::u022b::{
     ToolBatchLog, ToolBatchResult, ToolCallBlock, ToolExecutionInput, ToolExecutionResult,
     ToolSignal,
 };
+use dsh_deliverables_workspace_changes::units::u040a::WorkspaceChangesRegistry;
 use dsh_llm_llm::chat_completions::{
     ChatApiKey, ChatCompletions, ChatConfig, ChatEvent, FinishReason as ChatFinishReason,
     ProviderError, ProviderErrorKind, RetryPolicy,
@@ -1013,6 +1014,7 @@ pub struct LiveAgentTurnSession {
     system_prompt: Arc<SystemPrompt>,
     js_runtime_context: bool,
     prompt_capture: Mutex<Option<PromptCapture>>,
+    workspace_changes: Option<Arc<WorkspaceChangesRegistry>>,
 }
 
 struct PromptCapture {
@@ -1035,6 +1037,7 @@ impl LiveAgentTurnSession {
             system_prompt,
             js_runtime_context: false,
             prompt_capture: Mutex::new(None),
+            workspace_changes: None,
         }
     }
 
@@ -1442,6 +1445,11 @@ impl TurnSession for LiveAgentTurnSession {
             self.agent.append_event(&kind, data)
         }
         .map_err(session_failure)?;
+        if matches!(event, TurnEvent::TurnStart { .. })
+            && let Some(changes) = &self.workspace_changes
+        {
+            changes.settle_session(self.agent.id().as_str()).await;
+        }
         Ok(committed.seq)
     }
 
@@ -2427,6 +2435,20 @@ pub struct TurnCompositionServices {
     default_executor: Option<Arc<ToolExecutorRegistration>>,
     js_bridge: Option<Arc<dyn JsBridge>>,
     preset_registry: Option<Arc<dsh_preset_agent_preset_registry::units::u103b::Registry>>,
+    workspace_changes: Option<Arc<WorkspaceChangesRegistry>>,
+}
+
+struct WorkspaceTurnStopping {
+    changes: Arc<WorkspaceChangesRegistry>,
+    session_id: dsh_core::ids::SessionId,
+}
+
+#[async_trait]
+impl TurnStoppingListener for WorkspaceTurnStopping {
+    async fn call(&self, input: TurnStoppingHookInput) -> Result<(), Failure> {
+        self.changes.turn_stopping(self.session_id.as_str(), input.turn).await;
+        Ok(())
+    }
 }
 
 impl TurnCompositionServices {
@@ -2456,7 +2478,13 @@ impl TurnCompositionServices {
             default_executor,
             js_bridge: None,
             preset_registry: None,
+            workspace_changes: None,
         }
+    }
+
+    pub fn with_workspace_changes(mut self, changes: Arc<WorkspaceChangesRegistry>) -> Self {
+        self.workspace_changes = Some(changes);
+        self
     }
 
     /// Attach the production JavaScript compatibility plane. Legacy oracle
@@ -2526,6 +2554,7 @@ pub struct AgentTurnComposer {
     hooks: Arc<AgentHookDispatcher>,
     _retry_registration: HookRegistration,
     _js_pre_step_registration: Option<HookRegistration>,
+    _workspace_stopping_registration: Option<HookRegistration>,
     _default_executor: Option<Arc<ToolExecutorRegistration>>,
     driving: AtomicBool,
     last_error: Mutex<Option<String>>,
@@ -2540,6 +2569,7 @@ impl AgentTurnComposer {
             services.system_prompt.clone(),
         );
         session.js_runtime_context = services.js_bridge.is_some();
+        session.workspace_changes = services.workspace_changes.clone();
         let session = Arc::new(session);
         let mut tools = CanonicalToolResolver::new(agent.clone(), services.tool_registry);
         tools.bridge = services.js_bridge.clone();
@@ -2568,6 +2598,12 @@ impl AgentTurnComposer {
             )
         });
         let last_turn = agent.turn_boundary().last_turn;
+        let workspace_stopping_registration = services.workspace_changes.map(|changes| {
+            hooks.register_turn_stopping(
+                Some(agent.scope_key()),
+                Arc::new(WorkspaceTurnStopping { changes, session_id: agent.id() }),
+            )
+        });
         let driver = Arc::new(AgentLoop::new_with_hooks(
             agent.id(),
             last_turn,
@@ -2583,6 +2619,7 @@ impl AgentTurnComposer {
             hooks,
             _retry_registration: retry_registration,
             _js_pre_step_registration: js_pre_step_registration,
+            _workspace_stopping_registration: workspace_stopping_registration,
             _default_executor: services.default_executor,
             driving: AtomicBool::new(false),
             last_error: Mutex::new(None),

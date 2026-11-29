@@ -2333,6 +2333,8 @@ pub struct BrowserBackend {
     documents_lookup_timeout: Duration,
     workspace_file_max_entries: usize,
     projections: Arc<SessionProjectionRuntime>,
+    workspace_changes: Option<Arc<dsh_deliverables_workspace_changes::units::u040a::WorkspaceChangesRegistry>>,
+    workspace_changes_observers: SyncMutex<HashMap<CoreSessionId, u64>>,
     permissions: SyncMutex<Option<crate::permission_plane::PermissionPlane>>,
     projection_tokens: SyncMutex<HashMap<String, u64>>,
     projection_session_ids: Arc<SyncMutex<HashMap<u64, String>>>,
@@ -2682,6 +2684,10 @@ impl BrowserBackend {
                 models as Arc<dyn LlmCommandFacade>,
             )
         });
+        let workspace_changes = profile.as_ref().and_then(|(profile, _)| profile.get("workspaceChanges"));
+        if let Some(changes) = &workspace_changes {
+            crate::workspace_changes::install_worker_intents(&tool_registry, Arc::clone(changes));
+        }
         let mut turn_composition = match &profile_llm {
             Some(runtime) => TurnCompositionServices::with_llm_runtime(
                 runtime.clone(),
@@ -2692,6 +2698,9 @@ impl BrowserBackend {
                 tool_registry, api_key_resolver.clone(), None,
             ),
         };
+        if let Some(changes) = &workspace_changes {
+            turn_composition = turn_composition.with_workspace_changes(Arc::clone(changes));
+        }
         let profile_commands = profile.as_ref().and_then(|(profile, _)| profile.get("commands"));
         let profile_plugin_manager = profile
             .as_ref()
@@ -2767,6 +2776,8 @@ impl BrowserBackend {
             documents_lookup_timeout: options.documents_lookup_timeout,
             workspace_file_max_entries: options.workspace_file_max_entries,
             projections,
+            workspace_changes,
+            workspace_changes_observers: SyncMutex::new(HashMap::new()),
             permissions: SyncMutex::new(None),
             projection_tokens: SyncMutex::new(HashMap::new()),
             projection_session_ids,
@@ -2801,10 +2812,29 @@ impl BrowserBackend {
         backend.install_command_serving(Arc::new(SessionCommandServing::new(command_port)));
         let weak = Arc::downgrade(&backend);
         backend.agent_host.live_registry().observe_lifecycle(move |agent, edge| {
-            if edge == dsh_core_agent::AgentLifecycleEdge::Created
-                && let Some(backend) = weak.upgrade()
-            {
-                backend.observe_live_session(agent.session());
+            if let Some(backend) = weak.upgrade() {
+                match edge {
+                    dsh_core_agent::AgentLifecycleEdge::Created => {
+                        backend.observe_live_session(agent.session());
+                        if let Some(changes) = &backend.workspace_changes {
+                            let session = agent.session();
+                            let current_cwd = backend.projected_working_directory(
+                                agent.id().as_str(), &session.header(), session.events(),
+                            );
+                            let observer = crate::workspace_changes::observe_session(changes.clone(), agent, &session, current_cwd);
+                            backend.workspace_changes_observers.lock().expect("workspace observers poisoned")
+                                .insert(agent.id(), observer);
+                        }
+                    }
+                    dsh_core_agent::AgentLifecycleEdge::Disposed => {
+                        if let Some(changes) = &backend.workspace_changes {
+                            if let Some(observer) = backend.workspace_changes_observers.lock().expect("workspace observers poisoned").remove(&agent.id()) {
+                                agent.session().unobserve(observer);
+                            }
+                            tokio::spawn(changes.dispose_session(agent.id().as_str()));
+                        }
+                    }
+                }
             }
         });
         Ok(backend)
@@ -5197,6 +5227,22 @@ pub async fn compose_dispatcher_for_profile_host(
             Box::pin(async move {
                 let catalog = service.catalog().map_err(|error| bad_request(error.to_string()))?;
                 serde_json::to_value(catalog).map_err(|error| failure("gateway/internal", error.to_string()))
+            })
+        }));
+    }
+    if let Some(changes) = &backend.workspace_changes {
+        let changes = changes.clone();
+        register_unary(&mut dispatcher, "workspaceChanges", "summary", vec!["sessionId", "seq"], Arc::new(move |args, _| {
+            let changes = changes.clone();
+            Box::pin(async move {
+                let session = args.first().and_then(Value::as_str).ok_or_else(|| bad_request("expected session id"))?;
+                let seq = args.get(1).and_then(Value::as_u64).ok_or_else(|| bad_request("expected workspace changes sequence"))?;
+                changes.settle_session(session).await;
+                let mut summary = changes.summary(session, seq);
+                if let Some(summary) = &mut summary {
+                    summary.snapshot = None;
+                }
+                encode(summary)
             })
         }));
     }

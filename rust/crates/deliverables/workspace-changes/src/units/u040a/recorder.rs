@@ -36,7 +36,7 @@ use super::types::{
 /// payload remains exactly `{ turn }`; only the sequence is needed by records.
 #[async_trait]
 pub trait WorkspaceChangeEmitter: Send + Sync {
-    async fn append_workspace_changes(&self, turn: u64) -> u64;
+    async fn append_workspace_changes(&self, turn: u64) -> Option<u64>;
 }
 
 /// Resolves the git runner lazily. Resolution is part of the recorder path so
@@ -663,7 +663,9 @@ impl Worker {
         if sorted.is_empty() && self.state.recorded_after_seq < 0 {
             return Ok(());
         }
-        let seq = self.emitter.append_workspace_changes(self.state.turn).await;
+        let Some(seq) = self.emitter.append_workspace_changes(self.state.turn).await else {
+            return Ok(());
+        };
         let kept: Vec<Listed> = sorted
             .iter()
             .take(self.env.max_files)
@@ -1059,9 +1061,50 @@ mod tests {
 
     #[async_trait]
     impl WorkspaceChangeEmitter for TestEmitter {
-        async fn append_workspace_changes(&self, _turn: u64) -> u64 {
-            self.next.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+        async fn append_workspace_changes(&self, _turn: u64) -> Option<u64> {
+            Some(self.next.fetch_add(1, std::sync::atomic::Ordering::SeqCst))
         }
+    }
+
+    #[tokio::test]
+    async fn registry_serves_summary_at_the_announcing_sequence() {
+        use super::super::plugin::{SessionHeaderFacts, WorkspaceChangesRegistry};
+
+        let root = std::env::temp_dir().join(format!("dsh-registry-summary-{}", std::process::id()));
+        tokio::fs::create_dir_all(&root).await.unwrap();
+        let path = root.join("summary.txt");
+        tokio::fs::write(&path, "before\n").await.unwrap();
+        let registry = WorkspaceChangesRegistry::new(RecorderEnvironment {
+            git: GitSource::Ready(None),
+            temp_root: root.join("tmp").to_string_lossy().into_owned(),
+            max_files: 10,
+            max_file_bytes: 1024,
+            diff_timeout_ms: 100,
+            warn: Arc::new(|message| panic!("{message}")),
+        });
+        registry.turn_start(
+            "session",
+            &SessionHeaderFacts {
+                cwd: Some(root.to_string_lossy().into_owned()),
+                origin: None,
+                delegation_depth: None,
+            },
+            None,
+            1,
+            Arc::new(TestEmitter { next: std::sync::atomic::AtomicU64::new(9) }),
+        );
+        registry.capture_session_intent("session", path.to_string_lossy().into_owned()).await;
+        tokio::fs::write(&path, "after\nsecond\n").await.unwrap();
+        registry.observe_tool_result("session", 1, 8);
+        registry.turn_stopping("session", 1).await;
+        registry.turn_end("session", 1);
+        assert!(registry.summary("session", 8).is_none());
+        let summary = registry.summary("session", 9).expect("announced changes");
+        assert_eq!((summary.turn, summary.total, summary.added, summary.deleted), (1, 1, 2, 1));
+        assert_eq!(summary.files[0].display, "summary.txt");
+        registry.dispose_session("session").await;
+        assert!(registry.summary("session", 9).is_none());
+        tokio::fs::remove_dir_all(root).await.unwrap();
     }
 
     #[tokio::test]

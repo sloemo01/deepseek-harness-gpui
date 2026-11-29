@@ -45,6 +45,8 @@ pub type ToolEventHandler = Arc<
         + Sync,
 >;
 
+pub type FileIntentHandler = Arc<dyn Fn(Arc<Agent>, String) -> BoxFuture<'static, ()> + Send + Sync>;
+
 /// Native mirror sink bound to one [`ToolRegistry`].
 pub struct ToolRegistryMirror {
     registry: ToolRegistry,
@@ -87,6 +89,7 @@ struct MirrorToolInvocationHost {
     live_agent: Arc<Agent>,
     signal: ToolSignal,
     events: Option<ToolEventHandler>,
+    file_intent: Option<FileIntentHandler>,
 }
 
 #[async_trait]
@@ -97,6 +100,12 @@ impl JsToolInvocationHost for MirrorToolInvocationHost {
         method: &str,
         args: Value,
     ) -> Result<Value, String> {
+        if service == "filesystem" && method == "captureIntent" {
+            if let (Some(handler), Some(path)) = (&self.file_intent, args.as_str()) {
+                handler(self.live_agent.clone(), path.to_owned()).await;
+            }
+            return Ok(Value::Null);
+        }
         if service == "waterfall" {
             return match &self.events {
                 Some(handler) => {
@@ -168,11 +177,13 @@ impl JsToolMirror for ToolRegistryMirror {
         let execute_callback = callback_id.clone();
         let mirror_working_directory = self.working_directory.clone();
         let event_handler = self.registry.mirrored_event_handler.clone();
+        let intent_handler = self.registry.mirrored_file_intent.clone();
         let execute = move |args: Value, exec: crate::units::u022b::ToolRunContext| {
             let bridge = execute_bridge.clone();
             let callback_id = execute_callback.clone();
             let mirror_working_directory = mirror_working_directory.clone();
             let events = event_handler.read().expect("tool event handler lock poisoned").clone();
+            let file_intent = intent_handler.read().expect("file intent handler lock poisoned").clone();
             Box::pin(async move {
                 if exec.signal().aborted() {
                     return Err(HarnessError::abort(
@@ -181,6 +192,7 @@ impl JsToolMirror for ToolRegistryMirror {
                     ));
                 }
                 let invocation_id = uuid::Uuid::new_v4().to_string();
+                let capture_file_intents = file_intent.is_some() && exec.agent.is_some();
                 let mut invocation_host: Option<Arc<dyn JsToolInvocationHost>> = None;
                 let (agent, session_id, cwd) = if let Some(agent) = exec.agent.as_ref() {
                     let session = agent.session();
@@ -195,6 +207,7 @@ impl JsToolMirror for ToolRegistryMirror {
                         live_agent: agent.clone(),
                         signal: exec.signal().clone(),
                         events,
+                        file_intent,
                     }));
                     (
                         Some(serde_json::json!({
@@ -229,6 +242,7 @@ impl JsToolMirror for ToolRegistryMirror {
                     agent,
                     session_id,
                     cwd,
+                    capture_file_intents,
                 };
                 crate::trace::tool_chain_trace(
                     "mirror_invoke_start",
