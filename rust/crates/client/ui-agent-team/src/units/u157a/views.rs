@@ -9,14 +9,19 @@ use std::f32::consts::TAU;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
+use dsh_client_ui_primitives::units::u129a::geometry::{
+    Rect as HoverRect, Viewport as HoverViewport, compact_position,
+};
+use dsh_client_ui_primitives::units::u129a::shadow_lv3;
 use dsh_ui_prelude::components::scroll_area;
 use dsh_ui_prelude::gpui::prelude::*;
 use dsh_ui_prelude::gpui::{
-    self, AnyElement, App, ClickEvent, Context, FocusHandle, Hsla, KeyDownEvent, PathBuilder,
-    ScrollHandle, SharedString, Task, Window, canvas, div, point, px, relative,
+    self, AnyElement, App, Bounds, ClickEvent, Context, Display, Element, ElementId, FocusHandle,
+    GlobalElementId, Hsla, InspectorElementId, KeyDownEvent, LayoutId, PathBuilder, Position,
+    ScrollHandle, SharedString, Style, Task, Window, canvas, div, point, px, size,
 };
-use dsh_ui_prelude::metrics::{motion, radius};
-use dsh_ui_prelude::{ActiveTheme, Elevation, FocusRing, icon};
+use dsh_ui_prelude::metrics::{focus as focus_metrics, motion, radius};
+use dsh_ui_prelude::{ActiveTheme, Elevation, FocusRing, InputModality, icon};
 
 use super::copy::{TeamCopy, TeamKey};
 use super::model::{self, BoardPlan, DisableFormState, ModeSelection, TaskDotState};
@@ -168,6 +173,109 @@ fn tooltip(text: impl Into<SharedString>) -> impl Fn(&mut Window, &mut App) -> g
     move |_, cx| cx.new(|_| TextTooltip(text.clone())).into()
 }
 
+/// Measured compact-card layer applying the browser anchor-position fallback list.
+///
+/// The arithmetic is shared with the native HoverCard primitive. This small
+/// element exists because a task row's anchor is part of the board entity rather
+/// than an independently mounted `HoverCardView`.
+struct ExactCompactHoverAnchor {
+    child: AnyElement,
+}
+
+impl ExactCompactHoverAnchor {
+    fn new(child: impl IntoElement) -> Self {
+        Self {
+            child: child.into_any_element(),
+        }
+    }
+}
+
+impl IntoElement for ExactCompactHoverAnchor {
+    type Element = Self;
+
+    fn into_element(self) -> Self::Element {
+        self
+    }
+}
+
+impl Element for ExactCompactHoverAnchor {
+    type RequestLayoutState = LayoutId;
+    type PrepaintState = ();
+
+    fn id(&self) -> Option<ElementId> {
+        None
+    }
+
+    fn source_location(&self) -> Option<&'static core::panic::Location<'static>> {
+        None
+    }
+
+    fn request_layout(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> (LayoutId, Self::RequestLayoutState) {
+        let child = self.child.request_layout(window, cx);
+        let style = Style {
+            position: Position::Absolute,
+            display: Display::Flex,
+            size: size(gpui::relative(1.0).into(), gpui::relative(1.0).into()),
+            ..Style::default()
+        };
+        (window.request_layout(style, [child], cx), child)
+    }
+
+    fn prepaint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        bounds: Bounds<gpui::Pixels>,
+        child_layout: &mut Self::RequestLayoutState,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        let child_bounds = window.layout_bounds(*child_layout);
+        let viewport_size = window.viewport_size();
+        let anchor = HoverRect::new(
+            f32::from(bounds.origin.x),
+            f32::from(bounds.origin.y),
+            f32::from(bounds.origin.x + bounds.size.width),
+            f32::from(bounds.origin.y + bounds.size.height),
+        );
+        let viewport = HoverViewport {
+            width: f32::from(viewport_size.width),
+            height: f32::from(viewport_size.height),
+        };
+        let position = compact_position(
+            anchor,
+            f32::from(child_bounds.size.width),
+            f32::from(child_bounds.size.height),
+            viewport,
+        );
+        let desired = point(px(position.left), px(position.top));
+        let offset = desired - bounds.origin;
+        let offset = point(offset.x.round(), offset.y.round());
+        window.with_element_offset(offset, |window| {
+            self.child.prepaint(window, cx);
+        });
+    }
+
+    fn paint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        _: Bounds<gpui::Pixels>,
+        _: &mut Self::RequestLayoutState,
+        _: &mut Self::PrepaintState,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        self.child.paint(window, cx);
+    }
+}
+
 /// Progress phrase beside the section title (`TeamProgress`).
 pub fn team_progress(
     team: Option<&TeamProjection>,
@@ -186,6 +294,7 @@ pub fn team_progress(
             .whitespace_nowrap()
             .text_ellipsis()
             .text_size(px(style::board::PROGRESS_FONT))
+            .line_height(px(style::board::PROGRESS_LINE))
             .text_color(cx.theme().palette.alias_label_tertiary)
             .child(progress)
             .into_any_element(),
@@ -217,6 +326,9 @@ pub struct TeamBoardView {
     fold_focus: FocusHandle,
     hover_open: Option<String>,
     pending_hover: Option<(String, u64)>,
+    hovered_row: Option<String>,
+    list_hovered: bool,
+    group_warm: bool,
     close_serial: u64,
     hover_serial: u64,
     card_hovered: bool,
@@ -234,6 +346,9 @@ impl TeamBoardView {
             fold_focus: cx.focus_handle().tab_stop(true),
             hover_open: None,
             pending_hover: None,
+            hovered_row: None,
+            list_hovered: false,
+            group_warm: false,
             close_serial: 0,
             hover_serial: 0,
             card_hovered: false,
@@ -274,19 +389,66 @@ impl TeamBoardView {
             self.pending_hover = None;
             Some(id.to_owned())
         };
+        self.refresh_group_warm();
+        cx.notify();
+    }
+
+    fn group_inside(&self) -> bool {
+        self.list_hovered || self.card_hovered || self.hovered_row.is_some()
+    }
+
+    /// `HoverCardGroup` warmth: once a card has shown, later rows in the same
+    /// pointer visit open without another 500ms dwell. Warmth survives while
+    /// the pointer stays in the list after the active card closes, and while
+    /// an active card owns the pointer-grace gap; it ends with an outside visit.
+    fn refresh_group_warm(&mut self) {
+        if self.hover_open.is_some() {
+            self.group_warm = true;
+        }
+        if self.hover_open.is_none() && !self.group_inside() {
+            self.group_warm = false;
+        }
+    }
+
+    fn arm_hover_close(&mut self, cx: &mut Context<Self>) {
+        self.close_serial += 1;
+        let serial = self.close_serial;
+        cx.spawn(async move |this, cx| {
+            cx.background_executor()
+                .timer(Duration::from_millis(model::POINTER_GRACE_MS))
+                .await;
+            this.update(cx, |this, cx| {
+                if this.close_serial == serial && !this.card_hovered {
+                    this.hover_open = None;
+                    this.refresh_group_warm();
+                    cx.notify();
+                }
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    fn list_hover(&mut self, hovered: bool, cx: &mut Context<Self>) {
+        self.list_hovered = hovered;
+        self.refresh_group_warm();
         cx.notify();
     }
 
     fn hover_enter(&mut self, id: &str, cx: &mut Context<Self>) {
+        self.hovered_row = Some(id.to_owned());
         if self.expanded_task_id.as_deref() == Some(id) {
             return;
         }
         self.close_serial += 1;
         self.card_hovered = false;
-        if self.hover_open.is_some() {
-            // Grouped cards replace each other without another dwell.
+        if self.hover_open.is_some() || self.group_warm {
+            // Grouped cards replace each other without another dwell, and a
+            // warm group opens the next row immediately even after the first
+            // card was closed by expanding its row.
             self.pending_hover = None;
             self.hover_open = Some(id.to_owned());
+            self.group_warm = true;
             cx.notify();
             return;
         }
@@ -296,7 +458,7 @@ impl TeamBoardView {
         cx.notify();
         cx.spawn(async move |this, cx| {
             cx.background_executor()
-                .timer(Duration::from_millis(500))
+                .timer(Duration::from_millis(model::HOVER_OPEN_DELAY_MS))
                 .await;
             this.update(cx, |this, cx| {
                 if this
@@ -306,6 +468,7 @@ impl TeamBoardView {
                 {
                     let id = this.pending_hover.take().map(|(id, _)| id);
                     this.hover_open = id;
+                    this.refresh_group_warm();
                     cx.notify();
                 }
             })
@@ -315,6 +478,9 @@ impl TeamBoardView {
     }
 
     fn hover_leave(&mut self, id: &str, cx: &mut Context<Self>) {
+        if self.hovered_row.as_deref() == Some(id) {
+            self.hovered_row = None;
+        }
         if self
             .pending_hover
             .as_ref()
@@ -323,46 +489,20 @@ impl TeamBoardView {
             self.pending_hover = None;
         }
         if self.hover_open.as_deref() != Some(id) {
+            self.refresh_group_warm();
             cx.notify();
             return;
         }
-        self.close_serial += 1;
-        let serial = self.close_serial;
-        cx.spawn(async move |this, cx| {
-            cx.background_executor()
-                .timer(Duration::from_millis(120))
-                .await;
-            this.update(cx, |this, cx| {
-                if this.close_serial == serial && !this.card_hovered {
-                    this.hover_open = None;
-                    cx.notify();
-                }
-            })
-            .ok();
-        })
-        .detach();
+        self.arm_hover_close(cx);
     }
 
     fn card_hover(&mut self, hovered: bool, cx: &mut Context<Self>) {
         self.card_hovered = hovered;
         if hovered {
             self.close_serial += 1;
+            self.group_warm = true;
         } else {
-            self.close_serial += 1;
-            let serial = self.close_serial;
-            cx.spawn(async move |this, cx| {
-                cx.background_executor()
-                    .timer(Duration::from_millis(120))
-                    .await;
-                this.update(cx, |this, cx| {
-                    if this.close_serial == serial && !this.card_hovered {
-                        this.hover_open = None;
-                        cx.notify();
-                    }
-                })
-                .ok();
-            })
-            .detach();
+            self.arm_hover_close(cx);
         }
     }
 
@@ -370,10 +510,6 @@ impl TeamBoardView {
         state_dot(model::task_dot_state(task), self.motion, window, cx)
     }
 
-    // Cross-lane note: browser `HoverCard` uses anchor-position geometry with
-    // viewport fallback. Until the native hover-card lane exists, this keeps
-    // the required content/timing/grouping and pins the compact card beside
-    // its row; the integrator must replace only this positioning shell.
     fn hover_card(
         &mut self,
         task: &TeamTaskView,
@@ -387,16 +523,13 @@ impl TeamBoardView {
         let dot = self.task_dot(task, window, cx);
         let mut card = div()
             .id(SharedString::from(format!("team-task-hover-{}", task.id)))
-            .absolute()
-            .top_0()
-            .left(relative(1.0))
-            .ml(px(8.0))
             .w(px(244.0))
+            .occlude()
             .px(px(16.0))
             .py(px(12.0))
             .rounded(px(radius::LG))
             .bg(p.alias_hovercard_bg)
-            .shadow(cx.theme().elevation_prominent(p.alias_border_l2))
+            .shadow(shadow_lv3())
             .flex()
             .flex_col()
             .gap(px(8.0))
@@ -470,11 +603,12 @@ impl TeamBoardView {
         let click_id = id.clone();
         let key_id = id.clone();
         let hover_id = id.clone();
+        let keyboard_focused =
+            focus.is_focused(window) && InputModality::current(cx) == InputModality::Keyboard;
         let mut row = div()
             .id(SharedString::from(format!("team-task-{id}")))
             .track_focus(&focus)
             .tab_index(0)
-            .focus_ring(cx)
             .flex()
             .gap(px(style::board::ROW_GAP))
             .w_full()
@@ -487,6 +621,9 @@ impl TeamBoardView {
             .text_size(px(style::board::SUBJECT_FONT))
             .line_height(px(style::board::SUBJECT_LINE))
             .cursor_pointer()
+            .when(keyboard_focused, move |s| {
+                s.bg(p.alias_interactive_bg_hover)
+            })
             .hover(move |s| s.bg(p.alias_interactive_bg_hover))
             .on_click(cx.listener(move |this, event: &ClickEvent, _, cx| {
                 if !event.is_keyboard() {
@@ -551,7 +688,13 @@ impl TeamBoardView {
             row = row.items_center();
         }
 
-        let mut item = div().relative().min_w_0().flex().flex_col().child(row);
+        let mut item = div()
+            .relative()
+            .w_full()
+            .min_w_0()
+            .flex()
+            .flex_col()
+            .child(row);
         if expanded {
             let mut details = div()
                 .pl(px(style::board::DETAILS_PAD_LEFT))
@@ -594,7 +737,13 @@ impl TeamBoardView {
             );
             item = item.child(details);
         } else if self.hover_open.as_deref() == Some(task.id.as_str()) {
-            item = item.child(self.hover_card(task, copy, window, cx));
+            let card = self.hover_card(task, copy, window, cx);
+            item = item.child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .child(gpui::deferred(ExactCompactHoverAnchor::new(card)).with_priority(2)),
+            );
         }
         item.into_any_element()
     }
@@ -603,6 +752,7 @@ impl TeamBoardView {
         &mut self,
         plan: &BoardPlan,
         copy: TeamCopy,
+        window: &Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let p = cx.theme().palette;
@@ -614,24 +764,32 @@ impl TeamBoardView {
         } else {
             "chevron-down-outline"
         };
-        div()
+        let keyboard_focused = self.fold_focus.is_focused(window)
+            && InputModality::current(cx) == InputModality::Keyboard;
+        let ring_color = cx.theme().focus_ring_color();
+        let mut control = div()
             .id("team-board-fold")
             .track_focus(&self.fold_focus)
             .tab_index(0)
-            .focus_ring(cx)
+            .relative()
             .flex()
             .items_center()
             .gap(px(style::board::ROW_GAP))
-            .min_h(px(28.0))
-            .px(px(6.0))
+            .min_h(px(style::board::ROW_MIN_HEIGHT))
+            .px(px(style::board::ROW_PAD_X))
             .rounded(px(radius::SM))
             .text_color(p.alias_label_tertiary)
-            .text_size(px(12.0))
+            .text_size(px(style::board::FOLD_FONT))
+            .line_height(px(style::board::FOLD_LINE))
             .cursor_pointer()
+            .when(keyboard_focused, move |s| {
+                s.text_color(p.alias_label_secondary)
+            })
             .hover(move |s| {
                 s.bg(p.alias_interactive_bg_hover)
                     .text_color(p.alias_label_secondary)
             })
+            .active(move |s| s.bg(p.alias_interactive_bg_active))
             .tooltip(tooltip(name))
             .on_click(cx.listener(|this, _, window, cx| {
                 let next = !this.unfolded;
@@ -651,11 +809,21 @@ impl TeamBoardView {
                     .flex_none()
                     .items_center()
                     .justify_center()
-                    .size(px(16.0))
-                    .child(icon(chevron).size(14.0).color(p.alias_label_tertiary)),
+                    .size(px(style::board::FIXED_WIDTH))
+                    .child(icon(chevron).size(style::board::CHEVRON)),
             )
-            .child(div().min_w_0().truncate().child(label))
-            .into_any_element()
+            .child(div().min_w_0().truncate().child(label));
+        if keyboard_focused {
+            control = control.child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .rounded(px(radius::SM))
+                    .border(px(focus_metrics::RING_WIDTH))
+                    .border_color(ring_color),
+            );
+        }
+        control.into_any_element()
     }
 }
 
@@ -666,7 +834,7 @@ impl Render for TeamBoardView {
             return div().hidden();
         };
         let p = cx.theme().palette;
-        let mut board = div().min_w_0().flex().flex_col();
+        let mut board = div().w_full().min_w_0().flex().flex_col();
         if let Some(failure) = self.team.as_ref().and_then(|team| team.failure.clone()) {
             board = board.child(
                 div()
@@ -684,14 +852,22 @@ impl Render for TeamBoardView {
             );
         }
         if !plan.shown.is_empty() {
-            let mut tasks = div().flex().flex_col().min_w_0();
+            let mut tasks = div()
+                .id("team-task-list")
+                .flex()
+                .flex_col()
+                .w_full()
+                .min_w_0()
+                .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
+                    this.list_hover(*hovered, cx);
+                }));
             for task in &plan.shown {
                 tasks = tasks.child(self.task_row(task, copy, window, cx));
             }
             board = board.child(tasks);
         }
         if plan.foldable {
-            board = board.child(self.fold_control(&plan, copy, cx));
+            board = board.child(self.fold_control(&plan, copy, window, cx));
         }
         board
     }
@@ -937,7 +1113,7 @@ impl Render for TeamCommandRowView {
                     }
                 }));
         }
-        let mut root = div().flex().flex_col().min_w_0().child(row);
+        let mut root = div().w_full().flex().flex_col().min_w_0().child(row);
         if open {
             if let Some(body) = self
                 .node
@@ -1092,7 +1268,7 @@ impl TeamModeSummaryView {
 }
 
 impl Render for TeamModeSummaryView {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         if !self.eligibility.root() || self.team.is_none() {
             return div().hidden().into_any_element();
         }
@@ -1105,11 +1281,12 @@ impl Render for TeamModeSummaryView {
         } else {
             TeamKey::ModeOff
         });
+        let keyboard_focused =
+            self.focus.is_focused(window) && InputModality::current(cx) == InputModality::Keyboard;
         let mut row = div()
             .id("team-mode-summary")
             .track_focus(&self.focus)
             .tab_index(if self.locked { -1 } else { 0 })
-            .focus_ring(cx)
             .flex()
             .items_center()
             .gap(px(style::mode::SUMMARY_GAP))
@@ -1143,6 +1320,9 @@ impl Render for TeamModeSummaryView {
         } else {
             row = row
                 .cursor_pointer()
+                .when(keyboard_focused, move |s| {
+                    s.bg(p.alias_interactive_bg_hover)
+                })
                 .hover(move |s| s.bg(p.alias_interactive_bg_hover))
                 .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
                     if !event.is_keyboard() {
@@ -1542,7 +1722,7 @@ impl TeamDisableConfirmationView {
             }
         }
         if disabled {
-            button.opacity(0.4).cursor_default()
+            button.opacity(0.4).cursor_not_allowed()
         } else {
             button.cursor_pointer()
         }
