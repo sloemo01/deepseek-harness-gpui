@@ -2047,6 +2047,7 @@ name = "dsh-api-terminal-controller"
 version = "0.0.0"
 dependencies = [
  "dsh-prelude",
+ "libc",
  "tokio",
 ]
 
@@ -6453,6 +6454,7 @@ dependencies = [
  "dsh-cordis",
  "dsh-prelude",
  "dsh-util-error",
+ "libc",
  "regex",
  "serde",
  "serde_json",
