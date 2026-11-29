@@ -13962,7 +13962,12 @@ fn current_session_is_blank(state: ShellState) -> bool {
     let Some(row) = selected_session_row(state) else {
         return true;
     };
-    row.blank && state.transcript_events.get().is_empty() && state.transcript_rows.get().is_empty()
+    row.blank && !row.running && !state.sending.get() && conversation_transcript_is_empty(state)
+}
+
+fn conversation_transcript_is_empty(state: ShellState) -> bool {
+    state.transcript_rows.with(Vec::is_empty)
+        && state.browser_transcript.with(|projection| projection.rows.is_empty())
 }
 
 /// Oracle `ConversationMainPanel` phase derivation: the hero shows when no
@@ -13971,17 +13976,16 @@ fn current_session_is_blank(state: ShellState) -> bool {
 /// with the composer hidden rather than flashing the wrong layout; everything
 /// else is active.
 fn conversation_phase(state: ShellState) -> &'static str {
-    let Some(id) = state.session_id.get() else {
+    if state.session_id.get().is_none() {
         return "hero";
-    };
-    let row = state.sessions.get().into_iter().find(|row| row.id == id);
-    let empty = state.transcript_events.get().is_empty()
-        && state.transcript_rows.get().is_empty()
-        && state.browser_transcript.get().rows.is_empty();
-    match row {
-        Some(row) if row.blank && empty => "hero",
-        _ if empty => "settling",
-        _ => "active",
+    }
+    let empty = conversation_transcript_is_empty(state);
+    if current_session_is_blank(state) {
+        "hero"
+    } else if empty && !current_session_running(state) && !state.sending.get() {
+        "settling"
+    } else {
+        "active"
     }
 }
 
