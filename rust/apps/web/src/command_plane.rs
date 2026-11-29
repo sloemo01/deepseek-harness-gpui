@@ -945,7 +945,7 @@ impl ForkSessionQueryFacade for HostForkQuery {
 pub struct CoreForkSeed;
 
 impl ForkSeedFacade for CoreForkSeed {
-    fn build_fork_seed(&self, events: &[SessionWireEvent], boundary: i64) -> Vec<SessionWireEvent> {
+    fn build_fork_seed(&self, events: &[SessionWireEvent], boundary: i64) -> Result<Vec<SessionWireEvent>, String> {
         use dsh_api_session_controller::units::u002::live::{
             core_event_to_wire, wire_event_to_core,
         };
@@ -957,7 +957,7 @@ impl ForkSeedFacade for CoreForkSeed {
         let boundary = u64::try_from(boundary).expect("fork boundary is validated non-negative");
         let seed = dsh_core_session::units::u023a::build_fork_seed_events(&core, boundary)
             .expect("fork boundary is validated against the source log before seeding");
-        seed.iter().map(core_event_to_wire).collect()
+        Ok(seed.iter().map(core_event_to_wire).collect())
     }
 }
 
