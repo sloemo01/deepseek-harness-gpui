@@ -8841,18 +8841,70 @@ fn AgentPresetsSettingsSection(state: ShellState) -> impl IntoView {
     }
 }
 
+const PLUGIN_HIDDEN_BUNDLES: &[&str] = &[
+    "@deepseek-ai/dsh-base",
+    "@deepseek-ai/dsh-web-app",
+    "@deepseek-ai/dsh-headless",
+    "@deepseek-ai/dsh-sdk-app",
+    "@deepseek-ai/dsh-acp-app",
+    "@deepseek-ai/dsh-sdk-minimal",
+    "@deepseek-ai/dsh-experimental-tool-worktree",
+    "@deepseek-ai/dsh-cua-mcp",
+    "@deepseek-ai/dsh-office-frame-forwarding-bundle",
+];
+
+const PLUGIN_EXTENSION_BUNDLES: &[&str] = &[
+    "@deepseek-ai/dsh-experimental-voice-input-bundle",
+    "@deepseek-ai/dsh-read-aloud-bundle",
+    "@deepseek-ai/dsh-experimental-plugin-market-bundle",
+    "@deepseek-ai/dsh-experimental-auto-review",
+];
+
+const PLUGIN_MORE_BUNDLES: &[&str] = &[
+    "@deepseek-ai/dsh-experimental-inspector-profile",
+    "@deepseek-ai/dsh-cua-bundle",
+    "@deepseek-ai/dsh-timeline",
+    "@deepseek-ai/dsh-experimental-terminal-bundle",
+    "@deepseek-ai/dsh-experimental-cot-translation-bundle",
+    "@deepseek-ai/dsh-experimental-session-search",
+    "@deepseek-ai/dsh-experimental-session-titles-bundle",
+    "@deepseek-ai/dsh-experimental-badge-skill-bundle",
+    "@deepseek-ai/dsh-experimental-ralph-bundle",
+    "@deepseek-ai/dsh-deepseek-chat-import",
+    "@deepseek-ai/dsh-office-frame-forwarding-bundle",
+    "@deepseek-ai/dsh-subagent-codex",
+    "@deepseek-ai/dsh-subagent-claude-code",
+];
+
+fn plugin_bundle_rank(name: &str) -> usize {
+    PLUGIN_EXTENSION_BUNDLES.iter().position(|entry| *entry == name)
+        .or_else(|| PLUGIN_MORE_BUNDLES.iter().position(|entry| *entry == name)
+            .map(|rank| PLUGIN_EXTENSION_BUNDLES.len() + 1 + rank))
+        .unwrap_or(PLUGIN_EXTENSION_BUNDLES.len())
+}
+
 #[derive(Clone, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct BrowserPluginBundle {
     name: String,
     official: bool,
     installed: bool,
+    availability: String,
+    optional: bool,
     enabled: bool,
     read_only_reason: Option<String>,
     install_target: Option<BrowserPluginInstallTarget>,
     listed_by_default: Option<bool>,
     description: Option<String>,
     meta: Option<Value>,
+    error: Option<Value>,
+    rows: Vec<BrowserPluginBundleRow>,
+}
+
+#[derive(Clone, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct BrowserPluginBundleRow {
+    entry_id: Option<String>,
 }
 
 #[derive(Clone, serde::Deserialize)]
@@ -8975,11 +9027,24 @@ fn PluginsPage(state: ShellState) -> impl IntoView {
                 None => view! { <p role="status">{copy("loading")}</p> }.into_any(),
                 Some(Err(_)) => view! { <p role="alert">{copy("refreshError")}</p> }.into_any(),
                 Some(Ok(rows)) if rows.is_empty() => view! { <p>{copy("empty")}</p> }.into_any(),
-                Some(Ok(rows)) => {
+                Some(Ok(mut rows)) => {
                     let show_more = more.get();
                     let locale = state.locale.get();
-                    let group = |official| rows.iter().filter(|row| row.official == official
-                        && (if official { show_more || row.listed_by_default != Some(false) } else { row.installed }))
+                    let inventory = inventory.get().and_then(Result::ok).unwrap_or_default();
+                    let enabled_entries: std::collections::HashSet<&str> = inventory.iter()
+                        .filter(|entry| entry.enabled)
+                        .map(|entry| entry.entry_id.as_str())
+                        .collect();
+                    rows.retain(|row| !PLUGIN_HIDDEN_BUNDLES.contains(&row.name.as_str())
+                        && (row.listed_by_default != Some(false) || row.enabled || row.installed
+                            || row.rows.iter().any(|part| part.entry_id.as_deref()
+                                .is_some_and(|entry| enabled_entries.contains(entry))))
+                        && (row.installed || row.official || row.error.is_some()));
+                    rows.sort_by_key(|row| plugin_bundle_rank(&row.name));
+                    let group = |official: bool| rows.iter()
+                        .filter(|row| row.official == official)
+                        .filter(|row| !official || show_more || row.enabled
+                            || !PLUGIN_MORE_BUNDLES.contains(&row.name.as_str()))
                         .map(|row| {
                             let localized = |key: &str| plugin_metadata(row.meta.as_ref(), key, &locale);
                             let title = localized("title").unwrap_or_else(|| row.name.clone());
@@ -8988,19 +9053,18 @@ fn PluginsPage(state: ShellState) -> impl IntoView {
                             let name = row.name.clone();
                             let enabled = row.enabled;
                             let read_only = row.read_only_reason.is_some();
-                            let installed = row.installed;
+                            let can_toggle = row.installed || (row.optional && row.availability == "installation");
                             let target = row.install_target.clone();
                             view! {
                                 <li class="st-pluginEntryCard"><span class="st-pluginRowIcon" aria-hidden="true">{plugin_icon(22)}</span>
                                     <div class="st-pluginEntryText"><h3>{title}</h3>{description.map(|description| view! { <p>{description}</p> })}</div>
-                                    {if installed {
-                                        view! { <input type="checkbox" role="switch" aria-label=label
-                                            disabled=move || busy.get() || read_only prop:checked=enabled
-                                            on:change=move |event| {
-                                                let next = event_target_checked(&event);
-                                                event_target::<web_sys::HtmlInputElement>(&event).set_checked(enabled);
-                                                change("pluginManager/setBundleEnabled", json!({"name": name, "enabled": next}));
-                                            }/> }.into_any()
+                                    {if can_toggle {
+                                        view! { <button type="button" role="switch" aria-label=label aria-checked=enabled.to_string()
+                                            class=if enabled { "st-switch st-switchOn" } else { "st-switch" }
+                                            disabled=move || busy.get() || read_only
+                                            on:click=move |_| change("pluginManager/setBundleEnabled", json!({"name": name, "enabled": !enabled}))>
+                                            <span class="st-switchThumb"></span>
+                                        </button> }.into_any()
                                     } else {
                                         target.map(|target| view! { <button type="button" class="st-outlineButton" disabled=move || busy.get()
                                             on:click=move |_| start_install(Some(target.spec.clone()))>{move || copy("installRun")}</button> }).into_any()
@@ -9015,7 +9079,7 @@ fn PluginsPage(state: ShellState) -> impl IntoView {
                             </header>
                             <ul>{group(true)}</ul>
                         </section>
-                        {rows.iter().any(|row| !row.official && row.installed).then(|| view! {
+                        {rows.iter().any(|row| !row.official).then(|| view! {
                             <section class="st-pluginGroup"><h3>{copy("bundlesTitle")}</h3><ul>{group(false)}</ul></section>
                         })}
                     }.into_any()
@@ -9025,8 +9089,8 @@ fn PluginsPage(state: ShellState) -> impl IntoView {
                 Some(Ok(rows)) if !rows.is_empty() => {
                     let locale = state.locale.get();
                     view! {
-                        <section class="st-pluginGroup">
-                            <h3>{copy("partsLabel")}</h3>
+                        <details class="st-pluginGroup">
+                            <summary>{copy("partsLabel")}</summary>
                             <ul>{rows.into_iter().map(|row| {
                                 let title = plugin_metadata(row.meta.as_ref(), "title", &locale)
                                     .unwrap_or(row.module_name);
@@ -9047,7 +9111,7 @@ fn PluginsPage(state: ShellState) -> impl IntoView {
                                     </li>
                                 }
                             }).collect_view()}</ul>
-                        </section>
+                        </details>
                     }.into_any()
                 }
                 Some(Err(_)) => view! { <p role="alert">{copy("refreshError")}</p> }.into_any(),
