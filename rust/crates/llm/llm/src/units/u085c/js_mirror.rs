@@ -160,12 +160,41 @@ struct JsRemoteLlmAdapter {
     bridge: Arc<dyn JsBridge>,
 }
 
+fn mirror_abort_error() -> LlmError {
+    LlmError::new("LLM request aborted", "ABORTED")
+}
+
+/// Invoke the process boundary with caller cancellation as a first-class race.
+/// Dropping the invocation future releases the local wait immediately; stream
+/// close remains owned by `StreamCloseGuard`, so no remote stream state is
+/// retained by this adapter after cancellation.
+async fn invoke_cancellable(
+    bridge: &Arc<dyn JsBridge>,
+    callback_id: &str,
+    operation: &str,
+    payload: Value,
+    signal: Option<CancellationToken>,
+) -> Result<Value, LlmError> {
+    let invocation = bridge.invoke_llm_adapter(callback_id, operation, payload);
+    let outcome = match signal {
+        Some(signal) => {
+            tokio::select! {
+                outcome = invocation => Ok(outcome),
+                _ = signal.cancelled() => Err(mirror_abort_error()),
+            }
+        }
+        None => Ok(invocation.await),
+    };
+    match outcome {
+        Err(error) => Err(error),
+        Ok(Ok(value)) => Ok(value),
+        Ok(Err(err)) => Err(LlmError::new(err.to_string(), "TRANSPORT")),
+    }
+}
+
 impl JsRemoteLlmAdapter {
     async fn invoke(&self, operation: &str, payload: Value) -> Result<Value, LlmError> {
-        self.bridge
-            .invoke_llm_adapter(&self.callback_id, operation, payload)
-            .await
-            .map_err(|err| LlmError::new(err.to_string(), "TRANSPORT"))
+        invoke_cancellable(&self.bridge, &self.callback_id, operation, payload, None).await
     }
 }
 
@@ -233,14 +262,16 @@ impl LlmAdapter for JsRemoteLlmAdapter {
         &self,
         provider: &str,
         model: &str,
-        _signal: Option<CancellationToken>,
+        signal: Option<CancellationToken>,
     ) -> Result<LlmResolvedModelInfo, LlmError> {
-        let value = self
-            .invoke(
-                "resolveModel",
-                json!({ "provider": provider, "model": model }),
-            )
-            .await?;
+        let value = invoke_cancellable(
+            &self.bridge,
+            &self.callback_id,
+            "resolveModel",
+            json!({ "provider": provider, "model": model }),
+            signal,
+        )
+        .await?;
         serde_json::from_value(value.get("model").cloned().unwrap_or(Value::Null)).map_err(|err| {
             LlmError::new(
                 format!("invalid remote llm resolveModel response: {err}"),
@@ -253,13 +284,19 @@ impl LlmAdapter for JsRemoteLlmAdapter {
         let bridge = self.bridge.clone();
         let callback_id = self.callback_id.clone();
         Box::pin(stream! {
-            let started = match bridge
-                .invoke_llm_adapter(&callback_id, "streamStart", json!({ "options": options }))
-                .await
+            let signal = options.signal.clone();
+            let started = match invoke_cancellable(
+                &bridge,
+                &callback_id,
+                "streamStart",
+                json!({ "options": options }),
+                signal.clone(),
+            )
+            .await
             {
                 Ok(value) => value,
                 Err(err) => {
-                    yield Err(LlmError::new(err.to_string(), "TRANSPORT"));
+                    yield Err(err);
                     return;
                 }
             };
@@ -276,17 +313,18 @@ impl LlmAdapter for JsRemoteLlmAdapter {
                 stream_id: stream_id.clone(),
             };
             loop {
-                let next = match bridge
-                    .invoke_llm_adapter(
-                        &callback_id,
-                        "streamNext",
-                        json!({ "streamId": stream_id }),
-                    )
-                    .await
+                let next = match invoke_cancellable(
+                    &bridge,
+                    &callback_id,
+                    "streamNext",
+                    json!({ "streamId": stream_id }),
+                    signal.clone(),
+                )
+                .await
                 {
                     Ok(value) => value,
                     Err(err) => {
-                        yield Err(LlmError::new(err.to_string(), "TRANSPORT"));
+                        yield Err(err);
                         break;
                     }
                 };
@@ -312,6 +350,7 @@ impl LlmAdapter for JsRemoteLlmAdapter {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::units::u085b::types::FinishReason;
     use dsh_cordis::js_bridge::{JsBridgePlugin, JsBridgeProvider, JsPluginSpec, NodeJsBridge};
     use dsh_cordis::{Plugin, Runtime};
     use futures::StreamExt;
@@ -356,8 +395,19 @@ export function apply(ctx) {{
       return {{ provider, id: model, name: 'Echo', inputModalities: ['text'], context: {{ contextWindow: 128 }} }}
     }},
     async *stream(options) {{
-      yield {{ type: 'text-delta', index: 0, text: 'hi' }}
-      yield {{ type: 'finish', reason: {{ kind: 'stop' }} }}
+      if (options.model === 'pending') {{
+        try {{
+          yield {{ type: 'text-delta', index: 0, text: 'pending' }}
+          await new Promise((resolve, reject) => {{
+            options.signal.addEventListener('abort', () => reject(new Error('aborted')), {{ once: true }})
+          }})
+        }} finally {{
+          globalThis.__jsLlmClosed = (globalThis.__jsLlmClosed ?? 0) + 1
+        }}
+      }} else {{
+        yield {{ type: 'text-delta', index: 0, text: 'hi' }}
+        yield {{ type: 'finish', reason: {{ kind: 'stop' }} }}
+      }}
     }},
   }})
 }}
@@ -449,6 +499,70 @@ export function apply(ctx) {{
         }
         assert_eq!(text, "hi");
         assert!(finished);
+
+        let cancellation = CancellationToken::new();
+        let mut pending = llm.stream(GenerateOptions {
+            provider: "js-test-replaced".into(),
+            model: "pending".into(),
+            reasoning_effort: None,
+            messages: Vec::new(),
+            system: None,
+            tools: None,
+            tool_history: None,
+            temperature: None,
+            max_tokens: None,
+            stop: None,
+            signal: Some(cancellation.clone()),
+            session_id: None,
+            purpose: None,
+        });
+        assert!(matches!(
+            pending.next().await.map(Result::unwrap),
+            Some(StreamChunk::TextDelta { .. })
+        ));
+        cancellation.cancel();
+        let mut aborted = false;
+        while let Some(item) = pending.next().await {
+            if let StreamChunk::Finish {
+                reason: FinishReason::Aborted { failure },
+                ..
+            } = item.unwrap()
+            {
+                assert_eq!(failure.code, "ABORTED");
+                aborted = true;
+            }
+        }
+        assert!(aborted);
+        drop(pending);
+        for _ in 0..100 {
+            let closed = bridge
+                .eval_expression(
+                    "globalThis.__jsLlmClosed ?? 0",
+                    &dsh_cordis::js_bridge::EvalScope::default(),
+                )
+                .await
+                .unwrap();
+            if matches!(
+                closed,
+                dsh_cordis::js_bridge::EvalValue::Value(Value::Number(ref count))
+                    if count.as_u64() == Some(1)
+            ) {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+        let closed = bridge
+            .eval_expression(
+                "globalThis.__jsLlmClosed ?? 0",
+                &dsh_cordis::js_bridge::EvalScope::default(),
+            )
+            .await
+            .unwrap();
+        assert!(matches!(
+            closed,
+            dsh_cordis::js_bridge::EvalValue::Value(Value::Number(ref count))
+                if count.as_u64() == Some(1)
+        ));
         bridge.shutdown().await.unwrap();
         let _ = std::fs::remove_file(path);
     }
