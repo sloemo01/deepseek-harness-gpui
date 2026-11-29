@@ -106,9 +106,10 @@ use dsh_client_ui_chat::units::u115a::stats_pills::{
     stats_pills_dock_slot_renderer, token_usage_projection, usage_pill_model,
 };
 use dsh_client_ui_chat::units::u115a::transcript::{
-    CompactionRowBinding, ProcessRowInteraction, Row, SystemPromptInteraction, TurnTailInteraction,
-    browser_rows_tail_within, enforce_row_budget, merge_turn_tail_rows,
-    render_row_with_interactions, retain_rows_tail_within, scale_turn_tail_rows_for_browser,
+    CompactionRowBinding, ProcessRowInteraction, QuestionReplyInteraction, Row,
+    SystemPromptInteraction, TurnTailInteraction, browser_rows_tail_within, enforce_row_budget,
+    merge_turn_tail_rows, render_row_with_interactions, retain_rows_tail_within,
+    scale_turn_tail_rows_for_browser,
 };
 use dsh_client_ui_chat::units::u116c::framework::{SessionEventLikeRef, SurfaceOp};
 use dsh_client_ui_chat::units::u116c::turn_tail::transcript_tail_rows;
@@ -4597,6 +4598,7 @@ struct HarnessShell {
     session_open_target: Entity<OpenTargetButton>,
     usage_open_turns: BTreeSet<u32>,
     copied_turn: Option<(u32, u64)>,
+    copied_question_replies: HashMap<String, Task<()>>,
     backend_revision: u64,
     transcript_list: ListState,
     transcript_scrolled_up: bool,
@@ -6223,6 +6225,7 @@ impl HarnessShell {
             session_open_target,
             usage_open_turns: BTreeSet::new(),
             copied_turn: None,
+            copied_question_replies: HashMap::new(),
             backend_revision: initial_backend_revision,
             transcript_list: ListState::new(0, ListAlignment::Bottom, px(600.0)),
             transcript_scrolled_up: false,
@@ -10763,6 +10766,7 @@ impl HarnessShell {
         self.sidebar_state.active_panel_id = None;
         self.usage_open_turns.clear();
         self.copied_turn = None;
+        self.copied_question_replies.clear();
         let previous_draft = if draft_prompt.is_some() {
             Some(self.composer_draft_text(cx))
         } else {
@@ -11939,6 +11943,7 @@ impl HarnessShell {
         self.composer_stats_open = ComposerStatsOpen::default();
         self.usage_open_turns.clear();
         self.copied_turn = None;
+        self.copied_question_replies.clear();
         self.publish_workspace_snapshot(cx);
         let runtime_state = self.runtime.read(cx);
         let Some((sessions, terminals)) = runtime_state
@@ -19225,6 +19230,24 @@ impl HarnessShell {
         )
     }
 
+    fn copy_question_reply(&mut self, call_id: &str, text: &str, cx: &mut Context<Self>) {
+        if self.copied_question_replies.contains_key(call_id) {
+            return;
+        }
+        cx.write_to_clipboard(ClipboardItem::new_string(text.to_owned()));
+        let key = call_id.to_owned();
+        let delay = cx.background_executor().timer(Duration::from_secs(1));
+        let timer = cx.spawn(async move |this, cx| {
+            delay.await;
+            let _ = this.update(cx, |this, cx| {
+                this.copied_question_replies.remove(&key);
+                cx.notify();
+            });
+        });
+        self.copied_question_replies.insert(call_id.to_owned(), timer);
+        cx.notify();
+    }
+
     fn conversation(
         &mut self,
         column: f32,
@@ -20145,12 +20168,36 @@ impl HarnessShell {
                             .child(skill_entity)
                             .into_any_element()
                     } else {
+                        let question_reply_interaction = if let Row::QuestionReply { data, .. } =
+                            &transcript_rows[index]
+                        {
+                            let call_id = data.call_id.clone();
+                            let copied = shell_entity
+                                .read(cx)
+                                .copied_question_replies
+                                .contains_key(&call_id);
+                            let text = dsh_client_ui_user_questions::units::u123b::view::question_reply_clipboard(
+                                data, chat_locale,
+                            );
+                            let entity = shell_entity.downgrade();
+                            Some(QuestionReplyInteraction {
+                                copied,
+                                copy: Rc::new(move |_, cx| {
+                                    let _ = entity.update(cx, |this, cx| {
+                                        this.copy_question_reply(&call_id, &text, cx);
+                                    });
+                                }),
+                            })
+                        } else {
+                            None
+                        };
                         render_row_with_interactions(
                             &transcript_rows[index],
                             compaction_bindings[index].as_ref(),
                             turn_tail_interaction.as_ref(),
                             system_prompt_interaction.as_ref(),
                             process_interaction.as_ref(),
+                            question_reply_interaction.as_ref(),
                             cx,
                         )
                     }
@@ -20515,6 +20562,7 @@ impl Render for HarnessShell {
                 self.composer_stats_open = ComposerStatsOpen::default();
                 self.usage_open_turns.clear();
                 self.copied_turn = None;
+                self.copied_question_replies.clear();
             }
             if self.right_sidebar.read(cx).controller.session_id != session_id.as_str() {
                 self.right_sidebar.update(cx, |view, cx| {
@@ -21884,6 +21932,52 @@ mod tests {
             "composer card width should track the conversation column: {}",
             mismatches.join("; ")
         );
+    }
+
+    #[gpui::test]
+    async fn question_reply_copy_feedback_expires_per_reply(cx: &mut gpui::TestAppContext) {
+        let tokio_runtime = tokio::runtime::Runtime::new().expect("tokio runtime");
+        cx.update(|cx| dsh_ui_prelude::init(cx, Appearance::Light, Locale::En));
+        let executor = cx.executor();
+        let runtime = cx.update(|cx| cx.new(|_| ChatRuntime::default()));
+        let host_bridge = HostBridge {
+            backend: None,
+            backend_error: None,
+            runtime: tokio_runtime.handle().clone(),
+            http: reqwest::Client::new(),
+        };
+        let (view, cx) = cx.add_window_view(|window, cx| {
+            HarnessShell::new(window, cx, runtime, host_bridge)
+        });
+        view.update(cx, |shell, cx| {
+            shell.copy_question_reply("ask-1", "First answer", cx);
+            assert!(shell.copied_question_replies.contains_key("ask-1"));
+            assert_eq!(
+                cx.read_from_clipboard().and_then(|item| item.text()).as_deref(),
+                Some("First answer")
+            );
+        });
+        cx.run_until_parked();
+        executor.advance_clock(Duration::from_millis(500));
+        view.update(cx, |shell, cx| {
+            shell.copy_question_reply("ask-1", "Ignored repeat", cx);
+            assert_eq!(
+                cx.read_from_clipboard().and_then(|item| item.text()).as_deref(),
+                Some("First answer")
+            );
+            shell.copy_question_reply("ask-2", "Second answer", cx);
+            assert_eq!(shell.copied_question_replies.len(), 2);
+        });
+        cx.run_until_parked();
+        executor.advance_clock(Duration::from_millis(500));
+        cx.run_until_parked();
+        view.update(cx, |shell, _| {
+            assert!(!shell.copied_question_replies.contains_key("ask-1"));
+            assert!(shell.copied_question_replies.contains_key("ask-2"));
+        });
+        executor.advance_clock(Duration::from_millis(500));
+        cx.run_until_parked();
+        view.update(cx, |shell, _| assert!(shell.copied_question_replies.is_empty()));
     }
 
     fn addressed_subagent(mode: api::SubagentMode) -> api::SubagentAddress {
