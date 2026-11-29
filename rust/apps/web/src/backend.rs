@@ -106,6 +106,7 @@ use dsh_session_session_persistence_jsonl::JsonlCompression;
 use dsh_session_session_persistence_jsonl::units::u020b::JsonlSessionPersistence;
 use dsh_session_session_projection::integration::{SessionProjectionRuntime, projection_event};
 use dsh_session_session_projection::units::u038a::{ProjectionEvent, ProjectionSession};
+use dsh_session_session_title::units::u037c::normalize::normalize_session_title;
 use dsh_util_native_command::units::u082c::NativeCommandSignal;
 use dsh_workspace_workspace::units::u036b::{
     ArchiveSessionOptions, MemorySessionCatalog, SessionCatalog,
@@ -1114,7 +1115,7 @@ impl SettingsBackend {
                     return Err(RemoteFailure::with_details(
                         "settings/conflict",
                         format!(
-                            "settings revision conflict: expected {expected}, actual {revision}"
+                            "settings namespace \"{ns}\" changed since it was read (expected revision {expected}, now {revision})"
                         ),
                         json!({"ns": ns, "expected": expected, "actual": revision})
                             .as_object()
@@ -2779,9 +2780,9 @@ impl BrowserBackend {
         &self,
         session_id: &str,
         events: Vec<EventEnvelope>,
-    ) -> Result<(), RemoteFailure> {
+    ) -> Result<Vec<EventEnvelope>, RemoteFailure> {
         if events.is_empty() {
-            return Ok(());
+            return Ok(Vec::new());
         }
         let id = CoreSessionId::from(session_id);
         let session = match self.runtime.materialized_session(&id) {
@@ -2836,12 +2837,11 @@ impl BrowserBackend {
                 }
             }
         }
-        for item in &events {
-            let _ = self
-                .session_events
-                .send((session_id.to_owned(), wire_event(item)));
-        }
-        Ok(())
+        // Observers registered by forward_live_session_events publish the same
+        // committed envelopes. Do not echo the caller's provisional inputs here:
+        // that both duplicates every live append and can expose a stale seq when
+        // another writer wins the intervening append lock.
+        Ok(committed)
     }
 
     async fn session_events(&self, request: Value) -> Result<Value, RemoteFailure> {
@@ -3929,21 +3929,36 @@ impl BrowserBackend {
     }
 
     async fn session_rename(&self, request: SessionRenameRequest) -> Result<Value, RemoteFailure> {
-        if request.title.trim().is_empty() {
-            return Err(bad_request("session/rename requires a non-empty title"));
+        // The web bundle composes session-title with maxTitleBytes: 80. Naming
+        // that deployment value here keeps the host append on the same wire
+        // contract while append_many remains the single ordering authority.
+        const WEB_SESSION_TITLE_MAX_BYTES: usize = 80;
+        let title = normalize_session_title(&request.title, WEB_SESSION_TITLE_MAX_BYTES);
+        if title.is_empty() {
+            return Err(failure_with_details(
+                "session/title-invalid",
+                "session title must contain visible characters",
+                json!({ "sessionId": request.session_id.as_str() }),
+            ));
         }
-        let (_header, events) = self.read_session(request.session_id.as_str()).await?;
-        let seq = events.len() as u64;
         let item = event(
             "session/title",
-            seq,
-            json!({"title":request.title,"messageSeqs":[],"source":{"kind":"user"}}),
+            0,
+            json!({"title":title.clone(),"messageSeqs":[],"source":{"kind":"user"}}),
         )?;
-        self.append_events(request.session_id.as_str(), vec![item])
+        // Never derive the response seq by reading the log first: a concurrent
+        // rename or other writer can append in that gap. `append_many` assigns
+        // authoritative sequence numbers under the session write lock and
+        // returns the exact committed envelope.
+        let committed = self
+            .append_events(request.session_id.as_str(), vec![item])
             .await?;
+        let item = committed
+            .first()
+            .ok_or_else(|| internal("session rename committed no title event"))?;
         encode(SessionRenameValue {
-            title: request.title,
-            seq: seq as i64,
+            title,
+            seq: item.seq.get() as i64,
         })
     }
 
@@ -5628,7 +5643,7 @@ pub fn compose_dispatcher_with_backend_and_llm(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::collections::HashSet;
+    use std::collections::{HashMap, HashSet};
 
     use dsh_api_gateway::units::u001::types::{InvokeRemoteRequest, PeerScope};
     use dsh_api_session_controller::units::u002::agent::{
@@ -5658,6 +5673,100 @@ mod tests {
         (backend, session_id, root)
     }
 
+    #[tokio::test]
+    async fn concurrent_session_renames_are_last_write_wins_with_committed_seqs() {
+        let (backend, session_id, root) = backend_with_session().await;
+        let mut broadcasts = backend.session_events.subscribe();
+        while broadcasts.try_recv().is_ok() {}
+        let (_header, before) = backend
+            .read_session(&session_id)
+            .await
+            .expect("read empty log");
+        let base_len = before.len();
+        let first = backend.session_rename(SessionRenameRequest {
+            session_id: session_id.as_str().into(),
+            title: "  first   writer  ".into(),
+        });
+        let second = backend.session_rename(SessionRenameRequest {
+            session_id: session_id.as_str().into(),
+            title: "second writer".into(),
+        });
+        let (first, second) = tokio::join!(first, second);
+        let first = first.expect("first rename is last-write-wins, not a conflict");
+        let second = second.expect("second rename is last-write-wins, not a conflict");
+        assert_eq!(first["title"], json!("first writer"));
+        assert_eq!(second["title"], json!("second writer"));
+        let mut response_seqs = vec![
+            first["seq"].as_i64().expect("first seq"),
+            second["seq"].as_i64().expect("second seq"),
+        ];
+        response_seqs.sort_unstable();
+        assert_eq!(response_seqs, vec![base_len as i64, base_len as i64 + 1]);
+
+        let (_header, events) = backend.read_session(&session_id).await.expect("read log");
+        assert_eq!(events.len(), base_len + 2);
+        let title_events = &events[base_len..];
+        assert_eq!(title_events[0].kind, "session/title");
+        assert_eq!(title_events[1].kind, "session/title");
+        for (index, item) in title_events.iter().enumerate() {
+            assert_eq!(item.seq.get() as usize, base_len + index);
+        }
+        let seq_to_title = title_events
+            .iter()
+            .map(|item| {
+                (
+                    item.seq.get() as i64,
+                    item.data["title"].as_str().expect("event title").to_owned(),
+                )
+            })
+            .collect::<HashMap<_, _>>();
+        assert_eq!(
+            seq_to_title.get(&first["seq"].as_i64().expect("first seq")),
+            Some(&"first writer".to_owned())
+        );
+        assert_eq!(
+            seq_to_title.get(&second["seq"].as_i64().expect("second seq")),
+            Some(&"second writer".to_owned())
+        );
+
+        // The live observer is the single publication path and broadcasts the
+        // authoritative committed seqs, never the caller's provisional values.
+        let mut broadcast_seqs = Vec::new();
+        for _ in 0..2 {
+            let (id, item) = broadcasts.recv().await.expect("title broadcast");
+            assert_eq!(id, session_id);
+            assert_eq!(item.event_type, "session/title");
+            broadcast_seqs.push(item.seq);
+        }
+        broadcast_seqs.sort_unstable();
+        assert_eq!(broadcast_seqs, vec![base_len as i64, base_len as i64 + 1]);
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[tokio::test]
+    async fn session_rename_uses_oracle_invalid_title_failure_shape() {
+        let (backend, session_id, root) = backend_with_session().await;
+        let error = backend
+            .session_rename(SessionRenameRequest {
+                session_id: session_id.as_str().into(),
+                title: " \u{200b} ".into(),
+            })
+            .await
+            .expect_err("invisible-only title is invalid");
+        assert_eq!(error.code, "session/title-invalid");
+        assert_eq!(
+            error.message,
+            "session title must contain visible characters"
+        );
+        assert_eq!(
+            error.details.get("sessionId").and_then(Value::as_str),
+            Some(session_id.as_str())
+        );
+        let (_header, events) = backend.read_session(&session_id).await.expect("read log");
+        assert!(events.is_empty(), "invalid rename must not append");
+        let _ = std::fs::remove_dir_all(root);
+    }
+
     async fn edit_settings_document(path: &Path, edit: impl FnOnce(&mut Value)) {
         let text = tokio::fs::read_to_string(path)
             .await
@@ -5670,6 +5779,79 @@ mod tests {
         )
         .await
         .expect("write settings document");
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn concurrent_settings_writes_serialize_and_reject_the_stale_revision() {
+        let root = test_root();
+        std::fs::create_dir_all(&root).expect("create settings root");
+        let settings = SettingsBackend::open(&root).await.expect("open settings");
+        let first = settings.update("first".into(), json!({"count": 7}), Some(0));
+        let second = settings.update("first".into(), json!({"count": 8}), Some(0));
+        let (first, second) = tokio::join!(first, second);
+        let outcomes = vec![first, second];
+        assert_eq!(
+            outcomes.iter().filter(|outcome| outcome.is_ok()).count(),
+            1,
+            "exactly one same-revision writer commits"
+        );
+        let conflict = outcomes
+            .into_iter()
+            .find_map(Result::err)
+            .expect("the loser observes a revision conflict");
+        assert_eq!(conflict.code, "settings/conflict");
+        assert_eq!(
+            conflict.message,
+            "settings namespace \"first\" changed since it was read (expected revision 0, now 1)"
+        );
+        assert_eq!(
+            conflict.details.get("ns").and_then(Value::as_str),
+            Some("first")
+        );
+        assert_eq!(
+            conflict.details.get("expected").and_then(Value::as_u64),
+            Some(0)
+        );
+        assert_eq!(
+            conflict.details.get("actual").and_then(Value::as_u64),
+            Some(1)
+        );
+
+        // Omitting expectedRevision is the oracle's unordered last-write-wins
+        // path: the write still serializes, but no revision rejection occurs.
+        settings
+            .update("first".into(), json!({"count": 9}), None)
+            .await
+            .expect("unrevisioned write wins after serialization");
+        let rows = settings.state.lock().expect("settings state poisoned");
+        let row = rows.get("first").expect("first namespace");
+        assert_eq!(row["revision"], json!(2));
+        assert_eq!(row["value"]["count"], json!(9));
+
+        // The product route exposes the same failure through SettingsController:
+        // code, message, and details are the oracle wire shape.
+        let controller = SettingsController::new(Arc::new(StaticServiceLocator {
+            settings: Some(Arc::new(settings.clone())),
+            credentials: None,
+        }));
+        let patch = json!({"count": 10})
+            .as_object()
+            .expect("patch object")
+            .clone();
+        let wire = controller
+            .update("first".into(), patch, Some(1))
+            .await
+            .expect_err("controller maps the stale revision");
+        assert_eq!(wire.code, "settings/conflict");
+        assert_eq!(
+            wire.message,
+            "settings namespace \"first\" changed since it was read (expected revision 1, now 2)"
+        );
+        assert_eq!(
+            wire.details,
+            serde_json::json!({"ns":"first","expected":1,"actual":2})
+        );
+        let _ = std::fs::remove_dir_all(root);
     }
 
     async fn await_settings_event(

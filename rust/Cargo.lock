@@ -2229,6 +2229,7 @@ dependencies = [
  "dsh-session-session-persistence",
  "dsh-session-session-persistence-jsonl",
  "dsh-session-session-projection",
+ "dsh-session-session-title",
  "dsh-ui-prelude",
  "dsh-util-native-command",
  "dsh-util-ripgrep",
