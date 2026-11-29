@@ -1450,6 +1450,12 @@ impl settings_controller::SettingsFormsPort for SettingsBackend {
 #[derive(Clone)]
 struct CredentialsBackend {
     provider: Arc<dsh_credentials_credentials_local::units::u005b::LocalCredentialProvider>,
+    events: Arc<SyncMutex<Option<RemoteEventBroker>>>,
+    /// Serializes provider writes with their event projection. The store's
+    /// broadcast is process-wide; without this edge two concurrent Remote
+    /// writers could each forward the other's commit and duplicate exactly-once
+    /// invalidations. No task, cache, or unbounded queue is retained here.
+    write_serialization: Arc<AsyncMutex<()>>,
 }
 
 pub(crate) struct BackendModelApiKeyResolver {
@@ -1492,7 +1498,55 @@ impl CredentialsBackend {
             .map_err(|error| error.to_string())?;
         Ok(Self {
             provider: Arc::new(provider),
+            events: Arc::new(SyncMutex::new(None)),
+            write_serialization: Arc::new(AsyncMutex::new(())),
         })
+    }
+
+    fn set_event_broker(&self, broker: RemoteEventBroker) {
+        *self.events.lock().expect("credential events poisoned") = Some(broker);
+    }
+
+    /// Forward every committed credential-store change observed by this write
+    /// generation. The broadcast receiver is created before the write so the
+    /// commit cannot be missed; it is dropped with the call, and lagging marks
+    /// the write generation lossy rather than fabricating a replay.
+    fn publish_store_events(
+        &self,
+        receiver: &mut tokio::sync::broadcast::Receiver<
+            dsh_credentials_credentials_local::units::u005b::CredentialStoreEvent,
+        >,
+    ) {
+        use dsh_credentials_credentials_local::units::u005b::CredentialStoreEvent;
+        let broker = self
+            .events
+            .lock()
+            .expect("credential events poisoned")
+            .clone();
+        let Some(broker) = broker else {
+            return;
+        };
+        loop {
+            match receiver.try_recv() {
+                Ok(CredentialStoreEvent::ReferenceUpdated(reference)) => broker
+                    .publish_notification(
+                        "credentials/reference-updated",
+                        vec![json!(reference.to_string())],
+                    ),
+                Ok(CredentialStoreEvent::RecordUpdated(key)) => broker.publish_notification(
+                    "credentials/record-updated",
+                    vec![json!(key.to_string())],
+                ),
+                Err(tokio::sync::broadcast::error::TryRecvError::Empty) => break,
+                Err(tokio::sync::broadcast::error::TryRecvError::Lagged(_)) => {
+                    tracing::warn!(
+                        "credential event projection lagged; clients refresh on the next committed change"
+                    );
+                    break;
+                }
+                Err(tokio::sync::broadcast::error::TryRecvError::Closed) => break,
+            }
+        }
     }
 }
 
@@ -1518,18 +1572,26 @@ impl settings_controller::CredentialProviderPort for CredentialsBackend {
 
     async fn set(&self, reference: &str, value: &str) -> Result<(), String> {
         let reference = CredentialRef::new(reference).map_err(|error| error.to_string())?;
+        let _write = self.write_serialization.lock().await;
+        let mut store_events = self.provider.subscribe();
         self.provider
             .set(&reference, value)
             .await
-            .map_err(|error| error.to_string())
+            .map_err(|error| error.to_string())?;
+        self.publish_store_events(&mut store_events);
+        Ok(())
     }
 
     async fn unset(&self, reference: &str) -> Result<(), String> {
         let reference = CredentialRef::new(reference).map_err(|error| error.to_string())?;
+        let _write = self.write_serialization.lock().await;
+        let mut store_events = self.provider.subscribe();
         self.provider
             .unset(&reference)
             .await
-            .map_err(|error| error.to_string())
+            .map_err(|error| error.to_string())?;
+        self.publish_store_events(&mut store_events);
+        Ok(())
     }
 }
 
@@ -2510,9 +2572,13 @@ impl BrowserBackend {
         )
     }
 
-    /// Forward committed settings revisions through the Host's Remote event owner.
+    /// Forward committed settings and credential revisions through the Host's
+    /// Remote event owner. Both projections keep no subscriber task or cache:
+    /// settings publishes at its commit point, while credential writes forward
+    /// the store events observed by their serialized write generation.
     pub fn install_settings_event_broker(&self, broker: RemoteEventBroker) {
-        self.settings.set_event_broker(broker);
+        self.settings.set_event_broker(broker.clone());
+        self.credentials.set_event_broker(broker);
     }
 
     fn command_serving(&self) -> Option<Arc<SessionCommandServing>> {
