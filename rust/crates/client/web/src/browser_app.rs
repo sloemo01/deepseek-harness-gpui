@@ -18,7 +18,8 @@ use dsh_client_ui_agent_preset::browser_model::{
 };
 use dsh_client_ui_core::chat::browser_transcript::{
     BrowserAssistantRow, BrowserChatRow, BrowserSurfaceRow, BrowserToolPhase, BrowserToolRow,
-    BrowserTranscriptBudget, BrowserTranscriptProjection, BrowserTurnEndKind, BrowserTurnUsage,
+    BrowserTranscriptBudget, BrowserTranscriptProjection, BrowserTurnEndKind, BrowserTurnRow,
+    BrowserTurnUsage,
     browser_running_status_label, browser_turn_status_content, project_browser_transcript,
 };
 use dsh_client_ui_core::chat::format::{
@@ -9871,6 +9872,31 @@ fn BrowserTurnPlanCards(
 }
 
 #[component]
+fn BrowserTurnTail(
+    state: ShellState,
+    turn: BrowserTurnRow,
+    locale: Locale,
+    detailed_usage: bool,
+    #[prop(default = Vec::new())] turn_plans: Vec<(String, String, String)>,
+) -> impl IntoView {
+    let turn_key = turn.turn;
+    let end_seq = turn.seq as i64;
+    let branch_available = turn.end_kind != BrowserTurnEndKind::Error;
+    browser_turn_tail_data(state, turn_key).map(move |tail| {
+        let reveal = if tail.ends_with_response { "always" } else { "hover" };
+        let usage = detailed_usage.then_some(tail.usage.clone()).flatten();
+        view! {
+            <div class="tt-root" data-chat-flow-kind="turn-tail" data-turn-tail=turn_key.to_string() data-actions-reveal=reveal>
+                {(!turn_plans.is_empty()).then(|| view! { <BrowserTurnPlanCards state=state turn_plans=turn_plans.clone()/> })}
+                <div class="tt-tailActions">
+                    <BrowserMessageActions state=state text=tail.text time_ms=tail.time_ms assistant=true locale=locale sequence=Some(tail.sequence) branch=Some((end_seq, branch_available)) usage=usage/>
+                </div>
+            </div>
+        }
+    })
+}
+
+#[component]
 fn BrowserChatRowView(
     state: ShellState,
     row: BrowserChatRow,
@@ -9973,9 +9999,6 @@ fn BrowserChatRowView(
             );
             let has_content = row.message_count > 0 || row.tool_call_count > 0 || row.subagent_count > 0;
             let can_collapse = !always_open && has_content;
-            let end_seq = row.seq as i64;
-            let branch_available = row.end_kind != BrowserTurnEndKind::Error;
-            let end_error = row.end_kind == BrowserTurnEndKind::Error;
             view! {
                 <div class="tproc-row" data-key=row.key data-chat-flow-kind="turn-process" data-turn=row.turn.to_string()
                     data-open=move || !can_collapse || !state.collapsed_turns.get().contains(&turn_key)>
@@ -10029,22 +10052,6 @@ fn BrowserChatRowView(
                     </button>
 
                 </div>
-                // Oracle PlanCards (ui-plan PlanCard.tsx) are turn-tail slot content,
-                // so they render inside the turn-tail root immediately above its actions.
-                {(!end_error).then(move || {
-                    browser_turn_tail_data(state, turn_key).map(|tail| {
-                        let reveal = if tail.ends_with_response { "always" } else { "hover" };
-                        let usage = detailed_usage.then_some(tail.usage.clone()).flatten();
-                        view! {
-                            <div class="tt-root" data-chat-flow-kind="turn-tail" data-turn-tail=turn_key.to_string() data-actions-reveal=reveal>
-                                {(!turn_plans.is_empty()).then(|| view! { <BrowserTurnPlanCards state=state turn_plans=turn_plans.clone()/> })}
-                                <div class="tt-tailActions">
-                                    <BrowserMessageActions state=state text=tail.text time_ms=tail.time_ms assistant=true locale=locale sequence=Some(tail.sequence) branch=Some((end_seq, branch_available)) usage=usage/>
-                                </div>
-                            </div>
-                        }
-                    })
-                }).flatten()}
             }.into_any()
         }
         BrowserChatRow::Surface(row) => match row.kind.as_str() {
@@ -19778,17 +19785,30 @@ fn BrowserApp() -> impl IntoView {
                                         }
                                     });
                                 }
-                                segment_process_groups(oracle_ordered_transcript_rows(durable_rows.into_iter().chain(live_rows).collect()), &locale.code()).into_iter().map(|item| {
+                                let ordered_rows = oracle_ordered_transcript_rows(durable_rows.into_iter().chain(live_rows).collect());
+                                let turn_rows = ordered_rows.iter().filter_map(|row| match row {
+                                    BrowserChatRow::Turn(turn) if turn.end_kind != BrowserTurnEndKind::Error => Some((turn.turn, turn.clone())),
+                                    _ => None,
+                                }).collect::<std::collections::HashMap<_, _>>();
+                                let mut tail_after = std::collections::HashMap::new();
+                                for turn in turn_rows.keys().copied() {
+                                    if let Some(key) = ordered_rows.iter().filter(|row| !matches!(row, BrowserChatRow::Turn(_)) && browser_row_turn(row) == Some(turn)).last().map(|row| row.key().to_owned()) {
+                                        tail_after.insert(key, turn);
+                                    }
+                                }
+                                segment_process_groups(ordered_rows, &locale.code()).into_iter().map(|item| {
                                   match item {
                                     ProcessRenderItem::Single(row) => {
                                       let plans = match &row {
                                         BrowserChatRow::Turn(turn) => turn_plans.get(&turn.turn).cloned().unwrap_or_default(),
                                         _ => Vec::new(),
                                       };
-                                      view! { <BrowserChatRowView state=state row=row locale=locale detailed_usage=detailed_usage turn_plans=plans/> }.into_any()
+                                      let tail = tail_after.get(row.key()).and_then(|turn| turn_rows.get(turn)).map(|turn| (turn.clone(), turn_plans.get(&turn.turn).cloned().unwrap_or_default()));
+                                      view! { <><BrowserChatRowView state=state row=row locale=locale detailed_usage=detailed_usage turn_plans=plans/>{tail.map(|(turn, plans)| view! { <BrowserTurnTail state=state turn=turn locale=locale detailed_usage=detailed_usage turn_plans=plans/> })}</> }.into_any()
                                     }
                                     ProcessRenderItem::Group { key, turn, title, activity, members } => {
-                                      process_group_view(state, key, turn, title, activity, members, locale, detailed_usage)
+                                      let tail = members.iter().find_map(|row| tail_after.get(row.key()).and_then(|tail_turn| turn_rows.get(tail_turn))).map(|turn| (turn.clone(), turn_plans.get(&turn.turn).cloned().unwrap_or_default()));
+                                      view! { <>{process_group_view(state, key, turn, title, activity, members, locale, detailed_usage)}{tail.map(|(turn, plans)| view! { <BrowserTurnTail state=state turn=turn locale=locale detailed_usage=detailed_usage turn_plans=plans/> })}</> }.into_any()
                                     }
                                   }
                                 }).collect_view()
