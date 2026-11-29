@@ -4787,6 +4787,8 @@ name = "dsh-gpui"
 version = "0.0.0"
 dependencies = [
  "async-trait",
+ "base64 0.22.1",
+ "bytes",
  "chrono",
  "cocoa 0.26.0",
  "dsh-api-session-controller",
@@ -4794,12 +4796,14 @@ dependencies = [
  "dsh-api-workspace-controller",
  "dsh-api-workspace-files",
  "dsh-client-central-workflows",
+ "dsh-client-file-upload",
  "dsh-client-remote-connection",
  "dsh-client-shortcuts",
  "dsh-client-store",
  "dsh-client-ui-account-notifications",
  "dsh-client-ui-action-cards",
  "dsh-client-ui-agent-preset",
+ "dsh-client-ui-attachment",
  "dsh-client-ui-chat",
  "dsh-client-ui-context-menu",
  "dsh-client-ui-conversation",
