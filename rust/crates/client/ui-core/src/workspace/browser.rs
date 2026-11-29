@@ -2,6 +2,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::states::{RemoteFailure, WorkspaceListPhase, WorkspaceStreamState};
+
 pub type WorkspaceId = String;
 pub type SessionId = String;
 
@@ -56,11 +58,30 @@ pub enum WorkspaceFollowFrame {
 
 /// Complete client projection of the Workspace feed. Feed generations always
 /// begin with a baseline, so reconnect replacement cannot duplicate rows.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct WorkspaceProjection {
     pub items: Vec<WorkspaceView>,
     pub archived_session_ids: Vec<SessionId>,
     pub pinned_session_ids: Vec<SessionId>,
+    /// Stream/mutation-read state (`idle`/`loading`/`error`).
+    pub state: WorkspaceStreamState,
+    /// Monotone list arrival lifecycle (`pending`/`ready`).
+    pub phase: WorkspaceListPhase,
+    /// Terminal stream failure; already published rows remain visible.
+    pub error: Option<RemoteFailure>,
+}
+
+impl Default for WorkspaceProjection {
+    fn default() -> Self {
+        Self {
+            items: Vec::new(),
+            archived_session_ids: Vec::new(),
+            pinned_session_ids: Vec::new(),
+            state: WorkspaceStreamState::Loading,
+            phase: WorkspaceListPhase::Pending,
+            error: None,
+        }
+    }
 }
 
 impl WorkspaceProjection {
@@ -90,7 +111,27 @@ impl WorkspaceProjection {
             items: value.items,
             archived_session_ids: value.archived_session_ids,
             pinned_session_ids: value.pinned_session_ids,
+            state: WorkspaceStreamState::Idle,
+            phase: WorkspaceListPhase::Ready,
+            error: None,
         }
+    }
+
+    /// Keep the last complete projection visible while a lost carrier reconnects.
+    pub fn handle_carrier_failure(&mut self) {
+        self.state = WorkspaceStreamState::Loading;
+        self.error = None;
+    }
+
+    /// Publish a terminal stream failure without discarding already visible rows.
+    pub fn handle_stream_failure(&mut self, error: RemoteFailure) {
+        self.state = WorkspaceStreamState::Error;
+        self.error = Some(error);
+    }
+
+    /// Oracle row readiness: ready phase and not reconnecting/loading.
+    pub fn rows_ready(&self) -> bool {
+        crate::states::workspace_rows_ready(self.phase, self.state)
     }
 
     pub fn upsert(&mut self, workspace: WorkspaceView) {
@@ -162,5 +203,42 @@ mod tests {
         });
         assert_eq!(projection.items.len(), 1);
         assert!(projection.is_archived("s-c"));
+    }
+
+    #[test]
+    fn lifecycle_matches_workspace_model_empty_loading_and_error_states() {
+        let mut projection = WorkspaceProjection::default();
+        assert_eq!(projection.phase, WorkspaceListPhase::Pending);
+        assert_eq!(projection.state, WorkspaceStreamState::Loading);
+        assert!(!projection.rows_ready());
+
+        projection.apply(WorkspaceFollowFrame::Baseline {
+            value: Box::new(WorkspaceBaseline {
+                items: vec![workspace("a")],
+                archived_session_ids: vec![],
+                pinned_session_ids: vec![],
+            }),
+        });
+        assert_eq!(projection.phase, WorkspaceListPhase::Ready);
+        assert_eq!(projection.state, WorkspaceStreamState::Idle);
+        assert!(projection.rows_ready());
+
+        projection.handle_carrier_failure();
+        assert_eq!(projection.state, WorkspaceStreamState::Loading);
+        assert_eq!(projection.items.len(), 1);
+        assert!(!projection.rows_ready());
+
+        projection.handle_stream_failure(RemoteFailure {
+            code: "gateway/internal".into(),
+            message: "wire down".into(),
+            details: None,
+        });
+        assert_eq!(projection.state, WorkspaceStreamState::Error);
+        assert_eq!(projection.items.len(), 1);
+        assert!(projection.rows_ready());
+        assert_eq!(
+            projection.error.as_ref().map(|e| e.code.as_str()),
+            Some("gateway/internal")
+        );
     }
 }
