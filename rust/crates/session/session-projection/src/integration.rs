@@ -29,6 +29,7 @@ use std::sync::{Arc, Mutex, Weak};
 
 use dsh_core::events::EventEnvelope;
 use dsh_core::ids::{SessionId, SessionSeq};
+use dsh_core_agent::units::u031b::ModelSelectionProjectionState;
 use dsh_core_session::units::u023a::LiveSession;
 use dsh_experimental_timeline::units::u057a::{
     TIMELINE_PROJECTION_KEY, TIMELINE_STATE_VERSION, TimelineProjection, TimelineSessionEvent,
@@ -223,8 +224,9 @@ impl SessionProjectionRuntime {
     /// (working-directory `u030c`), `todos` (tool-todo `u026c`), `turnOutline`
     /// (session-turn-outline `u032b`), `sessionStats` (session-stats `u028c`),
     /// `timeline` (timeline `u057a`), token-meter's measurement/usage/pressure/
-    /// breakdown units, and `sessionListMetadata` (session-query). Returns the
-    /// registered keys in registration order.
+    /// breakdown units, `sessionListMetadata` (session-query), and
+    /// `modelSelection` (core-agent `u031b`). Returns the registered keys in
+    /// registration order.
     pub fn register_ready_units(&self) -> Result<Vec<String>, String> {
         let mut keys = Vec::new();
         for definition in [
@@ -239,6 +241,7 @@ impl SessionProjectionRuntime {
             context_breakdown_definition(),
             session_list_metadata_definition(),
             title_definition(),
+            model_selection_definition(),
         ] {
             keys.push(self.register(definition)?.key);
         }
@@ -325,6 +328,60 @@ impl SessionProjectionRuntime {
             .expect("poisoned")
             .get(id)
             .and_then(Weak::upgrade)
+    }
+
+    /// Resolve a live attachment token back to its Session id. Projection
+    /// change listeners receive only the opaque token; this reverse lookup is
+    /// bounded by the live-session set and retains no additional state.
+    pub fn session_id_for_token(&self, token: u64) -> Option<SessionId> {
+        let mut sessions = self.sessions.lock().expect("poisoned");
+        sessions.retain(|_, facade| facade.upgrade().is_some());
+        sessions.iter().find_map(|(id, facade)| {
+            facade
+                .upgrade()
+                .filter(|facade| facade.token() == token)
+                .map(|_| id.clone())
+        })
+    }
+}
+
+/// The `modelSelection` projection unit of core-agent `u031b`, adapted onto
+/// the central registration contract without reimplementing its fold. Recorded
+/// selections are pending until a matching request header retires them; the
+/// client view is exactly `{ lastUsed, next }` with `next = pending ?? lastUsed`.
+pub fn model_selection_definition() -> ProjectionDefinition {
+    ProjectionDefinition {
+        key: "modelSelection".to_string(),
+        init: Box::new(|_, _| {
+            serde_json::to_value(ModelSelectionProjectionState::default()).unwrap_or(Value::Null)
+        }),
+        apply: Box::new(|state, event| {
+            let mut folded: ModelSelectionProjectionState =
+                serde_json::from_value(state.clone()).unwrap_or_default();
+            let Ok(seq) = SessionSeq::try_from(event.seq) else {
+                return state.clone();
+            };
+            folded.apply(&EventEnvelope {
+                kind: event.kind.clone(),
+                seq,
+                time: event.time,
+                data: event.data.clone(),
+                ignorable: None,
+                surface_op: event.surface_op.clone(),
+                source_event_seqs: None,
+            });
+            serde_json::to_value(folded).unwrap_or_else(|_| state.clone())
+        }),
+        wire: Some(ProjectionWire {
+            view: Box::new(|state| {
+                let folded: ModelSelectionProjectionState =
+                    serde_json::from_value(state.clone()).unwrap_or_default();
+                serde_json::to_value(folded.view()).unwrap_or(Value::Null)
+            }),
+            // The oracle omits `summary`, and omission means `true`.
+            summary: true,
+        }),
+        state_version: 3,
     }
 }
 
@@ -864,6 +921,7 @@ mod tests {
                 "contextPressure",
                 "contextBreakdown",
                 "sessionListMetadata",
+                "modelSelection",
             ]
         );
 
@@ -907,6 +965,53 @@ mod tests {
         assert_eq!(stats["steps"], json!(0));
         let timeline = &snapshot.values["timeline"];
         assert!(timeline.is_object());
+    }
+
+    #[test]
+    fn model_selection_projection_round_trips_pending_and_last_used() {
+        let runtime = SessionProjectionRuntime::new();
+        runtime.register_ready_units().expect("register");
+        let session = LiveSession::new(header("018f4f3c-9b7a-7c8a-8f3a-2c9a1b4d5e78"), Vec::new())
+            .expect("session");
+        let attached = runtime.attach(&session);
+
+        session
+            .append(input(
+                "model/selection",
+                json!({ "provider": "nvidia-nim", "model": "nemotron", "reasoningEffort": "high" }),
+            ))
+            .expect("append selection");
+        let snapshot = runtime
+            .registry()
+            .snapshot(attached.facade().as_ref(), None);
+        assert_eq!(
+            snapshot.values["modelSelection"],
+            json!({
+                "lastUsed": null,
+                "next": { "provider": "nvidia-nim", "model": "nemotron", "reasoningEffort": "high" },
+            })
+        );
+
+        session
+            .append(input(
+                "request/header",
+                json!({
+                    "header": {
+                        "config": { "provider": "nvidia-nim", "model": "nemotron", "reasoningEffort": "high" }
+                    }
+                }),
+            ))
+            .expect("append request header");
+        let snapshot = runtime
+            .registry()
+            .snapshot(attached.facade().as_ref(), None);
+        assert_eq!(
+            snapshot.values["modelSelection"],
+            json!({
+                "lastUsed": { "provider": "nvidia-nim", "model": "nemotron", "reasoningEffort": "high" },
+                "next": { "provider": "nvidia-nim", "model": "nemotron", "reasoningEffort": "high" },
+            })
+        );
     }
 
     #[test]

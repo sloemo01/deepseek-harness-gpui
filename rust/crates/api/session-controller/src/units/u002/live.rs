@@ -168,6 +168,14 @@ impl CommandAgentFacade for LiveAgentFacade {
     }
 
     fn select_model(&self, selection: &ModelSelection) -> Result<(), String> {
+        let core_selection = dsh_core_agent::units::u031b::ModelSelection {
+            provider: selection.provider.clone(),
+            model: selection.model.clone(),
+            reasoning_effort: selection.reasoning_effort.clone(),
+        };
+        if !self.agent.model_selection_record_needed(&core_selection) {
+            return Ok(());
+        }
         let mut data = dsh_prelude::serde_json::Map::new();
         data.insert("provider".into(), selection.provider.clone().into());
         data.insert("model".into(), selection.model.clone().into());
