@@ -10,7 +10,9 @@ use dsh_ui_prelude::{
 };
 
 use super::{
-    Activation, ActivationSnapshot, Command, Goal, GoalRef, Phase, Strip, Verb, copy::message,
+    Activation, ActivationSnapshot, Command, Goal, GoalRef, Phase, Strip, Verb,
+    copy::message,
+    slots::{GoalBarModel, SlotSnapshot},
 };
 
 /// Geometry projected from the conversation root's composer axis. The field
@@ -34,6 +36,45 @@ impl GoalStripGeometry {
             side_clearance: 16.0,
             dock_inset: 8.0,
         }
+    }
+
+    /// Resolve the main Conversation width exactly like the oracle width
+    /// controls: adaptive `max(680, min(column * 0.64, 880))`, or a dragged
+    /// preference clamped to `[640, max(640, column - 176)]`.
+    pub fn main_content_width(column_width: f32, width_preference: Option<f32>) -> f32 {
+        if let Some(preference) = width_preference.filter(|value| value.is_finite() && *value > 0.0)
+        {
+            let max = (column_width - 176.0).max(640.0);
+            return preference.clamp(640.0, max);
+        }
+        (column_width * 0.64).clamp(680.0, 880.0)
+    }
+
+    /// Geometry of a main Conversation occurrence at its live measured column
+    /// width and optional resolved user width preference.
+    pub fn main(column_width: f32, width_preference: Option<f32>) -> Self {
+        let chat = Self::main_content_width(column_width, width_preference);
+        Self {
+            composer_card_max_width: chat + 32.0,
+            side_clearance: 16.0,
+            dock_inset: 8.0,
+        }
+    }
+
+    /// Geometry of an embedded Conversation occurrence at its live frame width:
+    /// `chat=min(width - 32, 880)`, `card=min(width - 16, 912)`.
+    pub fn embedded(frame_width: f32) -> Self {
+        Self {
+            composer_card_max_width: (frame_width - 16.0).min(912.0).max(0.0),
+            side_clearance: 8.0,
+            dock_inset: 8.0,
+        }
+    }
+
+    /// Shared transcript axis. In both oracle forms the composer card cap is
+    /// exactly the chat content axis plus 32px.
+    pub fn chat_content_width(self) -> f32 {
+        (self.composer_card_max_width - 32.0).max(0.0)
     }
 
     /// Horizontal margin of the dock: side clearance plus two dock insets.
@@ -158,6 +199,27 @@ impl GoalStrip {
         cx.notify();
     }
 
+    /// Consume the exact GoalDock model: loading and absent goals both render
+    /// no strip, while a ready goal carries activation already matched to its
+    /// id and revision by the slot adapter.
+    pub fn project_model(&mut self, model: GoalBarModel, locale: Locale, cx: &mut Context<Self>) {
+        let (goal, activation) = match model.goal {
+            SlotSnapshot::Loading | SlotSnapshot::Empty => (None, ActivationSnapshot::default()),
+            SlotSnapshot::Ready(goal) => {
+                let activation = match model.activation {
+                    Some(activation) => ActivationSnapshot {
+                        id: Some(goal.id.clone()),
+                        revision: Some(goal.revision),
+                        activation: Some(activation),
+                    },
+                    None => ActivationSnapshot::default(),
+                };
+                (Some(goal), activation)
+            }
+        };
+        self.project(goal, activation, locale, cx);
+    }
+
     /// Update the live composer axis. Width settings and embedded/main layout
     /// changes alter the rendered strip through this value rather than a constant.
     pub fn set_geometry(&mut self, geometry: GoalStripGeometry, cx: &mut Context<Self>) {
@@ -258,12 +320,12 @@ impl GoalStrip {
             .items_center()
             .justify_center()
             .text_color(p.alias_label_tertiary)
-            .tooltip(move |_, cx: &mut App| cx.new(|_| Tooltip(label.into())).into())
             .child(icon(glyph).size(14.));
         if disabled {
             return button.opacity(0.4);
         }
         button
+            .tooltip(move |_, cx: &mut App| cx.new(|_| Tooltip(label.into())).into())
             .focusable()
             .tab_index(0)
             .focus_ring_inset(cx)
@@ -303,7 +365,7 @@ impl Render for GoalStrip {
             .pr(px(5.))
             .py(px(4.))
             .rounded(px(12.))
-            .bg(p.alias_bg_base.blend(p.menu_surface_fill))
+            .bg(p.specific_menu)
             .shadow(theme.elevation_panel(p.alias_border_l1));
         let actions = div().flex().items_center().gap(px(8.)).flex_none();
         let error = self.strip.error.clone().map(|error| {
@@ -553,5 +615,35 @@ mod tests {
         assert_eq!(embedded.horizontal_inset(), 24.0);
         assert_eq!(embedded.bar_max_width(), 452.0);
         assert_eq!(embedded.dock_width(500.0), 452.0);
+    }
+
+    #[test]
+    fn geometry_solvers_follow_main_user_width_and_embedded_oracle_axes() {
+        // Live oracle measurement at a 1160px conversation column: the adaptive
+        // 64% axis is 742.4px, so the composer cap is 774.4px.
+        let main = GoalStripGeometry::main(1_160.0, None);
+        assert!((main.chat_content_width() - 742.4).abs() < 0.001);
+        assert!((main.composer_card_max_width - 774.4).abs() < 0.001);
+        assert_eq!(main.side_clearance, 16.0);
+        assert_eq!(main.dock_inset, 8.0);
+
+        assert_eq!(GoalStripGeometry::main_content_width(1_000.0, None), 680.0);
+        assert_eq!(GoalStripGeometry::main_content_width(2_000.0, None), 880.0);
+        assert_eq!(
+            GoalStripGeometry::main_content_width(1_000.0, Some(500.0)),
+            640.0
+        );
+        assert_eq!(
+            GoalStripGeometry::main_content_width(1_000.0, Some(900.0)),
+            824.0
+        );
+
+        let embedded = GoalStripGeometry::embedded(500.0);
+        assert_eq!(embedded.composer_card_max_width, 484.0);
+        assert_eq!(embedded.chat_content_width(), 452.0);
+        assert_eq!(embedded.side_clearance, 8.0);
+        let capped = GoalStripGeometry::embedded(1_000.0);
+        assert_eq!(capped.composer_card_max_width, 912.0);
+        assert_eq!(capped.chat_content_width(), 880.0);
     }
 }
