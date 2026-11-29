@@ -13667,7 +13667,7 @@ fn plugin_package_card(state: ShellState, package: Value) -> impl IntoView {
                         <button type="button" class="pg-cardTitle pg-cardOpen" aria-label=open_label on:click=move |_| state.plugins_selected.set(Some(click_name.clone()))>{title}</button>
                         {beta.then(|| view!{<span class="pg-statusTag" data-tone="info">{beta_label.clone()}</span>})}
                     </div>
-                    <span class="pg-cardDescription">{description}</span>
+                    {(!description.is_empty()).then(|| view! { <span class="pg-cardDescription">{description.clone()}</span> })}
                 </div>
                 <div class="pg-cardEnd">
                     <span class="pg-bundleToggle"><span class="pg-toggleProgress" aria-hidden="true"><span class="pg-progressAnnouncement"></span></span><button type="button" role="switch" class="pg-switch" aria-checked=enabled.to_string() aria-label=toggle_label disabled=move || state.plugins_action_pending.get().is_some() on:click=move |_| spawn_plugin_bundle_toggle(state, toggle_package.clone(), !enabled)><span class="pg-switchThumb"></span></button></span>
@@ -13750,7 +13750,7 @@ fn market_entry_row(state: ShellState, entry: Value) -> impl IntoView {
             }}</span>
             <span class="mk-entryText">
                 <span class="mk-entryTitleRow"><span class="pg-cardTitle">{title}</span><span class="mk-version">{version_tag}</span></span>
-                <span class="pg-cardDescription">{description}</span>
+                {(!description.is_empty()).then(|| view! { <span class="pg-cardDescription">{description.clone()}</span> })}
             </span>
             {move || {
                 let locale = locale.get();
@@ -14299,7 +14299,7 @@ fn PluginManagerPage(state: ShellState) -> impl IntoView {
                                         let _phase = plugin_row_live(&row, &entries).and_then(|entry| entry.get("fiberPhase")).and_then(Value::as_str).unwrap_or("pending").to_owned();
                                         let row_entry_id = row.get("entryId").and_then(Value::as_str).map(str::to_owned);
                                         let row_toggle_label = copy_format(&locale.get(), "pluginManager:enableToggle", &[("name", row_title.clone())]);
-                                        view! { <li class="pg-pluginRow"><span class="pg-rowArtwork">{plugin_builtin_artwork("subagent",30)}</span><span class="pg-rowText"><span class="pg-rowTitle">{row_title}</span><span class="pg-rowDescription">{description}</span></span><input type="checkbox" class="pg-switch" checked=enabled aria-label=row_toggle_label disabled=move || state.plugins_action_pending.get().is_some() on:change=move |_| {
+                                        view! { <li class="pg-pluginRow"><span class="pg-rowArtwork">{plugin_builtin_artwork("subagent",30)}</span><span class="pg-rowText"><span class="pg-rowTitle">{row_title}</span>{(!description.is_empty()).then(|| view! { <span class="pg-rowDescription">{description.clone()}</span> })}</span><input type="checkbox" class="pg-switch" checked=enabled aria-label=row_toggle_label disabled=move || state.plugins_action_pending.get().is_some() on:change=move |_| {
                                             if let Some(id) = row_entry_id.clone() {
                                                 spawn_plugin_row_toggle(state, id, !enabled);
                                             }
