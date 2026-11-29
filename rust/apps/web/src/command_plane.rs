@@ -175,6 +175,7 @@ impl WorkspaceRegistryFacade for BackendWorkspaceRegistry {
 /// reports exactly what the turn pipeline can execute, so availability checks
 /// and prompt admission stay truthful instead of advertising routes nothing
 /// can serve.
+#[derive(Clone)]
 pub struct ComposedModelRoute {
     pub provider: String,
     pub model: String,
@@ -241,6 +242,9 @@ impl LlmRegistryFacade for ComposedLlmRegistry {
     }
 }
 
+const COMPOSED_PROVIDER: &str = "nvidia-nim";
+const COMPOSED_API_KEY_ENV: &str = "NVIDIA_NIM_API_KEY";
+
 /// Exact call-config resolution over the composed route: the selection must be
 /// the route this deployment executes and its provider credential must
 /// resolve, mirroring the oracle registry's resolve-call-config validation.
@@ -264,7 +268,7 @@ impl LlmCommandFacade for ComposedLlmCommands {
                 selection.provider, selection.model
             ));
         }
-        let resolved = self.api_keys.resolve_api_key(&selection.provider).await?;
+        let resolved = self.api_keys.resolve_api_key(COMPOSED_API_KEY_ENV).await?;
         if resolved.is_none() {
             return Err(format!(
                 "no API key is configured for provider \"{}\"",
@@ -272,6 +276,86 @@ impl LlmCommandFacade for ComposedLlmCommands {
             ));
         }
         Ok(())
+    }
+}
+
+/// Profile catalog plus the one executable fallback route the turn composer
+/// serves outside the profile runtime. The overlay is dynamic: once the
+/// profile registers the same provider id, every operation delegates to that
+/// registered route and the fallback withdraws.
+struct ProfileWithExecutableRoute {
+    profile_registry: Arc<dyn LlmRegistryFacade>,
+    profile_commands: Arc<dyn LlmCommandFacade>,
+    fallback_registry: ComposedLlmRegistry,
+    fallback_commands: ComposedLlmCommands,
+}
+
+impl ProfileWithExecutableRoute {
+    fn new(
+        profile_registry: Arc<dyn LlmRegistryFacade>,
+        profile_commands: Arc<dyn LlmCommandFacade>,
+        route: ComposedModelRoute,
+        api_keys: Arc<BackendModelApiKeyResolver>,
+    ) -> Self {
+        Self {
+            profile_registry,
+            profile_commands,
+            fallback_registry: ComposedLlmRegistry::new(route.clone()),
+            fallback_commands: ComposedLlmCommands::new(route, api_keys),
+        }
+    }
+
+    fn serves_fallback(&self, provider: &str) -> bool {
+        provider == self.fallback_registry.route.provider
+            && !self
+                .profile_registry
+                .list_providers()
+                .iter()
+                .any(|registered| registered.id == provider)
+    }
+}
+
+#[async_trait]
+impl LlmRegistryFacade for ProfileWithExecutableRoute {
+    fn list_providers(&self) -> Vec<LlmProviderInfo> {
+        let mut providers = self.profile_registry.list_providers();
+        if self.serves_fallback(&self.fallback_registry.route.provider) {
+            providers.extend(self.fallback_registry.list_providers());
+        }
+        providers
+    }
+
+    async fn list_models(&self, provider: &str) -> Result<Vec<LlmModelListEntry>, String> {
+        if self.serves_fallback(provider) {
+            return self.fallback_registry.list_models(provider).await;
+        }
+        self.profile_registry.list_models(provider).await
+    }
+
+    async fn resolve_model_info(
+        &self,
+        provider: &str,
+        model: &str,
+    ) -> Result<LlmResolvedModel, String> {
+        if self.serves_fallback(provider) {
+            return self
+                .fallback_registry
+                .resolve_model_info(provider, model)
+                .await;
+        }
+        self.profile_registry
+            .resolve_model_info(provider, model)
+            .await
+    }
+}
+
+#[async_trait]
+impl LlmCommandFacade for ProfileWithExecutableRoute {
+    async fn resolve_call_config(&self, selection: &ModelSelection) -> Result<(), String> {
+        if self.serves_fallback(&selection.provider) {
+            return self.fallback_commands.resolve_call_config(selection).await;
+        }
+        self.profile_commands.resolve_call_config(selection).await
     }
 }
 
@@ -921,16 +1005,29 @@ pub fn command_plane_services(
     titles: Option<Arc<dyn SessionTitleFacade>>,
 ) -> (NativeSessionServices, CommandPlaneShared) {
     let host = Arc::new(OnceLock::new());
-    let (llm, llm_commands) = profile_llm.unwrap_or_else(|| {
-        let route = || ComposedModelRoute {
-            provider: fallback_selection.provider.clone(),
-            model: fallback_selection.model.clone(),
-        };
-        (
-            Arc::new(ComposedLlmRegistry::new(route())),
-            Arc::new(ComposedLlmCommands::new(route(), api_keys)),
-        )
-    });
+    let route = || ComposedModelRoute {
+        provider: fallback_selection.provider.clone(),
+        model: fallback_selection.model.clone(),
+    };
+    let (llm, llm_commands) = match profile_llm {
+        Some((registry, commands)) if fallback_selection.provider == COMPOSED_PROVIDER => {
+            let overlay = Arc::new(ProfileWithExecutableRoute::new(
+                registry,
+                commands,
+                route(),
+                api_keys,
+            ));
+            (
+                overlay.clone() as Arc<dyn LlmRegistryFacade>,
+                overlay as Arc<dyn LlmCommandFacade>,
+            )
+        }
+        Some((registry, commands)) => (registry, commands),
+        None => (
+            Arc::new(ComposedLlmRegistry::new(route())) as Arc<dyn LlmRegistryFacade>,
+            Arc::new(ComposedLlmCommands::new(route(), api_keys)) as Arc<dyn LlmCommandFacade>,
+        ),
+    };
     let mut default_model = SettingsDefaultModel::new(settings, fallback_selection);
     default_model.profile = profile_default;
     let default_model = Arc::new(default_model);
