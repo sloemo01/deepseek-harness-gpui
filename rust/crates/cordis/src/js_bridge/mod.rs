@@ -2211,6 +2211,138 @@ export async function apply(ctx) {
     }
 
     #[tokio::test]
+    async fn captured_raw_web_route_receives_node_request_body_events() {
+        let dir = temp_dir("raw-web-body");
+        fs::write(
+            dir.join("raw-body.mjs"),
+            r#"
+export const name = 'raw-body';
+export function apply(ctx) {
+  ctx.webServer.register({
+    kind: 'exact',
+    path: '/echo',
+    handler: async (req, res) => {
+      const raw = await new Promise((resolve, reject) => {
+        const chunks = [];
+        req.on('data', (chunk) => chunks.push(Buffer.from(chunk)));
+        req.once('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+        req.once('error', reject);
+      });
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ raw }));
+    },
+  });
+}
+"#,
+        )
+        .unwrap();
+
+        let bridge = Arc::new(NodeJsBridge::default());
+        let activation = bridge
+            .activate_plugin(
+                &JsPluginSpec::new("raw-body", "./raw-body.mjs")
+                    .with_base_url(dir.to_string_lossy().into_owned()),
+                &EvalScope::new().with_service("webServer", json!({})),
+            )
+            .await
+            .unwrap();
+        let capture = activation
+            .web_route_captures
+            .first()
+            .expect("raw route capture");
+        let response = bridge
+            .invoke_web_route(
+                &capture.callback_id,
+                JsWebRouteRequest {
+                    method: "POST".to_owned(),
+                    url: "/echo".to_owned(),
+                    headers: vec![("content-type".to_owned(), "application/json".to_owned())],
+                    body_base64: Some("eyJvayI6dHJ1ZX0=".to_owned()),
+                    peer: None,
+                },
+            )
+            .await
+            .unwrap();
+        assert_eq!(response.status, 200);
+        let body_base64 = response.body_base64.expect("response body");
+        let body = base64::engine::general_purpose::STANDARD
+            .decode(body_base64)
+            .unwrap();
+        assert_eq!(
+            serde_json::from_slice::<Value>(&body).unwrap(),
+            json!({ "raw": "{\"ok\":true}" })
+        );
+
+        bridge.shutdown().await.unwrap();
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn internal_service_listener_registers_in_owning_activation_scope() {
+        let dir = temp_dir("service-event-owner");
+        let marker = dir.join("listener-ran");
+        fs::write(
+            dir.join("lazy-web.mjs"),
+            format!(
+                r#"
+import {{ writeFileSync }} from 'node:fs';
+export const name = 'lazy-web';
+export function apply(ctx) {{
+  ctx.on('internal/service', (name) => {{
+    if (name !== 'workspaceRegistry') return;
+    writeFileSync({}, 'ran');
+    ctx.effect(() => ctx.webServer.register({{
+      kind: 'exact',
+      path: '/lazy',
+      handler: (req, res) => res.end('ok'),
+    }}));
+  }});
+}}
+"#,
+                serde_json::to_string(&marker.to_string_lossy()).unwrap()
+            ),
+        )
+        .unwrap();
+        fs::write(
+            dir.join("provider.mjs"),
+            r#"
+export const name = 'provider';
+export function apply(ctx) {
+  ctx.provide('workspaceRegistry', { list: () => [] });
+}
+"#,
+        )
+        .unwrap();
+
+        let bridge = Arc::new(NodeJsBridge::default());
+        let scope = EvalScope::new().with_service("webServer", json!({}));
+        let base_url = dir.to_string_lossy().into_owned();
+        bridge
+            .activate_plugin(
+                &JsPluginSpec::new("lazy-web", "./lazy-web.mjs").with_base_url(base_url.clone()),
+                &scope,
+            )
+            .await
+            .unwrap();
+        let provider = bridge
+            .activate_plugin(
+                &JsPluginSpec::new("provider", "./provider.mjs").with_base_url(base_url),
+                &scope,
+            )
+            .await
+            .unwrap();
+
+        assert!(marker.exists(), "internal/service listener did not run");
+        assert!(
+            provider.web_route_captures.is_empty(),
+            "listener registration was misattributed to the provider activation"
+        );
+
+        bridge.shutdown().await.unwrap();
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
     async fn js_plugin_providing_densely_shared_service_mesh_completes_activation_bounded() {
         // A service value whose object graph is a heavily cross-referenced
         // acyclic mesh expands combinatorially when every shared reference is
