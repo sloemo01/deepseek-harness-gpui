@@ -1,0 +1,868 @@
+//! Host composition of the oracle's session-title plane: the `title` and
+//! `titleInput` session projections, the log-backed [`SessionTitleService`],
+//! its shipped `session-title-first-prompt-llm` provider over the composed
+//! OpenAI-completions route, and the live-event driver that schedules,
+//! generates, and streams titles for every live agent.
+//!
+//! Oracle anchors: `packages/session/session-title/src/index.ts` (service,
+//! projections, fallback cadence), `packages/session/session-title-llm`
+//! (auxiliary request execution), and
+//! `packages/session/session-title-first-prompt-llm` (prompt construction and
+//! output interpretation). The pure folds and prompt logic live in the owning
+//! crates; this module is only the host composition the oracle expresses as
+//! Cordis plugin wiring.
+
+use std::sync::{Arc, Weak};
+use std::time::Duration;
+
+use async_trait::async_trait;
+use serde_json::{Value, json};
+
+use dsh_api_session_controller::units::u002::composer::ModelApiKeyResolver;
+use dsh_core::events::EventEnvelope;
+use dsh_core::ids::SessionId;
+use dsh_core_agent::{Agent, AgentLifecycleEdge, LiveAgentRegistry};
+use dsh_llm_llm::chat_completions::{
+    ChatApiKey, ChatCompletions, ChatConfig, ChatEvent, FinishReason, RetryPolicy,
+};
+use dsh_session_session_projection::integration::SessionProjectionRuntime;
+use dsh_session_session_projection::units::u038a::{
+    ProjectionDefinition, ProjectionEvent, ProjectionWire,
+};
+use dsh_session_session_title::units::u037c::{
+    LiveTitleSession, LiveTitleSessionStore, SessionTitleAutomaticMode, SessionTitleConfig,
+    SessionTitleProvider, SessionTitleProviderRequest, SessionTitleProviderResult,
+    SessionTitleService, TitleLogger, TitleSession, normalize_session_title,
+    session_title_user_message_of, title_event_of,
+};
+use dsh_session_session_title_first_prompt_llm::units::u025c::{
+    FirstPromptConfig, FirstPromptUserMessage, first_message, frame_messages, message_seqs_of,
+    resolve_config, system_prompt, title_from_output,
+};
+
+use crate::backend::BackendModelApiKeyResolver;
+
+/// Shipped oracle config of the `session-title` plugin
+/// (`packages/bundle/base/cordis.patch.yml`).
+const FALLBACK_MAX_WORDS: usize = 5;
+const FALLBACK_MAX_BYTES: usize = 40;
+const MAX_TITLE_BYTES: usize = 80;
+
+/// Shipped oracle config of the `session-title-first-prompt-llm` plugin.
+const TARGET_WORDS: u32 = 5;
+const TARGET_CJK_CHARACTERS: u32 = 10;
+const MAX_INPUT_BYTES: usize = 4096;
+const MAX_OUTPUT_TOKENS: u32 = 4096;
+const TIMEOUT_MS: u64 = 60_000;
+
+/// Registered provider identity recorded with generated titles.
+const TITLE_PROVIDER_ID: &str = "session-title-first-prompt-llm";
+
+/// The composed deployment's one OpenAI-completions route. The turn composer
+/// is constructed with the same constants in
+/// `OpenAiCompletionsModelAdapter::nvidia_nim`.
+const COMPLETIONS_BASE_URL: &str = "https://integrate.api.nvidia.com/v1";
+const COMPLETIONS_API_KEY_ENV: &str = "NVIDIA_NIM_API_KEY";
+
+// ---------------------------------------------------------------------------
+// Projections
+// ---------------------------------------------------------------------------
+
+fn text_content(content: Option<&Value>) -> String {
+    content
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter(|block| block.get("type").and_then(Value::as_str) == Some("text"))
+        .filter_map(|block| block.get("text").and_then(Value::as_str))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+fn eligible_user_message(event: &ProjectionEvent) -> Option<Value> {
+    if event.kind != "user/message" {
+        return None;
+    }
+    if event
+        .data
+        .get("source")
+        .and_then(|source| source.get("kind"))
+        .and_then(Value::as_str)
+        != Some("user")
+    {
+        return None;
+    }
+    let text = text_content(event.data.get("content"));
+    if normalize_session_title(&text, usize::MAX).is_empty() {
+        return None;
+    }
+    Some(json!({ "seq": event.seq, "text": text }))
+}
+
+/// The client-visible `title` projection: latest `session/title` text wins,
+/// with `null` before the first accepted title. Wire summaries include it so
+/// cold list rows surface titles without opening history.
+pub fn title_projection_definition() -> ProjectionDefinition {
+    ProjectionDefinition {
+        key: "title".to_owned(),
+        init: Box::new(|_, _| Value::Null),
+        apply: Box::new(|state, event| {
+            if event.kind != "session/title" {
+                return state.clone();
+            }
+            event
+                .data
+                .get("title")
+                .and_then(Value::as_str)
+                .filter(|title| !title.is_empty())
+                .map(|title| Value::String(title.to_owned()))
+                .unwrap_or_else(|| state.clone())
+        }),
+        wire: Some(ProjectionWire {
+            view: Box::new(|state| state.clone()),
+            summary: true,
+        }),
+        state_version: 1,
+    }
+}
+
+/// The host-only `titleInput` projection (`stateVersion` 3): first eligible
+/// human message, total eligible count, and newest eligible seq.
+pub fn title_input_projection_definition() -> ProjectionDefinition {
+    ProjectionDefinition {
+        key: "titleInput".to_owned(),
+        init: Box::new(|_, _| json!({ "first": null, "count": 0, "lastSeq": null })),
+        apply: Box::new(|state, event| {
+            let Some(message) = eligible_user_message(event) else {
+                return state.clone();
+            };
+            let count = state.get("count").and_then(Value::as_u64).unwrap_or(0) + 1;
+            let first = state
+                .get("first")
+                .cloned()
+                .filter(|first| !first.is_null())
+                .unwrap_or_else(|| message.clone());
+            json!({
+                "first": first,
+                "count": count,
+                "lastSeq": message.get("seq").cloned().unwrap_or(Value::Null),
+            })
+        }),
+        wire: None,
+        state_version: 3,
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Provider
+// ---------------------------------------------------------------------------
+
+struct TracingTitleLogger;
+
+impl TitleLogger for TracingTitleLogger {
+    fn warn(&self, message: &str) {
+        tracing::warn!("{message}");
+    }
+}
+
+/// The shipped first-prompt provider: one auxiliary OpenAI-completions call
+/// over the session's logged main-request route, framed and interpreted with
+/// the canonical `u025c` prompt logic.
+struct FirstPromptTitleProvider {
+    registry: LiveAgentRegistry,
+    api_keys: Arc<BackendModelApiKeyResolver>,
+    config: FirstPromptConfig,
+}
+
+impl FirstPromptTitleProvider {
+    /// Record the exact auxiliary request before dispatch, mirroring the
+    /// oracle's log-only `session/title-llm-request` event. Append failure
+    /// never retracts the generation: the oracle's append is durable-log
+    /// bookkeeping, and a session that cannot accept it is already tearing
+    /// down.
+    fn record_request(
+        &self,
+        session_id: &str,
+        message_seqs: &[u64],
+        route_provider: &str,
+        route_model: &str,
+        system: &str,
+        input: &str,
+    ) {
+        let Some(agent) = self.registry.get(&SessionId::from(session_id.to_owned())) else {
+            return;
+        };
+        let messages = json!([{
+            "id": format!("title-llm-{}", uuid::Uuid::new_v4()),
+            "role": "user",
+            "source": { "kind": "dsh-session-title-llm" },
+            "content": [{ "type": "text", "text": input }],
+        }]);
+        let data = json!({
+            "titleProvider": TITLE_PROVIDER_ID,
+            "messageSeqs": message_seqs,
+            "route": { "provider": route_provider, "model": route_model },
+            "system": system,
+            "messages": messages,
+            "maxTokens": self.config.max_output_tokens,
+        });
+        let _ = agent.append_event("session/title-llm-request", data);
+    }
+
+    async fn generate_title(
+        &self,
+        request: &SessionTitleProviderRequest,
+    ) -> Result<SessionTitleProviderResult, String> {
+        request.signal.throw_if_aborted().map_err(|error| error.0)?;
+        let messages: Vec<FirstPromptUserMessage> = request
+            .messages
+            .iter()
+            .map(|message| FirstPromptUserMessage {
+                seq: message.seq,
+                text: message.text.clone(),
+            })
+            .collect();
+        let first = first_message(&messages).map_err(|error| error.0)?;
+        let input = frame_messages(std::slice::from_ref(first));
+        let input_bytes = input.len();
+        if input_bytes > self.config.max_input_bytes {
+            return Err(format!(
+                "session-title-llm: input is {input_bytes} bytes, exceeding maxInputBytes {}",
+                self.config.max_input_bytes
+            ));
+        }
+        let route = match (&self.config.provider, &self.config.model) {
+            (Some(provider), Some(model)) => (provider.clone(), model.clone()),
+            _ => {
+                let route = request.route.clone().ok_or_else(|| {
+                    "session-title-llm: no logged request route is available; configure provider and model together".to_owned()
+                })?;
+                (route.provider, route.model)
+            }
+        };
+        let system = system_prompt(&self.config);
+        let seqs = message_seqs_of(first);
+        self.record_request(
+            &request.session.id(),
+            &seqs,
+            &route.0,
+            &route.1,
+            &system,
+            &input,
+        );
+        request.signal.throw_if_aborted().map_err(|error| error.0)?;
+
+        let resolved_key = self
+            .api_keys
+            .resolve_api_key(COMPLETIONS_API_KEY_ENV)
+            .await?;
+        let client = ChatCompletions::new(ChatConfig {
+            base_url: COMPLETIONS_BASE_URL.to_owned(),
+            model: route.1.clone(),
+            api_key_env: COMPLETIONS_API_KEY_ENV.to_owned(),
+            api_key: resolved_key.map(ChatApiKey::new),
+            retry: RetryPolicy {
+                max_retries: 0,
+                ..RetryPolicy::default()
+            },
+            read_timeout: Duration::from_millis(self.config.timeout_ms.max(1)),
+        })
+        .map_err(|error| format!("session-title-llm: {error}"))?;
+
+        let mut body = serde_json::Map::new();
+        body.insert(
+            "messages".into(),
+            json!([
+                { "role": "system", "content": system },
+                { "role": "user", "content": input },
+            ]),
+        );
+        body.insert(
+            "max_tokens".into(),
+            Value::from(self.config.max_output_tokens),
+        );
+        body.insert("stream_options".into(), json!({ "include_usage": true }));
+
+        let token = dsh_llm_llm::chat_completions::CancellationToken::new();
+        {
+            let signal = request.signal.clone();
+            let watcher = token.clone();
+            tokio::spawn(async move {
+                while !signal.aborted() {
+                    if watcher.is_cancelled() {
+                        return;
+                    }
+                    tokio::time::sleep(Duration::from_millis(50)).await;
+                }
+                watcher.cancel();
+            });
+        }
+
+        let assembly = async {
+            let mut text = String::new();
+            let mut saw_tool_call = false;
+            let mut finish = None;
+            let stream = client.stream(body, token);
+            tokio::pin!(stream);
+            use futures::StreamExt;
+            while let Some(item) = stream.next().await {
+                match item.map_err(|error| format!("session-title-llm: {error}"))? {
+                    ChatEvent::TextDelta(delta) => text.push_str(&delta),
+                    ChatEvent::ToolCall(_) | ChatEvent::ToolCallDelta { .. } => {
+                        saw_tool_call = true;
+                    }
+                    ChatEvent::Finish(reason) => finish = Some(reason),
+                    ChatEvent::ReasoningDelta(_) | ChatEvent::Usage(_) => {}
+                }
+            }
+            Ok::<_, String>((text, saw_tool_call, finish))
+        };
+        let (text, saw_tool_call, finish) =
+            match tokio::time::timeout(Duration::from_millis(self.config.timeout_ms), assembly)
+                .await
+            {
+                Ok(result) => result?,
+                Err(_) => return Err("session-title-llm: SESSION_TITLE_TIMEOUT".to_owned()),
+            };
+        request.signal.throw_if_aborted().map_err(|error| error.0)?;
+        match finish {
+            Some(FinishReason::Stop) | None => {}
+            Some(FinishReason::ToolCalls) => {
+                return Err("session-title-llm: title output must contain text only".to_owned());
+            }
+            Some(FinishReason::Length) => {
+                return Err("session-title-llm: title output reached maxOutputTokens".to_owned());
+            }
+            Some(FinishReason::ContentFilter | FinishReason::Other(_)) => {
+                return Err("session-title-llm: title output must contain text only".to_owned());
+            }
+        }
+        if saw_tool_call {
+            return Err("session-title-llm: title output must contain text only".to_owned());
+        }
+        let title = normalize_session_title(&title_from_output(&text), usize::MAX);
+        if title.is_empty() {
+            return Err("session-title-llm: title model produced no text".to_owned());
+        }
+        Ok(SessionTitleProviderResult {
+            title,
+            message_seqs: seqs,
+            model: Some(
+                dsh_session_session_title::units::u037c::SessionTitleModelIdentity {
+                    provider: route.0,
+                    model: route.1,
+                },
+            ),
+        })
+    }
+}
+
+#[async_trait]
+impl SessionTitleProvider for FirstPromptTitleProvider {
+    fn id(&self) -> &str {
+        TITLE_PROVIDER_ID
+    }
+
+    fn automatic(&self) -> SessionTitleAutomaticMode {
+        SessionTitleAutomaticMode::FirstPrompt
+    }
+
+    async fn generate(
+        &self,
+        request: SessionTitleProviderRequest,
+    ) -> Result<SessionTitleProviderResult, String> {
+        self.generate_title(&request).await
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Live driver
+// ---------------------------------------------------------------------------
+
+/// Drive the oracle's `session/event` title hooks for one live agent. The
+/// closure observes the committed session log: eligible human messages
+/// schedule generation and defer the deterministic fallback; each matching
+/// `request/header` starts the pending provider revision without blocking
+/// the commit path.
+fn attach_title_driver(service: Arc<SessionTitleService>, agent: &Arc<Agent>) {
+    let weak: Weak<Agent> = Arc::downgrade(agent);
+    agent
+        .session()
+        .observe(Arc::new(move |event: &EventEnvelope| {
+            let Some(agent) = weak.upgrade() else {
+                return;
+            };
+            match event.kind.as_str() {
+                "user/message" => {
+                    let title_event = title_event_of(event);
+                    if session_title_user_message_of(&title_event).is_none() {
+                        return;
+                    }
+                    let session: Arc<dyn TitleSession> = LiveTitleSession::new(agent).into_facade();
+                    if service.on_user_message(&session, event.seq.get()).is_none() {
+                        tracing::debug!(
+                            "session-title: user message at seq {} scheduled no automatic work",
+                            event.seq.get()
+                        );
+                    }
+                    let service = service.clone();
+                    let fallback_session = session.clone();
+                    tokio::spawn(async move {
+                        if let Err(error) = service.ensure_fallback(&fallback_session).await {
+                            tracing::warn!(
+                                "session-title: fallback title update failed: {}",
+                                error.0
+                            );
+                        }
+                    });
+                }
+                "request/header" => {
+                    let session: Arc<dyn TitleSession> = LiveTitleSession::new(agent).into_facade();
+                    let header_seq = event.seq.get();
+                    let Some((revision, through_seq)) =
+                        service.on_request_header(&session, header_seq)
+                    else {
+                        tracing::debug!(
+                            "session-title: request/header at seq {header_seq} found no pending work"
+                        );
+                        return;
+                    };
+                    let route = event
+                        .data
+                        .get("header")
+                        .and_then(|header| header.get("config"))
+                        .map(|config| {
+                            dsh_session_session_title::units::u037c::SessionTitleModelIdentity {
+                                provider: config
+                                    .get("provider")
+                                    .and_then(Value::as_str)
+                                    .unwrap_or_default()
+                                    .to_owned(),
+                                model: config
+                                    .get("model")
+                                    .and_then(Value::as_str)
+                                    .unwrap_or_default()
+                                    .to_owned(),
+                            }
+                        });
+                    let service = service.clone();
+                    tokio::spawn(async move {
+                        match service
+                            .run_automatic(session, revision, through_seq, route)
+                            .await
+                        {
+                            Ok(_) => {}
+                            Err(error) => {
+                                if !error.0.contains("aborted")
+                                    && !error.0.contains("state changed without cancellation")
+                                    && !error.0.contains("disposed")
+                                {
+                                    tracing::warn!(
+                                        "session-title: automatic title generation failed: {}",
+                                        error.0
+                                    );
+                                }
+                            }
+                        }
+                    });
+                }
+                _ => {}
+            }
+        }));
+}
+
+// ---------------------------------------------------------------------------
+// Composition
+// ---------------------------------------------------------------------------
+
+/// The installed title plane: projections, service, provider registration,
+/// and the lifecycle driver. Dropping is process-lifetime in practice; the
+/// service aborts in-flight generation on dispose.
+pub struct TitlePlane {
+    service: Arc<SessionTitleService>,
+    _registration: dsh_session_session_title::units::u037c::SessionTitleRegistrationDisposer,
+}
+
+impl TitlePlane {
+    /// The composed service, for the command plane's rename facade.
+    pub fn service(&self) -> Arc<SessionTitleService> {
+        self.service.clone()
+    }
+}
+
+/// Install the complete session-title composition over the central
+/// projection runtime and the composition's live-agent registry: register
+/// the `title`/`titleInput` projections, create the service with the shipped
+/// oracle limits, register the first-prompt provider, and drive automatic
+/// generation for every live and future agent.
+pub fn install_title_plane(
+    projections: &SessionProjectionRuntime,
+    registry: LiveAgentRegistry,
+    api_keys: Arc<BackendModelApiKeyResolver>,
+) -> Result<TitlePlane, String> {
+    projections
+        .register(title_projection_definition())
+        .map_err(|error| format!("title projection registration failed: {error}"))?;
+    projections
+        .register(title_input_projection_definition())
+        .map_err(|error| format!("titleInput projection registration failed: {error}"))?;
+
+    let config = SessionTitleConfig {
+        fallback_max_words: FALLBACK_MAX_WORDS,
+        fallback_max_bytes: FALLBACK_MAX_BYTES,
+        max_title_bytes: MAX_TITLE_BYTES,
+    };
+    let service = SessionTitleService::new(
+        config,
+        Arc::new(LiveTitleSessionStore::new(registry.clone())),
+        Arc::new(TracingTitleLogger),
+    )
+    .map_err(|error| error.0)?;
+
+    let provider_config = resolve_config(&FirstPromptConfig {
+        target_words: TARGET_WORDS,
+        target_cjk_characters: TARGET_CJK_CHARACTERS,
+        max_input_bytes: MAX_INPUT_BYTES,
+        max_output_tokens: MAX_OUTPUT_TOKENS,
+        timeout_ms: TIMEOUT_MS,
+        provider: None,
+        model: None,
+    })
+    .map_err(|error| error.0)?;
+    let registration = service
+        .register(Arc::new(FirstPromptTitleProvider {
+            registry: registry.clone(),
+            api_keys,
+            config: provider_config,
+        }))
+        .map_err(|error| error.0)?;
+
+    {
+        let driver = service.clone();
+        registry.observe_lifecycle(move |agent, edge| match edge {
+            AgentLifecycleEdge::Created => attach_title_driver(driver.clone(), agent),
+            AgentLifecycleEdge::Disposed => {
+                driver.on_session_disposed(agent.id().as_str());
+            }
+        });
+    }
+    for agent in registry.list() {
+        attach_title_driver(service.clone(), &agent);
+    }
+
+    Ok(TitlePlane {
+        service,
+        _registration: registration,
+    })
+}
+
+/// Command-plane rename facade over the composed service, resolving the exact
+/// live agent per request exactly as the oracle resolves `ctx.sessions`.
+pub struct ServiceTitleFacade {
+    service: Arc<SessionTitleService>,
+    registry: LiveAgentRegistry,
+}
+
+impl ServiceTitleFacade {
+    pub fn new(service: Arc<SessionTitleService>, registry: LiveAgentRegistry) -> Self {
+        Self { service, registry }
+    }
+}
+
+impl dsh_api_session_controller::units::u002::commands::SessionTitleFacade for ServiceTitleFacade {
+    fn rename(
+        &self,
+        session_id: &str,
+        title: &str,
+    ) -> Result<(String, i64), dsh_api_session_controller::units::u002::commands::TitleFailure>
+    {
+        use dsh_api_session_controller::units::u002::commands::TitleFailure;
+        let Some(agent) = self.registry.get(&SessionId::from(session_id.to_owned())) else {
+            return Err(TitleFailure::Internal(format!(
+                "session \"{session_id}\" is not live in this store"
+            )));
+        };
+        let session: Arc<dyn TitleSession> = LiveTitleSession::new(agent).into_facade();
+        let snapshot = self.service.rename(&session, title).map_err(|error| {
+            if error.0.contains("visible characters") {
+                TitleFailure::Invalid(error.0)
+            } else {
+                TitleFailure::Internal(error.0)
+            }
+        })?;
+        Ok((snapshot.title, snapshot.event_seq as i64))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use dsh_core::session_header::SessionHeader;
+    use dsh_core_agent::units::u031b::AgentOptions;
+    use dsh_core_session::units::u023a::LiveSession;
+    use dsh_session_session_projection::units::u038a::ProjectionEvent;
+    use dsh_session_session_title::units::u037c::{
+        SessionTitleAutomaticMode, SessionTitleSnapshot,
+    };
+
+    fn projection_event(kind: &str, seq: u64, data: Value) -> ProjectionEvent {
+        ProjectionEvent {
+            kind: kind.to_owned(),
+            seq,
+            time: 0,
+            data,
+            surface_op: None,
+        }
+    }
+
+    #[test]
+    fn title_projection_is_latest_wins_with_summary_wire() {
+        let definition = title_projection_definition();
+        let init = (definition.init)(&Value::Null, 0);
+        assert_eq!(init, Value::Null);
+        let titled = (definition.apply)(
+            &init,
+            &projection_event(
+                "session/title",
+                3,
+                json!({"title":"Fix the bug","messageSeqs":[1],"source":{"kind":"fallback"}}),
+            ),
+        );
+        assert_eq!(titled, json!("Fix the bug"));
+        let untitled = (definition.apply)(&titled, &projection_event("user/message", 4, json!({})));
+        assert_eq!(untitled, json!("Fix the bug"));
+        let wire = definition.wire.expect("title declares a wire view");
+        assert!(wire.summary);
+        assert_eq!((wire.view)(&untitled), json!("Fix the bug"));
+    }
+
+    #[test]
+    fn title_input_projection_counts_only_eligible_human_messages() {
+        let definition = title_input_projection_definition();
+        assert!(definition.wire.is_none());
+        assert_eq!(definition.state_version, 3);
+        let init = (definition.init)(&Value::Null, 0);
+        let user_message = |seq: u64, text: &str| {
+            projection_event(
+                "user/message",
+                seq,
+                json!({
+                    "source": {"kind": "user"},
+                    "content": [{"type": "text", "text": text}],
+                }),
+            )
+        };
+        let one = (definition.apply)(&init, &user_message(2, "hello there"));
+        assert_eq!(one["count"], json!(1));
+        assert_eq!(one["first"]["seq"], json!(2));
+        assert_eq!(one["lastSeq"], json!(2));
+        // Non-user sources and blank text never enter the aggregate.
+        let system_message = projection_event(
+            "user/message",
+            3,
+            json!({
+                "source": {"kind": "system"},
+                "content": [{"type": "text", "text": "system text"}],
+            }),
+        );
+        let unchanged = (definition.apply)(&one, &system_message);
+        assert_eq!(unchanged["count"], json!(1));
+        let two = (definition.apply)(&unchanged, &user_message(5, "second"));
+        assert_eq!(two["count"], json!(2));
+        assert_eq!(two["first"]["seq"], json!(2));
+        assert_eq!(two["lastSeq"], json!(5));
+    }
+
+    #[test]
+    fn model_selection_unit_publishes_exact_wire_face() {
+        use dsh_session_session_projection::units::u038a::SessionProjection;
+        let unit = crate::command_plane::ModelSelectionProjectionUnit;
+        assert_eq!(unit.id(), "modelSelection");
+        assert_eq!(unit.version(), 3);
+        assert!(unit.has_wire_view());
+        let init = unit.initial_state();
+        let selected = unit.apply(
+            &init,
+            &projection_event(
+                "model/selection",
+                1,
+                json!({"provider":"nvidia-nim","model":"nvidia/nemotron-3.5-bolt-e4b"}),
+            ),
+        );
+        let view = unit.wire_view(&selected).expect("wire view");
+        assert_eq!(view["lastUsed"], Value::Null);
+        assert_eq!(view["next"]["provider"], json!("nvidia-nim"));
+        assert_eq!(view["next"]["model"], json!("nvidia/nemotron-3.5-bolt-e4b"));
+        assert!(unit.validate_view(&view));
+        let used = unit.apply(
+            &selected,
+            &projection_event(
+                "request/header",
+                2,
+                json!({"header":{"config":{"provider":"nvidia-nim","model":"nvidia/nemotron-3.5-bolt-e4b"}}}),
+            ),
+        );
+        let view = unit.wire_view(&used).expect("wire view");
+        assert_eq!(
+            view["lastUsed"]["model"],
+            json!("nvidia/nemotron-3.5-bolt-e4b")
+        );
+        assert_eq!(view["next"]["model"], json!("nvidia/nemotron-3.5-bolt-e4b"));
+    }
+
+    struct FixedProvider;
+
+    #[async_trait]
+    impl SessionTitleProvider for FixedProvider {
+        fn id(&self) -> &str {
+            "session-title-first-prompt-llm"
+        }
+
+        fn automatic(&self) -> SessionTitleAutomaticMode {
+            SessionTitleAutomaticMode::FirstPrompt
+        }
+
+        async fn generate(
+            &self,
+            request: SessionTitleProviderRequest,
+        ) -> Result<SessionTitleProviderResult, String> {
+            let first = request.messages.first().expect("one message");
+            Ok(SessionTitleProviderResult {
+                title: "Generated Title".to_owned(),
+                message_seqs: vec![first.seq],
+                model: None,
+            })
+        }
+    }
+
+    fn activate(registry: &LiveAgentRegistry, id: &str) -> Arc<Agent> {
+        let header = SessionHeader::new(SessionId::from(id), 0);
+        let session = LiveSession::new(header, Vec::new()).expect("session");
+        registry
+            .activate(session, AgentOptions::default())
+            .expect("agent")
+    }
+
+    #[tokio::test]
+    async fn driver_generates_and_streams_titles_for_live_agents() {
+        let registry = LiveAgentRegistry::new();
+        let config = SessionTitleConfig {
+            fallback_max_words: FALLBACK_MAX_WORDS,
+            fallback_max_bytes: FALLBACK_MAX_BYTES,
+            max_title_bytes: MAX_TITLE_BYTES,
+        };
+        let service = SessionTitleService::new(
+            config,
+            Arc::new(LiveTitleSessionStore::new(registry.clone())),
+            Arc::new(TracingTitleLogger),
+        )
+        .expect("service");
+        let _registration = service
+            .register(Arc::new(FixedProvider))
+            .expect("registration");
+        {
+            let driver = service.clone();
+            registry.observe_lifecycle(move |agent, edge| match edge {
+                AgentLifecycleEdge::Created => attach_title_driver(driver.clone(), agent),
+                AgentLifecycleEdge::Disposed => {
+                    driver.on_session_disposed(agent.id().as_str());
+                }
+            });
+        }
+        let agent = activate(&registry, "title-driven");
+        agent
+            .append_surface_event(
+                "user/message",
+                json!({
+                    "id": "m1",
+                    "role": "user",
+                    "source": {"kind": "user"},
+                    "content": [{"type": "text", "text": "fix the flaky test in the parser"}],
+                }),
+                json!("append"),
+                None,
+            )
+            .expect("user message");
+        agent
+            .append_event(
+                "request/header",
+                json!({"header":{"config":{"provider":"nvidia-nim","model":"nemotron"}},"reason":"initial"}),
+            )
+            .expect("request header");
+
+        let session: Arc<dyn TitleSession> = LiveTitleSession::new(agent.clone()).into_facade();
+        let mut snapshot: Option<SessionTitleSnapshot> = None;
+        for _ in 0..100 {
+            if let Some(current) = service.get(&session) {
+                if matches!(
+                    &current.source,
+                    dsh_session_session_title::units::u037c::SessionTitleSource::Provider {
+                        provider,
+                        ..
+                    } if provider == TITLE_PROVIDER_ID
+                ) {
+                    snapshot = Some(current);
+                    break;
+                }
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        let snapshot = snapshot.expect("provider-generated title committed");
+        assert_eq!(snapshot.title, "Generated Title");
+        assert_eq!(snapshot.message_seqs, vec![0]);
+
+        // A user rename pins the title: later messages schedule nothing.
+        let renamed = service
+            .rename(&session, "  My pinned title  ")
+            .expect("rename");
+        assert_eq!(renamed.title, "My pinned title");
+        assert!(service.on_user_message(&session, 10).is_none());
+    }
+
+    #[tokio::test]
+    async fn fallback_lands_before_provider_generation() {
+        let registry = LiveAgentRegistry::new();
+        let config = SessionTitleConfig {
+            fallback_max_words: FALLBACK_MAX_WORDS,
+            fallback_max_bytes: FALLBACK_MAX_BYTES,
+            max_title_bytes: MAX_TITLE_BYTES,
+        };
+        let service = SessionTitleService::new(
+            config,
+            Arc::new(LiveTitleSessionStore::new(registry.clone())),
+            Arc::new(TracingTitleLogger),
+        )
+        .expect("service");
+        let agent = activate(&registry, "fallback-driven");
+        attach_title_driver(service.clone(), &agent);
+        agent
+            .append_surface_event(
+                "user/message",
+                json!({
+                    "id": "m1",
+                    "role": "user",
+                    "source": {"kind": "user"},
+                    "content": [{"type": "text", "text": "alpha beta gamma delta epsilon zeta"}],
+                }),
+                json!("append"),
+                None,
+            )
+            .expect("user message");
+        let session: Arc<dyn TitleSession> = LiveTitleSession::new(agent).into_facade();
+        let mut fallback = None;
+        for _ in 0..100 {
+            if let Some(current) = service.get(&session) {
+                fallback = Some(current);
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        let fallback = fallback.expect("fallback title committed");
+        assert_eq!(
+            fallback.source,
+            dsh_session_session_title::units::u037c::SessionTitleSource::Fallback
+        );
+        // Oracle fallback caps: five whitespace-delimited words.
+        assert_eq!(fallback.title, "alpha beta gamma delta epsilon");
+    }
+}
