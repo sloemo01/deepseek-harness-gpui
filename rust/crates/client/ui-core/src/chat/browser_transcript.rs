@@ -795,6 +795,7 @@ pub fn project_browser_transcript(
         left.seq()
             .partial_cmp(&right.seq())
             .unwrap_or(std::cmp::Ordering::Equal)
+            .then_with(|| matches!(right, BrowserChatRow::Turn(_)).cmp(&matches!(left, BrowserChatRow::Turn(_))))
             .then_with(|| left.key().cmp(right.key()))
     });
     projection.rows = rows;
@@ -953,6 +954,10 @@ mod tests {
             BrowserChatRow::Surface(row) if row.kind == "turn-error"
                 && row.seq == 5.0 && row.text.is_empty() && row.data["code"] == "AUTH"
         )));
+        assert!(matches!(&projection.rows[projection.rows.len() - 2..],
+            [BrowserChatRow::Turn(turn), BrowserChatRow::Surface(error)]
+                if turn.turn == 2 && error.kind == "turn-error"
+        ));
     }
 
     #[test]

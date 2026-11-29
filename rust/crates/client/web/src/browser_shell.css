@@ -8447,6 +8447,18 @@ body .dsh-ap-dialog-scrim { z-index: 1001; }
 .tm-turnErrorTitle { color: var(--dsw-alias-label-primary, currentColor); font-weight: 500; }
 .tm-turnErrorMessage { overflow-wrap: anywhere; }
 .tm-turnErrorCode { color: var(--dsw-alias-label-tertiary); font: var(--dsw-font-markdown-code-block-small); }
+.tm-turnErrorRow[data-event-kind='turn-error'] {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr) auto;
+  max-width: none;
+  margin-inline: 0;
+  padding: 2px 0;
+  font-size: var(--dsh-content-font-size-secondary, 13px);
+  line-height: calc(20px + var(--dsh-content-font-delta-secondary, 0px));
+}
+[data-event-kind='turn-error'] .tm-stateDot { width: 6px; height: 6px; margin-top: 5px; }
+[data-event-kind='turn-error'] .tm-turnErrorCopy { display: block; overflow-wrap: anywhere; }
+.tm-turnErrorTitle { margin-right: 6px; color: var(--dsw-alias-state-error-primary); }
 
 /* packages/client/ui-settings-account/src/client/AccountMenu.module.css (signed-out launcher, class keys mechanically prefixed acct-). */
 .acct-menuRoot { position: relative; width: 100%; }
@@ -8676,7 +8688,7 @@ body .dsh-ap-dialog-scrim { z-index: 1001; }
   height: calc(33px + var(--density-delta, 0px));
   padding: 0 0 8px;
   border: none;
-  border-bottom: 0.5px solid var(--border-l2);
+  border-bottom: 0.5px solid var(--dsw-alias-border-l2);
   background: transparent;
   color: var(--label-tertiary);
   font-size: 13px;
@@ -8684,6 +8696,7 @@ body .dsh-ap-dialog-scrim { z-index: 1001; }
   text-align: left;
 }
 .tproc-button:hover { color: var(--label-secondary); }
+.tproc-button:disabled { color: var(--label-tertiary); cursor: default; }
 .tproc-label { flex: none; }
 .tproc-number { font-variant-numeric: tabular-nums; }
 .tproc-chevron {

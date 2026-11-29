@@ -2943,10 +2943,20 @@ fn preserve_systemic_surface_rows(
 ) {
     let mut extra: Vec<BrowserChatRow> = Vec::new();
     let mut compactions: HashMap<String, usize> = HashMap::new();
+    let mut active_turn = None;
     for event in events {
         let seq = event.seq as f64;
         let data = &event.data;
+        let context_data = || {
+            let mut data = data.clone();
+            if let Some((turn, object)) = active_turn.zip(data.as_object_mut()) {
+                object.insert("turn".into(), json!(turn));
+            }
+            data
+        };
         match event.event_type.as_str() {
+            "turn/start" => active_turn = data.get("turn").and_then(Value::as_u64),
+            "turn/end" => active_turn = None,
             "system/message" => {
                 let text = wire_content_text(
                     data.get("message")
@@ -2978,7 +2988,7 @@ fn preserve_systemic_surface_rows(
                     time_ms: event.time,
                     kind: "context".into(),
                     text,
-                    data: data.clone(),
+                    data: context_data(),
                 }));
             }
             "user/message" => {
@@ -3007,7 +3017,7 @@ fn preserve_systemic_surface_rows(
                     time_ms: event.time,
                     kind: "context".into(),
                     text,
-                    data: data.clone(),
+                    data: context_data(),
                 }));
             }
             "compaction/start" | "compaction/end" | "compaction/summary" => {
@@ -3077,7 +3087,6 @@ fn preserve_systemic_surface_rows(
         left.seq()
             .partial_cmp(&right.seq())
             .unwrap_or(std::cmp::Ordering::Equal)
-            .then_with(|| left.key().cmp(right.key()))
     });
     let budget = BrowserTranscriptBudget::default();
     while projection.rows.len() > budget.max_rows {
@@ -6913,6 +6922,7 @@ fn browser_row_turn(row: &BrowserChatRow) -> Option<u64> {
         BrowserChatRow::Assistant(row) => Some(row.turn),
         BrowserChatRow::Tool(row) => Some(row.turn),
         BrowserChatRow::Turn(row) => Some(row.turn),
+        BrowserChatRow::Surface(row) if row.kind == "context" => row.data["turn"].as_u64(),
         _ => None,
     }
 }
@@ -6941,8 +6951,13 @@ fn process_member_turn(row: &BrowserChatRow) -> Option<u64> {
         {
             Some(row.turn)
         }
+        row if is_context_row(row) => browser_row_turn(row),
         _ => None,
     }
+}
+
+fn is_context_row(row: &BrowserChatRow) -> bool {
+    matches!(row, BrowserChatRow::Surface(row) if row.kind == "context")
 }
 
 /// Segment consecutive process members of one completed turn into a collapsed
@@ -6975,6 +6990,12 @@ fn segment_process_groups(rows: Vec<BrowserChatRow>, lang: &str) -> Vec<ProcessR
                     }
                 }
             }
+            if pending.iter().all(is_context_row) {
+                counts.push(ProcessActivityCount {
+                    kind: ProcessActivity::Context,
+                    count: pending.len() as u32,
+                });
+            }
             // Stable sort keeps first-seen order among equal counts.
             counts.sort_by(|a, b| b.count.cmp(&a.count));
             let activity = counts
@@ -7006,7 +7027,9 @@ fn segment_process_groups(rows: Vec<BrowserChatRow>, lang: &str) -> Vec<ProcessR
     for row in rows {
         let member_turn = process_member_turn(&row);
         let groupable = member_turn.is_some_and(|turn| completed_turns.contains(&turn));
-        if groupable && !pending.is_empty() && member_turn != Some(pending_turn) {
+        if groupable && pending.first().is_some_and(|first| {
+            member_turn != Some(pending_turn) || is_context_row(first) != is_context_row(&row)
+        }) {
             flush(&mut pending, pending_turn, &mut out);
         }
         if groupable {
@@ -7736,9 +7759,10 @@ fn BrowserChatRowView(
             // Enter/Space toggles every process row owned by the turn. Completed turns
             // are collapsed by default (seeded in the render loop).
             let turn_key = row.turn;
+            let always_open = matches!(row.end_kind, BrowserTurnEndKind::Error | BrowserTurnEndKind::Aborted | BrowserTurnEndKind::Interrupted);
             view! {
                 <div class="tproc-row" data-key=row.key data-turn=row.turn.to_string()
-                    data-open=move || !state.collapsed_turns.get().contains(&turn_key)>
+                    data-open=move || always_open || !state.collapsed_turns.get().contains(&turn_key)>
                     <button
                         type="button"
                         class="tproc-button"
@@ -7746,8 +7770,9 @@ fn BrowserChatRowView(
                         data-turn-process-messages=row.message_count.to_string()
                         data-turn-process-tool-calls=row.tool_call_count.to_string()
                         data-turn-process-subagents=row.subagent_count.to_string()
-                        aria-expanded=move || (!state.collapsed_turns.get().contains(&turn_key)).to_string()
+                        aria-expanded=move || (!always_open).then(|| (!state.collapsed_turns.get().contains(&turn_key)).to_string())
                         aria-label=plain.clone()
+                        disabled=always_open
                         on:click=move |_| {
                             let collapsed_now = state.collapsed_turns.get().contains(&turn_key);
                             if collapsed_now {
@@ -7781,7 +7806,7 @@ fn BrowserChatRowView(
                         } else {
                             view! { <span>{part.text}</span> }.into_any()
                         }).collect_view()}
-                        <span class="tproc-chevron">{chevron_down_icon(14)}</span>
+                        {(!always_open).then(|| view! { <span class="tproc-chevron">{chevron_down_icon(14)}</span> })}
                     </button>
 
                 </div>
@@ -15671,7 +15696,8 @@ fn BrowserApp() -> impl IntoView {
                                 let mut missing: Vec<u64> = Vec::new();
                                 for row in durable_rows.iter().chain(live_rows.iter()) {
                                     if let BrowserChatRow::Turn(turn) = row {
-                                        if !existing.contains(&turn.turn)
+                                        if !matches!(turn.end_kind, BrowserTurnEndKind::Error | BrowserTurnEndKind::Aborted | BrowserTurnEndKind::Interrupted)
+                                            && !existing.contains(&turn.turn)
                                             && !expanded.contains(&turn.turn)
                                             && !missing.contains(&turn.turn)
                                         {
