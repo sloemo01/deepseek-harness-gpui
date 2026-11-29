@@ -7,7 +7,7 @@
 use std::rc::Rc;
 
 use dsh_ui_prelude::gpui::{
-    AnyElement, App, Div, FontWeight, MouseButton, SharedString, Window, div, prelude::*, px,
+    AnyElement, App, Div, FontWeight, SharedString, Window, div, prelude::*, px,
 };
 use dsh_ui_prelude::{ActiveTheme, FocusRing, icon, metrics::radius};
 
@@ -1485,7 +1485,8 @@ pub fn tool_row(
             }
         }
         if let Some(inspect) = actions.inspect.clone() {
-            body = body.child(
+            let key_inspect = inspect.clone();
+            body = body.child(div().flex().child(
                 div()
                     .id("tool-row-inspect")
                     .flex()
@@ -1501,12 +1502,21 @@ pub fn tool_row(
                     .rounded(px(radius::PILL))
                     .bg(p.alias_bg_base)
                     .cursor_pointer()
+                    .focusable()
+                    .tab_index(0)
+                    .focus_ring(cx)
                     .text_size(px(11.0))
                     .line_height(px(16.0))
                     .text_color(p.alias_label_secondary)
-                    .on_mouse_down(MouseButton::Left, move |_, window, cx| {
+                    .on_click(move |_, window, cx| {
                         cx.stop_propagation();
                         inspect(window, cx);
+                    })
+                    .on_key_down(move |event, window, cx| {
+                        if !event.is_held && matches!(event.keystroke.key.as_str(), "enter" | "space") {
+                            cx.stop_propagation();
+                            key_inspect(window, cx);
+                        }
                     })
                     .child(
                         icon("inspect-outline")
@@ -1514,7 +1524,7 @@ pub fn tool_row(
                             .color(p.alias_label_secondary),
                     )
                     .child(SharedString::from(tr(t, "row.inspect"))),
-            );
+            ));
         }
         root = root.child(body);
     }

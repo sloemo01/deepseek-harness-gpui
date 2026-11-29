@@ -649,16 +649,21 @@ fn trajectory_events_layout(events: &[CentralEvent]) -> TrajectoryLayoutInput {
                 }
             }
             "tool/result" => {
+                let message = event.data.get("message");
                 let call_id = event
                     .data
                     .get("callId")
                     .or_else(|| event.data.get("id"))
+                    .or_else(|| message.and_then(|message| message.get("toolCallId")))
                     .map(|value| match value {
                         Value::String(text) => text.clone(),
                         other => other.to_string(),
                     })
                     .unwrap_or_default();
-                running_calls.retain(|call| call.call_id != call_id);
+                let started = running_calls
+                    .iter()
+                    .position(|call| call.call_id == call_id)
+                    .map(|index| running_calls.remove(index));
                 let error = event.data.get("error").and_then(|error| {
                     Some(TrajectoryToolError {
                         name: error.get("name")?.as_str()?.to_owned(),
@@ -683,19 +688,31 @@ fn trajectory_events_layout(events: &[CentralEvent]) -> TrajectoryLayoutInput {
                                     other => other.to_string(),
                                 })
                                 .unwrap_or_default(),
+                        })
+                        .or_else(|| {
+                            started.as_ref().map(|call| ToolCallRef {
+                                name: call.name.clone(),
+                                args_raw: call.args_raw.clone(),
+                            })
                         }),
                     content: event
                         .data
                         .get("content")
+                        .or_else(|| message.and_then(|message| message.get("content")))
                         .and_then(Value::as_array)
                         .cloned()
                         .unwrap_or_default(),
-                    call_time: event.data.get("callTime").and_then(Value::as_f64),
+                    call_time: event
+                        .data
+                        .get("callTime")
+                        .and_then(Value::as_f64)
+                        .or_else(|| started.map(|call| call.time)),
                     time,
                     is_error: event
                         .data
                         .get("isError")
                         .or_else(|| event.data.get("is_error"))
+                        .or_else(|| message.and_then(|message| message.get("isError")))
                         .and_then(Value::as_bool)
                         .unwrap_or(false),
                     error,
@@ -5747,6 +5764,11 @@ impl HarnessShell {
         let trajectory_table_events = cx.subscribe(&trajectory_table, |this, _, event, cx| {
             if matches!(event, TrajectoryTableEvent::InspectApplied) {
                 this.pending_trajectory_inspect_call_id = None;
+                this.trajectory_table.update(cx, |table, cx| {
+                    let mut snapshot = table.snapshot().clone();
+                    snapshot.inspect_call_id = None;
+                    table.update_snapshot(snapshot, cx);
+                });
                 cx.notify();
             }
         });
@@ -9697,6 +9719,11 @@ impl HarnessShell {
     fn open_trajectory_inspect(&mut self, call_id: impl Into<String>, cx: &mut Context<Self>) {
         self.pending_trajectory_inspect_call_id = Some(call_id.into());
         self.session_view = NativeSessionView::Trajectory;
+        self.trajectory_table.update(cx, |table, cx| {
+            let mut snapshot = table.snapshot().clone();
+            snapshot.inspect_call_id = self.pending_trajectory_inspect_call_id.clone();
+            table.update_snapshot(snapshot, cx);
+        });
         cx.notify();
     }
 
@@ -19885,7 +19912,19 @@ impl HarnessShell {
                             });
                         })
                             as dsh_client_ui_chat::units::u116b::controls::RowCallback;
-                        process_interaction = Some(ProcessRowInteraction { open, toggle });
+                        let inspect = match &transcript_rows[index] {
+                            Row::Tool { call_id, .. } => {
+                                let call_id = call_id.clone();
+                                let entity = shell_entity.clone();
+                                Some(Rc::new(move |_: &mut Window, cx: &mut App| {
+                                    let _ = entity.update(cx, |this, cx| {
+                                        this.open_trajectory_inspect(call_id.clone(), cx);
+                                    });
+                                }) as dsh_client_ui_chat::units::u116b::controls::RowCallback)
+                            }
+                            _ => None,
+                        };
+                        process_interaction = Some(ProcessRowInteraction { open, toggle, inspect });
                     } else {
                         process_interaction = None;
                     }
@@ -22726,6 +22765,53 @@ mod dockkit_adapter_tests {
 #[cfg(test)]
 mod transcript_turn_process_tests {
     use super::*;
+
+    #[gpui::test]
+    async fn bash_inspect_opens_the_recorded_call_without_waiting_for_follow(
+        cx: &mut gpui::TestAppContext,
+    ) {
+        let tokio_runtime = tokio::runtime::Runtime::new().expect("tokio runtime");
+        cx.update(|cx| dsh_ui_prelude::init(cx, Appearance::Light, Locale::En));
+        let runtime = cx.update(|cx| cx.new(|_| ChatRuntime::default()));
+        let host_bridge = HostBridge {
+            backend: None,
+            backend_error: None,
+            runtime: tokio_runtime.handle().clone(),
+        };
+        let (view, cx) =
+            cx.add_window_view(|window, cx| HarnessShell::new(window, cx, runtime, host_bridge));
+        let event = |seq, kind: &str, data| CentralEvent {
+            type_name: kind.into(),
+            seq,
+            time: seq as i64,
+            data,
+            transient: false,
+            surface_op: None,
+        };
+        let args = json!({"command":"printf parity-check","description":"Print test string"});
+        let content = json!([{"type":"text","text":"Error: rejected shell arguments"}]);
+        let events = vec![
+            event(1, "turn/start", json!({"turn":1})),
+            event(2, "step/start", json!({"turn":1,"step":1})),
+            event(3, "tool/call", json!({"turn":1,"step":1,"callId":"bash-1","name":"bash","arguments":args})),
+            event(4, "tool/result", json!({"turn":1,"step":1,"message":{"role":"tool","toolCallId":"bash-1","isError":true,"content":content}})),
+        ];
+        let layout = trajectory_events_layout(&events);
+        let result = layout.nodes.iter().find_map(|node| match node {
+            TrajectoryConversationNode::ToolResult(result) => Some(result),
+            _ => None,
+        }).expect("durable Bash result");
+        assert_eq!(result.call_id, "bash-1");
+        assert_eq!(result.call.as_ref().unwrap().args_raw, args.to_string());
+        assert_eq!(result.content, *content.as_array().unwrap());
+        assert!(result.is_error);
+        view.update(cx, |this, cx| {
+            this.sync_trajectory_events(&events, cx);
+            this.open_trajectory_inspect("bash-1", cx);
+            assert_eq!(this.session_view, NativeSessionView::Trajectory);
+            assert!(this.trajectory_table.read(cx).selected_index().is_some());
+        });
+    }
 
     #[test]
     fn completed_turn_status_anchors_at_turn_start_before_process_rows() {
