@@ -2,7 +2,7 @@
 
 use super::signal::CancelToken;
 use super::types::{SubprocessPlatform, SubprocessTerminalEnvironment, TerminalShell};
-use std::collections::BTreeMap;
+use std::collections::HashSet;
 use std::error::Error;
 use std::fmt::{Display, Formatter};
 
@@ -126,22 +126,63 @@ pub async fn discover_shells(
     cancellation: &CancelToken,
 ) -> Result<Vec<TerminalShell>, ShellResolutionError> {
     let preferred = resolve_shell(runtime, configured, cancellation).await?;
-    let mut shells = BTreeMap::new();
-    shells.insert(shell_kind(&preferred.path), preferred);
+    let mut seen = HashSet::from([shell_kind(&preferred.path)]);
+    let mut shells = vec![preferred];
     for candidate in candidates {
         let result = resolve_shell(runtime, Some(&shell_profile(candidate)), cancellation).await;
         if is_not_found(&result) {
             continue;
         }
         let shell = result?;
-        shells.entry(shell_kind(&shell.path)).or_insert(shell);
+        if seen.insert(shell_kind(&shell.path)) {
+            shells.push(shell);
+        }
     }
-    Ok(shells.into_values().collect())
+    Ok(shells)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    struct PosixShells;
+
+    #[dsh_prelude::async_trait]
+    impl TerminalShellRuntime for PosixShells {
+        async fn terminal_environment(
+            &self,
+            _: &CancelToken,
+        ) -> Result<SubprocessTerminalEnvironment, ShellResolutionError> {
+            Ok(SubprocessTerminalEnvironment {
+                platform: SubprocessPlatform::Posix,
+                default_shell: Some("/bin/zsh".into()),
+            })
+        }
+
+        async fn resolve_executable(
+            &self,
+            path: &str,
+            _: &CancelToken,
+        ) -> Result<Option<String>, ShellResolutionError> {
+            Ok(Some(path.to_owned()))
+        }
+    }
+
+    #[dsh_prelude::tokio::test]
+    async fn discovery_keeps_the_default_first_and_candidate_order() {
+        let candidates = ["/bin/fish", "/usr/bin/zsh", "/bin/bash"].map(str::to_owned);
+        let token = CancelToken::new();
+        let shells = discover_shells(&PosixShells, None, &candidates, &token).await.unwrap();
+        assert_eq!(
+            shells.iter().map(|shell| shell.path.as_str()).collect::<Vec<_>>(),
+            ["/bin/zsh", "/bin/fish", "/bin/bash"]
+        );
+        let configured = shell_profile("/bin/bash");
+        let shells = discover_shells(&PosixShells, Some(&configured), &candidates, &token)
+            .await
+            .unwrap();
+        assert_eq!(shells.first(), Some(&configured));
+    }
 
     #[test]
     fn profiles_match_shell_family() {
