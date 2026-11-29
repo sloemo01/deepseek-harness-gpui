@@ -1,4 +1,4 @@
-use std::{rc::Rc, time::Instant};
+use std::{cell::Cell, rc::Rc, time::Instant};
 
 use dsh_prelude::serde_json;
 use dsh_ui_prelude::{
@@ -6,7 +6,7 @@ use dsh_ui_prelude::{
     gpui::{
         App, ClickEvent, Context, FocusHandle, Font, FontWeight, InteractiveElement, IntoElement,
         ParentElement, Render, Rgba, ScrollHandle, ShapedLine, SharedString,
-        StatefulInteractiveElement, Styled, StyledText, TextRun, Window, div,
+        StatefulInteractiveElement, Styled, StyledText, TextRun, Window, canvas, div,
         prelude::FluentBuilder, px, relative,
     },
     icon,
@@ -172,6 +172,7 @@ pub struct SkillRow {
     reduced_motion: bool,
     hover_available: bool,
     shimmer_since: Option<Instant>,
+    shimmer_width: Rc<Cell<f32>>,
 }
 
 struct Hover {
@@ -377,6 +378,27 @@ fn shimmering(state: SkillState) -> bool {
     matches!(state, SkillState::Preparing | SkillState::Running)
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum InspectKeyDown {
+    Ignore,
+    Activate,
+    Suppress,
+}
+
+/// Native button keyboard contract: Enter clicks on key-down, Space suppresses
+/// scrolling on key-down and clicks on key-up.
+fn inspect_key_down(key: &str) -> InspectKeyDown {
+    match key {
+        "enter" => InspectKeyDown::Activate,
+        "space" => InspectKeyDown::Suppress,
+        _ => InspectKeyDown::Ignore,
+    }
+}
+
+fn inspect_key_up_activates(key: &str) -> bool {
+    key == "space"
+}
+
 /// CSS `1.5s steps(48, end) 0.3s` sweep position after the delay. The sweep
 /// travels from -100% to +100% during the first two keyframe thirds, then
 /// stays offscreen for the remaining third of the cycle.
@@ -417,6 +439,7 @@ impl SkillRow {
             scrollbar_hovered: false,
             reduced_motion: false,
             hover_available: true,
+            shimmer_width: Rc::new(Cell::new(0.0)),
         }
     }
 
@@ -538,7 +561,13 @@ impl Render for SkillRow {
         let summary_width = summary_probe
             .as_ref()
             .map_or(0.0, |probe| f32::from(probe.width));
-        let total_width = title_width + separator_width + summary_width;
+        let natural_width = title_width + separator_width + summary_width;
+        let measured_width = self.shimmer_width.get();
+        let total_width = if measured_width > 0.5 {
+            measured_width
+        } else {
+            natural_width
+        };
         let separator_position = (title_width + 9.0) / total_width.max(1.0);
         let summary_offset = title_width + separator_width;
         let separator_ink = sweep.map_or(p.alias_label_caption, |position| {
@@ -554,9 +583,68 @@ impl Render for SkillRow {
                 ),
             )
         });
+        let width_probe = self.shimmer_width.clone();
+        let mut content = div()
+            .relative()
+            .flex()
+            .items_center()
+            .min_w_0()
+            .max_w_full()
+            .child(
+                canvas(
+                    move |bounds, _, _| width_probe.set(f32::from(bounds.size.width)),
+                    |_, _, _, _| {},
+                )
+                .absolute()
+                .inset_0()
+                .size_full(),
+            )
+            .child(
+                div()
+                    .flex_none()
+                    .whitespace_nowrap()
+                    .child(shimmer_fragment(
+                        title,
+                        &title_probe,
+                        &row_font,
+                        ink,
+                        p.alias_label_shimmer,
+                        0.0,
+                        total_width,
+                        row_height,
+                        sweep,
+                    )),
+            );
+        if !preparing {
+            content = content
+                .child(
+                    div()
+                        .flex_none()
+                        .size(px(2.))
+                        .rounded(px(1.))
+                        .mx(px(8.))
+                        .bg(separator_ink),
+                )
+                .child(
+                    div().flex_1().min_w_0().truncate().child(shimmer_fragment(
+                        summary,
+                        summary_probe
+                            .as_ref()
+                            .expect("started rows shape their summary"),
+                        &row_font,
+                        summary_ink,
+                        p.alias_label_shimmer,
+                        summary_offset,
+                        total_width,
+                        row_height,
+                        sweep,
+                    )),
+                );
+        }
         let glyph = |name| icon(name).size(icon_size).color(ink);
         let mut row = div()
             .id("skill-summary")
+            .relative()
             .flex()
             .items_center()
             .min_w_0()
@@ -601,49 +689,21 @@ impl Render for SkillRow {
                                 .child(glyph("chevron-down-outline")),
                         )
                     }),
-            )
-            .child(
-                div()
-                    .flex_none()
-                    .whitespace_nowrap()
-                    .child(shimmer_fragment(
-                        title,
-                        &title_probe,
-                        &row_font,
-                        ink,
-                        p.alias_label_shimmer,
-                        0.0,
-                        total_width,
-                        row_height,
-                        sweep,
-                    )),
             );
-        if !preparing {
-            row = row
-                .child(
-                    div()
-                        .flex_none()
-                        .size(px(2.))
-                        .rounded(px(1.))
-                        .mx(px(8.))
-                        .bg(separator_ink),
-                )
-                .child(
-                    div().min_w_0().truncate().child(shimmer_fragment(
-                        summary,
-                        summary_probe
-                            .as_ref()
-                            .expect("started rows shape their summary"),
-                        &row_font,
-                        summary_ink,
-                        p.alias_label_shimmer,
-                        summary_offset,
-                        total_width,
-                        row_height,
-                        sweep,
-                    )),
-                );
+        if let Some(status) = self.model.status_key() {
+            row = row.child(
+                div()
+                    .absolute()
+                    .left_0()
+                    .top_0()
+                    .size(px(1.))
+                    .overflow_hidden()
+                    .opacity(0.)
+                    .whitespace_nowrap()
+                    .child(t(status)),
+            );
         }
+        row = row.child(content);
         if expandable {
             row = row
                 .track_focus(&self.disclosure)
@@ -774,6 +834,8 @@ impl Render for SkillRow {
                 } else {
                     p.alias_label_secondary
                 };
+                let inspect_enter = inspect.clone();
+                let inspect_space = inspect.clone();
                 let button = div()
                     .id("inspect")
                     .track_focus(&self.inspect_focus)
@@ -791,6 +853,7 @@ impl Render for SkillRow {
                     .border_color(p.alias_border_l4)
                     .rounded_full()
                     .bg(inspect_bg)
+                    .font_family(ty.text_family.clone())
                     .text_size(px(11.))
                     .line_height(px(16.))
                     .text_color(inspect_ink)
@@ -802,8 +865,37 @@ impl Render for SkillRow {
                     }))
                     .child(icon("inspect-outline").color(inspect_ink))
                     .child(t(SkillKey::Inspect))
-                    .on_click(move |_, window, cx| inspect(window, cx));
-                card = card.child(div().flex().child(button));
+                    .on_key_down(
+                        move |event: &dsh_ui_prelude::gpui::KeyDownEvent, window, cx| {
+                            match inspect_key_down(event.keystroke.key.as_str()) {
+                                InspectKeyDown::Activate => {
+                                    window.prevent_default();
+                                    cx.stop_propagation();
+                                    inspect_enter(window, cx);
+                                }
+                                InspectKeyDown::Suppress => {
+                                    window.prevent_default();
+                                    cx.stop_propagation();
+                                }
+                                InspectKeyDown::Ignore => {}
+                            }
+                        },
+                    )
+                    .on_key_up(
+                        move |event: &dsh_ui_prelude::gpui::KeyUpEvent, window, cx| {
+                            if inspect_key_up_activates(event.keystroke.key.as_str()) {
+                                window.prevent_default();
+                                cx.stop_propagation();
+                                inspect_space(window, cx);
+                            }
+                        },
+                    )
+                    .on_click(move |event: &ClickEvent, window, cx| {
+                        if !event.is_keyboard() {
+                            inspect(window, cx);
+                        }
+                    });
+                card = card.child(div().flex().items_start().child(button));
             }
         }
         card
@@ -861,6 +953,55 @@ mod tests {
             .name,
             "{"
         );
+    }
+
+    #[test]
+    fn inspect_matches_native_button_key_activation() {
+        assert_eq!(inspect_key_down("enter"), InspectKeyDown::Activate);
+        assert_eq!(inspect_key_down("space"), InspectKeyDown::Suppress);
+        assert_eq!(inspect_key_down("escape"), InspectKeyDown::Ignore);
+        assert!(inspect_key_up_activates("space"));
+        assert!(!inspect_key_up_activates("enter"));
+    }
+
+    #[test]
+    fn settled_states_and_status_copy_match_the_oracle_matrix() {
+        assert_eq!(
+            SkillCall::Preparing.model().status_key(),
+            Some(SkillKey::Preparing)
+        );
+        assert_eq!(
+            SkillCall::Started {
+                call_id: "id".into(),
+                args_raw: None,
+            }
+            .model()
+            .status_key(),
+            Some(SkillKey::Running)
+        );
+        let failed = SkillCall::Settled {
+            call_id: "id".into(),
+            args_raw: None,
+            is_error: true,
+            error: None,
+            content: vec![ResultBlock::Text("failure".into())],
+        }
+        .model();
+        assert_eq!(failed.status_key(), Some(SkillKey::Failed));
+        assert_eq!(failed.error_summary.as_deref(), Some("failure"));
+        let stopped = SkillCall::Settled {
+            call_id: "id".into(),
+            args_raw: None,
+            is_error: false,
+            error: Some(ToolError {
+                name: "AbortError".into(),
+                code: "interrupted".into(),
+            }),
+            content: vec![],
+        }
+        .model();
+        assert_eq!(stopped.state, SkillState::Stopped);
+        assert_eq!(stopped.status_key(), None);
     }
 
     #[test]
