@@ -150,6 +150,10 @@ fn layout_of(ns: &str) -> EditorLayout {
 pub struct ProviderProfileEditorOptions {
     pub provider: String,
     pub display_name: String,
+    /// Hide the title row when the owning add card already names the provider.
+    pub hide_title: bool,
+    /// Strip the editor module chrome when the owning card already carries it.
+    pub chromeless: bool,
     pub declared: Option<bool>,
     pub namespace: SettingsNamespaceView,
     pub settings_path: Vec<String>,
@@ -1120,36 +1124,38 @@ impl Render for ProviderProfileEditor {
             }
         }
 
-        let mut card = div()
-            .flex()
-            .flex_col()
-            .gap(px(12.))
-            .mt(px(10.))
-            .p(px(14.))
-            .rounded(px(radius::LG))
-            .border(px(0.5))
-            .border_color(p.alias_border_l3)
-            .bg(p.alias_bg_module_platform);
-        if self.options.provider != self.options.display_name {
-            card = card.child(
+        let mut card = div().flex().flex_col().min_w(px(0.));
+        if self.options.credential_only {
+            card = card.gap(px(12.));
+        } else {
+            card = card.gap(px(14.));
+            if !self.options.chromeless {
+                card = card
+                    .rounded(px(radius::LG))
+                    .bg(p.alias_bg_module_platform)
+                    .py(px(14.))
+                    .px(px(16.));
+            }
+        }
+        if !self.options.hide_title {
+            let mut header = div().flex().items_baseline().gap(px(8.)).child(
                 div()
-                    .flex()
-                    .items_baseline()
-                    .gap(px(8.))
-                    .child(
-                        div()
-                            .text_size(px(14.))
-                            .font_weight(FontWeight::MEDIUM)
-                            .text_color(p.alias_label_primary)
-                            .child(self.options.display_name.clone()),
-                    )
-                    .child(
-                        div()
-                            .text_size(px(12.))
-                            .text_color(p.alias_label_tertiary)
-                            .child(self.options.provider.clone()),
-                    ),
+                    .text_size(px(14.))
+                    .line_height(px(22.))
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(p.alias_label_primary)
+                    .child(self.options.display_name.clone()),
             );
+            if self.options.provider != self.options.display_name {
+                header = header.child(
+                    div()
+                        .text_size(px(12.))
+                        .line_height(px(18.))
+                        .text_color(p.alias_label_tertiary)
+                        .child(self.options.provider.clone()),
+                );
+            }
+            card = card.child(header);
         }
         if layout == EditorLayout::Unknown {
             card = card.child(hint(
