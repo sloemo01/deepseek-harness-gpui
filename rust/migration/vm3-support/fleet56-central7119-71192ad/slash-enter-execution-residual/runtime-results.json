@@ -1,0 +1,41 @@
+{
+  "binary_verification": {
+    "binary": "/Users/devin/dsh-fleet56-runtime/dsh",
+    "binary_built_at": "2026-11-29T13:05:31.842708+00:00",
+    "candidate_commit_matches": true,
+    "manifest_candidate_commit": "71192adb8480ad4c6102f808a241edc620829e61",
+    "manifest_sha256": "961d514e8566d7b3ce23bbfd620fd6f387cc508b1f831e2dbfd3e5719191c649",
+    "manifest_size": 60550000,
+    "mtime_epoch": 1795957531.650681,
+    "mtime_local": "2026-11-29T05:05:31.650681",
+    "sha256": "961d514e8566d7b3ce23bbfd620fd6f387cc508b1f831e2dbfd3e5719191c649",
+    "sha256_matches": true,
+    "size": 60550000,
+    "size_matches": true,
+    "verified_at": "2026-11-29T13:10:01.974379Z"
+  },
+  "finished_utc": "2026-11-29T13:11:17.107178Z",
+  "lock_observations": [
+    {
+      "exists": true,
+      "observed_at": "2026-11-29T13:10:01.975158Z",
+      "owner": "lane=workspace-relaunch-autoselect-rpc\npid=27899\nacquired=2026-11-29T13:09:08.668667Z\n",
+      "pid_error": "[Errno 2] No such file or directory: '/tmp/dsh56-runtime-lock/pid'"
+    },
+    {
+      "exists": true,
+      "observed_at": "2026-11-29T13:10:07.525821Z",
+      "owner": "lane=plugin-invoke-registry-residual\npid=73786\nacquired=2026-11-29T13:10:07Z\ntoken=73786-plugin-invoke-registry\n",
+      "pid_error": "[Errno 2] No such file or directory: '/tmp/dsh56-runtime-lock/pid'"
+    },
+    {
+      "exists": true,
+      "observed_at": "2026-11-29T13:10:11.046013Z",
+      "owner": "lane=right-sidebar-panels-residual\npid=80112\nacquired_at=2026-11-29T13:10:10Z\n",
+      "pid": "80112"
+    }
+  ],
+  "probe_kind": "desktop-host-unary-command-plane",
+  "runtime_status": "blocked-shared-runtime-lock-active",
+  "started_utc": "2026-11-29T13:10:01.951504Z"
+}

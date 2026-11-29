@@ -1,0 +1,87 @@
+[
+  {
+    "surface": "trigger token detection (slash boundary)",
+    "status": "pass",
+    "evidence": "u141b blob is byte-identical to fleet54 and GPUI calls detect_trigger; defect is guard tier, not token detection."
+  },
+  {
+    "surface": "backend host command registry feed",
+    "status": "changed/pass-static",
+    "evidence": "backend.rs:5685-5697 reads the live profile command registry with preset scoping; the registration block is byte-identical to fleet55 973e205 (it was the fleet55 improvement over fleet54). This makes host rows reachable but does not fix GPUI contribution/popup/canonical/cache defects."
+  },
+  {
+    "surface": "inline position hides input/claim commands",
+    "status": "pass-for-host-commands/fail-for-skills",
+    "evidence": "main.rs:12761-12764 filters input-bearing rows outside leading position, but skill conversion manufactures input:Some at 18971-18978 and therefore incorrectly hides inline skills (005)."
+  },
+  {
+    "surface": "empty-query usage ordering",
+    "status": "partial",
+    "evidence": "ordering keys at 12806-12822 exist, but file/model rows can never be produced (001) and renamed built-ins do not use canonical identity (003)."
+  },
+  {
+    "surface": "typed query keys name/label, not description",
+    "status": "partial",
+    "evidence": "main.rs:12797-12804 uses name/label structurally, but ranking algorithm mismatches fuzzysort (006)."
+  },
+  {
+    "surface": "empty/no-match menu closure",
+    "status": "pass-with-residual",
+    "evidence": "main.rs:18981-18983 closes when not loading and combined rows empty; independent source semantics remain wrong (010)."
+  },
+  {
+    "surface": "loading skeleton presence",
+    "status": "partial",
+    "evidence": "main.rs:12839-12849 renders skeleton bars only when combined rows are empty; no per-source pending group (010)."
+  },
+  {
+    "surface": "catalog contents host+skill+client contributions",
+    "status": "fail",
+    "evidence": "001 and 005: file/model absent; skills merged and same-name dropped."
+  },
+  {
+    "surface": "canonical built-in recognition",
+    "status": "fail",
+    "evidence": "003: backend can supply definitionId but GPUI drops it and exact-name matches everywhere."
+  },
+  {
+    "surface": "icons",
+    "status": "fail",
+    "evidence": "007."
+  },
+  {
+    "surface": "blocked/frozen state handling",
+    "status": "fail",
+    "evidence": "008."
+  },
+  {
+    "surface": "popupSelect product integration",
+    "status": "fail",
+    "evidence": "002: no ui-commands dependency/references in GPUI; hand-rolled picker inserts/executes instead."
+  },
+  {
+    "surface": "popupSelect filtering core algorithm shape",
+    "status": "pass-unused",
+    "evidence": "u144b files are byte-identical to fleet54 and structurally model grouped filtering through TextSearchIndex, but remain unreachable in GPUI; shared ranking mismatch remains 006."
+  },
+  {
+    "surface": "plus launcher draft preservation",
+    "status": "fail",
+    "evidence": "009."
+  },
+  {
+    "surface": "stale/failure cache semantics",
+    "status": "fail",
+    "evidence": "004."
+  },
+  {
+    "surface": "runtime visual comparison",
+    "status": "not-run-backend-probe-only",
+    "evidence": "The serialized runtime probe exercised the production desktop-host commands/list route; it did not claim GPUI visual popup parity. No screenshot was taken. Static exact-source evidence remains decisive for popup behavior because the GPUI product functions are byte-identical to fleet55/fleet54 and popup integration references are absent."
+  },
+  {
+    "surface": "runtime backend commands/list feed (adjacent commands-catalog overlap)",
+    "status": "pass-endpoint/fail-exact-oracle-catalog",
+    "evidence": "HTTP 200; actual names ['export', 'feedback', 'permission']; expected host names ['compact', 'export', 'feedback', 'goal', 'permission', 'plan']. This backend host-catalog mismatch is adjacent commands-catalog-residual scope and is not counted as a new GPUI slash contribution defect here. host.stderr.log contains legacy-payload/client-bundle and plugin-mount warnings; interpretation belongs to commands-catalog-residual."
+  }
+]

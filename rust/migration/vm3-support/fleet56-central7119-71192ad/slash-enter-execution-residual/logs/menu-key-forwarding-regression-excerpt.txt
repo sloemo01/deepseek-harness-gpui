@@ -1,0 +1,161 @@
+# exact candidate composer/input-bar menu-key ownership @ 71192adb8480ad4c6102f808a241edc620829e61
+
+## composer event enum (no CommandKey)
+
+```
+
+15: #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+16: pub enum ComposerInputEvent {
+17:     DraftChanged,
+18:     Submit { modified: bool },
+19: }
+
+```
+
+## focused editor consumes enter/nav keys and stops propagation
+
+```
+
+86:     fn key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+87:         let key = event.keystroke.key.as_str();
+88:         let mods = event.keystroke.modifiers;
+89:         if key == "enter" {
+90:             let mut gesture = EnterGesture {
+91:                 shift: mods.shift,
+92:                 control: mods.control,
+93:                 command: mods.platform,
+94:                 alt: mods.alt,
+95:                 composing: self.draft.composition_guard(),
+96:                 repeat: event.is_held,
+97:                 ..EnterGesture::default()
+98:             };
+99:             if gesture.resolve() == EnterAction::Consume {
+100:                 gesture.claimed_by_overlay = (self.claim_enter)(&self.draft);
+101:                 if !gesture.claimed_by_overlay && !gesture.repeat {
+102:                     gesture.can_submit = (self.can_submit)(&self.draft);
+103:                 }
+104:             }
+105:             match gesture.resolve() {
+106:                 EnterAction::Pass => return,
+107:                 EnterAction::Consume => {}
+108:                 EnterAction::Newline => {
+109:                     let changed = self.draft.insert("\n");
+110:                     self.edited(changed, cx);
+111:                 }
+112:                 EnterAction::Submit { modified } => {
+113:                     cx.emit(ComposerInputEvent::Submit { modified })
+114:                 }
+115:             }
+116:         } else {
+
+141:             let vertical = match key {
+142:                 "up" | "down" if plain => {
+143:                     let Some(layout) = &self.layout else { return };
+144:                     let Some(mut caret) = layout.position(self.draft.caret()) else {
+145:                         return;
+146:                     };
+147:                     caret.x = *self.preferred_x.get_or_insert(caret.x);
+148:                     caret.y += if key == "up" {
+149:                         -layout.line_height
+150:                     } else {
+151:                         layout.line_height
+152:                     };
+153:                     self.draft.select_to(layout.index(caret), mods.shift);
+154:                     cx.notify();
+155:                     true
+156:                 }
+157:                 "left" | "right" if plain || word || (mac && shortcut && !mods.alt) => {
+158:                     self.draft.move_caret(horizontal(key == "left"), mods.shift);
+159:                     false
+160:                 }
+161:                 "home" | "end" if plain || (shortcut && !mods.alt) => {
+162:                     let motion = match (key, shortcut) {
+163:                         ("home", true) => Motion::DocumentStart,
+164:                         ("home", false) => Motion::LineStart,
+165:                         (_, true) => Motion::DocumentEnd,
+166:                         _ => Motion::LineEnd,
+167:                     };
+168:                     self.draft.move_caret(motion, mods.shift);
+169:                     false
+170:                 }
+
+209:                 _ => return,
+210:             };
+211:             if !vertical {
+212:                 self.edited(changed, cx);
+213:             }
+214:         }
+215:         window.prevent_default();
+216:         cx.stop_propagation();
+
+248: impl Render for ComposerInput {
+249:     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+250:         let mut input = div()
+251:             .w_full()
+252:             .track_focus(&self.focus)
+253:             .cursor(CursorStyle::IBeam)
+254:             .on_key_down(cx.listener(Self::key_down))
+255:             .on_mouse_down(MouseButton::Left, cx.listener(Self::mouse_down))
+
+```
+
+## input_bar subscribes only DraftChanged/Submit from editor; parent bubble listener has CommandMenuKey emission
+
+```
+
+543:     pub fn new(props: InputBarProps, window: &mut Window, cx: &mut Context<Self>) -> Self {
+544:         let decision = derive_input_bar(&props.facts);
+545:         let can_submit = Rc::new(Cell::new(decision.editable));
+546:         let enter_claimed = Rc::new(Cell::new(props.facts.enter_claimed));
+547:         let editor = cx.new(|cx| {
+548:             let mut input = ComposerInput::new(Draft::new(&props.facts.draft), "", cx);
+549:             let submit_gate = Rc::clone(&can_submit);
+550:             input.set_can_submit(move |_| submit_gate.get());
+551:             let enter_gate = Rc::clone(&enter_claimed);
+552:             input.set_enter_arbitration(move |_| enter_gate.get());
+553:             input
+554:         });
+555:         let subscription =
+556:             cx.subscribe_in(&editor, window, |this, editor, event, _, cx| match event {
+557:                 ComposerInputEvent::DraftChanged => {
+558:                     let text = editor.read(cx).draft().text().to_owned();
+559:                     this.props.facts.draft = text.clone();
+560:                     cx.emit(InputBarEvent::DraftChanged(text));
+561:                     cx.notify();
+562:                 }
+563:                 ComposerInputEvent::Submit { modified } => {
+564:                     let decision = derive_input_bar(&this.props.facts);
+565:                     match enter_submission_effect(&this.props.facts, &decision, *modified) {
+566:                         EnterSubmissionEffect::Ignore => {}
+567:                         EnterSubmissionEffect::SteerQueue => cx.emit(InputBarEvent::SteerQueue),
+568:                         EnterSubmissionEffect::UploadsHeld => cx.emit(InputBarEvent::UploadsHeld(
+569:                             this.props.facts.uploads_held_text.clone(),
+570:                         )),
+571:                         EnterSubmissionEffect::Submit { mode } => {
+572:                             let draft = editor.read(cx).draft().text().to_owned();
+573:                             cx.emit(InputBarEvent::Submit {
+574:                                 draft,
+575:                                 mode,
+576:                                 source: SubmissionSource::Enter,
+577:                             });
+578:                         }
+579:                     }
+580:                 }
+581:             });
+
+753:             .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
+754:                 if !this.props.facts.command_menu_open {
+755:                     return;
+756:                 }
+757:                 let key = event.keystroke.key.as_str();
+758:                 if matches!(
+759:                     key,
+760:                     "up" | "down" | "home" | "end" | "enter" | "tab" | "escape"
+761:                 ) {
+762:                     cx.stop_propagation();
+763:                     cx.emit(InputBarEvent::CommandMenuKey(key.to_owned()));
+764:                 }
+
+```
+
+## mechanical conclusion: ComposerInputEvent has no menu-key event; editor always reaches prevent_default/stop_propagation for handled keys before the parent bubble listener can emit CommandMenuKey.

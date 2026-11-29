@@ -1,0 +1,111 @@
+{
+  "candidate_commit": "71192adb8480ad4c6102f808a241edc620829e61",
+  "candidate_files": [
+    {
+      "bytes": 949916,
+      "lines": 23199,
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "sha256": "b257e3dfda079b454972b232f0f27f16f9810d1aea01fafba791b5e468426b50"
+    },
+    {
+      "bytes": 18426,
+      "lines": 519,
+      "path": "rust/crates/client/file-upload/src/units/u167a/client.rs",
+      "sha256": "3be2c71d56e38658b67493d36e7d101070c1ebd036e2306b3929b587661c292d"
+    },
+    {
+      "bytes": 23457,
+      "lines": 687,
+      "path": "rust/crates/client/file-upload/src/units/u167a/host.rs",
+      "sha256": "fcf5f778be938036776b78afe3729bf8a6f7ef730664f3e6fefa5a3e32ce8107"
+    },
+    {
+      "bytes": 54388,
+      "lines": 1468,
+      "path": "rust/crates/client/ui-attachment/src/units/u146a/view.rs",
+      "sha256": "d9816a4c59ec595bfee91b3152aaaf007f21136d19285332c21bc615cac2f3ab"
+    },
+    {
+      "bytes": 51070,
+      "lines": 1452,
+      "path": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs",
+      "sha256": "b20f37ed4d544b9a917ccd2745eaa193e59973f982965feee22d694eb98b38cb"
+    },
+    {
+      "bytes": 37351,
+      "lines": 1085,
+      "path": "rust/crates/client/ui-conversation/src/units/u119a/service.rs",
+      "sha256": "b972f68bdd2677849c5cae9c56fe8e83e5e78826b8c3d2032f7474d634303d6b"
+    },
+    {
+      "bytes": 41302,
+      "lines": 1045,
+      "path": "rust/crates/api/session-controller/src/units/u002/commands.rs",
+      "sha256": "d2901a16417cd9bb83c6982b6a05fd1ad986d07034b638cfe42b6efdc3639a0a"
+    },
+    {
+      "bytes": 102675,
+      "lines": 2865,
+      "path": "rust/crates/api/session-controller/src/units/u002/composer.rs",
+      "sha256": "94fd1f28c46f2624bfc764d6ffdff09f03e40667acaf5369ce93fc1da46a5173"
+    },
+    {
+      "bytes": 71212,
+      "lines": 1998,
+      "path": "rust/crates/api/session-controller/src/units/u003/session.rs",
+      "sha256": "1e0c24f9ddd399d04023ae4d6cbde49c03ad85055f4003005142ebc925ad2fe6"
+    }
+  ],
+  "generated_utc": "2026-11-29T13:17:36.752225Z",
+  "oracle_files": [
+    {
+      "bytes": 26822,
+      "lines": 594,
+      "path": "packages/client/ui-conversation/src/client/apply.ts",
+      "sha256": "c6f348c9f78d5d0e786b29c43b591617e7c69625358c679aa6a5ba4462ffe96d"
+    },
+    {
+      "bytes": 28946,
+      "lines": 653,
+      "path": "packages/client/ui-conversation/src/client/service.ts",
+      "sha256": "b29e4bd4cfc078913595674680645fc1c41f30007dd81fa1d203437b92525123"
+    },
+    {
+      "bytes": 31808,
+      "lines": 606,
+      "path": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+      "sha256": "15c941869aa1cf9cf0a98033174514f6de0d05b3c8835c0ad91975e7afd09e4a"
+    },
+    {
+      "bytes": 42537,
+      "lines": 980,
+      "path": "packages/client/ui-conversation/src/client/input/facade.ts",
+      "sha256": "9cd89ab9fcf9b9bbecddb4fe043e6e9a1935d289bd8515f62234ba374fb6acfd"
+    },
+    {
+      "bytes": 7455,
+      "lines": 180,
+      "path": "packages/client/ui-conversation/src/client/input/editor/view-binding.ts",
+      "sha256": "dd3c9f97d7905fcc361e662112fe6a215c6950d2857c46c113683daa5edcac6e"
+    },
+    {
+      "bytes": 7813,
+      "lines": 169,
+      "path": "packages/client/ui-attachment/src/client/ComposerAttachments.tsx",
+      "sha256": "a34ea6b059ac5d51246c7fb654d101ecea91196c231d155cfbb8af81d0771aef"
+    },
+    {
+      "bytes": 2942,
+      "lines": 73,
+      "path": "packages/client/ui-primitives/src/ImageLightbox.tsx",
+      "sha256": "7431a61686e515881585187d4d1f7d7955a8e3b6ac73d9aa2a9bbd6ebf86d98c"
+    },
+    {
+      "bytes": 24870,
+      "lines": 651,
+      "path": "packages/client/ui-session/src/client/index.ts",
+      "sha256": "1e066499910d8bbbc3e76b7dc251cc609f31462b2083d733d7614dcc71fed20b"
+    }
+  ],
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96"
+}

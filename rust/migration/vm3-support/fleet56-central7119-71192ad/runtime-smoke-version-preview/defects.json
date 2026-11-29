@@ -1,0 +1,99 @@
+[
+  {
+    "actual": "Directly re-reached at fleet56. The settled modal screenshot at 2026-11-29T13:29:38.242027Z shows the Preview Notice title and first paragraph only; the second paragraph and Continue are below the visible card. After explicit mouse-wheel scrolling, the 2026-11-29T13:29:46.160707Z screenshot shows the second paragraph and Continue. Exact source still uses a 600px dialog with an internal overflow-y-scroll child rather than the oracle flex layout that initially fits the full notice.",
+    "evidence": [
+      "screenshots/04-settled-preview-modal.png",
+      "screenshots/04w-03s-waiting-preview-modal.png",
+      "screenshots/09-after-modal-scroll.png",
+      "modal-button-detection.json",
+      "runtime-capture-analysis.json",
+      "excerpts/rust-welcome-view-110-330.txt",
+      "excerpts/oracle-WelcomeNotice.tsx.txt",
+      "static-analysis.json"
+    ],
+    "expected": "Oracle renders both newline-separated welcomeBody paragraphs and the primary Continue button inside width min(600px,100%); at 1280x820 the complete notice is initially visible without scrolling.",
+    "fleet45_overlap": "residual",
+    "id": "RSVP-001",
+    "oracle_refs": [
+      "packages/client/ui-settings-models/src/client/WelcomeNotice.tsx:57-75",
+      "packages/client/ui-settings-models/src/client/locales.ts:168-171",
+      "packages/client/ui-settings-models/src/client/OnboardingModal.module.css:1-14"
+    ],
+    "reproduction": [
+      "Use the exact manifest-verified dsh-gpui binary and a fresh isolated unacknowledged profile with freshly materialized payload.",
+      "Launch from the exact central-baea checkout and wait for backend Ready plus the Preview Notice.",
+      "At the initial settled 1280x820 window, inspect the modal before scrolling: the second paragraph and Continue are clipped. Scroll inside the modal: they become visible."
+    ],
+    "rust_refs": [
+      "rust/crates/client/ui-settings-models/src/units/u155c/welcome_view.rs:241-293",
+      "rust/crates/client/ui-settings-models/src/units/u155c/copy.rs:316-325"
+    ],
+    "severity": "high",
+    "title": "Preview notice initially clips the second paragraph and Continue button at the oracle default 1280x820 geometry"
+  },
+  {
+    "actual": "Directly revalidated. Escape and backdrop click did not dismiss the modal (05/06 are byte-identical to 04), which is the desired implicit-dismissal behavior. Tab also produced no visible modal change (07 byte-identical). Pressing Enter at 2026-11-29T13:29:42.236324Z did not activate Continue; instead the next capture at 13:29:44.105387Z shows the underlying left rail collapsed while the modal remains open. Keyboard input therefore reached/changed shell state beneath the blocking modal. Exact static inspection corroborates the architectural mismatch: main.rs has zero WelcomeNotice.is_visible uses, shortcut_modal omits the welcome notice, and welcome_view.rs handles keys locally rather than implementing the oracle root-inert/modal-layer contract.",
+    "evidence": [
+      "screenshots/04-settled-preview-modal.png",
+      "screenshots/05-after-escape.png",
+      "screenshots/06-after-backdrop-click.png",
+      "screenshots/07-after-tab.png",
+      "screenshots/08-after-enter.png",
+      "runtime-capture-analysis.json",
+      "logs/runtime-actions.jsonl",
+      "excerpts/rust-main-shortcut-modal.txt",
+      "excerpts/rust-welcome-view-110-330.txt",
+      "excerpts/oracle-OnboardingModal.tsx.txt",
+      "excerpts/oracle-useModalLayer.ts.txt",
+      "static-analysis.json"
+    ],
+    "expected": "Oracle OnboardingModal marks the application root inert while mounted and useModalLayer owns Escape/Tab traversal, keeping keyboard interaction inside the blocking dialog until Continue is activated.",
+    "fleet45_overlap": "residual",
+    "id": "RSVP-002",
+    "oracle_refs": [
+      "packages/client/ui-settings-models/src/client/OnboardingModal.tsx:26-50",
+      "packages/client/ui-primitives/src/useModalLayer.ts:73-95",
+      "packages/client/ui-settings-models/src/client/WelcomeNotice.tsx:59-75"
+    ],
+    "reproduction": [
+      "Open the unacknowledged Preview Notice as in RSVP-001.",
+      "Press Escape and click outside the dialog; the modal correctly remains.",
+      "Press Tab, then Enter. Observe that Continue is not activated and the underlying left rail collapses while the modal remains."
+    ],
+    "rust_refs": [
+      "rust/crates/client/ui-settings-models/src/units/u155c/welcome_view.rs:95-101",
+      "rust/crates/client/ui-settings-models/src/units/u155c/welcome_view.rs:150-190",
+      "rust/apps/dsh-gpui/src/main.rs:9343-9348"
+    ],
+    "severity": "high",
+    "title": "Blocking preview modal does not implement the oracle keyboard-focus/inert-underlay contract"
+  },
+  {
+    "actual": "Exact candidate rust/apps/dsh-gpui/src/main.rs:8653 constructs WelcomeOverlay with reduce_motion: false unconditionally; welcome_view.rs:300-314 therefore always takes the opacity animation path. This is a mechanical exact-source mismatch independent of the runtime modal now mounting.",
+    "evidence": [
+      "rust-refs.txt",
+      "excerpts/rust-main-welcome-mount.txt",
+      "excerpts/rust-welcome-view-110-330.txt",
+      "excerpts/oracle-Modal-reduced-motion.css.txt",
+      "static-analysis.json"
+    ],
+    "expected": "Oracle ui-primitives Modal.module.css:55-57 removes mask/dialog animation under prefers-reduced-motion: reduce. The Rust unit integration contract requires the system reduced-motion setting.",
+    "fleet45_overlap": "residual",
+    "id": "RSVP-003",
+    "oracle_refs": [
+      "packages/client/ui-primitives/src/Modal.module.css:55-57"
+    ],
+    "reproduction": [
+      "Enable the operating-system Reduce Motion preference.",
+      "Launch an unacknowledged first-run profile and open the Preview Notice.",
+      "Observe or inspect the enter opacity animation; exact source guarantees the non-reduced path because reduce_motion is hardcoded false."
+    ],
+    "rust_refs": [
+      "rust/apps/dsh-gpui/src/main.rs:8653",
+      "rust/crates/client/ui-settings-models/src/units/u155c/welcome_view.rs:300-314",
+      "rust/crates/client/ui-settings-models/src/units/u155c/README.md:10"
+    ],
+    "severity": "medium",
+    "title": "Reduced-motion users still get the preview notice opacity animation because the shell hardcodes reduce_motion=false"
+  }
+]

@@ -1,0 +1,67 @@
+--- rust/crates/api/session-controller/src/units/u003/session.rs:125-142 at 71192adb8480ad4c6102f808a241edc620829e61
+   125	pub struct SessionSnapshot {
+   126	    pub session_id: SessionId,
+   127	    pub pending_submissions: Vec<PendingSubmission>,
+   128	    pub running: bool,
+   129	    pub subagent: Option<SubagentAddress>,
+   130	    pub removed: bool,
+   131	    pub open_state: OpenState,
+   132	    pub open_error: Option<RemoteFailure>,
+   133	    pub has_more: bool,
+   134	    pub history_was_partial: bool,
+   135	    pub loading_older: bool,
+   136	    pub history_load_status: HistoryLoadStatus,
+   137	    pub prompt_error: Option<PromptError>,
+   138	    pub blank: bool,
+   139	    pub last_agent_error: Option<String>,
+   140	    pub prompt_attempted: bool,
+   141	    pub awaiting_first_turn: bool,
+   142	}
+
+--- rust/crates/api/session-controller/src/units/u003/session.rs:388-405 at 71192adb8480ad4c6102f808a241edc620829e61
+   388	        });
+   389	        SessionSnapshot {
+   390	            session_id: self.session_id.clone(),
+   391	            pending_submissions: state.accepted_submissions.clone(),
+   392	            running: state.running,
+   393	            subagent,
+   394	            removed: state.removed,
+   395	            open_state: state.open_state,
+   396	            open_error: state.open_error.clone(),
+   397	            has_more: state.has_more,
+   398	            history_was_partial: state.history_was_partial,
+   399	            loading_older: state.history_load_status == HistoryLoadStatus::Loading,
+   400	            history_load_status: state.history_load_status,
+   401	            prompt_error: state.prompt_error.clone(),
+   402	            blank: state.blank,
+   403	            last_agent_error: state.last_agent_error.clone(),
+   404	            prompt_attempted: state.prompt_attempted,
+   405	            awaiting_first_turn: state.first_prompt_pending_turn && !state.blank,
+
+--- rust/crates/api/session-controller/src/units/u003/session.rs:608-633 at 71192adb8480ad4c6102f808a241edc620829e61
+   608	    /// Stop the active turn while preserving pending inbox work.
+   609	    pub async fn cancel(&self) -> RemoteResult<SessionCancelValue> {
+   610	        let address = self.lock().address.clone();
+   611	        let result = if let Some(address) = address {
+   612	            self.remote
+   613	                .subagents
+   614	                .interrupt_by_user(address.child_session_id)
+   615	                .await
+   616	                .map(|_| AcceptedValue { accepted: true })
+   617	        } else {
+   618	            self.remote
+   619	                .session
+   620	                .cancel(SessionCancelRequest {
+   621	                    session_id: self.session_id.clone(),
+   622	                })
+   623	                .await
+   624	        };
+   625	        if let Err(error) = &result {
+   626	            self.lock().prompt_error = Some(PromptError {
+   627	                op: PromptOperation::Stop,
+   628	                error: error.clone(),
+   629	            });
+   630	            self.mark_dirty();
+   631	        }
+   632	        result
+   633	    }

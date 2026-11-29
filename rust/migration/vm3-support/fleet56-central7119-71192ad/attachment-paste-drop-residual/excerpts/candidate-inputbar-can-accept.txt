@@ -1,0 +1,17 @@
+rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:115-130 @ 71192adb8480ad4c6102f808a241edc620829e61
+115:     pub can_steer_queue: bool,
+116:     pub primary_stops: bool,
+117:     pub primary_retries: bool,
+118:     pub primary_disabled: bool,
+119:     pub interruptible: bool,
+120:     pub primary_submit_mode: InputSubmitMode,
+121:     pub plain_message_draft: bool,
+122:     pub primary_label_key: &'static str,
+123:     pub show_primary: bool,
+124:     pub can_accept_drop: bool,
+125: }
+126: 
+127: impl Default for InputBarDecision {
+128:     fn default() -> Self {
+129:         derive_input_bar(&InputBarFacts::default())
+130:     }

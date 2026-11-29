@@ -1,0 +1,44 @@
+{
+  "baseline_commit": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+  "defect_count": 4,
+  "defects": [
+    {
+      "fleet45_overlap": "new",
+      "id": "RSVP-005",
+      "severity": "critical",
+      "title": "Preview Notice never mounts on first boot because onboarding is gated behind startup Session creation"
+    },
+    {
+      "fleet45_overlap": "residual",
+      "id": "RSVP-001",
+      "severity": "high",
+      "title": "Preview notice initially clips the second paragraph and Continue button at the oracle default 1280x820 geometry"
+    },
+    {
+      "fleet45_overlap": "residual",
+      "id": "RSVP-002",
+      "severity": "high",
+      "title": "Blocking preview modal does not implement the oracle keyboard-focus/inert-underlay contract"
+    },
+    {
+      "fleet45_overlap": "residual",
+      "id": "RSVP-003",
+      "severity": "medium",
+      "title": "Reduced-motion users still get the preview notice opacity animation because the shell hardcodes reduce_motion=false"
+    }
+  ],
+  "fleet45_disposition": {
+    "RSVP-001": "residual (latent in fleet55 runtime because RSVP-005 prevents modal mount; exact implementation unchanged)",
+    "RSVP-002": "residual (exact static mismatch unchanged; runtime masked by RSVP-005)",
+    "RSVP-003": "residual",
+    "RSVP-004": "fixed",
+    "fixed_defects": [
+      "RSVP-004"
+    ],
+    "new_defects": [
+      "RSVP-005"
+    ]
+  },
+  "note": "Immediate prior complete fleet55 baseline; exact evidence for 973e205 only, not current proof for 71192ad.",
+  "status": "fail"
+}

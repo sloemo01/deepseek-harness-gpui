@@ -1,0 +1,41 @@
+{"action": "ui_lock_acquired", "prior_owner": null, "utc": "2026-11-29T13:06:30Z", "wait_wall_seconds": 0.0}
+{"action": "binary_verification", "built_at": "2026-11-29T13:05:31.842708+00:00", "match": true, "utc": "2026-11-29T13:06:30Z", "verified_at": "2026-11-29T13:06:30Z"}
+{"action": "launch", "binary_built_at": "2026-11-29T13:05:31.842708+00:00", "launch_at": "2026-11-29T13:06:30Z", "pid": 71806, "utc": "2026-11-29T13:06:30Z"}
+{"action": "gui", "args": ["metrics", "71806"], "returncode": 0, "stderr": "", "utc": "2026-11-29T13:06:39Z"}
+{"action": "window_metrics", "h": 820, "utc": "2026-11-29T13:06:39Z", "w": 1280, "x": 160, "y": 190}
+{"action": "gui", "args": ["click", "660", "490"], "returncode": 0, "stderr": "", "utc": "2026-11-29T13:06:39Z"}
+{"action": "gui", "args": ["click", "660", "490"], "returncode": 0, "stderr": "", "utc": "2026-11-29T13:06:40Z"}
+{"action": "gui", "args": ["activate", "71806"], "returncode": 0, "stderr": "", "utc": "2026-11-29T13:06:41Z"}
+{"action": "gui", "args": ["key", "48"], "returncode": 0, "stderr": "", "utc": "2026-11-29T13:06:41Z"}
+{"action": "gui", "args": ["key", "36"], "returncode": 0, "stderr": "", "utc": "2026-11-29T13:06:42Z"}
+{"action": "gui", "args": ["key", "53"], "returncode": 0, "stderr": "", "utc": "2026-11-29T13:06:44Z"}
+{"action": "gui", "args": ["key", "48"], "returncode": 0, "stderr": "", "utc": "2026-11-29T13:06:45Z"}
+{"action": "gui", "args": ["key", "36"], "returncode": 0, "stderr": "", "utc": "2026-11-29T13:06:45Z"}
+{"action": "gui", "args": ["key", "53"], "returncode": 0, "stderr": "", "utc": "2026-11-29T13:06:46Z"}
+{"action": "gui", "args": ["key", "48"], "returncode": 0, "stderr": "", "utc": "2026-11-29T13:06:46Z"}
+{"action": "gui", "args": ["key", "36"], "returncode": 0, "stderr": "", "utc": "2026-11-29T13:06:46Z"}
+{"action": "gui", "args": ["shot", "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/right-sidebar-start-cards-residual/runtime/10-pre-session.png"], "returncode": 0, "stderr": "", "utc": "2026-11-29T13:07:05Z"}
+{"action": "screenshot", "bytes": 1501927, "file": "10-pre-session.png", "sha256": "c2fe269255beca579eeb0d76edd93080da14c4c005e53953c230a2f7bbcd88c1", "utc": "2026-11-29T13:07:05Z"}
+{"action": "gui", "args": ["metrics", "71806"], "returncode": 0, "stderr": "", "utc": "2026-11-29T13:07:06Z"}
+{"action": "gui", "args": ["key", "53"], "returncode": 0, "stderr": "", "utc": "2026-11-29T13:07:06Z"}
+{"action": "gui", "args": ["key", "48"], "returncode": 0, "stderr": "", "utc": "2026-11-29T13:07:07Z"}
+{"action": "gui", "args": ["key", "36"], "returncode": 0, "stderr": "", "utc": "2026-11-29T13:07:07Z"}
+{"action": "gui", "args": ["click", "278", "303"], "returncode": 0, "stderr": "", "utc": "2026-11-29T13:07:08Z"}
+{"action": "gui", "args": ["click", "278", "303"], "returncode": 0, "stderr": "", "utc": "2026-11-29T13:07:09Z"}
+{"action": "gui", "args": ["shot", "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/right-sidebar-start-cards-residual/runtime/probe-before.png"], "returncode": 0, "stderr": "", "utc": "2026-11-29T13:07:18Z"}
+{"action": "screenshot", "bytes": 1432030, "file": "probe-before.png", "sha256": "3c7811da35461b78a0aeb6bdddb3e39ce649547c022511730d5bcbccde482e8b", "utc": "2026-11-29T13:07:18Z"}
+{"action": "gui", "args": ["key", "38", "command down"], "returncode": 0, "stderr": "", "utc": "2026-11-29T13:07:18Z"}
+{"action": "gui", "args": ["shot", "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/right-sidebar-start-cards-residual/runtime/probe-after.png"], "returncode": 0, "stderr": "", "utc": "2026-11-29T13:07:20Z"}
+{"action": "screenshot", "bytes": 1448608, "file": "probe-after.png", "sha256": "a8d0c41924e72f935ebd7aae66b85d2a6995adb88c3b4adc61c442b8ebf8e925", "utc": "2026-11-29T13:07:20Z"}
+{"action": "dock_probe", "attempt": 1, "changed": true, "utc": "2026-11-29T13:07:20Z"}
+{"action": "start_guide_screenshot", "bytes": 1448608, "file": "11-start-guide.png", "screenshot_at": "2026-11-29T13:07:20Z", "sha256": "a8d0c41924e72f935ebd7aae66b85d2a6995adb88c3b4adc61c442b8ebf8e925", "utc": "2026-11-29T13:07:20Z"}
+{"action": "gui", "args": ["metrics", "71806"], "returncode": 0, "stderr": "", "utc": "2026-11-29T13:07:20Z"}
+{"action": "crop", "box": [920, 440, 1430, 840], "bytes": 86847, "file": "11-cards-zoom.png", "sha256": "b7b2e9e56c87eb6289cffffcf6a155b33c9e9fbf6bf486b6a6e7aa66cedb46a1", "utc": "2026-11-29T13:07:20Z"}
+{"action": "crop", "box": [1250, 490, 1420, 580], "bytes": 14692, "file": "11-files-chip-zoom.png", "sha256": "ae0bd1880da011c9d68d1619424a588c5069f9b6c1da3c3526e1bc9997317f8f", "utc": "2026-11-29T13:07:20Z"}
+{"action": "gui", "args": ["click", "1290", "698"], "returncode": 0, "stderr": "", "utc": "2026-11-29T13:07:20Z"}
+{"action": "gui", "args": ["shot", "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/right-sidebar-start-cards-residual/runtime/12-more-click.png"], "returncode": 0, "stderr": "", "utc": "2026-11-29T13:07:21Z"}
+{"action": "screenshot", "bytes": 1448672, "file": "12-more-click.png", "sha256": "fdcd1617b4353421a34d3d0c471291b4d439f1d485290445cad29159a9883ad0", "utc": "2026-11-29T13:07:21Z"}
+{"action": "runtime_complete", "opened": true, "utc": "2026-11-29T13:07:21Z"}
+{"action": "gui", "args": ["activate", "71806"], "returncode": 0, "stderr": "", "utc": "2026-11-29T13:07:21Z"}
+{"action": "gui", "args": ["key", "12", "command down"], "returncode": 0, "stderr": "", "utc": "2026-11-29T13:07:22Z"}
+{"action": "ui_lock_released", "utc": "2026-11-29T13:07:23Z"}

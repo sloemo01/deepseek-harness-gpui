@@ -1,0 +1,27 @@
+--- lines 387-411 ---
+  387	
+  388	    pub fn connected(&self) -> bool {
+  389	        self.connected
+  390	    }
+  391	}
+  392	
+  393	/// Install the observer facade. In GPUI the host feeds resize/text/font layout
+  394	/// invalidations into the returned object; there is no DOM `ResizeObserver`.
+  395	pub fn observe_control_row(initial: &ControlRowMeasurement) -> ControlRowObserver {
+  396	    ControlRowObserver::observe(initial)
+  397	}
+  398	
+  399	/// Browser-compatible repair entry point. Native GPUI never mounts a Safari
+  400	/// textarea, so the exact behavior is represented by its invalidation plan.
+  401	pub fn repair_safari_textarea_layout(
+  402	    input: Option<TextareaLayoutSnapshot>,
+  403	) -> Vec<SafariRepairStep> {
+  404	    safari_textarea_repair_plan(input)
+  405	}
+  406	
+  407	#[cfg(test)]
+  408	mod tests {
+  409	    use super::*;
+  410	
+  411	    #[test]
+

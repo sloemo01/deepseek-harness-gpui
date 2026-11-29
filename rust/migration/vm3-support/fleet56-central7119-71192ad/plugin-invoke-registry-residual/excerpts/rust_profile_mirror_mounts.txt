@@ -1,0 +1,54 @@
+--- exact candidate rust/crates/boot/app-boot/src/units/u093a/factories.rs lines 1179-1206
+ 1179	struct ToolsPlugin;
+ 1180	
+ 1181	#[async_trait]
+ 1182	impl Plugin for ToolsPlugin {
+ 1183	    fn name(&self) -> &'static str {
+ 1184	        "tools"
+ 1185	    }
+ 1186	
+ 1187	    async fn apply(&self, ctx: &Context) -> Result<()> {
+ 1188	        let prompt = ctx
+ 1189	            .get::<SystemPrompt>("systemPrompt")
+ 1190	            .ok_or_else(|| anyhow!("tools requires the systemPrompt service"))?;
+ 1191	        let registry = ToolRegistry::with_scope_graph(prompt.scope_graph());
+ 1192	        ctx.provide("tools", Arc::new(registry.clone()))?;
+ 1193	        // Captured legacy-JS tool registrations commit into this exact native
+ 1194	        // registry, just as the oracle's `ctx.tools.register` commits inside
+ 1195	        // plugin apply. The mirror owns no per-invocation state after settlement.
+ 1196	        let mirror: Arc<dyn dsh_cordis::js_bridge::JsToolMirror> =
+ 1197	            dsh_core_tools::units::u022a::js_mirror::ToolRegistryMirror::new(
+ 1198	                registry,
+ 1199	            );
+ 1200	        ctx.provide(
+ 1201	            dsh_cordis::js_bridge::JS_TOOL_MIRROR_SERVICE_KEY,
+ 1202	            Arc::new(dsh_cordis::js_bridge::JsToolMirrorService(mirror)),
+ 1203	        )?;
+ 1204	        Ok(())
+ 1205	    }
+ 1206	}
+--- exact candidate rust/crates/boot/app-boot/src/units/u093a/factories.rs lines 1208-1231
+ 1208	struct CommandsPlugin {
+ 1209	    runtime: Arc<CommandRuntime>,
+ 1210	}
+ 1211	
+ 1212	#[async_trait]
+ 1213	impl Plugin for CommandsPlugin {
+ 1214	    fn name(&self) -> &'static str {
+ 1215	        "commands"
+ 1216	    }
+ 1217	
+ 1218	    async fn apply(&self, ctx: &Context) -> Result<()> {
+ 1219	        ctx.provide("commands", self.runtime.clone())?;
+ 1220	        let mirror: Arc<dyn dsh_cordis::js_bridge::JsCommandMirror> =
+ 1221	            CommandRuntimeMirror::new(self.runtime.clone());
+ 1222	        ctx.provide(
+ 1223	            dsh_cordis::js_bridge::JS_COMMAND_MIRROR_SERVICE_KEY,
+ 1224	            Arc::new(dsh_cordis::js_bridge::JsCommandMirrorService(mirror)),
+ 1225	        )?;
+ 1226	        Ok(())
+ 1227	    }
+ 1228	}
+ 1229	
+ 1230	struct CommandsFactory;
+ 1231	

@@ -1,0 +1,42 @@
+rust/crates/attachment/attachment-local/src/units/u009b/canonical_store.rs:640-680 @ 71192adb8480ad4c6102f808a241edc620829e61
+640:             .await
+641:             .map_err(canonical_error)??;
+642:         let sha256 = attachment_digest(reference.attachment_id.as_str())?.to_owned();
+643:         if sha256_hex(&data) != sha256 || data.len() as u64 != reference.bytes {
+644:             return Err(CanonicalError::new(
+645:                 "Prepared attachment bytes do not match their reference.",
+646:                 "ATTACHMENT_CORRUPT",
+647:             ));
+648:         }
+649:         publish_object(&self.root, &sha256, &data).await?;
+650:         Ok(reference)
+651:     }
+652: 
+653:     async fn save_images(
+654:         &self,
+655:         inputs: Vec<SaveImageAttachment>,
+656:     ) -> Result<Vec<ImageAttachmentRef>, CanonicalError> {
+657:         self.validate_image_batch(&inputs)?;
+658:         // Prepare every member before any publication so a refused batch
+659:         // starts no writes, exactly as the oracle's saveImages.
+660:         let mut prepared = Vec::with_capacity(inputs.len());
+661:         for input in inputs {
+662:             let limits = self.limits.clone();
+663:             let policy = self.policy;
+664:             prepared.push(
+665:                 self.compression
+666:                     .run(async move { Self::prepare(&input, &limits, policy) })
+667:                     .await
+668:                     .map_err(canonical_error)??,
+669:             );
+670:         }
+671:         let mut references = Vec::with_capacity(prepared.len());
+672:         for (data, reference) in prepared {
+673:             let sha256 = attachment_digest(reference.attachment_id.as_str())?.to_owned();
+674:             publish_object(&self.root, &sha256, &data).await?;
+675:             references.push(reference);
+676:         }
+677:         Ok(references)
+678:     }
+679: 
+680:     async fn read_image(

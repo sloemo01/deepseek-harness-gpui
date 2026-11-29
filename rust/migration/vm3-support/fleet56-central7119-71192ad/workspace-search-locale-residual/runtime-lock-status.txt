@@ -1,0 +1,14 @@
+finalized_at=2026-11-29T13:11:27Z
+runtime lock path: /tmp/dsh56-runtime-lock
+this lane never acquired the lock and launched no dsh/dsh-gpui process
+observed owners included:
+- lane=memory-base-light; pid=77480; acquired=2026-11-29T13:07:23Z
+- lane=commands-catalog-residual; pid=15869; acquired=2026-11-29T13:09:05.061202Z; token=15869-commands-catalog
+- lane=workspace-relaunch-autoselect-rpc; pid=27899; acquired=2026-11-29T13:09:08.668667Z
+- lane=plugin-invoke-registry-residual; pid=73786; acquired=2026-11-29T13:10:07Z; token=73786-plugin-invoke-registry
+- lane=right-sidebar-panels-residual; pid=80112; acquired_at=2026-11-29T13:10:10Z
+final action: runtime_lock_timeout
+lock currently:
+lane=workspace-ownership-race
+pid=3786
+acquired=2026-11-29T13:11:24Z

@@ -1,0 +1,9 @@
+# exact commands / operations executed by lane workspace-relaunch-autoselect
+artifact mkdir: mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/workspace-relaunch-autoselect
+manifest inspection: cat /Users/devin/dsh-fleet56-runtime/build-manifest.json
+binary verification: ls -l, stat, shasum -a 256 on /Users/devin/dsh-fleet56-runtime/dsh and dsh-gpui (output in binary-verification.txt)
+source verification: git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 71192adb8480ad4c6102f808a241edc620829e61; git -C /Users/devin/dsh-central-baea rev-parse HEAD
+static extraction: python3 /tmp/wra56_static.py; the exact script is preserved as static_analysis_extract.py and /tmp/wra56_static.py was removed after copying
+oracle excerpts: nl -ba files under /Users/devin/repos/deepseek-harness at commit 4b399c39a6d1479cd84ca591b4d7c88e24d38a96 as captured in oracle-*.txt
+runtime driver: python3 relaunch_runtime_rpc.py > logs/runtime-driver.stdout.log 2> logs/runtime-driver.stderr.log
+runtime driver internals: see relaunch_runtime_rpc.py; it uses mkdir lock /tmp/dsh56-runtime-lock, RPC-seeds isolated state, launches exact dsh-gpui twice, captures screenshots, kills process trees, removes /tmp/dsh56-workspace-relaunch-rpc-runtime, and releases lock.

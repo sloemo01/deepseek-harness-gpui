@@ -1,0 +1,39 @@
+{
+  "dsh": {
+    "manifest": {
+      "mtime": "2026-11-29T13:05:31.650681+00:00",
+      "sha256": "961d514e8566d7b3ce23bbfd620fd6f387cc508b1f831e2dbfd3e5719191c649",
+      "size": 60550000
+    },
+    "mtime_delta_seconds_from_manifest": -128.645,
+    "mtime_epoch": 1795957403.0061624,
+    "mtime_matches_manifest": false,
+    "mtime_utc": "2026-11-29T13:03:23.006162Z",
+    "path": "/tmp/dshcentralrel-target/release/dsh",
+    "sha256": "961d514e8566d7b3ce23bbfd620fd6f387cc508b1f831e2dbfd3e5719191c649",
+    "sha256_matches": true,
+    "size": 60550000,
+    "size_matches": true
+  },
+  "dsh-gpui": {
+    "manifest": {
+      "mtime": "2026-11-29T13:05:31.715468+00:00",
+      "sha256": "965e85259f389591618204ccfee23d5094fd0c920e309c7a8c6d54995f8f1461",
+      "size": 60595824
+    },
+    "mtime_delta_seconds_from_manifest": -106.485,
+    "mtime_epoch": 1795957425.2304373,
+    "mtime_matches_manifest": false,
+    "mtime_utc": "2026-11-29T13:03:45.230437Z",
+    "path": "/tmp/dshcentralrel-target/release/dsh-gpui",
+    "sha256": "965e85259f389591618204ccfee23d5094fd0c920e309c7a8c6d54995f8f1461",
+    "sha256_matches": true,
+    "size": 60595824,
+    "size_matches": true
+  },
+  "exact_commit_matches": true,
+  "manifest_built_at": "2026-11-29T13:05:31.842708+00:00",
+  "manifest_candidate_commit": "71192adb8480ad4c6102f808a241edc620829e61",
+  "mtime_note": "sha256 and size exactly matched the fleet56 manifest; file mtimes were recorded before launch. Manifest mtime is the copy/manifest completion timestamp and can differ from the immutable binary payload mtime; exact sha256 is the freshness identity used for launch admission.",
+  "verified_at": "2026-11-29T13:08:11.407266Z"
+}

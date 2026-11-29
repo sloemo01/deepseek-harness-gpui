@@ -1,0 +1,38 @@
+483:                ComposerAttachment::Image(image) => {
+484:                    if let Some(receipt_id) = uploads
+485:                        .get(&image.id)
+486:                        .and_then(DraftFileUpload::ready_receipt)
+487:                    {
+488:                        content.push(PromptContent::File {
+489:                            receipt_id: receipt_id.to_owned(),
+490:                        });
+491:                    } else {
+492:                        let encoded = encode_image(&image.file)?;
+493:                        content.push(encoded);
+494:                    }
+495:                }
+496:            }
+497:        }
+498:        if !text.is_empty() {
+499:            content.push(PromptContent::Text {
+500:                text: text.to_owned(),
+501:            });
+502:        }
+503:        match session.prompt(content, mode, request_id).await {
+504:            Ok(()) => Ok(SubmitOutcome::Success),
+505:            Err(_) => Ok(SubmitOutcome::Error),
+506:        }
+507:    }
+508:
+509:    /// Create runtime-only draft attachments. Images use an internal preview
+510:    /// identity; generic files and accepted images start background upload.
+511:    pub fn create_drafts(
+512:        &self,
+513:        session_id: &str,
+514:        files: &[DraftFile],
+515:        upload_images: bool,
+516:    ) -> Vec<ComposerAttachment> {
+517:        let mut created = Vec::with_capacity(files.len());
+518:        for file in files {
+519:            let attachment = if is_image_media_type(&file.media_type) {
+520:                let mut image = browser_draft_attachment(file.clone());

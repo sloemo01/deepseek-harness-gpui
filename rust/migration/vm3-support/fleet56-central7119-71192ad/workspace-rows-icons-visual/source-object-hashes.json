@@ -1,0 +1,23 @@
+{
+  "rust/crates/client/ui-workspace/src/units/u165c/view.rs": {
+    "fleet54": "cd08d0ce1d0138d73a76ee8ac199e155eeeb4aad",
+    "fleet55": "cd08d0ce1d0138d73a76ee8ac199e155eeeb4aad",
+    "fleet56_candidate": "cd08d0ce1d0138d73a76ee8ac199e155eeeb4aad",
+    "byte_identical_to_fleet55": true,
+    "byte_identical_to_fleet54": true
+  },
+  "rust/crates/ui-prelude/src/generated/icons.rs": {
+    "fleet54": "7b83d0d96ea9e7baafdaedbd9a3b2ff760326b5d",
+    "fleet55": "7b83d0d96ea9e7baafdaedbd9a3b2ff760326b5d",
+    "fleet56_candidate": "7b83d0d96ea9e7baafdaedbd9a3b2ff760326b5d",
+    "byte_identical_to_fleet55": true,
+    "byte_identical_to_fleet54": true
+  },
+  "rust/crates/client/ui-workspace/src/units/u163b/styles.rs": {
+    "fleet54": "cb4335c797c6cd3652ae5f0019f9211a7672bb83",
+    "fleet55": "cb4335c797c6cd3652ae5f0019f9211a7672bb83",
+    "fleet56_candidate": "cb4335c797c6cd3652ae5f0019f9211a7672bb83",
+    "byte_identical_to_fleet55": true,
+    "byte_identical_to_fleet54": true
+  }
+}

@@ -1,0 +1,75 @@
+{
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/workspace-relaunch-autoselect",
+  "artifacts": {
+    "binary_verification": "binary-verification.txt",
+    "commands": "commands.txt",
+    "evidence": "evidence.md",
+    "key_screenshots": [
+      "screenshots/11-round1-unseeded-settled.png",
+      "screenshots/15-round2-seeded-settled.png",
+      "screenshots/16-round2-manual-nonblank-hydration.png"
+    ],
+    "matrix": "pass-fail-matrix.json",
+    "runtime_actions": "logs/runtime-rpc-actions.jsonl",
+    "runtime_key_events": "logs/runtime-rpc-key-events.json",
+    "runtime_observations": "runtime-observations.json",
+    "runtime_summary": "runtime-rpc-summary.json",
+    "static_analysis": "static-analysis.json",
+    "static_extraction_script": "static_analysis_extract.py"
+  },
+  "binary_built_at": "2026-11-29T13:05:31.842708+00:00",
+  "binary_verified": true,
+  "candidate_commit": "71192adb8480ad4c6102f808a241edc620829e61",
+  "central_commit": "71192adb8480ad4c6102f808a241edc620829e61",
+  "classifications": {
+    "cancellation_retry_subagent_affinity_projection_default_failure": "residual-static-oracle-mismatches",
+    "forced_blank_loading_phase": "residual-latent-static-fail",
+    "persisted_selection_restore": "residual-critical-regression-fail",
+    "persisted_selection_write": "residual-critical-regression-fail",
+    "ungrouped_history_unrequested_create": "residual-static-oracle-mismatch",
+    "visible_hydration": "fixed-pass-for-seeded-user-message",
+    "workspace_blank_reuse": "changed-partial-nondefect"
+  },
+  "created_blank_session": "session-db6522a7-feb8-4a07-8453-267f98810d6c",
+  "defect_count": 10,
+  "generated_at": "2026-11-29T13:13:27.725270Z",
+  "key_findings": [
+    "Exact oracle-shaped dsh.sessions.current selecting session-e6b2a3e5-9c4a-46bc-a71c-6f8bad348877 existed before round2, but screenshots 14/15 at +1.776s/+9.051s are byte-identical sha256 e5ca7f9fc1a9c8eff08502c87e1e8203d8c0899dc9e651dc859977adc2e783f6 and show hero New Session rather than the saved row.",
+    "Round1 ended with selection.exists=false; exact production grep confirms no dsh.sessions.current/client-local-storage write/read path exists under rust/apps or rust/crates. FileKeyValueStorage is instantiated only for terminal-client.json, not workspace selection.",
+    "Visible hydration passes: target log had 16 events, contains_probe=true, sha256 d8bb6fa451e9e5607e0c647164df3ba7e26600d7cd98bf0bcdf6987477248c11; screenshot 16 at +7.858s after correct click visibly contains the persisted user bubble fleet56 relaunch hydration probe alpha.",
+    "Round1 produced blank session-db6522a7-feb8-4a07-8453-267f98810d6c; round2 reused it (session count stayed 2), confirming blank reuse but not selection restoration.",
+    "Exact static inspection found no production use of dsh.sessions.current/client-local-storage and no shipped caller of ui-core restoration_plan/UiWorkspaceNavigator; relevant navigation/startup/install functions are byte-identical to fleet55."
+  ],
+  "lane": "workspace-relaunch-autoselect",
+  "notes": [
+    "Round1 click did not select the nonblank row and is not used as proof of a nonblank selection write; write absence is proven statically and corroborated by selection.exists=false.",
+    "The driver waited for the shared lock behind other lanes and released it before exit; no lock was stolen and runtime state was removed.",
+    "Visible hydration pass is scoped to the deterministic seeded persisted user-message probe; it does not imply selection restoration or all transcript projections are correct."
+  ],
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "runtime_state_removed": true,
+  "runtime_status": "runtime-complete",
+  "runtime_timestamps": {
+    "finished_at": "2026-11-29T13:10:07.416214Z",
+    "lock_acquired_at": "2026-11-29T13:09:08.668975Z",
+    "lock_released_at": "2026-11-29T13:10:07.416836Z",
+    "round1_backend_ready_at": "2026-11-29T13:09:34.567375Z",
+    "round1_launched_at": "2026-11-29T13:09:32.605342Z",
+    "round2_backend_ready_at": "2026-11-29T13:09:45.760539Z",
+    "round2_launched_at": "2026-11-29T13:09:43.796094Z",
+    "screenshots": {
+      "screenshots/10-round1-unseeded-ready.png": "2026-11-29T13:09:35.803461Z",
+      "screenshots/11-round1-unseeded-settled.png": "2026-11-29T13:09:39.190840Z",
+      "screenshots/12-round1-manual-nonblank-hydration.png": "2026-11-29T13:09:43.386578Z",
+      "screenshots/13-round2-seeded-at-ready.png": "2026-11-29T13:09:46.019988Z",
+      "screenshots/14-round2-seeded-early.png": "2026-11-29T13:09:47.536856Z",
+      "screenshots/15-round2-seeded-settled.png": "2026-11-29T13:09:54.811817Z",
+      "screenshots/16-round2-manual-nonblank-hydration.png": "2026-11-29T13:10:02.844417Z"
+    },
+    "started_at": "2026-11-29T13:08:44.550438Z"
+  },
+  "status": "fail",
+  "summary": "FAIL at exact central 71192adb. Fresh hash-matched runtime proves the exact oracle-shaped dsh.sessions.current file is still ignored on relaunch: screenshots at backend-ready +1.776s/+9.051s are byte-identical sha256 e5ca7f9fc1a9c8eff08502c87e1e8203d8c0899dc9e651dc859977adc2e783f6 and show hero New Session rather than the saved row. No production Rust selection persistence exists; round1 ended without client-local-storage.json. Visible hydration remains fixed/passing in this probe: the durable target log had 16 events and contained the probe, and 7.858s after correct manual row selection the UI visibly showed the persisted user bubble fleet56 relaunch hydration probe alpha plus a Failed row. Exact mechanical source comparison shows install_session_runtime, recent_workspace_id, connect_workspace_session, the startup selection block, and ui-core navigation are byte-identical to fleet55; no shipped caller uses restoration_plan/UiWorkspaceNavigator. 10 counted residual defects remain; round2 reused the round1 blank, a partial non-fix.",
+  "target_session": "session-e6b2a3e5-9c4a-46bc-a71c-6f8bad348877",
+  "workspace": "9067fac6-eac2-402f-9752-f3d23839b84b"
+}

@@ -1,0 +1,953 @@
+===== exact candidate 71192adb8480ad4c6102f808a241edc620829e61 rust/crates/bundle/base/oracle/cordis.patch.yml:298-310 — legacy dsh-tool-fs composition =====
+  298	    - id: fs-observation-policy
+  299	      name: '@deepseek-ai/dsh-fs-observation-policy'
+  300	      disabled: true
+  301	
+  302	    - id: tool-fs
+  303	      name: '@deepseek-ai/dsh-tool-fs'
+  304	      config:
+  305	        # Set false to drop the apply_patch tool beside edit.
+  306	        applyPatch: false
+  307	
+  308	    - id: tool-fs-search
+  309	      name: '@deepseek-ai/dsh-tool-fs-search'
+  310	      config:
+
+===== exact candidate 71192adb8480ad4c6102f808a241edc620829e61 rust/crates/bundle/base/oracle/cordis.patch.yml:547-558 — legacy dsh-fs-sandbox composition =====
+  547	      name: '@deepseek-ai/dsh-agent-loop'
+  548	      config:
+  549	        agents: []
+  550	
+  551	    # The sandboxed filesystem provider. `cwd` defaults to `process.cwd()`; an
+  552	    # overlay can pin another workspace.
+  553	    - id: fs-sandbox
+  554	      name: '@deepseek-ai/dsh-fs-sandbox'
+  555	
+  556	    # The native DeepSeek adapter. No key or endpoint is inlined: both resolve per
+  557	    # request from the `llm-deepseek:` settings section over this entry, with the
+  558	    # key coming from the credential store below. Thinking defaults are a deployment
+
+===== exact candidate 71192adb8480ad4c6102f808a241edc620829e61 rust/crates/boot/app-boot/src/units/u093a/inventory.rs:398-418 — inventory admissions =====
+  398	    LegacyAdmission {
+  399	        name: "@deepseek-ai/dsh-file-reference-local",
+  400	        reason: "first-party product compatibility admission pending native factory implementation",
+  401	    },
+  402	    LegacyAdmission {
+  403	        name: "@deepseek-ai/dsh-fs-local",
+  404	        reason: "first-party product compatibility admission pending native factory implementation",
+  405	    },
+  406	    LegacyAdmission {
+  407	        name: "@deepseek-ai/dsh-fs-observation-policy",
+  408	        reason: "first-party product compatibility admission pending native factory implementation",
+  409	    },
+  410	    LegacyAdmission {
+  411	        name: "@deepseek-ai/dsh-fs-sandbox",
+  412	        reason: "first-party product compatibility admission pending native factory implementation",
+  413	    },
+  414	    LegacyAdmission {
+  415	        name: "@deepseek-ai/dsh-goal",
+  416	        reason: "first-party product compatibility admission pending native factory implementation",
+  417	    },
+  418	    LegacyAdmission {
+
+===== exact candidate 71192adb8480ad4c6102f808a241edc620829e61 rust/crates/boot/app-boot/src/units/u093a/inventory.rs:615-626 — inventory fs rows =====
+  615	        name: "@deepseek-ai/dsh-tool-executor-ptc",
+  616	        reason: "first-party product compatibility admission pending native factory implementation",
+  617	    },
+  618	    LegacyAdmission {
+  619	        name: "@deepseek-ai/dsh-tool-fs",
+  620	        reason: "first-party product compatibility admission pending native factory implementation",
+  621	    },
+  622	    LegacyAdmission {
+  623	        name: "@deepseek-ai/dsh-tool-fs-search",
+  624	        reason: "first-party product compatibility admission pending native factory implementation",
+  625	    },
+  626	    LegacyAdmission {
+
+===== exact candidate 71192adb8480ad4c6102f808a241edc620829e61 rust/crates/cordis/src/js_bridge/node_worker.rs:298-318 — worker stdout JSON frame handling =====
+  298	                        "cordis js worker frame exceeded the memory budget; retiring worker"
+  299	                    );
+  300	                    reader_pending.lock().await.clear();
+  301	                    return;
+  302	                }
+  303	                let frame = {
+  304	                    let trimmed = String::from_utf8_lossy(&line);
+  305	                    let trimmed = trimmed.trim();
+  306	                    if trimmed.is_empty() {
+  307	                        None
+  308	                    } else {
+  309	                        serde_json::from_str::<Value>(trimmed).ok()
+  310	                    }
+  311	                };
+  312	                line.clear();
+  313	                let Some(frame) = frame else {
+  314	                    continue;
+  315	                };
+  316	                if frame.get("hostInvoke").is_some() {
+  317	                    let hosts = reader_hosts.clone();
+  318	                    let stdin = reader_stdin.clone();
+
+===== exact candidate 71192adb8480ad4c6102f808a241edc620829e61 rust/crates/cordis/src/js_bridge/node_worker.rs:3126-3148 — JS tool capture serialization =====
+ 3126	        if (registrations.get(definition.name)?.callbackId !== callbackId) return;
+ 3127	        toolCallbacks.delete(callbackId);
+ 3128	        registrations.delete(definition.name);
+ 3129	        if (key !== undefined && !registrations.size) scoped.delete(key);
+ 3130	      };
+ 3131	      if (activation) {
+ 3132	        activation.toolCaptures.push({
+ 3133	          callbackId,
+ 3134	          routingKey: key,
+ 3135	          name: definition.name,
+ 3136	          description: typeof definition.description === 'string' ? definition.description : '',
+ 3137	          parameters: sanitizeJson(definition.parameters ?? {}),
+ 3138	          outputSchema: sanitizeJson(definition.output?.schema ?? {}),
+ 3139	          timeoutMs: typeof definition.timeoutMs === 'number' ? definition.timeoutMs : undefined,
+ 3140	          deferLoading: definition.deferLoading === true ? true : undefined,
+ 3141	          hasRender: typeof definition.output?.render === 'function',
+ 3142	        });
+ 3143	        activation.disposers.push(dispose);
+ 3144	      }
+ 3145	      return dispose;
+ 3146	    },
+ 3147	    get(name, scope) {
+ 3148	      return definitions(scope).get(name)?.definition;
+
+===== exact candidate 71192adb8480ad4c6102f808a241edc620829e61 rust/crates/cordis/src/js_bridge/node_worker.rs:5228-5255 — ctx.sandboxPolicy projection =====
+ 5228	  const ctxObj = Object.create(null);
+ 5229	  ctxObj.dshHomePath = dshHomePath;
+ 5230	  ctxObj.dshPath = dshPath;
+ 5231	  ctxObj.baseUrl = bridgeLoaderBaseUrl;
+ 5232	  const lookup = (name) => {
+ 5233	    if (Object.hasOwn(scope?.isolationRealms ?? {}, name)) {
+ 5234	      const label = scope.isolationRealms[name];
+ 5235	      return scopedServiceRegistry.get(label)?.get(name)?.value;
+ 5236	    }
+ 5237	    // Every projected service is method-based in the oracle; a sanitized
+ 5238	    // scope copy is methodless transport data (loader entry hydration, child
+ 5239	    // scope snapshots) and can never be the oracle service value. Live worker
+ 5240	    // provisions and bridge projections therefore always win over it; the
+ 5241	    // scope copy remains the fallback for data-only services, which have no
+ 5242	    // bridge projection. Deliberate shadows still win through own properties
+ 5243	    // on injected child contexts, never through this lookup.
+ 5244	    if (serviceRegistry[name] !== undefined) return serviceRegistry[name];
+ 5245	    if (Object.prototype.hasOwnProperty.call(services, name)) return services[name];
+ 5246	    if (serviceNames.has(name)) return {};
+ 5247	    return undefined;
+ 5248	  };
+ 5249	  ctxObj.get = (name) => lookup(name);
+ 5250	  // Oracle service reads are proxy-resolved context properties, never own
+ 5251	  // data/accessor properties on the context target. Keeping them own here
+ 5252	  // would both shadow live worker provisions and break scoped service-boundary
+ 5253	  // code that legitimately inspects and temporarily shadows a service on its
+ 5254	  // injected child context (the oracle permits exactly that ownership rule).
+ 5255	  ctxObj.ctx = ctxObj;
+
+===== exact candidate 71192adb8480ad4c6102f808a241edc620829e61 rust/crates/cordis/src/js_bridge/node_worker.rs:7184-7224 — worker pre-step prompt sections =====
+ 7184	      modelSelection: params.modelSelection,
+ 7185	    };
+ 7186	    // The native loop owns the downstream fallback because runtime-context is
+ 7187	    // projected there. This fallback is therefore the innermost waterfall
+ 7188	    // callback exactly as the oracle's agent loop constructs it.
+ 7189	    let fallbackMessages = [...(params.fallbackMessages ?? [])];
+ 7190	    let promptSections = [];
+ 7191	    if (serviceRegistry.systemPrompt !== undefined) {
+ 7192	      const assembly = await invocationContext.run(invocation, () => serviceRegistry.systemPrompt.assemble({
+ 7193	        agent,
+ 7194	        session,
+ 7195	        scope: agent,
+ 7196	        signal: controller.signal,
+ 7197	        modelSelection: params.modelSelection,
+ 7198	        values: { model: params.modelSelection?.model, provider: params.modelSelection?.provider },
+ 7199	      }));
+ 7200	      await appends;
+ 7201	      promptSections = assembly.sections;
+ 7202	      if (!fallbackMessages.some((message) => message?.source?.kind === 'runtime-context')) {
+ 7203	        const runtime = projectRuntimeContextMessage(session, runtimeContextSectionsFromAssembly(assembly));
+ 7204	        if (runtime !== undefined) fallbackMessages.push(runtime);
+ 7205	      }
+ 7206	    }
+ 7207	    const fallback = () => ({
+ 7208	      kind: 'enter',
+ 7209	      messages: fallbackMessages,
+ 7210	      startsRequestSeries: false,
+ 7211	    });
+ 7212	    const decision = await invocationContext.run(invocation, () =>
+ 7213	      workerEvents.waterfall(agentEventReceiver(agent), 'agent/pre-step', payload, fallback));
+ 7214	    if (session?.seq !== undefined) {
+ 7215	      // Ensure worker session projections observed the complete suffix before
+ 7216	      // any listener state is serialized back through the decision path.
+ 7217	      session.seq = Math.max(session.seq, session.events.length);
+ 7218	    }
+ 7219	    return { decision: sanitizeJson(decision), inboxEdits: sanitizeJson(inboxEdits), promptSections: sanitizeJson(promptSections) };
+ 7220	  } finally {
+ 7221	    try {
+ 7222	      await appends;
+ 7223	    } finally {
+ 7224	      if (typeof invocationId === 'string') activeInvocations.delete(invocationId);
+
+===== exact candidate 71192adb8480ad4c6102f808a241edc620829e61 rust/crates/cordis/src/js_bridge/node_worker.rs:7315-7330 — worker JSON.stringify response =====
+ 7315	    } else if (method === 'shutdown') {
+ 7316	      result = await handleShutdown();
+ 7317	      writeRaw(JSON.stringify({ id, ok: true, result }) + '\n');
+ 7318	      process.exit(0);
+ 7319	    } else {
+ 7320	      throw new Error(`unknown bridge method: ${method}`);
+ 7321	    }
+ 7322	    writeRaw(JSON.stringify({ id, ok: true, result }) + '\n');
+ 7323	  } catch (error) {
+ 7324	    writeRaw(JSON.stringify({
+ 7325	      id,
+ 7326	      ok: false,
+ 7327	      error: {
+ 7328	        kind: error?.__bridgeKind ?? method,
+ 7329	        message: error?.message ?? String(error),
+ 7330	        stack: typeof error?.stack === 'string' ? error.stack : undefined,
+
+===== exact candidate 71192adb8480ad4c6102f808a241edc620829e61 rust/crates/cordis/src/js_bridge/mod.rs:416-447 — Rust captured tool fields =====
+  416	pub struct JsLogRecord {
+  417	    pub level: JsLogLevel,
+  418	    pub message: String,
+  419	}
+  420	
+  421	/// One tool registration captured from a JS plugin's `ctx.tools.register` call.
+  422	///
+  423	/// Function-valued facets (execute, render, presenters) stay live inside the
+  424	/// bridge backend under `callback_id`; every serialized facet is the exact
+  425	/// oracle `defineTool` projection (compiled JSON Schema parameters and output).
+  426	#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+  427	#[serde(rename_all = "camelCase")]
+  428	pub struct JsToolCapture {
+  429	    pub callback_id: String,
+  430	    #[serde(default)]
+  431	    pub routing_key: Option<u64>,
+  432	    pub name: String,
+  433	    pub description: String,
+  434	    pub parameters: Map<String, Value>,
+  435	    pub output_schema: Value,
+  436	    #[serde(default)]
+  437	    pub timeout_ms: Option<f64>,
+  438	    #[serde(default)]
+  439	    pub defer_loading: Option<bool>,
+  440	    #[serde(default)]
+  441	    pub has_render: bool,
+  442	}
+  443	
+  444	/// One human-command registration captured from a JS plugin's
+  445	/// `ctx.commands.register` call.
+  446	///
+  447	/// The handler closure stays live inside the bridge backend under
+
+===== exact candidate 71192adb8480ad4c6102f808a241edc620829e61 rust/crates/core/tools/src/units/u022a/js_mirror.rs:290-318 — native JS mirror facets =====
+  290	                .map_err(|_| execute_error("render dispatch thread panicked".to_owned()))??,
+  291	            };
+  292	            serde_json::from_value(content)
+  293	                .map_err(|error| execute_error(format!("malformed render content: {error}")))
+  294	        };
+  295	
+  296	        let definition = ToolDefinition {
+  297	            name: capture.name.clone(),
+  298	            description: capture.description.clone(),
+  299	            parameters: capture.parameters.clone(),
+  300	            defer_loading: capture.defer_loading,
+  301	            timeout_ms: capture.timeout_ms,
+  302	            output: ToolOutputDefinition {
+  303	                schema: capture.output_schema.clone(),
+  304	                render: Arc::new(render),
+  305	                presentation_meta: None,
+  306	            },
+  307	            execute: Arc::new(execute),
+  308	            project_content: None,
+  309	            finalize_content: None,
+  310	            is_concurrency_safe: None,
+  311	            present_call: None,
+  312	            present_result: None,
+  313	        };
+  314	        let definition = Arc::new(definition);
+  315	        let registration = match capture.routing_key {
+  316	            Some(id) => self.registry.register_scoped(ScopeKey::from_routing_id(id), definition),
+  317	            None => self.registry.register(definition),
+  318	        }
+
+===== exact candidate 71192adb8480ad4c6102f808a241edc620829e61 rust/crates/core/tools/src/units/u022b/pipeline.rs:900-925 — durable tool result meta write =====
+  900	        &self,
+  901	        exec: &ToolRunContext,
+  902	        tool: &ToolDefinition,
+  903	        value: Value,
+  904	    ) -> Result<ToolExecutionResult, HarnessError> {
+  905	        let violations = validate_json_schema_value(&tool.output.schema, &value, "value");
+  906	        if !violations.is_empty() {
+  907	            return Err(tool_output_error(&tool.name, &violations));
+  908	        }
+  909	        let content = (tool.output.render)(&exec.arguments, &value)
+  910	            .map_err(|error| projection_error(&tool.name, "render", error))?;
+  911	        let meta = match &tool.output.presentation_meta {
+  912	            Some(projector) => Some(
+  913	                projector(&exec.arguments, &value)
+  914	                    .map_err(|error| projection_error(&tool.name, "presentationMeta", error))?,
+  915	            ),
+  916	            None => None,
+  917	        };
+  918	        let mut result = ToolExecutionResult::success(value, content);
+  919	        result.meta = meta;
+  920	        if exec.concludes_turn() {
+  921	            result.concludes_turn = Some(true);
+  922	        }
+  923	        Ok(self.mark_canonical(exec, self.materialize_final_result(result)))
+  924	    }
+  925	
+
+===== exact candidate 71192adb8480ad4c6102f808a241edc620829e61 rust/crates/api/session-controller/src/units/u002/composer.rs:940-965 — worker prompt merge call =====
+  940	                let messages = decision
+  941	                    .get("messages")
+  942	                    .and_then(Value::as_array)
+  943	                    .ok_or_else(|| {
+  944	                        failure(
+  945	                            "JS_PRE_STEP_INVALID_DECISION",
+  946	                            "enter decision has no messages array",
+  947	                        )
+  948	                    })?
+  949	                    .iter()
+  950	                    .map(loop_message_from_user)
+  951	                    .collect::<Result<Vec<_>, _>>()?;
+  952	                self.session.merge_worker_prompt(outcome.prompt_sections)?;
+  953	                Ok(PreStepDecision::Enter {
+  954	                    messages,
+  955	                    starts_request_series: decision
+  956	                        .get("startsRequestSeries")
+  957	                        .and_then(Value::as_bool)
+  958	                        .unwrap_or(starts_request_series),
+  959	                })
+  960	            }
+  961	            other => Err(failure(
+  962	                "JS_PRE_STEP_INVALID_DECISION",
+  963	                format!("agent pre-step waterfall returned invalid kind {other:?}"),
+  964	            )),
+  965	        }
+
+===== exact candidate 71192adb8480ad4c6102f808a241edc620829e61 rust/crates/api/session-controller/src/units/u002/composer.rs:1039-1100 — worker/native system prompt merge =====
+ 1039	    fn native_runtime_sections(
+ 1040	        &self,
+ 1041	        assembly: &PromptAssembly,
+ 1042	    ) -> Result<Option<Vec<RuntimeSnapshotSection>>, Failure> {
+ 1043	        let sections = runtime_sections(assembly)?;
+ 1044	        Ok((!self.js_runtime_context || !sections.is_empty()).then_some(sections))
+ 1045	    }
+ 1046	
+ 1047	    fn merge_worker_prompt(&self, sections: Vec<Value>) -> Result<(), Failure> {
+ 1048	        if sections.is_empty() {
+ 1049	            return Ok(());
+ 1050	        }
+ 1051	        let mut capture = self
+ 1052	            .prompt_capture
+ 1053	            .lock()
+ 1054	            .expect("prompt capture lock poisoned");
+ 1055	        let Some(capture) = capture.as_mut() else {
+ 1056	            return Err(failure(
+ 1057	                "SYSTEM_PROMPT_ASSEMBLY_FAILED",
+ 1058	                "missing native prompt capture",
+ 1059	            ));
+ 1060	        };
+ 1061	        if capture.sections.iter().any(RenderedSection::is_complete) {
+ 1062	            return Ok(());
+ 1063	        }
+ 1064	        let assembly = PromptAssembly {
+ 1065	            sections: sections
+ 1066	                .into_iter()
+ 1067	                .map(dsh_prelude::serde_json::from_value::<AssembledSection>)
+ 1068	                .collect::<Result<_, _>>()
+ 1069	                .map_err(|error| failure("SYSTEM_PROMPT_ASSEMBLY_FAILED", error.to_string()))?,
+ 1070	            contexts: Vec::new(),
+ 1071	            variables: Default::default(),
+ 1072	        };
+ 1073	        let mut worker = rendered_sections(&assembly)?;
+ 1074	        worker.retain(|section| {
+ 1075	            !capture
+ 1076	                .sections
+ 1077	                .iter()
+ 1078	                .any(|native| native.name() == section.name())
+ 1079	        });
+ 1080	        let complete = worker.iter().filter(|section| section.is_complete()).count();
+ 1081	        match complete {
+ 1082	            0 => capture.sections.extend(worker),
+ 1083	            1 => {
+ 1084	                capture.sections = worker
+ 1085	                    .into_iter()
+ 1086	                    .filter(RenderedSection::is_complete)
+ 1087	                    .collect();
+ 1088	            }
+ 1089	            _ => {
+ 1090	                return Err(failure(
+ 1091	                    "SYSTEM_PROMPT_ASSEMBLY_FAILED",
+ 1092	                    "multiple complete prompt sections",
+ 1093	                ));
+ 1094	            }
+ 1095	        }
+ 1096	        sort_sections(&mut capture.sections);
+ 1097	        Ok(())
+ 1098	    }
+ 1099	}
+ 1100	
+
+===== exact candidate 71192adb8480ad4c6102f808a241edc620829e61 rust/crates/client/ui-tool/src/units/u127a/cards.rs:145-230 — GPUI read card meta derivation =====
+  145	    })
+  146	}
+  147	
+  148	enum AppliedDiffs {
+  149	    Diffs(Vec<DiffHunk>),
+  150	    Empty,
+  151	}
+  152	
+  153	fn applied_diffs(meta: Option<&Value>) -> Option<AppliedDiffs> {
+  154	    let record = meta?.as_object()?;
+  155	    let diffs = record.get("diffs")?;
+  156	    let array = diffs.as_array()?;
+  157	    if array.is_empty() {
+  158	        return Some(AppliedDiffs::Empty);
+  159	    }
+  160	    narrow_diffs(diffs).map(AppliedDiffs::Diffs)
+  161	}
+  162	
+  163	/// Derive running or applied file-mutation diffs.
+  164	pub fn diff_card_model(block: &ToolCallBlock) -> Option<DiffCardModel> {
+  165	    if block.parent_call_id().is_some() {
+  166	        return None;
+  167	    }
+  168	    let intended = intended_diff(block);
+  169	    if intended.is_none() {
+  170	        let result = block.result()?;
+  171	        if result.is_error {
+  172	            return None;
+  173	        }
+  174	        return match applied_diffs(result.meta.as_ref()) {
+  175	            Some(AppliedDiffs::Diffs(diffs)) => Some(DiffCardModel {
+  176	                card: DiffCardProps { diffs },
+  177	            }),
+  178	            _ => None,
+  179	        };
+  180	    }
+  181	    let intended = intended?;
+  182	    if !block.is_result() {
+  183	        return Some(DiffCardModel {
+  184	            card: DiffCardProps {
+  185	                diffs: vec![intended.diff],
+  186	            },
+  187	        });
+  188	    }
+  189	    if intended.tool == "str_replace_editor" {
+  190	        return None;
+  191	    }
+  192	    let result = block.result()?;
+  193	    if result.is_error {
+  194	        return None;
+  195	    }
+  196	    match applied_diffs(result.meta.as_ref()) {
+  197	        None | Some(AppliedDiffs::Empty) => {
+  198	            if intended.tool == "write" {
+  199	                Some(DiffCardModel {
+  200	                    card: DiffCardProps {
+  201	                        diffs: vec![intended.diff],
+  202	                    },
+  203	                })
+  204	            } else {
+  205	                None
+  206	            }
+  207	        }
+  208	        Some(AppliedDiffs::Diffs(diffs)) => {
+  209	            let recorded = recorded_absolute_path(result.meta.as_ref(), "path");
+  210	            Some(DiffCardModel {
+  211	                card: DiffCardProps {
+  212	                    diffs: diffs
+  213	                        .into_iter()
+  214	                        .map(|mut diff| {
+  215	                            if Some(&diff.path) == recorded.as_ref() {
+  216	                                diff.path = intended.diff.path.clone();
+  217	                            }
+  218	                            diff
+  219	                        })
+  220	                        .collect(),
+  221	                },
+  222	            })
+  223	        }
+  224	    }
+  225	}
+  226	
+  227	/// One numbered line retained by the read primitive.
+  228	#[derive(Clone, Debug, PartialEq, Eq)]
+  229	pub struct ReadBlockLine {
+  230	    pub number: usize,
+
+===== exact candidate 71192adb8480ad4c6102f808a241edc620829e61 rust/crates/client/ui-tool/src/units/u127a/cards.rs:270-335 — GPUI read card continuation =====
+  270	    let valid_limit = args
+  271	        .get("limit")
+  272	        .is_none_or(|value| positive_integer(value).is_some());
+  273	    valid_path && valid_offset && valid_limit
+  274	}
+  275	
+  276	fn read_meta(meta: Option<&Value>) -> Option<ReadMeta> {
+  277	    let record = meta?.as_object()?;
+  278	    let path = record.get("path")?.as_str()?.to_string();
+  279	    let offset = positive_integer(record.get("offset")?)?;
+  280	    let total_lines = record.get("totalLines")?.as_u64()? as usize;
+  281	    let lines_value = record.get("lines")?.as_array()?;
+  282	    let lang = match record.get("lang") {
+  283	        None => None,
+  284	        Some(value) => Some(value.as_str()?.to_string()),
+  285	    };
+  286	    let mut narrowed = Vec::new();
+  287	    let mut previous = offset - 1;
+  288	    for line in lines_value {
+  289	        let object = line.as_object()?;
+  290	        let number = positive_integer(object.get("number")?)?;
+  291	        if number <= previous || number > total_lines {
+  292	            return None;
+  293	        }
+  294	        let text = object.get("text")?.as_str()?.to_string();
+  295	        previous = number;
+  296	        narrowed.push(ReadBlockLine { number, text });
+  297	    }
+  298	    Some(ReadMeta {
+  299	        path,
+  300	        offset,
+  301	        lines: narrowed,
+  302	        total_lines,
+  303	        lang,
+  304	    })
+  305	}
+  306	
+  307	/// The one-based line one `read` call was about, from its arguments.
+  308	pub fn read_call_line(block: &ToolCallBlock) -> Option<usize> {
+  309	    if !valid_read_call(block) {
+  310	        return None;
+  311	    }
+  312	    let (_, args) = parsed_tool_call(block)?;
+  313	    positive_integer(args.get("offset")?)
+  314	}
+  315	
+  316	/// Derive a settled root read card after validating persisted metadata.
+  317	pub fn read_card_model(
+  318	    block: &ToolCallBlock,
+  319	    session_cwd: Option<&str>,
+  320	    home: Option<&str>,
+  321	) -> Option<ReadCardModel> {
+  322	    if block.parent_call_id().is_some() {
+  323	        return None;
+  324	    }
+  325	    let result = block.result()?;
+  326	    if result.is_error || !valid_read_call(block) {
+  327	        return None;
+  328	    }
+  329	    let meta = read_meta(result.meta.as_ref())?;
+  330	    let text = single_result_text(result)?;
+  331	    let pattern =
+  332	        Regex::new(r"^<path>[^\n]*</path>\n<type>file</type>\n<content>\n([\s\S]*)\n</content>$")
+  333	            .ok()?;
+  334	    let body = pattern.captures(text)?.get(1)?.as_str();
+  335	    let _ = body;
+
+===== exact candidate 71192adb8480ad4c6102f808a241edc620829e61 rust/crates/client/ui-tool/src/units/u127b/cards.rs:65-132 — GPUI diff card meta derivation =====
+   65	}
+   66	
+   67	/// The line one `read` call was about, from its arguments.
+   68	pub fn read_call_line(block: &ToolCallBlock) -> Option<usize> {
+   69	    let args = valid_read_call(block)?;
+   70	    positive_integer(args.get("offset")?)
+   71	}
+   72	
+   73	/// Derive a settled root read card after validating persisted metadata and the
+   74	/// model-facing read envelope.
+   75	pub fn read_card_model(
+   76	    block: &ToolCallBlock,
+   77	    session_cwd: Option<&str>,
+   78	    home: Option<&str>,
+   79	) -> Option<ReadCardModel> {
+   80	    let ToolCallBlock::Result(result) = block else {
+   81	        return None;
+   82	    };
+   83	    if result.parent_call_id.is_some() || result.is_error || valid_read_call(block).is_none() {
+   84	        return None;
+   85	    }
+   86	    let meta = result.meta.as_ref()?.as_object()?;
+   87	    let path = meta.get("path")?.as_str()?;
+   88	    let offset = positive_integer(meta.get("offset")?)?;
+   89	    let total_lines_value = meta.get("totalLines")?;
+   90	    let total_lines_number = total_lines_value.as_f64()?;
+   91	    if total_lines_number.fract() != 0.0 || total_lines_number < 0.0 {
+   92	        return None;
+   93	    }
+   94	    let total_lines = total_lines_number as usize;
+   95	    let lines_value = meta.get("lines")?.as_array()?;
+   96	    if let Some(lang) = meta.get("lang")
+   97	        && !lang.is_string()
+   98	    {
+   99	        return None;
+  100	    }
+  101	    let mut lines = Vec::new();
+  102	    let mut previous = offset.saturating_sub(1);
+  103	    for line in lines_value {
+  104	        let line = line.as_object()?;
+  105	        let number = positive_integer(line.get("number")?)?;
+  106	        if number <= previous || number > total_lines {
+  107	            return None;
+  108	        }
+  109	        previous = number;
+  110	        lines.push(ReadBlockLine {
+  111	            number,
+  112	            text: line.get("text")?.as_str()?.to_string(),
+  113	        });
+  114	    }
+  115	    let text = u127a::single_result_text(result)?;
+  116	    let envelope = Regex::new(
+  117	        r"(?u)^<path>[^\n]*</path>\n<type>file</type>\n<content>\n([\s\S]*)\n</content>$",
+  118	    )
+  119	    .ok()?;
+  120	    envelope.captures(text)?;
+  121	    Some(ReadCardModel {
+  122	        label: display_path(path, session_cwd, home),
+  123	        lines,
+  124	        total_lines,
+  125	        lang: meta.get("lang").and_then(Value::as_str).map(str::to_string),
+  126	    })
+  127	}
+  128	
+  129	/// One grouped grep match.
+  130	#[derive(Clone, Debug, Eq, PartialEq)]
+  131	pub struct SearchMatch {
+  132	    /// One-based line number.
+
+===== exact candidate 71192adb8480ad4c6102f808a241edc620829e61 rust/crates/bundle/web-app/oracle/presets/standard.patch.yml:20-35 — candidate standard preset tool-fs patch =====
+   20	            name: '@deepseek-ai/dsh-time-context'
+   21	          - id: tool-bash
+   22	            name: '@deepseek-ai/dsh-tool-bash'
+   23	            disabled: !!js process.platform === 'win32'
+   24	          - id: tool-pwsh
+   25	            name: '@deepseek-ai/dsh-tool-pwsh'
+   26	            disabled: !!js process.platform !== 'win32'
+   27	          - id: tool-fs
+   28	            name: '@deepseek-ai/dsh-tool-fs'
+   29	            config:
+   30	              applyPatch: true
+   31	          - id: tool-fs-search
+   32	            name: '@deepseek-ai/dsh-tool-fs-search'
+   33	            config:
+   34	              sampleOverCapGlobResults: false
+   35	          - id: tool-jobs
+
+===== supplemental composition excerpts =====
+
+===== exact candidate 71192adb8480ad4c6102f808a241edc620829e61 rust/apps/dsh/src/desktop_remote.rs:770-815 — desktop production passes profile_tooling but calls open_with_options =====
+  770	pub async fn install_desktop_remote(
+  771	    router: &mut RpcRouter,
+  772	    state_root: &Path,
+  773	    llm_runtime: Option<Arc<LlmRuntime>>,
+  774	    default_model: Option<Arc<AgentDefaultModelConfig>>,
+  775	    agent_presets: Option<Arc<AgentPresetRegistry>>,
+  776	    permission_presets: Option<PermissionPresetComposition>,
+  777	    plugin_manager: Option<Arc<PluginManager>>,
+  778	    profile: Option<DesktopProfileRuntime>,
+  779	) -> anyhow::Result<Arc<TypertGatewayRuntime>> {
+  780	    let profile_tooling = profile.as_ref()
+  781	        .map(|profile| {
+  782	            let presets = agent_presets.clone().ok_or_else(|| {
+  783	                anyhow::anyhow!("booted desktop profile does not provide agentPresets")
+  784	            })?;
+  785	            Ok::<_, anyhow::Error>(dsh_app_web::backend::ProfileTooling {
+  786	                tools: profile.tools.clone(),
+  787	                presets,
+  788	                agents: profile.agents.clone(),
+  789	            })
+  790	        })
+  791	        .transpose()?;
+  792	    let backend = dsh_app_web::backend::BrowserBackend::open_with_options(
+  793	        state_root,
+  794	        dsh_app_web::backend::BrowserBackendOptions {
+  795	            compose_plugin_manager: false,
+  796	            profile_tooling,
+  797	            profile_llm: llm_runtime.clone(),
+  798	            command_runtime: profile.as_ref().map(|profile| profile.commands.clone()),
+  799	            profile_settings: profile
+  800	                .as_ref()
+  801	                .and_then(|profile| profile.provider_settings.clone())
+  802	                .map(|forms| {
+  803	                    (
+  804	                        crate::settings_profile::PROVIDER_NAMESPACES,
+  805	                        Arc::new(forms)
+  806	                            as Arc<
+  807	                                dyn dsh_api_settings_controller::units::u006b::SettingsFormsPort,
+  808	                            >,
+  809	                    )
+  810	                }),
+  811	            ..dsh_app_web::backend::BrowserBackendOptions::default()
+  812	        },
+  813	    )
+  814	    .await
+  815	    .map_err(|error| anyhow::anyhow!("desktop host backend failed to open: {error}"))?;
+
+===== exact candidate 71192adb8480ad4c6102f808a241edc620829e61 rust/apps/web/src/backend.rs:2460-2476 — open_with_options hardcodes no full profile runtime =====
+ 2460	    }
+ 2461	
+ 2462	    pub async fn open_with_options(
+ 2463	        state_root: &Path,
+ 2464	        options: BrowserBackendOptions,
+ 2465	    ) -> Result<Arc<Self>, String> {
+ 2466	        Self::open_with_profile(state_root, options, None).await
+ 2467	    }
+ 2468	
+ 2469	    async fn open_with_profile(
+ 2470	        state_root: &Path,
+ 2471	        options: BrowserBackendOptions,
+ 2472	        profile: Option<(&dsh_cordis::Runtime, &mut TypertGatewayDispatcher)>,
+ 2473	    ) -> Result<Arc<Self>, String> {
+ 2474	        let profile_settings = options.profile_settings.map(|(namespaces, owner)| {
+ 2475	            (namespaces.iter().map(|ns| (*ns).to_owned()).collect(), owner)
+ 2476	        }).or_else(|| profile.as_ref().and_then(|(runtime, _)| native_models_settings(runtime)));
+
+===== exact candidate 71192adb8480ad4c6102f808a241edc620829e61 rust/apps/web/src/backend.rs:2620-2643 — desktop profile tooling path =====
+ 2620	        let standalone_tooling = profile.as_ref().map(|(profile, _)| {
+ 2621	            Ok::<_, String>(ProfileTooling {
+ 2622	                tools: profile.get::<ToolRegistry>("tools").ok_or("web profile has no tools service")?,
+ 2623	                presets: profile.get("agentPresets").ok_or("web profile has no agentPresets service")?,
+ 2624	                agents: runtime.agents(),
+ 2625	            })
+ 2626	        }).transpose()?;
+ 2627	        let (tool_registry, live_presets, builtin_tool_registrations) =
+ 2628	            match standalone_tooling.or(options.profile_tooling) {
+ 2629	                Some(profile) => {
+ 2630	                    if options.legacy_tools.is_some() {
+ 2631	                        return Err(
+ 2632	                            "profile tooling and standalone legacy tooling are mutually exclusive"
+ 2633	                                .into(),
+ 2634	                        );
+ 2635	                    }
+ 2636	                    (profile.tools, Some(profile.presets), Vec::new())
+ 2637	                }
+ 2638	                None => {
+ 2639	                    let registry = Arc::new(ToolRegistry::new());
+ 2640	                    let bash = register_native_bash_tool(&registry)?;
+ 2641	                    (registry, None, vec![bash])
+ 2642	                }
+ 2643	            };
+
+===== exact candidate 71192adb8480ad4c6102f808a241edc620829e61 rust/apps/web/src/backend.rs:2669-2695 — systemPrompt/jsBridge attached only in full-profile branch =====
+ 2669	        let profile_llm = options
+ 2670	            .profile_llm
+ 2671	            .or_else(|| profile.as_ref().and_then(|(profile, _)| profile.get::<LlmRuntime>("llm")));
+ 2672	        let mut turn_composition = TurnCompositionServices::nvidia_nim_with_api_key_resolver(
+ 2673	            tool_registry,
+ 2674	            api_key_resolver.clone(),
+ 2675	            profile_llm.clone(),
+ 2676	        );
+ 2677	        let profile_commands = profile.as_ref().and_then(|(profile, _)| profile.get("commands"));
+ 2678	        let profile_plugin_manager = profile
+ 2679	            .as_ref()
+ 2680	            .and_then(|(profile, _)| profile.get::<PluginManager>("pluginManager"));
+ 2681	        let preset_dispatcher = if let Some((profile, dispatcher)) = profile {
+ 2682	            let system_prompt = profile.get::<SystemPrompt>("systemPrompt").ok_or("web profile has no systemPrompt service")?;
+ 2683	            turn_composition = turn_composition.with_system_prompt(system_prompt);
+ 2684	            let bridge = profile.get::<dsh_cordis::js_bridge::JsCompatFacade>(dsh_cordis::js_bridge::JS_BRIDGE_SERVICE_KEY)
+ 2685	                .ok_or("web profile has no JS compatibility bridge")?;
+ 2686	            turn_composition = turn_composition.with_js_bridge(bridge.bridge().clone());
+ 2687	            let registry = live_presets.as_ref().ok_or("web profile has no agentPresets service")?;
+ 2688	            turn_composition = turn_composition.with_preset_registry(registry.clone());
+ 2689	            let default = registry.resolve(None).await.map_err(|error| error.to_string())?;
+ 2690	            if let Some(error) = default.broken {
+ 2691	                return Err(format!("Agent preset {} is unavailable: {error}", default.id));
+ 2692	            }
+ 2693	            Some(dispatcher)
+ 2694	        } else {
+ 2695	            None
+
+===== exact candidate 71192adb8480ad4c6102f808a241edc620829e61 rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:292-335 — native sandboxPolicy service production =====
+  292	struct SandboxPolicyPlugin {
+  293	    default_mode: SandboxMode,
+  294	    workspace_root: PathBuf,
+  295	    additional_writable_roots: Vec<PathBuf>,
+  296	}
+  297	
+  298	#[async_trait]
+  299	impl Plugin for SandboxPolicyPlugin {
+  300	    fn name(&self) -> &'static str {
+  301	        "sandbox-policy"
+  302	    }
+  303	
+  304	    async fn apply(&self, ctx: &Context) -> Result<()> {
+  305	        let projections = ctx
+  306	            .get::<SessionProjectionRuntime>("sessionProjectionRuntime")
+  307	            .ok_or_else(|| {
+  308	                anyhow!("sandbox-policy: missing required service sessionProjections")
+  309	            })?;
+  310	        projections
+  311	            .register(sandbox_mode_projection_definition())
+  312	            .map_err(dsh_prelude::anyhow::Error::msg)?;
+  313	        let projection_registry = projections.registry().clone();
+  314	        ctx.effect(move || async move {
+  315	            projection_registry.release(SANDBOX_MODE_PROJECTION_KEY);
+  316	        })?;
+  317	        let service = Arc::new(SandboxPolicyService::new(
+  318	            self.default_mode,
+  319	            self.workspace_root.clone(),
+  320	            self.additional_writable_roots.clone(),
+  321	            projections,
+  322	        )?);
+  323	        ctx.provide("sandboxPolicy", service.clone())?;
+  324	        let system_prompt = ctx
+  325	            .get::<SystemPrompt>("systemPrompt")
+  326	            .ok_or_else(|| anyhow!("sandbox-policy: missing required service systemPrompt"))?;
+  327	        system_prompt
+  328	            .context(
+  329	                ctx,
+  330	                None,
+  331	                PromptContext {
+  332	                    name: "sandbox:policy".into(),
+  333	                    order: SANDBOX_POLICY_CONTEXT_ORDER,
+  334	                    text: ContributionText::Dynamic(Arc::new(move |_context| {
+  335	                        // Oracle behavior for an agentless assembly is empty text. The Rust
+
+===== exact candidate 71192adb8480ad4c6102f808a241edc620829e61 rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:660-718 — native sandbox factory registration =====
+  660	    registry.register_default(
+  661	        "@deepseek-ai/dsh-subprocess-local",
+  662	        Arc::new(SubprocessLocalFactory),
+  663	    );
+  664	    registry.register_default(
+  665	        "@deepseek-ai/dsh-sandbox-local",
+  666	        Arc::new(SandboxLocalFactory),
+  667	    );
+  668	    registry.register_default(
+  669	        "@deepseek-ai/dsh-sandbox-policy",
+  670	        Arc::new(SandboxPolicyFactory([
+  671	            "sessionProjections".into(),
+  672	            "systemPrompt".into(),
+  673	        ])),
+  674	    );
+  675	    registry.register_default("@deepseek-ai/dsh-shell-env", Arc::new(ShellEnvFactory));
+  676	    registry.register_default(
+  677	        "@deepseek-ai/dsh-bash-sandbox",
+  678	        Arc::new(BashSandboxFactory([
+  679	            "subprocess".into(),
+  680	            "sandbox".into(),
+  681	            "sandboxPolicy".into(),
+  682	        ])),
+  683	    );
+  684	    registry.register_default(
+  685	        "@deepseek-ai/dsh-pwsh-sandbox",
+  686	        Arc::new(PwshSandboxFactory([
+  687	            "subprocess".into(),
+  688	            "sandbox".into(),
+  689	            "sandboxPolicy".into(),
+  690	        ])),
+  691	    );
+  692	    registry.register_default(
+  693	        "@deepseek-ai/dsh-tool-bash",
+  694	        Arc::new(ShellToolFactory {
+  695	            kind: ShellToolKind::Bash,
+  696	            required: [
+  697	                "tools".into(),
+  698	                "shell".into(),
+  699	                "systemPrompt".into(),
+  700	                "shellEnv".into(),
+  701	                "sandboxPolicy".into(),
+  702	            ],
+  703	        }),
+  704	    );
+  705	    registry.register_default(
+  706	        "@deepseek-ai/dsh-tool-pwsh",
+  707	        Arc::new(ShellToolFactory {
+  708	            kind: ShellToolKind::Pwsh,
+  709	            required: [
+  710	                "tools".into(),
+  711	                "shell".into(),
+  712	                "systemPrompt".into(),
+  713	                "shellEnv".into(),
+  714	                "sandboxPolicy".into(),
+  715	            ],
+  716	        }),
+  717	    );
+  718	}
+
+===== exact candidate 71192adb8480ad4c6102f808a241edc620829e61 rust/crates/cordis/src/js_bridge/node_worker.rs:5132-5205 — worker projected service list lacks sandboxPolicy/fs =====
+ 5132	  if (typeof startupHost === 'string' && startupHost.length > 0) {
+ 5133	    bridgeBindHost = startupHost;
+ 5134	  }
+ 5135	  const names = scope?.serviceNames ?? [];
+ 5136	  if (names.includes('tools') && serviceRegistry.tools === undefined) {
+ 5137	    serviceRegistry.tools = makeToolsProjection();
+ 5138	    serviceOwners.set('tools', 'bridge-projection');
+ 5139	  }
+ 5140	  if (names.includes('systemPrompt') && serviceRegistry.systemPrompt === undefined) {
+ 5141	    serviceRegistry.systemPrompt = makeSystemPromptProjection();
+ 5142	    serviceOwners.set('systemPrompt', 'bridge-projection');
+ 5143	  }
+ 5144	  if (names.includes('commands') && serviceRegistry.commands === undefined) {
+ 5145	    serviceRegistry.commands = makeCommandsProjection();
+ 5146	    serviceOwners.set('commands', 'bridge-projection');
+ 5147	  }
+ 5148	  if (names.includes('sessionProjections') && serviceRegistry.sessionProjections === undefined) {
+ 5149	    serviceRegistry.sessionProjections = makeSessionProjectionsProjection();
+ 5150	    serviceOwners.set('sessionProjections', 'bridge-projection');
+ 5151	  }
+ 5152	  if (names.includes('workingDirectory') && serviceRegistry.workingDirectory === undefined) {
+ 5153	    serviceRegistry.workingDirectory = makeWorkingDirectoryProjection(scope);
+ 5154	    serviceOwners.set('workingDirectory', 'bridge-projection');
+ 5155	  }
+ 5156	  if ((names.includes('connection') || names.includes('connection.authentication')) && serviceRegistry.connection === undefined) {
+ 5157	    serviceRegistry.connection = makeConnectionProjection();
+ 5158	    serviceOwners.set('connection', 'bridge-projection');
+ 5159	  }
+ 5160	  if (names.includes('connection.authentication') && serviceRegistry['connection.authentication'] === undefined) {
+ 5161	    serviceRegistry['connection.authentication'] = {};
+ 5162	    serviceOwners.set('connection.authentication', 'bridge-projection');
+ 5163	  }
+ 5164	  if (names.includes('webServer') && serviceRegistry.webServer === undefined) {
+ 5165	    serviceRegistry.webServer = makeWebServerProjection(scope);
+ 5166	    serviceOwners.set('webServer', 'bridge-projection');
+ 5167	  }
+ 5168	  if (names.includes('webApp') && serviceRegistry.webApp === undefined) {
+ 5169	    serviceRegistry.webApp = {
+ 5170	      getAdvertisedUrl() {
+ 5171	        if (webAppUrl === undefined) throw new Error('Web App listener is not ready');
+ 5172	        return webAppUrl;
+ 5173	      },
+ 5174	    };
+ 5175	    serviceOwners.set('webApp', 'bridge-projection');
+ 5176	  }
+ 5177	  if (names.includes('connection') && serviceRegistry.connection === undefined) {
+ 5178	    serviceRegistry.connection = makeConnectionProjection();
+ 5179	    serviceOwners.set('connection', 'bridge-projection');
+ 5180	  }
+ 5181	  if (names.includes('llm') && serviceRegistry.llm === undefined) {
+ 5182	    serviceRegistry.llm = makeLlmProjection();
+ 5183	    serviceOwners.set('llm', 'bridge-projection');
+ 5184	  }
+ 5185	  if (names.includes('approval') && serviceRegistry.approval === undefined) {
+ 5186	    serviceRegistry.approval = makeApprovalProjection();
+ 5187	    serviceOwners.set('approval', 'bridge-projection');
+ 5188	  }
+ 5189	  if (names.includes('credentials') && serviceRegistry.credentials === undefined) {
+ 5190	    serviceRegistry.credentials = makeCredentialsProjection();
+ 5191	    serviceOwners.set('credentials', 'bridge-projection');
+ 5192	  }
+ 5193	  if (names.includes('loader') && serviceRegistry.loader === undefined) {
+ 5194	    serviceRegistry.loader = getWorkerRootContext().loader;
+ 5195	    serviceOwners.set('loader', 'bridge-projection');
+ 5196	  }
+ 5197	  if (names.includes('agents') && serviceRegistry.agents === undefined) {
+ 5198	    serviceRegistry.agents = makeAgentsProjection();
+ 5199	    serviceOwners.set('agents', 'bridge-projection');
+ 5200	  }
+ 5201	  if (names.includes('subagents') && serviceRegistry.subagents === undefined) {
+ 5202	    serviceRegistry.subagents = makeSubagentsProjection();
+ 5203	    serviceOwners.set('subagents', 'bridge-projection');
+ 5204	  }
+ 5205	  if (scope?.services?.subagentSnapshot !== undefined) {
+
+===== exact candidate 71192adb8480ad4c6102f808a241edc620829e61 rust/crates/api/session-controller/src/units/u002/composer.rs:2434-2444 — default composition starts with an empty SystemPrompt =====
+ 2434	                .ok()
+ 2435	                .map(Arc::new);
+ 2436	        Self {
+ 2437	            model,
+ 2438	            tool_registry,
+ 2439	            system_prompt: Arc::new(SystemPrompt::new()),
+ 2440	            default_executor,
+ 2441	            js_bridge: None,
+ 2442	            preset_registry: None,
+ 2443	        }
+ 2444	    }

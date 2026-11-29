@@ -1,0 +1,238 @@
+{
+ "generated_at": "2026-11-29T13:23:03Z",
+ "runtime_status": "completed-with-backend-environment-error",
+ "binary": "/Users/devin/dsh-fleet56-runtime/dsh-gpui",
+ "binary_sha256": "965e85259f389591618204ccfee23d5094fd0c920e309c7a8c6d54995f8f1461",
+ "interactions": [
+  {
+   "args": [
+    "activate",
+    "82802"
+   ],
+   "returncode": 0,
+   "stdout": "",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "metrics",
+    "82802"
+   ],
+   "returncode": 0,
+   "stdout": "(160, 190, 1280, 820)",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "key",
+    "43",
+    "command down"
+   ],
+   "returncode": 0,
+   "stdout": "",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "scroll",
+    "900",
+    "700",
+    "-120"
+   ],
+   "returncode": 0,
+   "stdout": "",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "scroll",
+    "900",
+    "700",
+    "-120"
+   ],
+   "returncode": 0,
+   "stdout": "",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "click",
+    "1114",
+    "586"
+   ],
+   "returncode": 0,
+   "stdout": "",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "key",
+    "125"
+   ],
+   "returncode": 0,
+   "stdout": "",
+   "stderr": ""
+  },
+  {
+   "args": [
+    "key",
+    "36"
+   ],
+   "returncode": 0,
+   "stdout": "",
+   "stderr": ""
+  }
+ ],
+ "screenshots": [
+  {
+   "file": "screenshots/00-initial.png",
+   "time": "2026-11-29T13:22:56Z",
+   "sha256": "52ab3c833e39d00b27cd8d84d2b230954621699035fd8957fe9e46265c6b811b",
+   "bytes": 1498322,
+   "capture": {
+    "args": [
+     "shot",
+     "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/settings-chat-effects-popovers/screenshots/00-initial.png"
+    ],
+    "returncode": 0,
+    "stdout": "",
+    "stderr": ""
+   }
+  },
+  {
+   "file": "screenshots/01-settings-open.png",
+   "time": "2026-11-29T13:22:57Z",
+   "sha256": "3ac52174a42b01ca50c700a13e7810527544d3acc693841d049bf05278ab977e",
+   "bytes": 1477535,
+   "capture": {
+    "args": [
+     "shot",
+     "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/settings-chat-effects-popovers/screenshots/01-settings-open.png"
+    ],
+    "returncode": 0,
+    "stdout": "",
+    "stderr": ""
+   }
+  },
+  {
+   "file": "screenshots/02-settings-scrolled.png",
+   "time": "2026-11-29T13:22:58Z",
+   "sha256": "562be59fa3f7f63f5dc2df8badba5b4be787c448170006e7fccb02ae7ce57741",
+   "bytes": 1485063,
+   "capture": {
+    "args": [
+     "shot",
+     "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/settings-chat-effects-popovers/screenshots/02-settings-scrolled.png"
+    ],
+    "returncode": 0,
+    "stdout": "",
+    "stderr": ""
+   }
+  },
+  {
+   "file": "screenshots/03-settings-scrolled-more.png",
+   "time": "2026-11-29T13:22:59Z",
+   "sha256": "8f375c432c4fd753d54b711e93524bbdb557811892915643904450bf1a0cd396",
+   "bytes": 1490254,
+   "capture": {
+    "args": [
+     "shot",
+     "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/settings-chat-effects-popovers/screenshots/03-settings-scrolled-more.png"
+    ],
+    "returncode": 0,
+    "stdout": "",
+    "stderr": ""
+   }
+  },
+  {
+   "file": "screenshots/04-interaction-settings.png",
+   "time": "2026-11-29T13:22:59Z",
+   "sha256": "512799d49b19c70dc4a73aa41025d7b1879ca69faea61c4bc9fa04128ec1e2d9",
+   "bytes": 1490583,
+   "capture": {
+    "args": [
+     "shot",
+     "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/settings-chat-effects-popovers/screenshots/04-interaction-settings.png"
+    ],
+    "returncode": 0,
+    "stdout": "",
+    "stderr": ""
+   }
+  },
+  {
+   "file": "screenshots/05-disconnected-click-no-menu.png",
+   "time": "2026-11-29T13:23:00Z",
+   "sha256": "d484c2df099ab9b111a1e6a6c98a0206400b3077689b348de5eef28dce9b26a9",
+   "bytes": 1490238,
+   "capture": {
+    "args": [
+     "shot",
+     "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/settings-chat-effects-popovers/screenshots/05-enter-menu-open.png"
+    ],
+    "returncode": 0,
+    "stdout": "",
+    "stderr": ""
+   }
+  },
+  {
+   "file": "screenshots/06-disconnected-after-down.png",
+   "time": "2026-11-29T13:23:01Z",
+   "sha256": "d484c2df099ab9b111a1e6a6c98a0206400b3077689b348de5eef28dce9b26a9",
+   "bytes": 1490238,
+   "capture": {
+    "args": [
+     "shot",
+     "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/settings-chat-effects-popovers/screenshots/06-enter-menu-after-down.png"
+    ],
+    "returncode": 0,
+    "stdout": "",
+    "stderr": ""
+   }
+  },
+  {
+   "file": "screenshots/07-disconnected-after-enter.png",
+   "time": "2026-11-29T13:23:02Z",
+   "sha256": "d484c2df099ab9b111a1e6a6c98a0206400b3077689b348de5eef28dce9b26a9",
+   "bytes": 1490238,
+   "capture": {
+    "args": [
+     "shot",
+     "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/settings-chat-effects-popovers/screenshots/07-enter-menu-after-enter.png"
+    ],
+    "returncode": 0,
+    "stdout": "",
+    "stderr": ""
+   }
+  }
+ ],
+ "errors": [],
+ "launch_at": "2026-11-29T13:22:47Z",
+ "pid": 82802,
+ "poll_after_8s": null,
+ "window_metrics": "(160, 190, 1280, 820)",
+ "enter_down_visual_change": false,
+ "cleanup": {
+  "pid": 82802,
+  "term_at": "2026-11-29T13:23:02Z",
+  "final_poll": -15,
+  "process_terminated": true,
+  "temporary_profile_removed": true,
+  "finished_at": "2026-11-29T13:23:03Z"
+ },
+ "backend_ready": false,
+ "backend_error": true,
+ "runtime_validity": "exact binary launched and window/settings rendered, but the lane-private empty DSH_RUNTIME_DIR lacked package.json; backend disconnected. Screenshots remain visual corroboration for static Settings composition only. Enter-menu interaction is inconclusive because the selector was not visible/clicked. A corrected exact-runtime launch was prepared separately.",
+ "runtime_findings": [
+  {
+   "status": "corroborates F56-SCE-D18/D19",
+   "evidence": "screenshots/01-settings-open.png and screenshots/04-interaction-settings.png",
+   "detail": "Even in the disconnected first probe, exact candidate Settings General visibly shows rust-only Preferences/Chat experience grouping and language/appearance/font before permission/work-details rows."
+  },
+  {
+   "status": "inconclusive",
+   "evidence": "screenshots/05-disconnected-click-no-menu.png, 06-disconnected-after-down.png, 07-disconnected-after-enter.png are byte-identical",
+   "detail": "The Enter selector was below the visible fold in this first probe, so the click did not open a menu; these captures must not be treated as keyboard-semantics evidence."
+  }
+ ],
+ "postprocessed_at": "2026-11-29T13:26:19Z"
+}

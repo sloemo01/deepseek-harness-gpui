@@ -1,0 +1,17 @@
+{
+  "collected_at": 1795958993.763809,
+  "entries": [
+    {
+      "path": "home",
+      "type": "dir"
+    },
+    {
+      "path": "home/.dsh",
+      "type": "dir"
+    },
+    {
+      "path": "home/.dsh/storages",
+      "type": "dir"
+    }
+  ]
+}

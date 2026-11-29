@@ -1,0 +1,3 @@
+rust/apps/dsh/src/desktop_remote.rs
+rust/crates/api/session-controller/src/units/u002/composer.rs
+rust/crates/api/session-controller/tests/composer_smoke.rs

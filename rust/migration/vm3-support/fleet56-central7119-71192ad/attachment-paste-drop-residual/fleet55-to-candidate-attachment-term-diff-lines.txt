@@ -1,0 +1,5 @@
++        drop(controller);
++        drop(backend);
++        drop(backend);
++                        &mut projection.dropped_rows,
++            on:drop=move |event| {

@@ -1,0 +1,143 @@
+{
+  "collected_at": 1795958540.961209,
+  "entries": [
+    {
+      "path": "home",
+      "type": "dir"
+    },
+    {
+      "path": "home/.dsh",
+      "type": "dir"
+    },
+    {
+      "path": "home/.dsh/.anonymous-user-id",
+      "type": "file",
+      "size": 37,
+      "mtime": 1795958479.5837004
+    },
+    {
+      "path": "home/.dsh/.credentials.yaml",
+      "type": "file",
+      "size": 161,
+      "mtime": 1795958479.5990117
+    },
+    {
+      "path": "home/.dsh/legacy-runtime-resolution-loader.mjs",
+      "type": "file",
+      "size": 178835,
+      "mtime": 1795958479.5298924
+    },
+    {
+      "path": "home/.dsh/profiles",
+      "type": "dir"
+    },
+    {
+      "path": "home/.dsh/profiles/desktop",
+      "type": "dir"
+    },
+    {
+      "path": "home/.dsh/profiles/desktop/cordis.patch.yml",
+      "type": "file",
+      "size": 217,
+      "mtime": 1795958478.4480267
+    },
+    {
+      "path": "home/.dsh/profiles/desktop/cordis.yml",
+      "type": "file",
+      "size": 223,
+      "mtime": 1795958478.5119765
+    },
+    {
+      "path": "home/.dsh/profiles/desktop/desktop-backend",
+      "type": "dir"
+    },
+    {
+      "path": "home/.dsh/profiles/desktop/desktop-backend/sessions",
+      "type": "dir"
+    },
+    {
+      "path": "home/.dsh/profiles/desktop/desktop-backend/settings.json",
+      "type": "file",
+      "size": 1454,
+      "mtime": 1795958479.6489158
+    },
+    {
+      "path": "home/.dsh/profiles/desktop/desktop-backend/workspace",
+      "type": "dir"
+    },
+    {
+      "path": "home/.dsh/profiles/desktop/desktop-backend/workspace/global.json",
+      "type": "file",
+      "size": 211,
+      "mtime": 1795958479.8150065
+    },
+    {
+      "path": "home/.dsh/profiles/desktop/desktop-backend/workspace/records",
+      "type": "dir"
+    },
+    {
+      "path": "home/.dsh/profiles/desktop/desktop-backend/workspace/records/a4d25b40-31fa-463c-bd0f-db87b9b04ec9.json",
+      "type": "file",
+      "size": 211,
+      "mtime": 1795958479.8124723
+    },
+    {
+      "path": "home/.dsh/profiles/desktop/package.json",
+      "type": "file",
+      "size": 211,
+      "mtime": 1795958478.433143
+    },
+    {
+      "path": "home/.dsh/profiles/desktop/pnpm-workspace.yaml",
+      "type": "file",
+      "size": 61,
+      "mtime": 1795958478.4439533
+    },
+    {
+      "path": "instance",
+      "type": "dir"
+    },
+    {
+      "path": "instance/instance.lock",
+      "type": "file",
+      "size": 0,
+      "mtime": 1795958478.4328597
+    },
+    {
+      "path": "project",
+      "type": "dir"
+    },
+    {
+      "path": "runtime",
+      "type": "dir"
+    },
+    {
+      "path": "runtime/package.json",
+      "type": "file",
+      "size": 69,
+      "mtime": 1795958478.3592184
+    },
+    {
+      "path": "user-data",
+      "type": "dir"
+    },
+    {
+      "path": "version-project",
+      "type": "dir"
+    },
+    {
+      "path": "version-project/.env",
+      "type": "file",
+      "size": 24,
+      "mtime": 1795958478.4224298
+    },
+    {
+      "path": "web-state",
+      "type": "dir"
+    },
+    {
+      "path": "workspace",
+      "type": "dir"
+    }
+  ]
+}

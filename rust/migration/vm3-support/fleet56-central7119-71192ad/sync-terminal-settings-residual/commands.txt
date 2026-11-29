@@ -1,0 +1,37 @@
+# Exact command/evidence audit for lane sync-terminal-settings-residual
+# All artifact writes were confined to:
+# /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/sync-terminal-settings-residual
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/sync-terminal-settings-residual
+cat /Users/devin/dsh-fleet56-runtime/build-manifest.json
+ls -l /Users/devin/dsh-fleet56-runtime/dsh /Users/devin/dsh-fleet56-runtime/dsh-gpui
+shasum -a 256 /Users/devin/dsh-fleet56-runtime/dsh /Users/devin/dsh-fleet56-runtime/dsh-gpui
+stat -f '%N %Sm %z' /Users/devin/dsh-fleet56-runtime/dsh /Users/devin/dsh-fleet56-runtime/dsh-gpui
+
+# Baseline inspection (read-only):
+cat /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/sync-terminal-settings-residual/result.json
+cat /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/sync-terminal-settings-residual/evidence.md
+cat /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/sync-terminal-settings-residual/pass-fail-matrix.json
+
+# Exact-candidate read-only Git inspection; no mutable parent working-tree candidate content used:
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 973e20525b92dc7cd03d9f693c4dac30531dc9eb 71192adb8480ad4c6102f808a241edc620829e61
+git -C /Users/devin/repos/deepseek-harness-gpui diff --name-status 973e20525b92dc7cd03d9f693c4dac30531dc9eb 71192adb8480ad4c6102f808a241edc620829e61
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 973e20525b92dc7cd03d9f693c4dac30531dc9eb 71192adb8480ad4c6102f808a241edc620829e61 -- rust/apps/dsh-gpui/src rust/crates/api/session-controller/src rust/crates/api/terminal-controller/src rust/crates/client/ui-core/src rust/crates/client/ui-model-selection/src
+git -C /Users/devin/repos/deepseek-harness-gpui diff --unified=8 973e20525b92dc7cd03d9f693c4dac30531dc9eb 71192adb8480ad4c6102f808a241edc620829e61 -- rust/apps/dsh-gpui/src/main.rs
+git -C /Users/devin/repos/deepseek-harness-gpui diff --unified=8 973e20525b92dc7cd03d9f693c4dac30531dc9eb 71192adb8480ad4c6102f808a241edc620829e61 -- rust/crates/client/ui-core/src/chat/browser_transcript.rs rust/crates/api/session-controller/src/units/u002/composer.rs rust/crates/client/ui-user-questions/src/units/u123c/contract.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 71192adb8480ad4c6102f808a241edc620829e61:<path>  # used for every candidate excerpt/hash/line reference
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n "approval/request" 71192adb8480ad4c6102f808a241edc620829e61 -- rust/apps/dsh-gpui/src
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E "attachWait|attach_wait" 71192adb8480ad4c6102f808a241edc620829e61 -- rust/apps/dsh-gpui/src
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E "resetConnected|resetGeneration" 71192adb8480ad4c6102f808a241edc620829e61 -- rust/apps/dsh-gpui/src
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+git -C /Users/devin/repos/deepseek-harness status --porcelain=v1
+
+# Artifact generators/validators actually run:
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/sync-terminal-settings-residual/generate_static.py
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/sync-terminal-settings-residual/write_results.py
+python3 -m json.tool /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/sync-terminal-settings-residual/result.json >/dev/null
+python3 -m json.tool /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/sync-terminal-settings-residual/pass-fail-matrix.json >/dev/null
+
+# Runtime serialization probes; every probe found another owner's lock, so no process was launched:
+mkdir /tmp/dsh56-runtime-lock   # failed with FileExistsError; never removed or stole another lane's lock
+cat /tmp/dsh56-runtime-lock/owner

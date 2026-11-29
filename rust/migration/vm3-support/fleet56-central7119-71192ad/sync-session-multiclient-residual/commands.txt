@@ -1,0 +1,22 @@
+# Commands used by fleet56 lane sync-session-multiclient-residual
+# All Rust source facts were read from exact git object 71192adb8480ad4c6102f808a241edc620829e61.
+
+mkdir -p "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/sync-session-multiclient-residual"
+ls -la /Users/devin/dsh-fleet56-runtime/build-manifest.json /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205
+cat /Users/devin/dsh-fleet56-runtime/build-manifest.json
+ls -ld /tmp/dsh56-runtime-lock
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 71192adb8480ad4c6102f808a241edc620829e61
+git -C /Users/devin/repos/deepseek-harness-gpui show -s --format='%H %cI %s' 71192adb8480ad4c6102f808a241edc620829e61
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+python3 - <<'PY'
+# verified manifest sha256/size/mtime for /Users/devin/dsh-fleet56-runtime/dsh and dsh-gpui;
+# full reproducible verifier output is binary-verification.json
+PY
+python3 "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/sync-session-multiclient-residual/static_validate.py" > "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/sync-session-multiclient-residual/static-validate.stdout" 2> "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/sync-session-multiclient-residual/static-validate.stderr"
+git -C /Users/devin/repos/deepseek-harness-gpui diff 973e20525b92dc7cd03d9f693c4dac30531dc9eb 71192adb8480ad4c6102f808a241edc620829e61 -- rust/apps/web/src/backend.rs rust/apps/web/src/title_plane.rs rust/apps/dsh-gpui/src/remote.rs rust/apps/dsh-gpui/src/main.rs rust/crates/api/session-controller/src/units/u003/manager.rs rust/crates/api/session-controller/src/units/u003/projections.rs rust/crates/api/session-controller/src/units/u003/service.rs rust/crates/session/session-projection/src/integration.rs rust/crates/session/session-projection/src/units/u038a/mod.rs rust/crates/session/session-persistence/src/runtime.rs rust/crates/session/session-title/src/units/u037c/mod.rs rust/crates/api/session-controller/src/units/u002/commands.rs > "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/sync-session-multiclient-residual/fleet55-to-candidate-implicated.diff"
+git -C /Users/devin/repos/deepseek-harness-gpui show -s --format='commit=%H%ncommitter_date=%cI%nsubject=%s' 71192adb8480ad4c6102f808a241edc620829e61 > "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/sync-session-multiclient-residual/candidate-commit.txt"
+python3 "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/sync-session-multiclient-residual/run_runtime_locked.py"
+# The lock-owning runtime command was terminated before acquisition; it never launched a product process and never removed another lane's lock.
+ls -ld /tmp/dsh56-sync-session-multiclient-residual-runtime
+cat /tmp/dsh56-runtime-lock/owner /tmp/dsh56-runtime-lock/pid
+grep -n 'session_rename\|session/rename\|NativeSessionControl\|handle_connected\|projection_stores\|allocate_facade_token\|session/events\|title_input_projection\|session/follow' "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/sync-session-multiclient-residual/fleet55-to-candidate-implicated.diff"

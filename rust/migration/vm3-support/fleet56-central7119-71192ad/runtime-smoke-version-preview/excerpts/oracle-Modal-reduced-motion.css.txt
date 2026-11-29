@@ -1,0 +1,16 @@
+45:   background: var(--dsw-alias-bg-layer-2);
+46:   box-shadow: var(--dsw-elevation-prominent);
+47:   animation: modalEnter var(--ds-transition-duration) var(--ds-ease-in-out);
+48: }
+49: 
+50: @keyframes modalEnter {
+51:   from { opacity: 0; }
+52:   to { opacity: 1; }
+53: }
+54: 
+55: @media (prefers-reduced-motion: reduce) {
+56:   .mask::after, .dialog { animation: none; }
+57: }
+58: 
+59: .dialog:focus {
+60:   outline: none;

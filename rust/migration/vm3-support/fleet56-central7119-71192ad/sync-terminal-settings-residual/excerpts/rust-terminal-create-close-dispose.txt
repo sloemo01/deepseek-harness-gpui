@@ -1,0 +1,78 @@
+# exact candidate 71192adb8480ad4c6102f808a241edc620829e61:rust/crates/api/terminal-controller/src/units/u004c/model.rs
+
+# lines 692-766
+   692	    /// Explicitly terminate this view's process independently of its UI lifetime.
+   693	    pub async fn close(&self) -> Result<(), String> {
+   694	        let _close_operation = self.close_lock.lock().await;
+   695	        if self.state.get_snapshot().phase == TerminalViewPhase::Closed {
+   696	            return Ok(());
+   697	        }
+   698	        self.patch(TerminalViewState {
+   699	            phase: TerminalViewPhase::Closing,
+   700	            writable: false,
+   701	            error: None,
+   702	            issue: None,
+   703	            ..self.state.get_snapshot()
+   704	        });
+   705	        self.detach();
+   706	        // Even a refused or lost creation response may leave an allocation to
+   707	        // close. Join the refresh/create critical section before issuing close,
+   708	        // matching the oracle's `await this.creation` ordering.
+   709	        let _creation = self.operation_lock.lock().await;
+   710	        match self.remote.close(&self.session_id, &self.id).await {
+   711	            Ok(()) => {
+   712	                self.inventory.remove(&self.id);
+   713	                self.patch(TerminalViewState {
+   714	                    phase: TerminalViewPhase::Closed,
+   715	                    writable: false,
+   716	                    ..self.state.get_snapshot()
+   717	                });
+   718	                Ok(())
+   719	            }
+   720	            Err(error) => {
+   721	                self.fail(&error);
+   722	                Err(error)
+   723	            }
+   724	        }
+   725	    }
+   726	
+   727	    /// Stop Client work on plugin unload without closing Host terminals.
+   728	    pub async fn dispose(&self) {
+   729	        *self.mounted.lock().expect("terminal view mounted poisoned") = false;
+   730	        self.lifetime.abort("Terminal view disposed");
+   731	        self.detach();
+   732	    }
+   733	
+   734	    fn detach(&self) {
+   735	        if let Some(connection) = self
+   736	            .connection
+   737	            .lock()
+   738	            .expect("terminal view connection poisoned")
+   739	            .take()
+   740	        {
+   741	            connection.abort("Terminal attachment detached");
+   742	        }
+   743	        if let Some(task) = self
+   744	            .connector
+   745	            .lock()
+   746	            .expect("terminal view connector poisoned")
+   747	            .take()
+   748	        {
+   749	            task.abort();
+   750	        }
+   751	        if let Some(attachment) = self
+   752	            .attachment
+   753	            .lock()
+   754	            .expect("terminal view attachment poisoned")
+   755	            .take()
+   756	        {
+   757	            attachment
+   758	                .cancellation
+   759	                .abort("Terminal attachment detached");
+   760	        }
+   761	        self.pending_render
+   762	            .lock()
+   763	            .expect("terminal view render poisoned")
+   764	            .take();
+   765	        self.render_acknowledged.notify_waiters();
+   766	    }

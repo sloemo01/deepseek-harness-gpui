@@ -1,0 +1,101 @@
+Exact candidate 71192adb8480ad4c6102f808a241edc620829e61 excerpt: rust/crates/client/file-upload/src/units/u167a/client.rs
+
+### upload APIs accept cancellation tokens lines 145-209
+   145	    /// Store one file for a Session.  Owned opaque bytes and streams use the
+   146	    /// raw background route; exact bytes use the base64 Remote fallback.
+   147	    pub async fn upload(
+   148	        &self,
+   149	        session_id: SessionId,
+   150	        data: UploadData,
+   151	        name: Option<String>,
+   152	        signal: Option<CancellationToken>,
+   153	        on_progress: Option<ProgressCallback>,
+   154	    ) -> ClientUploadResult<FileUploadValue> {
+   155	        let body = match data {
+   156	            UploadData::ExactBytes(bytes) => {
+   157	                let result = self
+   158	                    .remote
+   159	                    .upload(
+   160	                        session_id,
+   161	                        EncodedFileUploadRequest {
+   162	                            data: BASE64.encode(bytes),
+   163	                            name,
+   164	                        },
+   165	                        signal,
+   166	                    )
+   167	                    .await;
+   168	                return Ok(result);
+   169	            }
+   170	            UploadData::Blob(bytes) => FileUploadBody::Blob(bytes),
+   171	            UploadData::Stream(stream) => FileUploadBody::Stream(stream),
+   172	        };
+   173	        let mut query = vec![("sessionId".to_owned(), session_id.to_string())];
+   174	        if let Some(name) = name {
+   175	            query.push(("name".to_owned(), name));
+   176	        }
+   177	        let body = self
+   178	            .post_raw(&encode_query(&query), body, signal, on_progress)
+   179	            .await?;
+   180	        parse_upload_result::<FileUploadValue>(&body)
+   181	    }
+   182	
+   183	    /// Store one prompt image for a Session through the raw background carrier.
+   184	    pub async fn upload_image(
+   185	        &self,
+   186	        session_id: SessionId,
+   187	        data: Bytes,
+   188	        media_type: ImageMediaType,
+   189	        name: Option<String>,
+   190	        signal: Option<CancellationToken>,
+   191	        on_progress: Option<ProgressCallback>,
+   192	    ) -> ClientUploadResult<ImageUploadValue> {
+   193	        let mut query = vec![
+   194	            ("sessionId".to_owned(), session_id.to_string()),
+   195	            ("mediaType".to_owned(), media_type.as_str().to_owned()),
+   196	        ];
+   197	        if let Some(name) = name {
+   198	            query.push(("name".to_owned(), name));
+   199	        }
+   200	        let body = self
+   201	            .post_raw(
+   202	                &encode_query(&query),
+   203	                FileUploadBody::Blob(data),
+   204	                signal,
+   205	                on_progress,
+   206	            )
+   207	            .await?;
+   208	        parse_upload_result::<ImageUploadValue>(&body)
+   209	    }
+
+### remote refusal detail preservation lines 363-392
+   363	fn parse_upload_result<T>(body: &str) -> Result<RemoteResult<T>, FileUploadClientError>
+   364	where
+   365	    T: UploadValueParse,
+   366	{
+   367	    let value: Value = serde_json::from_str(body)
+   368	        .map_err(|error| FileUploadClientError::Transport(error.to_string()))?;
+   369	    let Some(object) = value.as_object() else {
+   370	        return Err(invalid("file upload transport returned an invalid result"));
+   371	    };
+   372	    let Some(ok) = object.get("ok").and_then(Value::as_bool) else {
+   373	        return Err(invalid("file upload transport returned an invalid result"));
+   374	    };
+   375	    if !ok {
+   376	        let error = object
+   377	            .get("error")
+   378	            .and_then(Value::as_object)
+   379	            .ok_or_else(|| invalid("file upload transport returned an invalid failure"))?;
+   380	        let code = error
+   381	            .get("code")
+   382	            .and_then(Value::as_str)
+   383	            .ok_or_else(|| invalid("file upload transport returned an invalid failure"))?;
+   384	        let message = error
+   385	            .get("message")
+   386	            .and_then(Value::as_str)
+   387	            .ok_or_else(|| invalid("file upload transport returned an invalid failure"))?;
+   388	        let details = error
+   389	            .get("details")
+   390	            .and_then(Value::as_object)
+   391	            .ok_or_else(|| invalid("file upload transport returned an invalid failure"))?;
+   392	        return Ok(Err(RemoteError::new(code, message, details.clone())));
+

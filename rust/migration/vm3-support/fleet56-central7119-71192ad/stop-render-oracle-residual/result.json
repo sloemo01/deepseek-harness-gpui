@@ -1,0 +1,585 @@
+{
+  "lane": "stop-render-oracle-residual",
+  "status": "fail",
+  "candidate_commit": "71192adb8480ad4c6102f808a241edc620829e61",
+  "central_commit": "71192adb8480ad4c6102f808a241edc620829e61",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "validated_at": "2026-11-29T13:16:16.963572Z",
+  "static_only": true,
+  "binary": {
+    "checked_at": "2026-11-29T13:16:16.963572Z",
+    "manifest_path": "/Users/devin/dsh-fleet56-runtime/build-manifest.json",
+    "manifest_present": true,
+    "manifest_candidate_commit": "71192adb8480ad4c6102f808a241edc620829e61",
+    "manifest_candidate_exact": true,
+    "manifest_built_at": "2026-11-29T13:05:31.842708+00:00",
+    "binaries": {
+      "dsh": {
+        "path": "/tmp/dshcentralrel-target/release/dsh",
+        "exists": true,
+        "size": 60550000,
+        "mtime_utc": "2026-11-29T13:03:23.006162Z",
+        "actual_sha256": "961d514e8566d7b3ce23bbfd620fd6f387cc508b1f831e2dbfd3e5719191c649",
+        "manifest_sha256": "961d514e8566d7b3ce23bbfd620fd6f387cc508b1f831e2dbfd3e5719191c649",
+        "sha256_matches_manifest": true,
+        "manifest_size": 60550000,
+        "size_matches_manifest": true,
+        "manifest_mtime": "2026-11-29T13:05:31.650681+00:00"
+      },
+      "dsh-gpui": {
+        "path": "/tmp/dshcentralrel-target/release/dsh-gpui",
+        "exists": true,
+        "size": 60595824,
+        "mtime_utc": "2026-11-29T13:03:45.230437Z",
+        "actual_sha256": "965e85259f389591618204ccfee23d5094fd0c920e309c7a8c6d54995f8f1461",
+        "manifest_sha256": "965e85259f389591618204ccfee23d5094fd0c920e309c7a8c6d54995f8f1461",
+        "sha256_matches_manifest": true,
+        "manifest_size": 60595824,
+        "size_matches_manifest": true,
+        "manifest_mtime": "2026-11-29T13:05:31.715468+00:00"
+      }
+    },
+    "launched": false,
+    "launch_time": null,
+    "screenshot_time": null,
+    "runtime_lock_acquired": false,
+    "reason_not_launched": "Static-only validation: every lane question is mechanically decidable from exact embedded SVG assets, pure branch construction, hardwired owner facts, exported modules, and grep-negative integration evidence. Runtime cannot transform stop-fill into composer-stop-exact, add keycaps to a one-field ComposerTooltip, synthesize focus/ARIA handlers, project access facts hardcoded false, or connect unreferenced EscapeShortcut/fixed_stop_shortcut code. No dsh/dsh-gpui process was launched, so the runtime lock was not needed."
+  },
+  "facts": {
+    "generated_at": "2026-11-29T13:16:16.963572Z",
+    "candidate_commit_object_type": "commit",
+    "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+    "oracle_commit_object_type": "commit",
+    "oracle_relevant_worktree_clean": true,
+    "oracle_relevant_status_output": "",
+    "blob_hashes": {
+      "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs": {
+        "candidate": "d67826f2835d1f931b8c7fb269f8bd44b3f5a34f",
+        "fleet55": "a3e09020d2877d028e9ae078e1d9ee4ad473c92f",
+        "unchanged_from_fleet55": false
+      },
+      "rust/crates/ui-prelude/src/generated/icons.rs": {
+        "candidate": "7b83d0d96ea9e7baafdaedbd9a3b2ff760326b5d",
+        "fleet55": "7b83d0d96ea9e7baafdaedbd9a3b2ff760326b5d",
+        "unchanged_from_fleet55": true
+      },
+      "rust/apps/dsh-gpui/src/main.rs": {
+        "candidate": "bd5a11265314dd28a65e25232b4d83d58767f31b",
+        "fleet55": "ace45401c19e312fb6f11c087deeafd9d7addb59",
+        "unchanged_from_fleet55": false
+      },
+      "rust/crates/client/ui-conversation/src/units/u121a/apply.rs": {
+        "candidate": "d767caee7ea06b8b19dc7bc1cae1fb119c7b230e",
+        "fleet55": "d767caee7ea06b8b19dc7bc1cae1fb119c7b230e",
+        "unchanged_from_fleet55": true
+      },
+      "rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs": {
+        "candidate": "480d28d3ffc2fcef4ad9abc635f6c869016dd613",
+        "fleet55": "480d28d3ffc2fcef4ad9abc635f6c869016dd613",
+        "unchanged_from_fleet55": true
+      },
+      "rust/crates/client/ui-conversation/src/units/u121c/mod.rs": {
+        "candidate": "5f47b8913ff55c7815759afc2b836d6f3d37fdf2",
+        "fleet55": "5f47b8913ff55c7815759afc2b836d6f3d37fdf2",
+        "unchanged_from_fleet55": true
+      },
+      "rust/crates/client/ui-shortcuts/src/units/u142c/fixed.rs": {
+        "candidate": "51e26b1e0c35df23a39aa596af458d489095f899",
+        "fleet55": "51e26b1e0c35df23a39aa596af458d489095f899",
+        "unchanged_from_fleet55": true
+      }
+    },
+    "input_bar": {
+      "facts_struct_lines": [
+        39
+      ],
+      "stop_keys_field_lines": [],
+      "stop_fill_icon_occurrences": 2,
+      "stop_fill_lines": [
+        1110,
+        1117
+      ],
+      "composer_stop_exact_occurrences": 0,
+      "composer_tooltip_struct_lines": [
+        520
+      ],
+      "composer_tooltip_keylike_terms": [],
+      "circular_button_lines": [
+        654
+      ],
+      "circular_button_focus_key_aria_terms": [],
+      "hidden_label_line": [
+        703
+      ],
+      "primary_stops_line": [
+        175
+      ],
+      "primary_disabled_line": [
+        187
+      ],
+      "interruptible_line": [
+        192
+      ],
+      "show_primary_line": [
+        123,
+        237
+      ],
+      "independent_stop_click_lines": [
+        641,
+        1111
+      ],
+      "primary_click_line": [
+        1156
+      ],
+      "on_mouse_down_occurrences": 1,
+      "on_mouse_down_lines": [
+        930
+      ],
+      "input_escape_variant_occurrences": 0,
+      "debug_selector_lines": [
+        912
+      ],
+      "primary_branch_test_lines": [
+        1234,
+        1407,
+        1422
+      ]
+    },
+    "icons": {
+      "stop_fill_exact_rect": false,
+      "stop_fill_lines": [
+        337
+      ],
+      "composer_stop_exact_lines": [
+        785
+      ],
+      "composer_stop_exact_svg_exact": true
+    },
+    "main": {
+      "facts_constructor_lines": [
+        18885
+      ],
+      "blocked_false_lines": [
+        18902
+      ],
+      "retry_available_false_lines": [
+        18906
+      ],
+      "prompt_denied_false_lines": [
+        18919
+      ],
+      "cancel_denied_false_lines": [
+        18920
+      ],
+      "escape_key_down_lines": [
+        9564
+      ],
+      "escape_close_drawer_lines": [
+        9571,
+        10662,
+        10665
+      ],
+      "escape_handler_registration_lines": [
+        20696
+      ],
+      "remote_access_type_mentions": [],
+      "session_access_projection_mentions": [],
+      "retry_unreachable_comment_lines": [
+        13549
+      ]
+    },
+    "shortcut_support": {
+      "fixed_stop_shortcut_definition_lines": [
+        395
+      ],
+      "fixed_stop_shortcut_esc_keys": true,
+      "escape_shortcut_definition_lines": [
+        75
+      ],
+      "u121c_mod_exports_shortcut": false,
+      "fixed_commands_contains_response_stop": false,
+      "u142c_response_stop_sort_lines": [
+        59,
+        62
+      ],
+      "standalone_web_catalog_response_stop_lines": [
+        8577
+      ],
+      "gpui_main_response_stop_lines": []
+    },
+    "negative_grep": {
+      "composer_stop_exact_production_consumers": {
+        "stdout": "",
+        "stderr": "",
+        "exit": 1,
+        "count": 0,
+        "paths": [
+          "rust/crates/client",
+          "rust/apps"
+        ],
+        "interpretation": "Zero production-consumer matches; the exact asset exists only in ui-prelude assets/generated icons and is not used by input_bar.rs."
+      },
+      "fixed_stop_shortcut_production_references": {
+        "stdout": "71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-conversation/src/units/u121a/apply.rs:395:pub fn fixed_stop_shortcut() -> FixedShortcutSpec {\n",
+        "stderr": "",
+        "exit": 0,
+        "count": 1,
+        "paths": [
+          "rust/crates/client",
+          "rust/apps"
+        ]
+      },
+      "escape_shortcut_production_references": {
+        "stdout": "71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:75:pub struct EscapeShortcut {\n71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:80:impl EscapeShortcut {\n71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-conversation/src/units/u121c/shortcut.rs:162:        let mut shortcut = EscapeShortcut::new(Duration::from_millis(800), Arc::new(Binding));\n",
+        "stderr": "",
+        "exit": 0,
+        "count": 3,
+        "paths": [
+          "rust/crates/client",
+          "rust/apps"
+        ],
+        "interpretation": "The only production matches are the definition, impl, and unit test inside u121c/shortcut.rs; no caller or exported module path exists."
+      },
+      "input_escape_event_production_references": {
+        "stdout": "",
+        "stderr": "",
+        "exit": 1,
+        "count": 0,
+        "paths": [
+          "rust/crates/client",
+          "rust/apps"
+        ]
+      },
+      "response_stop_production_references": {
+        "stdout": "71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-conversation/src/units/u121a/apply.rs:397:        id: \"response.stop\",\n71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-shortcuts/src/units/u142c/mod.rs:59:/// `response.stop` stays after the other fixed input actions.\n71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-shortcuts/src/units/u142c/mod.rs:62:        id == \"response.stop\",\n71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/web/src/browser_app.rs:8577:                    (\"response.stop\", \"conversation\", \"input.stop\", \"Esc Esc\"),\n",
+        "stderr": "",
+        "exit": 0,
+        "count": 4,
+        "paths": [
+          "rust/crates/client",
+          "rust/apps"
+        ],
+        "interpretation": "Matches are the unused fixed_stop_shortcut definition, shortcut-reference sorting, and the standalone Web catalog display row; none is a GPUI registration or cancellation path."
+      },
+      "gpui_response_stop_or_escape_shortcut_references": {
+        "stdout": "",
+        "stderr": "",
+        "exit": 1,
+        "count": 0,
+        "paths": [
+          "rust/apps/dsh-gpui"
+        ],
+        "interpretation": "Zero matches in the GPUI application shell."
+      },
+      "gpui_main_access_projection": {
+        "stdout": "",
+        "stderr": "",
+        "exit": 1,
+        "count": 0,
+        "paths": [
+          "rust/apps/dsh-gpui/src/main.rs"
+        ]
+      },
+      "u121c_shortcut_module_export": {
+        "stdout": "",
+        "stderr": "",
+        "exit": 1,
+        "count": 0,
+        "paths": [
+          "rust/crates/client/ui-conversation/src/units/u121c/mod.rs"
+        ]
+      }
+    },
+    "oracle": {
+      "stop_rect_lines": [
+        559,
+        578
+      ],
+      "prompt_access_lines": [
+        63
+      ],
+      "cancel_access_lines": [
+        64
+      ],
+      "upload_access_lines": [
+        65
+      ],
+      "shortcut_keys_lines": [
+        549,
+        565
+      ],
+      "aria_label_lines": [
+        553,
+        569
+      ],
+      "aria_busy_lines": [
+        570
+      ],
+      "on_mouse_down_keep_focus_lines": [
+        328,
+        555,
+        573
+      ],
+      "primary_stops_lines": [
+        376
+      ],
+      "primary_disabled_lines": [
+        381
+      ],
+      "interruptible_lines": [
+        383
+      ],
+      "apply_response_stop_lines": [
+        291
+      ],
+      "apply_install_stop_lines": [
+        286
+      ],
+      "tooltip_joined_aria_lines": [
+        220
+      ],
+      "tests_access_hiding_lines": [
+        1419,
+        1442
+      ]
+    }
+  },
+  "matrix": [
+    {
+      "check": "Exact square stop SVG rect x3/y3/w10/h10/rx3 in both stop seats",
+      "result": "FAIL",
+      "oracle_ref": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:558-560,577-579",
+      "candidate_ref": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1110,1117; rust/crates/ui-prelude/src/generated/icons.rs:337-341,785-789",
+      "fleet_overlap": "residual"
+    },
+    {
+      "check": "primaryStops derivation",
+      "result": "PASS",
+      "oracle_ref": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:376",
+      "candidate_ref": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:175",
+      "fleet_overlap": "still passing"
+    },
+    {
+      "check": "interruptible independent-stop derivation",
+      "result": "PASS",
+      "oracle_ref": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:383",
+      "candidate_ref": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:192-193",
+      "fleet_overlap": "still passing"
+    },
+    {
+      "check": "Stop/Send hidden when session access excludes cancel/prompt",
+      "result": "FAIL",
+      "oracle_ref": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:63-65,548,564; packages/client/ui-conversation/tests/input-bar.client.spec.tsx:1419-1445",
+      "candidate_ref": "rust/apps/dsh-gpui/src/main.rs:18919-18920; rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:237-241,1101,1115",
+      "fleet_overlap": "residual"
+    },
+    {
+      "check": "primaryDisabled stop availability",
+      "result": "PASS-WITH-CAVEAT",
+      "oracle_ref": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:66,381-382; packages/client/ui-conversation/src/client/apply.ts:469-480,559",
+      "candidate_ref": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:187-191",
+      "fleet_overlap": "same caveat: expression shape is equivalent only because facts are owner supplied; owner access projection is defective"
+    },
+    {
+      "check": "Stop tooltip renders stopKeys keycaps and joined tooltip accessible name",
+      "result": "FAIL",
+      "oracle_ref": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:59,549,565; packages/client/ui-conversation/src/client/apply.ts:286-295; packages/client/ui-primitives/src/Tooltip.tsx:217-224",
+      "candidate_ref": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:520-535,654-704",
+      "fleet_overlap": "residual"
+    },
+    {
+      "check": "Native button aria/keyboard semantics: focusable, Enter/Space activation, aria-label/aria-busy",
+      "result": "FAIL",
+      "oracle_ref": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:550-556,566-574",
+      "candidate_ref": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:654-704,1101-1157",
+      "fleet_overlap": "residual"
+    },
+    {
+      "check": "Escape/Esc Esc stop shortcut is registered and reaches cancellation",
+      "result": "FAIL",
+      "oracle_ref": "packages/client/ui-conversation/src/client/apply.ts:286-295",
+      "candidate_ref": "rust/crates/client/ui-conversation/src/units/u121a/apply.rs:394-405; rust/crates/client/ui-conversation/src/units/u121c/mod.rs:1-5; rust/apps/dsh-gpui/src/main.rs:9564-9573,20696",
+      "fleet_overlap": "residual central regression; unchanged at 71192adb"
+    },
+    {
+      "check": "Mouse-down editor-focus preservation and click-to-Stop event",
+      "result": "FAIL",
+      "oracle_ref": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:324-344,555,573",
+      "candidate_ref": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:929-937,1101-1111,1146-1156",
+      "fleet_overlap": "residual central regression; unchanged at 71192adb"
+    }
+  ],
+  "primary_expression_comparison": [
+    {
+      "check": "primaryStops derivation",
+      "oracle_expression": "running && subagent === null && !sending && (empty || blocked !== undefined)",
+      "candidate_expression": "facts.running && !facts.subagent && !sending && (empty || facts.blocked)",
+      "mechanical_projection_mapping": {
+        "running": "facts.running",
+        "subagent === null": "!facts.subagent",
+        "!sending": "!sending",
+        "empty": "empty",
+        "blocked !== undefined": "facts.blocked (boolean owner projection of blocked presence)"
+      },
+      "result": "exact-after-declared-projection-mapping",
+      "source_exact_substrings_present": {
+        "oracle": {
+          "running && subagent === null && !sending && (empty || blocked !== undefined)": true
+        },
+        "candidate": {
+          "facts.running && !facts.subagent && !sending && (empty || facts.blocked)": true
+        }
+      },
+      "source_exact_substrings_all_present": true
+    },
+    {
+      "check": "interruptible independent-stop derivation",
+      "oracle_expression": "running && (continuable || (sending && subagent === null))",
+      "candidate_expression": "facts.running && (facts.continuable_subagent || (sending && !facts.subagent))",
+      "mechanical_projection_mapping": {
+        "running": "facts.running",
+        "continuable": "facts.continuable_subagent",
+        "sending": "sending",
+        "subagent === null": "!facts.subagent"
+      },
+      "result": "exact-after-declared-projection-mapping",
+      "source_exact_substrings_present": {
+        "oracle": {
+          "running && (continuable || (sending && subagent === null))": true
+        },
+        "candidate": {
+          "facts.running && (facts.continuable_subagent || (sending && !facts.subagent))": true
+        }
+      },
+      "source_exact_substrings_all_present": true
+    },
+    {
+      "check": "primaryDisabled stop availability",
+      "oracle_expression": "primaryStops ? stopAction === undefined : (!primaryRetries && empty) || disabled || machineBusy || uploadsPending; stopAction = cancelDenied ? undefined : stop",
+      "candidate_expression": "if primary_stops { facts.cancel_denied } else { (!primary_retries && empty) || disabled || machine_busy || facts.uploads_pending }",
+      "mechanical_projection_mapping": {
+        "primaryStops": "primary_stops",
+        "stopAction === undefined": "facts.cancel_denied (through oracle stopAction definition)",
+        "primaryRetries": "primary_retries",
+        "machineBusy": "machine_busy",
+        "uploadsPending": "facts.uploads_pending"
+      },
+      "result": "exact-after-declared-projection-mapping; caveat: owner never projects true access denial",
+      "source_exact_substrings_present": {
+        "oracle": {
+          "const stopAction = cancelDenied ? undefined : stop": true,
+          "const primaryDisabled = primaryStops ? stopAction === undefined": true,
+          ": (!primaryRetries && empty) || disabled || machineBusy || uploadsPending": true
+        },
+        "candidate": {
+          "let primary_disabled = if primary_stops {": true,
+          "facts.cancel_denied": true,
+          "(!primary_retries && empty) || disabled || machine_busy || facts.uploads_pending": true
+        }
+      },
+      "source_exact_substrings_all_present": true
+    },
+    {
+      "check": "show_primary access hiding shape",
+      "oracle_expression": "(primaryStops ? cancelDenied : promptDenied) ? null : <primary control>",
+      "candidate_expression": "show_primary: !(if primary_stops { facts.cancel_denied } else { facts.prompt_denied })",
+      "mechanical_projection_mapping": {
+        "primaryStops": "primary_stops",
+        "cancelDenied": "facts.cancel_denied",
+        "promptDenied": "facts.prompt_denied",
+        "oracle null when denied": "negated show_primary boolean"
+      },
+      "result": "exact-after-declared-projection-mapping; caveat: owner hardwires both denial facts false",
+      "source_exact_substrings_present": {
+        "oracle": {
+          "{(primaryStops ? cancelDenied : promptDenied) ? null : (": true
+        },
+        "candidate": {
+          "show_primary: !(if primary_stops {": true,
+          "facts.cancel_denied": true,
+          "facts.prompt_denied": true
+        }
+      },
+      "source_exact_substrings_all_present": true
+    }
+  ],
+  "defects": [
+    {
+      "id": "DEFECT-1-stop-glyph-geometry-inexact",
+      "severity": "visual-parity",
+      "classification": "residual",
+      "summary": "Both composer stop seats still render icon(\"stop-fill\") artwork (an 11x11 rounded-square path spanning 2.5..13.5) instead of the oracle-exact 10x10 rect x3/y3/rx3. composer-stop-exact contains the exact SVG but has no production consumer.",
+      "oracle_ref": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:558-560,577-579",
+      "candidate_ref": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:1110,1117; rust/crates/ui-prelude/src/generated/icons.rs:337-341,785-789",
+      "reproduction": "Open a running ordinary session in dsh-gpui and inspect either square stop glyph. Static embedded SVG source is decisive."
+    },
+    {
+      "id": "DEFECT-2-session-access-denial-not-projected-to-composer",
+      "severity": "behavioral-parity/shared-free-sessions",
+      "classification": "residual",
+      "summary": "The GPUI owner still hardcodes prompt_denied=false and cancel_denied=false at exact candidate 71192adb. main.rs has no ClientAccessState/AccessSource or session/prompt/session/cancel access projection, so resource-scoped denials can never hide Send/Stop as required.",
+      "oracle_ref": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:63-65,548,564; packages/client/ui-conversation/tests/input-bar.client.spec.tsx:1419-1445",
+      "candidate_ref": "rust/apps/dsh-gpui/src/main.rs:18919-18920; rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:237-241,1101,1115",
+      "reproduction": "Open a shared/read-only running Session whose access snapshot excludes session/prompt and/or session/cancel. Oracle hides the corresponding control; candidate facts are always false, so controls remain visible."
+    },
+    {
+      "id": "DEFECT-3-stop-tooltip-missing-stopkeys",
+      "severity": "visual/accessibility-parity",
+      "classification": "residual",
+      "summary": "Both stop tooltips omit stopKeys keycaps (Esc Esc) and the joined tooltip accessible name. ComposerTooltip stores only one SharedString label and InputBarFacts has no stop-key field.",
+      "oracle_ref": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:59,549,565; packages/client/ui-conversation/src/client/apply.ts:286-295; packages/client/ui-primitives/src/Tooltip.tsx:217-224",
+      "candidate_ref": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:520-535,654-704",
+      "reproduction": "Hover or focus a running composer Stop control. Oracle exposes Stop generating plus Esc Esc keycaps/joined tooltip name; candidate can render only the bare label."
+    },
+    {
+      "id": "DEFECT-4-no-button-keyboard-or-aria-semantics",
+      "severity": "accessibility/keyboard-parity",
+      "classification": "residual",
+      "summary": "Composer stop/primary controls remain click-only Stateful Divs with no focus handle, focus tracking, Enter/Space activation, aria-label, or aria-busy analogue; the hidden label div is not an accessible-name mechanism.",
+      "oracle_ref": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:550-556,566-574",
+      "candidate_ref": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:654-704,1101-1157",
+      "reproduction": "Tab-navigate the composer and press Enter/Space on Stop/Send. Oracle native buttons are reachable/activatable and expose aria-label/aria-busy; candidate controls have no keyboard or accessibility-state path."
+    },
+    {
+      "id": "DEFECT-5-escape-stop-shortcut-disconnected-central-regression",
+      "severity": "keyboard-behavioral-parity",
+      "classification": "residual central regression",
+      "summary": "The candidate still has no ComposerInputEvent::Escape/InputBarEvent::Escape path and main.rs escape_key_down only closes drawer surfaces then stops propagation. fixed_stop_shortcut() exists but is never referenced; EscapeShortcut is in u121c/shortcut.rs yet u121c/mod.rs exports only contracts, so it is not reachable as a module. Therefore response.stop/Esc Esc is neither registered nor functionally routed.",
+      "oracle_ref": "packages/client/ui-conversation/src/client/apply.ts:286-295",
+      "candidate_ref": "rust/crates/client/ui-conversation/src/units/u121a/apply.rs:394-405; rust/crates/client/ui-conversation/src/units/u121c/mod.rs:1-5; rust/apps/dsh-gpui/src/main.rs:9564-9573,20696",
+      "reproduction": "Focus the composer during a running turn and press Esc Esc within the stop interval. Oracle fixed input reaches cancellation; at candidate source there is no event path that can do so."
+    },
+    {
+      "id": "DEFECT-6-stop-mousedown-focus-preservation-regressed",
+      "severity": "behavioral-visual-parity",
+      "classification": "residual central regression",
+      "summary": "Child stop buttons still do not suppress propagation on mouse down. The composer card focuses the editor on any non-workspace-trigger left mouse down without the oracle closest-control/defaultPrevented exclusion, so Stop/Send presses do not implement the oracle keepFocus behavior.",
+      "oracle_ref": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:324-344,555,573",
+      "candidate_ref": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:929-937,1101-1111,1146-1156",
+      "reproduction": "With text focused in a running composer, press Stop. Oracle preventDefault/keepFocus preserves draft focus and excludes controls from card focus grabbing; candidate card-level mouse-down focuses the editor and the child no longer stops propagation."
+    }
+  ],
+  "passes": [
+    "primaryStops derivation mechanically matches oracle (input_bar.rs:175 vs InputBar.tsx:376)",
+    "interruptible independent-stop derivation mechanically matches oracle (input_bar.rs:192-193 vs InputBar.tsx:383)",
+    "show_primary boolean shape mirrors oracle, but owner facts are hardwired false",
+    "click-to-InputBarEvent::Stop remains wired for both enabled stop seats",
+    "oracle-aligned pure primary-branch tests remain present at input_bar.rs:1233-1246,1406-1429"
+  ],
+  "additional_primary_state_observation": "Outside the stop-specific pass/fail rows, owner facts still hardcode blocked=false and retry_available=false; main.rs:13546-13550 explicitly says RetryContinuation is unreachable. This does not change the inherited stop-defect count but means end-to-end primary-state parity is narrower than the pure derive_input_bar expression.",
+  "fleet55_delta": {
+    "relevant_diffstat": "rust/apps/dsh-gpui/src/main.rs                     | 106 ++++++++++++++++++++-\n .../ui-conversation/src/units/u119c/input_bar.rs   |   1 +\n 2 files changed, 102 insertions(+), 5 deletions(-)",
+    "input_bar_change": "one presentational debug_selector on composer-card only; no behavioral lane repair",
+    "icons_apply_shortcut_mod_fixed_files": "byte-identical to fleet55 candidate",
+    "main_change": "unrelated copied-question feedback/settings/test changes; prompt/cancel denial hardwires and Escape behavior unchanged"
+  },
+  "fleet45_reclassifications": {
+    "fleet45-DEFECT-1-stop-glyph-geometry-inexact": "residual",
+    "fleet45-DEFECT-2-session-access-denial-not-projected-to-composer": "residual",
+    "fleet45-DEFECT-3-stop-tooltip-missing-stopkeys": "residual",
+    "fleet45-DEFECT-4-no-button-keyboard-or-aria-semantics": "residual",
+    "fleet45 pass mouse-down editor-focus preservation": "residual central regression (still failing at 71192adb)",
+    "fleet48 Escape forwarding path": "residual central regression (still absent at 71192adb)"
+  },
+  "defect_count": 6
+}

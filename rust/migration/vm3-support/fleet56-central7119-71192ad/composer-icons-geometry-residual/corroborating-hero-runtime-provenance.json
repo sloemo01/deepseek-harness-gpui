@@ -1,0 +1,48 @@
+{
+  "source_lane": "hero-session-list-visual",
+  "source_screenshot": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/hero-session-list-visual/screenshots/01-full-initial-hero.png",
+  "source_screenshot_sha256": "8548a3453be011ec9dffe73ab3af1806e0fb8c875c624afaabb8411c1b9d9061",
+  "source_lane_timing": {
+    "lock_acquired_utc": "2026-11-29T13:14:10.891649Z",
+    "launch_utc": "2026-11-29T13:14:16.873664Z",
+    "launch_pid": 60327,
+    "screenshot_utc": "2026-11-29T13:14:28.103910Z",
+    "lock_released_utc": "2026-11-29T13:14:34.046405Z"
+  },
+  "binary": {
+    "path": "/Users/devin/dsh-fleet56-runtime/dsh-gpui",
+    "sha256": "965e85259f389591618204ccfee23d5094fd0c920e309c7a8c6d54995f8f1461",
+    "built_at": "2026-11-29T13:05:31.842708+00:00",
+    "candidate_commit": "71192adb8480ad4c6102f808a241edc620829e61"
+  },
+  "crops": [
+    {
+      "file": "corroborating-crops/exact-candidate-hero-workspace-mode-rows.png",
+      "sha256": "ad89f149b48c4cb62e4b84853d2c3aa93f8a5b2cca8a0320faddc89011b7941a",
+      "source_geometry": {
+        "x": 560,
+        "y": 490,
+        "width": 760,
+        "height": 130
+      },
+      "visual_confirms": "workspace-target occupies one row while Standard mode is on a separate following row"
+    },
+    {
+      "file": "corroborating-crops/exact-candidate-hero-composer-control-row.png",
+      "sha256": "dd0eec33da67959910f8dd8002beda2cfb7457a8629776f9e1342d1d9bdb3f45",
+      "source_geometry": {
+        "x": 560,
+        "y": 570,
+        "width": 760,
+        "height": 170
+      },
+      "visual_confirms": "plus, Workspace Write, leading data/model glyph before Select model, and circular primary send control"
+    }
+  ],
+  "oracle_comparison": [
+    "oracle-crops/oracle-hero-workspace-row-crop.png",
+    "oracle-crops/oracle-hero-control-row-crop.png",
+    "oracle-crops/oracle-model-trigger-normal-width-crop.png"
+  ],
+  "recorded_at": "2026-11-29T13:16:36.676641Z"
+}

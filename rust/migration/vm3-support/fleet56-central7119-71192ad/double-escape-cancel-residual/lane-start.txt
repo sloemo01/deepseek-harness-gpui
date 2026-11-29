@@ -1,0 +1,2 @@
+lane_started_utc=2026-11-29T13:07:00Z (approximate; artifact directory created before manifest inspection)
+recorded_at=2026-11-29T13:14:42Z

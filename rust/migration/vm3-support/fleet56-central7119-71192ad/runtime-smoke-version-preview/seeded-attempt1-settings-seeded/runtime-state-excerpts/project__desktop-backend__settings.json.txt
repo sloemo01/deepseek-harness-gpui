@@ -1,0 +1,92 @@
+{
+  "ui-settings-general": {
+    "value": {},
+    "revision": 0
+  },
+  "ui-settings-models": {
+    "value": {
+      "credentialOnboarding": false
+    },
+    "revision": 0
+  },
+  "ui-settings-account": {
+    "value": {
+      "version": 1,
+      "step": "welcome",
+      "purpose": null,
+      "process": null,
+      "completion": null,
+      "usage": "compact",
+      "developerTools": false
+    },
+    "revision": 0
+  },
+  "ui-chat": {
+    "value": {
+      "transcriptView": null,
+      "collapseTiming": "completion",
+      "foldedReplies": "all",
+      "performanceUsage": "detailed",
+      "linkOpening": "sidebar"
+    },
+    "revision": 0
+  },
+  "ui-conversation": {
+    "value": {
+      "busyEnter": "queue"
+    },
+    "revision": 0
+  },
+  "ui-settings": {
+    "value": {
+      "enabled": true
+    },
+    "revision": 0
+  },
+  "locale": {
+    "value": {
+      "preference": null
+    },
+    "revision": 0
+  },
+  "ui-theme": {
+    "value": {
+      "preference": "system",
+      "fontSize": 14,
+      "codeFontSize": 11,
+      "terminalFontSize": 13,
+      "textFontFamily": "",
+      "codeFontFamily": "",
+      "terminalFontFamily": ""
+    },
+    "revision": 0
+  },
+  "permission": {
+    "value": {
+      "defaultPreset": null
+    },
+    "revision": 0
+  },
+  "action-cards": {
+    "value": {
+      "enabled": true
+    },
+    "revision": 0
+  },
+  "session-log-deepseek": {
+    "value": {
+      "enabled": false
+    },
+    "revision": 0
+  },
+  "llm": {
+    "value": {
+      "providers": {}
+    },
+    "revision": 0
+  },
+  "shortcuts": {
+    "value": null,
+    "revision": 0
+  }
+}

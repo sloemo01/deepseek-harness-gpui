@@ -1,0 +1,29 @@
+    38	export function WorkspaceChip({ buttonRef, label, menuOpen = false, onClick, t }: {
+    39	  buttonRef?: RefObject<HTMLButtonElement>
+    40	  label?: string | undefined
+    41	  menuOpen?: boolean
+    42	  onClick?: () => void
+    43	  t: HeroTranslate
+    44	}) {
+    45	  return (
+    46	    <button
+    47	      ref={buttonRef}
+    48	      type="button"
+    49	      className={css.workspace}
+    50	      aria-label={t('hero.chooseWorkspace')}
+    51	      aria-haspopup="menu"
+    52	      aria-expanded={menuOpen}
+    53	      onClick={onClick}
+    54	    >
+    55	      {label === undefined
+    56	        ? <IconFolderCloseRegular className={css.folder} size={16} />
+    57	        : <IconFolderOpenRegular className={css.folder} size={16} />}
+    58	      <span className={css.workspaceLabel}>{label ?? t('hero.chooseWorkspace')}</span>
+    59	      <IconChevronDownOutlineRegular className={css.chevron} size={12} />
+    60	    </button>
+    61	  )
+    62	}
+    63	
+    64	/** Hero chrome props. The workspace row rides the InputBar accessory hole, not here. */
+    65	export interface HeroShellProps {
+    66	  /** The owner's locale seat, passed down as a plain prop. */

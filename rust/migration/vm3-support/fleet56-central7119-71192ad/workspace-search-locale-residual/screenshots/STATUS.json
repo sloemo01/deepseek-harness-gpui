@@ -1,0 +1,5 @@
+{
+  "status": "no_screenshots_runtime_blocked",
+  "reason": "/tmp/dsh56-runtime-lock remained owned by other live fleet56 lanes for the probe's 180-second serialized acquisition window; this lane never launched dsh-gpui rather than stealing the lock or contaminating measurements.",
+  "candidate_commit": "71192adb8480ad4c6102f808a241edc620829e61"
+}

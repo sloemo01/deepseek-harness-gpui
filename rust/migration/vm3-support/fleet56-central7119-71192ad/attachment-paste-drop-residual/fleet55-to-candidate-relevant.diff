@@ -1,0 +1,342 @@
+diff --git a/rust/apps/dsh-gpui/src/main.rs b/rust/apps/dsh-gpui/src/main.rs
+index ace45401c..bd5a11265 100644
+--- a/rust/apps/dsh-gpui/src/main.rs
++++ b/rust/apps/dsh-gpui/src/main.rs
+@@ -101,19 +101,20 @@ use dsh_client_ui_chat::units::u115a::settings::{
+ use dsh_client_ui_chat::units::u115a::stats_pills::{
+     self as stats_pills, ComposerStatsOpen, SESSION_STATS_KEY, SessionStatsWireProjection,
+     StatPillModel, StatsPillDispatch, TOKEN_USAGE_KEY, TokenUsageWireProjection, WindowStats,
+     activity_pill_model, apply_stats_pill_gesture, decode_session_stats, decode_token_usage,
+     derive_stats_from_browser_rows, derive_stats_from_conversation_nodes, session_stats_projection,
+     stats_pills_dock_slot_renderer, token_usage_projection, usage_pill_model,
+ };
+ use dsh_client_ui_chat::units::u115a::transcript::{
+-    CompactionRowBinding, ProcessRowInteraction, Row, SystemPromptInteraction, TurnTailInteraction,
+-    browser_rows_tail_within, enforce_row_budget, merge_turn_tail_rows,
+-    render_row_with_interactions, retain_rows_tail_within, scale_turn_tail_rows_for_browser,
++    CompactionRowBinding, ProcessRowInteraction, QuestionReplyInteraction, Row,
++    SystemPromptInteraction, TurnTailInteraction, browser_rows_tail_within, enforce_row_budget,
++    merge_turn_tail_rows, render_row_with_interactions, retain_rows_tail_within,
++    scale_turn_tail_rows_for_browser,
+ };
+ use dsh_client_ui_chat::units::u116c::framework::{SessionEventLikeRef, SurfaceOp};
+ use dsh_client_ui_chat::units::u116c::turn_tail::transcript_tail_rows;
+ use dsh_client_ui_chat::units::u116d::transcript_view_row::{
+     TranscriptPreferenceSelection, TranscriptViewRowView,
+ };
+ use dsh_client_ui_chat::units::u120a::{
+     builtin_composer_dock_entries, fork_at_plan, resolve_composer_dock_entries,
+@@ -4592,16 +4593,17 @@ struct HarnessShell {
+     header_menu: Option<NativeHeaderMenu>,
+     project_menu: Option<(String, gpui::Point<gpui::Pixels>)>,
+     session_panel_state: SessionPanelState,
+     trajectory_table: Entity<TrajectoryTable>,
+     pending_trajectory_inspect_call_id: Option<String>,
+     session_open_target: Entity<OpenTargetButton>,
+     usage_open_turns: BTreeSet<u32>,
+     copied_turn: Option<(u32, u64)>,
++    copied_question_replies: HashMap<String, Task<()>>,
+     backend_revision: u64,
+     transcript_list: ListState,
+     transcript_scrolled_up: bool,
+     transcript_limits: ResidencyLimits,
+     compaction_interactions: RefCell<BTreeMap<u64, CompactionInteractionState>>,
+     compaction_cancellations: RefCell<BTreeMap<(u64, u64), CompactionCancellation>>,
+     system_prompt_open_rows: RefCell<BTreeSet<String>>,
+     process_open_rows: RefCell<VecDeque<String>>,
+@@ -6218,16 +6220,17 @@ impl HarnessShell {
+             header_menu: None,
+             project_menu: None,
+             session_panel_state: SessionPanelState::default(),
+             trajectory_table,
+             pending_trajectory_inspect_call_id: None,
+             session_open_target,
+             usage_open_turns: BTreeSet::new(),
+             copied_turn: None,
++            copied_question_replies: HashMap::new(),
+             backend_revision: initial_backend_revision,
+             transcript_list: ListState::new(0, ListAlignment::Bottom, px(600.0)),
+             transcript_scrolled_up: false,
+             transcript_limits: ResidencyLimits::default(),
+             compaction_interactions: RefCell::new(BTreeMap::new()),
+             compaction_cancellations: RefCell::new(BTreeMap::new()),
+             system_prompt_open_rows: RefCell::new(BTreeSet::new()),
+             process_open_rows: RefCell::new(VecDeque::new()),
+@@ -10758,16 +10761,17 @@ impl HarnessShell {
+         &mut self,
+         agent_preset: Option<String>,
+         draft_prompt: Option<String>,
+         cx: &mut Context<Self>,
+     ) {
+         self.sidebar_state.active_panel_id = None;
+         self.usage_open_turns.clear();
+         self.copied_turn = None;
++        self.copied_question_replies.clear();
+         let previous_draft = if draft_prompt.is_some() {
+             Some(self.composer_draft_text(cx))
+         } else {
+             None
+         };
+         self.composer_stats_open = ComposerStatsOpen::default();
+         self.reset_session_with_preset(agent_preset, true, draft_prompt, previous_draft, cx);
+     }
+@@ -11934,16 +11938,17 @@ impl HarnessShell {
+             );
+         });
+     }
+ 
+     fn select_workspace_session(&mut self, session: &str, cx: &mut Context<Self>) {
+         self.composer_stats_open = ComposerStatsOpen::default();
+         self.usage_open_turns.clear();
+         self.copied_turn = None;
++        self.copied_question_replies.clear();
+         self.publish_workspace_snapshot(cx);
+         let runtime_state = self.runtime.read(cx);
+         let Some((sessions, terminals)) = runtime_state
+             .sessions
+             .clone()
+             .zip(runtime_state.terminals.clone())
+         else {
+             return;
+@@ -19220,16 +19225,34 @@ impl HarnessShell {
+         Some(
+             div()
+                 .child(row)
+                 .child(deferred(anchored().position(*position).snap_to_window_with_margin(px(12.0)).child(menu)))
+                 .into_any_element(),
+         )
+     }
+ 
++    fn copy_question_reply(&mut self, call_id: &str, text: &str, cx: &mut Context<Self>) {
++        if self.copied_question_replies.contains_key(call_id) {
++            return;
++        }
++        cx.write_to_clipboard(ClipboardItem::new_string(text.to_owned()));
++        let key = call_id.to_owned();
++        let delay = cx.background_executor().timer(Duration::from_secs(1));
++        let timer = cx.spawn(async move |this, cx| {
++            delay.await;
++            let _ = this.update(cx, |this, cx| {
++                this.copied_question_replies.remove(&key);
++                cx.notify();
++            });
++        });
++        self.copied_question_replies.insert(call_id.to_owned(), timer);
++        cx.notify();
++    }
++
+     fn conversation(
+         &mut self,
+         column: f32,
+         window: &mut Window,
+         cx: &mut Context<Self>,
+     ) -> impl IntoElement {
+         let theme = cx.theme();
+         let p = theme.palette;
+@@ -20140,22 +20163,46 @@ impl HarnessShell {
+                     if let Some((skill_entity, depth)) =
+                         skill_row_entities.get(index).cloned().flatten()
+                     {
+                         div()
+                             .pl(px((depth as f32) * 16.0))
+                             .child(skill_entity)
+                             .into_any_element()
+                     } else {
++                        let question_reply_interaction = if let Row::QuestionReply { data, .. } =
++                            &transcript_rows[index]
++                        {
++                            let call_id = data.call_id.clone();
++                            let copied = shell_entity
++                                .read(cx)
++                                .copied_question_replies
++                                .contains_key(&call_id);
++                            let text = dsh_client_ui_user_questions::units::u123b::view::question_reply_clipboard(
++                                data, chat_locale,
++                            );
++                            let entity = shell_entity.downgrade();
++                            Some(QuestionReplyInteraction {
++                                copied,
++                                copy: Rc::new(move |_, cx| {
++                                    let _ = entity.update(cx, |this, cx| {
++                                        this.copy_question_reply(&call_id, &text, cx);
++                                    });
++                                }),
++                            })
++                        } else {
++                            None
++                        };
+                         render_row_with_interactions(
+                             &transcript_rows[index],
+                             compaction_bindings[index].as_ref(),
+                             turn_tail_interaction.as_ref(),
+                             system_prompt_interaction.as_ref(),
+                             process_interaction.as_ref(),
++                            question_reply_interaction.as_ref(),
+                             cx,
+                         )
+                     }
+                 } else if index - chat_row_count < workflow_row_count {
+                     div()
+                         .flex()
+                         .flex_col()
+                         .w_full()
+@@ -20510,16 +20557,17 @@ impl Render for HarnessShell {
+             if self.session_id.0 != session_id.as_str() {
+                 self.session_id = SessionId(session_id.as_str().to_owned());
+                 self.workflow_panels.clear();
+                 // The oracle remounts dock pills per session, so an open
+                 // statistics dialog never survives a session switch.
+                 self.composer_stats_open = ComposerStatsOpen::default();
+                 self.usage_open_turns.clear();
+                 self.copied_turn = None;
++                self.copied_question_replies.clear();
+             }
+             if self.right_sidebar.read(cx).controller.session_id != session_id.as_str() {
+                 self.right_sidebar.update(cx, |view, cx| {
+                     view.controller.session_id = session_id.as_str().to_owned();
+                     cx.notify();
+                 });
+             }
+         }
+@@ -20960,21 +21008,21 @@ mod settings_composition_tests {
+ 
+     #[test]
+     fn product_sections_project_the_oracle_roster_order() {
+         let registry = SettingsSectionRegistry::new();
+         let _registrations = register_product_settings_sections(&registry);
+         let rows = registry.rows(Locale::En);
+         assert_eq!(
+             rows.iter().map(|row| row.id.as_str()).collect::<Vec<_>>(),
+-            ["general", "models", "plugins", "agent-presets"]
++            ["general", "models", "plugins", "agent-presets", "remote-connection"]
+         );
+         assert_eq!(
+             rows.iter().map(|row| row.order).collect::<Vec<_>>(),
+-            [0, 10, 15, 20]
++            [0, 10, 15, 20, 25]
+         );
+     }
+ 
+     #[test]
+     fn account_registration_is_conditional_and_dropped_on_sign_out() {
+         let registry = SettingsSectionRegistry::new();
+         let _registrations = register_product_settings_sections(&registry);
+         assert!(
+@@ -21822,30 +21870,32 @@ mod tests {
+         let (view, cx) = cx.add_window_view(|window, cx| {
+             HarnessShell::new(window, cx, runtime.clone(), host_bridge.clone())
+         });
+         view.update(cx, |this, cx| {
+             // The right dock intentionally only opens against a live session,
+             // so the harness binds one before applying right-panel pressure.
+             this.runtime.update(cx, |runtime, _| {
+                 runtime.active_session_id = Some(api::SessionId::new("test-session"));
++                runtime.active_session_blank = Some(true);
+             });
+             this.composer.update(cx, |bar, cx| {
+                 bar.editor().update(cx, |input, cx| {
+                     input.set_draft(
+                         Draft::new("abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz"),
+                         cx,
+                     );
+                 });
+             });
+             this.right_sidebar.update(cx, |view, _| {
+                 if !view.controller.is_expanded() {
+                     view.controller.toggle_expanded();
+                 }
+             });
++            cx.notify();
+         });
+         cx.run_until_parked();
+         let mut mismatches = Vec::new();
+         for width in [1280.0, 1024.0, 800.0, 640.0, 500.0, 400.0] {
+             cx.simulate_resize(gpui::size(gpui::px(width), gpui::px(800.0)));
+             cx.run_until_parked();
+             let card = cx
+                 .debug_bounds("composer-card")
+@@ -21879,16 +21929,62 @@ mod tests {
+         }
+         assert!(
+             mismatches.is_empty(),
+             "composer card width should track the conversation column: {}",
+             mismatches.join("; ")
+         );
+     }
+ 
++    #[gpui::test]
++    async fn question_reply_copy_feedback_expires_per_reply(cx: &mut gpui::TestAppContext) {
++        let tokio_runtime = tokio::runtime::Runtime::new().expect("tokio runtime");
++        cx.update(|cx| dsh_ui_prelude::init(cx, Appearance::Light, Locale::En));
++        let executor = cx.executor();
++        let runtime = cx.update(|cx| cx.new(|_| ChatRuntime::default()));
++        let host_bridge = HostBridge {
++            backend: None,
++            backend_error: None,
++            runtime: tokio_runtime.handle().clone(),
++            http: reqwest::Client::new(),
++        };
++        let (view, cx) = cx.add_window_view(|window, cx| {
++            HarnessShell::new(window, cx, runtime, host_bridge)
++        });
++        view.update(cx, |shell, cx| {
++            shell.copy_question_reply("ask-1", "First answer", cx);
++            assert!(shell.copied_question_replies.contains_key("ask-1"));
++            assert_eq!(
++                cx.read_from_clipboard().and_then(|item| item.text()).as_deref(),
++                Some("First answer")
++            );
++        });
++        cx.run_until_parked();
++        executor.advance_clock(Duration::from_millis(500));
++        view.update(cx, |shell, cx| {
++            shell.copy_question_reply("ask-1", "Ignored repeat", cx);
++            assert_eq!(
++                cx.read_from_clipboard().and_then(|item| item.text()).as_deref(),
++                Some("First answer")
++            );
++            shell.copy_question_reply("ask-2", "Second answer", cx);
++            assert_eq!(shell.copied_question_replies.len(), 2);
++        });
++        cx.run_until_parked();
++        executor.advance_clock(Duration::from_millis(500));
++        cx.run_until_parked();
++        view.update(cx, |shell, _| {
++            assert!(!shell.copied_question_replies.contains_key("ask-1"));
++            assert!(shell.copied_question_replies.contains_key("ask-2"));
++        });
++        executor.advance_clock(Duration::from_millis(500));
++        cx.run_until_parked();
++        view.update(cx, |shell, _| assert!(shell.copied_question_replies.is_empty()));
++    }
++
+     fn addressed_subagent(mode: api::SubagentMode) -> api::SubagentAddress {
+         api::SubagentAddress {
+             parent_session_id: api::SessionId::new("parent"),
+             child_session_id: api::SessionId::new("child"),
+             mode,
+         }
+     }
+ 
+diff --git a/rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs b/rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+index a3e09020d..d67826f28 100644
+--- a/rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
++++ b/rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+@@ -904,16 +904,17 @@ impl Render for InputBar {
+             .w_full()
+             .max_h(px(composer_metrics::TEXT_MAX_HEIGHT))
+             .overflow_y_scroll()
+             .mr(px(composer_metrics::SCROLL_MARGIN_RIGHT))
+             .child(grow);
+ 
+         let mut card = div()
+             .id("composer-card")
++            .debug_selector(|| "composer-card".into())
+             .group("composer-card")
+             .w_full()
+             .max_w(px(axis.composer_card_max_width))
+             .mx_auto()
+             .flex()
+             .flex_col()
+             .gap(px(composer_metrics::CARD_GAP))
+             .pt(px(composer_metrics::CARD_PADDING_TOP))

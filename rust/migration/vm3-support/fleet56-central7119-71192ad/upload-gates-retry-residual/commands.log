@@ -1,0 +1,19 @@
+# Commands/evidence chronology (validation-only; no source edits, commits, pushes, or branch switches)
+# Times UTC. Where a command was executed through an embedded Python collector, the exact nested command is indented beneath the collector invocation.
+
+2026-11-29T13:05:42Z  mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/upload-gates-retry-residual
+2026-11-29T13:05:44Z  cat /Users/devin/dsh-fleet56-runtime/build-manifest.json
+2026-11-29T13:06:28Z  python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/upload-gates-retry-residual/collect_static.py
+  - git -C /Users/devin/repos/deepseek-harness-gpui show 71192adb8480ad4c6102f808a241edc620829e61:<path>   # exact immutable blobs for every inspected Rust path
+  - git -C /Users/devin/repos/deepseek-harness-gpui diff 973e20525b92dc7cd03d9f693c4dac30531dc9eb 71192adb8480ad4c6102f808a241edc620829e61 -- rust/apps/dsh-gpui/src/main.rs
+  - git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'prompt_for_paths|pick_files|bind_file_picker|bindFilePicker|FilePickerFace' 71192adb8480ad4c6102f808a241edc620829e61 -- rust/apps/dsh-gpui/src rust/crates/client/ui-conversation/src
+  - sha256/size/mtime verification of /Users/devin/dsh-fleet56-runtime/dsh and /Users/devin/dsh-fleet56-runtime/dsh-gpui against /Users/devin/dsh-fleet56-runtime/build-manifest.json
+2026-11-29T13:06:40Z  git -C /Users/devin/repos/deepseek-harness-gpui diff 973e20525b92dc7cd03d9f693c4dac30531dc9eb 71192adb8480ad4c6102f808a241edc620829e61 -- rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs | tee inputbar-fleet55-to-candidate.diff
+2026-11-29T13:06:40Z  git -C /Users/devin/repos/deepseek-harness-gpui diff 973e20525b92dc7cd03d9f693c4dac30531dc9eb 71192adb8480ad4c6102f808a241edc620829e61 -- rust/apps/dsh/src/desktop_remote.rs | tee desktop-remote-fleet55-to-candidate.diff
+2026-11-29T13:07:26Z  git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 973e20525b92dc7cd03d9f693c4dac30531dc9eb 71192adb8480ad4c6102f808a241edc620829e61 | tee diffstat-fleet55-to-candidate.txt
+2026-11-29T13:07:33.027530Z  python3 atomic os.mkdir('/tmp/dsh56-runtime-lock') probe; failed with FileExistsError; owner memory-base-light pid 77480; no launch/no removal
+2026-11-29T13:10:11Z  python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/upload-gates-retry-residual/generate_report.py
+2026-11-29T13:11:09.081569Z  python3 atomic os.mkdir('/tmp/dsh56-runtime-lock') probe; failed with FileExistsError; owner right-sidebar-panels-residual pid 80112; no launch/no removal
+2026-11-29T13:11:55Z  git -C /Users/devin/repos/deepseek-harness rev-parse HEAD && git -C /Users/devin/repos/deepseek-harness status --short | wc -l  # oracle clean: 4b399c39a6d1479cd84ca591b4d7c88e24d38a96, 0 status lines
+2026-11-29T13:12:17.655319Z  python3 atomic os.mkdir('/tmp/dsh56-runtime-lock') probe; failed with FileExistsError; owner memory-payload-node-attribution pid 72718; no launch/no removal
+2026-11-29T13:13:11Z  git -C /Users/devin/repos/deepseek-harness-gpui diff 973e20525b92dc7cd03d9f693c4dac30531dc9eb 71192adb8480ad4c6102f808a241edc620829e61 -- rust/crates/api/session-controller/src/units/u002/composer.rs | tee u002-composer-fleet55-to-candidate.diff

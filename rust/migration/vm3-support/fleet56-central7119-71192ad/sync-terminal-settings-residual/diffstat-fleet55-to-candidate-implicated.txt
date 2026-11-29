@@ -1,0 +1,4 @@
+ rust/apps/dsh-gpui/src/main.rs                     | 106 ++++++++++++++++++++-
+ .../session-controller/src/units/u002/composer.rs  |  87 +++++++++++++++--
+ .../client/ui-core/src/chat/browser_transcript.rs  |  95 ++++++++++++++++++
+ 3 files changed, 277 insertions(+), 11 deletions(-)

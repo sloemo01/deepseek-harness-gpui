@@ -1,0 +1,103 @@
+ 19230	        )
+ 19231	    }
+ 19232	
+ 19233	    fn copy_question_reply(&mut self, call_id: &str, text: &str, cx: &mut Context<Self>) {
+ 19234	        if self.copied_question_replies.contains_key(call_id) {
+ 19235	            return;
+ 19236	        }
+ 19237	        cx.write_to_clipboard(ClipboardItem::new_string(text.to_owned()));
+ 19238	        let key = call_id.to_owned();
+ 19239	        let delay = cx.background_executor().timer(Duration::from_secs(1));
+ 19240	        let timer = cx.spawn(async move |this, cx| {
+ 19241	            delay.await;
+ 19242	            let _ = this.update(cx, |this, cx| {
+ 19243	                this.copied_question_replies.remove(&key);
+ 19244	                cx.notify();
+ 19245	            });
+ 19246	        });
+ 19247	        self.copied_question_replies.insert(call_id.to_owned(), timer);
+ 19248	        cx.notify();
+ 19249	    }
+ 19250	
+
+ 20171	                        let question_reply_interaction = if let Row::QuestionReply { data, .. } =
+ 20172	                            &transcript_rows[index]
+ 20173	                        {
+ 20174	                            let call_id = data.call_id.clone();
+ 20175	                            let copied = shell_entity
+ 20176	                                .read(cx)
+ 20177	                                .copied_question_replies
+ 20178	                                .contains_key(&call_id);
+ 20179	                            let text = dsh_client_ui_user_questions::units::u123b::view::question_reply_clipboard(
+ 20180	                                data, chat_locale,
+ 20181	                            );
+ 20182	                            let entity = shell_entity.downgrade();
+ 20183	                            Some(QuestionReplyInteraction {
+ 20184	                                copied,
+ 20185	                                copy: Rc::new(move |_, cx| {
+ 20186	                                    let _ = entity.update(cx, |this, cx| {
+ 20187	                                        this.copy_question_reply(&call_id, &text, cx);
+ 20188	                                    });
+ 20189	                                }),
+ 20190	                            })
+ 20191	                        } else {
+ 20192	                            None
+ 20193	                        };
+ 20194	                        render_row_with_interactions(
+ 20195	                            &transcript_rows[index],
+ 20196	                            compaction_bindings[index].as_ref(),
+ 20197	                            turn_tail_interaction.as_ref(),
+ 20198	                            system_prompt_interaction.as_ref(),
+ 20199	                            process_interaction.as_ref(),
+ 20200	                            question_reply_interaction.as_ref(),
+ 20201	                            cx,
+ 20202	                        )
+
+ 21934	        );
+ 21935	    }
+ 21936	
+ 21937	    #[gpui::test]
+ 21938	    async fn question_reply_copy_feedback_expires_per_reply(cx: &mut gpui::TestAppContext) {
+ 21939	        let tokio_runtime = tokio::runtime::Runtime::new().expect("tokio runtime");
+ 21940	        cx.update(|cx| dsh_ui_prelude::init(cx, Appearance::Light, Locale::En));
+ 21941	        let executor = cx.executor();
+ 21942	        let runtime = cx.update(|cx| cx.new(|_| ChatRuntime::default()));
+ 21943	        let host_bridge = HostBridge {
+ 21944	            backend: None,
+ 21945	            backend_error: None,
+ 21946	            runtime: tokio_runtime.handle().clone(),
+ 21947	            http: reqwest::Client::new(),
+ 21948	        };
+ 21949	        let (view, cx) = cx.add_window_view(|window, cx| {
+ 21950	            HarnessShell::new(window, cx, runtime, host_bridge)
+ 21951	        });
+ 21952	        view.update(cx, |shell, cx| {
+ 21953	            shell.copy_question_reply("ask-1", "First answer", cx);
+ 21954	            assert!(shell.copied_question_replies.contains_key("ask-1"));
+ 21955	            assert_eq!(
+ 21956	                cx.read_from_clipboard().and_then(|item| item.text()).as_deref(),
+ 21957	                Some("First answer")
+ 21958	            );
+ 21959	        });
+ 21960	        cx.run_until_parked();
+ 21961	        executor.advance_clock(Duration::from_millis(500));
+ 21962	        view.update(cx, |shell, cx| {
+ 21963	            shell.copy_question_reply("ask-1", "Ignored repeat", cx);
+ 21964	            assert_eq!(
+ 21965	                cx.read_from_clipboard().and_then(|item| item.text()).as_deref(),
+ 21966	                Some("First answer")
+ 21967	            );
+ 21968	            shell.copy_question_reply("ask-2", "Second answer", cx);
+ 21969	            assert_eq!(shell.copied_question_replies.len(), 2);
+ 21970	        });
+ 21971	        cx.run_until_parked();
+ 21972	        executor.advance_clock(Duration::from_millis(500));
+ 21973	        cx.run_until_parked();
+ 21974	        view.update(cx, |shell, _| {
+ 21975	            assert!(!shell.copied_question_replies.contains_key("ask-1"));
+ 21976	            assert!(shell.copied_question_replies.contains_key("ask-2"));
+ 21977	        });
+ 21978	        executor.advance_clock(Duration::from_millis(500));
+ 21979	        cx.run_until_parked();
+ 21980	        view.update(cx, |shell, _| assert!(shell.copied_question_replies.is_empty()));
+ 21981	    }

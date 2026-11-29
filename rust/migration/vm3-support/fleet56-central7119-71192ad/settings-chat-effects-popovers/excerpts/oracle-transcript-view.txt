@@ -1,0 +1,82 @@
+-- packages/client/ui-chat/src/client/transcript-view.ts:1-90 at oracle HEAD
+     1	/** Independent work-details preferences backed by the same Host configuration form. */
+     2	
+     3	import { createSnapshotStore, type SnapshotStore } from '@deepseek-ai/dsh-client-store'
+     4	import type { ConfigForm } from '@deepseek-ai/dsh-client-ui-settings/client'
+     5	import type { CollapseTiming, FoldedReplies } from './presentation-policy.ts'
+     6	import {
+     7	  COLLAPSE_TIMING_FIELD, DEFAULT_COLLAPSE_TIMING, DEFAULT_FOLDED_REPLIES, FOLDED_REPLIES_FIELD,
+     8	  DEFAULT_TRANSCRIPT_VIEW_MODE, LEGACY_TRANSCRIPT_VIEW_MODE, LEGACY_EXPANDED_TRANSCRIPT_VIEW_MODE, TRANSCRIPT_VIEW_FIELD,
+     9	  type ChatSettings, type TranscriptViewMode,
+    10	} from '../chat-settings.ts'
+    11	
+    12	/** Live work-details preference consumed by Chat and its Settings row. */
+    13	export class TranscriptViewPolicy {
+    14	  private readonly unsubscribe: () => void
+    15	  /** Reactive current mode, including the client default before Host settings arrive. */
+    16	  readonly mode: SnapshotStore<TranscriptViewMode>
+    17	  /** Reactive collapse timing, defaulting to completion until Host settings arrive. */
+    18	  readonly collapseTiming: SnapshotStore<CollapseTiming> = createSnapshotStore<CollapseTiming>(DEFAULT_COLLAPSE_TIMING)
+    19	  /** Reactive folded-reply choice, keeping every reply until Host settings arrive. */
+    20	  readonly foldedReplies: SnapshotStore<FoldedReplies> = createSnapshotStore<FoldedReplies>(DEFAULT_FOLDED_REPLIES)
+    21	
+    22	  /**
+    23	   * @param host - durable Chat settings scope.
+    24	   * @param defaultMode - presentation used without an explicit saved mode.
+    25	   */
+    26	  constructor(
+    27	    private readonly host: ConfigForm<ChatSettings>,
+    28	    private readonly defaultMode: TranscriptViewMode = DEFAULT_TRANSCRIPT_VIEW_MODE,
+    29	  ) {
+    30	    this.mode = createSnapshotStore(defaultMode)
+    31	    this.unsubscribe = host.subscribe(() => { this.adopt() })
+    32	    this.adopt()
+    33	  }
+    34	
+    35	  /** Release the accepted-value subscription. */
+    36	  dispose(): void { this.unsubscribe() }
+    37	
+    38	  /**
+    39	   * Publish and persist one explicit user choice.
+    40	   * @param mode - Compact, Standard, Detailed, or Verbose work details.
+    41	   */
+    42	  setMode(mode: TranscriptViewMode): void {
+    43	    if (this.mode.getSnapshot() === mode) return
+    44	    this.mode.set(mode)
+    45	    void this.host.set(TRANSCRIPT_VIEW_FIELD, mode)
+    46	  }
+    47	
+    48	  /**
+    49	   * Publish and persist collapse timing without changing the work-details mode.
+    50	   * @param timing - immediate completion folding or deferred folding at the next input.
+    51	   */
+    52	  setCollapseTiming(timing: CollapseTiming): void {
+    53	    if (this.collapseTiming.getSnapshot() === timing) return
+    54	    this.collapseTiming.set(timing)
+    55	    void this.host.set(COLLAPSE_TIMING_FIELD, timing)
+    56	  }
+    57	
+    58	  /**
+    59	   * Publish and persist which Assistant replies stay visible in a folded Turn.
+    60	   * @param replies - every reply, or only the final answer.
+    61	   */
+    62	  setFoldedReplies(replies: FoldedReplies): void {
+    63	    if (this.foldedReplies.getSnapshot() === replies) return
+    64	    this.foldedReplies.set(replies)
+    65	    void this.host.set(FOLDED_REPLIES_FIELD, replies)
+    66	  }
+    67	
+    68	  /** Adopt the latest accepted Host section without writing it back. */
+    69	  private adopt(): void {
+    70	    const section = this.host.getSnapshot().value
+    71	    if (section === undefined) return
+    72	    const saved = section.transcriptView
+    73	    const mode = saved === LEGACY_TRANSCRIPT_VIEW_MODE || saved === LEGACY_EXPANDED_TRANSCRIPT_VIEW_MODE
+    74	      ? 'detailed' : saved ?? this.defaultMode
+    75	    if (this.mode.getSnapshot() !== mode) this.mode.set(mode)
+    76	    const timing = section.collapseTiming ?? DEFAULT_COLLAPSE_TIMING
+    77	    if (this.collapseTiming.getSnapshot() !== timing) this.collapseTiming.set(timing)
+    78	    const replies = section.foldedReplies ?? DEFAULT_FOLDED_REPLIES
+    79	    if (this.foldedReplies.getSnapshot() !== replies) this.foldedReplies.set(replies)
+    80	  }
+    81	}

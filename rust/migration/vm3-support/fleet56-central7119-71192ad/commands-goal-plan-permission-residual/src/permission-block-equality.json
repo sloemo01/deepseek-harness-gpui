@@ -1,0 +1,42 @@
+{
+  "generated_at": "2026-11-29T13:14:09.273787Z",
+  "fleet55_commit": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+  "candidate_commit": "71192adb8480ad4c6102f808a241edc620829e61",
+  "blocks": [
+    {
+      "path": "rust/apps/dsh/src/desktop_remote.rs",
+      "block": "permission_catalog_registration",
+      "byte_identical_to_fleet55": true,
+      "fleet55_sha256": "495fc05d6c76efe8dd07758727e39348d95e929aae05afff13ff52670e17c99a",
+      "candidate_sha256": "495fc05d6c76efe8dd07758727e39348d95e929aae05afff13ff52670e17c99a"
+    },
+    {
+      "path": "rust/apps/dsh/src/desktop_remote.rs",
+      "block": "dispatcher_forwarding_loop",
+      "byte_identical_to_fleet55": true,
+      "fleet55_sha256": "6178c0e52cce7c9fdbfb2e9ee74da0ad3d7b94888d6b78a68e601e2024c2ab67",
+      "candidate_sha256": "6178c0e52cce7c9fdbfb2e9ee74da0ad3d7b94888d6b78a68e601e2024c2ab67"
+    },
+    {
+      "path": "rust/apps/web/src/permission_plane.rs",
+      "block": "native_permission_command_registration",
+      "byte_identical_to_fleet55": true,
+      "fleet55_sha256": "67c9f3bbbc2d0bada800e6b06b99b122d4b5504b821017e8c0a725e0c2f77c27",
+      "candidate_sha256": "67c9f3bbbc2d0bada800e6b06b99b122d4b5504b821017e8c0a725e0c2f77c27"
+    },
+    {
+      "path": "rust/crates/interaction/permission-presets/src/units/u006b/service.rs",
+      "block": "permission_command_parser",
+      "byte_identical_to_fleet55": true,
+      "fleet55_sha256": "67cd979cea08114dc6025c23fb9805b5d9b227619fec3e1e415d6ea7b9557c0f",
+      "candidate_sha256": "67cd979cea08114dc6025c23fb9805b5d9b227619fec3e1e415d6ea7b9557c0f"
+    },
+    {
+      "path": "rust/crates/interaction/permission-presets/src/units/u006b/service.rs",
+      "block": "set_preset_implementation",
+      "byte_identical_to_fleet55": true,
+      "fleet55_sha256": "75df82567efe52c7c2b3062bdc78db546978818576d4d1739f7a2b03c1e3e73f",
+      "candidate_sha256": "75df82567efe52c7c2b3062bdc78db546978818576d4d1739f7a2b03c1e3e73f"
+    }
+  ]
+}

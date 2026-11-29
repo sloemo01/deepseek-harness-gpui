@@ -1,0 +1,2 @@
+original_size_bytes=419986
+redactions={"styled_screen": 1}

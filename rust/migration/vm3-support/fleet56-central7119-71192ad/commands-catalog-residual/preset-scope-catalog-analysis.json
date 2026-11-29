@@ -1,0 +1,28 @@
+{
+  "generated_at": "2026-11-29T13:11:24.879511Z",
+  "observation": "runtime catalog contains exactly the three globally composed commands and misses exactly the three commands declared inside agent-preset plugin rows",
+  "actual_names": [
+    "export",
+    "feedback",
+    "permission"
+  ],
+  "missing_preset_scoped_commands": [
+    "compact",
+    "goal",
+    "plan"
+  ],
+  "unexpected_names": [],
+  "oracle_preset_rows": {
+    "rust/crates/bundle/web-app/oracle/presets/standard.patch.yml": "command-goal lines 46-47, plan-mode lines 56-57, command-compact lines 80-81",
+    "rust/crates/bundle/web-app/oracle/presets/cordis.patch.yml": "command-goal lines 43-44, plan-mode lines 53-54, command-compact lines 77-78"
+  },
+  "candidate_scoped_capture_path": [
+    "rust/crates/boot/app-boot/src/units/u093a/presets.rs:269-278 creates a preset routing scope and activates preset plugin rows in a scoped loader realm",
+    "rust/crates/cordis/src/js_bridge/node_worker.rs:3240-3256 captures command registrations with activation.commandScope as routingKey",
+    "rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:147-149 mirrors captures into CommandRuntime under ScopeKey::preset(routing_key)",
+    "rust/apps/web/src/backend.rs:2898-2903 maps the live agent external scope to a preset generation key",
+    "rust/apps/web/src/backend.rs:5685-5698 commands/list calls list_with_preset for the live agent"
+  ],
+  "fleet55_file_comparison": "fleet55-regression-comparison.json",
+  "lane_primary_conclusion": "the fleet54 disconnected-endpoint seam remains fixed, but exact catalog membership remains wrong for preset-scoped compact/goal/plan; this is residual from fleet55 in effectively unchanged form"
+}

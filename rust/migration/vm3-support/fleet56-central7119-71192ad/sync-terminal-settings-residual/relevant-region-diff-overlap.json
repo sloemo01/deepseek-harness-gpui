@@ -1,0 +1,606 @@
+{
+  "old": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+  "new": "71192adb8480ad4c6102f808a241edc620829e61",
+  "files": {
+    "rust/apps/dsh-gpui/src/main.rs": {
+      "diff_hunk_count": 14,
+      "diff_hunks": [
+        {
+          "new_start": 109,
+          "new_end": 112,
+          "header": "@@ -109,3 +109,4 @@"
+        },
+        {
+          "new_start": 4601,
+          "new_end": 4601,
+          "header": "@@ -4599,0 +4601 @@"
+        },
+        {
+          "new_start": 6228,
+          "new_end": 6228,
+          "header": "@@ -6225,0 +6228 @@"
+        },
+        {
+          "new_start": 10769,
+          "new_end": 10769,
+          "header": "@@ -10765,0 +10769 @@"
+        },
+        {
+          "new_start": 11946,
+          "new_end": 11946,
+          "header": "@@ -11941,0 +11946 @@"
+        },
+        {
+          "new_start": 19233,
+          "new_end": 19250,
+          "header": "@@ -19227,0 +19233,18 @@"
+        },
+        {
+          "new_start": 20171,
+          "new_end": 20193,
+          "header": "@@ -20147,0 +20171,23 @@"
+        },
+        {
+          "new_start": 20200,
+          "new_end": 20200,
+          "header": "@@ -20153,0 +20200 @@"
+        },
+        {
+          "new_start": 20565,
+          "new_end": 20565,
+          "header": "@@ -20517,0 +20565 @@"
+        },
+        {
+          "new_start": 21016,
+          "new_end": 21016,
+          "header": "@@ -20968 +21016 @@"
+        },
+        {
+          "new_start": 21020,
+          "new_end": 21020,
+          "header": "@@ -20972 +21020 @@"
+        },
+        {
+          "new_start": 21878,
+          "new_end": 21878,
+          "header": "@@ -21829,0 +21878 @@"
+        },
+        {
+          "new_start": 21893,
+          "new_end": 21893,
+          "header": "@@ -21843,0 +21893 @@"
+        },
+        {
+          "new_start": 21937,
+          "new_end": 21982,
+          "header": "@@ -21886,0 +21937,46 @@"
+        }
+      ],
+      "regions": [
+        {
+          "name": "host_event_generation",
+          "candidate_range": [
+            3330,
+            3480
+          ],
+          "overlapping_diff_hunks": [],
+          "unchanged_by_mechanical_diff": true
+        },
+        {
+          "name": "select_model",
+          "candidate_range": [
+            6817,
+            6897
+          ],
+          "overlapping_diff_hunks": [],
+          "unchanged_by_mechanical_diff": true
+        },
+        {
+          "name": "apply_host_event_event_routing",
+          "candidate_range": [
+            7080,
+            7150
+          ],
+          "overlapping_diff_hunks": [],
+          "unchanged_by_mechanical_diff": true
+        },
+        {
+          "name": "settings_document_updated_method",
+          "candidate_range": [
+            7254,
+            7269
+          ],
+          "overlapping_diff_hunks": [],
+          "unchanged_by_mechanical_diff": true
+        },
+        {
+          "name": "models_loading",
+          "candidate_range": [
+            8863,
+            8882
+          ],
+          "overlapping_diff_hunks": [],
+          "unchanged_by_mechanical_diff": true
+        }
+      ]
+    },
+    "rust/crates/client/web/src/browser_app.rs": {
+      "diff_hunk_count": 74,
+      "diff_hunks": [
+        {
+          "new_start": 20,
+          "new_end": 20,
+          "header": "@@ -20 +20 @@"
+        },
+        {
+          "new_start": 83,
+          "new_end": 83,
+          "header": "@@ -83 +83 @@"
+        },
+        {
+          "new_start": 204,
+          "new_end": 204,
+          "header": "@@ -205,3 +204,0 @@"
+        },
+        {
+          "new_start": 656,
+          "new_end": 663,
+          "header": "@@ -658,0 +656,8 @@"
+        },
+        {
+          "new_start": 675,
+          "new_end": 675,
+          "header": "@@ -670 +675 @@"
+        },
+        {
+          "new_start": 678,
+          "new_end": 680,
+          "header": "@@ -673,3 +678,3 @@"
+        },
+        {
+          "new_start": 683,
+          "new_end": 683,
+          "header": "@@ -678 +683 @@"
+        },
+        {
+          "new_start": 687,
+          "new_end": 691,
+          "header": "@@ -682,6 +687,5 @@"
+        },
+        {
+          "new_start": 1483,
+          "new_end": 1486,
+          "header": "@@ -1478,0 +1483,4 @@"
+        },
+        {
+          "new_start": 2157,
+          "new_end": 2163,
+          "header": "@@ -2149,4 +2157,7 @@"
+        },
+        {
+          "new_start": 2165,
+          "new_end": 2165,
+          "header": "@@ -2154 +2165 @@"
+        },
+        {
+          "new_start": 2168,
+          "new_end": 2172,
+          "header": "@@ -2156,0 +2168,5 @@"
+        },
+        {
+          "new_start": 4508,
+          "new_end": 4533,
+          "header": "@@ -4491,0 +4508,26 @@"
+        },
+        {
+          "new_start": 4672,
+          "new_end": 4672,
+          "header": "@@ -4631,53 +4672,0 @@"
+        },
+        {
+          "new_start": 4675,
+          "new_end": 4679,
+          "header": "@@ -4686,4 +4675,5 @@"
+        },
+        {
+          "new_start": 4681,
+          "new_end": 4681,
+          "header": "@@ -4691 +4681 @@"
+        },
+        {
+          "new_start": 4683,
+          "new_end": 4684,
+          "header": "@@ -4693 +4683,2 @@"
+        },
+        {
+          "new_start": 4767,
+          "new_end": 4767,
+          "header": "@@ -4776 +4767 @@"
+        },
+        {
+          "new_start": 4779,
+          "new_end": 4779,
+          "header": "@@ -4788 +4779 @@"
+        },
+        {
+          "new_start": 4794,
+          "new_end": 4794,
+          "header": "@@ -4803 +4794 @@"
+        },
+        {
+          "new_start": 4800,
+          "new_end": 4800,
+          "header": "@@ -4809 +4800 @@"
+        },
+        {
+          "new_start": 4803,
+          "new_end": 4803,
+          "header": "@@ -4812 +4803 @@"
+        },
+        {
+          "new_start": 4807,
+          "new_end": 4807,
+          "header": "@@ -4816 +4807 @@"
+        },
+        {
+          "new_start": 4809,
+          "new_end": 4809,
+          "header": "@@ -4818 +4809 @@"
+        },
+        {
+          "new_start": 4823,
+          "new_end": 4823,
+          "header": "@@ -4832 +4823 @@"
+        },
+        {
+          "new_start": 4829,
+          "new_end": 4829,
+          "header": "@@ -4838 +4829 @@"
+        },
+        {
+          "new_start": 5602,
+          "new_end": 5602,
+          "header": "@@ -5611 +5602 @@"
+        },
+        {
+          "new_start": 5895,
+          "new_end": 5895,
+          "header": "@@ -5904 +5895 @@"
+        },
+        {
+          "new_start": 5898,
+          "new_end": 5898,
+          "header": "@@ -5906,0 +5898 @@"
+        },
+        {
+          "new_start": 5902,
+          "new_end": 5905,
+          "header": "@@ -5909,0 +5902,4 @@"
+        },
+        {
+          "new_start": 5907,
+          "new_end": 5907,
+          "header": "@@ -5911 +5907 @@"
+        },
+        {
+          "new_start": 5910,
+          "new_end": 5910,
+          "header": "@@ -5913,0 +5910 @@"
+        },
+        {
+          "new_start": 5913,
+          "new_end": 5915,
+          "header": "@@ -5915,0 +5913,3 @@"
+        },
+        {
+          "new_start": 5941,
+          "new_end": 5946,
+          "header": "@@ -5941 +5941,6 @@"
+        },
+        {
+          "new_start": 6070,
+          "new_end": 6214,
+          "header": "@@ -6064,0 +6070,145 @@"
+        },
+        {
+          "new_start": 6276,
+          "new_end": 6276,
+          "header": "@@ -6126 +6276 @@"
+        },
+        {
+          "new_start": 6282,
+          "new_end": 6284,
+          "header": "@@ -6132,21 +6282,3 @@"
+        },
+        {
+          "new_start": 6285,
+          "new_end": 6285,
+          "header": "@@ -6154 +6285,0 @@"
+        },
+        {
+          "new_start": 6288,
+          "new_end": 6288,
+          "header": "@@ -6157,31 +6288 @@"
+        },
+        {
+          "new_start": 7154,
+          "new_end": 7154,
+          "header": "@@ -7053 +7154 @@"
+        },
+        {
+          "new_start": 7164,
+          "new_end": 7164,
+          "header": "@@ -7062,0 +7164 @@"
+        },
+        {
+          "new_start": 7167,
+          "new_end": 7167,
+          "header": "@@ -7065,2 +7167 @@"
+        },
+        {
+          "new_start": 7172,
+          "new_end": 7172,
+          "header": "@@ -7072 +7172,0 @@"
+        },
+        {
+          "new_start": 7174,
+          "new_end": 7188,
+          "header": "@@ -7074,2 +7174,15 @@"
+        },
+        {
+          "new_start": 7191,
+          "new_end": 7202,
+          "header": "@@ -7078,9 +7191,12 @@"
+        },
+        {
+          "new_start": 7204,
+          "new_end": 7205,
+          "header": "@@ -7088,2 +7204,2 @@"
+        },
+        {
+          "new_start": 7657,
+          "new_end": 7662,
+          "header": "@@ -7540,0 +7657,6 @@"
+        },
+        {
+          "new_start": 7699,
+          "new_end": 7701,
+          "header": "@@ -7577 +7699,3 @@"
+        },
+        {
+          "new_start": 7820,
+          "new_end": 7829,
+          "header": "@@ -7695,0 +7820,10 @@"
+        },
+        {
+          "new_start": 7869,
+          "new_end": 7884,
+          "header": "@@ -7735,2 +7869,16 @@"
+        },
+        {
+          "new_start": 7887,
+          "new_end": 7888,
+          "header": "@@ -7739,2 +7887,2 @@"
+        },
+        {
+          "new_start": 7890,
+          "new_end": 7890,
+          "header": "@@ -7741,0 +7890 @@"
+        },
+        {
+          "new_start": 7892,
+          "new_end": 7893,
+          "header": "@@ -7743 +7892,2 @@"
+        },
+        {
+          "new_start": 8412,
+          "new_end": 8412,
+          "header": "@@ -8263,8 +8412,0 @@"
+        },
+        {
+          "new_start": 8416,
+          "new_end": 8419,
+          "header": "@@ -8274 +8416,4 @@"
+        },
+        {
+          "new_start": 8421,
+          "new_end": 8431,
+          "header": "@@ -8276 +8421,11 @@"
+        },
+        {
+          "new_start": 8538,
+          "new_end": 8538,
+          "header": "@@ -8383 +8538 @@"
+        },
+        {
+          "new_start": 8571,
+          "new_end": 8580,
+          "header": "@@ -8416,2 +8571,10 @@"
+        },
+        {
+          "new_start": 8582,
+          "new_end": 8582,
+          "header": "@@ -8419 +8582 @@"
+        },
+        {
+          "new_start": 8584,
+          "new_end": 8597,
+          "header": "@@ -8421,2 +8584,14 @@"
+        },
+        {
+          "new_start": 8825,
+          "new_end": 9296,
+          "header": "@@ -8649,0 +8825,472 @@"
+        },
+        {
+          "new_start": 9304,
+          "new_end": 9304,
+          "header": "@@ -8656,0 +9304 @@"
+        },
+        {
+          "new_start": 9317,
+          "new_end": 9321,
+          "header": "@@ -8668,0 +9317,5 @@"
+        },
+        {
+          "new_start": 9401,
+          "new_end": 9402,
+          "header": "@@ -8748 +9401,2 @@"
+        },
+        {
+          "new_start": 9412,
+          "new_end": 9453,
+          "header": "@@ -8758 +9412,42 @@"
+        },
+        {
+          "new_start": 9464,
+          "new_end": 9465,
+          "header": "@@ -8769,2 +9464,2 @@"
+        },
+        {
+          "new_start": 9472,
+          "new_end": 9472,
+          "header": "@@ -8777,8 +9472 @@"
+        },
+        {
+          "new_start": 9487,
+          "new_end": 9498,
+          "header": "@@ -8798,0 +9487,12 @@"
+        },
+        {
+          "new_start": 9692,
+          "new_end": 9692,
+          "header": "@@ -8992 +9692 @@"
+        },
+        {
+          "new_start": 15201,
+          "new_end": 15201,
+          "header": "@@ -14502,2 +15201,0 @@"
+        },
+        {
+          "new_start": 15242,
+          "new_end": 15242,
+          "header": "@@ -14544,4 +15242 @@"
+        },
+        {
+          "new_start": 15269,
+          "new_end": 15269,
+          "header": "@@ -14575 +15269,0 @@"
+        },
+        {
+          "new_start": 15356,
+          "new_end": 15359,
+          "header": "@@ -14661,0 +15356,4 @@"
+        },
+        {
+          "new_start": 15735,
+          "new_end": 15741,
+          "header": "@@ -15037 +15735,7 @@"
+        }
+      ],
+      "regions": [
+        {
+          "name": "approval_question_attachwait_comparison",
+          "candidate_range": [
+            3348,
+            3560
+          ],
+          "overlapping_diff_hunks": [],
+          "unchanged_by_mechanical_diff": true
+        }
+      ]
+    },
+    "rust/crates/client/ui-user-questions/src/units/u123c/contract.rs": {
+      "diff_hunk_count": 8,
+      "diff_hunks": [
+        {
+          "new_start": 736,
+          "new_end": 739,
+          "header": "@@ -735,0 +736,4 @@"
+        },
+        {
+          "new_start": 742,
+          "new_end": 742,
+          "header": "@@ -738 +742 @@"
+        },
+        {
+          "new_start": 808,
+          "new_end": 808,
+          "header": "@@ -804 +808 @@"
+        },
+        {
+          "new_start": 930,
+          "new_end": 930,
+          "header": "@@ -926 +930 @@"
+        },
+        {
+          "new_start": 953,
+          "new_end": 953,
+          "header": "@@ -949 +953 @@"
+        },
+        {
+          "new_start": 976,
+          "new_end": 976,
+          "header": "@@ -972 +976 @@"
+        },
+        {
+          "new_start": 1148,
+          "new_end": 1150,
+          "header": "@@ -1144 +1148,3 @@"
+        },
+        {
+          "new_start": 1153,
+          "new_end": 1157,
+          "header": "@@ -1147 +1153,5 @@"
+        }
+      ],
+      "regions": [
+        {
+          "name": "waterfall_channel_and_constructor",
+          "candidate_range": [
+            342,
+            449
+          ],
+          "overlapping_diff_hunks": [],
+          "unchanged_by_mechanical_diff": true
+        },
+        {
+          "name": "attach_waterfall_semantics",
+          "candidate_range": [
+            821,
+            849
+          ],
+          "overlapping_diff_hunks": [],
+          "unchanged_by_mechanical_diff": true
+        },
+        {
+          "name": "countdown_publish_tick_changed_tests",
+          "candidate_range": [
+            700,
+            820
+          ],
+          "overlapping_diff_hunks": [
+            {
+              "new_start": 736,
+              "new_end": 739,
+              "header": "@@ -735,0 +736,4 @@"
+            },
+            {
+              "new_start": 742,
+              "new_end": 742,
+              "header": "@@ -738 +742 @@"
+            },
+            {
+              "new_start": 808,
+              "new_end": 808,
+              "header": "@@ -804 +808 @@"
+            }
+          ],
+          "unchanged_by_mechanical_diff": false
+        }
+      ],
+      "fleet55_sha256": "619ec5f15ca12a52bf8926f719684c36c7501fbfdf3f05a8cd5e71bc80851045",
+      "candidate_sha256": "d28d4ecabb12115d9cc16bcdc5f7530a1a500db9c912ec3330c5e9a87b80d0f6"
+    }
+  }
+}

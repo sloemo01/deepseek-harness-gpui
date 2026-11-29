@@ -1,0 +1,80 @@
+{
+  "candidate_commit": "71192adb8480ad4c6102f808a241edc620829e61",
+  "files": {
+    "rust/apps/dsh-gpui/src/main.rs": {
+      "candidate_sha256": "b257e3dfda079b454972b232f0f27f16f9810d1aea01fafba791b5e468426b50",
+      "fleet55_sha256": "89617a1f5202334f35f2f95d1fb1ffc6883fee0e8ba3b44cbf2198b2a665f4a9",
+      "identical_to_fleet55_candidate": false
+    },
+    "rust/apps/dsh-gpui/src/workspace_files.rs": {
+      "candidate_sha256": "d9aa5dca7efd2a08109952cee123eec36e714b19e753c728ac7dc3a8ff014657",
+      "fleet55_sha256": "d9aa5dca7efd2a08109952cee123eec36e714b19e753c728ac7dc3a8ff014657",
+      "identical_to_fleet55_candidate": true
+    },
+    "rust/crates/api/workspace-files/src/units/u008b/mod.rs": {
+      "candidate_sha256": "359531f35c6c735b3e27b85bf90ecc436b4d32a4abf20990972e79ad82b38bef",
+      "fleet55_sha256": "359531f35c6c735b3e27b85bf90ecc436b4d32a4abf20990972e79ad82b38bef",
+      "identical_to_fleet55_candidate": true
+    },
+    "rust/crates/client/ui-sidebar-files/src/units/u162a/controller.rs": {
+      "candidate_sha256": "fcfef720e6306bc58f19833f1a06a6102679b161bcf2d06992c0b94ba6431f57",
+      "fleet55_sha256": "fcfef720e6306bc58f19833f1a06a6102679b161bcf2d06992c0b94ba6431f57",
+      "identical_to_fleet55_candidate": true
+    },
+    "rust/crates/client/ui-sidebar-files/src/units/u162a/locales.rs": {
+      "candidate_sha256": "bdf00a809b1982dd1bfc65ee63bdd206d1e0211358b6a610129b3009ae7895ff",
+      "fleet55_sha256": "bdf00a809b1982dd1bfc65ee63bdd206d1e0211358b6a610129b3009ae7895ff",
+      "identical_to_fleet55_candidate": true
+    },
+    "rust/crates/client/ui-sidebar-files/src/units/u162a/model.rs": {
+      "candidate_sha256": "750f73d956c08e6d9e01e182016fff8146fdf2197f7310c172a833c92693dada",
+      "fleet55_sha256": "750f73d956c08e6d9e01e182016fff8146fdf2197f7310c172a833c92693dada",
+      "identical_to_fleet55_candidate": true
+    },
+    "rust/crates/client/ui-sidebar-files/src/units/u162a/view.rs": {
+      "candidate_sha256": "0c557d0fd6af35e43d6497280702c04776f446dcd820bcf1e716f6357966e2b4",
+      "fleet55_sha256": "0c557d0fd6af35e43d6497280702c04776f446dcd820bcf1e716f6357966e2b4",
+      "identical_to_fleet55_candidate": true
+    }
+  },
+  "generated_at": "2026-11-29T13:09:16.877365Z",
+  "main_functions": {
+    "apply_file_entries": {
+      "candidate_lines": 27,
+      "candidate_sha256": "25e0f5bbcb3e4d48413abf818c869d8f63a1a12f28b9d26b17fc58b9cc7977bb",
+      "fleet55_sha256": "25e0f5bbcb3e4d48413abf818c869d8f63a1a12f28b9d26b17fc58b9cc7977bb",
+      "same_as_fleet55_candidate": true
+    },
+    "handle_workspace_watch_event": {
+      "candidate_lines": 22,
+      "candidate_sha256": "4fbdb15b6a6973c8fb3e48d38af52615903d32ad7bce61ecc0f4d481c2c19215",
+      "fleet55_sha256": "4fbdb15b6a6973c8fb3e48d38af52615903d32ad7bce61ecc0f4d481c2c19215",
+      "same_as_fleet55_candidate": true
+    },
+    "navigator_changed": {
+      "candidate_lines": 41,
+      "candidate_sha256": "f7383787b4824702af30a1bc55ad9f69622664c0beca0e7ceae67c968c2eb64c",
+      "fleet55_sha256": "f7383787b4824702af30a1bc55ad9f69622664c0beca0e7ceae67c968c2eb64c",
+      "same_as_fleet55_candidate": true
+    },
+    "refresh_workspace": {
+      "candidate_lines": 54,
+      "candidate_sha256": "a61da746eda419b5c485dc63b2f5d272799913dbc92081a4431b11a140dfd3fa",
+      "fleet55_sha256": "a61da746eda419b5c485dc63b2f5d272799913dbc92081a4431b11a140dfd3fa",
+      "same_as_fleet55_candidate": true
+    },
+    "spawn_workspace_search": {
+      "candidate_lines": 52,
+      "candidate_sha256": "474f4d4f4255005aecdedea645286f18edeb97a94d436eea968257955a63ada4",
+      "fleet55_sha256": "474f4d4f4255005aecdedea645286f18edeb97a94d436eea968257955a63ada4",
+      "same_as_fleet55_candidate": true
+    },
+    "sync_workspace_watch": {
+      "candidate_lines": 70,
+      "candidate_sha256": "91f72ea8f3bde4e4aa47737b351edeeb4f9f93027a06610aa029e621c565a20c",
+      "fleet55_sha256": "91f72ea8f3bde4e4aa47737b351edeeb4f9f93027a06610aa029e621c565a20c",
+      "same_as_fleet55_candidate": true
+    }
+  },
+  "old_commit": "973e20525b92dc7cd03d9f693c4dac30531dc9eb"
+}

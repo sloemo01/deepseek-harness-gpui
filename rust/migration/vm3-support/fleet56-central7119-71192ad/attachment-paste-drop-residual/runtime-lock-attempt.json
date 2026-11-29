@@ -1,0 +1,15 @@
+{
+  "lock": "/tmp/dsh56-runtime-lock",
+  "acquired": false,
+  "observations": [
+    {
+      "observed_at": "2026-11-29T13:09:06.986299Z",
+      "owner": "lane=commands-catalog-residual\npid=15869\nacquired=2026-11-29T13:09:05.061202Z\ntoken=15869-commands-catalog\n"
+    },
+    {
+      "observed_at": "2026-11-29T13:13:19.416823Z",
+      "owner": "lane=memory-payload-node-attribution\npid=72718\nacquired=2026-11-29T13:12:07Z\n",
+      "note": "post-static probe; no mkdir attempt made because lock was present"
+    }
+  ]
+}

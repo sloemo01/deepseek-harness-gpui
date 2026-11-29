@@ -1,0 +1,136 @@
+{
+  "files": [
+    {
+      "bytes": 500,
+      "path": "candidate-browser-locale.txt",
+      "sha256": "e213bfacf38d8b32fb80a94c08dd336da8cfdde8460d0c02d54c10ded2cb4d6f"
+    },
+    {
+      "bytes": 1280,
+      "path": "candidate-files-shortcut-defaults.txt",
+      "sha256": "f6da146536473720d371a6cf53c1c4835f9ab625d6349096c32fc41a765c7fd9"
+    },
+    {
+      "bytes": 22861,
+      "path": "candidate-numbered-excerpts.txt",
+      "sha256": "660c6bae59d50c8e2ea261d663115dabb6506675fc3b3eb1c61fe5bdc2ee5470"
+    },
+    {
+      "bytes": 2377,
+      "path": "commands.txt",
+      "sha256": "08b3bbbc675a30282b1047f7dfc2e8e0f96b61ee3dfb0857abd7aaa15744b412"
+    },
+    {
+      "bytes": 12565,
+      "path": "evidence.md",
+      "sha256": "ab525bce81526adfa689cc3737a044d50d4614b6de84ca1d0bbecf493070623b"
+    },
+    {
+      "bytes": 2624,
+      "path": "guide-fleet45-diff.txt",
+      "sha256": "9dc8b58aa7fdf05a57c8e22dbc7e3795453a2e941d6b10ad67d5e1db39d0267b"
+    },
+    {
+      "bytes": 2702,
+      "path": "macgui.py",
+      "sha256": "a5213cbe3275a83503840eb645aece24e14de8a2e32958e3267db8046465f65c"
+    },
+    {
+      "bytes": 10810,
+      "path": "oracle-numbered-excerpts.txt",
+      "sha256": "b62025686a046ea08b5bde063be1ea37f218c140c49992ac0d8f5ed914b4732d"
+    },
+    {
+      "bytes": 6759,
+      "path": "oracle-terminal-guide-excerpts.txt",
+      "sha256": "8d447fb75d29010d6477d6a2f171c7dc0c0b595937f89596376dd72a89d01d3c"
+    },
+    {
+      "bytes": 4336,
+      "path": "pass-fail-matrix.json",
+      "sha256": "d60a73191199e216cfec67a056318c30d639b8502904713b217625c328ef2ce3"
+    },
+    {
+      "bytes": 4435,
+      "path": "result.json",
+      "sha256": "25908d29afb892fa551b6a740ab11984b5fc3b0eb2d014e6fbbd82263cc1c075"
+    },
+    {
+      "bytes": 1501927,
+      "path": "runtime/10-pre-session.png",
+      "sha256": "c2fe269255beca579eeb0d76edd93080da14c4c005e53953c230a2f7bbcd88c1"
+    },
+    {
+      "bytes": 86847,
+      "path": "runtime/11-cards-zoom.png",
+      "sha256": "b7b2e9e56c87eb6289cffffcf6a155b33c9e9fbf6bf486b6a6e7aa66cedb46a1"
+    },
+    {
+      "bytes": 14692,
+      "path": "runtime/11-files-chip-zoom.png",
+      "sha256": "ae0bd1880da011c9d68d1619424a588c5069f9b6c1da3c3526e1bc9997317f8f"
+    },
+    {
+      "bytes": 1448608,
+      "path": "runtime/11-start-guide.png",
+      "sha256": "a8d0c41924e72f935ebd7aae66b85d2a6995adb88c3b4adc61c442b8ebf8e925"
+    },
+    {
+      "bytes": 1448672,
+      "path": "runtime/12-more-click.png",
+      "sha256": "fdcd1617b4353421a34d3d0c471291b4d439f1d485290445cad29159a9883ad0"
+    },
+    {
+      "bytes": 5630,
+      "path": "runtime/actions.jsonl",
+      "sha256": "e238b8f11a9ba5fab8bd2c69cc4d746036d472ff4cbddf0f9e118e1a525a138f"
+    },
+    {
+      "bytes": 1145,
+      "path": "runtime/binary-verification-at-launch.json",
+      "sha256": "8177d98bf754de6462bb07effaee2f79ce81e7609819c23dde88f31511f72a97"
+    },
+    {
+      "bytes": 213,
+      "path": "runtime/dsh-gpui.stderr.log",
+      "sha256": "3764dab21f3161f791841f4d5b8de5eae7b18d9c4259a7809f6710e09f18dd92"
+    },
+    {
+      "bytes": 64,
+      "path": "runtime/dsh-gpui.stdout.log",
+      "sha256": "a1e29e63f8009046b8fc10f85d1748d5ae86d9727f62597892021f50d08b5ace"
+    },
+    {
+      "bytes": 1702,
+      "path": "runtime-observations.json",
+      "sha256": "156925fe13851a1ba7ce7b43cdf975657018b2b565531ac1ac661af0fbf0b394"
+    },
+    {
+      "bytes": 42,
+      "path": "runtime-run.log",
+      "sha256": "2512df7c77d8de6fb99c7c8e53385753ca8b0a7889d93669db54d655c4c7c222"
+    },
+    {
+      "bytes": 9786,
+      "path": "runtime_validate.py",
+      "sha256": "0f2d425a169351e7d77e8f3d3169beb91d462a246cd074a6a8cdeea14e781e79"
+    },
+    {
+      "bytes": 6278,
+      "path": "static-analysis.json",
+      "sha256": "57e478ab7c3e74183878a068304b9b89cdcb9372f97cef0b8318ba108a43405f"
+    },
+    {
+      "bytes": 309,
+      "path": "static-run.log",
+      "sha256": "03ebcd761d292242123737a33f639fe4dbbd6e7fc240948fe73386de1a8073fb"
+    },
+    {
+      "bytes": 13487,
+      "path": "static_validate.py",
+      "sha256": "c5cd945fb0e6845d77a1b709ade8612e4be685de542bbc232a2829dae7eecc53"
+    }
+  ],
+  "generated_at": "2026-11-29T13:13:42Z",
+  "note": "artifact-hashes.json intentionally excludes itself to avoid a self-referential hash"
+}

@@ -1,0 +1,109 @@
+{
+ "generated_at": "2026-11-29T13:12:18Z",
+ "method": "exact immutable source composition read from git show 71192adb8480ad4c6102f808a241edc620829e61:rust/apps/dsh-gpui/src/main.rs lines 17863-18235; nested display column ordering accounted for",
+ "candidate_visual_order": [
+  "language",
+  "appearance",
+  "font-size",
+  "permission",
+  "transcript-view",
+  "action-cards",
+  "developer-tools",
+  "performance-usage",
+  "composer-enter",
+  "link-opening",
+  "shortcuts",
+  "session-log-deepseek",
+  "desktop-update-channel",
+  "current-version"
+ ],
+ "candidate_group_headings": [
+  "general.group.general",
+  "general.group.display",
+  "general.group.interaction",
+  "general.group.data",
+  "general.group.updates"
+ ],
+ "oracle_slot_order": [
+  {
+   "id": "permission",
+   "order": -20
+  },
+  {
+   "id": "language",
+   "order": 0
+  },
+  {
+   "id": "appearance",
+   "order": 10
+  },
+  {
+   "id": "font-size",
+   "order": 11
+  },
+  {
+   "id": "transcript-view",
+   "order": 12
+  },
+  {
+   "id": "developer-tools",
+   "order": 15
+  },
+  {
+   "id": "shortcuts",
+   "order": 16
+  },
+  {
+   "id": "link-opening",
+   "order": 17
+  },
+  {
+   "id": "composer-enter",
+   "order": 20
+  },
+  {
+   "id": "performance-usage",
+   "order": 30
+  },
+  {
+   "id": "action-cards",
+   "order": 40
+  },
+  {
+   "id": "session-log-deepseek",
+   "order": 90
+  },
+  {
+   "id": "desktop-update-channel",
+   "order": 95
+  },
+  {
+   "id": "current-version",
+   "order": 100
+  }
+ ],
+ "candidate_line_refs": {
+  "permission": 17866,
+  "language": 17907,
+  "appearance": 18009,
+  "font_size": 18010,
+  "transcript_view": 18012,
+  "developer_tools": 18027,
+  "shortcuts": 18049,
+  "composer_enter": 18071,
+  "link_opening": 18090,
+  "performance_usage": 18128,
+  "action_cards": 18164,
+  "session_log_deepseek": 18195,
+  "desktop_update_channel": 18221,
+  "current_version": 18230,
+  "group_general": 18011,
+  "group_display": 18181,
+  "group_interaction": 18184,
+  "group_data": 18188,
+  "group_updates": 18234
+ },
+ "oracle_ref": "excerpts/oracle-settings-slot-order-current.txt",
+ "status": "fail",
+ "reason": "candidate prepends a Preferences group (language/appearance/font) before permission and groups/reorders the remaining rows rather than flattening by oracle slot order"
+}

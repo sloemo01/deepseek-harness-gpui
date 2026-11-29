@@ -1,0 +1,218 @@
+diff --git a/rust/apps/dsh-gpui/src/main.rs b/rust/apps/dsh-gpui/src/main.rs
+@@ -109,3 +109,4 @@ use dsh_client_ui_chat::units::u115a::transcript::{
+-    CompactionRowBinding, ProcessRowInteraction, Row, SystemPromptInteraction, TurnTailInteraction,
+-    browser_rows_tail_within, enforce_row_budget, merge_turn_tail_rows,
+-    render_row_with_interactions, retain_rows_tail_within, scale_turn_tail_rows_for_browser,
++    CompactionRowBinding, ProcessRowInteraction, QuestionReplyInteraction, Row,
++    SystemPromptInteraction, TurnTailInteraction, browser_rows_tail_within, enforce_row_budget,
++    merge_turn_tail_rows, render_row_with_interactions, retain_rows_tail_within,
++    scale_turn_tail_rows_for_browser,
+@@ -4599,0 +4601 @@ struct HarnessShell {
++    copied_question_replies: HashMap<String, Task<()>>,
+@@ -6225,0 +6228 @@ impl HarnessShell {
++            copied_question_replies: HashMap::new(),
+@@ -10765,0 +10769 @@ impl HarnessShell {
++        self.copied_question_replies.clear();
+@@ -11941,0 +11946 @@ impl HarnessShell {
++        self.copied_question_replies.clear();
+@@ -19227,0 +19233,18 @@ impl HarnessShell {
++    fn copy_question_reply(&mut self, call_id: &str, text: &str, cx: &mut Context<Self>) {
++        if self.copied_question_replies.contains_key(call_id) {
++            return;
++        }
++        cx.write_to_clipboard(ClipboardItem::new_string(text.to_owned()));
++        let key = call_id.to_owned();
++        let delay = cx.background_executor().timer(Duration::from_secs(1));
++        let timer = cx.spawn(async move |this, cx| {
++            delay.await;
++            let _ = this.update(cx, |this, cx| {
++                this.copied_question_replies.remove(&key);
++                cx.notify();
++            });
++        });
++        self.copied_question_replies.insert(call_id.to_owned(), timer);
++        cx.notify();
++    }
+@@ -20147,0 +20171,23 @@ impl HarnessShell {
++                        let question_reply_interaction = if let Row::QuestionReply { data, .. } =
++                            &transcript_rows[index]
++                        {
++                            let call_id = data.call_id.clone();
++                            let copied = shell_entity
++                                .read(cx)
++                                .copied_question_replies
++                                .contains_key(&call_id);
++                            let text = dsh_client_ui_user_questions::units::u123b::view::question_reply_clipboard(
++                                data, chat_locale,
++                            );
++                            let entity = shell_entity.downgrade();
++                            Some(QuestionReplyInteraction {
++                                copied,
++                                copy: Rc::new(move |_, cx| {
++                                    let _ = entity.update(cx, |this, cx| {
++                                        this.copy_question_reply(&call_id, &text, cx);
++                                    });
++                                }),
++                            })
++                        } else {
++                            None
++                        };
+@@ -20153,0 +20200 @@ impl HarnessShell {
++                            question_reply_interaction.as_ref(),
+@@ -20517,0 +20565 @@ impl Render for HarnessShell {
++                self.copied_question_replies.clear();
+@@ -20968 +21016 @@ mod settings_composition_tests {
+-            ["general", "models", "plugins", "agent-presets"]
++            ["general", "models", "plugins", "agent-presets", "remote-connection"]
+@@ -20972 +21020 @@ mod settings_composition_tests {
+-            [0, 10, 15, 20]
++            [0, 10, 15, 20, 25]
+@@ -21829,0 +21878 @@ mod tests {
++                runtime.active_session_blank = Some(true);
+@@ -21843,0 +21893 @@ mod tests {
++            cx.notify();
+@@ -21886,0 +21937,46 @@ mod tests {
++    #[gpui::test]
++    async fn question_reply_copy_feedback_expires_per_reply(cx: &mut gpui::TestAppContext) {
++        let tokio_runtime = tokio::runtime::Runtime::new().expect("tokio runtime");
++        cx.update(|cx| dsh_ui_prelude::init(cx, Appearance::Light, Locale::En));
++        let executor = cx.executor();
++        let runtime = cx.update(|cx| cx.new(|_| ChatRuntime::default()));
++        let host_bridge = HostBridge {
++            backend: None,
++            backend_error: None,
++            runtime: tokio_runtime.handle().clone(),
++            http: reqwest::Client::new(),
++        };
++        let (view, cx) = cx.add_window_view(|window, cx| {
++            HarnessShell::new(window, cx, runtime, host_bridge)
++        });
++        view.update(cx, |shell, cx| {
++            shell.copy_question_reply("ask-1", "First answer", cx);
++            assert!(shell.copied_question_replies.contains_key("ask-1"));
++            assert_eq!(
++                cx.read_from_clipboard().and_then(|item| item.text()).as_deref(),
++                Some("First answer")
++            );
++        });
++        cx.run_until_parked();
++        executor.advance_clock(Duration::from_millis(500));
++        view.update(cx, |shell, cx| {
++            shell.copy_question_reply("ask-1", "Ignored repeat", cx);
++            assert_eq!(
++                cx.read_from_clipboard().and_then(|item| item.text()).as_deref(),
++                Some("First answer")
++            );
++            shell.copy_question_reply("ask-2", "Second answer", cx);
++            assert_eq!(shell.copied_question_replies.len(), 2);
++        });
++        cx.run_until_parked();
++        executor.advance_clock(Duration::from_millis(500));
++        cx.run_until_parked();
++        view.update(cx, |shell, _| {
++            assert!(!shell.copied_question_replies.contains_key("ask-1"));
++            assert!(shell.copied_question_replies.contains_key("ask-2"));
++        });
++        executor.advance_clock(Duration::from_millis(500));
++        cx.run_until_parked();
++        view.update(cx, |shell, _| assert!(shell.copied_question_replies.is_empty()));
++    }
+diff --git a/rust/crates/api/session-controller/src/units/u002/composer.rs b/rust/crates/api/session-controller/src/units/u002/composer.rs
+@@ -30,0 +31 @@ use dsh_core_session::units::u023a::SessionEventInput;
++use dsh_core_session::units::u023b::RequestContext;
+@@ -45,0 +47 @@ use dsh_llm_llm::chat_completions::{
++use dsh_llm_llm::units::u085c::runtime::LlmRuntime;
+@@ -1401,0 +1404,21 @@ impl TurnSession for LiveAgentTurnSession {
++    async fn record_request_context(
++        &self,
++        route: &ModelRoute,
++        context_window: Option<u64>,
++    ) -> Result<(), Failure> {
++        let context = RequestContext {
++            provider: route.provider.clone(),
++            model: route.model.clone(),
++            context_window,
++            system_prompt_update: None,
++        };
++        let session = self.agent.session();
++        if session.request_context().map_err(session_failure)?.as_ref() == Some(&context) {
++            return Ok(());
++        }
++        self.agent
++            .append_event("request/context", json!(context))
++            .map_err(session_failure)?;
++        Ok(())
++    }
+@@ -1635,0 +1659 @@ pub struct OpenAiCompletionsModelAdapter {
++    model_catalog: Option<Arc<LlmRuntime>>,
+@@ -1650,0 +1675 @@ impl OpenAiCompletionsModelAdapter {
++            model_catalog: None,
+@@ -1665,0 +1691,40 @@ impl OpenAiCompletionsModelAdapter {
++    pub fn with_model_catalog(mut self, catalog: Arc<LlmRuntime>) -> Self {
++        self.model_catalog = Some(catalog);
++        self
++    }
++    async fn resolve_context_window(
++        &self,
++        route: &ModelRoute,
++        signal: &Cancellation,
++    ) -> Result<Option<u64>, Failure> {
++        let Some(catalog) = &self.model_catalog else {
++            return Ok(None);
++        };
++        let providers = catalog.list_providers();
++        let provider = if providers.iter().any(|provider| provider.id == route.provider) {
++            route.provider.as_str()
++        } else if route.provider == "nvidia-nim"
++            && providers.iter().any(|provider| provider.id == "nvidia")
++        {
++            "nvidia"
++        } else {
++            return Ok(None);
++        };
++        let cancel = CancellationToken::new();
++        let resolve = catalog.resolve_model_info(provider, &route.model, Some(cancel.clone()));
++        tokio::pin!(resolve);
++        let info = tokio::select! {
++            info = &mut resolve => info,
++            _ = signal.cancelled() => {
++                cancel.cancel();
++                let _ = resolve.await;
++                return Err(failure("ABORTED", "model preparation was cancelled"));
++            }
++        };
++        Ok(info
++            .ok()
++            .and_then(|info| info.context)
++            .map(|context| context.context_window as u64))
++    }
+@@ -1735,0 +1801 @@ impl ModelAdapter for OpenAiCompletionsModelAdapter {
++            context_window: self.resolve_context_window(route, signal).await?,
+@@ -1742,0 +1809 @@ struct OpenAiPreparedModel {
++    context_window: Option<u64>,
+@@ -1839,0 +1907,4 @@ impl PreparedModel for OpenAiPreparedModel {
++    fn context_window(&self) -> Option<u64> {
++        self.context_window
++    }
+@@ -1957,2 +2028,4 @@ impl PreparedModel for OpenAiPreparedModel {
+-                            cache_read_tokens: None,
+-                            cache_write_tokens: None,
++                            cache_read_tokens: (usage.cache_read_tokens > 0)
++                                .then_some(usage.cache_read_tokens),
++                            cache_write_tokens: (usage.cache_write_tokens > 0)
++                                .then_some(usage.cache_write_tokens),
+@@ -2406,0 +2480 @@ impl TurnCompositionServices {
++        catalog: Option<Arc<LlmRuntime>>,
+@@ -2408,4 +2482,5 @@ impl TurnCompositionServices {
+-        Self::new(
+-            Arc::new(OpenAiCompletionsModelAdapter::nvidia_nim().with_api_key_resolver(resolver)),
+-            tool_registry,
+-        )
++        let mut adapter = OpenAiCompletionsModelAdapter::nvidia_nim().with_api_key_resolver(resolver);
++        if let Some(catalog) = catalog {
++            adapter = adapter.with_model_catalog(catalog);
++        }
++        Self::new(Arc::new(adapter), tool_registry)
+diff --git a/rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs b/rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+@@ -911,0 +912 @@ impl Render for InputBar {
++            .debug_selector(|| "composer-card".into())

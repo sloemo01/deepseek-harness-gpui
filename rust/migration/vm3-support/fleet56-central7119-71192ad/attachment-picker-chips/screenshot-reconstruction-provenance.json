@@ -1,0 +1,46 @@
+{
+  "generated_utc": "2026-11-29T13:28:12.061208Z",
+  "records": [
+    {
+      "file": "screenshots/00-initial-hero.png",
+      "fleet56_capture_taken_utc": "2026-11-29T13:23:28.152104Z",
+      "note": "Byte-identical reconstruction of this lane's deleted first-pass capture; reconstruction source is fleet55 only because its bytes exactly equal the fleet56 hash recorded at capture time. Fleet55 is not independent current proof.",
+      "reconstructed": true,
+      "reconstructed_as": "screenshots/firstrun-00-initial-hero.png",
+      "sha256": "307be7f42dd6e5f3bad9deb22aa1d7b36c808e39e09c852436e238cc194b9651"
+    },
+    {
+      "file": "screenshots/01-plus-slash-menu.png",
+      "fleet56_capture_taken_utc": "2026-11-29T13:23:31.073580Z",
+      "note": "Byte-identical reconstruction of this lane's deleted first-pass capture; reconstruction source is fleet55 only because its bytes exactly equal the fleet56 hash recorded at capture time. Fleet55 is not independent current proof.",
+      "reconstructed": true,
+      "reconstructed_as": "screenshots/firstrun-01-plus-slash-menu.png",
+      "sha256": "d7e65a96d7079223ab6f2a9a3cec8f96d9d8daa72906f8e9b1ecf6978672251a"
+    },
+    {
+      "file": "screenshots/02-file-filtered-menu.png",
+      "fleet56_capture_taken_utc": "2026-11-29T13:23:32.397396Z",
+      "note": "Byte-identical reconstruction of this lane's deleted first-pass capture; reconstruction source is fleet55 only because its bytes exactly equal the fleet56 hash recorded at capture time. Fleet55 is not independent current proof.",
+      "reconstructed": true,
+      "reconstructed_as": "screenshots/firstrun-02-file-filtered-menu.png",
+      "sha256": "acd195ba388340ad0d650925f679ae623836918e296ba68445bdbfe7ea56b2df"
+    },
+    {
+      "file": "screenshots/03-after-image-drop.png",
+      "fleet56_capture_taken_utc": "2026-11-29T13:23:41.316552Z",
+      "note": "Byte-identical reconstruction from the same lane's initial capture because the recorded fleet56 post-drop capture hash exactly equaled that capture; the equality itself is evidence that the flawed drag produced no visible chip.",
+      "reconstructed": true,
+      "reconstructed_as": "screenshots/03-after-image-drop.png",
+      "sha256": "307be7f42dd6e5f3bad9deb22aa1d7b36c808e39e09c852436e238cc194b9651"
+    },
+    {
+      "file": "screenshots/07-after-pdf-drop.png",
+      "fleet56_capture_taken_utc": "2026-11-29T13:23:49.497357Z",
+      "note": "Byte-identical reconstruction from the same lane's initial capture because the recorded fleet56 post-drop capture hash exactly equaled that capture; the equality itself is evidence that the flawed drag produced no visible chip.",
+      "reconstructed": true,
+      "reconstructed_as": "screenshots/07-after-pdf-drop.png",
+      "sha256": "307be7f42dd6e5f3bad9deb22aa1d7b36c808e39e09c852436e238cc194b9651"
+    }
+  ],
+  "updated_utc": "2026-11-29T13:29:01.847306Z"
+}

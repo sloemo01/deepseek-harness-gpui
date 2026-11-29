@@ -1,0 +1,38 @@
+{
+  "generated_at": "2026-11-29T13:11:04.556743Z",
+  "runtime_lock": "/tmp/dsh56-runtime-lock",
+  "screenshot_time": null,
+  "screenshot_note": "not applicable: headless CLI probe; no GUI was driven",
+  "attempts": [
+    {
+      "attempt": 1,
+      "purpose": "DeepSeek default headless foreground bash probe",
+      "binary_built_at": "2026-11-29T13:05:31.842708+00:00",
+      "binary_verified_at": "2026-11-29T13:06:20.548201Z",
+      "binary_sha256": "961d514e8566d7b3ce23bbfd620fd6f387cc508b1f831e2dbfd3e5719191c649",
+      "lock_acquired": true,
+      "lock_acquired_at": "2026-11-29T13:06:20.548621Z",
+      "launched": true,
+      "launch_at": "2026-11-29T13:06:20.549527Z",
+      "process_finished_at": "2026-11-29T13:06:22.849319Z",
+      "returncode": 1,
+      "model_status": "authentication failed before any tool call; org DEEPSEEK_API_KEY was rejected by the service (HTTP 401), so runtime env/cwd/spill measurements are inconclusive rather than product evidence",
+      "tool_call_count": 0,
+      "result": "inconclusive-auth-before-tool"
+    },
+    {
+      "attempt": 2,
+      "purpose": "NVIDIA NIM retry using agent-default-model patch",
+      "started_approx_at": "2026-11-29T13:07:56Z",
+      "terminated_approx_at": "2026-11-29T13:10:05Z",
+      "lock_acquired": false,
+      "launched": false,
+      "observed_foreign_owners": [
+        "workspace-relaunch-autoselect-rpc",
+        "right-sidebar-panels-residual"
+      ],
+      "result": "blocked-runtime-lock-before-launch; probe was terminated while waiting and never created a product process or lane temp tree"
+    }
+  ],
+  "runtime_conclusion": "No end-to-end runtime measurement was obtained. This does not weaken the decisive exact-source static evidence: all lane-relevant implementation blobs are byte-identical to the immediate fleet55 baseline and the mechanical mismatch predicates remain true."
+}

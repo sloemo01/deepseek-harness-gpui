@@ -1,0 +1,26 @@
+{
+  "lane": "stats-pills-elapsed-residual",
+  "status": "fail",
+  "summary": "FAIL: exact candidate 71192adb still has 6 counted StatsPills/ContextMeter defects (2 residual fallback accounting, 2 residual ContextMeter popover, 2 post-fleet45 StatsPill popover regressions). Matrix 14 pass / 6 fail / 4 warning. Post-fleet55 native cache/context input-path accounting improved and is credited as passing, but lane UI/fallback defects are unchanged. Runtime GUI interaction was blocked by the serialized fleet56 lock before launch; exact binary verification passed and defects are proven by exact candidate source plus executable oracle comparisons.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/stats-pills-elapsed-residual",
+  "defect_count": 6,
+  "central_commit": "71192adb8480ad4c6102f808a241edc620829e61",
+  "binary_built_at": "2026-11-29T13:05:31.842708+00:00",
+  "runtime_status": "blocked-runtime-lock-no-process-launched",
+  "binary_sha256": "965e85259f389591618204ccfee23d5094fd0c920e309c7a8c6d54995f8f1461",
+  "binary_verified_at": "2026-11-29T13:09:13.562135Z",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "matrix_summary": {
+    "pass": 14,
+    "fail": 6,
+    "warning": 4,
+    "counted_defects": 6
+  },
+  "runtime_attempts": [
+    {
+      "started_verify_at": "2026-11-29T13:09:13.562135Z",
+      "lock_timeout_at": "2026-11-29T13:16:13.618611Z",
+      "launched": false
+    }
+  ]
+}

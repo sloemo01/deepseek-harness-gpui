@@ -1,0 +1,12 @@
+{
+  "default_workspace_id": "83de4093-c82f-49ac-bebf-5ef84fbf4eac",
+  "default_workspace_initialized": true,
+  "session_ids": [
+    "session-417c38fc-e9ee-4429-8486-05f74dcc8239"
+  ],
+  "session_lock_file_observed": "runtime-state-excerpts/home__.dsh__profiles__desktop__desktop-backend__sessions__--Users-devin-Documents-deepseek-harness-default-workspace--__session-417c38fc-e9ee-4429-8486-05f74dcc8239__session.lock.txt",
+  "source": "runtime-state-excerpts/settings-after-continue.json and workspace-record-after-autoinit.json",
+  "welcome_notice_version_after_continue": "2026-09-28.1",
+  "workspace_record_created_at": "2026-11-29T13:29:36.361Z",
+  "workspace_record_updated_at": "2026-11-29T13:29:37.251Z"
+}

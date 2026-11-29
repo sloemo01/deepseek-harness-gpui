@@ -1,0 +1,12 @@
+candidate:
+commit 71192adb8480ad4c6102f808a241edc620829e61
+committer-date 2026-11-29T04:54:52-08:00
+subject Align standalone system prompt and Plugins action presentation
+previous fleet55 baseline:
+commit 973e20525b92dc7cd03d9f693c4dac30531dc9eb
+committer-date 2026-11-29T04:09:52-08:00
+subject Render answered Ask questions in a separate native reply bubble
+oracle:
+commit 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+committer-date 2026-11-22T16:50:28+08:00
+subject Merge pull request #8961 from deepseek-harness/worktree-release-dsh-0.2.3-alpha.2

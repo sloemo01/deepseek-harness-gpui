@@ -1,0 +1,14 @@
+{
+  "lock": "/tmp/dsh56-runtime-lock",
+  "lane": "sync-session-multiclient-residual",
+  "initial_observation": "absent before probe launch at approximately 2026-11-29T13:07:20Z",
+  "probe_started_at": "2026-11-29T13:08:41Z (artifact script mtime; atomic mkdir loop)",
+  "terminated_before_acquisition_at": "2026-11-29T13:10:49Z",
+  "never_acquired": true,
+  "never_stole_or_removed_other_owner": true,
+  "owner_at_termination": "lane=right-sidebar-panels-residual\npid=80112\nacquired_at=2026-11-29T13:10:10Z\n",
+  "temp_runtime_tree_exists": false,
+  "created_at": "2026-11-29T13:11:52Z",
+  "later_owner_observed_at_2026-11-29T13:11:52Z": "lane=stop-click-cancel-residual\npid=12788\nacquired_at=2026-11-29T13:11:32.608398Z\n",
+  "note": "The succession of owners itself evidences continuous contention; this lane never owned the lock."
+}

@@ -1,0 +1,59 @@
+{
+  "candidate_commit": "71192adb8480ad4c6102f808a241edc620829e61",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "rust_optional": [
+    "@deepseek-ai/dsh-cua-bundle",
+    "@deepseek-ai/dsh-cua-mcp",
+    "@deepseek-ai/dsh-timeline",
+    "@deepseek-ai/dsh-experimental-session-search",
+    "@deepseek-ai/dsh-experimental-ralph-bundle",
+    "@deepseek-ai/dsh-experimental-terminal-bundle",
+    "@deepseek-ai/dsh-experimental-badge-skill-bundle",
+    "@deepseek-ai/dsh-experimental-session-titles-bundle",
+    "@deepseek-ai/dsh-experimental-voice-input-bundle",
+    "@deepseek-ai/dsh-read-aloud-bundle",
+    "@deepseek-ai/dsh-experimental-cot-translation-bundle",
+    "@deepseek-ai/dsh-experimental-auto-review",
+    "@deepseek-ai/dsh-experimental-inspector-profile",
+    "@deepseek-ai/dsh-experimental-liveshare",
+    "@deepseek-ai/dsh-experimental-plugin-market-bundle",
+    "@deepseek-ai/dsh-experimental-tool-worktree",
+    "@deepseek-ai/dsh-experimental-forge-bundle",
+    "@deepseek-ai/dsh-deepseek-chat-import",
+    "@deepseek-ai/dsh-client-ui-connectors"
+  ],
+  "oracle_optional": [
+    "@deepseek-ai/dsh-cua-bundle",
+    "@deepseek-ai/dsh-cua-mcp",
+    "@deepseek-ai/dsh-timeline",
+    "@deepseek-ai/dsh-experimental-session-search",
+    "@deepseek-ai/dsh-experimental-ralph-bundle",
+    "@deepseek-ai/dsh-experimental-terminal-bundle",
+    "@deepseek-ai/dsh-experimental-badge-skill-bundle",
+    "@deepseek-ai/dsh-experimental-session-titles-bundle",
+    "@deepseek-ai/dsh-experimental-voice-input-bundle",
+    "@deepseek-ai/dsh-experimental-cot-translation-bundle",
+    "@deepseek-ai/dsh-experimental-auto-review",
+    "@deepseek-ai/dsh-experimental-inspector-profile",
+    "@deepseek-ai/dsh-experimental-liveshare",
+    "@deepseek-ai/dsh-experimental-plugin-market-bundle",
+    "@deepseek-ai/dsh-experimental-tool-worktree",
+    "@deepseek-ai/dsh-experimental-forge-bundle",
+    "@deepseek-ai/dsh-deepseek-chat-import"
+  ],
+  "rust_on_demand": [
+    "@deepseek-ai/dsh-subagent-claude-code",
+    "@deepseek-ai/dsh-subagent-codex"
+  ],
+  "oracle_on_demand": [
+    "@deepseek-ai/dsh-subagent-claude-code",
+    "@deepseek-ai/dsh-subagent-codex"
+  ],
+  "optional_exact_match": false,
+  "on_demand_exact_match": true,
+  "rust_optional_minus_oracle": [
+    "@deepseek-ai/dsh-read-aloud-bundle",
+    "@deepseek-ai/dsh-client-ui-connectors"
+  ],
+  "oracle_optional_minus_rust": []
+}

@@ -1,0 +1,60 @@
+{
+  "baseline_commit": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+  "candidate_commit": "71192adb8480ad4c6102f808a241edc620829e61",
+  "file_key_value_storage_grep": "rust/apps/dsh-gpui/src/terminal.rs:36:pub struct FileKeyValueStorage {\nrust/apps/dsh-gpui/src/terminal.rs:41:impl FileKeyValueStorage {\nrust/apps/dsh-gpui/src/terminal.rs:65:impl KeyValueStorage for FileKeyValueStorage {\nrust/apps/dsh-gpui/src/terminal.rs:478:        let storage = FileKeyValueStorage::new(&path);\nrust/apps/dsh-gpui/src/terminal.rs:481:        let storage = FileKeyValueStorage::new(&path);\nrust/apps/dsh-gpui/src/main.rs:21371:                                        let terminal_storage = terminal::FileKeyValueStorage::new(\nrust/apps/dsh-gpui/src/main.rs:21372:                                            launch::instance_directory().join(\"terminal-client.json\"),",
+  "functions": {
+    "connect_workspace_session": {
+      "candidate_lines": [
+        2288,
+        2340
+      ],
+      "candidate_sha256": "dc3da9b8f21725f915673e35ba7274b0cfddc985ab9aaac4bc8a7ff26728e161",
+      "excerpt": "async fn connect_workspace_session(\n    sessions: Arc<ClientSessions>,\n    workspaces: Arc<ClientWorkspaceModel>,\n    workspace_id: String,\n    agent_preset: Option<String>,\n) -> Result<WorkspaceSessionHint, String> {\n    let workspace_snapshot = workspaces.snapshot();\n    let workspace = workspace_snapshot\n        .items\n        .iter()\n        .find(|workspace| workspace.workspace_id == workspace_id)\n        .cloned()\n        .ok_or_else(|| format!(\"unknown workspace {workspace_id}\"))?;\n    let session_list = sessions.list_snapshot();\n    let blank = session_list.ids.iter().find(|id| {\n        let Some(summary) = session_list.by_id.get(*id) else {\n            return false;\n        };\n        let listed = summary\n            .projection_values\n            .as_ref()\n            .and_then(|values| values.get(\"agentPreset\"))\n            .and_then(Value::as_str);\n        let preset_compatible = agent_preset\n            .as_deref()\n            .is_none_or(|wanted| listed.is_none_or(|listed| listed == wanted));\n        summary.blank\n            && preset_compatible\n            && summary.cwd.as_deref() == Some(workspace.path.as_str())\n            && workspace\n                .session_id",
+      "fleet55_sha256": "dc3da9b8f21725f915673e35ba7274b0cfddc985ab9aaac4bc8a7ff26728e161",
+      "identical_to_fleet55": true
+    },
+    "install_session_runtime": {
+      "candidate_lines": [
+        1786,
+        1972
+      ],
+      "candidate_sha256": "efd222052c232fc4a58a54a7a948e85ca31e702c3f6f93b8dcd7a6c96133ea82",
+      "excerpt": "fn install_session_runtime(\n    runtime_entity: Entity<ChatRuntime>,\n    sessions: std::sync::Arc<ClientSessions>,\n    terminals: Arc<ClientTerminals>,\n    session_id: api::SessionId,\n    workspace_hint: Option<WorkspaceSessionHint>,\n    cx: &mut App,\n) {\n    let Ok(reference) = sessions.retain(\n        SessionTarget::Session(session_id.clone()),\n        \"mainView\",\n        vec![\"conversation\".into()],\n        Some(true),\n        None,\n    ) else {\n        let _ = runtime_entity.update(cx, |runtime, cx| {\n            runtime.error = Some(\"Unable to retain session\".into());\n            cx.notify();\n        });\n        return;\n    };\n    let reference = Arc::new(reference);\n    let entity = runtime_entity.clone();\n    let generation = entity.update(cx, |runtime, cx| {\n        let generation = runtime.session_generation.wrapping_add(1);\n        runtime.session_generation = generation;\n        let previous_session = runtime.active_session_id.clone();\n        if previous_session.as_ref() != Some(&session_id) {\n            // One bounded native recent view: evict the prior holder (or drop\n            // the current target's helper reference because mainView owns it now).\n            runt",
+      "fleet55_sha256": "efd222052c232fc4a58a54a7a948e85ca31e702c3f6f93b8dcd7a6c96133ea82",
+      "identical_to_fleet55": true
+    },
+    "recent_workspace_id": {
+      "candidate_lines": [
+        2261,
+        2286
+      ],
+      "candidate_sha256": "d38d9bdff8570277c5a9caa01c1bf2a4ebe6634c51087c88a1897623f8b2f5f3",
+      "excerpt": "fn recent_workspace_id(\n    workspaces: &[workspace_api::WorkspaceView],\n    sessions: &api::SessionListState,\n) -> Option<String> {\n    let mut selected = None;\n    let mut selected_time = f64::NEG_INFINITY;\n    for workspace in workspaces {\n        let mut latest = f64::NEG_INFINITY;\n        for session_id in &workspace.session_ids {\n            if let Some(summary) = sessions\n                .by_id\n                .get(&api::SessionId::new(session_id.as_str()))\n            {\n                latest = latest.max(summary.updated_at as f64);\n            }\n        }\n        if latest == f64::NEG_INFINITY {\n            latest = parse_workspace_created_at_ms(&workspace.created_at);\n        }\n        if selected.is_none() || latest > selected_time {\n            selected = Some(workspace.workspace_id.clone());\n            selected_time = latest;\n        }\n    }\n    selected\n}",
+      "fleet55_sha256": "d38d9bdff8570277c5a9caa01c1bf2a4ebe6634c51087c88a1897623f8b2f5f3",
+      "identical_to_fleet55": true
+    }
+  },
+  "generated_at": "2026-11-29T13:08:26.609700Z",
+  "navigation_file": {
+    "candidate_sha256": "7a153f3ea6ade26f255565e68d603f2c0cc4d8ddec0cf71ada4e772050f923e5",
+    "fleet55_sha256": "7a153f3ea6ade26f255565e68d603f2c0cc4d8ddec0cf71ada4e772050f923e5",
+    "identical_to_fleet55": true
+  },
+  "navigator_references_grep": "rust/crates/client/ui-core/src/workspace/navigation.rs:163:pub struct UiWorkspaceNavigator<B: SessionBackend> {\nrust/crates/client/ui-core/src/workspace/navigation.rs:172:impl<B: SessionBackend> UiWorkspaceNavigator<B> {\nrust/crates/client/ui-core/src/workspace/navigation.rs:327:    pub fn restoration_plan(\nrust/crates/client/ui-core/src/workspace/navigation.rs:495:            UiWorkspaceNavigator::<NoSessions>::reusable_blank(&workspace, &list, &[], None)\nrust/crates/client/ui-core/src/workspace/navigation.rs:500:            UiWorkspaceNavigator::<NoSessions>::reusable_blank(",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "production_selection_key_grep": "",
+  "source_method": "git show exact commits from /Users/devin/repos/deepseek-harness-gpui plus grep in read-only exact checkout /Users/devin/dsh-central-baea whose HEAD is candidate",
+  "startup_selection_block": {
+    "candidate_sha256": "4539ffc9410669eb7e961ea75ee041998c9c1e89d667b7f9d0d8206aaa88e904",
+    "excerpt": "for _ in 0..16 {\n                                            let workspace_ready = matches!(\n                                                workspaces.snapshot().phase,\n                                                WorkspaceListPhase::Ready\n                                            );\n                                            let sessions_ready = matches!(\n                                                sessions.list_snapshot().phase,\n                                                api::SessionListPhase::Ready\n                                            );\n                                            if workspace_ready && sessions_ready {\n                                                break;\n                                            }\n                                            tokio::time::sleep(std::time::Duration::from_millis(100)).await;\n                                        }\n                                        let mut snapshot = workspaces.snapshot();\n                                        let session_list = sessions.list_snapshot();\n                                        if snapshot.items.is_empty() && session_list.ids.is_empty() {\n                                            let initialized = workspaces.initialize_default(None).await;\n                                            if let workspace_api::RemoteResult::Err(error) = initialized {\n                                                Err(format!(\"{}: {}\", error.code, error.message))?\n                                            }\n                                            snapshot = workspaces.snapshot();\n                                        }\n                                        let target = recent_workspace_id(&snapshot.items, &session_list);\n                                        let (id, hint) = if let Some(target) = target {\n                                            let hint = connect_workspace_session(\n                                                sessions.clone(),\n                                                workspaces.clone(),\n                                                target,\n                                                None,\n                                            )\n                                            .await?;\n                                            (hint.session_id.clone(), Some(hint))\n                                        } else {\n                                            let cwd = std::env::current_dir()\n                                                .ok()\n                                                .map(|path| path.display().to_string());\n                                            let id = sessions\n                                                .create(api::SessionCreateRequest {\n                                                    workspace_id: None,\n                                                    cwd,\n                                                    session_id: None,\n                                 ",
+    "fleet55_sha256": "4539ffc9410669eb7e961ea75ee041998c9c1e89d667b7f9d0d8206aaa88e904",
+    "identical_to_fleet55": true
+  },
+  "static_findings": [
+    "No production match for dsh.sessions.current or client-local-storage under rust/apps or rust/crates at exact candidate.",
+    "UiWorkspaceNavigator/restoration_plan references remain confined to ui-core navigation.rs and its inline tests; no shipped GPUI integration caller exists.",
+    "FileKeyValueStorage is instantiated only as terminal-client.json for terminal state, not selection.",
+    "Startup still waits for ready snapshots, initializes default only when both workspaces and sessions are empty, selects recent workspace, then connect_workspace_session blank/create fallback; it never reads a persisted selection.",
+    "Manual row selection still calls install_session_runtime without any selection write."
+  ]
+}

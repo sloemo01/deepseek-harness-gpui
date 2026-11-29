@@ -1,0 +1,60 @@
+-- packages/client/ui-chat/src/client/settings/PreferenceRow.tsx:1-59 at 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+     1	/** Localized two-column selector shared by Chat preference rows. */
+     2	import { useRef, useState } from 'react'
+     3	import { IconChevronDownOutlineRegular, Menu } from '@deepseek-ai/dsh-client-ui-primitives'
+     4	import css from './PreferenceRow.module.css'
+     5	
+     6	/**
+     7	 * Render a preference label and its menu; selection restores focus before publishing the new value.
+     8	 * @param props - localized copy, selected value, choices, and mutation callback.
+     9	 * @returns the settings row.
+    10	 */
+    11	export function PreferenceRow({ title, description, value, selectedLabel, options, onSelect }: {
+    12	  title: string
+    13	  description: string
+    14	  value: string
+    15	  selectedLabel: string
+    16	  options: readonly { id: string; label: string }[]
+    17	  onSelect: (value: string) => void
+    18	}) {
+    19	  const [open, setOpen] = useState(false)
+    20	  const selectorRef = useRef<HTMLButtonElement>(null)
+    21	  const closeMenu = () => { setOpen(false) }
+    22	  const selectMode = (id: string) => {
+    23	    selectorRef.current?.focus({ preventScroll: true })
+    24	    closeMenu()
+    25	    onSelect(id)
+    26	  }
+    27	  const selector = (
+    28	    <button
+    29	      ref={selectorRef}
+    30	      type="button"
+    31	      className={css.selector}
+    32	      aria-haspopup="menu"
+    33	      aria-expanded={open}
+    34	      onClick={() => { setOpen(value => !value) }}
+    35	    >
+    36	      {selectedLabel}
+    37	      <IconChevronDownOutlineRegular className={css.chevron} />
+    38	    </button>
+    39	  )
+    40	
+    41	  return (
+    42	    <div className={css.row}>
+    43	      <div className={css.rowText}>
+    44	        <div className={css.title}>{title}</div>
+    45	        <div className={css.desc}>{description}</div>
+    46	      </div>
+    47	      <Menu
+    48	        open={open}
+    49	        onClose={closeMenu}
+    50	        items={options}
+    51	        selectedId={value}
+    52	        onSelect={selectMode}
+    53	        align="end"
+    54	        portal
+    55	        anchor={selector}
+    56	      />
+    57	    </div>
+    58	  )
+    59	}

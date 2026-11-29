@@ -1,0 +1,37 @@
+fleet55-to-candidate implicated diff analysis
+generated_at=2026-11-29T13:13:13Z
+diff=fleet55-to-candidate-implicated.diff
+implicated keyword hits in diff (empty means no changed hunk contains the synchronization/title/follow/control anchor):
+(none)
+
+changed files in diff:
+diff --git a/rust/apps/dsh-gpui/src/main.rs b/rust/apps/dsh-gpui/src/main.rs
+diff --git a/rust/apps/web/src/backend.rs b/rust/apps/web/src/backend.rs
+
+hunk headers:
+@@ -106,9 +106,10 @@ use dsh_client_ui_chat::units::u115a::stats_pills::{
+@@ -4597,6 +4598,7 @@ struct HarnessShell {
+@@ -6223,6 +6225,7 @@ impl HarnessShell {
+@@ -10763,6 +10766,7 @@ impl HarnessShell {
+@@ -11939,6 +11943,7 @@ impl HarnessShell {
+@@ -19225,6 +19230,24 @@ impl HarnessShell {
+@@ -20145,12 +20168,36 @@ impl HarnessShell {
+@@ -20515,6 +20562,7 @@ impl Render for HarnessShell {
+@@ -20965,11 +21013,11 @@ mod settings_composition_tests {
+@@ -21827,6 +21875,7 @@ mod tests {
+@@ -21841,6 +21890,7 @@ mod tests {
+@@ -21884,6 +21934,52 @@ mod tests {
+@@ -388,7 +388,7 @@ enum SessionCreateResolution {
+@@ -1834,6 +1834,7 @@ pub struct BrowserBackendOptions {
+@@ -1854,6 +1855,7 @@ impl Default for BrowserBackendOptions {
+@@ -2354,7 +2356,7 @@ pub struct BrowserBackend {
+@@ -2469,6 +2471,9 @@ impl BrowserBackend {
+@@ -2661,12 +2666,15 @@ impl BrowserBackend {
+@@ -2688,6 +2696,7 @@ impl BrowserBackend {
+@@ -2763,7 +2772,7 @@ impl BrowserBackend {
+@@ -5128,15 +5137,25 @@ pub fn compose_dispatcher_with_backend_and_llm(
+@@ -5152,7 +5171,7 @@ impl settings_controller::SettingsFormsPort for ProfileSettingsRouter {
+@@ -5199,7 +5218,7 @@ fn finish_dispatcher(
+@@ -7524,6 +7543,152 @@ mod tests {
+@@ -8929,6 +9094,16 @@ mod tests {
+@@ -8971,6 +9146,7 @@ mod tests {

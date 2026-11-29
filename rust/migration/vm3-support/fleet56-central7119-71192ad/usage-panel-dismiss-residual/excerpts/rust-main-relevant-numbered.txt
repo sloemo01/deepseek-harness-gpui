@@ -1,0 +1,140 @@
+-- close_stats_popover_on_escape 7638-7650 --
+  7638	    fn close_stats_popover_on_escape(&mut self, event: &KeyDownEvent, cx: &mut Context<Self>) {
+  7639	        if event.keystroke.key == "escape"
+  7640	            && self.composer_stats_open != ComposerStatsOpen::default()
+  7641	        {
+  7642	            self.composer_stats_open = ComposerStatsOpen::default();
+  7643	            cx.notify();
+  7644	        }
+  7645	    }
+  7646	
+  7647	    fn performance_usage_mode(&self) -> PerformanceUsageMode {
+  7648	        match self
+  7649	            .setting("ui-chat", "performanceUsage")
+  7650	            .and_then(Value::as_str)
+
+-- escape_key_down 9564-9578 --
+  9564	    fn escape_key_down(
+  9565	        &mut self,
+  9566	        event: &KeyDownEvent,
+  9567	        window: &mut Window,
+  9568	        cx: &mut Context<Self>,
+  9569	    ) {
+  9570	        if gpui_key_identity(&event.keystroke).code == "Escape" {
+  9571	            self.close_drawer_surface(window, cx);
+  9572	            cx.stop_propagation();
+  9573	        }
+  9574	    }
+  9575	
+  9576	    fn begin_settings_open(&mut self, cx: &mut Context<Self>) {
+  9577	        if !self.settings_state.open {
+  9578	            self.settings_focus_pending = true;
+
+-- close_drawer_surface 10665-10695 --
+ 10665	    fn close_drawer_surface(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+ 10666	        if self.terminal_shell_menu_open {
+ 10667	            self.close_terminal_shell_menu();
+ 10668	            cx.notify();
+ 10669	            return;
+ 10670	        }
+ 10671	        if self.settings_state.open {
+ 10672	            self.settings_state.close();
+ 10673	            cx.notify();
+ 10674	            return;
+ 10675	        }
+ 10676	        if self.sidebar_state.more_open {
+ 10677	            self.sidebar_state.more_open = false;
+ 10678	            window.focus(&self.sidebar_more_focus.anchor);
+ 10679	            cx.notify();
+ 10680	            return;
+ 10681	        }
+ 10682	        if SidebarPresentation::for_viewport(f32::from(window.viewport_size().width))
+ 10683	            == SidebarPresentation::Drawer
+ 10684	        {
+ 10685	            self.sidebar_open = false;
+ 10686	            self.sidebar_state.collapsed = true;
+ 10687	            cx.notify();
+ 10688	        }
+ 10689	    }
+ 10690	
+ 10691	    fn start_workspace_session(&mut self, workspace_id: String, cx: &mut Context<Self>) {
+ 10692	        let (sessions, workspaces, terminals) = {
+ 10693	            let runtime = self.runtime.read(cx);
+ 10694	            (
+ 10695	                runtime.sessions.clone(),
+
+-- usage_toggle 20117-20137 --
+ 20117	                        let usage_toggle = {
+ 20118	                            let entity = shell_entity.clone();
+ 20119	                            Rc::new(move |_window: &mut Window, cx: &mut App| {
+ 20120	                                let _ = entity.update(cx, |this, cx| {
+ 20121	                                    if !this.usage_open_turns.insert(turn) {
+ 20122	                                        this.usage_open_turns.remove(&turn);
+ 20123	                                    }
+ 20124	                                    if this.usage_open_turns.len() > MAX_RESIDENT_TURN_TAILS
+ 20125	                                        && let Some(oldest) =
+ 20126	                                            this.usage_open_turns.iter().next().copied()
+ 20127	                                    {
+ 20128	                                        this.usage_open_turns.remove(&oldest);
+ 20129	                                    }
+ 20130	                                    cx.notify();
+ 20131	                                });
+ 20132	                            })
+ 20133	                                as dsh_client_ui_chat::units::u116b::controls::RowCallback
+ 20134	                        };
+ 20135	                        let branch_action = {
+ 20136	                            let entity = shell_entity.clone();
+ 20137	                            Rc::new(move |_window: &mut Window, cx: &mut App| {
+
+-- shell_key_mouse_wiring 20692-20720 --
+ 20692	                this.theme_rows_changed(cx);
+ 20693	                cx.stop_propagation();
+ 20694	            }))
+ 20695	            .capture_key_down(cx.listener(Self::shortcut_key_down))
+ 20696	            .on_key_down(cx.listener(Self::escape_key_down))
+ 20697	            .capture_key_up(cx.listener(Self::shortcut_key_up))
+ 20698	            .capture_any_mouse_down(cx.listener(|_, _, _, cx| {
+ 20699	                if InputModality::set(cx, InputModality::Pointer) {
+ 20700	                    cx.notify();
+ 20701	                }
+ 20702	            }))
+ 20703	            .on_mouse_down(
+ 20704	                MouseButton::Left,
+ 20705	                cx.listener(|this, _, _, cx| {
+ 20706	                    if InputModality::set(cx, InputModality::Pointer) {
+ 20707	                        cx.notify();
+ 20708	                    }
+ 20709	                    if this.language_menu_open {
+ 20710	                        this.language_menu_open = false;
+ 20711	                        cx.notify();
+ 20712	                    }
+ 20713	                }),
+ 20714	            )
+ 20715	            .on_scroll_wheel(cx.listener(|_, _, _, cx| cx.notify()))
+ 20716	            .on_mouse_up(
+ 20717	                MouseButton::Left,
+ 20718	                cx.listener(|this, event: &MouseUpEvent, window, cx| {
+ 20719	                    this.sidebar_drag = None;
+ 20720	                    this.right_split_drag = None;
+
+-- session_switch_clear 20561-20569 --
+ 20561	                // statistics dialog never survives a session switch.
+ 20562	                self.composer_stats_open = ComposerStatsOpen::default();
+ 20563	                self.usage_open_turns.clear();
+ 20564	                self.copied_turn = None;
+ 20565	                self.copied_question_replies.clear();
+ 20566	            }
+ 20567	            if self.right_sidebar.read(cx).controller.session_id != session_id.as_str() {
+ 20568	                self.right_sidebar.update(cx, |view, cx| {
+ 20569	                    view.controller.session_id = session_id.as_str().to_owned();
+
+-- detailed_mode_projection 19955-19963 --
+ 19955	            let detailed_usage = self
+ 19956	                .setting("ui-chat", "performanceUsage")
+ 19957	                .and_then(Value::as_str)
+ 19958	                .and_then(PerformanceUsageMode::parse)
+ 19959	                .unwrap_or_default()
+ 19960	                == PerformanceUsageMode::Detailed;
+ 19961	            let usage_open_turns = self.usage_open_turns.clone();
+ 19962	            let copied_turn = self.copied_turn.map(|(turn, _)| turn);
+ 19963	            let shell_entity = cx.entity();

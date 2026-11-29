@@ -1,0 +1,114 @@
+{
+  "lane": "file-rwe-tools-residual",
+  "status": "fail",
+  "candidate_commit": "71192adb8480ad4c6102f808a241edc620829e61",
+  "central_commit": "71192adb8480ad4c6102f808a241edc620829e61",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/file-rwe-tools-residual",
+  "binary_built_at": "2026-11-29T13:05:31.842708+00:00",
+  "binary_verified_at": "2026-11-29T13:06:52.425611Z",
+  "runtime_lock_acquired_at": "2026-11-29T13:23:50.531537Z",
+  "runtime_launch_at": "2026-11-29T13:23:50.581019Z",
+  "runtime_ready_at": "2026-11-29T13:24:04.333670Z",
+  "runtime_collection_finished_at": "2026-11-29T13:29:17.777960Z",
+  "screenshot_at": null,
+  "screenshot_reason": "headless desktop-host RPC probe; no GUI window launched",
+  "defect_count": 6,
+  "defects": [
+    {
+      "id": "RWE-NEW-01",
+      "classification": "residual",
+      "counted": true,
+      "title": "write/edit omit sandbox escalation schema",
+      "evidence": "runtime-summary.json analysis.wire_schema_properties; oracle packages/fs/tool-fs/src/write.ts:84, edit.ts:98, sandbox.ts:44-72; candidate runtime bash schema contrast",
+      "reproduction": "Launch the exact verified binary as desktop-host in an isolated standard workspace-write session; inspect durable request/header seq 10. write has only content,file_path; edit only file_path,new_string,old_string,replace_all; bash in the same header has sandbox_permissions and justification.",
+      "also": "fleet45 RWE-08"
+    },
+    {
+      "id": "RWE-NEW-04",
+      "classification": "residual",
+      "counted": true,
+      "title": "write/edit cannot execute because sandboxPolicy is methodless in the legacy JS worker",
+      "evidence": "runtime-summary.json rwe_pairs seq 17/18, 27/28, 32/33, 65/66; candidate rust/crates/cordis/src/js_bridge/node_worker.rs:5132-5205,5237-5247; native sandbox service rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:317-323,668-674; oracle write.ts:118 edit.ts:124 fs-sandbox/src/index.ts:55-67",
+      "reproduction": "In the exact runtime session ask the model to write probe.py. Every write/edit result is JS_TOOL_INVOCATION_FAILED with “this.ctx.sandboxPolicy.resolve is not a function”; probe.py is absent afterward. The outside-workspace write fails the same way before reaching containment policy."
+    },
+    {
+      "id": "RWE-04",
+      "classification": "residual",
+      "counted": true,
+      "title": "read/write/edit system-prompt guidance absent",
+      "evidence": "runtime-summary.json first_system content_count=0 sections=[] text_length=0; oracle read.ts:69-76 write.ts:63-72 edit.ts:77-84; candidate desktop_remote.rs:792-812, backend.rs:2462-2473,2681-2688, composer.rs:2439",
+      "reproduction": "Inspect the first durable system/message seq 7 in the exact standard session: content_count=0, sections=[], text_length=0. Statically, desktop production passes only profile_tooling through open_with_options, which hardcodes profile None; systemPrompt/jsBridge attachment is inside the full-profile branch, so composition keeps the default empty SystemPrompt.",
+      "also": "fleet45 RWE-04"
+    },
+    {
+      "id": "RWE-03",
+      "classification": "residual with changed mechanism",
+      "counted": true,
+      "title": "presentation metadata and presenters are dropped, so durable result meta is always absent",
+      "evidence": "runtime-summary.json rwe_result_meta_values all null; candidate node_worker.rs:3131-3142, js_bridge/mod.rs:421-442, js_mirror.rs:296-313, pipeline.rs:909-919; oracle read.ts:122-134 write.ts:104-110 edit.ts:114-118 core/tools/src/schema.ts:568-574,590-594,614-630",
+      "reproduction": "Complete successful read calls for capped.txt or big.txt and inspect durable tool/result: meta is null. The exact capture/mirror chain serializes neither presentationMeta nor presenters and hardcodes the native facets to None.",
+      "also": "fleet45 RWE-03"
+    },
+    {
+      "id": "RWE-NEW-02",
+      "classification": "residual",
+      "counted": true,
+      "title": "read isConcurrencySafe is dropped by JS capture/mirror",
+      "evidence": "oracle read.ts:137 and core/tools/src/schema.ts:626-630; candidate node_worker.rs:3131-3142 omits the facet, js_mirror.rs:310 hardcodes is_concurrency_safe None",
+      "reproduction": "Static exact-source inspection: no runtime wire/scheduling facet can appear because it is never captured from the oracle tool definition."
+    },
+    {
+      "id": "RWE-NEW-03",
+      "classification": "residual with changed transport mechanism",
+      "counted": true,
+      "title": "astral UTF-16 boundary read output drops the bridge response and times out for 300 seconds",
+      "evidence": "runtime-summary.json astral_read_result text “node worker timed out after 300s”; oracle read-render.ts:69-70,141-144; candidate node_worker.rs:303-315,7322; rust/Cargo.lock:11997-12000 serde_json 1.0.154 and serde-json-surrogate-excerpt.txt",
+      "reproduction": "Create a line whose 2000th UTF-16 unit is a high surrogate (1999 ASCII chars then an astral character), read offset 1 limit 1. Exact runtime result seq 54 is JS_TOOL_INVOCATION_FAILED after a 300-second node-worker timeout.",
+      "also": "fleet45 RWE-07"
+    },
+    {
+      "id": "RWE-ADJ-01",
+      "classification": "residual adjacent wire drift",
+      "counted": false,
+      "title": "standard preset exposes apply_patch contrary to oracle config",
+      "evidence": "candidate rust/crates/bundle/web-app/oracle/presets/standard.patch.yml:27-30 applyPatch true vs oracle packages/bundle/web-app/presets/standard.patch.yml:27-31 applyPatch false; runtime wire includes apply_patch",
+      "reproduction": "Compare exact preset YAML and inspect first durable request/header tool list."
+    }
+  ],
+  "fleet45_overlap": {
+    "RWE-01_large_file_streaming": "fixed externally: exact runtime big.txt 10MiB+1 read succeeded without FS_TOO_LARGE",
+    "RWE-02_byte_cap_footer": "fixed externally: exact runtime capped read emitted oracle Output capped footer",
+    "RWE-03_result_meta": "residual: all exact runtime RWE result meta values null; bridge drops all presentationMeta mechanically",
+    "RWE-04_system_prompt": "residual: exact runtime first system message empty; desktop composition still excludes full-profile systemPrompt",
+    "RWE-05_mutation_serialization": "stale architecture/not proven: oracle fs service owns per-target mutation serialization, but write currently fails earlier through sandboxPolicy projection",
+    "RWE-06_observation_owner_identity": "stale architecture/not proven: observation-policy row remains disabled and old native implementation is not the production path",
+    "RWE-07_astral_truncation": "residual changed mechanism: exact runtime bridge timeout after 300s",
+    "RWE-08_sandbox_escalation": "residual and worsened: schema still absent and write/edit execution fails before policy resolution"
+  },
+  "fleet55_immediate_baseline_classification": {
+    "decisive_bridge_capture_mirror_pipeline_card_files": "byte-identical to fleet55 (candidate-vs-fleet55-file-hashes.json)",
+    "composer": "changed only for request/context/cache accounting in this lane; prompt capture/mirror behavior unchanged",
+    "desktop_remote/backend": "post-fleet55 profile_llm/settings changes do not attach systemPrompt or jsBridge to desktop production; open_with_options still passes no full profile",
+    "conclusion": "all six counted fleet55 defects remain residual at exact candidate; no relevant defect is fixed"
+  },
+  "positive_runtime_facts": [
+    "read/write/edit are present on the model wire",
+    "existing-file read executes",
+    "10MiB+1 read succeeds",
+    "byte cap footer matches oracle exactly",
+    "outside file did not exist after failed write",
+    "candidate now records request/context seq 11 with provider/model, an additive durable event unrelated to the defects"
+  ],
+  "negative_runtime_facts": [
+    "write/edit fail for every attempted mutation",
+    "probe.py absent after writes",
+    "all RWE result meta values null",
+    "system prompt empty",
+    "astral read times out after 300s",
+    "write/edit schemas omit sandbox escalation fields"
+  ],
+  "artifact_notes": "runtime-evidence.jsonl was compacted by removing duplicate intermediate polling response bodies after extraction; final durable events and compact RWE rows remain. session-events-all-pages.json and __pycache__ were removed. No binaries, node_modules, payload caches, target dirs, or large runtime state copied. Temp tree removed by probe.",
+  "generated_at": "2026-11-29T13:33:07.042566Z",
+  "summary": "FAIL: exact serialized runtime plus static oracle comparison found six counted RWE defects at 71192adb. Write/edit schemas still omit sandbox escalation fields; the desktop system prompt is empty; all RWE durable result meta is null; read concurrency metadata is dropped; write/edit fail because ctx.sandboxPolicy is methodless; astral-boundary reads time out after 300s because serde_json rejects the lone-surrogate bridge frame. Big-file streaming and byte-cap footer remain externally fixed. Post-fleet55 edits do not fix this lane; request/context is additive, while bridge/capture/mirror/pipeline/card files are byte-identical. Adjacent uncounted apply_patch preset drift is also recorded."
+}

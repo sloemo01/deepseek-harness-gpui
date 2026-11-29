@@ -1,0 +1,128 @@
+{
+  "generated_at": "2026-11-29T13:09:51.602775Z",
+  "candidate_commit": "71192adb8480ad4c6102f808a241edc620829e61",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "all_equal": false,
+  "checks": [
+    {
+      "id": "sample_skewed",
+      "title": "over-cap glob sample order",
+      "oracle": {
+        "items": [
+          "a/1",
+          "a/2",
+          "b/1"
+        ],
+        "shown": 2,
+        "total": 2
+      },
+      "candidate_static_model": {
+        "items": [
+          "a/1",
+          "b/1",
+          "a/2"
+        ],
+        "shown": 2,
+        "total": 2
+      },
+      "equal": false
+    },
+    {
+      "id": "glob_unicode_command",
+      "title": "Unicode literal pruning argv",
+      "oracle": [
+        "--files",
+        "--glob=é/*.ts",
+        "--sort=modified",
+        "--no-ignore",
+        "--hidden",
+        "--glob=!**/.git",
+        "--glob=!**/.git/**",
+        "--glob=!**/.svn",
+        "--glob=!**/.svn/**",
+        "--glob=!**/.hg",
+        "--glob=!**/.hg/**",
+        "--glob=!**/.bzr",
+        "--glob=!**/.bzr/**",
+        "--glob=!**/.jj",
+        "--glob=!**/.jj/**",
+        "--glob=!**/.sl",
+        "--glob=!**/.sl/**"
+      ],
+      "candidate_static_model": [
+        "--files",
+        "--glob=!**",
+        "--glob={é}/",
+        "--glob=é/*.ts",
+        "--sort=modified",
+        "--no-ignore",
+        "--hidden",
+        "--glob=!**/.git",
+        "--glob=!**/.git/**",
+        "--glob=!**/.svn",
+        "--glob=!**/.svn/**",
+        "--glob=!**/.hg",
+        "--glob=!**/.hg/**",
+        "--glob=!**/.bzr",
+        "--glob=!**/.bzr/**",
+        "--glob=!**/.jj",
+        "--glob=!**/.jj/**",
+        "--glob=!**/.sl",
+        "--glob=!**/.sl/**"
+      ],
+      "equal": false
+    },
+    {
+      "id": "grep_scalar_record",
+      "title": "scalar JSON record behavior",
+      "oracle": {
+        "ok": false,
+        "error": "grep received malformed ripgrep --json output (a record is not an object)"
+      },
+      "candidate_static_model": {
+        "ok": true,
+        "value": []
+      },
+      "equal": false
+    },
+    {
+      "id": "grep_fractional_line",
+      "title": "fractional line-number behavior",
+      "oracle": {
+        "ok": true,
+        "value": [
+          {
+            "path": "a",
+            "lineNumber": 1.5,
+            "line": "x"
+          }
+        ]
+      },
+      "candidate_static_model": {
+        "ok": false,
+        "error": "grep received malformed ripgrep --json output (a match record has no line number)"
+      },
+      "equal": false
+    },
+    {
+      "id": "grep_negative_line",
+      "title": "negative line-number behavior",
+      "oracle": {
+        "ok": true,
+        "value": [
+          {
+            "path": "a",
+            "lineNumber": -2,
+            "line": "x"
+          }
+        ]
+      },
+      "candidate_static_model": {
+        "ok": false,
+        "error": "grep received malformed ripgrep --json output (a match record has no line number)"
+      },
+      "equal": false
+    }
+  ],
+  "interpretation": "all five algorithmic probes still mismatch; probe scripts are in this artifact directory and candidate static model transcribes exact unchanged u110a source"
+}

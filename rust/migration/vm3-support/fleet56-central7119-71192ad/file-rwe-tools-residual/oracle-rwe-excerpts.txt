@@ -1,0 +1,521 @@
+===== oracle packages/fs/tool-fs/src/read.ts:60-80 — read system prompt guidance =====
+   60	  return { filePath: args.file_path, offset, limit }
+   61	}
+   62	
+   63	/**
+   64	 * Register the `read` tool and its scope-aware system-prompt guidance.
+   65	 * @param ctx - the plugin context; registrations are effects scoped to it, and execution uses its `fs` service.
+   66	 * @param caps - the deployment's resolved read caps (plugin config after defaulting).
+   67	 */
+   68	export function applyReadTool(ctx: Context, caps: ReadToolCaps): void {
+   69	  ctx.systemPrompt.section({
+   70	    name: 'tool:read',
+   71	    order: ctx.systemPrompt.getSectionOrder('TOOL_READ'),
+   72	    text: ({ scope }) => ctx.tools.get('read', scope) === undefined
+   73	      ? ''
+   74	      : 'Use the read tool — not shell commands like cat, sed, head, or tail — to inspect text files. Use offset and limit to read a line range or continue a large file.',
+   75	    retirement: 'The read tool is no longer available. Its guidance no longer applies.',
+   76	  })
+   77	
+   78	  ctx.tools.register(defineTool({
+   79	    name: 'read',
+   80	    description: 'Read a UTF-8 text file and return line-numbered content.',
+
+===== oracle packages/fs/tool-fs/src/read.ts:118-140 — read presentationMeta and concurrency =====
+  118	            ...truncatedByBytes ? { truncatedByBytes: true } : {},
+  119	          }),
+  120	        }]
+  121	      },
+  122	      // Project the structured window into persisted `meta` so a UI's read card
+  123	      // survives replay: the raw canonical output object is not on the wire, only
+  124	      // the model-facing text, from which the line/lang data cannot be recovered.
+  125	      presentationMeta: (_args, value) => {
+  126	        const lang = langFromPath(value.path)
+  127	        return {
+  128	          path: value.path,
+  129	          offset: value.offset,
+  130	          lines: value.lines.map(({ number, text }) => ({ number, text })),
+  131	          totalLines: value.totalLines,
+  132	          ...lang === undefined ? {} : { lang },
+  133	        }
+  134	      },
+  135	    },
+  136	    // Observation races fail closed because guarded mutations re-check the version in-lock.
+  137	    isConcurrencySafe: () => true,
+  138	    async execute(args, exec) {
+  139	      const input = parseReadArgs(args, caps.limit)
+  140	      // One stat: absence observation OR type check + size routing + present version.
+
+===== oracle packages/fs/tool-fs/src/write.ts:58-90 — write prompt and sandbox schema =====
+   58	 * Register the `write` tool and its scope-aware system-prompt guidance.
+   59	 * @param ctx - the plugin context; registrations are effects scoped to it, and execution uses its `fs` service.
+   60	 * @param sandbox - the shared sandbox-escalation API (advertisement, mode stamping, denial mapping).
+   61	 */
+   62	export function applyWriteTool(ctx: Context, sandbox: FsSandboxController): void {
+   63	  ctx.systemPrompt.section({
+   64	    name: 'tool:write',
+   65	    order: ctx.systemPrompt.getSectionOrder('TOOL_WRITE'),
+   66	    text: ({ scope }) => ctx.tools.get('write', scope) === undefined
+   67	      ? ''
+   68	      : 'Read an existing file before overwriting it with write'
+   69	        + (ctx.tools.get('edit', scope) === undefined ? '' : ' and prefer edit for targeted changes')
+   70	        + '.',
+   71	    retirement: 'The write tool is no longer available. Its guidance no longer applies.',
+   72	  })
+   73	
+   74	  ctx.tools.register(defineTool({
+   75	    name: 'write',
+   76	    description: 'Create or fully replace a UTF-8 text file.',
+   77	    parameters: {
+   78	      file_path: {
+   79	        type: 'string', required: true,
+   80	        description: 'Path to write, resolved by the filesystem backend. '
+   81	          + 'Provide `file_path` before `content` in the arguments.',
+   82	      },
+   83	      content: { type: 'string', required: true, description: 'Full UTF-8 text content to write.' },
+   84	      ...sandbox.escalationModes.length > 0 ? sandbox.schemaFields() : {},
+   85	    },
+   86	    output: {
+   87	      schema: {
+   88	        type: 'object',
+   89	        additionalProperties: false,
+   90	        properties: {
+
+===== oracle packages/fs/tool-fs/src/write.ts:100-126 — write presentationMeta/sandbox resolve =====
+  100	          after: { type: 'string', required: true },
+  101	        },
+  102	      },
+  103	      render: (_args, value) => [{ type: 'text', text: formatWriteOutput(value.path, value) }],
+  104	      presentationMeta: (_args, value) => ({
+  105	        operation: value.operation,
+  106	        path: value.path,
+  107	        diffs: value.before === null
+  108	          ? []
+  109	          : computeHunkDiffs(value.path, value.before, value.after)
+  110	            .map(({ path, oldText, newText }) => ({ path, oldText, newText })),
+  111	      }),
+  112	    },
+  113	    async execute(args: WriteToolArgs, exec) {
+  114	      const input = parseWriteArgs(args)
+  115	      // Resolve the per-call sandbox policy (approved mode > session override
+  116	      // > backend default, plus the session cwd root) BEFORE anything executes;
+  117	      // an escalating call throws its distinct text on any non-grant.
+  118	      const sandboxPolicy = await sandbox.resolvePolicy('write', args, exec)
+  119	      const target = await ctx.fs.resolve(input.filePath, await sessionResolveOptions(ctx, exec))
+  120	      // Single-slot decision: the policy plugin produces createIfAbsent/
+  121	      // replaceIfVersion; the bare default is undefined (unconditional). No stat.
+  122	      const intent = await ctx.waterfall('fs/write-intent', target, exec, () => undefined)
+  123	      let outcome: FsWriteOutcome
+  124	      try {
+  125	        outcome = await ctx.fs.writeText(target, input.content, intent, exec.signal, sandboxPolicy)
+  126	      } catch (error: unknown) {
+
+===== oracle packages/fs/tool-fs/src/edit.ts:72-104 — edit prompt and sandbox schema =====
+   72	 * Register the `edit` tool and its scope-aware system-prompt guidance.
+   73	 * @param ctx - the plugin context; registrations are effects scoped to it, and execution uses its `fs` service.
+   74	 * @param sandbox - the shared sandbox-escalation API (advertisement, mode stamping, denial mapping).
+   75	 */
+   76	export function applyEditTool(ctx: Context, sandbox: FsSandboxController): void {
+   77	  ctx.systemPrompt.section({
+   78	    name: 'tool:edit',
+   79	    order: ctx.systemPrompt.getSectionOrder('TOOL_EDIT'),
+   80	    text: ({ scope }) => ctx.tools.get('edit', scope) === undefined
+   81	      ? ''
+   82	      : 'Read a file before editing it unless you just created or edited it in this session.',
+   83	    retirement: 'The edit tool is no longer available. Its guidance no longer applies.',
+   84	  })
+   85	
+   86	  ctx.tools.register(defineTool({
+   87	    name: 'edit',
+   88	    description: 'Edit an existing UTF-8 text file by replacing literal text.',
+   89	    parameters: {
+   90	      file_path: {
+   91	        type: 'string', required: true,
+   92	        description: 'Path to edit, resolved by the filesystem backend. '
+   93	          + 'Provide `file_path` before `old_string` and `new_string` in the arguments.',
+   94	      },
+   95	      old_string: { type: 'string', required: true, description: 'Literal text to replace.' },
+   96	      new_string: { type: 'string', required: true, description: 'Literal replacement text. Use an empty string to delete the match.' },
+   97	      replace_all: { type: 'boolean', description: 'Replace all matches. Defaults to false; when false, old_string must appear exactly once.' },
+   98	      ...sandbox.escalationModes.length > 0 ? sandbox.schemaFields() : {},
+   99	    },
+  100	    output: {
+  101	      schema: {
+  102	        type: 'object',
+  103	        additionalProperties: false,
+  104	        properties: {
+
+===== oracle packages/fs/tool-fs/src/edit.ts:110-130 — edit presentationMeta/sandbox resolve =====
+  110	      render: (args, value) => [{
+  111	        type: 'text',
+  112	        text: formatEditOutput(value.path, args.replace_all ?? false),
+  113	      }],
+  114	      presentationMeta: (_args, value) => ({
+  115	        path: value.path,
+  116	        diffs: computeHunkDiffs(value.path, value.before, value.after)
+  117	          .map(({ path, oldText, newText }) => ({ path, oldText, newText })),
+  118	      }),
+  119	    },
+  120	    async execute(args: EditToolArgs, exec) {
+  121	      const input = parseEditArgs(args)
+  122	      // Resolve the per-call sandbox policy (approved mode > session override
+  123	      // > backend default, plus the session cwd root) BEFORE anything executes.
+  124	      const sandboxPolicy = await sandbox.resolvePolicy('edit', args, exec)
+  125	      const target = await ctx.fs.resolve(input.filePath, await sessionResolveOptions(ctx, exec))
+  126	      // Single-slot decision: the policy plugin returns { version: vObserved } or
+  127	      // throws FS_NOT_OBSERVED; the bare default is undefined (unconditional edit).
+  128	      // No stat — the bare default never manufactures a version basis. The intent
+  129	      // slot itself can throw FS_NOT_OBSERVED for an unread target, so it sits
+  130	      // inside the try: both that refusal and the provider's guarded-mutation
+
+===== oracle packages/fs/tool-fs/src/sandbox.ts:40-76 — sandbox schema fields =====
+   40	  readonly escalationModes: readonly SandboxMode[]
+   41	  /** Shared per-session policy resolver, required by a confining backend. */
+   42	  private readonly policy: SandboxPolicyService | undefined
+   43	
+   44	  constructor(private readonly ctx: Context) {
+   45	    const defaultMode = ctx.fs.sandboxMode
+   46	    this.escalationModes = defaultMode === undefined ? [] : ESCALATION_TARGETS
+   47	    this.policy = defaultMode === undefined ? undefined : ctx.get('sandboxPolicy')
+   48	    if (defaultMode !== undefined && this.policy === undefined) {
+   49	      throw new Error('tool-fs: the mounted filesystem confines but ctx.sandboxPolicy is missing')
+   50	    }
+   51	  }
+   52	
+   53	  /**
+   54	   * The escalation schema fields for a mutating tool's `parameters`. Call it
+   55	   * only under a confining backend (guard on {@link escalationModes}); the
+   56	   * enum pins the closed target vocabulary, the strict-wider check happens per
+   57	   * call at execution.
+   58	   * @returns the two escalation parameter specs.
+   59	   */
+   60	  schemaFields(): EscalationSchemaFields {
+   61	    return {
+   62	      sandbox_permissions: {
+   63	        type: 'string',
+   64	        enum: [...this.escalationModes],
+   65	        description: sandboxPermissionsDescription('operation'),
+   66	      },
+   67	      justification: {
+   68	        type: 'string',
+   69	        description: 'Required with sandbox_permissions: one sentence for the user explaining '
+   70	          + 'why this exact file operation needs the wider access. Use the language of the user’s current request.',
+   71	      },
+   72	    }
+   73	  }
+   74	
+   75	  /**
+   76	   * The policy to stamp onto this mutation: an approved escalation grant (a
+
+===== oracle packages/fs/tool-fs/src/read-render.ts:60-75 — UTF-16 truncation =====
+   60	  totalLines: number
+   61	  outputBytes: number
+   62	  truncatedByBytes: boolean
+   63	}
+   64	
+   65	function newAccumulator(): WindowAccumulator {
+   66	  return { lines: [], totalLines: 0, outputBytes: 0, truncatedByBytes: false }
+   67	}
+   68	
+   69	function truncateLine(line: string, maxLineLength: number): string {
+   70	  return line.length > maxLineLength ? `${line.substring(0, maxLineLength)}... (line truncated to ${maxLineLength} chars)` : line
+   71	}
+   72	
+   73	function lineByteSize(line: string, currentLineCount: number): number {
+   74	  return Buffer.byteLength(line, 'utf8') + (currentLineCount > 0 ? 1 : 0)
+   75	}
+
+===== oracle packages/fs/tool-fs/src/read-render.ts:136-148 — lone surrogate preservation =====
+  136	      lineBuffer += chunk.slice(start, stop)
+  137	      lineHasSlice = true
+  138	    }
+  139	  }
+  140	
+  141	  function flushLine(): void {
+  142	    // A slice keeps its whole chunk alive, and kept lines outlive the read, so a line built from a
+  143	    // slice is copied once; a UTF-16LE round trip keeps lone surrogates.
+  144	    const line = lineHasSlice ? Buffer.from(lineBuffer, 'utf16le').toString('utf16le') : lineBuffer
+  145	    consumeLine(acc, stripCarriageReturn(line), request)
+  146	    lineBuffer = ''
+  147	    lineHasSlice = false
+  148	  }
+
+===== oracle packages/core/tools/src/schema.ts:560-635 — defineTool facet preservation =====
+  560	  const userExecute = options.execute
+  561	  // oxlint-disable-next-line typescript/unbound-method
+  562	  const userFinalizeContent = options.finalizeContent
+  563	  // oxlint-disable-next-line typescript/unbound-method
+  564	  const userProjectContent = options.projectContent
+  565	  // oxlint-disable-next-line typescript/unbound-method
+  566	  const userRender = options.output.render
+  567	  // oxlint-disable-next-line typescript/unbound-method
+  568	  const userPresentationMeta = options.output.presentationMeta
+  569	  // oxlint-disable-next-line typescript/unbound-method
+  570	  const userPresentCall = options.presentCall
+  571	  // oxlint-disable-next-line typescript/unbound-method
+  572	  const userPresentResult = options.presentResult
+  573	  // oxlint-disable-next-line typescript/unbound-method
+  574	  const userIsConcurrencySafe = options.isConcurrencySafe
+  575	  if (options.timeoutMs !== undefined && (!Number.isFinite(options.timeoutMs) || options.timeoutMs <= 0)) {
+  576	    throw new Error(`defineTool(${options.name}): timeoutMs must be a positive finite number`)
+  577	  }
+  578	  const parameters = parameterSchemaSpecToJsonSchema(options.parameters)
+  579	  const outputSchema = valueSchemaSpecToJsonSchema(options.output.schema)
+  580	  const validate = (args: unknown): string[] => validateJsonSchemaValue(parameters, args, '')
+  581	  const tool: ToolDefinition = {
+  582	    name: options.name,
+  583	    description: options.description,
+  584	    parameters: parameters as unknown as Record<string, unknown>,
+  585	    output: {
+  586	      schema: outputSchema,
+  587	      render(args: unknown, value: JsonValue): ContentBlock[] {
+  588	        return userRender(args as InferArgs<S>, value as InferValue<NoInfer<O>>)
+  589	      },
+  590	      ...userPresentationMeta !== undefined ? {
+  591	        presentationMeta(args: unknown, value: JsonValue): JsonValue {
+  592	          return userPresentationMeta(args as InferArgs<S>, value as InferValue<NoInfer<O>>)
+  593	        },
+  594	      } : {},
+  595	    },
+  596	    ...(options.deferLoading === true ? { deferLoading: options.deferLoading } : {}),
+  597	    ...(options.timeoutMs !== undefined ? { timeoutMs: options.timeoutMs } : {}),
+  598	    async execute(args: unknown, exec: ToolRunContext): Promise<JsonValue> {
+  599	      const violations = validate(args)
+  600	      if (violations.length > 0) throw new ToolArgsError(violations)
+  601	      return userExecute(args as InferArgs<S>, exec) as Promise<JsonValue>
+  602	    },
+  603	  }
+  604	  if (userProjectContent) {
+  605	    tool.projectContent = (exec, result) => userProjectContent(exec, result)
+  606	  }
+  607	  if (userFinalizeContent) {
+  608	    tool.finalizeContent = (exec, result) => userFinalizeContent(exec, result)
+  609	  }
+  610	  // Presentation is display-only and may run on REPLAY of arbitrary logged args
+  611	  // (possibly from an older schema), so it must never throw: validate softly and
+  612	  // fall back to `undefined` (a generic UI presentation) on any mismatch, rather
+  613	  // than the hard `ToolArgsError` the execute path raises.
+  614	  if (userPresentCall) {
+  615	    tool.presentCall = (args: unknown): ToolCallView | undefined => {
+  616	      if (validate(args).length > 0) return undefined
+  617	      return userPresentCall(args as InferArgs<S>)
+  618	    }
+  619	  }
+  620	  if (userPresentResult) {
+  621	    tool.presentResult = (args: unknown, result: ToolResult): ToolResultView | undefined => {
+  622	      if (validate(args).length > 0) return undefined
+  623	      return userPresentResult(args as InferArgs<S>, result)
+  624	    }
+  625	  }
+  626	  if (userIsConcurrencySafe) {
+  627	    tool.isConcurrencySafe = (args: unknown): boolean => {
+  628	      if (validate(args).length > 0) return false
+  629	      return userIsConcurrencySafe(args as InferArgs<S>)
+  630	    }
+  631	  }
+  632	  return tool
+  633	}
+  634	
+  635	/**
+
+===== oracle packages/fs/fs-sandbox/src/index.ts:45-72 — SandboxedFileSystem sandboxPolicy seam =====
+   45	export type Config = LocalConfig
+   46	
+   47	/**
+   48	 * Sandbox-enforcing filesystem backend. Registers as `ctx.fs` (loading it
+   49	 * INSTEAD OF `dsh-fs-local`, together with a `ctx.sandboxPolicy`, is the whole
+   50	 * swap — the model-facing tools are untouched). Its configured default mode is
+   51	 * the capability fact exposed by {@link sandboxMode}; `dsh-tool-fs` resolves
+   52	 * each session's mode and cwd into a policy for every mutation, while an
+   53	 * approved escalation may stamp a strictly wider mode for one call.
+   54	 */
+   55	export class SandboxedFileSystem extends LocalFileSystem {
+   56	  static inject = ['sandboxPolicy']
+   57	
+   58	  private readonly defaultMode: SandboxMode
+   59	  constructor(ctx: Context, config: Config) {
+   60	    super(ctx, config)
+   61	    this.defaultMode = ctx.sandboxPolicy.defaultMode
+   62	  }
+   63	
+   64	  /** The deployment default mode — the capability fact the tool layer reads to advertise escalation. */
+   65	  override get sandboxMode(): SandboxMode {
+   66	    return this.defaultMode
+   67	  }
+   68	
+   69	  /**
+   70	   * Fence the write by the per-call policy, then delegate to the inherited
+   71	   * atomic write. See {@link checkedTarget}.
+   72	   * @param target - the resolved target to write.
+
+===== oracle packages/fs/fs-local/src/index.ts:104-150 — local fs mutation methods =====
+  104	  /** Validated config (schemastery applied the defaults before construction). */
+  105	  readonly config: ResolvedConfig
+  106	  /** Test hook forwarded to fsio for atomic-publication boundaries. */
+  107	  internals: FsIoInternals = {}
+  108	  /** Per-targetKey tail promise: serializes mutating ops so the read→guard→write
+  109	   * window can't interleave, making concurrent writes/edits deterministically
+  110	   * ordered (one wins, the rest see the new version and reject as stale). */
+  111	  private locks = new Map<string, Promise<unknown>>()
+  112	
+  113	  constructor(ctx: Context, config: Config) {
+  114	    super(ctx)
+  115	    const resolved = config as ResolvedConfig
+  116	    if (!Number.isSafeInteger(resolved.diffBasisMaxBytes)
+  117	      || resolved.diffBasisMaxBytes <= 0
+  118	      || resolved.diffBasisMaxBytes > MAX_DIFF_BASIS_BYTES) {
+  119	      throw new Error(`fs-local: diffBasisMaxBytes must be a positive safe integer no greater than ${MAX_DIFF_BASIS_BYTES}`)
+  120	    }
+  121	    this.config = resolved
+  122	  }
+  123	
+  124	  /** Run one mutation under the same lock ordering as multi-target operations. */
+  125	  private withLock<T>(targetKey: string, op: () => Promise<T>): Promise<T> {
+  126	    return this.withLocks([targetKey], op)
+  127	  }
+  128	
+  129	  /** Acquire distinct keys in lexical order and release inner locks before outer locks. */
+  130	  private withLocks<T>(keys: string[], op: () => Promise<T>): Promise<T> {
+  131	    const ordered = [...new Set(keys)].sort()
+  132	    const acquire = async (index: number): Promise<T> => {
+  133	      const key = ordered[index]
+  134	      if (key === undefined) return op()
+  135	      const prior = this.locks.get(key) ?? Promise.resolve()
+  136	      const run = prior.then(() => acquire(index + 1))
+  137	      const tail = run.then(() => undefined, () => undefined)
+  138	      this.locks.set(key, tail)
+  139	      try {
+  140	        return await run
+  141	      } finally {
+  142	        if (this.locks.get(key) === tail) this.locks.delete(key)
+  143	      }
+  144	    }
+  145	    return acquire(0)
+  146	  }
+  147	
+  148	  override async resolve(path: string, opts?: { cwd?: string; signal?: AbortSignal }): Promise<FsTarget> {
+  149	    if (opts?.signal?.aborted) throw new FsError('resolve aborted', 'FS_ABORTED')
+  150	    const local = await resolveLocalTarget(opts?.cwd ?? this.config.cwd, expandHomePrefix(path))
+
+===== oracle packages/client/ui-tool/src/client/tool/models/read-card-model.ts:45-122 — oracle read card requires meta =====
+   45	  if (limit !== undefined && !positiveInteger(limit)) return false
+   46	  return true
+   47	}
+   48	
+   49	function readMeta(meta: unknown): ReadMeta | null {
+   50	  if (typeof meta !== 'object' || meta === null || Array.isArray(meta)) return null
+   51	  const { path, offset, lines, totalLines, lang } = meta as Record<string, unknown>
+   52	  if (typeof path !== 'string' || typeof offset !== 'number' || !Number.isInteger(offset) || offset < 1) return null
+   53	  if (typeof totalLines !== 'number' || !Number.isInteger(totalLines) || totalLines < 0 || !Array.isArray(lines)) return null
+   54	  if (lang !== undefined && typeof lang !== 'string') return null
+   55	  const narrowed: ReadBlockLine[] = []
+   56	  let previous = offset - 1
+   57	  for (const line of lines) {
+   58	    if (typeof line !== 'object' || line === null || Array.isArray(line)) return null
+   59	    const { number, text } = line as Record<string, unknown>
+   60	    if (typeof number !== 'number' || !Number.isInteger(number) || number < 1 || number <= previous) return null
+   61	    if (number > totalLines || typeof text !== 'string') return null
+   62	    previous = number
+   63	    narrowed.push({ number, text })
+   64	  }
+   65	  return {
+   66	    path,
+   67	    offset,
+   68	    lines: narrowed,
+   69	    totalLines,
+   70	    ...lang === undefined ? {} : { lang },
+   71	  }
+   72	}
+   73	
+   74	/**
+   75	 * The line one `read` call was about, from its arguments.
+   76	 *
+   77	 * `offset` is the read tool's own 1-based start line, so opening the path can
+   78	 * land where the model looked. Available while the call is still running,
+   79	 * unlike the persisted metadata, because the arguments carry it. The arguments
+   80	 * are model-produced JSON: only an integer of at least 1 is a line, and a call
+   81	 * whose `offset` is anything else names none.
+   82	 * @param block - running or settled Tool block.
+   83	 * @returns the 1-based line, or undefined when the call named none.
+   84	 */
+   85	export function readCallLine(block: ToolCallBlock): number | undefined {
+   86	  if (!validReadCall(block)) return undefined
+   87	  const { offset } = parsedToolCall(block)?.args ?? {}
+   88	  return positiveInteger(offset) ? offset : undefined
+   89	}
+   90	
+   91	/**
+   92	 * Derive a settled root read card after validating its persisted metadata and
+   93	 * model-facing read envelope.
+   94	 * @param block - running or settled Tool block.
+   95	 * @param sessionCwd - the session workspace root; a workspace-rooted absolute
+   96	 *   path label displays relative to it. Absent leaves the path as authored.
+   97	 * @param home - host account home; a leftover POSIX home path displays as `~`.
+   98	 * @returns the read-card props, or null for the generic path.
+   99	 */
+  100	export function readCardModel(
+  101	  block: ToolCallBlock,
+  102	  sessionCwd?: string,
+  103	  home?: string,
+  104	): ReadCardModel | null {
+  105	  if (block.parentCallId !== undefined || !('kind' in block) || block.isError) return null
+  106	  if (!validReadCall(block)) return null
+  107	  const meta = readMeta(block.meta)
+  108	  if (meta === null) return null
+  109	  const text = singleResultText(block)
+  110	  if (text === undefined) return null
+  111	  const body = /^<path>[^\n]*<\/path>\n<type>file<\/type>\n<content>\n([\s\S]*)\n<\/content>$/u.exec(text)?.[1]
+  112	  if (body === undefined) return null
+  113	  return {
+  114	    label: abbreviateHomePath(relativizeToCwd(meta.path, sessionCwd), home),
+  115	    lines: meta.lines,
+  116	    totalLines: meta.totalLines,
+  117	    lang: meta.lang,
+  118	  }
+  119	}
+
+===== oracle packages/client/ui-tool/src/client/tool/models/diff-card-model.ts:95-122 — oracle diff card uses meta =====
+   95	 * whole-file diff, matching create and identical-overwrite presentation;
+   96	 * `str_replace_editor` settles through Generic because it has no result view.
+   97	 * A settled call whose arguments carry no single intended diff, such as a
+   98	 * multi-file patch, shows only the applied diffs its result metadata records.
+   99	 * @param block - running or settled Tool block.
+  100	 * @returns the diff-card props, or null for the generic path.
+  101	 */
+  102	export function diffCardModel(block: ToolCallBlock): DiffCardModel | null {
+  103	  if (block.parentCallId !== undefined) return null
+  104	  const intended = intendedDiff(block)
+  105	  if (intended === null) {
+  106	    if (!('kind' in block) || block.isError) return null
+  107	    const applied = appliedDiffs(block.meta)
+  108	    return applied === null || applied === 'empty' ? null : { card: { diffs: applied } }
+  109	  }
+  110	  if (!('kind' in block)) return { card: { diffs: [intended.diff] } }
+  111	  if (intended.tool === 'str_replace_editor') return null
+  112	  if (block.isError) return null
+  113	  const applied = appliedDiffs(block.meta)
+  114	  if (applied === null || applied === 'empty') {
+  115	    return intended.tool === 'write' ? { card: { diffs: [intended.diff] } } : null
+  116	  }
+  117	  const path = recordedAbsolutePath(block.meta, 'path')
+  118	  return { card: { diffs: applied.map(diff => diff.path === path ? { ...diff, path: intended.diff.path } : diff) } }
+  119	}
+
+===== oracle packages/bundle/web-app/presets/standard.patch.yml:20-36 — oracle standard preset tool-fs patch =====
+   20	            name: '@deepseek-ai/dsh-time-context'
+   21	          - id: tool-bash
+   22	            name: '@deepseek-ai/dsh-tool-bash'
+   23	            disabled: !!js process.platform === 'win32'
+   24	          - id: tool-pwsh
+   25	            name: '@deepseek-ai/dsh-tool-pwsh'
+   26	            disabled: !!js process.platform !== 'win32'
+   27	          - id: tool-fs
+   28	            name: '@deepseek-ai/dsh-tool-fs'
+   29	            config:
+   30	              # Set false to drop the apply_patch tool beside edit.
+   31	              applyPatch: false
+   32	          - id: tool-fs-search
+   33	            name: '@deepseek-ai/dsh-tool-fs-search'
+   34	            config:
+   35	              sampleOverCapGlobResults: false
+   36	          - id: tool-jobs

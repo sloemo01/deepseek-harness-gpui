@@ -1,0 +1,11 @@
+{
+  "captured_at": "2026-11-29T13:16:35.173371Z",
+  "key": "0fbfbaab0731e7a9442e6a3a",
+  "root": "/tmp/dsh56-terminal-basic-lifecycle-host/home/legacy-plugin-payload/0fbfbaab0731e7a9442e6a3a",
+  "package_count": 614,
+  "scannedFiles": 1306,
+  "compiledFiles": 2612,
+  "missing": [],
+  "cached": false,
+  "note": "Host materialized this exact-source generation inside the lane-private temporary home because the preseeded 0f5eaf generation belonged to the GUI profile shape. The temporary payload was deleted after small logs were copied."
+}

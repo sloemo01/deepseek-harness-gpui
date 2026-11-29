@@ -1,0 +1,30 @@
+140:   const rows = useSections(s => s)
+141:   const desktopUpdate = useDesktopUpdate(state => state)
+142:   const connectionState = useConnectionState(state => state)
+143:   const previousConnectionState = useRef(connectionState)
+144:   const onboardingSteps = useOnboardingSteps(s => s)
+145:   const onboardingActive = useSessions((state) => {
+146:     const main = Object.values(state.byId)
+147:       .find(session => (session.retainedBy.mainView ?? 0) > 0)
+148:     return state.phase === 'ready' && (main === undefined || main.blank)
+149:   })
+150:   const onboardingStep = requestedOnboarding !== undefined
+151:     ? onboardingSteps.find(step => step.id === requestedOnboarding)
+152:     : onboardingActive
+153:       ? onboardingSteps.find(step => !completedOnboarding.has(step.id))
+154:       : undefined
+155: 
+156:   useEffect(() => {
+157:     if (onboardingActive) return
+158:     setCompletedOnboarding(new Set())
+159:   }, [onboardingActive])
+160: 
+161:   const onboardingStepSeen = useRef(onboardingStep)
+162:   // An onboarding step owns the viewport and marks `#root` inert. The panel portals
+163:   // beside `#root`, outside that mark, so a step that appears while the panel is open
+164:   // takes the panel down rather than leaving it focusable behind the onboarding mask.
+165:   useEffect(() => {
+166:     const appeared = onboardingStepSeen.current === undefined && onboardingStep !== undefined
+167:     onboardingStepSeen.current = onboardingStep
+168:     if (appeared && open) close()
+169:   }, [onboardingStep, open, close])

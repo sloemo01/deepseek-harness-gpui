@@ -1,0 +1,70 @@
+# oracle /Users/devin/repos/deepseek-harness/packages/client/ui-model-selection/src/client/directory.ts
+# oracle worktree HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+
+# lines 85-150
+    85	  /**
+    86	   * Select the complete provider/model/reasoning selection. The durable
+    87	   * projection frame updates the shared current; failures surface on the store
+    88	   * and return with the operation so each entry can present its own failure.
+    89	   * @param selection - provider, provider-owned model id, and optional adapter-owned effort.
+    90	   * @returns the selection outcome, including the original Remote failure.
+    91	   */
+    92	  async select(selection: ModelSelection): Promise<RemoteResult<void>> {
+    93	    this.assertAvailable()
+    94	    const previous = this.store.getSnapshot().current
+    95	    const previousEffort = previous?.reasoningEffort ?? (previous === null ? undefined : this.catalog.reasoningFor(previous)?.defaultEffort)
+    96	    const nextEffort = selection.reasoningEffort ?? this.catalog.reasoningFor(selection)?.defaultEffort
+    97	    const generation = ++this.generation
+    98	    this.store.update((s) => { s.status = 'selecting'; s.pending = selection; s.error = null })
+    99	    const result = await this.sessions.selectModel({
+   100	      sessionId: this.sessionId,
+   101	      provider: selection.provider,
+   102	      model: selection.model,
+   103	      ...selection.reasoningEffort === undefined
+   104	        ? {}
+   105	        : { reasoningEffort: selection.reasoningEffort },
+   106	    })
+   107	    if (this.disposed || generation !== this.generation) {
+   108	      return result.ok ? { ok: true, value: undefined } : result
+   109	    }
+   110	    if (!result.ok) {
+   111	      this.store.update((s) => {
+   112	        s.status = 'error'
+   113	        s.pending = null
+   114	        s.error = `${result.error.code}: ${result.error.message}`
+   115	      })
+   116	      return result
+   117	    }
+   118	    if (previous !== null) {
+   119	      const from = `${previous.provider}/${previous.model}`
+   120	      const to = `${selection.provider}/${selection.model}`
+   121	      if (from !== to) this.track?.('model_switch', { ...this.isBlank() ? {} : { session_id: this.sessionId }, switch_from: from, switch_to: to })
+   122	      if (from === to && previousEffort !== nextEffort) this.track?.('thinking_level_switch', {
+   123	        ...this.isBlank() ? {} : { session_id: this.sessionId }, model_name: to, switch_from: previousEffort ?? 'default', switch_to: nextEffort ?? 'default',
+   124	      })
+   125	    }
+   126	    this.store.update((s) => { s.status = 'ready'; s.pending = null; s.error = null })
+   127	    this.syncInputs()
+   128	    return { ok: true, value: undefined }
+   129	  }
+   130	
+   131	  /**
+   132	   * Invalidate an in-flight selection response from the previous Host generation.
+   133	   */
+   134	  resetConnected(): void {
+   135	    if (this.disposed) return
+   136	    ++this.generation
+   137	    this.store.update((state) => {
+   138	      if (state.status === 'selecting') state.status = 'idle'
+   139	      state.pending = null
+   140	      state.error = null
+   141	    })
+   142	    this.syncInputs()
+   143	  }
+   144	
+   145	  /** Scope teardown: late settlements lose write access to the store. */
+   146	  dispose(): void {
+   147	    this.disposed = true
+   148	    this.unsubscribeSelection()
+   149	    this.unsubscribeCatalog()
+   150	  }

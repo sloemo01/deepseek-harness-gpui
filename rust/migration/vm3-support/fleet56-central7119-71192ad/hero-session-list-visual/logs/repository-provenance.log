@@ -1,0 +1,8 @@
+candidate repository provenance
+recorded_at=2026-11-29T13:20:48Z
+candidate_commit_object_type=commit
+candidate_commit_subject=Align standalone system prompt and Plugins action presentation
+oracle_head=4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+oracle_status_short_begin
+oracle_status_short_end
+note=candidate source read exclusively through git show exact commit; mutable parent branch was not switched or edited

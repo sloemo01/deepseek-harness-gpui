@@ -1,0 +1,6 @@
+$ git diff --stat 973e20525b92dc7cd03d9f693c4dac30531dc9eb 71192adb8480ad4c6102f808a241edc620829e61 -- rust/apps/dsh-gpui rust/crates/client/ui-chat rust/crates/client/ui-primitives rust/crates/client/ui-permission-presets rust/crates/client/ui-conversation
+ rust/apps/dsh-gpui/src/main.rs                     | 106 ++++++++++++++++-
+ .../client/ui-chat/src/units/u115a/transcript.rs   |  18 ++-
+ .../client/ui-chat/src/units/u116b/reasoning.rs    | 132 +++++++++++++++------
+ .../ui-conversation/src/units/u119c/input_bar.rs   |   1 +
+ 4 files changed, 214 insertions(+), 43 deletions(-)

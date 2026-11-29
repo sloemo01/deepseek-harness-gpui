@@ -1,0 +1,85 @@
+--- inventory legacy admissions
+   342	    LegacyAdmission {
+   343	        name: "@deepseek-ai/dsh-command-compact",
+   344	        reason: "first-party product compatibility admission pending native factory implementation",
+   345	    },
+   346	    LegacyAdmission {
+   347	        name: "@deepseek-ai/dsh-command-feedback",
+   348	        reason: "first-party product compatibility admission pending native factory implementation",
+   349	    },
+   350	    LegacyAdmission {
+   351	        name: "@deepseek-ai/dsh-command-goal",
+   352	        reason: "first-party product compatibility admission pending native factory implementation",
+   353	    },
+   354	    LegacyAdmission {
+   355	        name: "@deepseek-ai/dsh-commands",
+   356	        reason: "first-party product compatibility admission pending native factory implementation",
+   414	    LegacyAdmission {
+   415	        name: "@deepseek-ai/dsh-goal",
+   416	        reason: "first-party product compatibility admission pending native factory implementation",
+   417	    },
+   418	    LegacyAdmission {
+   419	        name: "@deepseek-ai/dsh-goal-round-driver",
+   420	        reason: "first-party product compatibility admission pending native factory implementation",
+   478	    LegacyAdmission {
+   479	        name: "@deepseek-ai/dsh-permission-presets",
+   480	        reason: "first-party product compatibility admission pending native factory implementation",
+   481	    },
+   482	    LegacyAdmission {
+   483	        name: "@deepseek-ai/dsh-plan-mode",
+   484	        reason: "first-party product compatibility admission pending native factory implementation",
+   485	    },
+--- base patch goal/plan entries
+   338	    - id: goal
+   339	      name: '@deepseek-ai/dsh-goal'
+   340	
+   341	    - id: goal-round-driver
+   342	      name: '@deepseek-ai/dsh-goal-round-driver'
+   343	
+   344	    - id: command-goal
+   345	      name: '@deepseek-ai/dsh-command-goal'
+   346	
+   347	    - id: plan-mode
+   348	      name: '@deepseek-ai/dsh-plan-mode'
+   349	      config:
+   350	        section: |
+   351	              You are in plan mode. Stay in plan mode until the user approves your plan through exit_plan_mode or switches the session mode. Imperative language to implement changes means plan the implementation, not execute it. A user's conversational agreement — including an answer confirming something you asked — approves nothing and does not end plan mode; fold the confirmed decision into the plan and submit it through exit_plan_mode.
+   352	
+   353	              Explore first. Use non-mutating reads, searches, static analysis, and checks to ground the plan in the actual repository. Do not edit or write files, change configuration, run formatters or code generation that rewrites tracked files, commit, or otherwise carry out the plan. Prefer existing functions and patterns over new machinery.
+   354	
+   355	              The tool catalog stays the same across modes for request-cache stability. These plan-mode rules override any later tool description or guidance that suggests using mutation tools; those tools remain listed to keep the tool catalog unchanged. Do not use todo_write to track this planning phase: it tracks implementation after an approved plan, while the plan itself belongs in exit_plan_mode.
+   356	
+   357	              Resolve discoverable facts by inspection. Use ask_user_question only for user-owned choices or material ambiguity that inspection cannot answer. Do not ask the user where code lives or how current behavior works when you can find out.
+   358	
+   359	              Make the plan decision-complete: state the goal and success criteria; group implementation changes by subsystem; identify public API, schema, and data-flow changes; cover edge cases, failure modes, tests, acceptance criteria, and explicit assumptions. Keep it concise enough to review but detailed enough that another engineer can implement it without making design decisions.
+   360	
+   361	              When ready, call exit_plan_mode with the complete plan markdown, starting with a # title. Make exit_plan_mode the only and final tool call in that assistant response: it presents the plan for approval, and implementation begins only in a later step after approval. Do not paste the final plan as a plain reply or ask "should I proceed?" through prose or ask_user_question. If review rejects it, incorporate the feedback and present again. If the review channel is unavailable or aborted, stay in plan mode and ask the user to switch modes manually; do not proceed with implementation.
+   362	
+   363	    - id: token-meter
+--- web host disables
+   594	# The goal service and session driver stay on the host plane, where Gateway
+   595	# remotes resolve them. Presets own the human command and model-facing tool.
+   596	
+   597	- id: command-goal
+   598	  disabled: true
+   599	
+   600	- id: tool-goal
+   601	  disabled: true
+   602	
+   603	- id: plan-mode
+   604	  disabled: true
+   605	
+--- preset ownership
+    46	          - id: command-goal
+    47	            name: '@deepseek-ai/dsh-command-goal'
+    48	          - id: tool-goal
+    49	            name: '@deepseek-ai/dsh-tool-goal'
+    50	          - id: planning
+    51	            name: cordis:group
+    52	            group: true
+    53	            isolate:
+    54	              planMode: true
+    55	            config:
+    56	              - id: plan-mode
+    57	                name: '@deepseek-ai/dsh-plan-mode'
+    58	                config:

@@ -1,0 +1,8 @@
+--- agent header is an immutable snapshot lines 466-471 ---
+   466	    }
+   467	
+   468	    /// The immutable session header snapshot.
+   469	    pub fn header(&self) -> SessionHeader {
+   470	        self.inner.session.header()
+   471	    }
+

@@ -1,0 +1,10 @@
+fleet55 973e205 standalone-web double_press refs:
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/web/src/browser_app.rs:6206:                let double_press = now - last_escape.get() <= 700.0;
+973e20525b92dc7cd03d9f693c4dac30531dc9eb:rust/crates/client/web/src/browser_app.rs:6219:                if double_press && !had_menu && !had_settings_modal && running {
+
+fleet56 71192adb standalone-web double_press refs:
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/web/src/browser_app.rs:6307:                let double_press = now - last_escape.get() <= 700.0;
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/web/src/browser_app.rs:6320:                if double_press && !had_menu && !had_settings_modal && running {
+
+focused diff matches for double_press/response.stop:
++                    ("response.stop", "conversation", "input.stop", "Esc Esc"),

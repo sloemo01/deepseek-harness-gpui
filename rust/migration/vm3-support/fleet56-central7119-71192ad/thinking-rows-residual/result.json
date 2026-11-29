@@ -1,0 +1,170 @@
+{
+  "lane": "thinking-rows-residual",
+  "status": "fail",
+  "central_commit": "71192adb8480ad4c6102f808a241edc620829e61",
+  "candidate_commit": "71192adb8480ad4c6102f808a241edc620829e61",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/thinking-rows-residual",
+  "binary_built_at": "2026-11-29T13:05:31.842708+00:00",
+  "binary": {
+    "path": "/tmp/dshcentralrel-target/release/dsh-gpui",
+    "sha256": "965e85259f389591618204ccfee23d5094fd0c920e309c7a8c6d54995f8f1461",
+    "verified": true,
+    "built_at": "2026-11-29T13:05:31.842708+00:00",
+    "launched_at": ""
+  },
+  "defect_count": 8,
+  "residual_count": 8,
+  "fixed_count": 0,
+  "partially_fixed_count": 1,
+  "new_count": 0,
+  "pass_count": 6,
+  "generated_at": "2026-11-29T13:13:26.125446+00:00",
+  "runtime": {
+    "launched": false,
+    "lock_acquired": false,
+    "status": "blocked-lock-busy",
+    "conclusion": "lock /tmp/dsh56-runtime-lock owned by other fleet56 lanes throughout window (memory-base-light pid=77480 ~13:09Z; workspace-relaunch-autoselect-rpc pid=27899 ~13:12Z); never stolen; static blob-hash/diff evidence decisive for all surfaces",
+    "lock_owner_observations": [
+      {
+        "at": "2026-11-29T13:09Z",
+        "owner": "lane=memory-base-light pid=77480 acquired=2026-11-29T13:07:23Z"
+      },
+      {
+        "at": "2026-11-29T13:12Z",
+        "owner": "lane=workspace-relaunch-autoselect-rpc pid=27899 acquired=2026-11-29T13:09:08Z"
+      }
+    ]
+  },
+  "defects": [
+    {
+      "id": "D1",
+      "surface": "streaming Think row running-state propagation",
+      "status": "fail",
+      "fleet55_overlap": "residual",
+      "severity": "major",
+      "defect": "Production flat transcript still hard-codes reasoning_row_model(text, false, open, true); BrowserAssistantBlock::Reasoning carries only text; the running-capable u115a/assistant.rs render_assistant_markdown still has zero production callers.",
+      "rust": "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1714; rust/crates/client/ui-chat/src/browser.rs:206-208",
+      "oracle": "packages/client/ui-chat/src/client/chat/AssistantMarkdown.tsx:106; ReasoningRow.tsx:49-67",
+      "reproduction": "Stream a reasoning-capable turn; the Think row can never enter the oracle running state."
+    },
+    {
+      "id": "D2",
+      "surface": "Think row shimmer, streaming clipping, body chrome",
+      "status": "fail",
+      "fleet55_overlap": "residual (partially fixed)",
+      "severity": "major",
+      "defect": "Hover chevron affordance, separator dot, delta-aware geometry, and compact-markdown body parity landed since fleet55, but: no text_shimmer anywhere (title plain, summary static shimmer color), streaming summary uses .truncate() ellipsis instead of oracle 48px fade mask + clip, and oracle 4px body vertical padding missing.",
+      "rust": "rust/crates/client/ui-chat/src/units/u116b/reasoning.rs:149-298",
+      "oracle": "ReasoningRow.tsx:68-102; ReasoningRow.module.css:41-77 (.summary[data-streaming] mask-image); DisclosureRow running shimmer",
+      "reproduction": "Stream reasoning with a long first-line summary: oracle fades/clips with animated shimmer sweep; GPUI truncates with ellipsis and static color."
+    },
+    {
+      "id": "D3",
+      "surface": "nested Think disclosure reset across parent Turn folding",
+      "status": "fail",
+      "fleet55_overlap": "residual",
+      "severity": "major",
+      "defect": "No production disclosureReset generation equivalent; shell keeps manual process_open_rows keys; reset-capable logic exists only in u126a/state.rs tests.",
+      "rust": "rust/apps/dsh-gpui/src/main.rs:4609,20032-20041; rust/crates/client/ui-chat/src/units/u126a/state.rs:333 (test only)",
+      "oracle": "packages/client/ui-chat/src/client/chat/ChatNodeSeat.tsx:122-129",
+      "reproduction": "Expand a Think row, fold and reopen the parent Turn: oracle resets nested disclosure; GPUI keeps stale open state."
+    },
+    {
+      "id": "D5",
+      "surface": "running status shimmer, numerals, divider visibility",
+      "status": "fail",
+      "fleet55_overlap": "residual",
+      "severity": "major",
+      "defect": "u126a/running.rs byte-identical to fleet55 candidate: no text_shimmer, no tabular numerals, unconditional static divider.",
+      "rust": "rust/crates/client/ui-chat/src/units/u126a/running.rs:41-97",
+      "oracle": "RunningStatus.tsx:25-45; ChatView.module.css:218-279",
+      "reproduction": "Start any turn; compare Deep diving row against oracle sweep/tabular numerals/conditional divider."
+    },
+    {
+      "id": "D6",
+      "surface": "elapsed freeze while disconnected/paused",
+      "status": "fail",
+      "fleet55_overlap": "residual",
+      "severity": "major",
+      "defect": "now_ms still chrono::Utc::now() wall-clock each render; no paused freeze; holding is only the pre-actions-row slot holder.",
+      "rust": "rust/apps/dsh-gpui/src/main.rs:19795-19799; u126a/running.rs:16-24",
+      "oracle": "ChatFlow.tsx:91-99",
+      "reproduction": "Interrupt/disconnect transport mid-turn: oracle elapsed stops; GPUI keeps advancing."
+    },
+    {
+      "id": "D7",
+      "surface": "animated running whale",
+      "status": "fail",
+      "fleet55_overlap": "residual",
+      "severity": "major",
+      "defect": "60-frame APNG still passed to GPUI img as a static one-frame image; RUNNING_WHALE_REST_PATH declaration-only.",
+      "rust": "u126a/running.rs:30-40 (byte-identical)",
+      "oracle": "RunningWhaleTail.tsx:1-18",
+      "reproduction": "Observe running status for seconds: oracle whale animates; GPUI static."
+    },
+    {
+      "id": "D8",
+      "surface": "presentation policy consumption",
+      "status": "fail",
+      "fleet55_overlap": "residual",
+      "severity": "major",
+      "defect": "completed_process_rows still takes no mode/timing/folded-reply/policy input; settings only sync the settings row; oracle-like u115a/view.rs byte-identical and callerless.",
+      "rust": "rust/apps/dsh-gpui/src/main.rs:1268-1327,7549-7565,19777-19784",
+      "oracle": "presentation-policy.ts:1-109; ChatNodeSeat.tsx:61-117",
+      "reproduction": "Change Work details/collapse timing/folded replies settings; transcript folding ignores them."
+    },
+    {
+      "id": "D9",
+      "surface": "Turn footer micro-transitions and shimmer primitive",
+      "status": "fail",
+      "fleet55_overlap": "residual",
+      "severity": "minor",
+      "defect": "controls.rs byte-identical: footer chevron/color swap instantaneous; text_shimmer primitive remains opacity-over-duplicate-text and production rows do not use it.",
+      "rust": "rust/crates/client/ui-primitives/src/units/u131b/controls.rs:524-557; u115a/transcript.rs footer",
+      "oracle": "TurnProcessNodeView.module.css:15-18,30-40,57-61; TextShimmer.module.css:34-77",
+      "reproduction": "Toggle a completed turn; compare 100ms chrome transition and masked sweep."
+    }
+  ],
+  "passes": [
+    {
+      "id": "P1",
+      "surface": "pure reasoning text/summary preparation",
+      "status": "pass"
+    },
+    {
+      "id": "P2",
+      "surface": "elapsed duration fragments and closed-turn label decision",
+      "status": "pass"
+    },
+    {
+      "id": "P3",
+      "surface": "running whale source asset bytes",
+      "status": "pass"
+    },
+    {
+      "id": "P4",
+      "surface": "closed Turn footer numeric fragment shaping",
+      "status": "pass"
+    },
+    {
+      "id": "P5",
+      "surface": "fresh binary manifest and hashes",
+      "status": "pass"
+    },
+    {
+      "id": "P6",
+      "surface": "terminal stopped/failed Turn always-open invariant",
+      "status": "pass"
+    }
+  ],
+  "constraints_observed": [
+    "no product source edits",
+    "no commits/pushes/PRs",
+    "no branch switches",
+    "no cargo builds or test suites",
+    "no dependency installs or worktrees",
+    "runtime lock never stolen",
+    "artifact discipline observed"
+  ],
+  "summary": "FAIL: all 8 fleet55 thinking/running-row defect surfaces remain residual at exact candidate 71192adb. D2 partially fixed (hover chevron, separator dot, delta geometry, compact-markdown body) but shimmer animation, streaming fade-clip, and body vertical padding still missing. running.rs/controls.rs/view.rs/assistant.rs/browser.rs/format.rs byte-identical to fleet55 candidate; main.rs diff is QuestionReply copy feedback + settings row only. Runtime GUI probe blocked by serialized lock; static blob-hash evidence decisive."
+}

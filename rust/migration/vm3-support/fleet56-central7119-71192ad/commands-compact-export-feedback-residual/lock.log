@@ -1,0 +1,7 @@
+waiter pid 90435 started 2026-11-29T13:10:42Z
+stopped initial waiter 90435
+2026-11-29T13:13:03Z waiter pid 48848 started
+restarting waiter 48848 with tighter mkdir loop
+2026-11-29T13:14:33Z waiter pid 63169 started
+2026-11-29T13:15:02Z lock acquired pid=63169
+2026-11-29T13:15:04Z lock released rc=2

@@ -1,0 +1,7 @@
+Launch shape: exact verified /Users/devin/dsh-fleet56-runtime/dsh invoked through posix_spawn as:
+  dsh desktop-host /Users/devin/dsh-central-baea /tmp/dsh56-terminal-basic-lifecycle-host/project
+with the desktop control channel duplicated onto fd 3 and stdout/stderr captured in the lane-private temporary directory.
+
+Runtime source verification at each launch (runtime-events-host*.jsonl): /Users/devin/dsh-central-baea HEAD was exactly 71192adb8480ad4c6102f808a241edc620829e61 and clean.
+
+The Host materialized legacy compatibility payload generation 0fbfbaab0731e7a9442e6a3a inside the lane-private DSH_HOME from the exact source tree. The preseeded 0f5eaf38d272ebca333f2f07 symlink was not the generation selected for this direct desktop-host profile shape; this did not alter product source. The complete lane-private temporary home, including the materialized payload, was deleted after small logs were copied. See legacy-payload-generation-summary.json and logs/temp-cleanup-*.txt.

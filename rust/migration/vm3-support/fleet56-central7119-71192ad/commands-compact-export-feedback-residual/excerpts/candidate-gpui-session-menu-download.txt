@@ -1,0 +1,28 @@
+20343:             } else {
+20344:                 let markdown = native_session_markdown(&snapshot);
+20345:                 let copy_close = close.clone();
+20346:                 rows = rows.child(native_header_menu_row(
+20347:                     "session-copy-markdown",
+20348:                     "copy-outline",
+20349:                     "Copy Session as Markdown",
+20350:                     move |_, _, cx| {
+20351:                         cx.write_to_clipboard(ClipboardItem::new_string(markdown.clone()));
+20352:                         copy_close(cx);
+20353:                     },
+20354:                     cx,
+20355:                 ));
+20356:                 let log = serde_json::to_string_pretty(&snapshot).unwrap_or_default();
+20357:                 let download_close = close.clone();
+20358:                 rows = rows.child(native_header_menu_row(
+20359:                     "session-download-log",
+20360:                     "download-outline",
+20361:                     "Download session log",
+20362:                     move |_, _, cx| {
+20363:                         let path = std::env::var("HOME")
+20364:                             .map(|home| format!("{home}/Downloads/dsh-session-log.json"))
+20365:                             .unwrap_or_else(|_| "dsh-session-log.json".to_owned());
+20366:                         let _ = std::fs::write(path, log.clone());
+20367:                         download_close(cx);
+20368:                     },
+20369:                     cx,
+20370:                 ));

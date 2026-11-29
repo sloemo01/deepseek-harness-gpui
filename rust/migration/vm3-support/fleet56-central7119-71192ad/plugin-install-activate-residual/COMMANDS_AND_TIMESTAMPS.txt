@@ -1,0 +1,15 @@
+All times UTC. Lane: plugin-install-activate-residual, fleet56, candidate 71192adb8480ad4c6102f808a241edc620829e61.
+
+2026-11-29T13:05:31Z  binary build time (build-manifest.json built_at; mtimes of dsh/dsh-gpui)
+2026-11-29T13:06:05Z  mkdir artifact dir; read build-manifest.json (candidate_commit exact, build_exit 0)
+2026-11-29T13:06:20Z  shasum -a 256 /Users/devin/dsh-fleet56-runtime/dsh /Users/devin/dsh-fleet56-runtime/dsh-gpui  -> both match manifest exactly
+2026-11-29T13:06:40Z  git diff --stat 973e2052..71192adb -- rust/crates/boot/plugin-manager rust/crates/util/official-bundles rust/crates/client/ui-plugin-manager rust/apps/dsh-gpui rust/crates/boot/app-boot rust/apps/dsh  (narrow delta; gpui plugin_manager.rs absent)
+2026-11-29T13:07:10Z  git diff 973e2052..71192adb -- manager.rs official-bundles/mod.rs  (additive metadata hunk + catalog lines only)
+2026-11-29T13:07:40Z  git rev-parse blob comparison per defect-surface file -> 7 byte-identical, manager.rs/official-bundles/ui-plugin-manager changed (file-drift.json)
+2026-11-29T13:08:00Z  oracle verification: /Users/devin/repos/deepseek-harness HEAD == origin/master == 4b399c39a6d1479cd84ca591b4d7c88e24d38a96; bundles.ts OPTIONAL/ON_DEMAND extracted
+2026-11-29T13:08:30Z  git show 71192adb:manager.rs > /tmp/f56-manager.rs; grep battery: INSTALL_LOG_EVENT only :1914; no on_output; applying:false only :1105; cancel_install sync :1325; keys().last() :1208; "no registry names" :984; UPDATE_STATE_EVENT only :1916; installed_from writes :1242/:1452-1463; activate_new_bundles only :1450; zero ChangeApplication::Overridden; ON_DEMAND chained into optional_bundles :2102-2106; wire optional :596; set_bundle_enabled 992-1017 no ManagementRequired; apply_reload 352-379 no publish
+2026-11-29T13:08:50Z  git grep choose_git_transport 71192adb -- rust/ -> definition git_transport.rs:52 + re-export mod.rs:25 only, zero invocations
+2026-11-29T13:09:00Z  git grep plugin_market/PluginMarket/plugin-market 71192adb -- rust/apps/dsh-gpui -> zero hits; inventory.rs:435 legacy @deepseek-ai/dsh-hmr admission intact
+2026-11-29T13:09:20Z  git grep read-aloud/client-ui-connectors across candidate tree -> only 4 rust catalog/presentation files; no backing package in candidate packages/ tree or pinned oracle (PIM-013)
+2026-11-29T13:09:54Z  launched sh acquire-and-run.sh in background (pid 62481): mkdir-lock loop for /tmp/dsh56-runtime-lock, 25-minute deadline, never steals
+2026-11-29T13:09:54Z+  lock owners observed while waiting: right-sidebar-start-cards-residual (13:06:30), workspace-relaunch-autoselect-rpc (13:09:08), right-sidebar-panels-residual (13:10:10), memory-payload-node-attribution (13:12:07), hero-session-list-visual (13:14:10)

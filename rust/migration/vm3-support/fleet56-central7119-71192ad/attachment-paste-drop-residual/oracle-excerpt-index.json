@@ -1,0 +1,106 @@
+[
+  {
+    "file": "oracle-excerpts/oracle-keymap-paste.txt",
+    "source": "packages/client/ui-conversation/src/client/input/editor/keymap.ts",
+    "lines": [
+      330,
+      365
+    ]
+  },
+  {
+    "file": "oracle-excerpts/oracle-file-intake.txt",
+    "source": "packages/client/ui-conversation/src/client/input/file-intake.ts",
+    "lines": [
+      1,
+      110
+    ]
+  },
+  {
+    "file": "oracle-excerpts/oracle-drop-events.txt",
+    "source": "packages/client/ui-attachment/src/client/drop-events.ts",
+    "lines": [
+      1,
+      105
+    ]
+  },
+  {
+    "file": "oracle-excerpts/oracle-composer-attachments.txt",
+    "source": "packages/client/ui-attachment/src/client/ComposerAttachments.tsx",
+    "lines": [
+      35,
+      115
+    ]
+  },
+  {
+    "file": "oracle-excerpts/oracle-apply-classification.txt",
+    "source": "packages/client/ui-conversation/src/client/apply.ts",
+    "lines": [
+      490,
+      545
+    ]
+  },
+  {
+    "file": "oracle-excerpts/oracle-attachment-rail.txt",
+    "source": "packages/client/ui-attachment/src/AttachmentRail.tsx",
+    "lines": [
+      90,
+      130
+    ]
+  },
+  {
+    "file": "oracle-excerpts/oracle-inputbar-upload-copy.txt",
+    "source": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+    "lines": [
+      105,
+      130
+    ]
+  },
+  {
+    "file": "oracle-excerpts/oracle-inputbar-drop-gate.txt",
+    "source": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx",
+    "lines": [
+      240,
+      285
+    ]
+  },
+  {
+    "file": "oracle-excerpts/oracle-service-echo.txt",
+    "source": "packages/client/ui-conversation/src/client/service.ts",
+    "lines": [
+      250,
+      285
+    ]
+  },
+  {
+    "file": "oracle-excerpts/oracle-service-refusal.txt",
+    "source": "packages/client/ui-conversation/src/client/service.ts",
+    "lines": [
+      395,
+      435
+    ]
+  },
+  {
+    "file": "oracle-excerpts/oracle-file-store.txt",
+    "source": "packages/attachment/attachment-local/src/file-store.ts",
+    "lines": [
+      85,
+      145
+    ]
+  },
+  {
+    "file": "oracle-excerpts/oracle-store-save.txt",
+    "source": "packages/attachment/attachment-local/src/store.ts",
+    "lines": [
+      145,
+      230
+    ]
+  },
+  {
+    "file": "oracle-excerpts/oracle-store-dedup.txt",
+    "source": "packages/attachment/attachment-local/src/store.ts",
+    "lines": [
+      265,
+      385
+    ]
+  }
+]

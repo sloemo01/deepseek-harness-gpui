@@ -1,0 +1,16 @@
+candidate_commit=71192adb8480ad4c6102f808a241edc620829e61
+candidate_committed_at=2026-11-29T04:54:52-08:00
+binary_manifest_built_at=2026-11-29T13:05:31.842708+00:00
+binary_mtime_utc=2026-11-29T13:05:31.650681Z
+static_extract_started_at=2026-11-29T13:06:08.042228Z
+static_extract_generated_at=2026-11-29T13:06:08.894685Z
+binary_verified_at=2026-11-29T13:06:20.548201Z
+first_lock_acquired_at=2026-11-29T13:06:20.548621Z
+first_launch_at=2026-11-29T13:06:20.549527Z
+first_process_finished_at=2026-11-29T13:06:22.849319Z
+first_runtime_result_written_at=2026-11-29T13:06:22.849923Z
+second_runtime_wait_started_approx_at=2026-11-29T13:07:56Z
+second_runtime_wait_terminated_approx_at=2026-11-29T13:10:05Z
+second_runtime_launched=false
+screenshot_time=not-applicable-headless-no-gui
+fleet55_candidate_blob_comparison_generated_at=2026-11-29T13:07:02.393740Z

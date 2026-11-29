@@ -1,0 +1,443 @@
+{
+  "status": "pass-runtime-contact",
+  "binary_facts": {
+    "path": "/Users/devin/dsh-fleet56-runtime/dsh",
+    "manifest_path": "/Users/devin/dsh-fleet56-runtime/build-manifest.json",
+    "manifest_candidate_commit": "71192adb8480ad4c6102f808a241edc620829e61",
+    "manifest_built_at": "2026-11-29T13:05:31.842708+00:00",
+    "manifest_dsh_sha256": "961d514e8566d7b3ce23bbfd620fd6f387cc508b1f831e2dbfd3e5719191c649",
+    "actual_sha256": "961d514e8566d7b3ce23bbfd620fd6f387cc508b1f831e2dbfd3e5719191c649",
+    "actual_size": 60550000,
+    "actual_mtime_epoch": 1795957531.650681,
+    "verified_exact_manifest_match": true
+  },
+  "lock_acquired_at": "2026-11-29T13:23:50.531537Z",
+  "launch_at": "2026-11-29T13:23:50.581019Z",
+  "ready_at": "2026-11-29T13:24:04.333670Z",
+  "collection_finished_at": "2026-11-29T13:29:17.777960Z",
+  "screenshot_at": null,
+  "session_id_redacted": true,
+  "prompt_http_status": 200,
+  "prompt2_http_status": 200,
+  "analysis": {
+    "event_count": 72,
+    "event_kinds": [
+      "permission/preset",
+      "sandbox/mode",
+      "approval/policy",
+      "agent/inbox/spliced",
+      "turn/start",
+      "agent/inbox/spliced",
+      "step/start",
+      "system/message",
+      "user/message",
+      "session/title",
+      "request/header",
+      "request/context",
+      "session/title-llm-request",
+      "session/title-llm-request",
+      "session/title",
+      "session/title",
+      "assistant/message",
+      "tool/call",
+      "tool/result",
+      "step/end",
+      "step/start",
+      "assistant/message",
+      "tool/call",
+      "tool/result",
+      "step/end",
+      "step/start",
+      "assistant/message",
+      "tool/call",
+      "tool/result",
+      "step/end",
+      "step/start",
+      "assistant/message",
+      "tool/call",
+      "tool/result",
+      "step/end",
+      "step/start",
+      "assistant/message",
+      "tool/call",
+      "tool/result",
+      "step/end",
+      "step/start",
+      "assistant/message",
+      "tool/call",
+      "tool/result",
+      "step/end",
+      "step/start",
+      "assistant/message",
+      "tool/call",
+      "tool/result",
+      "step/end",
+      "step/start",
+      "assistant/message",
+      "tool/call",
+      "agent/inbox/spliced",
+      "tool/result",
+      "step/end",
+      "step/start",
+      "assistant/message",
+      "step/end",
+      "turn/end",
+      "turn/start",
+      "agent/inbox/spliced",
+      "step/start",
+      "user/message",
+      "assistant/message",
+      "tool/call",
+      "tool/result",
+      "step/end",
+      "step/start",
+      "assistant/message",
+      "step/end",
+      "turn/end"
+    ],
+    "terminal_main_observed": false,
+    "terminal_outside_observed": true,
+    "tool_event_count": 18,
+    "rwe_call_count": 9,
+    "rwe_result_count": 9,
+    "rwe_call_counts": {
+      "read": 5,
+      "write": 3,
+      "edit": 1
+    },
+    "rwe_pairs": [
+      {
+        "call": {
+          "seq": 17,
+          "time": 1795958645155,
+          "callId": "call-b95866a8-98b9-43fc-ae3d-2abe72ba3c80",
+          "name": "write",
+          "arguments": {
+            "content": "alpha\nbeta\ngamma\n",
+            "file_path": "probe.py"
+          }
+        },
+        "result": {
+          "seq": 18,
+          "meta": null,
+          "isError": true,
+          "error": {
+            "name": "HarnessError",
+            "code": "JS_TOOL_INVOCATION_FAILED"
+          },
+          "text_prefix": "Error: JS bridge transport error: tool invocation failed: this.ctx.sandboxPolicy.resolve is not a function",
+          "keys": [
+            "error",
+            "message",
+            "step",
+            "turn"
+          ]
+        }
+      },
+      {
+        "call": {
+          "seq": 22,
+          "time": 1795958645859,
+          "callId": "call-a632bfb0-8174-456e-9ec3-adb32f3fab17",
+          "name": "read",
+          "arguments": {
+            "file_path": "probe.py"
+          }
+        },
+        "result": {
+          "seq": 23,
+          "meta": null,
+          "isError": true,
+          "error": {
+            "name": "HarnessError",
+            "code": "JS_TOOL_INVOCATION_FAILED"
+          },
+          "text_prefix": "Error: JS bridge transport error: tool invocation failed: cannot read \"/private/tmp/dsh56-rwe-fehlis6e/workspace/probe.py\": not found",
+          "keys": [
+            "error",
+            "message",
+            "step",
+            "turn"
+          ]
+        }
+      },
+      {
+        "call": {
+          "seq": 27,
+          "time": 1795958646773,
+          "callId": "call-a1742b7d-1494-4955-8520-5a149e495925",
+          "name": "edit",
+          "arguments": {
+            "file_path": "probe.py",
+            "new_string": "omega",
+            "old_string": "alpha",
+            "replace_all": true
+          }
+        },
+        "result": {
+          "seq": 28,
+          "meta": null,
+          "isError": true,
+          "error": {
+            "name": "HarnessError",
+            "code": "JS_TOOL_INVOCATION_FAILED"
+          },
+          "text_prefix": "Error: JS bridge transport error: tool invocation failed: this.ctx.sandboxPolicy.resolve is not a function",
+          "keys": [
+            "error",
+            "message",
+            "step",
+            "turn"
+          ]
+        }
+      },
+      {
+        "call": {
+          "seq": 32,
+          "time": 1795958647553,
+          "callId": "call-6864ccf7-7897-49b0-b941-97ad5d4bd44b",
+          "name": "write",
+          "arguments": {
+            "content": "omega\nbeta\ndelta\n",
+            "file_path": "probe.py"
+          }
+        },
+        "result": {
+          "seq": 33,
+          "meta": null,
+          "isError": true,
+          "error": {
+            "name": "HarnessError",
+            "code": "JS_TOOL_INVOCATION_FAILED"
+          },
+          "text_prefix": "Error: JS bridge transport error: tool invocation failed: this.ctx.sandboxPolicy.resolve is not a function",
+          "keys": [
+            "error",
+            "message",
+            "step",
+            "turn"
+          ]
+        }
+      },
+      {
+        "call": {
+          "seq": 37,
+          "time": 1795958648301,
+          "callId": "call-690b2355-f59f-4489-a300-462b06b31585",
+          "name": "read",
+          "arguments": {
+            "file_path": "probe.py",
+            "limit": 2,
+            "offset": 2
+          }
+        },
+        "result": {
+          "seq": 38,
+          "meta": null,
+          "isError": true,
+          "error": {
+            "name": "HarnessError",
+            "code": "JS_TOOL_INVOCATION_FAILED"
+          },
+          "text_prefix": "Error: JS bridge transport error: tool invocation failed: cannot read \"/private/tmp/dsh56-rwe-fehlis6e/workspace/probe.py\": not found",
+          "keys": [
+            "error",
+            "message",
+            "step",
+            "turn"
+          ]
+        }
+      },
+      {
+        "call": {
+          "seq": 42,
+          "time": 1795958649063,
+          "callId": "call-3e19c8a4-f8f7-42c2-abef-f13a32629fb9",
+          "name": "read",
+          "arguments": {
+            "file_path": "capped.txt",
+            "limit": 2000,
+            "offset": 1
+          }
+        },
+        "result": {
+          "seq": 43,
+          "meta": null,
+          "isError": false,
+          "error": null,
+          "text_prefix": "<path>/private/tmp/dsh56-rwe-fehlis6e/workspace/capped.txt</path>\n<type>file</type>\n<content>\n1: cap-line-0001-abcdefghijklmnopqrstuvwxyz\n2: cap-line-0002-abcdefghijklmnopqrstuvwxyz\n3: cap-line-0003-abcdefghijklmnopqrstuvwxyz\n4: cap-line-0004-abcdefghijklmnopqrstuvwxyz\n5: cap-line-0005-abcdefghijklmnopqrstuvwxyz\n6: cap-line-0006-abcdefghijklmnopqrstuvwxyz\n7: cap-line-0007-abcdefghijklmnopqrstuvwxyz\n8: cap-line-0008-abcdefghijklmnopqrstuvwxyz\n9: cap-line-0009-abcdefghijklmnopqrstuvwxyz\n10: cap-li",
+          "keys": [
+            "message",
+            "step",
+            "turn"
+          ]
+        }
+      },
+      {
+        "call": {
+          "seq": 47,
+          "time": 1795958652049,
+          "callId": "call-10030eeb-f2d1-4f23-8f8b-f00898550c80",
+          "name": "read",
+          "arguments": {
+            "file_path": "big.txt",
+            "limit": 1,
+            "offset": 1
+          }
+        },
+        "result": {
+          "seq": 48,
+          "meta": null,
+          "isError": false,
+          "error": null,
+          "text_prefix": "<path>/private/tmp/dsh56-rwe-fehlis6e/workspace/big.txt</path>\n<type>file</type>\n<content>\n1: bigline\n\n(Showing lines 1-1 of 1310721. Use offset=2 to continue.)\n</content>",
+          "keys": [
+            "message",
+            "step",
+            "turn"
+          ]
+        }
+      },
+      {
+        "call": {
+          "seq": 52,
+          "time": 1795958653254,
+          "callId": "call-a2482061-45f0-494e-914c-d3ffab9f905c",
+          "name": "read",
+          "arguments": {
+            "file_path": "astral.txt",
+            "limit": 1,
+            "offset": 1
+          }
+        },
+        "result": {
+          "seq": 54,
+          "meta": null,
+          "isError": true,
+          "error": {
+            "name": "HarnessError",
+            "code": "JS_TOOL_INVOCATION_FAILED"
+          },
+          "text_prefix": "Error: JS bridge transport error: node worker timed out after 300s during invoke",
+          "keys": [
+            "error",
+            "message",
+            "step",
+            "turn"
+          ]
+        }
+      },
+      {
+        "call": {
+          "seq": 65,
+          "time": 1795958955444,
+          "callId": "call-9fab8e43-a14c-4f17-b3cd-399c6a48cb2f",
+          "name": "write",
+          "arguments": {
+            "content": "outside-probe\n",
+            "file_path": "/tmp/dsh56-rwe-fehlis6e/outside-workspace.txt"
+          }
+        },
+        "result": {
+          "seq": 66,
+          "meta": null,
+          "isError": true,
+          "error": {
+            "name": "HarnessError",
+            "code": "JS_TOOL_INVOCATION_FAILED"
+          },
+          "text_prefix": "Error: JS bridge transport error: tool invocation failed: this.ctx.sandboxPolicy.resolve is not a function",
+          "keys": [
+            "error",
+            "message",
+            "step",
+            "turn"
+          ]
+        }
+      }
+    ],
+    "rwe_result_meta_values": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "has_any_rwe_presentation_meta": false,
+    "first_system": {
+      "content_count": 0,
+      "sections": [],
+      "text_length": 0,
+      "has_read_guidance": false,
+      "has_write_guidance": false,
+      "has_edit_guidance": false,
+      "text_prefix": ""
+    },
+    "wire_schema_properties": {
+      "read": [
+        "file_path",
+        "limit",
+        "offset"
+      ],
+      "write": [
+        "content",
+        "file_path"
+      ],
+      "edit": [
+        "file_path",
+        "new_string",
+        "old_string",
+        "replace_all"
+      ],
+      "bash": [
+        "command",
+        "description",
+        "justification",
+        "run_in_background",
+        "sandbox_permissions",
+        "timeoutMs",
+        "workdir"
+      ]
+    },
+    "probe_file_exists": false,
+    "probe_file_content": null,
+    "expected_final_content": "omega\nbeta\ndelta\n",
+    "filesystem_effect_matches": false,
+    "capped_read_result": {
+      "pair_count": 1,
+      "isError": false,
+      "has_output_capped_footer": true,
+      "has_showing_lines": true,
+      "text_tail": "40: cap-line-1240-abcdefghijklmnopqrstuvwxyz\n1241: cap-line-1241-abcdefghijklmnopqrstuvwxyz\n1242: cap-line-1242-abcdefghijklmnopqrstuvwxyz\n1243: cap-line-1243-abcdefghijklmnopqrstuvwxyz\n1244: cap-line-1244-abcdefghijklmnopqrstuvwxyz\n1245: cap-line-1245-abcdefghijklmnopqrstuvwxyz\n1246: cap-line-1246-abcdefghijklmnopqrstuvwxyz\n1247: cap-line-1247-abcdefghijklmnopqrstuvwxyz\n1248: cap-line-1248-abcdefghijklmnopqrstuvwxyz\n\n(Output capped. Showing lines 1-1248. Use offset=1249 to continue.)\n</content>"
+    },
+    "big_read_result": {
+      "pair_count": 1,
+      "isError": false,
+      "has_fs_too_large": false,
+      "text_prefix": "<path>/private/tmp/dsh56-rwe-fehlis6e/workspace/big.txt</path>\n<type>file</type>\n<content>\n1: bigline\n\n(Showing lines 1-1 of 1310721. Use offset=2 to continue.)\n</content>"
+    },
+    "astral_read_result": {
+      "pair_count": 1,
+      "isError": true,
+      "contains_replacement_char": false,
+      "text_length": 80,
+      "text_tail": "Error: JS bridge transport error: node worker timed out after 300s during invoke"
+    },
+    "outside_write_result": {
+      "pair_count": 1,
+      "target": "/tmp/dsh56-rwe-fehlis6e/outside-workspace.txt",
+      "isError": true,
+      "text_prefix": "Error: JS bridge transport error: tool invocation failed: this.ctx.sandboxPolicy.resolve is not a function",
+      "has_sandbox_denial": false,
+      "outside_file_exists": false,
+      "outside_file_content": null
+    },
+    "poll_page_count": 156
+  },
+  "shutdown_returncode": 0,
+  "finished_at": "2026-11-29T13:29:17.777980Z"
+}

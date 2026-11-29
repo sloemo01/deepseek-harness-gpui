@@ -1,0 +1,11 @@
+captured_at=2026-11-29T13:14:39Z
+post-measurement independent verification after runner cleanup
+pid=39552 alive=False
+pid=39575 alive=False
+pid=39585 alive=False
+pid=39606 alive=False
+pid=40206 alive=False
+pid=42290 alive=False
+isolated_root_exists=no
+note=launch-meta remaining_after_cleanup listed root pid 39552 immediately after SIGKILL grace, but independent verification after Python exit/reaping shows no observed pid alive; shell_returncode was -15.
+current_lock_note=/tmp/dsh56-runtime-lock may exist now because another fleet lane acquired it after this lane released it; this lane did not touch it after release.

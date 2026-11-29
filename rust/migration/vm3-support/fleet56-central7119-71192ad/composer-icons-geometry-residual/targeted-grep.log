@@ -1,0 +1,9 @@
+$ git grep observe_control_row/ControlRowObserver at candidate
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-conversation/src/units/u125b/mod.rs:44:    main_panel_phase, observe_control_row, progress_label, repair_safari_textarea_layout,
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-conversation/src/units/u125b/skeleton_model.rs:395:pub fn observe_control_row(initial: &ControlRowMeasurement) -> ControlRowObserver {
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-conversation/src/units/u125b/skeleton_model.rs:396:    ControlRowObserver::observe(initial)
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-conversation/src/units/u125b/skeleton_model.rs:634:        let mut observer = observe_control_row(&narrow);
+
+$ git grep MouseButton::Left/on_mouse_down input_bar region context
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:930:                card.on_mouse_down(
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:931:                    dsh_ui_prelude::gpui::MouseButton::Left,

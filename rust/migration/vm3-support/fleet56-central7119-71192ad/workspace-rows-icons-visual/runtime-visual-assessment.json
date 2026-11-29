@@ -1,0 +1,155 @@
+{
+  "generated_at": "2026-11-29T13:18:28.841197Z",
+  "candidate_commit": "71192adb8480ad4c6102f808a241edc620829e61",
+  "launch_timestamp": "2026-11-29T13:14:39.289806Z",
+  "visual_checks": [
+    {
+      "id": "workspace-hover-leading-and-actions",
+      "status": "fail-confirmed",
+      "screenshot": "screenshots/02-sidebar-hover-workspace-row.png",
+      "zoom": "screenshots/zoom-02-workspace-hover.png",
+      "observation": "folder is hidden on hover but no chevron, More ellipsis, or create control appears; leading slot visibly empty",
+      "confirms_defect": "workspace-hover-folder-chevron-action-reveal",
+      "oracle_reference": "screenshots/zoom-oracle-workspace-hover-reference.png"
+    },
+    {
+      "id": "session-hover-action-strip",
+      "status": "fail-confirmed",
+      "screenshot": "screenshots/03-sidebar-hover-pinned-row.png",
+      "full_screenshot": "screenshots/03-full-hover-pinned-row.png",
+      "zoom": "screenshots/zoom-03-session-hover.png",
+      "observation": "resting trailing content hides on hover but no More/archive/pin action strip appears",
+      "confirms_defect": "session-hover-action-strip-display"
+    },
+    {
+      "id": "resting-time-pin-baseline",
+      "status": "pass-observed",
+      "screenshots": [
+        "screenshots/01z-sidebar-resting.png",
+        "screenshots/05-sidebar-resting-after-selection.png"
+      ],
+      "observation": "compact time visible in resting state; exact-source predicates confirm trailing pin composition"
+    },
+    {
+      "id": "context-menu-data-model",
+      "status": "pass-observed",
+      "screenshots": [
+        "screenshots/06-sidebar-session-context-menu.png",
+        "screenshots/07-sidebar-workspace-context-menu.png"
+      ],
+      "observation": "explicit context menus surface session/workspace actions; hover-strip absence is display/composition rather than missing action data"
+    }
+  ],
+  "screenshot_metadata": {
+    "01-full-initial-hero.png": {
+      "bytes": 1503708,
+      "file": "01-full-initial-hero.png",
+      "region": null,
+      "sha256": "4abf7a1da5832c688edd5e59a357bb76fad45af3a464ad0e16cd190bf716d8d3",
+      "taken_at": "2026-11-29T13:14:50.958508Z"
+    },
+    "01z-hero-center.png": {
+      "bytes": 35926,
+      "file": "01z-hero-center.png",
+      "region": [
+        0.23,
+        0.22,
+        0.58,
+        0.55
+      ],
+      "sha256": "3bfc057883d3e422309e60ed0147d82d9183833f673c068aeabc78cffcef9fce",
+      "taken_at": "2026-11-29T13:14:51.626381Z"
+    },
+    "01z-sidebar-resting.png": {
+      "bytes": 75604,
+      "file": "01z-sidebar-resting.png",
+      "region": [
+        0,
+        0.08,
+        0.24,
+        0.68
+      ],
+      "sha256": "6f657d130b9a7b9d25a85566ccd335821dc57cdef7041fc56422b91e5f7435a4",
+      "taken_at": "2026-11-29T13:14:52.293184Z"
+    },
+    "02-sidebar-hover-workspace-row.png": {
+      "bytes": 76903,
+      "file": "02-sidebar-hover-workspace-row.png",
+      "region": [
+        0,
+        0.08,
+        0.28,
+        0.68
+      ],
+      "sha256": "b8fad23ec610ceb20bd110a485dcadd609cc2c529013dec17f664402b56e9372",
+      "taken_at": "2026-11-29T13:14:53.682386Z"
+    },
+    "03-sidebar-hover-pinned-row.png": {
+      "bytes": 76960,
+      "file": "03-sidebar-hover-pinned-row.png",
+      "region": [
+        0,
+        0.08,
+        0.28,
+        0.68
+      ],
+      "sha256": "8afdf3e9c98e430621780f314b4a15a976cf4a314a46d410184d3df517ce03f7",
+      "taken_at": "2026-11-29T13:14:55.058466Z"
+    },
+    "03-full-hover-pinned-row.png": {
+      "bytes": 1504041,
+      "file": "03-full-hover-pinned-row.png",
+      "region": null,
+      "sha256": "8ba3ce19f4f8e3d29d2f4e729ee2f7b8e009766769234a1e3c8faab835041a58",
+      "taken_at": "2026-11-29T13:14:55.198209Z"
+    },
+    "04-sidebar-selected-row.png": {
+      "bytes": 77730,
+      "file": "04-sidebar-selected-row.png",
+      "region": [
+        0,
+        0.08,
+        0.28,
+        0.68
+      ],
+      "sha256": "4c83b4461099965986d66ead73818e2ebd7c83d74f7ca7966dae28e628bff6ef",
+      "taken_at": "2026-11-29T13:14:56.890422Z"
+    },
+    "05-sidebar-resting-after-selection.png": {
+      "bytes": 76924,
+      "file": "05-sidebar-resting-after-selection.png",
+      "region": [
+        0,
+        0.08,
+        0.28,
+        0.68
+      ],
+      "sha256": "93442bc93cfbb9713da17b00e8ca767078bef1ef3d103c376e903bb59f5c1d19",
+      "taken_at": "2026-11-29T13:14:58.934339Z"
+    },
+    "06-sidebar-session-context-menu.png": {
+      "bytes": 97206,
+      "file": "06-sidebar-session-context-menu.png",
+      "region": [
+        0,
+        0.08,
+        0.48,
+        0.68
+      ],
+      "sha256": "4128bfd0984b37b3b4a7a0436e246ba96420785d89e12d71f9d32ad1e82c254a",
+      "taken_at": "2026-11-29T13:15:00.612120Z"
+    },
+    "07-sidebar-workspace-context-menu.png": {
+      "bytes": 99565,
+      "file": "07-sidebar-workspace-context-menu.png",
+      "region": [
+        0,
+        0.08,
+        0.48,
+        0.68
+      ],
+      "sha256": "0d62fe266dd710196d196cf36c81ac1c2c24fb9fced6810d011f3d8c3f8a30f0",
+      "taken_at": "2026-11-29T13:15:01.668113Z"
+    }
+  }
+}

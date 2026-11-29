@@ -1,0 +1,52 @@
+{
+  "focused_region_comparison": {
+    "input_bar_toast_renderer": {
+      "identical": true,
+      "new_sha256": "90e7f3342ddfa0f77a4faa3299303e96e2fee36858024a2a52793c752883f95d",
+      "new_text": "        if let Some((text, seq)) = &facts.toast {\n            root = root.child(\n                div()\n                    .id(SharedString::from(format!(\"input-toast-{seq}\")))\n                    .mb(px(6.0))\n                    .flex()\n                    .items_center()\n                    .gap(px(6.0))\n                    .px(px(10.0))\n                    .py(px(5.0))\n                    .rounded(px(radius::MD))\n                    .bg(palette.alias_state_error_secondary)\n                    .text_size(px(12.0))\n                    .line_height(px(18.0))\n                    .text_color(palette.alias_state_error_primary)\n                    .child(icon(\"warning-outline\").size(14.0))\n                    .child(text.clone()),\n            );\n        }",
+      "old_sha256": "90e7f3342ddfa0f77a4faa3299303e96e2fee36858024a2a52793c752883f95d"
+    },
+    "input_facts_tail": {
+      "identical": true,
+      "new_sha256": "ed4085ae41bc33fa8f03aa2e5ddf4a543c3426a1d1866b38168d2a932a7753a9",
+      "new_text": "            notice: None,\n            toast: None,\n            owner_placeholder: Some(cx.t(ns::CONVERSATION, placeholder_key)),\n            session_present,\n            column_width: column,\n            user_width: None,\n            activity_expanded: false,\n            context_pressure: projections.context_pressure,\n            context_breakdown: projections.context_breakdown,\n",
+      "old_sha256": "ed4085ae41bc33fa8f03aa2e5ddf4a543c3426a1d1866b38168d2a932a7753a9"
+    },
+    "runtime_error_row": {
+      "identical": true,
+      "new_sha256": "06e7b33e1160bd6976a7c59a0ca7b76841e056288874e185f08ba394b86f4cf1",
+      "new_text": "            if let Some(error) = runtime_error {\n                transcript_rows.push(Row::Error {\n                    seq: 0,\n                    text: error,\n                });\n                compaction_bindings.push(None);\n            }\n",
+      "old_sha256": "06e7b33e1160bd6976a7c59a0ca7b76841e056288874e185f08ba394b86f4cf1"
+    },
+    "stop_composer": {
+      "identical": true,
+      "new_sha256": "785db21221771072497e99a66e59d5ba6704cab085b62c10fc3613dff2050a44",
+      "new_text": "    fn stop_composer(&mut self, cx: &mut Context<Self>) {\n        let Some(session) = self.runtime.read(cx).session.clone() else {\n            return;\n        };\n        let runtime_entity = self.runtime.clone();\n        cx.spawn(async move |_, cx| {\n            if let Err(error) = session.cancel().await {\n                let _ = runtime_entity.update(cx, |runtime, cx| {\n                    runtime.error = Some(error.to_string());\n                    cx.notify();\n                });\n            }\n        })\n        .detach();\n    }\n",
+      "old_sha256": "785db21221771072497e99a66e59d5ba6704cab085b62c10fc3613dff2050a44"
+    }
+  },
+  "new": "71192adb8480ad4c6102f808a241edc620829e61",
+  "old": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+  "whole_file_hashes": {
+    "rust/crates/api/session-controller/src/units/u003/session.rs": {
+      "71192adb8480ad4c6102f808a241edc620829e61": "1e0c24f9ddd399d04023ae4d6cbde49c03ad85055f4003005142ebc925ad2fe6",
+      "973e20525b92dc7cd03d9f693c4dac30531dc9eb": "1e0c24f9ddd399d04023ae4d6cbde49c03ad85055f4003005142ebc925ad2fe6",
+      "identical": true
+    },
+    "rust/crates/api/session-controller/src/units/u003/wire.rs": {
+      "71192adb8480ad4c6102f808a241edc620829e61": "06b217146521aa80231e77edae567925fdd762e97573559e68b16f711cb12a0f",
+      "973e20525b92dc7cd03d9f693c4dac30531dc9eb": "06b217146521aa80231e77edae567925fdd762e97573559e68b16f711cb12a0f",
+      "identical": true
+    },
+    "rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs": {
+      "71192adb8480ad4c6102f808a241edc620829e61": "892db0681a68dd3ccb3f5e097bb3a03d56addc1b182568b4d3f25d1af111d313",
+      "973e20525b92dc7cd03d9f693c4dac30531dc9eb": "892db0681a68dd3ccb3f5e097bb3a03d56addc1b182568b4d3f25d1af111d313",
+      "identical": true
+    },
+    "rust/crates/client/ui-core/src/states.rs": {
+      "71192adb8480ad4c6102f808a241edc620829e61": "3e8eed0b4209416310ee09a649a2f7ac190d423c604d4ff596e845fb8354c11c",
+      "973e20525b92dc7cd03d9f693c4dac30531dc9eb": "3e8eed0b4209416310ee09a649a2f7ac190d423c604d4ff596e845fb8354c11c",
+      "identical": true
+    }
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "lane": "plugin-install-activate-residual",
+  "status": "fail",
+  "summary": "19 defects at exact candidate 71192adb: all 18 fleet55 defects remain residual, re-proven by exact-object static inspection (7 defect-surface files byte-identical to fleet55 blobs; manager.rs delta is strictly additive package-owned display metadata plus its test), plus 1 new defect PIM-013: the post-fleet55 catalog edit added @deepseek-ai/dsh-read-aloud-bundle and @deepseek-ai/dsh-client-ui-connectors to OPTIONAL/EXTENSION/EXPERIMENTAL sets although no such package exists in the candidate repository tree or the pinned oracle 4b399c39, regressing the fleet55 OPTIONAL_BUNDLES exact match. Discover composition, install progress/log/cancel semantics, target resolution, registry classification/update prechecks, HMR activation, management guards, enable-time validation, generic configuration visibility, package-resolution publication, and the on-demand optional misreport are all unrepaired. Positive post-fleet55 change verified: list_bundles now resolves package-owned locale title/description/icon metadata (manager.rs:589-660 + unit test) and ui-plugin-manager decodes embedded base64 artwork. Runtime endpoint validation was blocked by serialized-lock contention (13 minutes, never acquired, never stolen); static exact-commit evidence is decisive because defect-surface code is byte-identical or additive-only.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/plugin-install-activate-residual",
+  "defect_count": 19,
+  "central_commit": "71192adb8480ad4c6102f808a241edc620829e61",
+  "binary_built_at": "2026-11-29T13:05:31.842708+00:00"
+}

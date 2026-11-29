@@ -1,0 +1,98 @@
+## plugin_manager_authorization_exact
+command: git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'PluginManagerAuthorization|PLUGIN_MANAGER_AUTHORIZATION_SERVICE|pluginManagerAuthorization' 71192adb8480ad4c6102f808a241edc620829e61 -- rust/**/*.rs
+exit=0
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:382:pub trait PluginManagerAuthorization: Send + Sync {
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:391:pub struct PluginManagerAuthorizationService(pub std::sync::Arc<dyn PluginManagerAuthorization>);
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:393:pub const PLUGIN_MANAGER_AUTHORIZATION_SERVICE: &str = "pluginManagerAuthorization";
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:407:    authorization: Option<std::sync::Arc<dyn PluginManagerAuthorization>>,
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/boot/plugin-manager/src/units/u094c/tools.rs:514:            .get::<PluginManagerAuthorizationService>(PLUGIN_MANAGER_AUTHORIZATION_SERVICE)
+
+
+## commands_execute_production_backend_exact
+command: git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'commands/execute|register_unary_cancellable\\(&mut dispatcher,\\s*"commands",\\s*"execute"' 71192adb8480ad4c6102f808a241edc620829e61 -- rust/apps/web/src rust/apps/dsh/src
+exit=0
+71192adb8480ad4c6102f808a241edc620829e61:rust/apps/dsh/src/desktop_remote.rs:1803:            "commands/execute",
+71192adb8480ad4c6102f808a241edc620829e61:rust/apps/web/src/backend.rs:2944:                if error.is_abort() { "gateway/cancelled" } else { "commands/execute-failed" },
+71192adb8480ad4c6102f808a241edc620829e61:rust/apps/web/src/backend.rs:5716:                    let id: String = decode(&args, 0, "commands/execute agentId")?;
+71192adb8480ad4c6102f808a241edc620829e61:rust/apps/web/src/backend.rs:5717:                    let line: String = decode(&args, 1, "commands/execute line")?;
+71192adb8480ad4c6102f808a241edc620829e61:rust/apps/web/src/backend.rs:5719:                        decode(&args, 2, "commands/execute submittedAttachments")?;
+
+
+## profile_command_service_extraction_exact
+command: git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'get::<dsh_interaction_commands::units::u007c::CommandRuntime>|profile.get\\("commands"\\)' 71192adb8480ad4c6102f808a241edc620829e61 -- rust/apps/web/src rust/apps/dsh/src
+exit=0
+71192adb8480ad4c6102f808a241edc620829e61:rust/apps/dsh/src/desktop.rs:198:            .get::<dsh_interaction_commands::units::u007c::CommandRuntime>("commands")
+71192adb8480ad4c6102f808a241edc620829e61:rust/apps/web/src/backend.rs:2677:        let profile_commands = profile.as_ref().and_then(|(profile, _)| profile.get("commands"));
+
+
+## render_command_node_view_references_exact
+command: git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'render_command_node_view' 71192adb8480ad4c6102f808a241edc620829e61 -- rust/crates/client/ui-chat/src rust/apps/dsh-gpui/src
+exit=0
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-chat/src/units/u126a/commands.rs:372:pub fn render_command_node_view(
+
+
+## tool_effect_fields_exact
+command: git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'deferredContexts|deferred_contexts|concludesTurn|concludes_turn' 71192adb8480ad4c6102f808a241edc620829e61 -- rust/crates/cordis/src/js_bridge/node_worker.rs rust/crates/cordis/src/js_bridge/mod.rs rust/crates/core/tools/src/units/u022a/js_mirror.rs
+exit=0
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/cordis/src/js_bridge/mod.rs:534:    pub deferred_contexts: Vec<Value>,
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/cordis/src/js_bridge/mod.rs:536:    pub concludes_turn: bool,
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/cordis/src/js_bridge/node_worker.rs:6385:  const deferredContexts = [];
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/cordis/src/js_bridge/node_worker.rs:6386:  let concludesTurn = false;
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/cordis/src/js_bridge/node_worker.rs:6397:      deferredContexts.push(sanitizeJson(context));
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/cordis/src/js_bridge/node_worker.rs:6400:      concludesTurn = true;
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/cordis/src/js_bridge/node_worker.rs:6437:        deferredContexts,
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/cordis/src/js_bridge/node_worker.rs:6438:        concludesTurn,
+
+
+## tool_facets_exact
+command: git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'presentationMeta|presentation_meta|projectContent|project_content|finalizeContent|finalize_content|isConcurrencySafe|is_concurrency_safe|presentCall|present_call|presentResult|present_result' 71192adb8480ad4c6102f808a241edc620829e61 -- rust/crates/cordis/src/js_bridge/node_worker.rs rust/crates/core/tools/src/units/u022a/js_mirror.rs
+exit=0
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/core/tools/src/units/u022a/js_mirror.rs:305:                presentation_meta: None,
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/core/tools/src/units/u022a/js_mirror.rs:308:            project_content: None,
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/core/tools/src/units/u022a/js_mirror.rs:309:            finalize_content: None,
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/core/tools/src/units/u022a/js_mirror.rs:310:            is_concurrency_safe: None,
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/core/tools/src/units/u022a/js_mirror.rs:311:            present_call: None,
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/core/tools/src/units/u022a/js_mirror.rs:312:            present_result: None,
+
+
+
+## production_attachment_runtime_wiring_exact
+command: git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'set_attachment_store|register_file_receipt_resolver' 71192adb8480ad4c6102f808a241edc620829e61 -- rust/apps rust/crates/boot rust/crates/bundle
+exit=1
+
+
+## all_attachment_runtime_wiring_exact
+command: git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'set_attachment_store|register_file_receipt_resolver' 71192adb8480ad4c6102f808a241edc620829e61 -- rust
+exit=0
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/interaction/commands/src/units/u007c/runtime.rs:591:    pub fn set_attachment_store(&self, store: Option<Arc<dyn CommandAttachmentStore>>) {
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/interaction/commands/src/units/u007c/runtime.rs:653:    pub fn register_file_receipt_resolver(
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/interaction/commands/src/units/u007c/tests.rs:486:    runtime.set_attachment_store(Some(Arc::new(NoopStore)));
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/interaction/commands/src/units/u007c/tests.rs:503:        .register_file_receipt_resolver(Arc::new(move |_agent, receipt| {
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/interaction/commands/src/units/u007c/tests.rs:533:    runtime.set_attachment_store(Some(Arc::new(NoopStore)));
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/interaction/commands/src/units/u007c/tests.rs:567:    runtime.set_attachment_store(Some(Arc::new(NoopStore)));
+
+
+## postcommit_tool_command_live_mirror_exact
+command: git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'hostServiceCall\\([\'"](tools|commands)/(register|dispose)|activation\\.committed.*toolCaptures|activation\\.committed.*commandCaptures' 71192adb8480ad4c6102f808a241edc620829e61 -- rust/crates/cordis/src/js_bridge/node_worker.rs
+exit=1
+
+
+## web_postcommit_live_contrast_exact
+command: git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'web/registerRoute|web/disposeRoute|activation && !activation\\.committed' 71192adb8480ad4c6102f808a241edc620829e61 -- rust/crates/cordis/src/js_bridge/node_worker.rs
+exit=0
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/cordis/src/js_bridge/node_worker.rs:1491:        Some("web/registerRoute") => {
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/cordis/src/js_bridge/node_worker.rs:1520:        Some("web/disposeRoute") => {
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/cordis/src/js_bridge/node_worker.rs:3949:  if (activation && !activation.committed) {
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/cordis/src/js_bridge/node_worker.rs:3953:    hostServiceCall('web/registerRoute', capture).catch((error) => {
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/cordis/src/js_bridge/node_worker.rs:3963:      hostServiceCall('web/disposeRoute', { callbackId }).catch((error) => {
+
+
+## tool_command_capture_exact
+command: git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E 'activation\\.toolCaptures\\.push|activation\\.commandCaptures\\.push|toolCaptures: activation\\.toolCaptures|commandCaptures: activation\\.commandCaptures' 71192adb8480ad4c6102f808a241edc620829e61 -- rust/crates/cordis/src/js_bridge/node_worker.rs
+exit=0
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/cordis/src/js_bridge/node_worker.rs:3132:        activation.toolCaptures.push({
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/cordis/src/js_bridge/node_worker.rs:3257:        activation.commandCaptures.push({
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/cordis/src/js_bridge/node_worker.rs:5781:        toolCaptures: activation.toolCaptures,
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/cordis/src/js_bridge/node_worker.rs:5782:        commandCaptures: activation.commandCaptures,
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/cordis/src/js_bridge/node_worker.rs:6319:    toolCaptures: activation.toolCaptures,
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/cordis/src/js_bridge/node_worker.rs:6320:    commandCaptures: activation.commandCaptures,

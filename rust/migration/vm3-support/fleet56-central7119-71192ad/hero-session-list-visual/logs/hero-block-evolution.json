@@ -1,0 +1,18 @@
+{
+  "blocks": {
+    "candidate": {
+      "block": "                                .relative()\n                                .flex()\n                                .items_center()\n                                .gap(px(2.0))\n                                .w_full()\n                                .mt(px(4.0))\n                                .pl(px(20.0))\n                                .pr(px(16.0))\n                                .child(workspace_chip)\n                                .when_some(self.workspace_picker.clone(), |row, picker| {\n                                    row.child(\n                                        div().absolute().top(px(30.0)).left(px(20.0)).child(picker),\n                                    )\n                                }),\n                        )\n                        .child(self.agent_preset_seat.clone())\n                        .child({\n",
+      "chip_line": 19721,
+      "seat_line": 19728,
+      "sha256": "9df9412b43e5d34e430eebe20a495ebe916b77f4e8346fe038111e3eff1c7496"
+    },
+    "fleet55": {
+      "block": "                                .relative()\n                                .flex()\n                                .items_center()\n                                .gap(px(2.0))\n                                .w_full()\n                                .mt(px(4.0))\n                                .pl(px(20.0))\n                                .pr(px(16.0))\n                                .child(workspace_chip)\n                                .when_some(self.workspace_picker.clone(), |row, picker| {\n                                    row.child(\n                                        div().absolute().top(px(30.0)).left(px(20.0)).child(picker),\n                                    )\n                                }),\n                        )\n                        .child(self.agent_preset_seat.clone())\n                        .child({\n",
+      "chip_line": 19698,
+      "seat_line": 19705,
+      "sha256": "9df9412b43e5d34e430eebe20a495ebe916b77f4e8346fe038111e3eff1c7496"
+    }
+  },
+  "generated_at": "2026-11-29T13:10:02.405124Z",
+  "hero_block_exact_same_as_fleet55": true
+}

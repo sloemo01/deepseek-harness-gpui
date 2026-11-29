@@ -1,0 +1,145 @@
+rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:21-164 @ 71192adb8480ad4c6102f808a241edc620829e61
+21:     let directories = items
+22:         .iter()
+23:         .filter(|item| item.directory)
+24:         .map(|item| item.id.clone())
+25:         .collect();
+26:     (files, directories)
+27: }
+28: 
+29: /// Composer paste destination fact/capability facade supplied by a native adapter.
+30: pub trait ComposerFileIntakeTarget {
+31:     /// Stable target identity.
+32:     fn id(&self) -> usize;
+33:     /// Whether the target's card is connected, outside hidden/inert subtrees,
+34:     /// and inside the foreground modal when one exists.
+35:     fn addressable(&self) -> bool;
+36:     /// Whether this composer can currently accept files.
+37:     fn accepts(&self) -> bool;
+38:     /// Whether this is the main Conversation occurrence.
+39:     fn main_occurrence(&self) -> bool;
+40:     /// Whether focus is inside this composer's card.
+41:     fn contains_focus(&self) -> bool;
+42:     /// Receive files and directory identities.
+43:     fn add(&self, files: Vec<ClipboardFile>, directories: Option<BTreeSet<String>>);
+44: }
+45: 
+46: /// Paste payload after the native event adapter has applied browser-equivalent
+47: /// early-outs (`defaultPrevented`, editable-origin ownership, no file items).
+48: pub struct PasteEvent {
+49:     pub default_prevented: bool,
+50:     pub origin_is_editable: bool,
+51:     pub files: Vec<ClipboardFile>,
+52: }
+53: 
+54: /// Registration callback shared by composers of one plugin instance.
+55: #[derive(Clone, Default)]
+56: pub struct ComposerFileIntake {
+57:     inner: Arc<Mutex<Inner>>,
+58: }
+59: 
+60: use std::sync::Mutex;
+61: 
+62: #[derive(Default)]
+63: struct Inner {
+64:     targets: Vec<Arc<dyn ComposerFileIntakeTarget>>,
+65:     focused: Option<usize>,
+66: }
+67: 
+68: impl ComposerFileIntake {
+69:     /// Register one composer target. The returned closure is idempotent and
+70:     /// performs the same removal as the browser effect cleanup.
+71:     pub fn register(&mut self, target: Arc<dyn ComposerFileIntakeTarget>) -> impl FnMut() + use<> {
+72:         let id = target.id();
+73:         {
+74:             let mut inner = self.inner.lock().expect("file intake poisoned");
+75:             if target.contains_focus() {
+76:                 inner.focused = Some(id);
+77:             }
+78:             inner.targets.push(target);
+79:         }
+80:         let inner = Arc::clone(&self.inner);
+81:         let mut disposed = false;
+82:         move || {
+83:             if disposed {
+84:                 return;
+85:             }
+86:             disposed = true;
+87:             let mut inner = inner.lock().expect("file intake poisoned");
+88:             inner.targets.retain(|target| target.id() != id);
+89:             if inner.focused == Some(id) {
+90:                 inner.focused = None;
+91:             }
+92:         }
+93:     }
+94: 
+95:     /// Owner-side removal, equivalent to invoking the registration disposer.
+96:     pub fn unregister(&mut self, id: usize) {
+97:         let mut inner = self.inner.lock().expect("file intake poisoned");
+98:         inner.targets.retain(|target| target.id() != id);
+99:         if inner.focused == Some(id) {
+100:             inner.focused = None;
+101:         }
+102:     }
+103: 
+104:     /// Document focus-in notification.
+105:     pub fn focus_in(&mut self) {
+106:         let mut inner = self.inner.lock().expect("file intake poisoned");
+107:         inner.focused = inner
+108:             .targets
+109:             .iter()
+110:             .find(|target| target.contains_focus())
+111:             .map(|target| target.id());
+112:     }
+113: 
+114:     fn addressable<'a>(
+115:         inner: &'a Inner,
+116:     ) -> impl Iterator<Item = &'a Arc<dyn ComposerFileIntakeTarget>> {
+117:         inner.targets.iter().filter(|target| target.addressable())
+118:     }
+119: 
+120:     /// Most recently focused accepting composer, otherwise the main composer.
+121:     pub fn paste_target(&self) -> Option<Arc<dyn ComposerFileIntakeTarget>> {
+122:         let inner = self.inner.lock().expect("file intake poisoned");
+123:         let candidates: Vec<_> = Self::addressable(&inner)
+124:             .filter(|target| target.accepts())
+125:             .cloned()
+126:             .collect();
+127:         if let Some(focused) = inner.focused {
+128:             if let Some(target) = candidates.iter().find(|target| target.id() == focused) {
+129:                 return Some(Arc::clone(target));
+130:             }
+131:         }
+132:         candidates
+133:             .into_iter()
+134:             .find(|target| target.main_occurrence())
+135:     }
+136: 
+137:     /// Route one document paste. Returns true when the event was consumed.
+138:     pub fn paste(&self, event: PasteEvent) -> bool {
+139:         if event.default_prevented || event.origin_is_editable || event.files.is_empty() {
+140:             return false;
+141:         }
+142:         let Some(target) = self.paste_target() else {
+143:             return false;
+144:         };
+145:         let directories: BTreeSet<String> = event
+146:             .files
+147:             .iter()
+148:             .filter(|file| file.directory)
+149:             .map(|file| file.id.clone())
+150:             .collect();
+151:         target.add(
+152:             event.files,
+153:             (!directories.is_empty()).then_some(directories),
+154:         );
+155:         true
+156:     }
+157: 
+158:     pub fn is_empty(&self) -> bool {
+159:         self.inner
+160:             .lock()
+161:             .expect("file intake poisoned")
+162:             .targets
+163:             .is_empty()
+164:     }

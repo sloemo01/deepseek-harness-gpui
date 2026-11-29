@@ -1,0 +1,20 @@
+{
+  "lane": "thinking-rows-residual",
+  "candidate_commit": "71192adb8480ad4c6102f808a241edc620829e61",
+  "matrix": [
+    {"id": "D1", "surface": "streaming Think row running-state propagation", "status": "fail", "fleet55_overlap": "residual", "evidence": "transcript.rs:1714 reasoning_row_model(text, false, open, true); browser.rs:206-208 Reasoning text-only; render_assistant_markdown zero production callers"},
+    {"id": "D2", "surface": "Think row shimmer/streaming-clip/body chrome", "status": "fail", "fleet55_overlap": "residual (partially fixed: hover chevron, separator dot, delta geometry, compact markdown body)", "evidence": "candidate-reasoning.rs.excerpt: no text_shimmer, static shimmer color, .truncate() ellipsis vs oracle fade mask, missing 4px body vertical padding"},
+    {"id": "D3", "surface": "nested Think disclosure reset across parent Turn folding", "status": "fail", "fleet55_overlap": "residual", "evidence": "no disclosureReset production equivalent; only u126a/state.rs test mentions reset generation; process_open_rows manual keys unchanged"},
+    {"id": "D5", "surface": "running status shimmer/numerals/divider", "status": "fail", "fleet55_overlap": "residual", "evidence": "u126a/running.rs byte-identical to fleet55 candidate (blob hash equal)"},
+    {"id": "D6", "surface": "elapsed freeze while paused/disconnected", "status": "fail", "fleet55_overlap": "residual", "evidence": "main.rs:19795-19799 now_ms=Utc::now() wall clock; running.rs byte-identical"},
+    {"id": "D7", "surface": "animated running whale APNG", "status": "fail", "fleet55_overlap": "residual", "evidence": "running.rs byte-identical: static img(), REST_PATH declaration-only"},
+    {"id": "D8", "surface": "presentation policy consumption in flat transcript", "status": "fail", "fleet55_overlap": "residual", "evidence": "completed_process_rows signature unchanged (main.rs:1268-1327); u115a/view.rs byte-identical and callerless"},
+    {"id": "D9", "surface": "Turn footer micro-transitions / shimmer primitive", "status": "fail", "fleet55_overlap": "residual", "evidence": "u131b/controls.rs byte-identical; transcript footer unchanged in inter-candidate diff"},
+    {"id": "P1", "surface": "pure reasoning text/summary preparation", "status": "pass", "evidence": "pure helpers unchanged in behavior; new unit test confirms settled/streaming summary rules"},
+    {"id": "P2", "surface": "elapsed duration fragments/closed-turn label", "status": "pass", "evidence": "ui-core/chat/format.rs byte-identical"},
+    {"id": "P3", "surface": "running whale source asset bytes", "status": "pass", "evidence": "asset present rust/crates/ui-prelude/assets/ui-chat/running-whale@2x.png"},
+    {"id": "P4", "surface": "closed Turn footer numeric shaping", "status": "pass", "evidence": "format.rs byte-identical"},
+    {"id": "P5", "surface": "fresh binary manifest and hashes", "status": "pass", "evidence": "sha256 match for dsh and dsh-gpui at 2026-11-29T13:07Z"},
+    {"id": "P6", "surface": "terminal stopped/failed Turn always-open invariant", "status": "pass", "evidence": "main.rs:1289-1293 always_open matches Error|Aborted|Interrupted"}
+  ]
+}

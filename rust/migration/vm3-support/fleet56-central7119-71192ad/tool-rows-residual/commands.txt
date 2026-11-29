@@ -1,0 +1,25 @@
+# Principal exact commands and validation commands
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/tool-rows-residual
+cat /Users/devin/dsh-fleet56-runtime/build-manifest.json
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/tool-rows-residual/validate_static.py
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/tool-rows-residual/build_matrix.py
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/tool-rows-residual/scripts/runtime_interaction.py
+
+# Exact-source inspection examples used by validate_static.py
+git -C /Users/devin/repos/deepseek-harness-gpui rev-parse --verify 71192adb8480ad4c6102f808a241edc620829e61^{commit}
+git -C /Users/devin/repos/deepseek-harness-gpui log -1 --format='%H %cI %s' 71192adb8480ad4c6102f808a241edc620829e61
+git -C /Users/devin/repos/deepseek-harness-gpui show 71192adb8480ad4c6102f808a241edc620829e61:rust/apps/dsh-gpui/src/main.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-chat/src/units/u115a/transcript.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-tool/src/units/u127a/render.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-tool/src/units/u127a/cards.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-tool/src/units/u127a/assembly.rs
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n render_chat 71192adb8480ad4c6102f808a241edc620829e61 -- rust/apps/dsh-gpui/src/main.rs
+git -C /Users/devin/repos/deepseek-harness-gpui diff 973e20525b92dc7cd03d9f693c4dac30531dc9eb 71192adb8480ad4c6102f808a241edc620829e61 -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-chat rust/crates/client/ui-tool
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+git -C /Users/devin/repos/deepseek-harness status --porcelain
+shasum -a 256 /Users/devin/dsh-fleet56-runtime/dsh-gpui /tmp/dshcentralrel-target/release/dsh-gpui
+stat -f '%N %z %m %Sm' /Users/devin/dsh-fleet56-runtime/dsh-gpui /tmp/dshcentralrel-target/release/dsh-gpui
+
+# Runtime serialization
+mkdir /tmp/dsh56-runtime-lock   # performed only by scripts/runtime_interaction.py after waiting; never stolen
+# owner/pid files written inside lock; process tree SIGTERM/SIGKILL then lock removed; /tmp/dsh56-tool-rows-runtime deleted

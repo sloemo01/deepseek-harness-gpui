@@ -1,0 +1,41 @@
+{"action": "binary_verified", "binary": "/Users/devin/dsh-fleet56-runtime/dsh-gpui", "binary_built_at": "2026-11-29T13:05:31.842708+00:00", "candidate_commit": "71192adb8480ad4c6102f808a241edc620829e61", "candidate_commit_matches": true, "manifest_mtime": "2026-11-29T13:05:31.715468+00:00", "mtime": "2026-11-29T13:05:31.715468+00:00", "sha256": "965e85259f389591618204ccfee23d5094fd0c920e309c7a8c6d54995f8f1461", "sha256_matches": true, "size": 60595824, "size_matches": true, "utc": "2026-11-29T13:12:30.027745Z", "verified_at": "2026-11-29T13:12:30.027564Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-payload-node-attribution\npid=72718\nacquired=2026-11-29T13:12:07Z\n", "utc": "2026-11-29T13:12:30.027948Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-payload-node-attribution\npid=72718\nacquired=2026-11-29T13:12:07Z\n", "utc": "2026-11-29T13:12:50.080444Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-payload-node-attribution\npid=72718\nacquired=2026-11-29T13:12:07Z\n", "utc": "2026-11-29T13:13:10.085803Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-payload-node-attribution\npid=72718\nacquired=2026-11-29T13:12:07Z\n", "utc": "2026-11-29T13:13:30.125922Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-payload-node-attribution\npid=72718\nacquired=2026-11-29T13:12:07Z\n", "utc": "2026-11-29T13:13:50.198600Z"}
+{"action": "runtime_lock_wait", "existing": "lane=memory-payload-node-attribution\npid=72718\nacquired=2026-11-29T13:12:07Z\n", "utc": "2026-11-29T13:14:10.328285Z"}
+{"action": "runtime_lock_wait", "existing": "lane=hero-session-list-visual pid=84978 token=1795957833449888000\nacquired=2026-11-29T13:14:10.891374Z\n", "utc": "2026-11-29T13:14:30.357451Z"}
+{"action": "runtime_lock_wait", "existing": "lane=workspace-rows-icons-visual fleet56 pid=56583 token=1795958030710808000\nacquired=2026-11-29T13:14:34.046664Z\n", "utc": "2026-11-29T13:14:50.555206Z"}
+{"action": "runtime_lock_wait", "existing": "lane=terminal-basic-lifecycle-residual\npid=54607\nacquired=2026-11-29T13:15:04Z\n", "utc": "2026-11-29T13:15:10.572600Z"}
+{"action": "runtime_lock_wait", "existing": "lane=terminal-basic-lifecycle-residual\npid=54607\nacquired=2026-11-29T13:15:04Z\n", "utc": "2026-11-29T13:15:30.677350Z"}
+{"action": "runtime_lock_wait", "existing": "lane=bash-jobs-lifecycle-residual fleet56\npid=64929\nacquired_at=2026-11-29T13:15:40.960086Z\n", "utc": "2026-11-29T13:15:50.862818Z"}
+{"action": "runtime_lock_wait", "existing": "lane=bash-jobs-lifecycle-residual fleet56\npid=64929\nacquired_at=2026-11-29T13:15:40.960086Z\n", "utc": "2026-11-29T13:16:10.957827Z"}
+{"action": "runtime_lock_wait", "existing": "lane=bash-jobs-lifecycle-residual fleet56\npid=64929\nacquired_at=2026-11-29T13:15:40.960086Z\n", "utc": "2026-11-29T13:16:30.976405Z"}
+{"action": "runtime_lock_wait", "existing": "lane=bash-jobs-lifecycle-residual fleet56\npid=64929\nacquired_at=2026-11-29T13:15:40.960086Z\n", "utc": "2026-11-29T13:16:51.105103Z"}
+{"action": "runtime_lock_wait", "existing": "lane=bash-jobs-lifecycle-residual fleet56\npid=64929\nacquired_at=2026-11-29T13:15:40.960086Z\n", "utc": "2026-11-29T13:17:11.136270Z"}
+{"action": "runtime_lock_wait", "existing": "lane=runtime-smoke-version-preview\npid=70908\nacquired=2026-11-29T13:17:17.679483Z\n", "utc": "2026-11-29T13:17:31.267609Z"}
+{"action": "runtime_lock_wait", "existing": "lane=runtime-smoke-version-preview\npid=70908\nacquired=2026-11-29T13:17:17.679483Z\n", "utc": "2026-11-29T13:17:51.373425Z"}
+{"action": "runtime_lock_wait", "existing": "lane=runtime-smoke-version-preview\npid=70908\nacquired=2026-11-29T13:17:17.679483Z\n", "utc": "2026-11-29T13:18:11.495741Z"}
+{"action": "runtime_lock_wait", "existing": "lane=double-escape-cancel-residual\npid=73762\nacquired_at=2026-11-29T13:18:20.639631Z\n", "utc": "2026-11-29T13:18:31.524883Z"}
+{"action": "runtime_lock_wait", "existing": "lane=double-escape-cancel-residual\npid=73762\nacquired_at=2026-11-29T13:18:20.639631Z\n", "utc": "2026-11-29T13:18:51.653669Z"}
+{"action": "runtime_lock_wait", "existing": "lane=right-sidebar-panels-residual-quick\npid=63948\nacquired_at=2026-11-29T13:18:52Z\n", "utc": "2026-11-29T13:19:11.696307Z"}
+{"action": "runtime_lock_wait", "existing": "lane=choose-workspace-picker fleet56 pid=47873 token=1795957768011397000\nacquired=2026-11-29T13:19:30.651089Z\n", "utc": "2026-11-29T13:19:31.833111Z"}
+{"action": "runtime_lock_wait", "existing": "lane=choose-workspace-picker fleet56 pid=47873 token=1795957768011397000\nacquired=2026-11-29T13:19:30.651089Z\n", "utc": "2026-11-29T13:19:51.990084Z"}
+{"action": "runtime_lock_wait", "existing": "lane=composer-icons-geometry-residual\npid=91647\nacquired=2026-11-29T13:20:04.148624Z\n", "utc": "2026-11-29T13:20:12.086358Z"}
+{"utc": "2026-11-29T13:20:20.799144Z", "action": "runtime_waiter_restarted_before_lock", "reason": "corrected post-activation process/tool probes to single clicks; old waiter had not acquired lock or launched any process"}
+{"action": "binary_verified", "binary": "/Users/devin/dsh-fleet56-runtime/dsh-gpui", "binary_built_at": "2026-11-29T13:05:31.842708+00:00", "candidate_commit": "71192adb8480ad4c6102f808a241edc620829e61", "candidate_commit_matches": true, "manifest_mtime": "2026-11-29T13:05:31.715468+00:00", "mtime": "2026-11-29T13:05:31.715468+00:00", "sha256": "965e85259f389591618204ccfee23d5094fd0c920e309c7a8c6d54995f8f1461", "sha256_matches": true, "size": 60595824, "size_matches": true, "utc": "2026-11-29T13:20:20.884206Z", "verified_at": "2026-11-29T13:20:20.884100Z"}
+{"action": "runtime_lock_wait", "existing": "lane=runtime-smoke-version-preview\npid=77285\nacquired=2026-11-29T13:20:16.481861Z\n", "utc": "2026-11-29T13:20:20.884392Z"}
+{"action": "runtime_lock_wait", "existing": "lane=runtime-smoke-version-preview\npid=77285\nacquired=2026-11-29T13:20:16.481861Z\n", "utc": "2026-11-29T13:20:40.904015Z"}
+{"action": "runtime_lock_wait", "existing": "lane=runtime-smoke-version-preview\npid=77285\nacquired=2026-11-29T13:20:16.481861Z\n", "utc": "2026-11-29T13:21:01.038655Z"}
+{"action": "runtime_lock_wait", "existing": "lane=runtime-smoke-version-preview\npid=78700\nacquired=2026-11-29T13:21:18.358106Z\n", "utc": "2026-11-29T13:21:21.163721Z"}
+{"action": "runtime_lock_wait", "existing": "lane=runtime-smoke-version-preview\npid=78700\nacquired=2026-11-29T13:21:18.358106Z\n", "utc": "2026-11-29T13:21:41.213045Z"}
+{"action": "runtime_lock_wait", "existing": "lane=runtime-smoke-version-preview\npid=78700\nacquired=2026-11-29T13:21:18.358106Z\n", "utc": "2026-11-29T13:22:01.220800Z"}
+{"action": "runtime_lock_wait", "existing": "lane=hero-session-list-visual pid=71368 token=1795958200512494000\nacquired=2026-11-29T13:22:21.238241Z\n", "utc": "2026-11-29T13:22:21.281985Z"}
+{"action": "runtime_lock_wait", "existing": "lane=hero-session-list-visual pid=71368 token=1795958200512494000\nacquired=2026-11-29T13:22:21.238241Z\n", "utc": "2026-11-29T13:22:41.426312Z"}
+{"action": "runtime_lock_wait", "existing": "lane=settings-chat-effects-popovers\npid=74701\nacquired=2026-11-29T13:22:43Z\n", "utc": "2026-11-29T13:23:01.618091Z"}
+{"action": "runtime_lock_wait", "existing": "lane=attachment-picker-chips\npid=49119\nacquired_at=2026-11-29T13:23:09.491998Z\n", "utc": "2026-11-29T13:23:21.753711Z"}
+{"action": "runtime_lock_wait", "existing": "lane=attachment-picker-chips\npid=49119\nacquired_at=2026-11-29T13:23:09.491998Z\n", "utc": "2026-11-29T13:23:41.874673Z"}
+{"action": "runtime_lock_wait", "existing": "lane=file-rwe-tools-residual\npid=50430\nacquired_at=2026-11-29T13:23:50.531537Z\n", "utc": "2026-11-29T13:24:01.937273Z"}
+{"action": "runtime_lock_wait", "existing": "lane=file-rwe-tools-residual\npid=50430\nacquired_at=2026-11-29T13:23:50.531537Z\n", "utc": "2026-11-29T13:24:21.959729Z"}
+{"action": "runtime_aborted_before_lock", "lock_never_owned": true, "reason": "lock contention across fleet56 lanes; waiter never acquired /tmp/dsh56-runtime-lock and never launched a dsh process; terminated deliberately after static exact-source proof was complete", "utc": "2026-11-29T13:24:39.548559Z", "wait_count": 37}

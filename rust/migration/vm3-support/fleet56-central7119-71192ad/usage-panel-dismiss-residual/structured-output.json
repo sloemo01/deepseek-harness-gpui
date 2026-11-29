@@ -1,0 +1,9 @@
+{
+  "lane": "usage-panel-dismiss-residual",
+  "status": "fail",
+  "summary": "Exact-candidate static oracle validation fails with 4 residual TurnUsagePanel defects: no outside dismissal, no Escape dismissal, sibling activation can leave multiple panels open, and panel placement lacks viewport clamping/flip/scrolling. Content, completed-turn timing, detailed-mode gating, click-only trigger timing, same-trigger toggle, inside clicks, and session-clear wiring pass by exact source comparison. Fresh candidate binaries matched the fleet56 manifest, but no GUI process was launched because /tmp/dsh56-runtime-lock remained owned by other lanes; runtime interaction is blocked, while the missing state mutations are statically decisive.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/usage-panel-dismiss-residual",
+  "defect_count": 4,
+  "central_commit": "71192adb8480ad4c6102f808a241edc620829e61",
+  "binary_built_at": ""
+}

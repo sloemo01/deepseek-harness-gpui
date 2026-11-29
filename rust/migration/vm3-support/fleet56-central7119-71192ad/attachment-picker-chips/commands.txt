@@ -1,0 +1,15 @@
+# Exact commands used by lane attachment-picker-chips (validation only; no product source edits)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/attachment-picker-chips
+cat /Users/devin/dsh-fleet56-runtime/build-manifest.json
+ls -l /tmp/dshcentralrel-target/release/dsh /tmp/dshcentralrel-target/release/dsh-gpui /Users/devin/dsh-fleet56-runtime/dsh /Users/devin/dsh-fleet56-runtime/dsh-gpui
+shasum -a 256 /tmp/dshcentralrel-target/release/dsh /tmp/dshcentralrel-target/release/dsh-gpui /Users/devin/dsh-fleet56-runtime/dsh /Users/devin/dsh-fleet56-runtime/dsh-gpui
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 71192adb8480ad4c6102f808a241edc620829e61
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 973e20525b92dc7cd03d9f693c4dac30531dc9eb 71192adb8480ad4c6102f808a241edc620829e61 -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-attachment rust/crates/client/ui-conversation rust/crates/client/file-upload
+git -C /Users/devin/repos/deepseek-harness-gpui diff --unified=20 973e20525b92dc7cd03d9f693c4dac30531dc9eb 71192adb8480ad4c6102f808a241edc620829e61 -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs rust/crates/client/ui-attachment/src/units/u146a/view.rs rust/crates/client/file-upload/src/units/u167a/client.rs rust/crates/client/ui-conversation/src/units/u119a/service.rs > relevant-diff-prior973e-to-candidate.patch
+python3 static_compare.py
+./extract_exact_sources.sh
+git -C /Users/devin/repos/deepseek-harness-gpui show 71192adb8480ad4c6102f808a241edc620829e61:rust/apps/dsh-gpui/src/main.rs | nl -ba | sed -n '12720,12920p' > rust-command-presentation-excerpt.txt
+git -C /Users/devin/repos/deepseek-harness-gpui show 71192adb8480ad4c6102f808a241edc620829e61:rust/apps/dsh-gpui/src/main.rs | nl -ba | sed -n '19725,19755p;20285,20320p' > rust-external-drop-excerpt.txt
+git -C /Users/devin/repos/deepseek-harness-gpui show 71192adb8480ad4c6102f808a241edc620829e61:rust/apps/dsh-gpui/src/main.rs | nl -ba | sed -n '12035,12115p;13540,13570p' > rust-command-registration-plus-excerpt.txt
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+python3 run_runtime.py  # verifies manifest sha256/size/mtime, then waits for /tmp/dsh56-runtime-lock before any GUI launch

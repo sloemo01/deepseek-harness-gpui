@@ -1,0 +1,3 @@
+commit=71192adb8480ad4c6102f808a241edc620829e61
+committer_date=2026-11-29 04:54:52 -0800
+subject=Align standalone system prompt and Plugins action presentation

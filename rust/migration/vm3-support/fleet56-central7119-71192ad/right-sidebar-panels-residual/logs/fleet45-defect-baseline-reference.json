@@ -1,0 +1,40 @@
+{
+  "id": "RSP-001",
+  "title": "Browser remains absent from fresh right-sidebar access paths",
+  "classification": "residual"
+}
+{
+  "id": "RSP-002",
+  "title": "Browser panel still has no real web carrier or load-completion consumer",
+  "classification": "residual"
+}
+{
+  "id": "RSP-003",
+  "title": "Integrated terminal missing-terminal recovery state is still absent",
+  "classification": "residual"
+}
+{
+  "id": "RSP-004",
+  "title": "Unknown right-sidebar tab content still falls through to the Start guide instead of tab.unavailable",
+  "classification": "residual/narrowed"
+}
+{
+  "id": "GEO-002",
+  "title": "Workspace files shortcut presentation and binding remain inconsistent with the oracle",
+  "classification": "residual"
+}
+{
+  "id": "GEO-003",
+  "title": "Guide overflow still uses unsafe plain centering rather than oracle safe centering",
+  "classification": "residual"
+}
+{
+  "id": "GEO-004",
+  "title": "Revealing an existing Files/Browser page still returns before closing the source guide",
+  "classification": "residual"
+}
+{
+  "id": "TERM-001",
+  "title": "Fresh terminal creation can mount read-only because startup refresh/connect work is not coalesced like the oracle",
+  "classification": "residual"
+}

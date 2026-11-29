@@ -1,0 +1,84 @@
+# Exact validation commands — fleet56 memory-payload-node-attribution
+
+All timestamps UTC. No product source was edited. The runtime measurement runner waits for `/tmp/dsh56-runtime-lock` with atomic `mkdir` and never removes another lane's lock.
+
+## Artifact setup
+
+```sh
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/memory-payload-node-attribution
+cp /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/memory-payload-node-attribution/measure_memory.py .
+cp /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/memory-payload-node-attribution/analyze_memory.py .
+```
+
+## Binary freshness
+
+```sh
+cat /Users/devin/dsh-fleet56-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet56-runtime/dsh /Users/devin/dsh-fleet56-runtime/dsh-gpui
+stat -f '%N size=%z mtime=%m' /Users/devin/dsh-fleet56-runtime/dsh /Users/devin/dsh-fleet56-runtime/dsh-gpui
+python3 - <<'PY'
+# compare sha256 and sizes with build-manifest.json; writes binary-verification.json
+PY
+git -C /Users/devin/dsh-central-baea rev-parse HEAD
+/opt/homebrew/bin/node --version
+/opt/homebrew/bin/npm --version
+```
+
+## Exact-source static inspection
+
+```sh
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -e 71192adb8480ad4c6102f808a241edc620829e61^{commit}
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/memory-payload-node-attribution/generate_static.py
+# generate_static.py internally uses only:
+#   git -C /Users/devin/repos/deepseek-harness-gpui show <exact-revision>:<path>
+# for candidate 71192adb8480ad4c6102f808a241edc620829e61 and comparison revisions
+#   94dca89161d346718661593dcac0d0b06be36273 (fleet45)
+#   6839679c8d6163bd9a392e397c242a1b385b661f (fleet53)
+#   4e9cc5011a648ce53bcf7f3de5bf58f6454b7057 (fleet54)
+#   973e20525b92dc7cd03d9f693c4dac30531dc9eb (fleet55)
+```
+
+## Serialized runtime measurement
+
+```sh
+/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/memory-payload-node-attribution/run_measurement_locked.sh \
+  > /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/memory-payload-node-attribution/runner-stdout.log \
+  2> /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/memory-payload-node-attribution/runner-stderr.log
+```
+
+The script executes, only after acquiring `/tmp/dsh56-runtime-lock`:
+
+```sh
+rm -rf /tmp/dsh56-memory-payload-node-attribution-profile
+mkdir -p /tmp/dsh56-memory-payload-node-attribution-profile
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/memory-payload-node-attribution/measure_memory.py \
+  --shell /Users/devin/dsh-fleet56-runtime/dsh-gpui \
+  --artifact /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/memory-payload-node-attribution \
+  --isolated /tmp/dsh56-memory-payload-node-attribution-profile \
+  --duration 105 \
+  --interval 1
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/memory-payload-node-attribution/analyze_memory.py \
+  /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/memory-payload-node-attribution
+```
+
+`measure_memory.py` launches `/Users/devin/dsh-fleet56-runtime/dsh-gpui` from `/tmp` with this isolation:
+
+```text
+HOME=/tmp/dsh56-memory-payload-node-attribution-profile/os-home
+DSH_HOME=/tmp/dsh56-memory-payload-node-attribution-profile/dsh-home
+DSH_DESKTOP_INSTANCE_DIR=/tmp/dsh56-memory-payload-node-attribution-profile/instance
+NPM_CONFIG_CACHE=/tmp/dsh56-memory-payload-node-attribution-profile/npm-cache
+DSH_REPORT_JS_RESIDENCY=1
+RUST_LOG=info
+```
+
+It samples `/bin/ps -axo pid=,ppid=,rss=,args=` once per second for the launched process tree, takes `screencapture -x screenshot-boot.png` after 35 seconds, terminates the process tree after 105 seconds, inspects payload/report sizes before deleting the isolated tree, and writes only small JSON/log/png evidence to this artifact directory.
+
+## Post-processing and cleanup verification
+
+```sh
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/memory-payload-node-attribution/generate_result.py
+ps -p 39552,39575,39585,39606,40206,42290 -o pid,args
+ls -ld /tmp/dsh56-memory-payload-node-attribution-profile
+python3 -m json.tool /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/memory-payload-node-attribution/result.json
+```

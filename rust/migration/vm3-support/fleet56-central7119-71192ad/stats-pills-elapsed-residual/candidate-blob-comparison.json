@@ -1,0 +1,44 @@
+[
+  {
+    "path": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs",
+    "fleet45_blob_sha256": "7eb98ff7c467b3ca49ce60eba5ac03a04395020a34e9d8de8ce520e0428acbb5",
+    "candidate_blob_sha256": "180055b2655371e44dd61d12f50e9000896b5888bcca8a9035616008cd5cedfa",
+    "unchanged": false
+  },
+  {
+    "path": "rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs",
+    "fleet45_blob_sha256": "df4a06643cec6a39df0a2d0bfff04869d7775fb601cc919820b0231d3050a9dc",
+    "candidate_blob_sha256": "df4a06643cec6a39df0a2d0bfff04869d7775fb601cc919820b0231d3050a9dc",
+    "unchanged": true
+  },
+  {
+    "path": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs",
+    "fleet45_blob_sha256": "1d4a59c48e7415a0dfba8ad5dd46c46bf5a2169749236a3abbace35ef22481f1",
+    "candidate_blob_sha256": "b20f37ed4d544b9a917ccd2745eaa193e59973f982965feee22d694eb98b38cb",
+    "unchanged": false
+  },
+  {
+    "path": "rust/apps/dsh-gpui/src/main.rs",
+    "fleet45_blob_sha256": "9e3785eda64ff6820e3edbd4928ba64ef26ffa036998b44aebe2af32ef29908f",
+    "candidate_blob_sha256": "b257e3dfda079b454972b232f0f27f16f9810d1aea01fafba791b5e468426b50",
+    "unchanged": false
+  },
+  {
+    "path": "rust/crates/client/ui-chat/src/units/u116b/controls.rs",
+    "fleet45_blob_sha256": "919eee4ac6950e925666245c67bd0e038be3f1c874cefd6fea2c89ab52c909f6",
+    "candidate_blob_sha256": "97efbdc5f3e07e69ea52587f4de3e0194c1389c9b738645893f646305020448b",
+    "unchanged": false
+  },
+  {
+    "path": "rust/crates/client/ui-core/src/chat/format.rs",
+    "fleet45_blob_sha256": "5eaa0e9fb7f62554d54497f0df891ac6038c23b69fbf40516145008d105a6397",
+    "candidate_blob_sha256": "5eaa0e9fb7f62554d54497f0df891ac6038c23b69fbf40516145008d105a6397",
+    "unchanged": true
+  },
+  {
+    "path": "rust/crates/client/ui-core/src/locale/generated.rs",
+    "fleet45_blob_sha256": "201607ed0f95e1b07c1e723be20c8a3d911d25a898d4975185717689f7f78fc2",
+    "candidate_blob_sha256": "201607ed0f95e1b07c1e723be20c8a3d911d25a898d4975185717689f7f78fc2",
+    "unchanged": true
+  }
+]

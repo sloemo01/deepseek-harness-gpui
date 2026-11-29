@@ -1,0 +1,29 @@
+# Exact validation commands and command shapes (executed on macOS; artifact paths abbreviated only in comments)
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/terminal-basic-lifecycle-residual
+cat /Users/devin/dsh-fleet56-runtime/build-manifest.json
+python3 - <<'PY'
+# sha256/size/mtime verification of /Users/devin/dsh-fleet56-runtime/dsh and dsh-gpui against build-manifest.json
+PY
+
+cd /Users/devin/repos/deepseek-harness-gpui
+git cat-file -t 71192adb8480ad4c6102f808a241edc620829e61
+git cat-file -t 973e20525b92dc7cd03d9f693c4dac30531dc9eb
+git diff --name-status 973e20525b92dc7cd03d9f693c4dac30531dc9eb 71192adb8480ad4c6102f808a241edc620829e61 -- rust/crates/api/terminal-controller rust/apps/dsh-gpui/src/main.rs rust/apps/dsh-gpui/src/terminal.rs rust/apps/web/src/backend.rs rust/crates/client/ui-sidebar-terminal
+git rev-parse 973e20525b92dc7cd03d9f693c4dac30531dc9eb:<terminal-path>
+git rev-parse 71192adb8480ad4c6102f808a241edc620829e61:<terminal-path>
+git diff --unified=0 973e20525b92dc7cd03d9f693c4dac30531dc9eb 71192adb8480ad4c6102f808a241edc620829e61 -- rust/apps/dsh-gpui/src/main.rs
+git diff --unified=0 973e20525b92dc7cd03d9f693c4dac30531dc9eb 71192adb8480ad4c6102f808a241edc620829e61 -- rust/apps/web/src/backend.rs
+git show 71192adb8480ad4c6102f808a241edc620829e61:<terminal-path>
+
+cd /Users/devin/repos/deepseek-harness
+git rev-parse HEAD
+# oracle exact files were read only from this clean checkout at 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/terminal-basic-lifecycle-residual/generate-static-evidence.py
+cd /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/terminal-basic-lifecycle-residual && ./run-runtime-validation.sh > logs-runner-outer.out 2> logs-runner-outer.err
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/terminal-basic-lifecycle-residual/generate-results.py
+
+cp /tmp/dsh56-terminal-basic-lifecycle-host/host-stderr.log <artifact>/logs/host-combined-stderr.log
+cp /tmp/dsh56-terminal-basic-lifecycle-host/host-stdout.log <artifact>/logs/host-combined-stdout.log
+rm -rf /tmp/dsh56-terminal-basic-lifecycle-host

@@ -1,0 +1,51 @@
+{
+  "assistant_interrupted": false,
+  "central7119_runtime_marker": {
+    "present": true,
+    "request_context_data": {
+      "model": "nvidia/nemotron-3.5-bolt-e4b",
+      "provider": "nvidia-nim"
+    },
+    "request_context_seq": 11
+  },
+  "collected_at": "2026-11-29T13:12:07.101485Z",
+  "collected_files": [
+    {
+      "chars": 42424,
+      "path": "--Users-devin-Documents-deepseek-harness-default-workspace--/session-617420eb-a0a3-4881-933b-b2805e985b96/session.v4.jsonl.zstd"
+    }
+  ],
+  "event_type_counts": {
+    "agent/inbox/spliced": 3,
+    "approval/policy": 1,
+    "permission/preset": 1,
+    "request/context": 1,
+    "request/header": 1,
+    "sandbox/mode": 1,
+    "session": 1,
+    "session/title": 3,
+    "session/title-llm-request": 2,
+    "step/start": 1,
+    "system/message": 1,
+    "turn/start": 1,
+    "user/message": 1
+  },
+  "files": [
+    {
+      "bytes": 42424,
+      "path": "--Users-devin-Documents-deepseek-harness-default-workspace--/session-617420eb-a0a3-4881-933b-b2805e985b96/session.v4.jsonl.zstd"
+    }
+  ],
+  "first_turn_end_seq": null,
+  "primary_inserted": true,
+  "queue_insert_seq": 16,
+  "queue_insert_time": 1795957916483,
+  "queue_remove_seq": null,
+  "queued_inserted": true,
+  "queued_removed": false,
+  "queued_user_message": false,
+  "turn1_end_before_queue_insert": null,
+  "turn2_start": false,
+  "turn_end_reasons": [],
+  "turn_start": 1
+}

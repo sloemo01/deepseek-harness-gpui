@@ -1,0 +1,37 @@
+# Exact command/evidence classes used by fleet56 settings-chat-effects-popovers
+# Product source was never edited, committed, pushed, or branch-switched.
+
+cat /Users/devin/dsh-fleet56-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet56-runtime/dsh /Users/devin/dsh-fleet56-runtime/dsh-gpui
+python3 <runtime/binary verification script>  # wrote runtime/binary-verification.json
+
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 71192adb8480ad4c6102f808a241edc620829e61
+git -C /Users/devin/repos/deepseek-harness-gpui show 71192adb8480ad4c6102f808a241edc620829e61:<path>
+git -C /Users/devin/repos/deepseek-harness show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:<path>
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E <pattern> 71192adb8480ad4c6102f808a241edc620829e61 -- <scoped paths>
+git -C /Users/devin/repos/deepseek-harness-gpui diff --name-status 973e20525b92dc7cd03d9f693c4dac30531dc9eb 71192adb8480ad4c6102f808a241edc620829e61 -- <scoped paths>
+git -C /Users/devin/repos/deepseek-harness-gpui diff --unified=8 973e20525b92dc7cd03d9f693c4dac30531dc9eb 71192adb8480ad4c6102f808a241edc620829e61 -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-chat/src/units/u115a/transcript.rs rust/crates/client/ui-core/src/chat/browser_transcript.rs
+
+python3 generate_static.py
+python3 extract_exact_excerpts.py
+python3 <artifact-local probe/defect/matrix generation scripts>  # wrote static/defect-probes.json, defects.json, pass-fail-matrix.json
+
+
+# Actual first runtime attempt (backend disconnected; evidence marked limited/inconclusive):
+# DSH_RUNTIME_DIR was incorrectly set to the empty lane-private runtime directory. After diagnosis,
+# the corrected prepared launch uses exact central runtime /Users/devin/dsh-central-baea as shown below.
+# Runtime serialization/probe commands (if and when /tmp/dsh56-runtime-lock is available):
+mkdir /tmp/dsh56-runtime-lock  # atomic acquire only; never removed or stolen while owned by another lane
+env DSH_HOME=/tmp/dsh56-settings-chat-effects-runtime/home HOME=/tmp/dsh56-settings-chat-effects-runtime/home DSH_DESKTOP_INSTANCE_DIR=/tmp/dsh56-settings-chat-effects-runtime/instance DSH_DESKTOP_PROJECT_DIR=/tmp/dsh56-settings-chat-effects-runtime/project DSH_DESKTOP_USER_DATA_DIR=/tmp/dsh56-settings-chat-effects-runtime/user-data DSH_RUNTIME_DIR=/Users/devin/dsh-central-baea DSH_DESKTOP_RUNTIME_DIR=/Users/devin/dsh-central-baea /Users/devin/dsh-fleet56-runtime/dsh-gpui
+python3 runtime/macgui.py activate <pid>
+python3 runtime/macgui.py metrics <pid>
+python3 runtime/macgui.py click 800 600
+python3 runtime/macgui.py key 43 "command down"   # Cmd+comma, Settings
+python3 runtime/macgui.py scroll 900 700 -120     # repeated Settings scrolling
+python3 runtime/macgui.py click 1114 586          # Send behavior while busy selector, coordinates adjusted from window metrics if needed
+python3 runtime/macgui.py key 125                 # ArrowDown over open menu
+python3 runtime/macgui.py key 36                  # Enter over open menu
+/usr/sbin/screencapture -x screenshots/<name>.png
+kill -TERM <pid>; kill -KILL <pid>   # only if still running after TERM
+rm -rf /tmp/dsh56-settings-chat-effects-runtime
+rm -f /tmp/dsh56-runtime-lock/owner /tmp/dsh56-runtime-lock/pid; rmdir /tmp/dsh56-runtime-lock

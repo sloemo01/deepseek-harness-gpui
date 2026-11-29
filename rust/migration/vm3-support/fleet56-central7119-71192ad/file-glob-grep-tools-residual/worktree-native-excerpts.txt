@@ -1,0 +1,65 @@
+--- rust/crates/experimental/worktree/src/units/u079b/mod.rs:1-12 @ 71192adb8480ad4c6102f808a241edc620829e61 ---
+    1	//! Native Git worktree creation, entry validation, restoration and cleanup primitives.
+    2	//!
+    3	//! Ported from `packages/experimental/worktree`. The session-projection and
+    4	//! sandbox-provider integrations are host composition concerns; this unit owns the
+    5	//! exact Git command behavior, path/name validation, output bounds, timeout error
+    6	//! codes, filter suppression, remote-fetch rules, and retained-artifact semantics.
+    7	
+    8	use std::{
+    9	    collections::HashMap,
+   10	    path::{Component, Path, PathBuf},
+   11	    process::Stdio,
+   12	    time::Duration,
+--- rust/crates/experimental/worktree/src/units/u079b/mod.rs:899-949 @ 71192adb8480ad4c6102f808a241edc620829e61 ---
+  899	/// Allocate the checkout directory exclusively inside the pool, creating a
+  900	/// self-ignoring pool when it is new. This is the native equivalent of PREPARE_DIRECTORY.
+  901	pub fn prepare_directory(pool: &Path, destination: &Path) -> WorktreeResult<()> {
+  902	    if let Some(parent) = pool.parent() {
+  903	        std::fs::create_dir_all(parent).map_err(io_error)?;
+  904	    }
+  905	    let created = match std::fs::create_dir(pool) {
+  906	        Ok(()) => true,
+  907	        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists && pool.is_dir() => false,
+  908	        Err(e) => return Err(io_error(e)),
+  909	    };
+  910	    if created {
+  911	        std::fs::write(pool.join(".gitignore"), "*\n").map_err(io_error)?;
+  912	    }
+  913	    if let Some(parent) = destination.parent() {
+  914	        std::fs::create_dir_all(parent).map_err(io_error)?;
+  915	    }
+  916	    std::fs::create_dir(destination).map_err(io_error)?;
+  917	    Ok(())
+  918	}
+  919	
+  920	fn io_error(error: std::io::Error) -> WorktreeError {
+  921	    WorktreeError::new(
+  922	        format!("worktree command failed (filesystem): {error}"),
+  923	        WorktreeErrorCode::WorktreeCommandFailed,
+  924	    )
+  925	}
+  926	
+  927	fn canonicalize(path: &Path) -> WorktreeResult<PathBuf> {
+  928	    std::fs::canonicalize(path).map_err(io_error)
+  929	}
+  930	
+  931	/// Remove a checkout registration and directory through Git. `force` matches the
+  932	/// archive reclamation path only after cleanliness inspection has succeeded.
+  933	pub async fn remove_checkout(
+  934	    repository_root: &Path,
+  935	    path: &Path,
+  936	    force: bool,
+  937	) -> WorktreeResult<()> {
+  938	    let service =
+  939	        WorktreeService::new(WorktreeConfig::default()).map_err(|m| WorktreeError::invalid(m))?;
+  940	    let target = path.to_string_lossy().into_owned();
+  941	    let mut args = vec!["worktree", "remove"];
+  942	    if force {
+  943	        args.push("--force");
+  944	    }
+  945	    args.extend(["--", &target]);
+  946	    service
+  947	        .git(repository_root, &args, &[], HashMap::new())
+  948	        .await?;
+  949	    Ok(())

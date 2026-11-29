@@ -1,0 +1,98 @@
+--- packages/client/ui-sidebar-terminal/src/client/TerminalGuide.tsx:29-93 ---
+29:  * @param props - guide copy, enclosing tab actions and cancellable discovery.
+30:  * @returns separate launch and menu buttons within one guide card.
+31:  */
+32: export function TerminalGuide({
+33:   title, description, kind, useTabInfo, loadShells, selectShell, t, useShortcuts,
+34: }: TerminalGuideProps): ReactNode {
+35:   const shortcut = useShortcuts(entries => entries.find(entry => entry.id === 'terminal.new'))
+36:   const { tab } = useTabInfo()
+37:   const [open, setOpen] = useState(false)
+38:   const [attempt, setAttempt] = useState(0)
+39:   const [state, setState] = useState<MenuState>({ phase: 'loading' })
+40:   useEffect(() => {
+41:     if (!open) return
+42:     const lifetime = new AbortController()
+43:     void loadShells(lifetime.signal).then((choices) => {
+44:       if (!lifetime.signal.aborted) setState({ phase: 'ready', choices })
+45:     }, (error: unknown) => {
+46:       if (!lifetime.signal.aborted) setState({ phase: 'failed', message: error instanceof Error ? error.message : String(error) })
+47:     })
+48:     return () => { lifetime.abort() }
+49:   }, [open, attempt, loadShells])
+50:   const items = state.phase === 'ready'
+51:     ? state.choices.shells.map(shell => ({ id: shell.path, label: shell.name }))
+52:     : state.phase === 'loading'
+53:       ? [{ id: 'loading', label: t('shellLoading'), disabled: true }]
+54:       : [{ id: 'error', label: t('failed', { message: state.message }), disabled: true }, { id: 'retry', label: t('retry') }]
+55:   return <div className={css.entry} data-sidebar-right-guide-entry={kind}>
+56:     <Button variant="ghost" className={css.main} aria-label={description === undefined ? title : `${title} ${description}`} aria-keyshortcuts={shortcut?.aria}
+57:       onClick={() => { tab.actions.openTab('terminal', { replaceTab: true }) }} />
+58:     <span className={css.icon} aria-hidden="true"><PluginArtworkTerminal size={description === undefined ? 22 : 26} /></span>
+59:     <span className={css.text}>
+60:       <span className={css.titleRow}>
+61:         <span className={css.title} aria-hidden="true">{title}</span>
+62:         <Menu
+63:           open={open} portal autoFocus align="end" className={css.menu}
+64:           items={items.length === 0 ? [{ id: 'empty', label: t('shellEmpty'), disabled: true }] : items}
+65:           selectedId={state.phase === 'ready' ? state.choices.selectedShell : undefined}
+66:           onClose={() => { setOpen(false) }}
+67:           onSelect={(path) => {
+68:             if (state.phase === 'failed') { setState({ phase: 'loading' }); setAttempt(value => value + 1); return }
+69:             selectShell(path)
+70:             setOpen(false)
+71:             tab.actions.openTab('terminal', { replaceTab: true, params: { shellPath: path } })
+72:           }}
+73:           anchor={<Button variant="ghost" className={css.trigger} aria-label={t('shell')} aria-haspopup="menu" aria-expanded={open}
+74:             onClick={() => { setState({ phase: 'loading' }); setOpen(value => !value) }}>
+75:             <IconChevronDownOutlineRegular />
+76:           </Button>}
+77:         />
+78:       </span>
+79:       {description !== undefined && <span className={css.description} aria-hidden="true">{description}</span>}
+80:     </span>
+81:     {shortcut !== undefined && shortcut.keys.length > 0 && <ShortcutKeys keys={shortcut.keys} className={css.shortcut} />}
+82:   </div>
+83: }
+
+--- packages/client/ui-sidebar-terminal/src/client/index.ts:50-75 ---
+50:       params !== undefined && 'shellPath' in params ? params.shellPath : undefined)
+51:   }
+52:   const namespace = 'sidebarTerminal'
+53:   const id = '@deepseek-ai/dsh-client-ui-sidebar-terminal'
+54:   const t = ctx.locale.bind(namespace)
+55:   ctx.effect(() => ctx.shortcuts.register({
+56:     id: 'terminal.new' as ShortcutCommandId, label: () => t('new'), aliases: ['new terminal', 'shell'],
+57:     defaults: {
+58:       'desktop:macos': { code: 'Backquote', modifiers: ['control'] },
+59:       'desktop:windows': { code: 'Backquote', modifiers: ['control'] },
+60:       'desktop:linux': { code: 'Backquote', modifiers: ['control'] },
+61:       'web:macos': { code: 'Backquote', modifiers: ['control'] },
+62:       'web:windows': { code: 'Backquote', modifiers: ['control'] },
+63:     },
+64:     regions: ['page', 'editable', 'terminal'], modals: [],
+65:     resolve: ({ target: element }) => {
+66:       const target = ctx.sidebarRight.commandTarget(element)
+67:       if (target === undefined) return { status: 'blocked', reason: t('shortcut.noSession') }
+68:       return { status: 'handled', run: () => { ctx.sidebarRight.openTabFromTarget('terminal', target) } }
+69:     },
+70:   }), 'ui-sidebar-terminal: shortcut')
+71:   ctx.effect(() => ctx.locale.register(namespace, { zh, en, ja, es, fr, de, ru, pt }), 'ui-sidebar-terminal.copy')
+72:   ctx.effect(() => ctx.sidebarRightTabs.register({
+73:     id, kind: 'terminal', multiple: true, priority: 'builtin', title: () => t('title'),
+74:     guide: [{ id: 'new', order: 20, title: () => t('new'), description: () => t('description'), icon: PluginArtworkTerminal }],
+75:   }), 'ui-sidebar-terminal.type')
+
+--- packages/client/ui-sidebar-terminal/src/client/TerminalGuide.module.css:1-180 ---
+1: .entry { position: relative; box-sizing: border-box; display: flex; align-items: center; gap: 14px; width: 100%; min-height: 56px; padding: 14px 20px; overflow: hidden; border: 0.5px solid var(--dsw-alias-border-l3); border-radius: var(--dsl-guide-entry-radius); background: var(--dsw-alias-bg-layer-1); }
+2: .main { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 0; }
+3: .main:focus-visible { outline-offset: -2px; }
+4: .icon { position: relative; display: flex; align-items: center; justify-content: center; flex: none; width: 26px; height: 26px; color: var(--dsw-alias-label-secondary); pointer-events: none; }
+5: .text { position: relative; flex: 1; display: flex; flex-direction: column; gap: 3px; min-width: 0; pointer-events: none; }
+6: .titleRow { display: flex; align-items: center; min-width: 0; gap: 4px; }
+7: .title { overflow: hidden; color: var(--dsw-alias-label-primary); font-size: 14px; line-height: 1.4; white-space: nowrap; text-overflow: ellipsis; }
+8: .description { overflow: hidden; color: var(--dsw-alias-label-tertiary); font-size: 11px; line-height: 1.4; white-space: nowrap; text-overflow: ellipsis; }
+9: .trigger { flex: none; height: 20px; width: 20px; padding: 0; border-radius: 4px; }
+10: .trigger svg { width: 14px; height: 14px; color: var(--dsw-alias-label-tertiary); }
+11: .menu { display: flex; flex: none; pointer-events: auto; }
+12: .shortcut { position: relative; pointer-events: none; }

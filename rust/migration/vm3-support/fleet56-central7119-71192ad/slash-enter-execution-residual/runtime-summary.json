@@ -1,0 +1,69 @@
+{
+  "binary_built_at": "2026-11-29T13:05:31.842708+00:00",
+  "central_commit": "71192adb8480ad4c6102f808a241edc620829e61",
+  "defect_count": 5,
+  "generated_at": "2026-11-29T13:13:41.106608Z",
+  "lane": "slash-enter-execution-residual",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "overall": "fail",
+  "rows": [
+    {
+      "area": "command dispatch backend composition",
+      "classification": "new relative to fleet45 in fleet54; fixed at fleet55 and still fixed at 71192ad; stale validation contract note remains",
+      "id": "EXEC-01",
+      "verdict": "pass-fixed-static"
+    },
+    {
+      "area": "cold/failed catalog literal leakage",
+      "classification": "fleet45 residual; still residual and behavior-block-identical at 71192ad; backend-registry ownership subcomponent fixed/narrowed",
+      "id": "D1",
+      "verdict": "fail"
+    },
+    {
+      "area": "claimed command argument trigger guard",
+      "classification": "fleet45 residual; still residual and behavior-block-identical at 71192ad",
+      "id": "D2",
+      "verdict": "fail"
+    },
+    {
+      "area": "menu keyboard arbitration",
+      "classification": "fleet45 residual and worsened by the post-fleet45 CommandKey forwarding regression; still residual and behavior-block-identical at 71192ad",
+      "id": "D3",
+      "verdict": "fail"
+    },
+    {
+      "area": "commands.execute admission-miss notice",
+      "classification": "fleet45 residual; still residual at 71192ad and active because commands/execute composition remains present",
+      "id": "D4",
+      "verdict": "fail"
+    },
+    {
+      "area": "input-command dispatch transaction",
+      "classification": "new relative to fleet45; still residual and behavior-block-identical at 71192ad",
+      "id": "D5",
+      "verdict": "fail"
+    },
+    {
+      "area": "warm typed command canonical string construction",
+      "classification": "not a defect; narrow construction only",
+      "id": "PASS-1",
+      "verdict": "static-pass-shaped-only"
+    },
+    {
+      "area": "fresh nonempty menu Enter pick",
+      "classification": "not fixed; prior fresh-nonempty fixed-subpart conclusion remains stale/incorrect at exact reread",
+      "id": "PASS-2",
+      "verdict": "fail-covered-by-D3"
+    },
+    {
+      "area": "stale backend contract documentation",
+      "classification": "stale documentation inconsistency at 71192ad; not counted as a behavioral defect",
+      "id": "DOC-EXEC",
+      "verdict": "stale-documentation-note-not-counted"
+    }
+  ],
+  "runtime_launch_time": "",
+  "runtime_status": "blocked-shared-runtime-lock-active",
+  "screenshot_time": "",
+  "status": "fail"
+}

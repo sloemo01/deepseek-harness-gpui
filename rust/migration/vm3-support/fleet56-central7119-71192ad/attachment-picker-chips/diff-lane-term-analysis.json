@@ -1,0 +1,22 @@
+{
+  "case_insensitive_lane_terms": [
+    "attachment",
+    "upload",
+    "intake",
+    "fileuploads",
+    "referenceinsert",
+    "picker",
+    "lightbox",
+    "prompt_denied",
+    "cancel_denied",
+    "on_retire"
+  ],
+  "diff": "relevant-diff-prior973e-to-candidate.patch",
+  "generated_utc": "2026-11-29T13:23:37.615537Z",
+  "input_bar_changed_lines": [
+    "+            .debug_selector(|| \"composer-card\".into())"
+  ],
+  "interpretation": "No lane semantic diff lines. u002/composer.rs changes are request-context/model-catalog accounting; main.rs changes are question-reply copy state, settings/test updates, and remote-connection section composition; the only ui-conversation input_bar change is a composer-card debug selector.",
+  "lane_term_changed_line_count": 0,
+  "lane_term_changed_lines": []
+}

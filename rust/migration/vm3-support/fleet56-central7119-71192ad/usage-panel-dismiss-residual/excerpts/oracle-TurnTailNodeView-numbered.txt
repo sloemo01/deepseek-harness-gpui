@@ -1,0 +1,54 @@
+    27	/** Turn-local actions and feature tail over the Location index, independent of Assistant placement. */
+    28	export const TurnTailNodeView = memo(function TurnTailNodeView({
+    29	  node, openFile, forkAt, renderSlot, t, useAccess, useChat, usePerformanceUsage,
+    30	}: TurnTailNodeViewProps) {
+    31	  const detailed = usePerformanceUsage(mode => mode) === 'detailed'
+    32	  const forkAllowed = useAccess('session/fork')
+    33	  const data = node.data
+    34	  const hasLaterChatNode = useChat(snapshot =>
+    35	    (lastContent(snapshot, data.turn, true)?.anchorSeq ?? -1) > (data.closing?.finalNode.seq ?? data.seq))
+    36	  const endsWithResponse = useChat((snapshot) => {
+    37	    if (snapshot.timeline.turnOrder.at(-1) !== data.turn) return false
+    38	    const last = lastContent(snapshot, data.turn, false)
+    39	    const block = last?.kind === 'assistant-step' ? last.data.blocks.findLast(candidate =>
+    40	      (candidate.kind !== 'text' && candidate.kind !== 'reasoning') || candidate.text.trim() !== '') : undefined
+    41	    return block !== undefined && hasAssistantReplyContent([block])
+    42	  })
+    43	  const turn = node.location.kind === 'turn' || node.location.kind === 'step'
+    44	    ? node.location.turn
+    45	    : undefined
+    46	  if (turn === undefined) return null
+    47	  const closing = data.closing
+    48	  const owner: TurnTailOwnerProps = { turn, seq: closing?.finalNode.seq ?? data.seq, openFile }
+    49	  const tail = renderSlot('conversation.chat.turnTail', owner)
+    50	  if (closing === null) return tail === null ? null : <div className={css.root} data-turn-tail={data.turn}>{tail}</div>
+    51	  // Interruption-frozen partials carry no messageId, so they address no
+    52	  // durable message and contribute no per-message actions.
+    53	  const messageId = closing.finalNode.messageId
+    54	  const assistantActions = messageId === undefined
+    55	    ? null
+    56	    : renderSlot('conversation.chat.assistant-actions', { messageId })
+    57	  return (
+    58	    <div
+    59	      className={css.root}
+    60	      data-turn-tail={data.turn}
+    61	      data-actions-reveal={endsWithResponse ? 'always' : 'hover'}
+    62	    >
+    63	      {tail}
+    64	      <MessageIconActions
+    65	        text={assistantText(closing.blocks)}
+    66	        time={closing.time}
+    67	        clock="end"
+    68	        // The branch action owns boundary resolution: it sends the real
+    69	        // turn/end seq it already has, and the Host cuts exactly there.
+    70	        onBranch={forkAllowed ? () => { forkAt(data.seq) } : undefined}
+    71	        branchUnavailable={data.branchUnavailable || hasLaterChatNode}
+    72	        className={css.actions}
+    73	        extraActions={assistantActions}
+    74	        usageAction={detailed && data.tokenUsage !== undefined
+    75	          ? <TurnUsagePanel usage={data.tokenUsage} t={t} />
+    76	          : null}
+    77	        t={t}
+    78	      />
+    79	    </div>
+    80	  )

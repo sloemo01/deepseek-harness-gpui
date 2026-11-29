@@ -1,0 +1,148 @@
+--- rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:57-118
+    57	struct MirroredCommandHandler {
+    58	    callback_id: String,
+    59	    bridge: Arc<dyn JsBridge>,
+    60	}
+    61	
+    62	#[async_trait]
+    63	impl CommandHandler for MirroredCommandHandler {
+    64	    async fn invoke(
+    65	        &self,
+    66	        invocation: CommandInvocation,
+    67	    ) -> Result<CommandResult, Box<dyn Error + Send + Sync>> {
+    68	        if let Some(message) = invocation.signal.cancellation() {
+    69	            return Err(command_error(message));
+    70	        }
+    71	        let scope_identity = invocation.agent.scope_key().as_str().to_owned();
+    72	        // `CommandAgent` deliberately exposes only scoped identity and the log
+    73	        // sink across migration lanes. The identity string is the session-scoped
+    74	        // identity used by production adapters, so project it in every oracle
+    75	        // position legacy plugins read (`agent.sessionId` and `agent.session.id`).
+    76	        let agent = Value::Object(serde_json::Map::from_iter([
+    77	            ("id".to_owned(), Value::String(scope_identity.clone())),
+    78	            (
+    79	                "sessionId".to_owned(),
+    80	                Value::String(scope_identity.clone()),
+    81	            ),
+    82	            (
+    83	                "session".to_owned(),
+    84	                Value::Object(serde_json::Map::from_iter([(
+    85	                    "id".to_owned(),
+    86	                    Value::String(scope_identity),
+    87	                )])),
+    88	            ),
+    89	        ]));
+    90	        let attachments = serde_json::to_value(&invocation.attachments).map_err(|error| {
+    91	            command_error(format!("command attachments cannot serialize: {error}"))
+    92	        })?;
+    93	        let facts = JsCommandInvocationFacts {
+    94	            command_id: invocation.command_id.as_str().to_owned(),
+    95	            raw_input: invocation.raw_input.clone(),
+    96	            attachments,
+    97	            agent,
+    98	        };
+    99	        let invocation_id = dsh_prelude::uuid::Uuid::new_v4().to_string();
+   100	        let invoke = self
+   101	            .bridge
+   102	            .invoke_command(&self.callback_id, &invocation_id, facts);
+   103	        let outcome = tokio::select! {
+   104	            outcome = invoke => outcome.map_err(|error| command_error(error.to_string()))?,
+   105	            _ = invocation.signal.wait() => {
+   106	                let bridge = self.bridge.clone();
+   107	                let invocation_id = invocation_id.clone();
+   108	                tokio::spawn(async move {
+   109	                    let _ = bridge.abort_invocation(&invocation_id, None).await;
+   110	                });
+   111	                return Err(command_error(
+   112	                    invocation.signal.cancellation().unwrap_or_else(|| "command aborted".to_owned()),
+   113	                ));
+   114	            }
+   115	        };
+   116	        serde_json::from_value::<CommandResult>(outcome)
+   117	            .map_err(|error| command_error(format!("malformed command result: {error}")))
+   118	    }
+--- rust/crates/cordis/src/js_bridge/node_worker.rs:2598-2653 mirrorAgent
+  2598	  const agent = {
+  2599	    id,
+  2600	    options: {},
+  2601	    session: {
+  2602	      id,
+  2603	      header: {
+  2604	        parentSession: facts.parentSessionId,
+  2605	        delegationDepth: facts.delegationDepth,
+  2606	        cwd: facts.cwd,
+  2607	        origin: facts.isSubagent ? 'subagent' : undefined,
+  2608	      },
+  2609	      inheritedEventCount: 0,
+  2610	      seq: 0,
+  2611	      events: [],
+  2612	      surface: { nodes: [] },
+  2613	      eventAt(seq) {
+  2614	        return this.events[seq];
+  2615	      },
+  2616	      snapshotEvents(from = 0, to = this.seq) {
+  2617	        return this.events.slice(from, to);
+  2618	      },
+  2619	      requestContext() {
+  2620	        const invocation = invocationContext.getStore();
+  2621	        if (invocation?.agentId === id && invocation.requestContext !== undefined) {
+  2622	          return invocation.requestContext;
+  2623	        }
+  2624	        return this.events.findLast((event) => event?.type === 'request/context')?.data;
+  2625	      },
+  2626	      append(kind, data) {
+  2627	        const invocation = invocationContext.getStore();
+  2628	        if (invocation?.agentId !== id || !invocation.appendSessionEvent) {
+  2629	          throw new Error('session append is only available during its mirrored pre-step');
+  2630	        }
+  2631	        invocation.appendSessionEvent(kind, data);
+  2632	      },
+  2633	    },
+  2634	    followup(message) {
+  2635	      return hostServiceCall('agents/message', { agentId: id, kind: 'followup', message });
+  2636	    },
+  2637	    steer(message) {
+  2638	      return hostServiceCall('agents/message', { agentId: id, kind: 'steer', message });
+  2639	    },
+  2640	    inject(message) {
+  2641	      return hostServiceCall('agents/message', { agentId: id, kind: 'inject', message });
+  2642	    },
+  2643	    whenIdle() {
+  2644	      return hostServiceCall('agents/whenIdle', { agentId: id }).then(() => undefined);
+  2645	    },
+  2646	  };
+  2647	  Object.defineProperty(agent, 'inbox', { get() {
+  2648	    const invocation = invocationContext.getStore();
+  2649	    if (!invocation || invocation.agentId !== id || invocation.inbox === undefined) {
+  2650	      throw new Error('agent inbox is only available during its mirrored pre-step');
+  2651	    }
+  2652	    return invocation.inbox;
+  2653	  } });
+--- rust/crates/cordis/src/js_bridge/node_worker.rs:6449-6475 handleInvokeCommand
+  6449	async function handleInvokeCommand(params) {
+  6450	  const { callbackId, invocationId, facts } = params;
+  6451	  const record = commandCallbacks.get(callbackId);
+  6452	  if (!record || record.activation?.active === false) {
+  6453	    throw new Error(`unknown command callback ${callbackId}: the registering plugin has been disposed or never mirrored`);
+  6454	  }
+  6455	  const { definition } = record;
+  6456	  if (typeof definition.handler !== 'function') {
+  6457	    throw new Error(`command callback ${callbackId} has no handler`);
+  6458	  }
+  6459	  const controller = new AbortController();
+  6460	  if (invocationId) activeInvocations.set(invocationId, controller);
+  6461	  try {
+  6462	    const commandFacts = facts ?? {};
+  6463	    const invocation = {
+  6464	      commandId: commandFacts.commandId,
+  6465	      agent: commandFacts.agent,
+  6466	      rawInput: commandFacts.rawInput ?? '',
+  6467	      attachments: Object.freeze(Array.isArray(commandFacts.attachments) ? commandFacts.attachments : []),
+  6468	      signal: controller.signal,
+  6469	    };
+  6470	    const result = await activationContext.run(record.activation, () => definition.handler(invocation));
+  6471	    return sanitizeJson(result);
+  6472	  } finally {
+  6473	    if (invocationId) activeInvocations.delete(invocationId);
+  6474	  }
+  6475	}

@@ -1,0 +1,19 @@
+2026-11-29T13:07:20Z mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/stats-pills-elapsed-residual
+2026-11-29T13:07:21Z python3 - <<'PY'  # read /Users/devin/dsh-fleet56-runtime/build-manifest.json; candidate_commit 71192adb8480ad4c6102f808a241edc620829e61, build_exit 0, built_at 2026-11-29T13:05:31.842708+00:00
+2026-11-29T13:07:45Z copy/adapt lane-local fleet55 probe harness into this lane artifact directory; constants changed only for fleet56 paths, /tmp/dsh56-runtime-lock, /tmp/dsh56-stats-pills-runtime, manifest path, and exact candidate; no product source mutation
+2026-11-29T13:07:59Z python3 mechanical_compare.py > mechanical_compare.stdout.json 2> mechanical_compare.stderr.log  # exact candidate blobs read through git show 71192adb8480ad4c6102f808a241edc620829e61:<path>
+2026-11-29T13:08:05Z cd /Users/devin/repos/deepseek-harness && ./node_modules/.bin/tsx oracle_probe.ts > oracle-probe.json 2> oracle-probe.stderr.log
+2026-11-29T13:08:05Z cd /Users/devin/repos/deepseek-harness && ./node_modules/.bin/tsx oracle_projection_probe.ts > oracle-projection-probe.json 2> oracle-projection-probe.stderr.log
+2026-11-29T13:08:05Z python3 projection_compare.py > projection_compare.stdout.json 2> projection_compare.stderr.log
+2026-11-29T13:08:15Z python3 exact blob comparison: git show 973e20525b92dc7cd03d9f693c4dac30531dc9eb:<path> vs git show 71192adb8480ad4c6102f808a241edc620829e61:<path>; wrote fleet55-to-candidate-blob-comparison.json
+2026-11-29T13:08:45Z python3 exact-main-snippet comparison for close_stats_popover_on_escape, escape_key_down, and composer stats fallback across fleet55/candidate; wrote main-relevant-snippet-comparison.json
+2026-11-29T13:09:13Z python3 driver/runtime_validate.py 420 > runtime-driver.stdout.json 2> runtime-driver.stderr.log  # binary verification passed before any launch: sha256 965e85259f389591618204ccfee23d5094fd0c920e309c7a8c6d54995f8f1461, size 60595824, exact candidate
+2026-11-29T13:10:05Z git diff 973e20525b92dc7cd03d9f693c4dac30531dc9eb 71192adb8480ad4c6102f808a241edc620829e61 -- rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs rust/apps/dsh-gpui/src/main.rs > fleet55-to-candidate-lane-files.diff
+2026-11-29T13:10:15Z git diff 94dca89161d346718661593dcac0d0b06be36273..71192adb8480ad4c6102f808a241edc620829e61 -- rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs | sed -n '1,260p' > fleet45-to-candidate-regression-diff.txt
+2026-11-29T13:10:35Z python3 exact-symbol scan using git show 71192adb8480ad4c6102f808a241edc620829e61:<path>; wrote static-symbol-scan.json
+2026-11-29T13:11:00Z python3 exact-source excerpt generator using git show 71192adb8480ad4c6102f808a241edc620829e61:<path>; wrote rust-candidate-excerpts.txt
+2026-11-29T13:11:05Z python3 oracle excerpt generator reading clean oracle checkout /Users/devin/repos/deepseek-harness at 4b399c39a6d1479cd84ca591b4d7c88e24d38a96; wrote oracle-excerpts.txt
+2026-11-29T13:12:10Z generated pass-fail-matrix.json and defects.json from exact-candidate mechanical_compare.json plus executable oracle/projection outputs
+2026-11-29T13:15:45Z python3 exact post-fleet55 native context/cache accounting comparison; wrote native-context-cache-accounting.json and added two passing rows to pass-fail-matrix.json
+2026-11-29T13:16:13Z runtime attempt ended blocked-runtime-lock; no dsh/dsh-gpui process was launched and /tmp/dsh56-stats-pills-runtime was removed
+2026-11-29T13:17:00Z write evidence.md and result.json; validate JSON artifacts and temp cleanup

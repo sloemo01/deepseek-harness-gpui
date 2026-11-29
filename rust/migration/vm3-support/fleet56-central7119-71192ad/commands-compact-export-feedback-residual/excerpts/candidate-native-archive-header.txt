@@ -1,0 +1,24 @@
+1: //! Host-side Session-log export entries and deterministic ZIP serialization.
+2: 
+3: use serde_json::{Value, json};
+4: 
+5: pub const DEFAULT_SESSION_LOG_COMPRESSION_LEVEL: u8 = 6;
+6: pub const SESSION_FORMAT_VERSION: u64 = 2;
+7: pub const SESSION_LOG_FILENAME: &str = "session.v2.jsonl";
+8: pub const MISSING_ATTACHMENTS_FILENAME: &str = "attachments-missing.txt";
+9: 
+10: /// One exported file: a serialized log or a referenced attachment object.
+11: #[derive(Clone, Debug, PartialEq, Eq)]
+12: pub struct SessionLogZipEntry {
+13:     pub path: String,
+14:     pub data: Vec<u8>,
+15: }
+16: 
+17: /// Serialize one logical log as canonical JSONL: header then events, ending in newline.
+18: pub fn serialize_session_log(header: &Value, events: &[Value]) -> String {
+19:     let line = json!({
+20:         "type": "session",
+21:         "version": header.get("version").cloned().unwrap_or(json!(SESSION_FORMAT_VERSION)),
+22:         "id": header.get("id").cloned().unwrap_or(Value::Null),
+23:         "createdAt": header.get("createdAt").cloned().unwrap_or(Value::Null),
+24:         "cwd": header.get("cwd").cloned().unwrap_or(Value::Null),

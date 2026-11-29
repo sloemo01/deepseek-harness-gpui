@@ -1,0 +1,98 @@
+--- lines 918-952 ---
+  918	            .flex_col()
+  919	            .gap(px(composer_metrics::CARD_GAP))
+  920	            .pt(px(composer_metrics::CARD_PADDING_TOP))
+  921	            .rounded(px(composer_metrics::CARD_RADIUS))
+  922	            .bg(palette.specific_input_major)
+  923	            .shadow(cx.theme().elevation_soft(if decision.workspace_trigger {
+  924	                dsh_ui_prelude::gpui::rgba(0x00000000)
+  925	            } else {
+  926	                palette.alias_border_l2
+  927	            }))
+  928	            .when(decision.workspace_trigger, |card| card.cursor_pointer())
+  929	            .when(!decision.workspace_trigger, |card| {
+  930	                card.on_mouse_down(
+  931	                    dsh_ui_prelude::gpui::MouseButton::Left,
+  932	                    cx.listener(|this, _, window, _cx| {
+  933	                        if derive_input_bar(&this.props.facts).editable {
+  934	                            window.focus(&this.editor.read(_cx).focus_handle(_cx));
+  935	                        }
+  936	                    }),
+  937	                )
+  938	            })
+  939	            .when(decision.workspace_trigger, |card| {
+  940	                card.on_click(cx.listener(|this, _, window, cx| {
+  941	                    window.focus(&this.workspace_focus);
+  942	                    cx.emit(InputBarEvent::RequestWorkspace);
+  943	                }))
+  944	            });
+  945	        if decision.workspace_trigger {
+  946	            card = card.child(
+  947	                div()
+  948	                    .absolute()
+  949	                    .inset_0()
+  950	                    .rounded(px(composer_metrics::CARD_RADIUS))
+  951	                    .border(px(1.0))
+  952	                    .border_dashed()
+
+--- lines 1100-1158 ---
+ 1100	
+ 1101	        if decision.interruptible && !facts.cancel_denied {
+ 1102	            let mut stop = Self::circular_button(
+ 1103	                "composer-independent-stop",
+ 1104	                stop_label.clone(),
+ 1105	                false,
+ 1106	                true,
+ 1107	                false,
+ 1108	                cx,
+ 1109	            )
+ 1110	            .child(icon("stop-fill").size(16.0));
+ 1111	            stop = stop.on_click(cx.listener(|_, _, _, cx| cx.emit(InputBarEvent::Stop)));
+ 1112	            trailing = trailing.child(stop);
+ 1113	        }
+ 1114	
+ 1115	        if decision.show_primary {
+ 1116	            let icon_element: AnyElement = if decision.primary_stops {
+ 1117	                icon("stop-fill").size(16.0).into_any_element()
+ 1118	            } else if decision.sending {
+ 1119	                svg()
+ 1120	                    .path(icon_asset_path(
+ 1121	                        "composer-sending-exact",
+ 1122	                        IconWeight::Regular,
+ 1123	                    ))
+ 1124	                    .size(px(16.0))
+ 1125	                    .with_animation(
+ 1126	                        "composer-send-spin",
+ 1127	                        Animation::new(Duration::from_millis(800)).repeat(),
+ 1128	                        |element, progress| {
+ 1129	                            element.with_transformation(Transformation::rotate(radians(
+ 1130	                                progress * std::f32::consts::TAU,
+ 1131	                            )))
+ 1132	                        },
+ 1133	                    )
+ 1134	                    .into_any_element()
+ 1135	            } else if decision.primary_retries {
+ 1136	                svg()
+ 1137	                    .path(icon_asset_path("triangle-right-fill", IconWeight::Regular))
+ 1138	                    .size(px(16.0))
+ 1139	                    .with_transformation(Transformation::scale(dsh_ui_prelude::gpui::size(
+ 1140	                        1.5, 1.5,
+ 1141	                    )))
+ 1142	                    .into_any_element()
+ 1143	            } else {
+ 1144	                icon("composer-send-exact").size(16.0).into_any_element()
+ 1145	            };
+ 1146	            let mut primary = Self::circular_button(
+ 1147	                "composer-primary",
+ 1148	                primary_label,
+ 1149	                decision.primary_disabled,
+ 1150	                true,
+ 1151	                decision.sending,
+ 1152	                cx,
+ 1153	            )
+ 1154	            .child(icon_element);
+ 1155	            if !decision.primary_disabled {
+ 1156	                primary = primary.on_click(cx.listener(|this, _, _, cx| this.emit_primary(cx)));
+ 1157	            }
+ 1158	            trailing = trailing.child(primary);
+

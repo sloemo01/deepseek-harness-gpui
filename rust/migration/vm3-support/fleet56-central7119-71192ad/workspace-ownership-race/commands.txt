@@ -1,0 +1,14 @@
+# Exact commands used by this lane (working directory: /Users/devin)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/workspace-ownership-race
+cp /Users/devin/dsh-fleet56-runtime/build-manifest.json <artifact>/build-manifest-copy.json
+shasum -a 256 /Users/devin/dsh-fleet56-runtime/dsh /Users/devin/dsh-fleet56-runtime/dsh-gpui
+stat -f '%N size=%z mtime=%Sm' /Users/devin/dsh-fleet56-runtime/dsh /Users/devin/dsh-fleet56-runtime/dsh-gpui
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 973e20525b92dc7cd03d9f693c4dac30531dc9eb 71192adb8480ad4c6102f808a241edc620829e61 -- <relevant-files>
+git -C /Users/devin/repos/deepseek-harness-gpui diff --unified=0 973e20525b92dc7cd03d9f693c4dac30531dc9eb 71192adb8480ad4c6102f808a241edc620829e61 -- rust/apps/web/src/backend.rs
+python3 <artifact>/static_validate.py > <artifact>/static-validate.stdout.json 2> <artifact>/static-validate.stderr.log
+python3 <artifact>/runtime_validate.py > <artifact>/runtime-validate.stdout.log 2> <artifact>/runtime-validate.stderr.log
+python3 <artifact>/analyze_runtime.py > <artifact>/runtime-assessment.stdout.json
+
+Runtime harness internally uses only exact binary:
+/Users/devin/dsh-fleet56-runtime/dsh desktop-host /Users/devin/repos/deepseek-harness <isolated-temp>/profile-desktop
+with DSH_HOME=<isolated-temp>/home and DSH_RUNTIME_DIR=/Users/devin/repos/deepseek-harness.

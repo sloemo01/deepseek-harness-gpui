@@ -1,0 +1,89 @@
+{
+  "generated_at": "2026-11-29T13:19:18.110349Z",
+  "matrix": [
+    {
+      "check": "runtime binary manifest exactness and sha256/mtime freshness",
+      "evidence": "binary-verification.json; manifest candidate exactly matched; both sha256 and size matched; actual mtimes recorded before launch; manifest built_at 2026-11-29T13:05:31.842708+00:00; verified_at 2026-11-29T13:08:11.407266Z",
+      "result": "pass"
+    },
+    {
+      "check": "runtime is recognizably central7119 rather than stale fleet55",
+      "evidence": "session-analysis.json central7119_runtime_marker: durable request/context seq11, matching the post-fleet55 native model context accounting change",
+      "result": "pass"
+    },
+    {
+      "check": "Rust InputBar primary-stop derivation mechanically matches oracle shape",
+      "evidence": "candidate input_bar.rs:175 vs oracle InputBar.tsx:376; candidate input_bar.rs:192-193 vs oracle InputBar.tsx:383; static/rust-input-bar.txt and static/oracle-inputbar.txt",
+      "result": "pass-static"
+    },
+    {
+      "check": "Rust primary click dispatch reaches stop_composer when primary_stops is true",
+      "evidence": "input_bar.rs:640-642 emits InputBarEvent::Stop and main.rs:5082 routes it; runtime never reached this state because running stayed false",
+      "result": "pass-static-only"
+    },
+    {
+      "check": "host api-session/status running updates reach ClientSessions",
+      "defect": "SCC-2",
+      "evidence": "no api-session/status or handle_session_status consumer under rust/apps/dsh-gpui/src; oracle client/index.ts:127-128 subscribes it; runtime composer never learned running",
+      "result": "fail"
+    },
+    {
+      "check": "session/control projection stream provides an alternate running-bit relay",
+      "defect": "SCC-2",
+      "evidence": "remote.rs:1689-1800 consumes only SessionControlFrame projection frames; manager.rs:742-762 only seeds/applies projection values and never calls handle_running",
+      "result": "fail"
+    },
+    {
+      "check": "session.list refresh/materialization is a substitute live running relay",
+      "defect": "SCC-2",
+      "evidence": "manager.rs:289-295,573-580 can seed/apply summary.running only from list state; manager.rs:901-902 starts refresh on connection generation, not on later agent/status transitions",
+      "result": "fail-negative"
+    },
+    {
+      "check": "live streaming Stop control is exposed while model output is streaming",
+      "defect": "SCC-2",
+      "evidence": "03-after-queue-submit-streaming.png shows streamed integers through the mid-20s and a pale up-arrow send circle; stop-control-pixel-analysis.json found zero saturated active-stop components",
+      "result": "fail"
+    },
+    {
+      "check": "live streaming Stop click cancellation",
+      "defect": "SCC-2",
+      "evidence": "clicked inside the only circular composer control at screen [1258,960] (window-relative [1098,770], RGB [179,200,245]); 04-immediately-after-stop-click.png visibly advanced the integer stream to 56 and there was no turn/end or interrupted assistant after 8.55 s",
+      "result": "fail"
+    },
+    {
+      "check": "queue preservation and consumption after Stop",
+      "defect": "SCC-2",
+      "evidence": "queued prompt inserted durably at seq16 while turn1 was active, but Stop was not exposed/operative; no turn1 end, no queue removal, no queued user/message, and no turn2. This does not prove an independent queue-loss defect.",
+      "result": "fail-end-to-end-cascade"
+    },
+    {
+      "check": "live UI reset after cancellation/queued completion",
+      "defect": "SCC-2",
+      "evidence": "not reached because cancellation never occurred; final measurement still had no turn end/second turn. Final screenshots cannot be treated as a correct idle reset.",
+      "result": "fail-end-to-end-cascade"
+    },
+    {
+      "check": "cancel operation preserves inbox in host/backend chain",
+      "evidence": "commands.rs:852-859 -> live.rs:268-272 -> core agent live.rs:995-1023 with keep_inbox true; oracle commands.ts:523-542 uses keepInbox true",
+      "result": "pass-static"
+    },
+    {
+      "check": "object-layer cancellation failure is stored in SessionSnapshot.prompt_error",
+      "evidence": "session.rs:625-631 stores PromptError op Stop; session.rs:137,401 expose it in SessionSnapshot; oracle sessions/session.ts:371-388 matches",
+      "result": "pass-static"
+    },
+    {
+      "check": "cancellation failure uses composer promptError toast rather than shell transcript error row",
+      "defect": "SCC-1",
+      "evidence": "main.rs:13536-13540 writes failure to runtime.error; main.rs:18925-18926 hardcodes notice/toast None; main.rs:19935-19941 renders runtime.error as Row::Error; rust/apps has no prompt_error consumer",
+      "result": "fail"
+    },
+    {
+      "check": "cancellation failure copy matches oracle message (code) form",
+      "defect": "SCC-1",
+      "evidence": "RemoteFailure Display at wire.rs:126-129 formats code: message on the routed transcript path; oracle InputBar.tsx:138-140 formats message (code); correct prompt_error.rs helper remains unwired in rust/apps",
+      "result": "fail"
+    }
+  ]
+}

@@ -1,0 +1,301 @@
+{
+  "generated_at": "2026-11-29T13:16:24.215591Z",
+  "file_count": 59,
+  "files": [
+    {
+      "path": "binary-verification.json",
+      "size": 1254,
+      "sha256": "d76e329c3e1ad4dcbe78afdf44083b45c92c8f1adac299b220f8283dad079e09"
+    },
+    {
+      "path": "build-manifest-copy.json",
+      "size": 764,
+      "sha256": "5062960299df42103ac9d86094e250b8eef0718a8e94619b0c91f153c52f3b5a"
+    },
+    {
+      "path": "candidate-line-scan.txt",
+      "size": 9675,
+      "sha256": "f2bde2564a135625a94cf9bbec1ba9935a4afbbcd5ff405b50ff4dae014c1e8d"
+    },
+    {
+      "path": "commands.txt",
+      "size": 3104,
+      "sha256": "2aeceafeecc221aa15678cfd8933f975749d191d623b771142aba630537b6637"
+    },
+    {
+      "path": "defects.json",
+      "size": 11580,
+      "sha256": "c48b89bf0faf09155d1ee5cc25f5c38c287c572069457f44b7bbe090fe467213"
+    },
+    {
+      "path": "evidence.md",
+      "size": 16819,
+      "sha256": "62a9b593cabfa411c9661d9a28e79089f05e01ce57117af6b7cc830cd13f3152"
+    },
+    {
+      "path": "excerpt-index.json",
+      "size": 3659,
+      "sha256": "e01f283022c5b09d9f417e67f5cdfb05c40bb90bae082ee70f0311005361dd13"
+    },
+    {
+      "path": "excerpts/candidate-classify-file-intake.txt",
+      "size": 2809,
+      "sha256": "b667b309113e5a8f4e5fb3c445005b1f206677541d394b7df68c49039a803f39"
+    },
+    {
+      "path": "excerpts/candidate-composer-paste.txt",
+      "size": 1213,
+      "sha256": "8353eeb6d14479d2b75b5865c8e6d6ae541173ec9c453dfd1832debedce865a7"
+    },
+    {
+      "path": "excerpts/candidate-drop-state-machine.txt",
+      "size": 1470,
+      "sha256": "dcedce0704817b9ebd55d92e61bb64851e506c159d3c84f1b4ae4b24af5e2761"
+    },
+    {
+      "path": "excerpts/candidate-external-paths-primary.txt",
+      "size": 1319,
+      "sha256": "7ee2a48d9e6df2b95f7ce4c21a9bc7465294f2f82dc098a0534618a27a6f898d"
+    },
+    {
+      "path": "excerpts/candidate-external-paths-secondary.txt",
+      "size": 1361,
+      "sha256": "a07482294f410742934793353507659226ca1d8df10cc447a2a35a0b2a6ae2f4"
+    },
+    {
+      "path": "excerpts/candidate-file-intake-router.txt",
+      "size": 5656,
+      "sha256": "c41ef885f0271e0ee1e947c277df64eeceef66567e528cb5461f533904796b82"
+    },
+    {
+      "path": "excerpts/candidate-inputbar-can-accept.txt",
+      "size": 652,
+      "sha256": "98c3357db6ebc2b0bb008745c633aa40543d33e596753a543519121f3a1ae8f4"
+    },
+    {
+      "path": "excerpts/candidate-inputbar-gate.txt",
+      "size": 567,
+      "sha256": "f03ca6b44d487badad6f82c1269efa9c6ccd98f37503d84ca29cd04ac120f1c5"
+    },
+    {
+      "path": "excerpts/candidate-intake-paths.txt",
+      "size": 5537,
+      "sha256": "1c7a5cb116d2e81b04baba263029d67275c71889fb65e566afc9f4a4718af6fa"
+    },
+    {
+      "path": "excerpts/candidate-native-attachment-struct.txt",
+      "size": 1332,
+      "sha256": "d2675a719b61e6ae9bee14a3672e1be72f9034c553e514bac3163fbaea8a8758"
+    },
+    {
+      "path": "excerpts/candidate-rail-wheel.txt",
+      "size": 1815,
+      "sha256": "4e988f86aab7575fe59e11b5f3787139e180bf46e6123d47961992c4486aa586"
+    },
+    {
+      "path": "excerpts/candidate-refusal-consume.txt",
+      "size": 1010,
+      "sha256": "f581f9f31c1f6189977cc4f049d102814d56b7eebd871dce528392868816de19"
+    },
+    {
+      "path": "excerpts/candidate-refusal-tooltip.txt",
+      "size": 728,
+      "sha256": "4231ae428c3780c59de86300ac57f45408ab03ff4088da6ac9a9f5af106f522c"
+    },
+    {
+      "path": "excerpts/candidate-settled-upload.txt",
+      "size": 1497,
+      "sha256": "72d207cbf23194403bc0a8148548f099d800860a7f7604554cc5d65ba734e36c"
+    },
+    {
+      "path": "excerpts/candidate-submit-echo.txt",
+      "size": 8104,
+      "sha256": "b14cbfc95e3c65ce4fb3b35956ded8ff6300b6fbe0159e332da53dabc31a4f30"
+    },
+    {
+      "path": "excerpts/candidate-sync-projection.txt",
+      "size": 1496,
+      "sha256": "163f05d56de9ebf6d87af09767253f584a590342cb0b1c5462cd18f47bb38ddd"
+    },
+    {
+      "path": "excerpts/candidate-upload-error-map.txt",
+      "size": 768,
+      "sha256": "73d799e0cf91aeda5b2123f6d4f891dd71dfaf5364a3ef36472034608d1beafc"
+    },
+    {
+      "path": "excerpts/candidate-upload-receipt-type.txt",
+      "size": 966,
+      "sha256": "cfa90dfdbf7ea153eb1a836c82f67fdd562620846ef03cbc4203fc0294dbbd5b"
+    },
+    {
+      "path": "excerpts/candidate-wheel-helper.txt",
+      "size": 1125,
+      "sha256": "aa5357907c550ed94807401e961d8074c4dad8da88af89ad0fb56a924dc1815d"
+    },
+    {
+      "path": "excerpts/canonical-image-general-publish.txt",
+      "size": 1938,
+      "sha256": "f38bcf5650fdb899069e530c49ad0e6f69515bc08997e085cc8e0a0a837750a1"
+    },
+    {
+      "path": "excerpts/canonical-publish-sync.txt",
+      "size": 3877,
+      "sha256": "c8c1b224d91019ab8952e80692bfdee5129c6dc7c439df1e929923223ef6518c"
+    },
+    {
+      "path": "file-hash-comparison.json",
+      "size": 3094,
+      "sha256": "bd6fd519cfb6759b21724b39e7689fc35b25bfdc191da559127b39979e330859"
+    },
+    {
+      "path": "find-window.swift",
+      "size": 734,
+      "sha256": "bacf32470e4ba270bb519e26be1f3d951c0b5212ae0bb337e10ae97436db1285"
+    },
+    {
+      "path": "fleet55-to-candidate-all-files.txt",
+      "size": 1532,
+      "sha256": "1aa9f16d90db0331776118c8e95ede6098aa98f6bd63274b421fa3bcd097fbae"
+    },
+    {
+      "path": "fleet55-to-candidate-attachment-term-diff-lines.txt",
+      "size": 166,
+      "sha256": "6ea2848f325cb5572777d6f0510d7c1af10ffd079f44276bdbe70ddd9b413357"
+    },
+    {
+      "path": "fleet55-to-candidate-relevant.diff",
+      "size": 15694,
+      "sha256": "511d554ca1a7c12676bc6d5e08db1e7354ac357f4b0c9bb581eadc0aa3ab4b73"
+    },
+    {
+      "path": "logs/runtime-actions.jsonl",
+      "size": 411,
+      "sha256": "d329bb5fd1295e03f212744f9ad3a0efe8c7f0ebc4ef010f586893a8c7c9bc2f"
+    },
+    {
+      "path": "macgui.py",
+      "size": 3508,
+      "sha256": "a52b022338f25909941d6645b89a493269e7379e55cdebdb79acff1faf839b71"
+    },
+    {
+      "path": "main-inputbar-fleet55-to-candidate-zero-context.diff",
+      "size": 6551,
+      "sha256": "7cad2909aed133310aa6783f4229a16d8ba7ddb171b96d505b1d6dee026be797"
+    },
+    {
+      "path": "mechanical-comparison.json",
+      "size": 3783,
+      "sha256": "9e70064f684a49d424150a5d24ce198c1f1af10f3aa179ed081ae4fe174adb37"
+    },
+    {
+      "path": "oracle-excerpt-index.json",
+      "size": 2373,
+      "sha256": "b6b7108bc764384219e6e3c731671bc44f80dc315923fb9b5f243a90b1bc1259"
+    },
+    {
+      "path": "oracle-excerpts/oracle-apply-classification.txt",
+      "size": 3416,
+      "sha256": "eafe8008e476698225f7cdadbc966a1a08c7489d7226d8c58ab3f5c3978f08ca"
+    },
+    {
+      "path": "oracle-excerpts/oracle-attachment-rail.txt",
+      "size": 2288,
+      "sha256": "2c8559cc5b74e986db0d6d8244d4e0e2c449ebfc5ae67c4750891cd974c692c6"
+    },
+    {
+      "path": "oracle-excerpts/oracle-composer-attachments.txt",
+      "size": 4437,
+      "sha256": "5647bcc5ee2c05924e5e681638a69bbafcb967b0c4e95ad1e25773ec539e3cd0"
+    },
+    {
+      "path": "oracle-excerpts/oracle-drop-events.txt",
+      "size": 4803,
+      "sha256": "3053a9ce6f3003b78f7e0d597bf18c5f1ad4d89396077c30ece6a3686c668bb3"
+    },
+    {
+      "path": "oracle-excerpts/oracle-file-intake.txt",
+      "size": 4898,
+      "sha256": "926bda2a88507b7c5f26006d7bfdfb3407193f1c8981b05ccb5bf11ab89f08eb"
+    },
+    {
+      "path": "oracle-excerpts/oracle-file-store.txt",
+      "size": 2430,
+      "sha256": "ab26dc423b65607d7758917a34fd861995c3a3ef441c1ca5e0c6985436826a82"
+    },
+    {
+      "path": "oracle-excerpts/oracle-inputbar-drop-gate.txt",
+      "size": 3024,
+      "sha256": "4c4184bc00130d7f6c143e6c5664ae6468399a36b2723e4d47acf10ddcf398c4"
+    },
+    {
+      "path": "oracle-excerpts/oracle-inputbar-upload-copy.txt",
+      "size": 2046,
+      "sha256": "23902c1455c90a7b554f9c47165e92736c3a6100bd6faeef6748bfa4bb6a1123"
+    },
+    {
+      "path": "oracle-excerpts/oracle-keymap-paste.txt",
+      "size": 1606,
+      "sha256": "254d296e8291b29b70463292092b08b2479446615b25d4347ccbb006228f4091"
+    },
+    {
+      "path": "oracle-excerpts/oracle-service-echo.txt",
+      "size": 2395,
+      "sha256": "4021eb8666a0cfe5eba9255b7f2e4d30cc4e6e7d633b7c98092f3dc8365f1341"
+    },
+    {
+      "path": "oracle-excerpts/oracle-service-refusal.txt",
+      "size": 2451,
+      "sha256": "33d3db5af85be9c0081d55ce766e94362a104b3bdb84e9a491495d39aad388ea"
+    },
+    {
+      "path": "oracle-excerpts/oracle-store-dedup.txt",
+      "size": 5963,
+      "sha256": "7dbb1acf998bfa3da300eece6b29226d190e24a95d289fa94b7547466416e46a"
+    },
+    {
+      "path": "oracle-excerpts/oracle-store-save.txt",
+      "size": 4181,
+      "sha256": "bbed13a1a35c8a3011d0ba2d09b4d28b2ee6805b30e95978649dad4311502664"
+    },
+    {
+      "path": "oracle-mechanical-comparison.json",
+      "size": 8425,
+      "sha256": "5800a921e33d58dae7816937a4ab27b8137463d115abeb3a6f7e1edaa52b4edd"
+    },
+    {
+      "path": "pass-fail-matrix.json",
+      "size": 2109,
+      "sha256": "d95196fee6e18fa5ed2f311349c6288a51552f0f5405a331208181574a76851e"
+    },
+    {
+      "path": "result.json",
+      "size": 18180,
+      "sha256": "612b48bd95935d74bb391566de9eb51b3d4168085ca9008ae6a0b1e313441454"
+    },
+    {
+      "path": "runtime-lock-attempt.json",
+      "size": 525,
+      "sha256": "b24a8a4e930ab0e418f601fc8252c29ecb0a97085ae04b39587fdaa6cb01308a"
+    },
+    {
+      "path": "runtime-results.json",
+      "size": 1132,
+      "sha256": "19b2d5eb95bb10171af398245db3e6b12b677bbb8b37879a09a1f187be4ca1cc"
+    },
+    {
+      "path": "runtime_paste_probe.py",
+      "size": 12508,
+      "sha256": "4606bd11f8283095fd0695a8b9da78e9812b15a0f5f112e0d558198ed2b12959"
+    },
+    {
+      "path": "seed-settings.json",
+      "size": 577,
+      "sha256": "2317dd36b45efd2b7ab88d3f1154785fcdc1716175a1b73c83eaf4fb0334c3fc"
+    },
+    {
+      "path": "usage-grep.txt",
+      "size": 8730,
+      "sha256": "8d979d3ea9bfeddbf3826014ccd6fe5a24fbb26124a2ac9762b5a5ac4636868c"
+    }
+  ]
+}

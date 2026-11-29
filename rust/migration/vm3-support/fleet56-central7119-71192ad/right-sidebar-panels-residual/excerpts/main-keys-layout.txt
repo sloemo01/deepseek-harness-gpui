@@ -1,0 +1,50 @@
+--- rust/apps/dsh-gpui/src/main.rs:20617-20625 right panel width solve
+20617:         let terminal_requested = if terminal_expanded {
+20618:             if self.terminal_sidebar.layout.width_customized {
+20619:                 self.terminal_sidebar.layout.width
+20620:             } else {
+20621:                 layout::RIGHTBAR_MIN.max((viewport * layout::RIGHTBAR_DEFAULT_RATIO).round())
+20622:             }
+20623:         } else {
+20624:             0.0
+20625:         };
+--- rust/apps/dsh-gpui/src/main.rs:21210-21231 shell key bindings
+21210: fn shell_key_bindings(command_keys: bool) -> Vec<KeyBinding> {
+21211:     let mut bindings = Vec::new();
+21212:     if command_keys {
+21213:         bindings.extend([
+21214:             KeyBinding::new("secondary-b", ToggleSidebar, None),
+21215:             KeyBinding::new("secondary-n", NewSession, None),
+21216:         ]);
+21217:     }
+21218:     bindings.extend([
+21219:         KeyBinding::new("tab", FocusNext, None),
+21220:         KeyBinding::new("shift-tab", FocusPrevious, None),
+21221:     ]);
+21222:     if command_keys {
+21223:         bindings.extend([
+21224:             KeyBinding::new("secondary-j", ToggleTerminal, None),
+21225:             KeyBinding::new("secondary-t", NewTerminal, None),
+21226:             KeyBinding::new("secondary-shift-f", ToggleFiles, None),
+21227:         ]);
+21228:     }
+21229:     bindings.push(KeyBinding::new("cmd-q", Quit, None));
+21230:     bindings
+21231: }
+--- rust/apps/dsh-gpui/src/main.rs:21275-21290 application key binding array
+21275:         cx.bind_keys([
+21276:             KeyBinding::new("secondary-b", ToggleSidebar, None),
+21277:             KeyBinding::new("secondary-n", NewSession, None),
+21278:             KeyBinding::new("tab", FocusNext, None),
+21279:             KeyBinding::new("shift-tab", FocusPrevious, None),
+21280:             KeyBinding::new("escape", CloseDrawer, None),
+21281:             KeyBinding::new("secondary-j", ToggleTerminal, None),
+21282:             KeyBinding::new("ctrl-`", NewTerminal, None),
+21283:             KeyBinding::new("secondary-shift-f", ToggleFiles, None),
+21284:             KeyBinding::new("cmd-q", Quit, None),
+21285:         ]);
+21286:         cx.bind_keys(shell_key_bindings(true));
+21287:         {
+21288:             let launch = launch.clone();
+21289:             cx.on_action(move |_: &Quit, cx| {
+21290:                 let stopped = launch.quit();

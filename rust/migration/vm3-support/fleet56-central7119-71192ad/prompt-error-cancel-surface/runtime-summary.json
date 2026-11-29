@@ -1,0 +1,27 @@
+{
+  "active_stop_detected": false,
+  "app_pid": null,
+  "attempted": true,
+  "backend_ready": null,
+  "binary_verified_at": "2026-11-29T13:14:19.402571Z",
+  "blue_probe_count": 0,
+  "cancel_specific_result": "blocked-lock-contention",
+  "cancel_trace_lines": [],
+  "driver_exitcode": "terminated-by-lane-after-serialized-lock-contention-before-acquisition",
+  "host_children_killed": 0,
+  "launched_at": null,
+  "lock": {
+    "acquired": false,
+    "acquired_at": null,
+    "owner_pid": null,
+    "path": "/tmp/dsh56-runtime-lock",
+    "released_at": null,
+    "timeout": false
+  },
+  "post_failure_screenshots_byte_identical": false,
+  "reason": "The exact fresh binaries were hash-verified, but the lane did not acquire /tmp/dsh56-runtime-lock within the serialized runtime attempt window; no dsh/dsh-gui process was launched. This does not weaken the exact-source defect proof because the relevant implementation is byte-identical to the fleet55 residual path.",
+  "screenshot_files": [],
+  "screenshot_times": [],
+  "script_started_at": "2026-11-29T13:14:19.344581Z",
+  "stop_click_events": []
+}

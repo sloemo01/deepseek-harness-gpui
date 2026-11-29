@@ -1,0 +1,12 @@
+# commands executed for static evidence (exact wording as shell invocations; output files in this directory)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/prompt-error-cancel-surface
+cat /Users/devin/dsh-fleet56-runtime/build-manifest.json
+python3 - <<PY ... sha256/size verification of /Users/devin/dsh-fleet56-runtime/dsh and dsh-gpui ... PY
+cd /Users/devin/repos/deepseek-harness-gpui && git cat-file -e 71192adb8480ad4c6102f808a241edc620829e61^{commit}
+git diff --stat 973e20525b92dc7cd03d9f693c4dac30531dc9eb 71192adb8480ad4c6102f808a241edc620829e61 -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-conversation/src/units/u119c rust/crates/api/session-controller/src/units/u003
+git grep -n -E "prompt_error|PromptError|promptError" 71192adb8480ad4c6102f808a241edc620829e61 -- rust/apps
+git grep -n -E "prompt_error_text|prompt_error_toast_text|PromptErrorSurface" 71192adb8480ad4c6102f808a241edc620829e61 -- rust/apps
+git grep -n -E "prompt_error_text|prompt_error_toast_text|PromptErrorSurface" 71192adb8480ad4c6102f808a241edc620829e61 -- rust
+git show 71192adb8480ad4c6102f808a241edc620829e61:<path> | nl -ba | sed -n <focused ranges>  # exact immutable candidate excerpts
+cd /Users/devin/repos/deepseek-harness && git rev-parse HEAD && nl -ba <oracle files> | sed -n <focused ranges>
+python3 .../run-runtime.py > runtime-driver.stdout.log 2> runtime-driver.stderr.log  # NVIDIA_NIM_API_KEY supplied by secret reference, never written

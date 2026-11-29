@@ -1,0 +1,12 @@
+{
+  "checked_at": "2026-11-29T13:14:36.936596Z",
+  "decision": "runtime GUI/app probe not launched; lock directory is owned by another lane and this lane never steals it",
+  "entries": [
+    "owner"
+  ],
+  "owner_raw_utf8": "lane=workspace-rows-icons-visual fleet56 pid=56583 token=1795958030710808000\nacquired=2026-11-29T13:14:34.046664Z\n",
+  "path": "/tmp/dsh56-runtime-lock",
+  "pid_process_alive": true,
+  "pid_raw_utf8": "56583\n",
+  "present": true
+}

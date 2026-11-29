@@ -1,0 +1,9 @@
+{
+  "initialized": true,
+  "defaultWorkspaceId": "b0cb765e-7487-43ed-b1e6-765ada75f1fc",
+  "workspaceIds": [
+    "b0cb765e-7487-43ed-b1e6-765ada75f1fc"
+  ],
+  "archivedSessionIds": [],
+  "pinnedSessionIds": []
+}

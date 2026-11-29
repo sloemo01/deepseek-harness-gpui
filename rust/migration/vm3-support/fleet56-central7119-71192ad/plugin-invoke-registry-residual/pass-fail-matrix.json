@@ -1,0 +1,120 @@
+[
+  {
+    "surface": "booted-profile JS ctx.tools.register mirroring into production model registry",
+    "result": "pass",
+    "fleet55": "pass retained",
+    "evidence": "factories.rs mounts JS_TOOL_MIRROR; desktop extracts booted ToolRegistry and backend profile tooling consumes it"
+  },
+  {
+    "surface": "mirrored tool live Agent projection",
+    "result": "pass",
+    "fleet55": "pass retained",
+    "evidence": "node_worker.rs resolves agents/resolveToolAgent and uses mirrorAgent for scoped live tool invocations"
+  },
+  {
+    "surface": "mirrored tool deferContext/concludeTurn effects",
+    "result": "fail",
+    "fleet55": "residual",
+    "defect": "F56-PIR-D5",
+    "evidence": "worker returns deferredContexts/concludesTurn; native mirror returns only outcome.value"
+  },
+  {
+    "surface": "mirrored tool registration options/function facets",
+    "result": "fail",
+    "fleet55": "residual",
+    "defect": "F56-PIR-D6",
+    "evidence": "capture omits options.when; native mirror hard-codes presentation/project/finalize/concurrency/present facets None"
+  },
+  {
+    "surface": "post-activation tool registration live mirroring",
+    "result": "fail",
+    "fleet55": "residual",
+    "defect": "F56-PIR-D8",
+    "evidence": "capture arrays serialize once at activation completion; no tools/register hostServiceCall"
+  },
+  {
+    "surface": "post-activation command registration live mirroring",
+    "result": "fail",
+    "fleet55": "residual",
+    "defect": "F56-PIR-D8",
+    "evidence": "capture arrays serialize once at activation completion; no commands/register hostServiceCall"
+  },
+  {
+    "surface": "commands/list production catalog reads booted registry rather than detached registry",
+    "result": "pass-static",
+    "fleet55": "pass retained",
+    "evidence": "desktop extracts booted commands service; backend uses options/profile command_runtime"
+  },
+  {
+    "surface": "commands/execute production endpoint",
+    "result": "pass",
+    "fleet55": "pass retained/runtime-confirmed",
+    "evidence": "HTTP 200, not 404; result ok=true"
+  },
+  {
+    "surface": "mirrored command live Agent authority",
+    "result": "fail",
+    "fleet55": "residual/runtime-confirmed",
+    "defect": "F56-PIR-D2",
+    "evidence": "bare /goal returns generic invalid-state error instead of oracle no-goal success"
+  },
+  {
+    "surface": "command attachment admission production wiring",
+    "result": "fail",
+    "fleet55": "residual/runtime-confirmed",
+    "defect": "F56-PIR-D7",
+    "evidence": "image /goal probe returns no attachment store composed"
+  },
+  {
+    "surface": "first commands/list immediately after session/create",
+    "result": "fail",
+    "fleet55": "changed residual/runtime-confirmed",
+    "defect": "F56-PIR-D9",
+    "evidence": "names export/feedback/permission only; oracle compact/export/feedback/goal/permission/plan"
+  },
+  {
+    "surface": "commands/list after execute-triggered live-agent resume",
+    "result": "pass-after-trigger",
+    "fleet55": "new clarifying evidence, not a fix",
+    "evidence": "exact oracle catalog equality true after /goal execute"
+  },
+  {
+    "surface": "plugin_manager model tool registration",
+    "result": "pass-registration",
+    "fleet55": "pass retained",
+    "evidence": "desktop runtime_boot.rs and web dsh-web.rs register PluginManagerToolNativeFactory"
+  },
+  {
+    "surface": "plugin_manager authorization/approval behavior",
+    "result": "fail",
+    "fleet55": "residual",
+    "defect": "F56-PIR-D1",
+    "evidence": "PluginManagerAuthorization grep confined to tools.rs; missing service returns APPROVAL_UNAVAILABLE before even list actions"
+  },
+  {
+    "surface": "pluginManager/* UI remote namespace",
+    "result": "pass",
+    "fleet55": "pass retained",
+    "evidence": "15 Rust METHODS exactly match oracle @Remote order"
+  },
+  {
+    "surface": "Standard profile command/plugin composition source",
+    "result": "fail",
+    "fleet55": "residual",
+    "defect": "F56-PIR-D4",
+    "evidence": "candidate embedded standard.patch.yml sets applyPatch true unlike oracle false"
+  },
+  {
+    "surface": "chat command lifecycle state mapping",
+    "result": "partial-pass",
+    "fleet55": "partial pass retained",
+    "evidence": "u115a maps running/ok/error and extracts multiline body"
+  },
+  {
+    "surface": "chat command multiline body disclosure/visual parity",
+    "result": "fail",
+    "fleet55": "residual",
+    "defect": "F56-PIR-D3",
+    "evidence": "u126a oracle-shaped renderer is unreferenced; live u115a always prints body without disclosure/icon/shimmer semantics"
+  }
+]

@@ -1,0 +1,3 @@
+$ git diff --name-only 973e205..71192adb -- packages vendor native python apps docs scripts snapshots
+end-of-diff
+interpretation: zero output before end-of-diff means every legacy TypeScript payload input path is unchanged across the two candidates; combined with identical sourceRoot, the legacy payload generation key remains 0fbfbaab0731e7a9442e6a3a

@@ -1,0 +1,11 @@
+# Exact commands used by this lane (all read-only except artifact writes and serialized probe temp state)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/slash-enter-execution-residual
+cat /Users/devin/dsh-fleet56-runtime/build-manifest.json
+python3 <binary sha256/mtime verification snippet>  # output: logs/binary-verification.json
+cd /Users/devin/repos/deepseek-harness-gpui && git cat-file -t 71192adb8480ad4c6102f808a241edc620829e61
+cd /Users/devin/repos/deepseek-harness-gpui && git diff --stat 973e20525b92dc7cd03d9f693c4dac30531dc9eb 71192adb8480ad4c6102f808a241edc620829e61 -- <slash-relevant-files>
+cd /Users/devin/repos/deepseek-harness && git rev-parse HEAD  # 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/slash-enter-execution-residual/collect_static.py
+cd /Users/devin/repos/deepseek-harness-gpui && git show 71192adb8480ad4c6102f808a241edc620829e61:<path> | nl -ba | sed -n <focused ranges>  # outputs in logs/*excerpts*.txt and candidate-excerpts.txt
+cd /Users/devin/repos/deepseek-harness && git show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:<oracle-path> | nl -ba | sed -n <focused ranges>  # output: oracle-excerpts.txt
+DSH56_LOCK_WAIT_SECONDS=75 python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/slash-enter-execution-residual/runtime_backend_probe.py

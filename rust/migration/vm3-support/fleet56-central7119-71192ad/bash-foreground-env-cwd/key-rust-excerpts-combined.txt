@@ -1,0 +1,472 @@
+===sandbox_factories.txt
+--- native factory registration: required services omit workingDirectory lines 675-718 ---
+   675	    registry.register_default("@deepseek-ai/dsh-shell-env", Arc::new(ShellEnvFactory));
+   676	    registry.register_default(
+   677	        "@deepseek-ai/dsh-bash-sandbox",
+   678	        Arc::new(BashSandboxFactory([
+   679	            "subprocess".into(),
+   680	            "sandbox".into(),
+   681	            "sandboxPolicy".into(),
+   682	        ])),
+   683	    );
+   684	    registry.register_default(
+   685	        "@deepseek-ai/dsh-pwsh-sandbox",
+   686	        Arc::new(PwshSandboxFactory([
+   687	            "subprocess".into(),
+   688	            "sandbox".into(),
+   689	            "sandboxPolicy".into(),
+   690	        ])),
+   691	    );
+   692	    registry.register_default(
+   693	        "@deepseek-ai/dsh-tool-bash",
+   694	        Arc::new(ShellToolFactory {
+   695	            kind: ShellToolKind::Bash,
+   696	            required: [
+   697	                "tools".into(),
+   698	                "shell".into(),
+   699	                "systemPrompt".into(),
+   700	                "shellEnv".into(),
+   701	                "sandboxPolicy".into(),
+   702	            ],
+   703	        }),
+   704	    );
+   705	    registry.register_default(
+   706	        "@deepseek-ai/dsh-tool-pwsh",
+   707	        Arc::new(ShellToolFactory {
+   708	            kind: ShellToolKind::Pwsh,
+   709	            required: [
+   710	                "tools".into(),
+   711	                "shell".into(),
+   712	                "systemPrompt".into(),
+   713	                "shellEnv".into(),
+   714	                "sandboxPolicy".into(),
+   715	            ],
+   716	        }),
+   717	    );
+   718	}
+
+--- model-facing description, timeout/run_in_background schema, output schema lines 770-860 ---
+   770	    let shell = match kind {
+   771	        ShellToolKind::Bash => "bash",
+   772	        ShellToolKind::Pwsh => "pwsh",
+   773	    };
+   774	    format!(
+   775	        "Execute a {shell} command (`{shell} -c`) and return its stdout/stderr. Each call runs in a fresh shell; pass `workdir` instead of using `cd`. Managed `$DSH_*` variables expose current harness environment facts. Long output is truncated to its tail; the full output is saved to a file whose path is reported when available. Provide `description` before `command` in the arguments. Before any delete or move, verify that the resolved absolute target path is the intended one; never run it against a computed path you have not checked. An unset variable expands to an empty string, so guard variables in such paths with `${{VAR:?}}`. Commands may run under a file sandbox; a blocked file operation is reported as `[sandbox: file access denied under <mode> mode]`, a policy denial: do not retry another way."
+   776	    )
+   777	}
+   778	
+   779	fn shell_parameters(kind: ShellToolKind) -> Map<String, Value> {
+   780	    let command_name = kind.tool_name();
+   781	    json!({
+   782	        "type": "object",
+   783	        "additionalProperties": false,
+   784	        "required": ["description", "command"],
+   785	        "properties": {
+   786	            "description": {
+   787	                "type": "string",
+   788	                "description": "Clear, concise description of what this command does in active voice, 5-10 words (shown in the UI). Examples: \"ls\" → \"List files in current directory\"; \"git status\" → \"Show working tree status\"; \"npm install\" → \"Install package dependencies\"."
+   789	            },
+   790	            "command": {
+   791	                "type": "string",
+   792	                "description": format!("The {command_name} command to execute.")
+   793	            },
+   794	            "timeoutMs": {
+   795	                "type": "number",
+   796	                "description": "Timeout in milliseconds. The executor applies its configured default and cap, and kills the command on expiry."
+   797	            },
+   798	            "workdir": {
+   799	                "type": "string",
+   800	                "description": "Working directory for this command. Defaults to the session workspace; a relative path is resolved against it."
+   801	            },
+   802	            "run_in_background": {
+   803	                "type": "boolean",
+   804	                "description": "Run this command as a background job and return immediately. Use the job tools to read output, wait, or kill it."
+   805	            },
+   806	            "sandbox_permissions": {
+   807	                "type": "string",
+   808	                "enum": ["workspace-write", "danger-full-access"],
+   809	                "description": dsh_sandbox_sandbox::units::u110b::sandbox_permissions_description(kind.subject())
+   810	            },
+   811	            "justification": {
+   812	                "type": "string",
+   813	                "description": "Required with sandbox_permissions: one sentence for the user explaining why this exact command needs the wider access. Use the language of the user’s current request."
+   814	            }
+   815	        }
+   816	    })
+   817	    .as_object()
+   818	    .expect("shell parameters object")
+   819	    .clone()
+   820	}
+   821	
+   822	fn stream_schema() -> Value {
+   823	    json!({
+   824	        "type": "object",
+   825	        "additionalProperties": false,
+   826	        "required": ["text", "truncated"],
+   827	        "properties": {
+   828	            "text": { "type": "string" },
+   829	            "truncated": { "type": "boolean" },
+   830	            "spillPath": { "type": "string" }
+   831	        }
+   832	    })
+   833	}
+   834	
+   835	fn shell_output_schema() -> Value {
+   836	    let foreground = json!({
+   837	        "type": "object",
+   838	        "additionalProperties": false,
+   839	        "required": ["kind", "cwd", "exitCode", "signal", "timedOut", "aborted", "timeoutMs", "stdout", "stderr"],
+   840	        "properties": {
+   841	            "kind": { "type": "string", "const": "foreground" },
+   842	            "cwd": { "type": "string" },
+   843	            "exitCode": { "oneOf": [{ "type": "number" }, { "type": "null" }] },
+   844	            "signal": { "oneOf": [{ "type": "string" }, { "type": "null" }] },
+   845	            "timedOut": { "type": "boolean" },
+   846	            "aborted": { "type": "boolean" },
+   847	            "stopped": { "type": "string" },
+   848	            "timeoutMs": { "type": "number" },
+   849	            "stdout": stream_schema(),
+   850	            "stderr": stream_schema(),
+   851	            "sandbox": {
+   852	                "type": "object",
+   853	                "additionalProperties": false,
+   854	                "required": ["mode", "denied"],
+   855	                "properties": {
+   856	                    "mode": { "type": "string" },
+   857	                    "denied": { "type": "boolean" },
+   858	                    "enforcement": { "type": "string" },
+   859	                    "runnerFailed": { "type": "boolean" }
+   860	                }
+
+--- bash normalization hard-codes stream spill fields to None lines 920-968 ---
+   920	struct NormalizedShellResult {
+   921	    cwd: PathBuf,
+   922	    exit_code: Option<i32>,
+   923	    signal: Option<String>,
+   924	    timed_out: bool,
+   925	    aborted: bool,
+   926	    timeout_ms: u64,
+   927	    stdout_text: String,
+   928	    stdout_truncated: bool,
+   929	    stdout_spill: Option<PathBuf>,
+   930	    stderr_text: String,
+   931	    stderr_truncated: bool,
+   932	    stderr_spill: Option<PathBuf>,
+   933	    sandbox_mode: Option<SandboxMode>,
+   934	    sandbox_denied: bool,
+   935	    sandbox_enforcement: Option<dsh_sandbox_sandbox::units::u110b::Enforcement>,
+   936	    sandbox_runner_failed: bool,
+   937	}
+   938	
+   939	impl NormalizedShellResult {
+   940	    fn from_bash(cwd: PathBuf, result: BashRunResult) -> Self {
+   941	        Self {
+   942	            cwd,
+   943	            exit_code: result.exit_code,
+   944	            signal: result.signal.map(signal_name),
+   945	            timed_out: result.timed_out,
+   946	            aborted: result.aborted,
+   947	            timeout_ms: u64::try_from(result.timeout_ms()).unwrap_or(u64::MAX),
+   948	            stdout_text: result.stdout.text,
+   949	            stdout_truncated: result.stdout.truncated,
+   950	            stdout_spill: None,
+   951	            stderr_text: result.stderr.text,
+   952	            stderr_truncated: result.stderr.truncated,
+   953	            stderr_spill: None,
+   954	            sandbox_mode: result.sandbox.as_ref().map(|sandbox| sandbox.mode),
+   955	            sandbox_denied: result
+   956	                .sandbox
+   957	                .as_ref()
+   958	                .is_some_and(|sandbox| sandbox.denied),
+   959	            sandbox_enforcement: result
+   960	                .sandbox
+   961	                .as_ref()
+   962	                .and_then(|sandbox| sandbox.enforcement),
+   963	            sandbox_runner_failed: result
+   964	                .sandbox
+   965	                .as_ref()
+   966	                .is_some_and(|sandbox| sandbox.runner_failed),
+   967	        }
+   968	    }
+
+--- stream value and renderer truncation spill fallback lines 1003-1066 ---
+  1003	    fn stream(text: &str, truncated: bool, spill: Option<&PathBuf>) -> Value {
+  1004	        let mut stream = json!({ "text": text, "truncated": truncated });
+  1005	        if truncated {
+  1006	            stream["spillPath"] = spill
+  1007	                .map(|path| json!(path.to_string_lossy()))
+  1008	                .unwrap_or(Value::Null);
+  1009	            if stream["spillPath"].is_null() {
+  1010	                stream
+  1011	                    .as_object_mut()
+  1012	                    .expect("stream object")
+  1013	                    .remove("spillPath");
+  1014	            }
+  1015	        } else if let Some(path) = spill {
+  1016	            stream["spillPath"] = json!(path.to_string_lossy());
+  1017	        }
+  1018	        stream
+  1019	    }
+  1020	
+  1021	    fn to_value(&self) -> Value {
+  1022	        let mut value = json!({
+  1023	            "kind": "foreground",
+  1024	            "cwd": self.cwd.to_string_lossy(),
+  1025	            "exitCode": self.exit_code,
+  1026	            "signal": self.signal,
+  1027	            "timedOut": self.timed_out,
+  1028	            "aborted": self.aborted,
+  1029	            "timeoutMs": self.timeout_ms,
+  1030	            "stdout": Self::stream(&self.stdout_text, self.stdout_truncated, self.stdout_spill.as_ref()),
+  1031	            "stderr": Self::stream(&self.stderr_text, self.stderr_truncated, self.stderr_spill.as_ref()),
+  1032	        });
+  1033	        if let Some(mode) = self.sandbox_mode {
+  1034	            let mut sandbox = json!({ "mode": mode.as_str(), "denied": self.sandbox_denied });
+  1035	            if let Some(enforcement) = self.sandbox_enforcement {
+  1036	                sandbox["enforcement"] = json!(match enforcement {
+  1037	                    dsh_sandbox_sandbox::units::u110b::Enforcement::Full => "full",
+  1038	                    dsh_sandbox_sandbox::units::u110b::Enforcement::Partial => "partial",
+  1039	                });
+  1040	            }
+  1041	            if self.sandbox_runner_failed {
+  1042	                sandbox["runnerFailed"] = json!(true);
+  1043	            }
+  1044	            value["sandbox"] = sandbox;
+  1045	        }
+  1046	        value
+  1047	    }
+  1048	}
+  1049	
+  1050	fn rendered_stream(stream: Option<&Value>) -> String {
+  1051	    let Some(stream) = stream else {
+===bash_sandbox.txt
+--- executor result stream types have no spill field lines 650-681 ---
+   650	    pub stdout_max_bytes: usize,
+   651	    pub cancellation: CancellationToken,
+   652	    pub stdin: Option<Vec<u8>>,
+   653	    pub env: BTreeMap<OsString, OsString>,
+   654	    pub sandbox_policy: SandboxExecutionPolicy,
+   655	}
+   656	
+   657	impl BashExecSpec {
+   658	    pub fn timeout(&self) -> Duration {
+   659	        self.timeout
+   660	    }
+   661	}
+   662	
+   663	/// Final captured stream in the model-facing shape.
+   664	#[derive(Debug, Clone, Default, PartialEq, Eq)]
+   665	pub struct CollectedOutput {
+   666	    pub text: String,
+   667	    pub truncated: bool,
+   668	}
+   669	
+   670	/// Settled foreground result.
+   671	#[derive(Debug, Clone, PartialEq, Eq)]
+   672	pub struct BashRunResult {
+   673	    pub exit_code: Option<i32>,
+   674	    /// Native signal number on Unix.
+   675	    pub signal: Option<i32>,
+   676	    pub timed_out: bool,
+   677	    pub aborted: bool,
+   678	    pub timeout: Duration,
+   679	    pub stdout: CollectedOutput,
+   680	    pub stderr: CollectedOutput,
+   681	    pub sandbox: Option<ShellSandboxInfo>,
+
+--- final collection emits only text/truncated lines 1290-1305 ---
+  1290	            }),
+  1291	        })
+  1292	    }
+  1293	}
+  1294	
+  1295	fn collected(read: OutputRead) -> CollectedOutput {
+  1296	    CollectedOutput {
+  1297	        text: String::from_utf8_lossy(&read.bytes).into_owned(),
+  1298	        truncated: read.lossy,
+  1299	    }
+  1300	}
+  1301	
+  1302	fn parse_mode(mode: &str) -> Option<SandboxMode> {
+  1303	    match mode {
+  1304	        "read-only" => Some(SandboxMode::ReadOnly),
+  1305	        "workspace-write" => Some(SandboxMode::WorkspaceWrite),
+
+===shell_env.txt
+--- execution fact input shape lines 136-153 ---
+   136	
+   137	/// Back-compatible concise name for [`BashEnvVariableInfo`].
+   138	pub type Variable = BashEnvVariableInfo;
+   139	
+   140	#[derive(Default)]
+   141	pub struct ExecutionFacts<'a> {
+   142	    pub session_id: Option<&'a str>,
+   143	    pub profile: Option<ProfileFacts<'a>>,
+   144	    pub node_executable: Option<&'a Path>,
+   145	}
+   146	
+   147	pub struct ProfileFacts<'a> {
+   148	    pub name: &'a str,
+   149	    pub directory: &'a Path,
+   150	    pub install_anchor: &'a Path,
+   151	}
+   152	
+   153	pub trait Contributor: Send + Sync {
+
+--- collector supports home/shell/session/profile/install/node facts lines 334-377 ---
+   334	    pub fn collect(&self, facts: &ExecutionFacts<'_>) -> Result<ManagedEnvironment, ShellEnvError> {
+   335	        let contributions = self
+   336	            .contributors
+   337	            .lock()
+   338	            .expect("shell environment registry")
+   339	            .clone();
+   340	        let mut values = ManagedEnvironment::from([
+   341	            (DSH_HOME_ENV.into(), self.home.as_os_str().into()),
+   342	            (DSH_SHELL_KEY.into(), "1".into()),
+   343	        ]);
+   344	        if let Some(session_id) = facts.session_id {
+   345	            values.insert(DSH_SESSION_ID_KEY.into(), session_id.into());
+   346	        }
+   347	        if let Some(profile) = &facts.profile {
+   348	            values.insert(DSH_PROFILE_KEY.into(), profile.name.into());
+   349	            values.insert(
+   350	                DSH_PROFILE_DIR_KEY.into(),
+   351	                profile.directory.as_os_str().into(),
+   352	            );
+   353	            let install_dir = profile
+   354	                .install_anchor
+   355	                .parent()
+   356	                .filter(|path| !path.as_os_str().is_empty())
+   357	                .unwrap_or(Path::new("."));
+   358	            values.insert(DSH_INSTALL_DIR_KEY.into(), install_dir.as_os_str().into());
+   359	        }
+   360	        if let Some(node) = facts.node_executable {
+   361	            values.insert(DSH_NODE_EXECUTABLE_KEY.into(), node.as_os_str().into());
+   362	        }
+   363	        for (name, contribution) in contributions {
+   364	            for (key, value) in contribution.resolver.resolve(facts) {
+   365	                if !contribution.variables.contains_key(&key) {
+   366	                    return Err(ShellEnvError::new(
+   367	                        format!(
+   368	                            "bash env contributor \"{name}\" returned undeclared key \"{key}\""
+   369	                        ),
+   370	                        ShellEnvErrorCode::ContributionInvalid,
+   371	                    ));
+   372	                }
+   373	                values.insert(OsString::from(key), value.into());
+   374	            }
+   375	        }
+   376	        Ok(values)
+   377	    }
+
+===runtime_boot.txt
+--- launcher eval scope supplies profileContext name/dir lines 436-450 ---
+   436	    );
+   437	    let (environment, mut warnings) = launch_environment(&options)?;
+   438	    let scope = EvalScope {
+   439	        env: environment.values(),
+   440	        cwd: Some(options.cwd.clone()),
+   441	        dsh_home: Some(options.home.clone()),
+   442	        ..EvalScope::default()
+   443	    }
+   444	    .with_service(
+   445	        "profileContext",
+   446	        serde_json::json!({
+   447	            "name": composition.name.clone(),
+   448	            "dir": composition.directory.clone(),
+   449	        }),
+   450	    );
+
+--- plugin-manager profile facts provider includes install anchor lines 518-536 ---
+   518	    let profile_context_provider = PluginManagerProfileContextProvider {
+   519	        context: PluginManagerProfileContext {
+   520	            name: options.profile_name.clone(),
+   521	            dir: composition.directory.clone(),
+   522	            patch_path: resolution_profile.patch_path.clone(),
+   523	            install_anchor: install_anchor.clone(),
+   524	            started_bundles: resolution_profile
+   525	                .layers
+   526	                .iter()
+   527	                .map(|layer| layer.package_name.clone())
+   528	                .collect(),
+   529	            cwd: options.cwd.clone(),
+   530	            home: options.home.clone(),
+   531	            overlay_paths: options
+   532	                .overlays
+   533	                .iter()
+   534	                .map(|path| options.cwd.join(path))
+   535	                .collect(),
+   536	            telemetry_disabled_env: std::env::var("DSH_TELEMETRY_DISABLED").ok(),
+
+===base_patch_rows.txt
+--- base patch mounts working-directory lines 167-172 ---
+   167	    # Shared projection registry: subagent catalog identity (mode/label) folds
+   168	    # through its registered units, so the `list_agents` surface below fails
+   169	    # loud without it; web layers reuse this same mount for list rows.
+   170	    - id: working-directory
+   171	      name: '@deepseek-ai/dsh-working-directory'
+   172	
+
+--- base patch mounts sandbox policy/bash-sandbox/shell-env/tool-bash lines 249-289 ---
+   249	    - id: sandbox-policy
+   250	      name: '@deepseek-ai/dsh-sandbox-policy'
+   251	      config:
+   252	        mode: !!js process.env.DSH_PERMISSION_MODE ?? 'workspace-write'
+   253	        workspaceRoot: !!js process.cwd()
+   254	
+   255	    - id: bash-sandbox
+   256	      name: '@deepseek-ai/dsh-bash-sandbox'
+   257	      disabled: !!js process.platform === 'win32'
+   258	      config:
+   259	        timeoutMs: 60000
+   260	
+   261	    - id: pwsh-sandbox
+   262	      name: '@deepseek-ai/dsh-pwsh-sandbox'
+   263	      disabled: !!js process.platform !== 'win32'
+   264	
+   265	    - id: approval
+   266	      name: '@deepseek-ai/dsh-user-approval'
+   267	      config:
+   268	        policy: !!js "(process.env.DSH_PERMISSION_MODE ?? 'workspace-write') === 'danger-full-access' ? 'never' : 'ask'"
+   269	
+   270	    - id: permission
+   271	      name: '@deepseek-ai/dsh-permission-presets'
+   272	      config:
+   273	        presets:
+   274	          read-only:
+   275	            sandbox: read-only
+   276	            approval: ask
+   277	          workspace-write:
+   278	            sandbox: workspace-write
+   279	            approval: ask
+   280	          danger-full-access:
+   281	            sandbox: danger-full-access
+   282	            approval: never
+   283	
+   284	    - id: shell-env
+   285	      name: '@deepseek-ai/dsh-shell-env'
+   286	
+   287	    - id: tool-bash
+   288	      name: '@deepseek-ai/dsh-tool-bash'
+   289	      disabled: !!js process.platform === 'win32'
+
+===inventory.txt
+--- working-directory remains a legacy admission lines 714-721 ---
+   714	    LegacyAdmission {
+   715	        name: "@deepseek-ai/dsh-workflow-ptc",
+   716	        reason: "first-party product compatibility admission pending native factory implementation",
+   717	    },
+   718	    LegacyAdmission {
+   719	        name: "@deepseek-ai/dsh-working-directory",
+   720	        reason: "first-party product compatibility admission pending native factory implementation",
+   721	    },
+
+===agent_live.txt
+--- agent header is an immutable snapshot lines 466-471 ---
+   466	    }
+   467	
+   468	    /// The immutable session header snapshot.
+   469	    pub fn header(&self) -> SessionHeader {
+   470	        self.inner.session.header()
+   471	    }
+

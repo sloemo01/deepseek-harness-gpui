@@ -1,0 +1,21 @@
+# Exact lane commands/operations (timestamps in generated JSON and lock.log)
+# All inspection used exact candidate object 71192adb8480ad4c6102f808a241edc620829e61 through git show; the mutable parent checkout was never switched or edited.
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/commands-compact-export-feedback-residual
+cat /Users/devin/dsh-fleet56-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet56-runtime/dsh /Users/devin/dsh-fleet56-runtime/dsh-gpui
+git -C /Users/devin/dsh-central-baea rev-parse HEAD
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 973e20525b92dc7cd03d9f693c4dac30531dc9eb 71192adb8480ad4c6102f808a241edc620829e61 -- <relevant compact/export/feedback paths>
+git -C /Users/devin/repos/deepseek-harness-gpui diff --name-status 973e20525b92dc7cd03d9f693c4dac30531dc9eb 71192adb8480ad4c6102f808a241edc620829e61 -- <relevant compact/export/feedback paths>
+git -C /Users/devin/repos/deepseek-harness-gpui show 71192adb8480ad4c6102f808a241edc620829e61:<path>   # repeated for every candidate excerpt/fact in static-analysis.json
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/commands-compact-export-feedback-residual/collect_static.py
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/commands-compact-export-feedback-residual/run_when_lock_free.py
+# run_when_lock_free.py acquired /tmp/dsh56-runtime-lock by mkdir at 2026-11-29T13:15:02Z, wrote owner/pid, then ran:
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/commands-compact-export-feedback-residual/validate_runtime.py
+# validate_runtime.py posix-spawned (argv exact):
+/Users/devin/dsh-fleet56-runtime/dsh desktop-host /Users/devin/dsh-central-baea /tmp/dsh56-cef-residual-<random>/project
+# with cwd /tmp/dsh56-cef-residual-<random>/workspace and DSH_HOME /tmp/dsh56-cef-residual-<random>/home; fd 3 was the production control socket.
+# HTTP probe shapes are recorded verbatim in runtime-evidence.jsonl and cef56-*-response.json.
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/commands-compact-export-feedback-residual/finalize.py
+python3 -m py_compile collect_static.py validate_runtime.py finalize.py

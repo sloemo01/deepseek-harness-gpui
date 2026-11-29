@@ -1,0 +1,100 @@
+packages/client/ui-conversation/src/client/input/file-intake.ts:1-110 @ oracle HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+1: /**
+2:  * Document-level paste routing across every mounted composer.
+3:  *
+4:  * A file paste outside an editable control addresses at most one composer:
+5:  * the one that most recently held focus while it can accept files, otherwise
+6:  * the main Conversation's composer while it can. A composer inside a hidden or
+7:  * inert subtree, or behind the foreground modal dialog or menu, is never
+8:  * addressed.
+9:  */
+10: import { modalSelector } from '@deepseek-ai/dsh-client-ui-primitives'
+11: import type { ComposerFileIntake, ComposerFileIntakeTarget } from '../contract/slots.ts'
+12: 
+13: /** Controls that own their own paste; the document-level route never takes it from them. */
+14: const EDITABLE = 'input, textarea, select, [contenteditable]:not([contenteditable="false"])'
+15: 
+16: /**
+17:  * Clipboard files in clipboard order, with members the entry API reports as directories.
+18:  * @param transfer - clipboard payload of one paste event.
+19:  * @returns the pasted files and their directory members; empty when the payload has no file item.
+20:  */
+21: export function clipboardFiles(transfer: DataTransfer): { files: File[]; directories: Set<File> } {
+22:   const files: File[] = []
+23:   const directories = new Set<File>()
+24:   for (const item of transfer.items) {
+25:     if (item.kind !== 'file') continue
+26:     const file = item.getAsFile()
+27:     if (file === null) continue
+28:     files.push(file)
+29:     if (typeof item.webkitGetAsEntry === 'function' && item.webkitGetAsEntry()?.isDirectory === true) {
+30:       directories.add(file)
+31:     }
+32:   }
+33:   return { files, directories }
+34: }
+35: 
+36: /**
+37:  * Create the paste router shared by the composers of one plugin instance.
+38:  * Its document listeners exist only while at least one composer is registered.
+39:  * @returns the registration callback injected into each composer.
+40:  */
+41: export function createComposerFileIntake(): ComposerFileIntake {
+42:   const targets = new Set<ComposerFileIntakeTarget>()
+43:   let focused: ComposerFileIntakeTarget | undefined
+44:   let uninstall: (() => void) | undefined
+45: 
+46:   const addressable = (document: Document): ComposerFileIntakeTarget[] => {
+47:     const foreground = [...document.querySelectorAll(modalSelector)].at(-1)
+48:     return [...targets].filter(target => target.card.isConnected
+49:       && target.card.closest('[inert], [hidden]') === null
+50:       && (foreground === undefined || foreground.contains(target.card)))
+51:   }
+52:   const pasteTarget = (document: Document): ComposerFileIntakeTarget | undefined => {
+53:     const candidates = addressable(document).filter(target => target.accepts())
+54:     if (focused !== undefined && candidates.includes(focused)) return focused
+55:     return candidates.find(target => target.occurrence === 'main')
+56:   }
+57: 
+58:   const install = (document: Document): () => void => {
+59:     const focusin = (event: FocusEvent): void => {
+60:       // Document focusin events always target a node of this document.
+61:       const node = event.target as Node
+62:       const target = [...targets].find(candidate => candidate.card.contains(node))
+63:       if (target !== undefined) focused = target
+64:     }
+65:     const paste = (event: ClipboardEvent): void => {
+66:       // A focused composer editor consumes its own paste before bubbling here.
+67:       if (event.defaultPrevented || event.clipboardData === null) return
+68:       // The first path element sees through shadow roots, which retarget event.target to their host.
+69:       const origin = event.composedPath().find(value => value instanceof Element)
+70:       if (origin instanceof Element && origin.closest(EDITABLE) !== null) return
+71:       const { files, directories } = clipboardFiles(event.clipboardData)
+72:       if (files.length === 0) return
+73:       const target = pasteTarget(document)
+74:       if (target === undefined) return
+75:       event.preventDefault()
+76:       target.add(files, directories.size === 0 ? undefined : directories)
+77:     }
+78:     document.addEventListener('focusin', focusin, true)
+79:     document.addEventListener('paste', paste)
+80:     return () => {
+81:       document.removeEventListener('focusin', focusin, true)
+82:       document.removeEventListener('paste', paste)
+83:     }
+84:   }
+85: 
+86:   return (target) => {
+87:     targets.add(target)
+88:     const document = target.card.ownerDocument
+89:     if (target.card.contains(document.activeElement)) focused = target
+90:     uninstall ??= install(document)
+91:     return () => {
+92:       targets.delete(target)
+93:       if (focused === target) focused = undefined
+94:       if (targets.size > 0) return
+95:       uninstall?.()
+96:       uninstall = undefined
+97:     }
+98:   }
+99: }

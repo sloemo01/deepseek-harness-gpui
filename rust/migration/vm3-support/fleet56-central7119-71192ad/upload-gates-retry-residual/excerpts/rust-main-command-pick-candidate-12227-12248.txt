@@ -1,0 +1,22 @@
+12227:    fn pick_command_candidate(
+12228:        &mut self,
+12229:        command: NativeCommandDescriptor,
+12230:        hit: dsh_client_ui_input_trigger::units::u141b::TriggerHit,
+12231:        cx: &mut Context<Self>,
+12232:    ) {
+12233:        if command.input.is_some() {
+12234:            let shown = if matches!(
+12235:                command.name.as_str(),
+12236:                "goal" | "plan" | "feedback" | "compact" | "permission" | "export"
+12237:            ) {
+12238:                cx.t("command", &format!("token.{}", command.name))
+12239:                    .to_string()
+12240:            } else {
+12241:                command.name.clone()
+12242:            };
+12243:            self.replace_composer_span(hit.span.start, hit.span.end, &format!("/{shown} "), cx);
+12244:        } else {
+12245:            self.replace_composer_span(hit.span.start, hit.span.end, "", cx);
+12246:            self.execute_command_line(format!("/{}", command.name), false, cx);
+12247:        }
+12248:    }

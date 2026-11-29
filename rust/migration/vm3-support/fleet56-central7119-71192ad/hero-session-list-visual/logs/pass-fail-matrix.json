@@ -1,0 +1,109 @@
+{
+  "candidate_commit": "71192adb8480ad4c6102f808a241edc620829e61",
+  "failed_surfaces": 10,
+  "generated_at": "2026-11-29T13:24:18.402899Z",
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "passed_surfaces": 8,
+  "rows": [
+    {
+      "evidence": "logs/icon-comparison.json: 12/12 exact SVG string matches at candidate blob hashes",
+      "result": "pass",
+      "surface": "Scoped SVG artwork for folder/folder-open/pin/archive/unarchive/ellipsis/triangle/agent-preset/chevron/new-chat/loading"
+    },
+    {
+      "evidence": "candidate rust/crates/client/ui-conversation/src/units/u117c/hero.rs:22-80; oracle packages/client/ui-conversation/src/client/skeleton/EmptyHero.tsx:38-60",
+      "result": "pass",
+      "surface": "Workspace chip internals"
+    },
+    {
+      "evidence": "candidate rust/crates/client/ui-agent-preset/src/units/u154a/style.rs:35-43 and views.rs:474-503; oracle packages/client/ui-agent-preset/src/client/AgentPresetSeat.module.css:13-35",
+      "result": "pass",
+      "surface": "Agent preset seat internal resting geometry"
+    },
+    {
+      "defect": "HSLG-001",
+      "evidence": "candidate rust/apps/dsh-gpui/src/main.rs:19711-19728; oracle ConversationContent.tsx:123-147; screenshots/01z-hero-center.png vs oracle-hero-workspace-row-crop.png",
+      "result": "fail",
+      "surface": "Hero row/preset composition"
+    },
+    {
+      "evidence": "candidate view.rs:273-294 plus generated u163a locales; oracle relative-time.ts:25-36 and ui-workspace locales.ts en; logs/static-mechanical-checks.json en_time_copy_matches_oracle=true",
+      "result": "pass",
+      "surface": "Compact timestamp bucketing/copy"
+    },
+    {
+      "evidence": "candidate view.rs:1347-1380; oracle Rows.tsx:650-662 and Rows.module.css:287-297; screenshots/05-sidebar-resting-after-selection.png",
+      "result": "pass",
+      "surface": "Resting timestamp/pin composition"
+    },
+    {
+      "defect": "HSLG-002",
+      "evidence": "candidate view.rs:1386-1435 and 1591-1596; oracle Rows.tsx:664-678 and Rows.module.css:308-318,438-458; screenshots/03-sidebar-hover-pinned-row.png",
+      "result": "fail",
+      "surface": "Session hover actions/context trigger"
+    },
+    {
+      "evidence": "candidate view.rs:313-381; oracle Rows.tsx:294-351",
+      "result": "pass",
+      "surface": "Activity priority"
+    },
+    {
+      "defect": "HSLG-003",
+      "evidence": "candidate view.rs:3005-3040; oracle StateDot.tsx:36-77 and StateDot.module.css:34-83",
+      "result": "fail",
+      "surface": "Running marker"
+    },
+    {
+      "defect": "HSLG-007",
+      "evidence": "candidate view.rs:1980-2014 and 2038-2083; gpui hidden semantics sources/gpui-0.2.2-hidden-semantics.txt; oracle Rows.module.css:156-162,253-270; screenshots/02-sidebar-hover-workspace-row.png vs oracle-reference-workspace-row.png",
+      "result": "fail",
+      "surface": "Workspace triangle replacement behavior"
+    },
+    {
+      "defect": "HSLG-004",
+      "evidence": "candidate view.rs:2001-2014; oracle Rows.module.css:132-171; sources/gpui-0.2.2-radians-semantics.txt",
+      "result": "fail",
+      "surface": "Triangle size/color/rotation/transition"
+    },
+    {
+      "evidence": "candidate view.rs:1303-1307,1914-1918; oracle Rows.module.css:1-16,111-124",
+      "result": "pass",
+      "surface": "Session/workspace row height/radius"
+    },
+    {
+      "defect": "HSLG-005",
+      "evidence": "candidate view.rs:1309-1312,1919-1922,3124-3126; metrics.rs:51-69; oracle Rows.module.css:1-16 and SidebarRoot.module.css:9-13",
+      "result": "fail",
+      "surface": "Paint inset/content x geometry"
+    },
+    {
+      "defect": "HSLG-006",
+      "evidence": "candidate view.rs:1306 and 2755-2763; oracle WorkspaceBrowser.module.css:396-400",
+      "result": "fail",
+      "surface": "First flat row spacing"
+    },
+    {
+      "evidence": "candidate view.rs:1591-1607,1960-1964,2473-2650; oracle Rows.tsx:228-244,668-678; screenshots/06-sidebar-session-context-menu.png",
+      "result": "pass",
+      "surface": "Context-menu data model and pin/unpin entries"
+    },
+    {
+      "defect": "HSLG-008",
+      "evidence": "candidate view.rs:1975-1979; oracle Rows.tsx:194-205",
+      "result": "fail",
+      "surface": "Collapsed workspace active color"
+    },
+    {
+      "defect": "HSLG-009",
+      "evidence": "candidate view.rs:1591-1596,1960-1964,3317-3339; oracle ui-context-menu README.md:48 and index.ts:147-168; screenshots/07-sidebar-workspace-context-menu.png",
+      "result": "fail",
+      "surface": "Context-menu replacement lifecycle"
+    },
+    {
+      "defect": "HSLG-010",
+      "evidence": "candidate view.rs:1086-1094,2473-2650,3317-3339 plus shell main.rs:9564-9573,10665-10688; oracle ui-primitives Menu.tsx:104-112,405-418,507-517; screenshots/07-sidebar-workspace-context-menu.png",
+      "result": "fail",
+      "surface": "Context-menu Escape dismissal"
+    }
+  ]
+}

@@ -1,0 +1,208 @@
+{
+  "generated_at": "2026-11-29T13:13:35.713196Z",
+  "old": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+  "new": "71192adb8480ad4c6102f808a241edc620829e61",
+  "changed_file_count": 32,
+  "relevant_or_adjacent_paths": [
+    "rust/apps/dsh-gpui/src/main.rs",
+    "rust/crates/api/session-controller/src/units/u002/composer.rs",
+    "rust/crates/client/ui-agent-preset/src/browser.css",
+    "rust/crates/client/ui-agent-preset/src/browser.rs",
+    "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs"
+  ],
+  "files": [
+    {
+      "status": "M",
+      "path": "rust/Cargo.lock",
+      "composer_lane_impact": "not-composer-visual",
+      "reason": "outside native composer icon/geometry/model/mode-row implementation or affects another surface"
+    },
+    {
+      "status": "M",
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "composer_lane_impact": "native-shell-file-but-composer-snippets-identical",
+      "reason": "composer slot dispatch, permission compact false, and hero workspace/agent-preset region are text-identical; changes are transcript copy feedback/tests/settings composition"
+    },
+    {
+      "status": "M",
+      "path": "rust/apps/dsh/src/desktop_remote.rs",
+      "composer_lane_impact": "not-composer-visual",
+      "reason": "outside native composer icon/geometry/model/mode-row implementation or affects another surface"
+    },
+    {
+      "status": "M",
+      "path": "rust/apps/web/Cargo.toml",
+      "composer_lane_impact": "not-composer-visual",
+      "reason": "outside native composer icon/geometry/model/mode-row implementation or affects another surface"
+    },
+    {
+      "status": "M",
+      "path": "rust/apps/web/src/backend.rs",
+      "composer_lane_impact": "not-composer-visual",
+      "reason": "outside native composer icon/geometry/model/mode-row implementation or affects another surface"
+    },
+    {
+      "status": "M",
+      "path": "rust/apps/web/src/bin/dsh-web.rs",
+      "composer_lane_impact": "not-composer-visual",
+      "reason": "outside native composer icon/geometry/model/mode-row implementation or affects another surface"
+    },
+    {
+      "status": "M",
+      "path": "rust/apps/web/src/command_plane.rs",
+      "composer_lane_impact": "not-composer-visual",
+      "reason": "outside native composer icon/geometry/model/mode-row implementation or affects another surface"
+    },
+    {
+      "status": "M",
+      "path": "rust/apps/web/src/lib.rs",
+      "composer_lane_impact": "not-composer-visual",
+      "reason": "outside native composer icon/geometry/model/mode-row implementation or affects another surface"
+    },
+    {
+      "status": "A",
+      "path": "rust/apps/web/src/profile_settings.rs",
+      "composer_lane_impact": "not-composer-visual",
+      "reason": "outside native composer icon/geometry/model/mode-row implementation or affects another surface"
+    },
+    {
+      "status": "M",
+      "path": "rust/crates/api/session-controller/src/units/u002/composer.rs",
+      "composer_lane_impact": "backend-composer-turn-accounting",
+      "reason": "request context/cache accounting, not composer widget geometry/icons/rows"
+    },
+    {
+      "status": "M",
+      "path": "rust/crates/api/session-controller/tests/composer_smoke.rs",
+      "composer_lane_impact": "not-composer-visual",
+      "reason": "outside native composer icon/geometry/model/mode-row implementation or affects another surface"
+    },
+    {
+      "status": "M",
+      "path": "rust/crates/boot/app-boot/src/units/u093a/presets.rs",
+      "composer_lane_impact": "not-composer-visual",
+      "reason": "outside native composer icon/geometry/model/mode-row implementation or affects another surface"
+    },
+    {
+      "status": "M",
+      "path": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs",
+      "composer_lane_impact": "not-composer-visual",
+      "reason": "outside native composer icon/geometry/model/mode-row implementation or affects another surface"
+    },
+    {
+      "status": "M",
+      "path": "rust/crates/client/ui-agent-preset/src/browser.css",
+      "composer_lane_impact": "adjacent-agent-preset-web-only",
+      "reason": "standalone Web agent-preset viewer footer/CSS; native hero row composition unchanged"
+    },
+    {
+      "status": "M",
+      "path": "rust/crates/client/ui-agent-preset/src/browser.rs",
+      "composer_lane_impact": "adjacent-agent-preset-web-only",
+      "reason": "standalone Web agent-preset viewer footer/CSS; native hero row composition unchanged"
+    },
+    {
+      "status": "M",
+      "path": "rust/crates/client/ui-chat/src/units/u115a/transcript.rs",
+      "composer_lane_impact": "not-composer-visual",
+      "reason": "outside native composer icon/geometry/model/mode-row implementation or affects another surface"
+    },
+    {
+      "status": "M",
+      "path": "rust/crates/client/ui-chat/src/units/u116b/reasoning.rs",
+      "composer_lane_impact": "not-composer-visual",
+      "reason": "outside native composer icon/geometry/model/mode-row implementation or affects another surface"
+    },
+    {
+      "status": "M",
+      "path": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs",
+      "composer_lane_impact": "composer-file-nonbehavioral",
+      "reason": "one added debug_selector only; no layout/event/icon branch changed"
+    },
+    {
+      "status": "M",
+      "path": "rust/crates/client/ui-core/src/chat/browser_transcript.rs",
+      "composer_lane_impact": "not-composer-visual",
+      "reason": "outside native composer icon/geometry/model/mode-row implementation or affects another surface"
+    },
+    {
+      "status": "M",
+      "path": "rust/crates/client/ui-plugin-manager/Cargo.toml",
+      "composer_lane_impact": "not-composer-visual",
+      "reason": "outside native composer icon/geometry/model/mode-row implementation or affects another surface"
+    },
+    {
+      "status": "M",
+      "path": "rust/crates/client/ui-plugin-manager/src/units/u151a/page_model.rs",
+      "composer_lane_impact": "not-composer-visual",
+      "reason": "outside native composer icon/geometry/model/mode-row implementation or affects another surface"
+    },
+    {
+      "status": "M",
+      "path": "rust/crates/client/ui-plugin-manager/src/units/u151a/page_view.rs",
+      "composer_lane_impact": "not-composer-visual",
+      "reason": "outside native composer icon/geometry/model/mode-row implementation or affects another surface"
+    },
+    {
+      "status": "M",
+      "path": "rust/crates/client/ui-plugin-manager/src/units/u153b/presentation.rs",
+      "composer_lane_impact": "not-composer-visual",
+      "reason": "outside native composer icon/geometry/model/mode-row implementation or affects another surface"
+    },
+    {
+      "status": "M",
+      "path": "rust/crates/client/ui-user-questions/src/units/u123c/contract.rs",
+      "composer_lane_impact": "not-composer-visual",
+      "reason": "outside native composer icon/geometry/model/mode-row implementation or affects another surface"
+    },
+    {
+      "status": "M",
+      "path": "rust/crates/client/web/src/browser_app.rs",
+      "composer_lane_impact": "not-composer-visual",
+      "reason": "outside native composer icon/geometry/model/mode-row implementation or affects another surface"
+    },
+    {
+      "status": "M",
+      "path": "rust/crates/client/web/src/browser_shell.css",
+      "composer_lane_impact": "not-composer-visual",
+      "reason": "outside native composer icon/geometry/model/mode-row implementation or affects another surface"
+    },
+    {
+      "status": "M",
+      "path": "rust/crates/client/web/src/shell_copy.json",
+      "composer_lane_impact": "not-composer-visual",
+      "reason": "outside native composer icon/geometry/model/mode-row implementation or affects another surface"
+    },
+    {
+      "status": "M",
+      "path": "rust/crates/core/agent-loop/src/contracts.rs",
+      "composer_lane_impact": "not-composer-visual",
+      "reason": "outside native composer icon/geometry/model/mode-row implementation or affects another surface"
+    },
+    {
+      "status": "M",
+      "path": "rust/crates/core/agent-loop/src/driver.rs",
+      "composer_lane_impact": "not-composer-visual",
+      "reason": "outside native composer icon/geometry/model/mode-row implementation or affects another surface"
+    },
+    {
+      "status": "M",
+      "path": "rust/crates/llm/llm-pi-ai/src/units/u084a/adapter.rs",
+      "composer_lane_impact": "not-composer-visual",
+      "reason": "outside native composer icon/geometry/model/mode-row implementation or affects another surface"
+    },
+    {
+      "status": "M",
+      "path": "rust/crates/llm/llm-pi-ai/src/units/u084a/compose.rs",
+      "composer_lane_impact": "not-composer-visual",
+      "reason": "outside native composer icon/geometry/model/mode-row implementation or affects another surface"
+    },
+    {
+      "status": "M",
+      "path": "rust/crates/util/official-bundles/src/units/u072b/mod.rs",
+      "composer_lane_impact": "not-composer-visual",
+      "reason": "outside native composer icon/geometry/model/mode-row implementation or affects another surface"
+    }
+  ],
+  "conclusion": "No post-fleet55 central edit repairs any of the 12 composer visual/behavior defects. The only direct input_bar.rs delta is a nonbehavioral debug_selector; all defect-bearing objects/lines remain exact or text-identical."
+}

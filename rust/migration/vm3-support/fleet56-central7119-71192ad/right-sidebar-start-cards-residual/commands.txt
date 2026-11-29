@@ -1,0 +1,18 @@
+# Exact commands/actions run by this lane (all times UTC)
+# 2026-11-29T13:05-ish: inspected /Users/devin/dsh-fleet56-runtime/build-manifest.json
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/right-sidebar-start-cards-residual
+cat /Users/devin/dsh-fleet56-runtime/build-manifest.json
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -e 71192adb8480ad4c6102f808a241edc620829e61^{commit}
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -e 973e20525b92dc7cd03d9f693c4dac30531dc9eb^{commit}
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+# copied fleet55 validation harness scripts into this lane artifact dir and retargeted only lane/commit/runtime/lock constants
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/right-sidebar-start-cards-residual/static_validate.py
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/right-sidebar-start-cards-residual/runtime_validate.py
+# runtime_validate.py internally: acquired mkdir lock /tmp/dsh56-runtime-lock, verified manifest sha256/size, launched /Users/devin/dsh-fleet56-runtime/dsh-gpui with DSH_DESKTOP_HOST=/Users/devin/dsh-fleet56-runtime/dsh in isolated DSH_HOME/instance/user-data/workspace, used CoreGraphics/osascript/screencapture, cmd-J probe, captured screenshots/crops, terminated process group, removed lock and isolated runtime state.
+git -C /Users/devin/repos/deepseek-harness-gpui show 71192adb8480ad4c6102f808a241edc620829e61:rust/apps/dsh-gpui/src/main.rs
+# additional read-only grep/sed oracle inspections under /Users/devin/repos/deepseek-harness as recorded in oracle-numbered-excerpts.txt
+shasum -a 256 /Users/devin/dsh-fleet56-runtime/dsh /Users/devin/dsh-fleet56-runtime/dsh-gpui
+stat -f '%N %Sm %z' -t '%Y-%m-%dT%H:%M:%SZ' /Users/devin/dsh-fleet56-runtime/dsh /Users/devin/dsh-fleet56-runtime/dsh-gpui
+# post-validation exact-source checks
+git -C /Users/devin/repos/deepseek-harness-gpui show 71192adb8480ad4c6102f808a241edc620829e61:rust/apps/dsh-gpui/src/main.rs | grep -n 'guide-entry-browser' || echo 'no guide-entry-browser in main.rs'
+git -C /Users/devin/repos/deepseek-harness-gpui show 71192adb8480ad4c6102f808a241edc620829e61:rust/apps/dsh-gpui/src/main.rs | sed -n '16174,16608p' | grep -in 'browser' | head -20 || true

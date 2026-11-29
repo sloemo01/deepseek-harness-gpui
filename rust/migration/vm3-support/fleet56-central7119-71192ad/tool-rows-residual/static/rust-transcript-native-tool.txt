@@ -1,0 +1,33 @@
+  1848	    );
+  1849	    let locale = render_locale(cx).code().to_owned();
+  1850	    let translate = translate_conversation(cx);
+  1851	    let actions = ToolRowActions {
+  1852	        toggle: interaction.and_then(|state| {
+  1853	            if state.open || phase == "result" || !args_raw.is_empty() {
+  1854	                Some(state.toggle.clone())
+  1855	            } else {
+  1856	                None
+  1857	            }
+  1858	        }),
+  1859	        open_file: None,
+  1860	        inspect: interaction.and_then(|state| state.inspect.clone()),
+  1861	        open_url: None,
+  1862	        panel: None,
+  1863	    };
+  1864	    let row = render_assembled_tool_row(
+  1865	        &block,
+  1866	        name,
+  1867	        None,
+  1868	        None,
+  1869	        &locale,
+  1870	        interaction.is_some_and(|state| state.open),
+  1871	        &actions,
+  1872	        &translate,
+  1873	        cx,
+  1874	    );
+  1875	    div()
+  1876	        .id(gpui::SharedString::from(format!("transcript-tool-{call_id}")))
+  1877	        .pl(px((depth as f32) * 16.0))
+  1878	        .child(row)
+  1879	        .into_any_element()
+  1880	}

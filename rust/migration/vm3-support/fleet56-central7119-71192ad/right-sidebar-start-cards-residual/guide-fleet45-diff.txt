@@ -1,0 +1,60 @@
+--- 94dca89161d346718661593dcac0d0b06be36273
++++ 71192adb8480ad4c6102f808a241edc620829e61
+@@ -15,13 +15,9 @@
+                         .w(px(56.0))
+                         .h(px(56.0))
+                         .mb(px(16.0))
+                         .text_color(p.specific_guide_hero)
+-                        .child(inline_svg_current_color(
+-                            GUIDE_COMPASS_SVG,
+-                            56.0,
+-                            p.specific_guide_hero,
+-                        )),
++                        .child(icon("compass-outline").size(56.0).color(p.specific_guide_hero)),
+                 );
+ 
+             let trigger = div()
+                 .id("terminal-shell-menu-trigger")
+@@ -237,8 +233,9 @@
+                         .cursor_pointer()
+                         .hover(|style| style.bg(p.alias_interactive_bg_hover))
+                         .on_click(cx.listener(|this, _, _, cx| {
+                             this.open_files_page();
++                            this.sync_workspace_watch(cx);
+                             cx.notify();
+                         }))
+                         .child(
+                             div()
+@@ -246,9 +243,9 @@
+                                 .w(px(26.0))
+                                 .h(px(26.0))
+                                 .items_center()
+                                 .justify_center()
+-                                .child(inline_svg(GUIDE_FILES_ARTWORK_SVG, 26.0)),
++                                .child(guide_artwork("guide-files", 26.0)),
+                         )
+                         .child(
+                             div()
+                                 .flex()
+@@ -303,9 +300,9 @@
+                             .w(px(26.0))
+                             .h(px(26.0))
+                             .items_center()
+                             .justify_center()
+-                            .child(inline_svg(TERMINAL_ARTWORK_SVG, 26.0)),
++                            .child(guide_artwork("guide-terminal", 26.0)),
+                     )
+                     .child(card_text)
+                     .child(render_shortcut_keys(&[shortcut_modifier, "`"], false, cx)),
+             );
+@@ -342,9 +339,9 @@
+                         .w(px(26.0))
+                         .h(px(26.0))
+                         .items_center()
+                         .justify_center()
+-                        .child(inline_svg(GUIDE_MORE_ARTWORK_SVG, 22.0)),
++                        .child(guide_artwork("guide-more", 22.0)),
+                 )
+                 .child(
+                     div()
+                         .flex()

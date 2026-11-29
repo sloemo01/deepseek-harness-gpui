@@ -1,0 +1,98 @@
+--- exact candidate rust/crates/cordis/src/js_bridge/node_worker.rs lines 3122-3147
+ 3122	      toolCallbacks.set(callbackId, definition);
+ 3123	      registrations.set(definition.name, { definition, callbackId, when: options?.when });
+ 3124	      if (key !== undefined) scoped.set(key, registrations);
+ 3125	      const dispose = () => {
+ 3126	        if (registrations.get(definition.name)?.callbackId !== callbackId) return;
+ 3127	        toolCallbacks.delete(callbackId);
+ 3128	        registrations.delete(definition.name);
+ 3129	        if (key !== undefined && !registrations.size) scoped.delete(key);
+ 3130	      };
+ 3131	      if (activation) {
+ 3132	        activation.toolCaptures.push({
+ 3133	          callbackId,
+ 3134	          routingKey: key,
+ 3135	          name: definition.name,
+ 3136	          description: typeof definition.description === 'string' ? definition.description : '',
+ 3137	          parameters: sanitizeJson(definition.parameters ?? {}),
+ 3138	          outputSchema: sanitizeJson(definition.output?.schema ?? {}),
+ 3139	          timeoutMs: typeof definition.timeoutMs === 'number' ? definition.timeoutMs : undefined,
+ 3140	          deferLoading: definition.deferLoading === true ? true : undefined,
+ 3141	          hasRender: typeof definition.output?.render === 'function',
+ 3142	        });
+ 3143	        activation.disposers.push(dispose);
+ 3144	      }
+ 3145	      return dispose;
+ 3146	    },
+ 3147	    get(name, scope) {
+--- exact candidate rust/crates/cordis/src/js_bridge/node_worker.rs lines 3247-3272
+ 3247	      commandCallbacks.set(callbackId, { definition, activation });
+ 3248	      registrations.set(definition.name, { definition, callbackId });
+ 3249	      if (routingKey !== undefined) scoped.set(routingKey, registrations);
+ 3250	      const dispose = () => {
+ 3251	        if (registrations.get(definition.name)?.callbackId !== callbackId) return;
+ 3252	        commandCallbacks.delete(callbackId);
+ 3253	        registrations.delete(definition.name);
+ 3254	        if (routingKey !== undefined && registrations.size === 0) scoped.delete(routingKey);
+ 3255	      };
+ 3256	      if (activation) {
+ 3257	        activation.commandCaptures.push({
+ 3258	          callbackId,
+ 3259	          routingKey,
+ 3260	          definitionId: typeof definition.definitionId === 'string' ? definition.definitionId : undefined,
+ 3261	          name: definition.name,
+ 3262	          description: definition.description,
+ 3263	          input: sanitizeJson(definition.input),
+ 3264	          recordInput: definition.recordInput === false ? false : undefined,
+ 3265	        });
+ 3266	        activation.disposers.push(dispose);
+ 3267	      }
+ 3268	      return dispose;
+ 3269	    },
+ 3270	    registerFileReceiptResolver(resolver) {
+ 3271	      if (typeof resolver !== 'function') {
+ 3272	        throw new TypeError('commands.registerFileReceiptResolver expects a function');
+--- exact candidate rust/crates/cordis/src/js_bridge/node_worker.rs lines 6310-6328
+ 6310	  activation.committed = true;
+ 6311	  activations.set(activationId, activation);
+ 6312	  return {
+ 6313	    activationId,
+ 6314	    resolvedName,
+ 6315	    declaredInject,
+ 6316	    providedServices,
+ 6317	    effectCount: activation.disposers.length,
+ 6318	    logs: activation.logs.splice(0),
+ 6319	    toolCaptures: activation.toolCaptures,
+ 6320	    commandCaptures: activation.commandCaptures,
+ 6321	    promptSectionCaptures: activation.promptSectionCaptures,
+ 6322	    webRouteCaptures: activation.webRouteCaptures,
+ 6323	    webIndexTapCaptures: activation.webIndexTapCaptures,
+ 6324	    llmAdapterCaptures: activation.llmAdapterCaptures,
+ 6325	    llmDirectoryCaptures: activation.llmDirectoryCaptures,
+ 6326	    webUpgradeCaptures: activation.webUpgradeCaptures,
+ 6327	  };
+ 6328	}
+--- exact candidate rust/crates/cordis/src/js_bridge/node_worker.rs lines 3944-3966
+ 3944	  // Initial activation captures are mirrored atomically by the host. After
+ 3945	  // the activation frame has committed, oracle registration still commits
+ 3946	  // immediately, so the worker pushes the same capture through the topology
+ 3947	  // service instead of waiting for a snapshot that will never be retaken.
+ 3948	  let mirroredLive = false;
+ 3949	  if (activation && !activation.committed) {
+ 3950	    activation.webRouteCaptures.push(capture);
+ 3951	  } else {
+ 3952	    mirroredLive = true;
+ 3953	    hostServiceCall('web/registerRoute', capture).catch((error) => {
+ 3954	      writeErr(`web route topology registration failed: ${error?.message ?? error}`);
+ 3955	    });
+ 3956	  }
+ 3957	  let disposed = false;
+ 3958	  const disposeCapture = () => {
+ 3959	    if (disposed) return;
+ 3960	    disposed = true;
+ 3961	    webRouteCallbacks.delete(callbackId);
+ 3962	    if (mirroredLive || activation?.committed) {
+ 3963	      hostServiceCall('web/disposeRoute', { callbackId }).catch((error) => {
+ 3964	        writeErr(`web route topology disposal failed: ${error?.message ?? error}`);
+ 3965	      });
+ 3966	    }

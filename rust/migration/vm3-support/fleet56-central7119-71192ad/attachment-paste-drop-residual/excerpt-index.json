@@ -1,0 +1,170 @@
+[
+  {
+    "file": "excerpts/candidate-composer-paste.txt",
+    "source": "rust/crates/ui-prelude/src/composer_view.rs",
+    "lines": [
+      190,
+      214
+    ]
+  },
+  {
+    "file": "excerpts/candidate-file-intake-router.txt",
+    "source": "rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs",
+    "lines": [
+      21,
+      164
+    ]
+  },
+  {
+    "file": "excerpts/candidate-native-attachment-struct.txt",
+    "source": "rust/apps/dsh-gpui/src/main.rs",
+    "lines": [
+      1354,
+      1390
+    ]
+  },
+  {
+    "file": "excerpts/candidate-upload-error-map.txt",
+    "source": "rust/apps/dsh-gpui/src/main.rs",
+    "lines": [
+      1468,
+      1486
+    ]
+  },
+  {
+    "file": "excerpts/candidate-settled-upload.txt",
+    "source": "rust/apps/dsh-gpui/src/main.rs",
+    "lines": [
+      7178,
+      7202
+    ]
+  },
+  {
+    "file": "excerpts/candidate-sync-projection.txt",
+    "source": "rust/apps/dsh-gpui/src/main.rs",
+    "lines": [
+      12988,
+      13015
+    ]
+  },
+  {
+    "file": "excerpts/candidate-intake-paths.txt",
+    "source": "rust/apps/dsh-gpui/src/main.rs",
+    "lines": [
+      13047,
+      13170
+    ]
+  },
+  {
+    "file": "excerpts/candidate-submit-echo.txt",
+    "source": "rust/apps/dsh-gpui/src/main.rs",
+    "lines": [
+      13270,
+      13445
+    ]
+  },
+  {
+    "file": "excerpts/candidate-external-paths-primary.txt",
+    "source": "rust/apps/dsh-gpui/src/main.rs",
+    "lines": [
+      19725,
+      19745
+    ]
+  },
+  {
+    "file": "excerpts/candidate-external-paths-secondary.txt",
+    "source": "rust/apps/dsh-gpui/src/main.rs",
+    "lines": [
+      20284,
+      20305
+    ]
+  },
+  {
+    "file": "excerpts/candidate-classify-file-intake.txt",
+    "source": "rust/crates/client/ui-conversation/src/units/u121a/apply.rs",
+    "lines": [
+      560,
+      632
+    ]
+  },
+  {
+    "file": "excerpts/candidate-inputbar-can-accept.txt",
+    "source": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs",
+    "lines": [
+      115,
+      130
+    ]
+  },
+  {
+    "file": "excerpts/candidate-inputbar-gate.txt",
+    "source": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs",
+    "lines": [
+      238,
+      250
+    ]
+  },
+  {
+    "file": "excerpts/candidate-drop-state-machine.txt",
+    "source": "rust/crates/client/ui-attachment/src/units/u146a/view.rs",
+    "lines": [
+      224,
+      266
+    ]
+  },
+  {
+    "file": "excerpts/candidate-refusal-consume.txt",
+    "source": "rust/crates/client/ui-attachment/src/units/u146a/view.rs",
+    "lines": [
+      696,
+      716
+    ]
+  },
+  {
+    "file": "excerpts/candidate-refusal-tooltip.txt",
+    "source": "rust/crates/client/ui-attachment/src/units/u146a/view.rs",
+    "lines": [
+      1228,
+      1245
+    ]
+  },
+  {
+    "file": "excerpts/candidate-rail-wheel.txt",
+    "source": "rust/crates/client/ui-attachment/src/units/u146a/view.rs",
+    "lines": [
+      1284,
+      1314
+    ]
+  },
+  {
+    "file": "excerpts/candidate-wheel-helper.txt",
+    "source": "rust/crates/client/ui-attachment/src/units/u146a/mod.rs",
+    "lines": [
+      477,
+      503
+    ]
+  },
+  {
+    "file": "excerpts/canonical-publish-sync.txt",
+    "source": "rust/crates/attachment/attachment-local/src/units/u009b/canonical_store.rs",
+    "lines": [
+      105,
+      202
+    ]
+  },
+  {
+    "file": "excerpts/canonical-image-general-publish.txt",
+    "source": "rust/crates/attachment/attachment-local/src/units/u009b/canonical_store.rs",
+    "lines": [
+      640,
+      680
+    ]
+  },
+  {
+    "file": "excerpts/candidate-upload-receipt-type.txt",
+    "source": "rust/crates/client/file-upload/src/units/u167a/types.rs",
+    "lines": [
+      158,
+      178
+    ]
+  }
+]

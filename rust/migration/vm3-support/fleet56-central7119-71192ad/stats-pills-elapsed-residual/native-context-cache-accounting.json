@@ -1,0 +1,34 @@
+{
+  "generated_at": "2026-11-29T13:16:17.050748Z",
+  "candidate_commit": "71192adb8480ad4c6102f808a241edc620829e61",
+  "scope": "post-fleet55 native model context/cache accounting relevant to StatsPills cache-hit and ContextMeter fallback",
+  "rows": [
+    {
+      "surface": "provider cache buckets reach durable usage chunks",
+      "result": "pass-changed-since-fleet55",
+      "oracle_ref": "packages/llm/llm/src/types.ts:174-196; packages/llm/llm-pi-ai/src/stream.ts:24-31",
+      "rust_ref": "rust/crates/llm/llm/src/chat_completions/stream.rs:76-100; rust/crates/api/session-controller/src/units/u002/composer.rs:2023-2034; rust/crates/llm/llm-pi-ai/src/units/u084b/plugin.rs:249-258",
+      "evidence": "Wire prompt_tokens are decomposed into disjoint uncached input/cacheRead/cacheWrite buckets at stream.rs:76-100; positive cache buckets are preserved rather than dropped at composer.rs:2028-2031 and pi-ai plugin.rs:254-257. Zero buckets remain omitted, matching the oracle optional-field mapping.",
+      "fleet55_classification": "changed-fixed-accounting-input-path",
+      "counted_defect": false
+    },
+    {
+      "surface": "request context capacity reaches context occupancy denominator",
+      "result": "pass-changed-since-fleet55",
+      "oracle_ref": "packages/core/agent-loop/src/agent.ts:699-713; packages/llm/token-meter/src/usage-projection.ts:167-213",
+      "rust_ref": "rust/crates/core/agent-loop/src/driver.rs:347-350; rust/crates/api/session-controller/src/units/u002/composer.rs:1404-1422; rust/crates/core/session/src/units/u023b/types.rs:415-420",
+      "evidence": "The prepared model context_window is recorded as request/context when route metadata changes; serde camelCase omits absent contextWindow, allowing the projection to clear stale capacity exactly as in the oracle. Context occupancy projection itself is unchanged and already matches normal oracle cases.",
+      "fleet55_classification": "changed-fixed-context-input-path",
+      "counted_defect": false
+    },
+    {
+      "surface": "request context systemPromptUpdate fidelity",
+      "result": "warning-out-of-lane",
+      "oracle_ref": "packages/core/agent-loop/src/agent.ts:699-713",
+      "rust_ref": "rust/crates/api/session-controller/src/units/u002/composer.rs:1409-1414",
+      "evidence": "Rust always writes system_prompt_update: None because the lane-facing PreparedModel seam carries only context_window. This does not affect ContextMeter occupancy, which consumes only provider/model/contextWindow, so it is not counted in this lane.",
+      "fleet45_classification": "new-informational-out-of-scope",
+      "counted_defect": false
+    }
+  ]
+}

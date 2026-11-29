@@ -1,0 +1,31 @@
+{
+  "generated_at": "2026-11-29T13:14:01.551400Z",
+  "fleet55_commit": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+  "candidate_commit": "71192adb8480ad4c6102f808a241edc620829e61",
+  "backend_blocks": [
+    {
+      "block": "execute_slash_command",
+      "byte_identical_to_fleet55": true,
+      "fleet55_sha256": "a89e823f9ec802fcd30e35fc19727e8a98a07c73c47f2dad51d418cddf6fad7c",
+      "candidate_sha256": "a89e823f9ec802fcd30e35fc19727e8a98a07c73c47f2dad51d418cddf6fad7c"
+    },
+    {
+      "block": "commands_list_registration",
+      "byte_identical_to_fleet55": true,
+      "fleet55_sha256": "6e625ec9eca0312dea9c05b9c613c38111e83944af705b662616e1fd6a73a128",
+      "candidate_sha256": "6e625ec9eca0312dea9c05b9c613c38111e83944af705b662616e1fd6a73a128"
+    },
+    {
+      "block": "commands_execute_registration",
+      "byte_identical_to_fleet55": true,
+      "fleet55_sha256": "5835fa0d869d23d74c98e38d61bef74c95f96a4aeb1a83f98b9be9fe22f31fdc",
+      "candidate_sha256": "5835fa0d869d23d74c98e38d61bef74c95f96a4aeb1a83f98b9be9fe22f31fdc"
+    },
+    {
+      "block": "live_slash_command_agent",
+      "byte_identical_to_fleet55": true,
+      "fleet55_sha256": "800919223bd2ecc20aeb060972cfd3e6e94ff767f09a0cadaf2024a35c545530",
+      "candidate_sha256": "800919223bd2ecc20aeb060972cfd3e6e94ff767f09a0cadaf2024a35c545530"
+    }
+  ]
+}

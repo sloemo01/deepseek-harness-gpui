@@ -1,0 +1,27 @@
+{
+  "session_file": "session-65af9ceb-799c-4997-89df-9522054f5e64-decompressed.jsonl",
+  "event_count": 13,
+  "system_sections": [
+    "harness:identity",
+    "deployment:persona-prefix"
+  ],
+  "request_header": {
+    "type": "request/header",
+    "seq": 7,
+    "time": 1795958153455,
+    "data": {
+      "header": {
+        "config": {
+          "provider": "nvidia-nim",
+          "model": "moonshotai/kimi-k3.1-pro"
+        }
+      },
+      "reason": "initial"
+    }
+  },
+  "request_header_has_tools_key": false,
+  "tool_call_events": 0,
+  "tool_result_events": 0,
+  "final_assistant_text": "I don’t have access to a bash tool in this session, so I can’t run the command or report its result.",
+  "classification": "fail: production headless profile exposes no model-visible bash/jobs tools or no durable tool use"
+}

@@ -1,0 +1,11 @@
+candidate commit:
+71192adb8480ad4c6102f808a241edc620829e61
+2026-11-29T04:54:52-08:00
+Align standalone system prompt and Plugins action presentation
+focused diffstat 973e2052..71192adb:
+ rust/apps/dsh-gpui/src/main.rs                     | 106 ++++++++++++++++++++-
+ .../ui-conversation/src/units/u119c/input_bar.rs   |   1 +
+ 2 files changed, 102 insertions(+), 5 deletions(-)
+focused changed files:
+rust/apps/dsh-gpui/src/main.rs
+rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs

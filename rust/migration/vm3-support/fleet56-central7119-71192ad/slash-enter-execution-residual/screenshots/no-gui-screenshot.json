@@ -1,0 +1,7 @@
+{
+  "status": "no-gui-launched",
+  "reason": "Shared runtime lock /tmp/dsh56-runtime-lock remained owned by other fleet56 lanes for the full 75-second serialized probe window; no GUI screenshot was attempted without the lock.",
+  "probe_window_started_utc": "2026-11-29T13:10:01.951504Z",
+  "probe_window_finished_utc": "2026-11-29T13:11:17.107178Z",
+  "static_evidence_decisive": true
+}

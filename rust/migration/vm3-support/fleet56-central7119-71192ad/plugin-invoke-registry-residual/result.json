@@ -1,0 +1,94 @@
+{
+  "lane": "plugin-invoke-registry-residual",
+  "status": "fail",
+  "central_commit": "71192adb8480ad4c6102f808a241edc620829e61",
+  "baseline_commit": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+  "generated_at": "2026-11-29T13:24:09.623923Z",
+  "binary_built_at": "2026-11-29T13:05:31.842708+00:00",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/plugin-invoke-registry-residual",
+  "defect_count": 9,
+  "defect_ids": [
+    "F56-PIR-D1",
+    "F56-PIR-D2",
+    "F56-PIR-D3",
+    "F56-PIR-D4",
+    "F56-PIR-D5",
+    "F56-PIR-D6",
+    "F56-PIR-D7",
+    "F56-PIR-D8",
+    "F56-PIR-D9"
+  ],
+  "fixed_or_clarified": [
+    {
+      "id": "F54-PIR-D1",
+      "status": "fixed-retained",
+      "evidence": "commands/execute runtime HTTP 200/result ok; no 404"
+    },
+    {
+      "id": "F54-PIR-D2 architectural detached-registry mechanism",
+      "status": "fixed-retained",
+      "evidence": "backend consumes injected/profile command runtime; desktop extracts booted service"
+    },
+    {
+      "id": "F55-PIR-D9 persistent-versus-transient uncertainty",
+      "status": "changed-not-fixed",
+      "evidence": "after execute catalog is exact oracle catalog, but first post-create catalog remains incomplete because session/create does not activate the live preset"
+    }
+  ],
+  "runtime": {
+    "binary_sha256": "961d514e8566d7b3ce23bbfd620fd6f387cc508b1f831e2dbfd3e5719191c649",
+    "binary_size": 60550000,
+    "binary_mtime_epoch": 1795957403.0061624,
+    "manifest_verified_exact": true,
+    "runtime_source_root_head": "71192adb8480ad4c6102f808a241edc620829e61",
+    "runtime_source_root_clean": true,
+    "launch_at": "2026-11-29T13:10:07.707642Z",
+    "ready_at": "2026-11-29T13:10:10.629432Z",
+    "session_create_status": 200,
+    "first_commands_list_status": 200,
+    "first_commands_list_names": [
+      "export",
+      "feedback",
+      "permission"
+    ],
+    "first_exact_oracle_catalog_equal": false,
+    "commands_execute_status": 200,
+    "bare_goal_result": {
+      "kind": "error",
+      "text": "The goal command is not valid for the current state. Run /goal to view available commands."
+    },
+    "attachment_execute_status": 200,
+    "attachment_result": {
+      "kind": "error",
+      "text": "/goal: attachments are unavailable because no attachment store is composed"
+    },
+    "after_execute_commands_list_names": [
+      "compact",
+      "export",
+      "feedback",
+      "goal",
+      "permission",
+      "plan"
+    ],
+    "after_execute_exact_oracle_catalog_equal": true,
+    "shutdown_returncode": 0,
+    "runtime_lock": "/tmp/dsh56-runtime-lock; acquired 2026-11-29T13:10:07Z by pid 73786 and released 2026-11-29T13:10:10Z per lock.log",
+    "screenshot_time": null,
+    "screenshot_note": "No GUI screenshot; chat-visible result is exact static renderer comparison and serialized production HTTP probes."
+  },
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "primary_files": [
+    "evidence.md",
+    "defects.json",
+    "pass-fail-matrix.json",
+    "static-analysis.json",
+    "supplemental-static-analysis.json",
+    "runtime-summary.json",
+    "commands-list-comparison.json",
+    "commands-list-after-execute-comparison.json",
+    "commands-execute-response.json",
+    "commands-execute-attachment-response.json",
+    "COMMANDS_AND_TIMESTAMPS.txt"
+  ],
+  "summary": "FAIL: 9 open defects. Exact candidate retains plugin_manager authorization absence, command live-Agent authority loss, multiline command disclosure drift, apply_patch composition drift, dropped mirrored tool effects/facets, unwired command attachment admission, and no post-activation tool/command live mirroring. Fresh runtime also proves first post-create command catalog omits compact/goal/plan because session/create does not activate/mount the live preset; execute-triggered resume later exposes the exact oracle catalog, clarifying but not fixing F55-PIR-D9."
+}

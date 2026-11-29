@@ -1,0 +1,9 @@
+TypeScript/React oracle references (oracle commit 4b399c39a6d1479cd84ca591b4d7c88e24d38a96):
+- packages/client/ui-settings-general/src/client/SettingsRoot.tsx:145-154 computes onboarding active when session list phase is ready and retained main Session is absent or blank; it does not require successful startup session installation before evaluating onboarding.
+- packages/client/ui-settings-models/src/client/WelcomeNotice.tsx:52-75 hides while loading/acknowledged, splits welcomeBody paragraphs, and renders primary Continue.
+- packages/client/ui-settings-models/src/client/OnboardingModal.tsx:26-50 marks #root inert, focuses title, and uses Modal with implicit close ignored.
+- packages/client/ui-settings-models/src/client/OnboardingModal.module.css:1-14 uses width min(600px,100%), max-height 100%, flex column, padding 28px, overflow-y auto.
+- packages/client/ui-settings-models/src/client/WelcomeNotice.module.css:22-35 right-aligns actions and gives primary min-width 120px.
+- packages/client/ui-primitives/src/useModalLayer.ts:73-95 owns Escape/Tab traversal in the document modal layer.
+- packages/client/ui-primitives/src/Modal.module.css:55-57 disables modal animation under prefers-reduced-motion: reduce.
+- apps/cli/src/args.ts Commander exposes -V, --version; apps/cli/src/bin.ts prints getDshRuntimeVersion(); packages/boot/app-boot/package.json is version 0.2.3-alpha.2.

@@ -1,0 +1,8 @@
+checked_at=2026-11-29T13:09:14Z
+oracle_head=4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+oracle relevant files git status: clean (no output)
+rust mutable parent head=57a22bc1c9747bb065bf72aa8a7435697f503641 (not used as candidate evidence)
+candidate object type=commit
+product source modified=false; commits=false; pushes=false; branch_switch=false
+cleanup_completed: removed /tmp/dsh56-wsl-src; /tmp/dsh56-workspace-search-locale-residual-runtime absent/removed
+large_runtime_state_copied=false

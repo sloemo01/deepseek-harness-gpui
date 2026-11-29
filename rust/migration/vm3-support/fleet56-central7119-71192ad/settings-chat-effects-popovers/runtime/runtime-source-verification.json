@@ -1,0 +1,18 @@
+{
+ "generated_at": "2026-11-29T13:26:48Z",
+ "path": "/Users/devin/dsh-central-baea",
+ "head": {
+  "cmd": "git -C /Users/devin/dsh-central-baea rev-parse HEAD",
+  "returncode": 0,
+  "stdout": "71192adb8480ad4c6102f808a241edc620829e61",
+  "stderr": ""
+ },
+ "status_short": {
+  "cmd": "git -C /Users/devin/dsh-central-baea status --short",
+  "returncode": 0,
+  "stdout": "",
+  "stderr": ""
+ },
+ "package_json_exists": true,
+ "exact_candidate": true
+}

@@ -1,0 +1,162 @@
+--- rust/crates/session/session-persistence/src/runtime.rs:480-540
+480:     }
+481: 
+482:     fn detach_without_close(&self, attachment: &Attachment) {
+483:         if let Some(observer_id) = attachment.observer_id {
+484:             attachment.session.unobserve(observer_id);
+485:         }
+486:         self.inner
+487:             .attachments
+488:             .lock()
+489:             .expect("persistence attachments poisoned")
+490:             .remove(&attachment.session.id());
+491:     }
+492: 
+493:     /// Create and publish a fresh empty Session with write ownership.
+494:     pub async fn create_session(&self, header: SessionHeader) -> IoResult<LiveSession> {
+495:         self.create_session_with_seed(header, Vec::new(), None, None)
+496:             .await
+497:     }
+498: 
+499:     /// Create a Session whose constructor history is stored before publication.
+500:     /// Fork creation passes the complete child constructor log through
+501:     /// `parent_source`, matching the oracle backend transaction; ordinary seeds
+502:     /// are appended through the acquired handle before the session enters the store.
+503:     pub async fn create_session_with_seed(
+504:         &self,
+505:         header: SessionHeader,
+506:         seed_events: Vec<EventEnvelope>,
+507:         inherited_event_count: Option<dsh_core::ids::SessionLogOffset>,
+508:         parent_source: Option<ParentForkSource>,
+509:     ) -> IoResult<LiveSession> {
+510:         let id = header.id.clone();
+511:         if self.inner.sessions.get(&id).is_some() || self.inner.agents.get(&id).is_some() {
+512:             return Err(SessionPersistenceRuntimeError::AlreadyOwned(id));
+513:         }
+514:         let session = LiveSession::new(header.clone(), seed_events)?;
+515:         let initial_count = session.len();
+516:         let has_parent_source = parent_source.is_some();
+517:         let handle = self
+518:             .inner
+519:             .backend
+520:             .create(
+521:                 header,
+522:                 SessionPersistenceCreateOptions {
+523:                     inherited_event_count,
+524:                     parent_source,
+525:                 },
+526:             )
+527:             .await?;
+528:         if !has_parent_source && initial_count > 0 {
+529:             if let Err(error) = handle.append(&session.events()).await {
+530:                 let _ = handle.close().await;
+531:                 return Err(error.into());
+532:             }
+533:         }
+534:         self.attach_projections(&session);
+535:         let attachment = self.attach(session.clone(), handle);
+536:         if let Err(error) = self.inner.sessions.register(session.clone()) {
+537:             self.detach_projections(&session.id());
+538:             self.detach_without_close(&attachment);
+539:             return Err(error.into());
+540:         }
+--- rust/crates/session/session-persistence/src/runtime.rs:615-626
+615:                 let _ = handle.close().await;
+616:                 return Err(error.into());
+617:             }
+618:         };
+619:         self.attach_projections(&session);
+620:         let attachment = self.attach(session.clone(), handle);
+621:         if let Err(error) = self.inner.sessions.register(session.clone()) {
+622:             self.detach_projections(&session.id());
+623:             self.detach_without_close(&attachment);
+624:             return Err(error.into());
+625:         }
+626:         Ok(session)
+
+--- rust/crates/session/session-persistence-jsonl/src/units/u020c/storage.rs:674-731
+674:     async fn close_body(&self) -> Result<(), SessionPersistenceError> {
+675:         let mut drain_failure = None;
+676:         // Producers on other tasks may still publish while close waits for
+677:         // in-flight mutations, so drain until a full pass leaves the buffer empty.
+678:         loop {
+679:             match self.drain_live().await {
+680:                 Ok(()) => {
+681:                     if self
+682:                         .buffered
+683:                         .lock()
+684:                         .expect("jsonl live buffer poisoned")
+685:                         .is_empty()
+686:                     {
+687:                         break;
+688:                     }
+689:                 }
+690:                 Err(error) => {
+691:                     drain_failure = Some(error);
+692:                     break;
+693:                 }
+694:             }
+695:         }
+696: 
+697:         let materialized = self
+698:             .state
+699:             .lock()
+700:             .expect("jsonl handle state poisoned")
+701:             .materialized;
+702:         let release_result = {
+703:             let lease = self.lease.lock().await.take();
+704:             match lease {
+705:                 Some(lease) => lease.release().await,
+706:                 None => Ok(()),
+707:             }
+708:         };
+709:         // Free the in-process claim no matter how lock release fares.
+710:         self.storage.release_handle(self, materialized);
+711: 
+712:         match (drain_failure, release_result) {
+713:             (Some(drain), Err(release)) => Err(SessionPersistenceError::storage(
+714:                 "SESSION_STORAGE_CLOSE",
+715:                 format!(
+716:                     "session \"{}\": close failed to drain and to release its write lock: {drain}; {release}",
+717:                     self.id
+718:                 ),
+719:             )),
+720:             (Some(drain), Ok(())) => Err(drain),
+721:             (None, Err(release)) => Err(release),
+722:             (None, Ok(())) => Ok(()),
+723:         }
+724:     }
+725: 
+726:     /// Release the handle. Idempotent and uncancellable; write handles first
+727:     /// drain their routed live buffer through still-open storage.
+728:     pub async fn close_handle(&self) -> Result<(), SessionPersistenceError> {
+729:         match self.begin_close() {
+730:             CloseStart::Wait(rx) => {
+731:                 return match rx.await {
+--- rust/crates/session/session-persistence-jsonl/src/units/u020c/storage.rs:931-956
+931:     pub fn adopt(&self, handle: &Arc<JsonlSessionHandle>) -> Arc<JsonlSessionHandle> {
+932:         self.open_handles
+933:             .lock()
+934:             .expect("jsonl open handles poisoned")
+935:             .insert(Arc::as_ptr(handle) as usize, handle.clone());
+936:         if handle.access() == SessionAccess::Write {
+937:             self.writers
+938:                 .lock()
+939:                 .expect("jsonl writers poisoned")
+940:                 .insert(handle.id().as_str().to_owned(), Some(handle.clone()));
+941:         }
+942:         handle.clone()
+943:     }
+944: 
+945:     /// Release one handle's bookkeeping on close.
+946:     pub fn release(&self, handle: &JsonlSessionHandle, materialized: bool) {
+947:         self.open_handles
+948:             .lock()
+949:             .expect("jsonl open handles poisoned")
+950:             .remove(&(std::ptr::from_ref(handle) as usize));
+951:         if handle.access() != SessionAccess::Write {
+952:             return;
+953:         }
+954:         self.writers
+955:             .lock()
+956:             .expect("jsonl writers poisoned")

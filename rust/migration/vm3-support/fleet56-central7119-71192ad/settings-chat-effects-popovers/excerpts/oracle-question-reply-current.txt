@@ -1,0 +1,38 @@
+-- packages/client/ui-user-questions/src/client/QuestionReplyView.tsx:26-62 at 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+    26	export function QuestionReplyBubble({ data, t }: { data: QuestionReplyData; t: PropsLocale<'question'>['t'] }) {
+    27	  const copyText = replyClipboardText(data, t)
+    28	  const { copied, onCopy } = useClipboardCopy(copyText)
+    29	  return (
+    30	    <div className={css.row} data-question-reply={data.callId} data-reply-outcome={data.outcome}
+    31	      role="group" aria-label={t('reply.label')}>
+    32	      <div className={css.bubbleWidth}>
+    33	        <UserMessageBubble className={css.bubble}>
+    34	          {data.questions.length === 0
+    35	            ? <p className={css.text}>{data.text}</p>
+    36	            : <dl className={css.details}>
+    37	              {data.questions.map((question) => {
+    38	                const values = replyAnswerValues(data, question.id)
+    39	                return <div key={question.id}>
+    40	                  <dt className={css.question}>
+    41	                    {question.header && question.header !== question.question && <span className={css.header}>{question.header}</span>}
+    42	                    <span>{question.question}</span>
+    43	                  </dt>
+    44	                  <dd className={css.answer}>{values.length === 0 ? t('reply.skipped') : values.join(', ')}</dd>
+    45	                </div>
+    46	              })}
+    47	            </dl>}
+    48	        </UserMessageBubble>
+    49	      </div>
+    50	      <div className={css.actions}>
+    51	        <span className={css.time}>
+    52	          {new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', hour12: false }).format(data.time)}
+    53	        </span>
+    54	        <Tooltip label={copied ? t('copied') : t('copy')} side="bottom">
+    55	          <button type="button" className={css.action} aria-label={copied ? t('copied') : t('copy')} onClick={onCopy}>
+    56	            {copied ? <IconCheckOutlineRegular /> : <IconCopyOutlineRegular />}
+    57	          </button>
+    58	        </Tooltip>
+    59	      </div>
+    60	    </div>
+    61	  )
+    62	}

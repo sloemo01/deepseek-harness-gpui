@@ -1,0 +1,62 @@
+packages/attachment/attachment-local/src/file-store.ts:85-145 @ oracle HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+85: }
+86: 
+87: /**
+88:  * Commit one file byte-for-byte below a versioned attachment root.
+89:  * @param root - absolute `DSH_HOME/attachments/v1` root.
+90:  * @param input - exact bytes and optional display name.
+91:  * @returns the durable content-addressed file reference.
+92:  */
+93: export async function saveFileVerbatim(
+94:   root: string,
+95:   input: SaveFileAttachment,
+96: ): Promise<FileAttachmentRef> {
+97:   const sha256 = createHash('sha256').update(input.data).digest('hex')
+98:   const ref: FileAttachmentRef = {
+99:     attachmentId: brandString<AttachmentId>(`sha256:${sha256}`),
+100:     name: fileLeafName(input.name),
+101:     bytes: input.data.byteLength,
+102:   }
+103:   const objectPath = storedFileObjectPath(root, sha256)
+104:   await publishImmutableObject(root, objectPath, input.data, sha256)
+105:   await publishImmutableAlias(root, objectPath, storedFilePath(root, ref), sha256)
+106:   return ref
+107: }
+108: 
+109: /**
+110:  * Commit one file byte-for-byte from bounded chunks below a versioned attachment root.
+111:  * @param root - absolute `DSH_HOME/attachments/v1` root.
+112:  * @param input - ordered exact bytes, optional cancellation, and display name.
+113:  * @returns the durable content-addressed file reference.
+114:  */
+115: export async function saveFileStreamVerbatim(
+116:   root: string,
+117:   input: SaveFileStreamAttachment,
+118: ): Promise<FileAttachmentRef> {
+119:   const name = fileLeafName(input.name)
+120:   const stored = await publishImmutableObjectStream(
+121:     root,
+122:     input.data,
+123:     sha256 => storedFileObjectPath(root, sha256),
+124:     input.signal,
+125:   )
+126:   const ref: FileAttachmentRef = {
+127:     attachmentId: brandString<AttachmentId>(`sha256:${stored.sha256}`),
+128:     name,
+129:     bytes: stored.bytes,
+130:   }
+131:   input.signal?.throwIfAborted()
+132:   await publishImmutableAlias(
+133:     root,
+134:     storedFileObjectPath(root, stored.sha256),
+135:     storedFilePath(root, ref),
+136:     stored.sha256,
+137:   )
+138:   input.signal?.throwIfAborted()
+139:   return ref
+140: }
+141: 
+142: /**
+143:  * Read one stored file in bounded chunks and verify its byte count and digest.
+144:  * @param root - absolute `DSH_HOME/attachments/v1` root.
+145:  * @param ref - durable file reference from the session log.

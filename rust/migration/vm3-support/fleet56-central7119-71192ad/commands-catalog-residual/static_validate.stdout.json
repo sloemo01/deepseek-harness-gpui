@@ -1,0 +1,27 @@
+{
+  "oracle_pass": true,
+  "embedded_payloads_pass": true,
+  "no404_static_pass": true,
+  "registry_reachable_static_pass": true,
+  "checks": {
+    "oracle_catalog_exactly_six": true,
+    "oracle_order_is_name_sorted": true,
+    "embedded_oracle_payloads_byte_identical": true,
+    "candidate_runtime_sorts_by_name": true,
+    "candidate_wire_omits_absent_optional_fields": true,
+    "candidate_endpoint_implemented": true,
+    "desktop_registers_dispatcher_inventory": true,
+    "host_returns_404_only_for_unregistered_endpoint": true,
+    "gpui_calls_commands_list": true,
+    "profile_legacy_command_plugins_are_composed": true,
+    "js_mirror_registers_into_profile_commands_runtime": true,
+    "desktop_extracts_commands_service": true,
+    "desktop_remote_accepts_commands_input": true,
+    "desktop_remote_injects_commands_into_backend": true,
+    "backend_prefers_injected_or_profile_commands": true,
+    "endpoint_reads_live_injected_registry": true,
+    "static_no_404_control_flow": true,
+    "profile_registry_statically_reachable_from_endpoint": true,
+    "fleet54_disconnected_empty_registry_defect_statically_fixed": true
+  }
+}

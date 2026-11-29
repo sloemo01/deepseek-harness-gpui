@@ -1,0 +1,53 @@
+{
+  "endpoint": "commands/list",
+  "request_body": {
+    "type": "client-request",
+    "rpcId": "commands-catalog-list-1",
+    "method": "commands/list",
+    "payload": {
+      "args": {
+        "agentId": "session-957e1c44-3e02-4e61-b6e4-cf54b967266b"
+      }
+    }
+  },
+  "started_at": "2026-11-29T13:10:10.676070Z",
+  "finished_at": "2026-11-29T13:10:10.676441Z",
+  "http_status": 200,
+  "http_reason": "OK",
+  "headers": {
+    "content-type": "application/json",
+    "content-length": "550",
+    "date": "Sun, 29 Nov 2026 13:10:10 GMT"
+  },
+  "body_text": "{\"type\":\"server-response\",\"rpcId\":\"commands-catalog-list-1\",\"result\":{\"ok\":true,\"value\":[{\"definitionId\":\"@deepseek-ai/dsh-session-log-export\",\"name\":\"export\",\"description\":\"Download this Session log as a ZIP archive\"},{\"definitionId\":\"@deepseek-ai/dsh-command-feedback\",\"name\":\"feedback\",\"description\":\"Record feedback about this session\",\"input\":{\"hint\":\"<text>\"}},{\"definitionId\":\"@deepseek-ai/dsh-permission-presets\",\"name\":\"permission\",\"description\":\"Switch the permission preset (sandbox mode + approval policy)\",\"input\":{\"hint\":\"<preset>\"}}]}}",
+  "body_json": {
+    "type": "server-response",
+    "rpcId": "commands-catalog-list-1",
+    "result": {
+      "ok": true,
+      "value": [
+        {
+          "definitionId": "@deepseek-ai/dsh-session-log-export",
+          "name": "export",
+          "description": "Download this Session log as a ZIP archive"
+        },
+        {
+          "definitionId": "@deepseek-ai/dsh-command-feedback",
+          "name": "feedback",
+          "description": "Record feedback about this session",
+          "input": {
+            "hint": "<text>"
+          }
+        },
+        {
+          "definitionId": "@deepseek-ai/dsh-permission-presets",
+          "name": "permission",
+          "description": "Switch the permission preset (sandbox mode + approval policy)",
+          "input": {
+            "hint": "<preset>"
+          }
+        }
+      ]
+    }
+  }
+}

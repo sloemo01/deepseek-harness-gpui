@@ -1,0 +1,129 @@
+{
+  "generated_at": "2026-11-29T13:17:37.386241Z",
+  "candidate_commit": "71192adb8480ad4c6102f808a241edc620829e61",
+  "fleet55_baseline_commit": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "fixed_still_valid": [
+    {
+      "aspect": "commands/execute composition",
+      "classification": "fixed-static since fleet54 and unchanged",
+      "evidence": [
+        "rust/apps/web/src/backend.rs:5701-5724 registers cancellable commands/execute",
+        "backend.rs:2905-2948 resolves live agent and invokes CommandRuntime.execute",
+        "src/command-block-equality.json byte-identical blocks"
+      ]
+    },
+    {
+      "aspect": "commands/list live registry composition",
+      "classification": "fixed-static since fleet54 for ordinary live sessions; GPPR-F56-005 remains for missing identity resolution",
+      "evidence": [
+        "backend.rs:5682-5700 serves commands/list from backend.command_runtime()",
+        "desktop_remote.rs dispatcher forwarding loop exposes implemented unary endpoints"
+      ]
+    },
+    {
+      "aspect": "permission live-session resolution and ordinary /permission state effects",
+      "classification": "fixed-static since fleet54/fleet55 and unchanged",
+      "evidence": [
+        "desktop_remote.rs:695-700 returns backend.live_permission_session(id)",
+        "backend.rs:2888-2896 materializes LivePermissionSession",
+        "permission_plane.rs:124-163 resolves live agent/session and calls PermissionPresetService.handle_permission_command",
+        "permission_plane.rs:192-213 registers native permission command"
+      ]
+    }
+  ],
+  "defects": [
+    {
+      "id": "GPPR-F56-001",
+      "fleet55_id": "GPPR-F55-001",
+      "classification": "residual",
+      "severity": "high",
+      "title": "Legacy /goal and /plan handlers still receive a shallow JSON-only agent, so oracle goal/plan state effects cannot occur",
+      "oracle_reference": [
+        "packages/goal/goal/src/index.ts:471-475 requires exact live Agent object identity; lines 608-625 append goal/change through agent.session",
+        "packages/plan/plan-mode/src/index.ts:453-470 reads agent.session, appends plan/mode, and calls agent.inject; lines 277-285 call agent.steer",
+        "packages/interaction/commands/src/index.ts:421-428 requires invocation.agent to be the exact receiving Agent"
+      ],
+      "candidate_evidence": [
+        "rust/apps/web/src/backend.rs:1873-1890 still has LiveSlashCommandAgent only behind the native CommandAgent facade",
+        "rust/crates/interaction/commands/src/units/u007c/js_mirror.rs:71-89 fabricates an agent containing only id/sessionId/session.id",
+        "rust/crates/cordis/src/js_bridge/node_worker.rs:6462-6470 passes commandFacts.agent directly to the legacy handler",
+        "rust/crates/boot/app-boot/src/units/u093a/inventory.rs:350-353,414-417,482-485 still admits command-goal/goal/plan-mode as legacy; standard preset patch lines 46-58 composes command-goal and plan-mode",
+        "src/native-goal-plan-wiring-grep.txt: native Rust goal/plan implementations appear only inside their own crates/tests; no production registration glue",
+        "src/command-block-equality.json: execute/list/LiveSlashCommandAgent blocks are byte-identical to fleet55"
+      ],
+      "state_effect": "/goal cannot pass assertLive and therefore cannot create/edit/pause/resume/clear or append goal/change. /plan cannot use session.append, agent.inject, or agent.steer and therefore cannot append plan/mode or queue/steer the user message. command/run may exist, but oracle domain state does not.",
+      "reproduction": "Create a session, POST commands/execute with /goal runtime probe and /plan, then inspect session/events for goal/change and plan/mode. Static reproduction is the cited object identity chain."
+    },
+    {
+      "id": "GPPR-F56-002",
+      "fleet55_id": "GPPR-F55-002",
+      "classification": "residual",
+      "severity": "high",
+      "title": "permissionPresets/set remains unregistered despite the live PermissionPresetService.set_preset implementation",
+      "oracle_reference": "packages/interaction/permission-presets/src/index.ts:325-355 exposes @Remote({name:\"set\"}) setPreset and lines 364-369 resolve the live Session or throw gateway/bad-request",
+      "candidate_evidence": [
+        "rust/apps/dsh/src/desktop_remote.rs:695-700 resolves live permission sessions (the older resolver defect remains fixed)",
+        "rust/crates/interaction/permission-presets/src/units/u006b/service.rs:697-718 implements set_preset",
+        "rust/apps/dsh/src/desktop_remote.rs:863-869 explicitly registers only permissionPresets/catalog",
+        "src/endpoint-registration-grep.txt: no production PermissionSetEndpoint or permissionPresets/set registration; only the GPUI consumer, liveshare classifier, service implementation/tests",
+        "src/permission-block-equality.json: catalog registration/dispatcher loop/set implementation blocks are byte-identical to fleet55"
+      ],
+      "state_effect": "A direct permissionPresets/set call cannot write permission/preset, sandbox/mode, or approval/policy; expected behavior is route 404/not-composed rather than the oracle Remote result.",
+      "reproduction": "Create a session and POST permissionPresets/set with {request:{sessionId,preset:\"workspace-write\"}}; inspect HTTP/route result and session events."
+    },
+    {
+      "id": "GPPR-F56-003",
+      "fleet55_id": "GPPR-F55-003",
+      "classification": "residual",
+      "severity": "medium",
+      "title": "U+FEFF whitespace semantics diverge; the permission half is live production behavior",
+      "oracle_reference": [
+        "packages/interaction/permission-presets/src/index.ts:271-277 uses JavaScript rawInput.trim(), for which U+FEFF is whitespace",
+        "packages/goal/command-goal/src/index.ts:37,44 uses JavaScript trim() and /^edit(?=\\s)/iu"
+      ],
+      "candidate_evidence": [
+        "rust/crates/interaction/permission-presets/src/units/u006b/service.rs:639 uses Rust raw_input.trim() in the native production /permission handler",
+        "rust/apps/web/src/permission_plane.rs:192-213 registers that native command in the shared runtime",
+        "rust/crates/goal/command-goal/src/units/u035b/mod.rs:278-309 uses char::is_whitespace/str::trim but remains without production wiring",
+        "logs/js-whitespace-check.log: JavaScript feffTrimLength=0/editRegex=true/permissionEmpty=true; Rust feff_trim_length=3/feff_is_whitespace=false/edit_feff_matches=false"
+      ],
+      "state_effect": "/permission \\uFEFF is an unknown-preset error in the Rust native command instead of the oracle empty-input current-preset response. The native goal parser has the same latent mismatch but is not production-wired.",
+      "reproduction": "Execute /permission followed by a single U+FEFF as raw input and compare the result with empty /permission."
+    },
+    {
+      "id": "GPPR-F56-004",
+      "fleet55_id": "GPPR-F55-004",
+      "classification": "residual",
+      "severity": "medium",
+      "title": "Thrown command-handler failures are surfaced with non-oracle code commands/execute-failed",
+      "oracle_reference": "packages/api/gateway/src/index.ts:1493-1505 preserves RemoteError codes and maps ordinary thrown Error values to gateway/internal; no oracle use of commands/execute-failed exists",
+      "candidate_evidence": [
+        "rust/apps/web/src/backend.rs:2942-2947 maps every non-abort CommandExecuteError to RemoteFailure code commands/execute-failed",
+        "the oracle command runtime rethrows the original handler failure after appending command/done (packages/interaction/commands/src/index.ts:421-430)",
+        "src/command-block-equality.json: execute_slash_command is byte-identical to fleet55"
+      ],
+      "state_effect": "Unexpected /plan or domain failures reach the shell with a wire code the oracle never emits, breaking typed error discrimination even when the human message survives.",
+      "reproduction": "Force a command handler throw (the current /goal and /plan shallow-agent defect does so) and inspect result.error.code from commands/execute."
+    },
+    {
+      "id": "GPPR-F56-005",
+      "fleet55_id": "GPPR-F55-005",
+      "classification": "residual",
+      "severity": "medium",
+      "title": "commands/list still bypasses exact live-Agent resolution for its wire agentId",
+      "oracle_reference": "packages/interaction/commands/src/index.ts:314-319 declares list(agent: Agent); packages/api/gateway/src/index.ts:1076-1095 resolves lookup parameters before invocation and fails missing identities",
+      "candidate_evidence": [
+        "rust/apps/web/src/backend.rs:5685-5698 treats the wire agentId string directly as ScopeKey and only optionally looks up a live agent for preset scope; it never errors when the agent is absent",
+        "commands/execute at backend.rs:2912-2919 resolves the live agent and returns session/not-found when resolution fails",
+        "src/command-block-equality.json: commands/list registration is byte-identical to fleet55"
+      ],
+      "state_effect": "A missing/stale agentId receives a successful global command catalog rather than the oracle lookup/session failure, hiding dead-session UI state and weakening scoped-catalog fidelity.",
+      "reproduction": "POST commands/list with a definitely missing agentId and compare with commands/execute for the same id."
+    }
+  ],
+  "new_defects_found": [],
+  "oracle_equality": "src/oracle-equality.json: all lane-relevant TypeScript payloads and bundle patches are byte-identical to the oracle",
+  "file_comparison": "src/fleet55-to-candidate-file-equality.json plus src/command-block-equality.json and src/permission-block-equality.json: decisive lane blocks/files are byte-identical to fleet55; backend/desktop_remote file-level changes are unrelated profile_llm/settings plumbing",
+  "stale_validation_contract_note": "rust/migration/validation/gpui-desktop-backend-contract.md:35 still says commands/execute is not composed even though backend.rs:5701-5724 composes it; line 37 still correctly says permissionPresets/set is not composed, though its live-session rationale is stale. Documentation inconsistency is evidence-only, not counted as a product defect."
+}

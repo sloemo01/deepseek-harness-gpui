@@ -1,0 +1,89 @@
+{
+  "generated_at": "2026-11-29T13:24:40.936028Z",
+  "candidate_commit": "71192adb8480ad4c6102f808a241edc620829e61",
+  "rows": [
+    {
+      "area": "binary freshness",
+      "expected": "manifest candidate 71192adb and sha256/size/mtime match",
+      "actual": "manifest and both binaries match",
+      "status": "pass",
+      "evidence": "logs/binary-verification.log"
+    },
+    {
+      "area": "oracle payload equality",
+      "expected": "lane TS payloads byte-identical to oracle",
+      "actual": "all compared payloads byte-identical",
+      "status": "pass",
+      "evidence": "src/oracle-equality.json"
+    },
+    {
+      "area": "commands/execute composition",
+      "expected": "production cancellable endpoint invoking command runtime",
+      "actual": "composed; still fixed",
+      "status": "pass",
+      "evidence": "src/rust-backend-command-excerpts.txt"
+    },
+    {
+      "area": "commands/list live registry",
+      "expected": "live registry-backed catalog for exact live agent",
+      "actual": "composed for existing sessions but missing agent succeeds",
+      "status": "fail",
+      "evidence": "src/rust-backend-command-excerpts.txt",
+      "defect": "GPPR-F56-005"
+    },
+    {
+      "area": "/goal state effects",
+      "expected": "exact live Agent identity; durable goal/change mutations",
+      "actual": "shallow JSON-only agent reaches legacy handler; no oracle state effect",
+      "status": "fail",
+      "evidence": "src/js-bridge-agent-excerpts.txt",
+      "defect": "GPPR-F56-001"
+    },
+    {
+      "area": "/plan state effects",
+      "expected": "session append, inject, steer through exact live Agent",
+      "actual": "shallow JSON-only agent reaches legacy handler; no oracle state effect",
+      "status": "fail",
+      "evidence": "src/js-bridge-agent-excerpts.txt",
+      "defect": "GPPR-F56-001"
+    },
+    {
+      "area": "/permission ordinary state effects",
+      "expected": "live session append of permission/preset, sandbox/mode, approval/policy",
+      "actual": "native live implementation remains composed",
+      "status": "pass-static-no-self-runtime",
+      "evidence": "src/parser-permission-excerpts.txt"
+    },
+    {
+      "area": "permissionPresets/set",
+      "expected": "oracle Remote writes live session preset knobs or gateway/bad-request",
+      "actual": "endpoint unregistered",
+      "status": "fail",
+      "evidence": "src/endpoint-registration-grep.txt",
+      "defect": "GPPR-F56-002"
+    },
+    {
+      "area": "U+FEFF command whitespace",
+      "expected": "JavaScript trim/\\s semantics",
+      "actual": "Rust trim/is_whitespace rejects U+FEFF in live /permission",
+      "status": "fail",
+      "evidence": "logs/js-whitespace-check.log",
+      "defect": "GPPR-F56-003"
+    },
+    {
+      "area": "thrown command error surfacing",
+      "expected": "ordinary throws become gateway/internal or preserve RemoteError code",
+      "actual": "non-oracle commands/execute-failed",
+      "status": "fail",
+      "evidence": "src/rust-backend-command-excerpts.txt",
+      "defect": "GPPR-F56-004"
+    },
+    {
+      "area": "runtime probe",
+      "expected": "fresh exact binary interaction under serialized lock",
+      "actual": "own probe blocked by lock contention; exact-candidate cross-lane runtime corroborates /goal failure and initial/scoped catalog behavior",
+      "status": "partial-pass-cross-lane-self-blocked",
+      "evidence": "logs/runtime-lock.log; cross-lane-runtime/runtime-summary.json"
+    }
+  ]
+}

@@ -1,0 +1,202 @@
+{
+  "candidate_commit": "71192adb8480ad4c6102f808a241edc620829e61",
+  "checks": [
+    {
+      "check": "production GPUI shell installs a double-Escape cancellation path",
+      "classification": "residual-critical-regression-still-present-at-fleet56",
+      "evidence": {
+        "binary_negative_corroboration": {
+          "built_at": "2026-11-29T13:05:31.842708+00:00",
+          "candidate_commit": "71192adb8480ad4c6102f808a241edc620829e61",
+          "checked_at": "2026-11-29T13:17:16.147353Z",
+          "contains_double_escape_doc": false,
+          "contains_dsh_gpui_stop_trace": false,
+          "contains_response_stop": false,
+          "manifest_mtime": "2026-11-29T13:05:31.715468+00:00",
+          "manifest_sha256": "965e85259f389591618204ccfee23d5094fd0c920e309c7a8c6d54995f8f1461",
+          "manifest_size": 60595824,
+          "mtime_epoch": 1795957531.7154677,
+          "path": "/Users/devin/dsh-fleet56-runtime/dsh-gpui",
+          "sha256": "965e85259f389591618204ccfee23d5094fd0c920e309c7a8c6d54995f8f1461",
+          "sha256_matches": true,
+          "size": 60595824,
+          "size_matches": true
+        },
+        "escape_close_lines": [
+          9571,
+          10662
+        ],
+        "escape_key_down_lines": [
+          9564
+        ],
+        "production_refs": {
+          "fixed_stop_shortcut_refs": [
+            "71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-conversation/src/units/u121a/apply.rs:395:pub fn fixed_stop_shortcut() -> FixedShortcutSpec {"
+          ],
+          "main_EscapeShortcut": [],
+          "main_StopSequence": [],
+          "main_cancel_active_session": [],
+          "main_mod_stop_sequence": [],
+          "main_stop_sequence_ms": [],
+          "production_data_conversation_refs": [],
+          "production_observe_fixed_input_refs": [],
+          "response_stop_refs": [
+            "71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-conversation/src/units/u121a/apply.rs:397:        id: \"response.stop\",",
+            "71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-shortcuts/src/units/u142c/mod.rs:59:/// `response.stop` stays after the other fixed input actions.",
+            "71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-shortcuts/src/units/u142c/mod.rs:62:        id == \"response.stop\",",
+            "71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/web/src/browser_app.rs:8577:                    (\"response.stop\", \"conversation\", \"input.stop\", \"Esc Esc\"),"
+          ]
+        },
+        "root_key_registration_lines": [
+          20695,
+          20696
+        ]
+      },
+      "oracle": "packages/client/ui-conversation/src/client/apply.ts:286-288 installs installStopShortcut; stop-shortcut.ts:31-64 handles fixed Escape input",
+      "status": "fail"
+    },
+    {
+      "check": "u121c stop/shortcut sequence files are compiled and wired",
+      "classification": "residual-incomplete-dead-implementation-still-present-at-fleet56",
+      "evidence": {
+        "production_refs": {
+          "fixed_stop_shortcut_refs": [
+            "71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-conversation/src/units/u121a/apply.rs:395:pub fn fixed_stop_shortcut() -> FixedShortcutSpec {"
+          ],
+          "main_EscapeShortcut": [],
+          "main_StopSequence": [],
+          "main_cancel_active_session": [],
+          "main_mod_stop_sequence": [],
+          "main_stop_sequence_ms": [],
+          "production_data_conversation_refs": [],
+          "production_observe_fixed_input_refs": [],
+          "response_stop_refs": [
+            "71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-conversation/src/units/u121a/apply.rs:397:        id: \"response.stop\",",
+            "71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-shortcuts/src/units/u142c/mod.rs:59:/// `response.stop` stays after the other fixed input actions.",
+            "71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-shortcuts/src/units/u142c/mod.rs:62:        id == \"response.stop\",",
+            "71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/web/src/browser_app.rs:8577:                    (\"response.stop\", \"conversation\", \"input.stop\", \"Esc Esc\"),"
+          ]
+        },
+        "shortcut_file_exists_lines": 180,
+        "stop_file_exists_lines": 202,
+        "u121c_mod_text": "//! `u121c` \u2014 context-meter projection wire contracts and selectors.\n\npub mod contracts;\n\npub use contracts::*;\n"
+      },
+      "oracle": "oracle StopSequence is a live production class installed by apply.ts",
+      "status": "fail"
+    },
+    {
+      "check": "timing/reset/generation semantics in the Rust sequence implementation match oracle",
+      "classification": "residual-incomplete-even-if-wired",
+      "evidence": {
+        "empty_release": true,
+        "generation_zero": true,
+        "generation_zero_lines": [
+          119
+        ],
+        "interval_fixed_once": true,
+        "positive_dead_code_parity": "u121c/stop.rs uses an inclusive deadline, clears prior state before cancel/rearm, and expiry uses interval+1; those sequence-local semantics resemble the oracle, but EscapeShortcut freezes the interval, discards release/watch semantics, and hardcodes generation.",
+        "production_integration": "none; these files are not exported by u121c/mod.rs and no production caller exists",
+        "shortcut_new_lines": [
+          81,
+          82,
+          84
+        ],
+        "stop_expiry_lines": [
+          124
+        ],
+        "stop_inclusive_deadline_lines": [
+          101
+        ],
+        "stop_press_dynamic_callback_line": [
+          84
+        ]
+      },
+      "oracle": "oracle stop-sequence.ts:20-23,38-52 rereads interval and compares object generation; stop-shortcut.ts:25-30,56-62 releases/establishes watchers",
+      "status": "fail"
+    },
+    {
+      "check": "response.stop fixed shortcut reference is registered in production GPUI metadata",
+      "classification": "residual-fleet45-R4-native-GPUI-unchanged-standalone-web-catalog-partially-changed",
+      "evidence": {
+        "all_response_stop_refs": [
+          "71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-conversation/src/units/u121a/apply.rs:397:        id: \"response.stop\",",
+          "71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-shortcuts/src/units/u142c/mod.rs:59:/// `response.stop` stays after the other fixed input actions.",
+          "71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-shortcuts/src/units/u142c/mod.rs:62:        id == \"response.stop\",",
+          "71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/web/src/browser_app.rs:8577:                    (\"response.stop\", \"conversation\", \"input.stop\", \"Esc Esc\"),"
+        ],
+        "apply_definition_lines": [
+          395
+        ],
+        "binary_contains_response_stop": false,
+        "create_registry_fixed_commands_lines": [
+          249
+        ],
+        "fixed_commands_rows": [
+          31,
+          41,
+          35,
+          42,
+          36
+        ],
+        "fixed_stop_shortcut_refs": [
+          "71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-conversation/src/units/u121a/apply.rs:395:pub fn fixed_stop_shortcut() -> FixedShortcutSpec {"
+        ],
+        "standalone_web_catalog_change": "rust/crates/client/web/src/browser_app.rs:8577 now has a standalone-Web display row, but it is not the native GPUI fixed-command registry and does not install cancellation behavior",
+        "u142c_response_stop_sort_lines": [
+          59,
+          62
+        ]
+      },
+      "oracle": "packages/client/ui-conversation/src/client/apply.ts:289-296 registers response.stop with keys [Esc, Esc]",
+      "status": "fail"
+    },
+    {
+      "check": "cancellation failure reaches the composer promptError toast slot",
+      "classification": "residual-fleet45-R5",
+      "evidence": {
+        "main_prompt_error_lines": [],
+        "session_prompt_error_lines": [
+          137,
+          225,
+          253,
+          401,
+          455,
+          468,
+          530,
+          626
+        ],
+        "stop_composer_error_lines": [
+          12030,
+          12068,
+          12149,
+          13538
+        ],
+        "toast_none_lines": [
+          18926
+        ]
+      },
+      "oracle": "packages/api/session-controller/src/client/sessions/session.ts:371-388 and packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:131-141",
+      "status": "fail"
+    }
+  ],
+  "method": "git show/grep exact candidate source plus oracle file/line comparison; binary strings are corroborating negative evidence only",
+  "production_refs": {
+    "fixed_stop_shortcut_refs": [
+      "71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-conversation/src/units/u121a/apply.rs:395:pub fn fixed_stop_shortcut() -> FixedShortcutSpec {"
+    ],
+    "main_EscapeShortcut": [],
+    "main_StopSequence": [],
+    "main_cancel_active_session": [],
+    "main_mod_stop_sequence": [],
+    "main_stop_sequence_ms": [],
+    "production_data_conversation_refs": [],
+    "production_observe_fixed_input_refs": [],
+    "response_stop_refs": [
+      "71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-conversation/src/units/u121a/apply.rs:397:        id: \"response.stop\",",
+      "71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-shortcuts/src/units/u142c/mod.rs:59:/// `response.stop` stays after the other fixed input actions.",
+      "71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-shortcuts/src/units/u142c/mod.rs:62:        id == \"response.stop\",",
+      "71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/web/src/browser_app.rs:8577:                    (\"response.stop\", \"conversation\", \"input.stop\", \"Esc Esc\"),"
+    ]
+  },
+  "validated_at": "2026-11-29T13:17:16.243258Z"
+}

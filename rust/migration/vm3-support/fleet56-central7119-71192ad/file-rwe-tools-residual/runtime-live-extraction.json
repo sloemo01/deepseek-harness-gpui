@@ -1,0 +1,170 @@
+{
+  "extracted_at": "2026-11-29T13:25:39.266093Z",
+  "note": "live extraction while astral invocation is pending; final runtime-summary supersedes",
+  "events": [
+    {
+      "seq": 17,
+      "type": "tool/call",
+      "name": "write",
+      "arguments": "{\"content\":\"alpha\\nbeta\\ngamma\\n\",\"file_path\":\"probe.py\"}"
+    },
+    {
+      "seq": 18,
+      "type": "tool/result",
+      "callId": "call-b95866a8-98b9-43fc-ae3d-2abe72ba3c80",
+      "isError": true,
+      "meta": null,
+      "text_prefix": "Error: JS bridge transport error: tool invocation failed: this.ctx.sandboxPolicy.resolve is not a function",
+      "text_tail": "Error: JS bridge transport error: tool invocation failed: this.ctx.sandboxPolicy.resolve is not a function",
+      "has_output_capped_footer": false,
+      "has_fs_too_large": false
+    },
+    {
+      "seq": 22,
+      "type": "tool/call",
+      "name": "read",
+      "arguments": "{\"file_path\":\"probe.py\"}"
+    },
+    {
+      "seq": 23,
+      "type": "tool/result",
+      "callId": "call-a632bfb0-8174-456e-9ec3-adb32f3fab17",
+      "isError": true,
+      "meta": null,
+      "text_prefix": "Error: JS bridge transport error: tool invocation failed: cannot read \"/private/tmp/dsh56-rwe-fehlis6e/workspace/probe.py\": not found",
+      "text_tail": "Error: JS bridge transport error: tool invocation failed: cannot read \"/private/tmp/dsh56-rwe-fehlis6e/workspace/probe.py\": not found",
+      "has_output_capped_footer": false,
+      "has_fs_too_large": false
+    },
+    {
+      "seq": 27,
+      "type": "tool/call",
+      "name": "edit",
+      "arguments": "{\"file_path\":\"probe.py\",\"new_string\":\"omega\",\"old_string\":\"alpha\",\"replace_all\":true}"
+    },
+    {
+      "seq": 28,
+      "type": "tool/result",
+      "callId": "call-a1742b7d-1494-4955-8520-5a149e495925",
+      "isError": true,
+      "meta": null,
+      "text_prefix": "Error: JS bridge transport error: tool invocation failed: this.ctx.sandboxPolicy.resolve is not a function",
+      "text_tail": "Error: JS bridge transport error: tool invocation failed: this.ctx.sandboxPolicy.resolve is not a function",
+      "has_output_capped_footer": false,
+      "has_fs_too_large": false
+    },
+    {
+      "seq": 32,
+      "type": "tool/call",
+      "name": "write",
+      "arguments": "{\"content\":\"omega\\nbeta\\ndelta\\n\",\"file_path\":\"probe.py\"}"
+    },
+    {
+      "seq": 33,
+      "type": "tool/result",
+      "callId": "call-6864ccf7-7897-49b0-b941-97ad5d4bd44b",
+      "isError": true,
+      "meta": null,
+      "text_prefix": "Error: JS bridge transport error: tool invocation failed: this.ctx.sandboxPolicy.resolve is not a function",
+      "text_tail": "Error: JS bridge transport error: tool invocation failed: this.ctx.sandboxPolicy.resolve is not a function",
+      "has_output_capped_footer": false,
+      "has_fs_too_large": false
+    },
+    {
+      "seq": 37,
+      "type": "tool/call",
+      "name": "read",
+      "arguments": "{\"file_path\":\"probe.py\",\"limit\":2,\"offset\":2}"
+    },
+    {
+      "seq": 38,
+      "type": "tool/result",
+      "callId": "call-690b2355-f59f-4489-a300-462b06b31585",
+      "isError": true,
+      "meta": null,
+      "text_prefix": "Error: JS bridge transport error: tool invocation failed: cannot read \"/private/tmp/dsh56-rwe-fehlis6e/workspace/probe.py\": not found",
+      "text_tail": "Error: JS bridge transport error: tool invocation failed: cannot read \"/private/tmp/dsh56-rwe-fehlis6e/workspace/probe.py\": not found",
+      "has_output_capped_footer": false,
+      "has_fs_too_large": false
+    },
+    {
+      "seq": 42,
+      "type": "tool/call",
+      "name": "read",
+      "arguments": "{\"file_path\":\"capped.txt\",\"limit\":2000,\"offset\":1}"
+    },
+    {
+      "seq": 43,
+      "type": "tool/result",
+      "callId": "call-3e19c8a4-f8f7-42c2-abef-f13a32629fb9",
+      "isError": false,
+      "meta": null,
+      "text_prefix": "<path>/private/tmp/dsh56-rwe-fehlis6e/workspace/capped.txt</path>\n<type>file</type>\n<content>\n1: cap-line-0001-abcdefghijklmnopqrstuvwxyz\n2: cap-line-0002-abcdefghijklmnopqrstuvwxyz\n3: cap-line-0003-abcdefghijklmnopqrstuvwxyz\n4: cap-line-0004-abcdefg",
+      "text_tail": "ine-1243-abcdefghijklmnopqrstuvwxyz\n1244: cap-line-1244-abcdefghijklmnopqrstuvwxyz\n1245: cap-line-1245-abcdefghijklmnopqrstuvwxyz\n1246: cap-line-1246-abcdefghijklmnopqrstuvwxyz\n1247: cap-line-1247-abcdefghijklmnopqrstuvwxyz\n1248: cap-line-1248-abcdefghijklmnopqrstuvwxyz\n\n(Output capped. Showing lines 1-1248. Use offset=1249 to continue.)\n</content>",
+      "has_output_capped_footer": true,
+      "has_fs_too_large": false
+    },
+    {
+      "seq": 47,
+      "type": "tool/call",
+      "name": "read",
+      "arguments": "{\"file_path\":\"big.txt\",\"limit\":1,\"offset\":1}"
+    },
+    {
+      "seq": 48,
+      "type": "tool/result",
+      "callId": "call-10030eeb-f2d1-4f23-8f8b-f00898550c80",
+      "isError": false,
+      "meta": null,
+      "text_prefix": "<path>/private/tmp/dsh56-rwe-fehlis6e/workspace/big.txt</path>\n<type>file</type>\n<content>\n1: bigline\n\n(Showing lines 1-1 of 1310721. Use offset=2 to continue.)\n</content>",
+      "text_tail": "<path>/private/tmp/dsh56-rwe-fehlis6e/workspace/big.txt</path>\n<type>file</type>\n<content>\n1: bigline\n\n(Showing lines 1-1 of 1310721. Use offset=2 to continue.)\n</content>",
+      "has_output_capped_footer": false,
+      "has_fs_too_large": false
+    },
+    {
+      "seq": 52,
+      "type": "tool/call",
+      "name": "read",
+      "arguments": "{\"file_path\":\"astral.txt\",\"limit\":1,\"offset\":1}"
+    }
+  ],
+  "first_system": {
+    "seq": 7,
+    "content_count": 0,
+    "sections": [],
+    "text_length": 0,
+    "has_read_guidance": false,
+    "has_write_guidance": false,
+    "has_edit_guidance": false
+  },
+  "wire_schema_properties": {
+    "bash": [
+      "command",
+      "description",
+      "justification",
+      "run_in_background",
+      "sandbox_permissions",
+      "timeoutMs",
+      "workdir"
+    ],
+    "read": [
+      "file_path",
+      "limit",
+      "offset"
+    ],
+    "write": [
+      "content",
+      "file_path"
+    ],
+    "edit": [
+      "file_path",
+      "new_string",
+      "old_string",
+      "replace_all"
+    ],
+    "apply_patch": [
+      "input"
+    ]
+  },
+  "wire_tool_names_include_apply_patch": true
+}

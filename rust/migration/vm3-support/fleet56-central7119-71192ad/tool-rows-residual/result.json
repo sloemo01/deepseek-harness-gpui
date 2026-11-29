@@ -1,0 +1,14 @@
+{
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/tool-rows-residual",
+  "binary_built_at": "",
+  "central_commit": "71192adb8480ad4c6102f808a241edc620829e61",
+  "defect_count": 14,
+  "evidence": "evidence.md",
+  "generated_at": "2026-11-29T13:25:11.620958Z",
+  "lane": "tool-rows-residual",
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "pass_fail_matrix": "pass-fail-matrix.json",
+  "runtime_status": "blocked-lock-contention-no-launch-static-verdict-conclusive",
+  "status": "fail",
+  "summary": "Exact central 71192adb still fails tool/activity-row oracle parity: all 14 fleet55 defects remain residual; production still bypasses oracle process composition and tool rows keep the same nested/disclosure/expansion/error/terminal/ask/shimmer defects. Post-fleet55 forward motion is narrow positive chrome: Ask question-reply copy feedback is now wired and Think row disclosure/body rendering improved outside the counted tool-row defect set."
+}

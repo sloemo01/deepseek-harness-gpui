@@ -1,0 +1,7 @@
+checked_at=2026-11-29T13:12:34Z
+central_source_checkout=71192adb8480ad4c6102f808a241edc620829e61
+oracle_checkout=4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+candidate_object=commit
+candidate_commit=71192adb8480ad4c6102f808a241edc620829e61
+candidate_committer_date=2026-11-29 04:54:52 -0800
+candidate_subject=Align standalone system prompt and Plugins action presentation

@@ -1,0 +1,133 @@
+{
+  "baseline_commit": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+  "candidate_commit": "71192adb8480ad4c6102f808a241edc620829e61",
+  "candidate_refs": {
+    "browser": [
+      "rust/apps/dsh-gpui/src/main.rs:13935-13937 open_browser_page delegates to open_dock_page",
+      "rust/apps/dsh-gpui/src/main.rs:13896-13928 open_dock_page deduplicates by kind across primary/secondary/floating panes before creating content; creation path closes only the active guide",
+      "rust/apps/dsh-gpui/src/main.rs:13939-13953 ensure_browser_view constructs BrowserController/BrowserTabView",
+      "rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:64-69 MemoryBrowserFrame deliberately does not render web content",
+      "rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs:121-123 and 214-222 pending render requests are only stored",
+      "rust/crates/client/ui-sidebar-browser/src/units/u169b/controller.rs:43-67 controller concretely owns MemoryBrowserFrame",
+      "rust/crates/client/ui-sidebar-browser/src/units/u169b/view.rs:280-303 browser-native-viewport renders only loading text or an empty string"
+    ],
+    "guide": [
+      "rust/apps/dsh-gpui/src/main.rs:16159-16170 browser branch exists but unknown non-file/non-terminal/non-text/non-browser kinds fall to the Start guide",
+      "rust/apps/dsh-gpui/src/main.rs:16174-16184 guide uses plain justify_center, not safe center",
+      "rust/apps/dsh-gpui/src/main.rs:16376-16385 hardcoded macOS files glyph run is option+command+P",
+      "rust/apps/dsh-gpui/src/main.rs:16386-16447 fixed Workspace files card; no Browser card",
+      "rust/apps/dsh-gpui/src/main.rs:16449-16481 New terminal card",
+      "rust/apps/dsh-gpui/src/main.rs:16482-16602 More tools card/menu",
+      "rust/apps/dsh-gpui/src/main.rs:16535 menu_entries is a zero-length array",
+      "rust/apps/dsh-gpui/src/main.rs:16603-16605 collapsible 10% trailing spacer is implemented"
+    ],
+    "keys_and_layout": [
+      "rust/apps/dsh-gpui/src/main.rs:21225 secondary-t is NewTerminal",
+      "rust/apps/dsh-gpui/src/main.rs:21226 and 21283 secondary-shift-f is ToggleFiles",
+      "rust/apps/dsh-gpui/src/main.rs:21282 ctrl-backquote is NewTerminal",
+      "rust/apps/dsh-gpui/src/main.rs:20621 right default width uses RIGHTBAR_MIN.max(viewport*RIGHTBAR_DEFAULT_RATIO)",
+      "rust/crates/client/ui-core/src/layout/mod.rs:12-21 constants match oracle center/sidebar/rightbar values",
+      "rust/crates/client/ui-core/src/layout/mod.rs:37-66 compute_columns matches oracle clamping algorithm",
+      "rust/crates/client/ui-shortcuts/src/units/u142c/mod.rs:35-56 browser.new exists only in core shortcut row ordering, not as a GPUI command binding",
+      "rust/apps/dsh-gpui/src/shortcuts.rs:239-326 native registry registers fixed commands plus settings.open only"
+    ],
+    "terminal": [
+      "rust/crates/client/ui-sidebar-terminal/src/units/u168c/view.rs:239-327 TerminalBodyView implements missingTerminal artwork/copy/action",
+      "rust/apps/dsh-gpui/src/main.rs:15998-16011 integrated path appends bottom error text for failed terminal state instead of using TerminalBodyView",
+      "rust/apps/dsh-gpui/src/main.rs:16171-16184 unknown/missing active terminal can fall into the guide else branch",
+      "rust/apps/dsh-gpui/src/main.rs:16195-16341 shell chooser implements error/retry, loading, empty, 34px rows, selected check, and outside dismissal",
+      "rust/apps/dsh-gpui/src/main.rs:15794-15896 read-only banner and Take control path",
+      "rust/crates/api/terminal-controller/src/units/u004c/client.rs:118-161 attach/control client behavior",
+      "rust/crates/api/terminal-controller/src/units/u004c/model.rs:164-205 and 303-335 lifecycle and missing-terminal model behavior"
+    ]
+  },
+  "candidate_vs_fleet55_relevant_diff": {
+    "relevant_files_changed": [
+      "rust/apps/dsh-gpui/src/main.rs only; no relevant behavioral block changed"
+    ],
+    "summary": "Relevant Browser/guide/dock/terminal render/keybinding blocks are byte-identical to fleet55 central 973e205. The only main.rs changes in 71192adb are unrelated question-reply copy feedback, remote-connection settings test expectations, and right-panel geometry test harness setup; see logs/fleet55-to-7119-relevant-diff.txt.",
+    "support_files_changed": []
+  },
+  "exact_block_identity": {
+    "application_bind_keys_array": "byte-identical to fleet55 central 973e205",
+    "browser_fallback_through_complete_guide": "byte-identical to fleet55 central 973e205",
+    "integrated_terminal_render_before_files": "byte-identical to fleet55 central 973e205",
+    "open_dock_through_open_browser": "byte-identical to fleet55 central 973e205",
+    "separate_web_shell_browser_guide_row": "byte-identical to fleet55 central 973e205",
+    "shell_key_bindings_function": "byte-identical to fleet55 central 973e205"
+  },
+  "generated_at": "2026-11-29T13:15:57Z",
+  "lane": "right-sidebar-panels-residual",
+  "mechanical_negative_checks": {
+    "NewBrowser_action_in_integrated_keybindings": "not found",
+    "TerminalBodyView_reference_in_integrated_main_rs": "not found",
+    "browser_frame_unit_hit_count": 19,
+    "browser_guide_row_symbols_in_integrated_main_rs": "not found: guide-entry-browser/browser:new/sidebarBrowser/GuideArtworkBrowser/guide_browser_artwork",
+    "browser_new_in_integrated_keybindings": "not found",
+    "browser_new_registered_in_native_shortcut_registry": "not found",
+    "cmd_t_newterminal": true,
+    "files_secondary_shift_f": true,
+    "guide_plain_justify_center": true,
+    "guide_safe_center_present": false,
+    "integrated_more_menu_entries_zero": true,
+    "native_shortcut_registry_command_registrations": "fixed commands plus settings.open only; no workspace.files/browser.new/terminal.new catalog command registration",
+    "open_browser_page_callers": "13935 fn open_browser_page(&mut self) -> String {; 16546 this.open_browser_page();",
+    "production_consumer_of_browser_pending_requests": "not found outside ui-sidebar-browser/tests",
+    "same_name_unrelated_hit_count": 1,
+    "separate_web_shell_changes_do_not_wire_gpui": {
+      "gpui_browser_app_references": 0,
+      "gpui_import_from_dsh_client_web": "activate_static_settings_manifest only",
+      "separate_web_shell_browser_guide_row_identical_to_fleet55": true
+    },
+    "unknown_kind_falls_to_guide_else": true
+  },
+  "method": "exact-candidate git-show static inspection compared mechanically with the TypeScript/React oracle and fleet55 central; no mutable parent-branch source was used for candidate facts",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "oracle_refs": {
+    "browser_registration": [
+      "packages/client/ui-sidebar-browser/src/client/definition.tsx:19 multiple=true",
+      "packages/client/ui-sidebar-browser/src/client/definition.tsx:22-25 Browser guide entry command browser.new",
+      "packages/client/ui-sidebar-browser/src/client/index.ts:47-63 browser.new desktop primary+KeyT opens sidebar kind browser"
+    ],
+    "browser_rendering": [
+      "packages/client/ui-sidebar-browser/src/client/view/BrowserBody.tsx:116-129 live viewport, restore card, and loading/start placeholders",
+      "packages/client/ui-sidebar-browser/src/client/browser/IframeImpl.ts:84-89 every navigation request is shown through the presentation carrier",
+      "packages/client/ui-sidebar-browser/src/client/electron/ElectronWebViewImpl.ts:52-86 desktop webview attach/load implementation"
+    ],
+    "files_shortcut": [
+      "packages/client/ui-sidebar-files/src/client/index.ts:130-139 workspace.files desktop primary+KeyP; web primary+alt+KeyP"
+    ],
+    "guide_behavior": [
+      "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.tsx:138-142 opening a guide entry replaces the guide and then closes the guide",
+      "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.tsx:143-170 visible entries and More menu entry list",
+      "packages/client/ui-sidebar-right/src/client/tabs/guide/GuideBody.module.css:4-28 guide uses 14px gap, safe center, 14px/24px padding, and 10% collapsible trailing spacer"
+    ],
+    "layout": [
+      "packages/client/ui-layout/src/client/columns.ts:11-31 center/sidebar/rightbar constants; columns.ts:55-63 computeColumns"
+    ],
+    "terminal_lifecycle": [
+      "packages/api/terminal-controller/src/client/model.ts:124-152 refresh shares creation/loading and uses shell inventory/preferred shell",
+      "packages/api/terminal-controller/src/terminal.ts:85-121 attach creates per-view attachments and broadcasts control state"
+    ],
+    "terminal_missing_state": [
+      "packages/client/ui-sidebar-terminal/src/client/terminal.tsx:31-45 missingTerminal renders centered artwork, alert copy, and a New terminal action"
+    ]
+  },
+  "post_fleet55_scope_evidence": [
+    "excerpts/gpui-web-activation-scope.txt",
+    "excerpts/web-shell-browser-row-scope.txt",
+    "excerpts/web-shell-post-fleet56-scope.txt",
+    "excerpts/gpui-shortcut-registry.txt"
+  ],
+  "post_fleet55_scope_note": "central 71192adb includes post-fleet55 live Models/profile-settings/question-reply/shortcut-catalog changes elsewhere, but exact mechanical comparison shows no integration change for the right-sidebar Browser/guide/dock/terminal surfaces in this lane. The separate web shell still has a Browser guide row at rust/crates/client/web/src/browser_app.rs:13696-13701; GPUI main.rs references browser_app zero times and uses dsh-client-web only for activate_static_settings_manifest (main.rs:341,5608).",
+  "support_file_blob_identity": {
+    "rust/crates/api/terminal-controller/src/units/u004c/client.rs": "byte-identical",
+    "rust/crates/api/terminal-controller/src/units/u004c/model.rs": "byte-identical",
+    "rust/crates/client/ui-core/src/layout/mod.rs": "byte-identical",
+    "rust/crates/client/ui-shortcuts/src/units/u142c/mod.rs": "byte-identical",
+    "rust/crates/client/ui-sidebar-browser/src/units/u169b/controller.rs": "byte-identical",
+    "rust/crates/client/ui-sidebar-browser/src/units/u169b/frame.rs": "byte-identical",
+    "rust/crates/client/ui-sidebar-browser/src/units/u169b/view.rs": "byte-identical",
+    "rust/crates/client/ui-sidebar-terminal/src/units/u168c/view.rs": "byte-identical"
+  }
+}

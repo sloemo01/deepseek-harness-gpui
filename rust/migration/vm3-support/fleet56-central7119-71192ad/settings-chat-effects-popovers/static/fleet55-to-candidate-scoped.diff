@@ -1,0 +1,587 @@
+diff --git a/rust/apps/dsh-gpui/src/main.rs b/rust/apps/dsh-gpui/src/main.rs
+index ace45401c..bd5a11265 100644
+--- a/rust/apps/dsh-gpui/src/main.rs
++++ b/rust/apps/dsh-gpui/src/main.rs
+@@ -101,19 +101,20 @@ use dsh_client_ui_chat::units::u115a::settings::{
+ use dsh_client_ui_chat::units::u115a::stats_pills::{
+     self as stats_pills, ComposerStatsOpen, SESSION_STATS_KEY, SessionStatsWireProjection,
+     StatPillModel, StatsPillDispatch, TOKEN_USAGE_KEY, TokenUsageWireProjection, WindowStats,
+     activity_pill_model, apply_stats_pill_gesture, decode_session_stats, decode_token_usage,
+     derive_stats_from_browser_rows, derive_stats_from_conversation_nodes, session_stats_projection,
+     stats_pills_dock_slot_renderer, token_usage_projection, usage_pill_model,
+ };
+ use dsh_client_ui_chat::units::u115a::transcript::{
+-    CompactionRowBinding, ProcessRowInteraction, Row, SystemPromptInteraction, TurnTailInteraction,
+-    browser_rows_tail_within, enforce_row_budget, merge_turn_tail_rows,
+-    render_row_with_interactions, retain_rows_tail_within, scale_turn_tail_rows_for_browser,
++    CompactionRowBinding, ProcessRowInteraction, QuestionReplyInteraction, Row,
++    SystemPromptInteraction, TurnTailInteraction, browser_rows_tail_within, enforce_row_budget,
++    merge_turn_tail_rows, render_row_with_interactions, retain_rows_tail_within,
++    scale_turn_tail_rows_for_browser,
+ };
+ use dsh_client_ui_chat::units::u116c::framework::{SessionEventLikeRef, SurfaceOp};
+ use dsh_client_ui_chat::units::u116c::turn_tail::transcript_tail_rows;
+ use dsh_client_ui_chat::units::u116d::transcript_view_row::{
+     TranscriptPreferenceSelection, TranscriptViewRowView,
+ };
+ use dsh_client_ui_chat::units::u120a::{
+     builtin_composer_dock_entries, fork_at_plan, resolve_composer_dock_entries,
+@@ -4592,16 +4593,17 @@ struct HarnessShell {
+     header_menu: Option<NativeHeaderMenu>,
+     project_menu: Option<(String, gpui::Point<gpui::Pixels>)>,
+     session_panel_state: SessionPanelState,
+     trajectory_table: Entity<TrajectoryTable>,
+     pending_trajectory_inspect_call_id: Option<String>,
+     session_open_target: Entity<OpenTargetButton>,
+     usage_open_turns: BTreeSet<u32>,
+     copied_turn: Option<(u32, u64)>,
++    copied_question_replies: HashMap<String, Task<()>>,
+     backend_revision: u64,
+     transcript_list: ListState,
+     transcript_scrolled_up: bool,
+     transcript_limits: ResidencyLimits,
+     compaction_interactions: RefCell<BTreeMap<u64, CompactionInteractionState>>,
+     compaction_cancellations: RefCell<BTreeMap<(u64, u64), CompactionCancellation>>,
+     system_prompt_open_rows: RefCell<BTreeSet<String>>,
+     process_open_rows: RefCell<VecDeque<String>>,
+@@ -6218,16 +6220,17 @@ impl HarnessShell {
+             header_menu: None,
+             project_menu: None,
+             session_panel_state: SessionPanelState::default(),
+             trajectory_table,
+             pending_trajectory_inspect_call_id: None,
+             session_open_target,
+             usage_open_turns: BTreeSet::new(),
+             copied_turn: None,
++            copied_question_replies: HashMap::new(),
+             backend_revision: initial_backend_revision,
+             transcript_list: ListState::new(0, ListAlignment::Bottom, px(600.0)),
+             transcript_scrolled_up: false,
+             transcript_limits: ResidencyLimits::default(),
+             compaction_interactions: RefCell::new(BTreeMap::new()),
+             compaction_cancellations: RefCell::new(BTreeMap::new()),
+             system_prompt_open_rows: RefCell::new(BTreeSet::new()),
+             process_open_rows: RefCell::new(VecDeque::new()),
+@@ -10758,16 +10761,17 @@ impl HarnessShell {
+         &mut self,
+         agent_preset: Option<String>,
+         draft_prompt: Option<String>,
+         cx: &mut Context<Self>,
+     ) {
+         self.sidebar_state.active_panel_id = None;
+         self.usage_open_turns.clear();
+         self.copied_turn = None;
++        self.copied_question_replies.clear();
+         let previous_draft = if draft_prompt.is_some() {
+             Some(self.composer_draft_text(cx))
+         } else {
+             None
+         };
+         self.composer_stats_open = ComposerStatsOpen::default();
+         self.reset_session_with_preset(agent_preset, true, draft_prompt, previous_draft, cx);
+     }
+@@ -11934,16 +11938,17 @@ impl HarnessShell {
+             );
+         });
+     }
+ 
+     fn select_workspace_session(&mut self, session: &str, cx: &mut Context<Self>) {
+         self.composer_stats_open = ComposerStatsOpen::default();
+         self.usage_open_turns.clear();
+         self.copied_turn = None;
++        self.copied_question_replies.clear();
+         self.publish_workspace_snapshot(cx);
+         let runtime_state = self.runtime.read(cx);
+         let Some((sessions, terminals)) = runtime_state
+             .sessions
+             .clone()
+             .zip(runtime_state.terminals.clone())
+         else {
+             return;
+@@ -19220,16 +19225,34 @@ impl HarnessShell {
+         Some(
+             div()
+                 .child(row)
+                 .child(deferred(anchored().position(*position).snap_to_window_with_margin(px(12.0)).child(menu)))
+                 .into_any_element(),
+         )
+     }
+ 
++    fn copy_question_reply(&mut self, call_id: &str, text: &str, cx: &mut Context<Self>) {
++        if self.copied_question_replies.contains_key(call_id) {
++            return;
++        }
++        cx.write_to_clipboard(ClipboardItem::new_string(text.to_owned()));
++        let key = call_id.to_owned();
++        let delay = cx.background_executor().timer(Duration::from_secs(1));
++        let timer = cx.spawn(async move |this, cx| {
++            delay.await;
++            let _ = this.update(cx, |this, cx| {
++                this.copied_question_replies.remove(&key);
++                cx.notify();
++            });
++        });
++        self.copied_question_replies.insert(call_id.to_owned(), timer);
++        cx.notify();
++    }
++
+     fn conversation(
+         &mut self,
+         column: f32,
+         window: &mut Window,
+         cx: &mut Context<Self>,
+     ) -> impl IntoElement {
+         let theme = cx.theme();
+         let p = theme.palette;
+@@ -20140,22 +20163,46 @@ impl HarnessShell {
+                     if let Some((skill_entity, depth)) =
+                         skill_row_entities.get(index).cloned().flatten()
+                     {
+                         div()
+                             .pl(px((depth as f32) * 16.0))
+                             .child(skill_entity)
+                             .into_any_element()
+                     } else {
++                        let question_reply_interaction = if let Row::QuestionReply { data, .. } =
++                            &transcript_rows[index]
++                        {
++                            let call_id = data.call_id.clone();
++                            let copied = shell_entity
++                                .read(cx)
++                                .copied_question_replies
++                                .contains_key(&call_id);
++                            let text = dsh_client_ui_user_questions::units::u123b::view::question_reply_clipboard(
++                                data, chat_locale,
++                            );
++                            let entity = shell_entity.downgrade();
++                            Some(QuestionReplyInteraction {
++                                copied,
++                                copy: Rc::new(move |_, cx| {
++                                    let _ = entity.update(cx, |this, cx| {
++                                        this.copy_question_reply(&call_id, &text, cx);
++                                    });
++                                }),
++                            })
++                        } else {
++                            None
++                        };
+                         render_row_with_interactions(
+                             &transcript_rows[index],
+                             compaction_bindings[index].as_ref(),
+                             turn_tail_interaction.as_ref(),
+                             system_prompt_interaction.as_ref(),
+                             process_interaction.as_ref(),
++                            question_reply_interaction.as_ref(),
+                             cx,
+                         )
+                     }
+                 } else if index - chat_row_count < workflow_row_count {
+                     div()
+                         .flex()
+                         .flex_col()
+                         .w_full()
+@@ -20510,16 +20557,17 @@ impl Render for HarnessShell {
+             if self.session_id.0 != session_id.as_str() {
+                 self.session_id = SessionId(session_id.as_str().to_owned());
+                 self.workflow_panels.clear();
+                 // The oracle remounts dock pills per session, so an open
+                 // statistics dialog never survives a session switch.
+                 self.composer_stats_open = ComposerStatsOpen::default();
+                 self.usage_open_turns.clear();
+                 self.copied_turn = None;
++                self.copied_question_replies.clear();
+             }
+             if self.right_sidebar.read(cx).controller.session_id != session_id.as_str() {
+                 self.right_sidebar.update(cx, |view, cx| {
+                     view.controller.session_id = session_id.as_str().to_owned();
+                     cx.notify();
+                 });
+             }
+         }
+@@ -20960,21 +21008,21 @@ mod settings_composition_tests {
+ 
+     #[test]
+     fn product_sections_project_the_oracle_roster_order() {
+         let registry = SettingsSectionRegistry::new();
+         let _registrations = register_product_settings_sections(&registry);
+         let rows = registry.rows(Locale::En);
+         assert_eq!(
+             rows.iter().map(|row| row.id.as_str()).collect::<Vec<_>>(),
+-            ["general", "models", "plugins", "agent-presets"]
++            ["general", "models", "plugins", "agent-presets", "remote-connection"]
+         );
+         assert_eq!(
+             rows.iter().map(|row| row.order).collect::<Vec<_>>(),
+-            [0, 10, 15, 20]
++            [0, 10, 15, 20, 25]
+         );
+     }
+ 
+     #[test]
+     fn account_registration_is_conditional_and_dropped_on_sign_out() {
+         let registry = SettingsSectionRegistry::new();
+         let _registrations = register_product_settings_sections(&registry);
+         assert!(
+@@ -21822,30 +21870,32 @@ mod tests {
+         let (view, cx) = cx.add_window_view(|window, cx| {
+             HarnessShell::new(window, cx, runtime.clone(), host_bridge.clone())
+         });
+         view.update(cx, |this, cx| {
+             // The right dock intentionally only opens against a live session,
+             // so the harness binds one before applying right-panel pressure.
+             this.runtime.update(cx, |runtime, _| {
+                 runtime.active_session_id = Some(api::SessionId::new("test-session"));
++                runtime.active_session_blank = Some(true);
+             });
+             this.composer.update(cx, |bar, cx| {
+                 bar.editor().update(cx, |input, cx| {
+                     input.set_draft(
+                         Draft::new("abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz"),
+                         cx,
+                     );
+                 });
+             });
+             this.right_sidebar.update(cx, |view, _| {
+                 if !view.controller.is_expanded() {
+                     view.controller.toggle_expanded();
+                 }
+             });
++            cx.notify();
+         });
+         cx.run_until_parked();
+         let mut mismatches = Vec::new();
+         for width in [1280.0, 1024.0, 800.0, 640.0, 500.0, 400.0] {
+             cx.simulate_resize(gpui::size(gpui::px(width), gpui::px(800.0)));
+             cx.run_until_parked();
+             let card = cx
+                 .debug_bounds("composer-card")
+@@ -21879,16 +21929,62 @@ mod tests {
+         }
+         assert!(
+             mismatches.is_empty(),
+             "composer card width should track the conversation column: {}",
+             mismatches.join("; ")
+         );
+     }
+ 
++    #[gpui::test]
++    async fn question_reply_copy_feedback_expires_per_reply(cx: &mut gpui::TestAppContext) {
++        let tokio_runtime = tokio::runtime::Runtime::new().expect("tokio runtime");
++        cx.update(|cx| dsh_ui_prelude::init(cx, Appearance::Light, Locale::En));
++        let executor = cx.executor();
++        let runtime = cx.update(|cx| cx.new(|_| ChatRuntime::default()));
++        let host_bridge = HostBridge {
++            backend: None,
++            backend_error: None,
++            runtime: tokio_runtime.handle().clone(),
++            http: reqwest::Client::new(),
++        };
++        let (view, cx) = cx.add_window_view(|window, cx| {
++            HarnessShell::new(window, cx, runtime, host_bridge)
++        });
++        view.update(cx, |shell, cx| {
++            shell.copy_question_reply("ask-1", "First answer", cx);
++            assert!(shell.copied_question_replies.contains_key("ask-1"));
++            assert_eq!(
++                cx.read_from_clipboard().and_then(|item| item.text()).as_deref(),
++                Some("First answer")
++            );
++        });
++        cx.run_until_parked();
++        executor.advance_clock(Duration::from_millis(500));
++        view.update(cx, |shell, cx| {
++            shell.copy_question_reply("ask-1", "Ignored repeat", cx);
++            assert_eq!(
++                cx.read_from_clipboard().and_then(|item| item.text()).as_deref(),
++                Some("First answer")
++            );
++            shell.copy_question_reply("ask-2", "Second answer", cx);
++            assert_eq!(shell.copied_question_replies.len(), 2);
++        });
++        cx.run_until_parked();
++        executor.advance_clock(Duration::from_millis(500));
++        cx.run_until_parked();
++        view.update(cx, |shell, _| {
++            assert!(!shell.copied_question_replies.contains_key("ask-1"));
++            assert!(shell.copied_question_replies.contains_key("ask-2"));
++        });
++        executor.advance_clock(Duration::from_millis(500));
++        cx.run_until_parked();
++        view.update(cx, |shell, _| assert!(shell.copied_question_replies.is_empty()));
++    }
++
+     fn addressed_subagent(mode: api::SubagentMode) -> api::SubagentAddress {
+         api::SubagentAddress {
+             parent_session_id: api::SessionId::new("parent"),
+             child_session_id: api::SessionId::new("child"),
+             mode,
+         }
+     }
+ 
+diff --git a/rust/crates/client/ui-chat/src/units/u115a/transcript.rs b/rust/crates/client/ui-chat/src/units/u115a/transcript.rs
+index 7da5b602d..fcd7ac2e0 100644
+--- a/rust/crates/client/ui-chat/src/units/u115a/transcript.rs
++++ b/rust/crates/client/ui-chat/src/units/u115a/transcript.rs
+@@ -75,16 +75,21 @@ pub struct SystemPromptInteraction {
+ /// or generic tool call). Identity is owned by the transcript host so expansion
+ /// survives virtualization; rows remain collapsed by default.
+ pub struct ProcessRowInteraction {
+     pub open: bool,
+     pub toggle: RowCallback,
+     pub inspect: Option<RowCallback>,
+ }
+ 
++pub struct QuestionReplyInteraction {
++    pub copied: bool,
++    pub copy: RowCallback,
++}
++
+ #[derive(Clone, Debug, PartialEq)]
+ pub enum Row {
+     User {
+         seq: u64,
+         text: String,
+         attachments: Vec<String>,
+         actions_visible: bool,
+     },
+@@ -1348,32 +1353,33 @@ pub fn render_compaction_row(
+ /// Render one row with shell bindings for both compaction preview and the
+ /// interactive turn-tail footer.
+ pub fn render_row_with_interactions(
+     row: &Row,
+     compaction: Option<&CompactionRowBinding>,
+     turn_tail: Option<&TurnTailInteraction>,
+     system_prompt: Option<&SystemPromptInteraction>,
+     process: Option<&ProcessRowInteraction>,
++    question_reply: Option<&QuestionReplyInteraction>,
+     cx: &App,
+ ) -> gpui::AnyElement {
+     if let Row::Compaction { .. } = row {
+         return render_compaction_row(row, compaction, cx);
+     }
+-    render_row_impl(row, turn_tail, system_prompt, process, cx)
++    render_row_impl(row, turn_tail, system_prompt, process, question_reply, cx)
+ }
+ 
+ /// Render one row with an optional shell compaction opener. [`render_row`]
+ /// remains the adapter for rows without compaction preview state.
+ pub fn render_row_with_compaction(
+     row: &Row,
+     binding: Option<&CompactionRowBinding>,
+     cx: &App,
+ ) -> gpui::AnyElement {
+-    render_row_with_interactions(row, binding, None, None, None, cx)
++    render_row_with_interactions(row, binding, None, None, None, None, cx)
+ }
+ 
+ /// Project only the tail that fits the shell residency budget.
+ ///
+ /// Rows are emitted through a bounded sink as the transcript is folded. Unlike
+ /// [`browser_rows_within`], this never materializes one display row for every
+ /// transcript row only to discard the older majority in the caller; peak row
+ /// projection memory is bounded by the budget plus the single row currently
+@@ -1875,30 +1881,36 @@ fn native_tool_row(
+ 
+ /// Render one row with the oracle transcript geometry. Interactive turn tails
+ /// require the shell-owned interaction state.
+ pub fn render_row(
+     row: &Row,
+     interaction: Option<&TurnTailInteraction>,
+     cx: &App,
+ ) -> gpui::AnyElement {
+-    render_row_impl(row, interaction, None, None, cx)
++    render_row_impl(row, interaction, None, None, None, cx)
+ }
+ 
+ fn render_row_impl(
+     row: &Row,
+     interaction: Option<&TurnTailInteraction>,
+     system_prompt: Option<&SystemPromptInteraction>,
+     process: Option<&ProcessRowInteraction>,
++    question_reply: Option<&QuestionReplyInteraction>,
+     cx: &App,
+ ) -> gpui::AnyElement {
+     let c = cx.theme().palette;
+     match row {
+         Row::QuestionReply { data, .. } => {
+             let locale = render_locale(cx);
++            if let Some(interaction) = question_reply {
++                return question_reply_bubble(
++                    data, locale, interaction.copied, interaction.copy.clone(), cx,
++                );
++            }
+             let text = question_reply_clipboard(data, locale);
+             question_reply_bubble(
+                 data,
+                 locale,
+                 false,
+                 Rc::new(move |_, cx| {
+                     cx.write_to_clipboard(gpui::ClipboardItem::new_string(text.clone()));
+                 }),
+diff --git a/rust/crates/client/ui-core/src/chat/browser_transcript.rs b/rust/crates/client/ui-core/src/chat/browser_transcript.rs
+index 00681fdf5..6011f5528 100644
+--- a/rust/crates/client/ui-core/src/chat/browser_transcript.rs
++++ b/rust/crates/client/ui-core/src/chat/browser_transcript.rs
+@@ -4,16 +4,17 @@
+ //! display state: tool lifecycle correlation, turn-boundary evidence, bounded
+ //! row retention, and the exact status/duration decisions used by the chat
+ //! chrome. It deliberately has no DOM, networking, or host dependencies.
+ 
+ use serde_json::Value;
+ 
+ use crate::chat::format::{RunDurationPart, format_run_duration};
+ use crate::chat::locale::{t, t_with};
++use crate::conversation::browser::SessionWireEvent;
+ use crate::locale::Locale;
+ 
+ /// Browser transcript rows retained at once. The browser product pages older
+ /// history rather than keeping the complete durable log resident in the view.
+ pub const BROWSER_TRANSCRIPT_MAX_ROWS: usize = 128;
+ /// Approximate row payload budget. Text is uncapped only below this total.
+ pub const BROWSER_TRANSCRIPT_MAX_BYTES: usize = 1024 * 1024;
+ /// One tool argument/result payload cannot consume the complete budget.
+@@ -272,16 +273,43 @@ fn event_parts(record: &Value) -> Option<(&Value, &str, f64, i64, &Value)> {
+     let event = record.get("event").unwrap_or(record);
+     let kind = event.get("type").and_then(Value::as_str)?;
+     let seq = event.get("seq").and_then(Value::as_f64).unwrap_or_default();
+     let time = integer_time(event);
+     let data = event.get("data").unwrap_or(&NULL);
+     Some((event, kind, seq, time, data))
+ }
+ 
++pub fn browser_branch_at(
++    events: &[SessionWireEvent],
++    turn: u64,
++    sequence: i64,
++) -> Option<(i64, bool)> {
++    let mut available = true;
++    for event in events.iter().filter(|event| {
++        event.seq > sequence && event.data.get("turn").and_then(Value::as_u64) == Some(turn)
++    }) {
++        match event.event_type.as_str() {
++            "turn/end" => {
++                return Some((event.seq, available && turn_reason_kind(&event.data) != BrowserTurnEndKind::Error));
++            }
++            "assistant/message" => {
++                let (text, _, _) = content_text(event.data.pointer("/message/content").unwrap_or(&Value::Null));
++                if !text.trim().is_empty() {
++                    return None;
++                }
++                available = false;
++            }
++            "tool/call" | "llm/retry" => available = false,
++            _ => {}
++        }
++    }
++    None
++}
++
+ fn cap_text(
+     text: impl Into<String>,
+     budget: BrowserTranscriptBudget,
+     truncated: &mut usize,
+ ) -> String {
+     let text = text.into();
+     if text.len() <= budget.max_field_bytes {
+         return text;
+@@ -424,16 +452,54 @@ pub fn project_browser_transcript(
+         match kind {
+             "turn/start" => {
+                 turn_starts.entry(turn).or_insert((seq, time));
+             }
+             "turn/end" => {
+                 turn_ends
+                     .entry(turn)
+                     .or_insert((seq, time, turn_reason_kind(data)));
++                let reason = &data["reason"];
++                let failure = match reason["kind"].as_str() {
++                    Some("error") => {
++                        let error = &reason["error"];
++                        let code = error.get("code").and_then(Value::as_str);
++                        let message = if code == Some("AUTH") { "" } else {
++                            error.get("message").and_then(Value::as_str).unwrap_or_default()
++                        };
++                        Some((code, message))
++                    }
++                    Some("interrupted") => Some((Some("INTERRUPTED"), "")),
++                    Some("aborted") if reason.pointer("/reason/kind").and_then(Value::as_str) == Some("hook")
++                        && reason.pointer("/reason/reason").and_then(Value::as_str) == Some("deepseek-account/signed-out") =>
++                    {
++                        Some((Some("ACCOUNT_SIGNED_OUT"), ""))
++                    }
++                    _ => None,
++                };
++                if let Some((code, message)) = failure {
++                    let text = cap_text(
++                        message,
++                        budget,
++                        &mut projection.truncated_bytes,
++                    );
++                    push_row(
++                        &mut rows,
++                        BrowserChatRow::Surface(BrowserSurfaceRow {
++                            key: format!("turn-error:{seq}"),
++                            seq,
++                            time_ms: time,
++                            kind: "turn-error".into(),
++                            text,
++                            data: serde_json::json!({ "code": code }),
++                        }),
++                        budget,
++                        &mut projection.dropped_rows,
++                    );
++                }
+             }
+             "user/message" => {
+                 let source_kind = data
+                     .get("source")
+                     .and_then(|source| source.get("kind"))
+                     .and_then(Value::as_str);
+                 if source_kind == Some("user-question-reply")
+                     && data.pointer("/source/outcome").and_then(Value::as_str) == Some("answered")
+@@ -855,16 +921,45 @@ mod tests {
+                 BrowserTurnEndKind::MaxTokens,
+                 Some(1_000),
+                 49_000
+             )),
+             "Completed in 48s"
+         );
+     }
+ 
++    #[test]
++    fn branch_uses_turn_end_and_failure_replays_from_the_same_boundary() {
++        let records = [
++            event("assistant/message", 1.0, 1_000, json!({"turn":1,"message":{"content":[{"type":"text","text":"Opening"}]}})),
++            event("assistant/message", 2.0, 2_000, json!({"turn":1,"message":{"content":[{"type":"text","text":"Closing"}]}})),
++            event("turn/end", 3.0, 3_000, json!({"turn":1,"reason":{"kind":"completed"}})),
++            event("assistant/message", 4.0, 4_000, json!({"turn":2,"message":{"content":[{"type":"text","text":"Partial"}]}})),
++            event("turn/end", 5.0, 5_000, json!({"turn":2,"reason":{"kind":"error","error":{"code":"AUTH","message":"Authentication failed"}}})),
++        ];
++        let events = records.iter().map(|record| {
++            let (_, kind, seq, time, data) = event_parts(record).unwrap();
++            SessionWireEvent {
++                event_type: kind.to_owned(),
++                seq: seq as i64,
++                time,
++                data: data.clone(),
++                ignorable: None,
++            }
++        }).collect::<Vec<_>>();
++        assert_eq!(browser_branch_at(&events, 1, 1), None);
++        assert_eq!(browser_branch_at(&events, 1, 2), Some((3, true)));
++        assert_eq!(browser_branch_at(&events, 2, 4), Some((5, false)));
++        let projection = project_browser_transcript(&records, BrowserTranscriptBudget::default());
++        assert!(projection.rows.iter().any(|row| matches!(row,
++            BrowserChatRow::Surface(row) if row.kind == "turn-error"
++                && row.seq == 5.0 && row.text.is_empty() && row.data["code"] == "AUTH"
++        )));
++    }
++
+     #[test]
+     fn projection_correlates_tools_usage_turns_and_open_running_start() {
+         let records = vec![
+             event("turn/start", 1.0, 1_000, json!({"turn":1})),
+             event("step/start", 2.0, 1_100, json!({"turn":1,"step":1})),
+             event(
+                 "tool/call",
+                 3.0,

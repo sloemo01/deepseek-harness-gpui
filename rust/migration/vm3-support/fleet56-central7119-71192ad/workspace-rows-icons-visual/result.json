@@ -1,0 +1,112 @@
+{
+  "lane": "workspace-rows-icons-visual",
+  "status": "fail",
+  "summary": "FAIL: exact-source mechanical comparison rerun at candidate 71192adb shows 4 passes and 10 residual workspace/session row defects. Runtime from manifest-fresh binaries confirmed hover regressions: workspace hover hides the folder but reveals no chevron/More/create controls; session hover hides resting content but reveals no action strip. No fixed, stale, or newly identified lane defects.",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/workspace-rows-icons-visual",
+  "defect_count": 10,
+  "central_commit": "71192adb8480ad4c6102f808a241edc620829e61",
+  "binary_built_at": "2026-11-29T13:05:31.842708+00:00",
+  "candidate_commit": "71192adb8480ad4c6102f808a241edc620829e61",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "launch_timestamp": "2026-11-29T13:14:39.289806Z",
+  "first_screenshot_at": "2026-11-29T13:14:50.958508Z",
+  "last_screenshot_at": "2026-11-29T13:15:01.668113Z",
+  "runtime_lock": {
+    "acquired": "2026-11-29T13:14:34.047000Z",
+    "released": "2026-11-29T13:15:02.213775Z",
+    "stolen": false,
+    "observations_file": "runtime-lock-observations.log"
+  },
+  "runtime": {
+    "status": "completed",
+    "seed_status": "ok",
+    "workspaceId": "332c6620-edea-4a04-9b65-4de252d623b9",
+    "sessionIds": [
+      "session-ac2800c0-5388-4a9a-91c0-699ef16eb78f",
+      "hslg-blank-session"
+    ],
+    "exit_after_quit": 0,
+    "temp_removed": true,
+    "results_file": "logs/runtime-results.json",
+    "visual_assessment_file": "runtime-visual-assessment.json"
+  },
+  "source_exactness": {
+    "candidate_files": "git show exact commit; see rust-u165c-view.rs/rust-generated-icons.rs/rust-u163b-styles.rs",
+    "row_blob_unchanged_since_fleet55": true,
+    "relevant_diff_stat_bytes": 0,
+    "post_fleet55_main_diff_workspace_hunks": 0
+  },
+  "counts": {
+    "pass": 4,
+    "fail": 10,
+    "partial": 0
+  },
+  "classification_counts": {
+    "fixed": 0,
+    "residual": 10,
+    "new": 0,
+    "stale": 0,
+    "unchanged_pass": 4
+  },
+  "defects": [
+    "folder-active-color-rule",
+    "workspace-action-glyph-geometry",
+    "expanded-chevron-size-color-rotation-motion",
+    "tree-indentation-first-section-spacing",
+    "session-row-base-paint-padding-geometry",
+    "oracle-row-slot-composition",
+    "session-hover-action-strip-display",
+    "workspace-hover-folder-chevron-action-reveal",
+    "search-result-row-geometry",
+    "drag-insert-marker-chevrons"
+  ],
+  "pass_fail_matrix_file": "pass-fail-matrix.json",
+  "defect_details_file": "defects.json",
+  "visual_confirmation": {
+    "workspace_hover": "screenshots/02-sidebar-hover-workspace-row.png + zoom show folder hidden but no chevron/More/create controls",
+    "session_hover": "screenshots/03-sidebar-hover-pinned-row.png + zoom show resting content hidden but no action strip",
+    "oracle_reference": "screenshots/zoom-oracle-workspace-hover-reference.png"
+  },
+  "generated_at": "2026-11-29T13:17:08.366073Z",
+  "evidence_files": [
+    "binary-verification.json",
+    "build-manifest.json",
+    "candidate-blobs.txt",
+    "commands.log",
+    "commands.txt",
+    "commit-metadata.txt",
+    "compare_icons.py",
+    "defects.json",
+    "evidence.md",
+    "gpui-api-semantics.txt",
+    "icon-artwork-comparison.json",
+    "icon-artwork-comparison.txt",
+    "icons-diff-from-fleet55.txt",
+    "integration-evidence.txt",
+    "macgui.py",
+    "oracle",
+    "oracle-artifact-hashes.txt",
+    "oracle-commit.txt",
+    "oracle-key-excerpts.txt",
+    "pass-fail-matrix.json",
+    "post-fleet55-main-diff-scan.txt",
+    "relevant-git-diff-stat.txt",
+    "result.json",
+    "runtime-lock-observations.log",
+    "runtime-visual-assessment.json",
+    "runtime_validate.py",
+    "rust-generated-icons.rs",
+    "rust-key-excerpts.txt",
+    "rust-u163b-styles.rs",
+    "rust-u165c-view.rs",
+    "seed-settings.json",
+    "source-file-sha256.txt",
+    "source-object-hashes.json",
+    "static-auto-checks.json",
+    "static_compare.py",
+    "static_compare_stdout.json",
+    "u165c-diff-from-fleet55.txt",
+    "screenshots/",
+    "logs/"
+  ]
+}

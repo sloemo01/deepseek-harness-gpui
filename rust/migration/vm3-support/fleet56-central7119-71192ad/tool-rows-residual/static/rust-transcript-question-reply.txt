@@ -1,0 +1,91 @@
+    80	    pub inspect: Option<RowCallback>,
+    81	}
+    82	
+    83	pub struct QuestionReplyInteraction {
+    84	    pub copied: bool,
+    85	    pub copy: RowCallback,
+    86	}
+    87	
+    88	#[derive(Clone, Debug, PartialEq)]
+    89	pub enum Row {
+    90	    User {
+    91	        seq: u64,
+    92	        text: String,
+    93	        attachments: Vec<String>,
+    94	        actions_visible: bool,
+    95	    },
+    96	    QuestionReply {
+    97	        seq: u64,
+    98	        data: Box<QuestionReplyData>,
+    99	    },
+   100	    Assistant {
+
+   507	    if let Some((seq, data)) = browser_tool_question_reply(call) {
+   508	        rows(Row::QuestionReply {
+   509	            seq,
+   510	            data: Box::new(data),
+   511	        });
+   512	    }
+   513	    for child in &call.sub_calls {
+   514	        push_browser_tool(rows, child, depth + 1);
+   515	    }
+   516	}
+   517	
+   518	fn browser_tool_question_reply(call: &BrowserToolCall) -> Option<(u64, QuestionReplyData)> {
+   519	    let head = call.call.as_ref()?;
+   520	    if head.name != "ask_user_question" || call.is_error {
+   521	        return None;
+   522	    }
+   523	    let [content] = call.result_content.as_slice() else {
+   524	        return None;
+   525	    };
+   526	    if content["type"] != "text" {
+   527	        return None;
+   528	    }
+   529	    let questions = call_questions(&serde_json::from_str(&head.args_raw).ok()?)?;
+   530	    let data = settled_reply_data(
+   531	        &questions,
+   532	        content["text"].as_str()?,
+   533	        &call.call_id,
+   534	        call.result_time? as u64,
+   535	    )?;
+
+   632	                        .collect(),
+   633	                    actions_visible: true,
+   634	                }),
+   635	                "context" => {
+   636	                    let source = row.source.clone().unwrap_or(serde_json::Value::Null);
+   637	                    if source["kind"] == "user-question-reply"
+   638	                        && source["outcome"] == "answered"
+   639	                        && let Some(call_id) = source["callId"].as_str()
+   640	                    {
+   641	                        let text = surface_content_text(row);
+   642	                        let pairs = reply_pairs_of(&text);
+   643	                        out(Row::QuestionReply {
+   644	                            seq,
+   645	                            data: Box::new(QuestionReplyData {
+   646	                                call_id: call_id.into(),
+   647	                                outcome: "answered".into(),
+   648	                                questions: pairs.questions,
+   649	                                answers: pairs.answers,
+   650	                                text,
+
+  1901	    match row {
+  1902	        Row::QuestionReply { data, .. } => {
+  1903	            let locale = render_locale(cx);
+  1904	            if let Some(interaction) = question_reply {
+  1905	                return question_reply_bubble(
+  1906	                    data, locale, interaction.copied, interaction.copy.clone(), cx,
+  1907	                );
+  1908	            }
+  1909	            let text = question_reply_clipboard(data, locale);
+  1910	            question_reply_bubble(
+  1911	                data,
+  1912	                locale,
+  1913	                false,
+  1914	                Rc::new(move |_, cx| {
+  1915	                    cx.write_to_clipboard(gpui::ClipboardItem::new_string(text.clone()));
+  1916	                }),
+  1917	                cx,
+  1918	            )
+  1919	        }

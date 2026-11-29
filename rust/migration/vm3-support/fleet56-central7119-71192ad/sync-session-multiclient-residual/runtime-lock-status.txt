@@ -1,0 +1,5 @@
+lock probe terminated before acquisition at 2026-11-29T13:10:49Z
+owner observed:
+lane=right-sidebar-panels-residual
+pid=80112
+acquired_at=2026-11-29T13:10:10Z

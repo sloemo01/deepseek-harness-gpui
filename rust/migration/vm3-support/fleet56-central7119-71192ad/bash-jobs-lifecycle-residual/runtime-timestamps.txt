@@ -1,0 +1,11 @@
+binary built_at (manifest): 2026-11-29T13:05:31.842708+00:00
+binary sha256/mtime verification: 2026-11-29T13:08:10.597492Z
+runtime lock acquired by this lane: 2026-11-29T13:15:40.960086Z (owner pid 64929)
+headless admission probe launch: 2026-11-29T13:15:40.960855Z
+headless admission probe exit: 2026-11-29T13:16:51.462877Z code=0
+desktop lifecycle probe launch: 2026-11-29T13:16:53.717607Z
+desktop lifecycle host ready: 2026-11-29T13:17:05.341206Z
+desktop lifecycle process-tree probe: 2026-11-29T13:17:13.420917Z
+desktop lifecycle probe exit: 2026-11-29T13:17:17.675774Z code=0
+runtime lock released by this lane: 2026-11-29T13:17:17.678443Z
+screenshot time: not applicable; lane used headless/session-log and desktop-host JSON-RPC probes, not GUI pixel validation

@@ -1,0 +1,351 @@
+{
+  "blob_comparison_to_fleet55": {
+    "rust/apps/dsh-gpui/src/main.rs": {
+      "candidate_lines": 23199,
+      "candidate_sha256": "b257e3dfda079b454972b232f0f27f16f9810d1aea01fafba791b5e468426b50",
+      "fleet55_lines": 23103,
+      "fleet55_sha256": "89617a1f5202334f35f2f95d1fb1ffc6883fee0e8ba3b44cbf2198b2a665f4a9",
+      "present_in_fleet55": true,
+      "same_as_fleet55": false
+    },
+    "rust/apps/dsh-gpui/src/remote.rs": {
+      "candidate_lines": 1818,
+      "candidate_sha256": "228669a9eda7456caee63f969319809677e76e28ded5c278052bbd099df2e6b8",
+      "fleet55_lines": 1818,
+      "fleet55_sha256": "228669a9eda7456caee63f969319809677e76e28ded5c278052bbd099df2e6b8",
+      "present_in_fleet55": true,
+      "same_as_fleet55": true
+    },
+    "rust/apps/web/src/backend.rs": {
+      "candidate_lines": 10666,
+      "candidate_sha256": "146225dff4f4593e6dd896b0b3d1228fec26f96e8c65a2c0723dd4f966285d64",
+      "fleet55_lines": 10490,
+      "fleet55_sha256": "26d65a432777d598127a1d3acf325ccb9b2df2e89999da31450a8c5e604c5cda",
+      "present_in_fleet55": true,
+      "same_as_fleet55": false
+    },
+    "rust/apps/web/src/title_plane.rs": {
+      "candidate_lines": 868,
+      "candidate_sha256": "ebf736efdc550c27100ac525a466df8cec227d466855033b8d6fe7f616b6b801",
+      "fleet55_lines": 868,
+      "fleet55_sha256": "ebf736efdc550c27100ac525a466df8cec227d466855033b8d6fe7f616b6b801",
+      "present_in_fleet55": true,
+      "same_as_fleet55": true
+    },
+    "rust/crates/api/session-controller/src/units/u002/commands.rs": {
+      "candidate_lines": 1045,
+      "candidate_sha256": "d2901a16417cd9bb83c6982b6a05fd1ad986d07034b638cfe42b6efdc3639a0a",
+      "fleet55_lines": 1045,
+      "fleet55_sha256": "d2901a16417cd9bb83c6982b6a05fd1ad986d07034b638cfe42b6efdc3639a0a",
+      "present_in_fleet55": true,
+      "same_as_fleet55": true
+    },
+    "rust/crates/api/session-controller/src/units/u003/manager.rs": {
+      "candidate_lines": 1226,
+      "candidate_sha256": "1d8a43446eba10eabcef2dc46f8b8cf5a174d8664e7d2370362a42b458d1a97a",
+      "fleet55_lines": 1226,
+      "fleet55_sha256": "1d8a43446eba10eabcef2dc46f8b8cf5a174d8664e7d2370362a42b458d1a97a",
+      "present_in_fleet55": true,
+      "same_as_fleet55": true
+    },
+    "rust/crates/api/session-controller/src/units/u003/projections.rs": {
+      "candidate_lines": 246,
+      "candidate_sha256": "7aff42f80af1febb3536f29620c2c130ecd3b6f23d3ee0e175de1f9c0ef2976c",
+      "fleet55_lines": 246,
+      "fleet55_sha256": "7aff42f80af1febb3536f29620c2c130ecd3b6f23d3ee0e175de1f9c0ef2976c",
+      "present_in_fleet55": true,
+      "same_as_fleet55": true
+    },
+    "rust/crates/api/session-controller/src/units/u003/service.rs": {
+      "candidate_lines": 1014,
+      "candidate_sha256": "0595a37565cf3fbd31763f6ab0080ccb861f7f4132a49e09fc78bd9bbea7793a",
+      "fleet55_lines": 1014,
+      "fleet55_sha256": "0595a37565cf3fbd31763f6ab0080ccb861f7f4132a49e09fc78bd9bbea7793a",
+      "present_in_fleet55": true,
+      "same_as_fleet55": true
+    },
+    "rust/crates/api/session-controller/src/units/u003/session.rs": {
+      "candidate_lines": 1998,
+      "candidate_sha256": "1e0c24f9ddd399d04023ae4d6cbde49c03ad85055f4003005142ebc925ad2fe6",
+      "fleet55_lines": 1998,
+      "fleet55_sha256": "1e0c24f9ddd399d04023ae4d6cbde49c03ad85055f4003005142ebc925ad2fe6",
+      "present_in_fleet55": true,
+      "same_as_fleet55": true
+    },
+    "rust/crates/session/session-persistence/src/runtime.rs": {
+      "candidate_lines": 853,
+      "candidate_sha256": "360e2d58913ddd84e8fd42efc18551e4a710e9116b8247a5ffa54df8261e0913",
+      "fleet55_lines": 853,
+      "fleet55_sha256": "360e2d58913ddd84e8fd42efc18551e4a710e9116b8247a5ffa54df8261e0913",
+      "present_in_fleet55": true,
+      "same_as_fleet55": true
+    },
+    "rust/crates/session/session-projection/src/integration.rs": {
+      "candidate_lines": 1345,
+      "candidate_sha256": "a4187e3f44c93d0cb203b657d6c048050b512b9c74bc74b0ed3c2c15c172aeb4",
+      "fleet55_lines": 1345,
+      "fleet55_sha256": "a4187e3f44c93d0cb203b657d6c048050b512b9c74bc74b0ed3c2c15c172aeb4",
+      "present_in_fleet55": true,
+      "same_as_fleet55": true
+    },
+    "rust/crates/session/session-projection/src/units/u038a/mod.rs": {
+      "candidate_lines": 1574,
+      "candidate_sha256": "ade4ddb05a179c894a1c4d2f11721a04d468e128ed649776dce20c1a24f682ca",
+      "fleet55_lines": 1574,
+      "fleet55_sha256": "ade4ddb05a179c894a1c4d2f11721a04d468e128ed649776dce20c1a24f682ca",
+      "present_in_fleet55": true,
+      "same_as_fleet55": true
+    },
+    "rust/crates/session/session-title/src/units/u037c/mod.rs": {
+      "candidate_lines": 1164,
+      "candidate_sha256": "50ccb2b6e2b7c179905107bc99a2c445ef8a5a9cede5ad38c82a20da0ed6f6a3",
+      "fleet55_lines": 1164,
+      "fleet55_sha256": "50ccb2b6e2b7c179905107bc99a2c445ef8a5a9cede5ad38c82a20da0ed6f6a3",
+      "present_in_fleet55": true,
+      "same_as_fleet55": true
+    }
+  },
+  "candidate_commit": "71192adb8480ad4c6102f808a241edc620829e61",
+  "created_at": "2026-11-29T13:13:07Z",
+  "derived": {
+    "failed_listener_never_invoked": true,
+    "follow_has_no_outer_reconnect_loop": true,
+    "host_rename_direct_append": true,
+    "host_rename_never_calls_service": true,
+    "independent_token_allocators_both_start_one": false,
+    "manager_mutex_reentry_chain_present": true,
+    "restart_reuses_poisoned_stop": true,
+    "shared_token_allocator_for_live_and_cold": true,
+    "title_input_registered_in_host": true,
+    "token_string_registry_key": true
+  },
+  "facts": {
+    "control_reconnect": {
+      "build_list_snapshot_reenters_state": [
+        909
+      ],
+      "handle_connected_before_baseline": [
+        1736
+      ],
+      "manager_clear_under_state_guard": [
+        883
+      ],
+      "mark_dirty_invokes_listeners": [
+        160
+      ],
+      "reconnect_loop": [
+        1697
+      ],
+      "service_project_list_reads_snapshot": [
+        769
+      ],
+      "service_subscribes_project_list": [
+        312
+      ],
+      "store_clear": [
+        222
+      ],
+      "store_clear_invokes_changed": [
+        149,
+        171,
+        191,
+        217,
+        230
+      ]
+    },
+    "event_page_access": {
+      "host_registers_session_events": [
+        5771
+      ],
+      "native_follow_read_page": [
+        735
+      ],
+      "native_namespace_calls_events": [
+        100
+      ]
+    },
+    "follow_single_publication": {
+      "forward_fn": [
+        3099
+      ],
+      "lagged_error": [
+        4901,
+        4918
+      ],
+      "no_manual_echo_comment": [
+        3392
+      ],
+      "object_guard": [
+        3111
+      ],
+      "observe_fn": [
+        3107
+      ],
+      "observer_send": [
+        3117
+      ],
+      "subscription_before_read": [
+        4750
+      ]
+    },
+    "native_follow": {
+      "carrier_disconnect_terminal": [
+        857
+      ],
+      "failed_field": [
+        687,
+        698,
+        953
+      ],
+      "failed_invocations": [],
+      "production_client_sessions": [
+        21376
+      ],
+      "production_control_start": [
+        21377
+      ],
+      "production_native_remotes": [
+        21375
+      ],
+      "restart_acknowledges_shared_original_lifetime": [
+        907
+      ],
+      "restart_reuses_same_stop": [
+        880,
+        916
+      ],
+      "restart_sets_stop_true": [
+        561,
+        903,
+        930,
+        1404,
+        1710
+      ],
+      "single_follow_task": [
+        875,
+        911
+      ]
+    },
+    "projection_tokens": {
+      "backend_allocate_shared": [
+        2959
+      ],
+      "backend_independent_counter": [],
+      "control_reverse_lookup_prefers_live": [
+        2546
+      ],
+      "live_attach_allocate": [
+        265
+      ],
+      "registry_key_token_string": [
+        1302
+      ],
+      "regression_test": [
+        8550
+      ],
+      "reverse_lookup": [
+        341
+      ],
+      "shared_allocate_definition": [
+        194
+      ],
+      "shared_next_token_one": [
+        181
+      ]
+    },
+    "rename": {
+      "command_plane_delegates_service": [
+        403
+      ],
+      "dispatcher_binds_direct_backend": [
+        5757
+      ],
+      "host_append_events": [
+        4546
+      ],
+      "host_direct_method": [
+        4523,
+        6727
+      ],
+      "host_uses_normalize_only": [
+        4528
+      ],
+      "service_liveness_check": [
+        438,
+        690,
+        753
+      ],
+      "service_supersede": [
+        450,
+        815,
+        862
+      ]
+    },
+    "title_projections": {
+      "backend_composes_title_plane": [
+        2660
+      ],
+      "backend_passes_titles_to_command_plane": [
+        2711
+      ],
+      "ready_units_title": [
+        248
+      ],
+      "title_plane_registers_title": [
+        504
+      ],
+      "title_plane_registers_title_input": [
+        507
+      ]
+    }
+  },
+  "lane": "sync-session-multiclient-residual",
+  "method": "git show exact candidate blobs; mutable parent checkout not used for Rust source facts",
+  "oracle": {
+    "client_manager": "packages/api/session-controller/src/client/sessions/manager.ts:737-751 clears/reloads state in JavaScript without a non-reentrant mutex held across callbacks",
+    "client_sessions_failure_callback": "packages/api/session-controller/src/client/sessions/session.ts:755-763 constructs SessionEventStream with a failed callback; failEventStream handles carrier failure",
+    "commands_rename": "packages/api/session-controller/src/commands.ts:197-221 delegates rename to sessionTitle service",
+    "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+    "journal_restart": "packages/api/gateway/src/client/journal-stream.ts:222-225 exposes restart",
+    "normalize": "packages/session/session-title/src/normalize.ts:21-31,53-61 defines control/unicode normalization and UTF-8 byte truncation",
+    "remote_stream": "packages/api/gateway/src/client/remote-stream.ts:34-69 reopens logical streams across physical carrier generations; restart aborts only the current generation at lines 64-69",
+    "session_title_rename": "packages/session/session-title/src/index.ts:398-429 verifies exact live-session ownership, normalizes, supersedes in-flight automatic generation, and appends through owner",
+    "web_controller": "packages/api/session-controller/src/web/controller.ts:47-76 opening subscription/read ordering"
+  },
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "prior_fleet55_commit": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+  "verdicts": {
+    "SMC-001": {
+      "verdict": "fixed-static",
+      "why": "single object-guarded live observer publishes authoritative committed envelopes; manual input echo is absent; opening subscription precedes opening read; lag fails stream"
+    },
+    "SMC-002": {
+      "verdict": "fixed-static",
+      "why": "live attachments and cold backend facades allocate from the same monotonic SessionProjectionRuntime token owner; independent backend counter remains absent; regression test present"
+    },
+    "SMC-003": {
+      "verdict": "residual-static",
+      "why": "native session/follow is one terminal carrier task with no failed-listener invocation and restart reuses the same stop channel after setting it true"
+    },
+    "SMC-004": {
+      "verdict": "residual-static",
+      "why": "handle_connected holds the non-reentrant manager mutex across store.clear; synchronous projection listeners reach project_list/list_snapshot/build_list_snapshot, which reenters the same mutex"
+    },
+    "SMC-005": {
+      "verdict": "fixed-static",
+      "why": "native session/control has an outer reconnecting generation and invokes handle_connected before consuming the opening baseline"
+    },
+    "SMC-006": {
+      "verdict": "fixed-static",
+      "why": "shipped Host registers unary session/events and native pager consumes it for older pages"
+    },
+    "SMC-007": {
+      "verdict": "fixed-static",
+      "why": "host composition registers title and titleInput projections and composes/passes the title owner"
+    },
+    "SMC-008": {
+      "verdict": "residual-static",
+      "why": "normalization and invalid-title failure shape remain fixed, but shipped session/rename still directly appends and bypasses SessionTitleService ownership/liveness/supersede"
+    }
+  }
+}

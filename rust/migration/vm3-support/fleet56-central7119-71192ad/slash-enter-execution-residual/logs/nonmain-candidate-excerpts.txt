@@ -1,0 +1,803 @@
+### rust/crates/ui-prelude/src/composer_view.rs
+     1	use std::ops::Range;
+     2	
+     3	use gpui::prelude::*;
+     4	use gpui::{
+     5	    App, AvailableSpace, Bounds, ClipboardItem, Context, CursorStyle, Element, ElementId,
+     6	    ElementInputHandler, Entity, EntityInputHandler, EventEmitter, FocusHandle, Focusable,
+     7	    GlobalElementId, Hsla, InspectorElementId, IntoElement, KeyDownEvent, LayoutId, MouseButton,
+     8	    MouseDownEvent, MouseMoveEvent, Pixels, Point, Render, SharedString, Style, TextAlign, TextRun,
+     9	    UTF16Selection, UnderlineStyle, Window, WrappedLine, div, fill, point, px, relative, size,
+    10	};
+    11	
+    12	use super::{Draft, EnterAction, EnterGesture, Motion};
+    13	use crate::theme::Theme;
+    14	
+    15	#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    16	pub enum ComposerInputEvent {
+    17	    DraftChanged,
+    18	    Submit { modified: bool },
+    19	}
+    20	
+    21	type DraftGate = Box<dyn FnMut(&Draft) -> bool>;
+    22	
+    23	/// Focusable plain-text input. The owner decides if submission is available,
+    24	/// handles submit events, and decides when to clear or replace the draft.
+    25	pub struct ComposerInput {
+    26	    draft: Draft,
+    27	    focus: FocusHandle,
+    28	    placeholder: SharedString,
+    29	    layout: Option<DraftLayout>,
+    30	    mouse_selecting: bool,
+    31	    preferred_x: Option<Pixels>,
+    32	    can_submit: DraftGate,
+    33	    claim_enter: DraftGate,
+    34	}
+    35	
+    36	impl ComposerInput {
+    37	    pub fn new(draft: Draft, placeholder: impl Into<SharedString>, cx: &mut Context<Self>) -> Self {
+    38	        Self {
+    39	            draft,
+    40	            focus: cx.focus_handle(),
+    41	            placeholder: placeholder.into(),
+    42	            layout: None,
+    43	            mouse_selecting: false,
+    44	            preferred_x: None,
+    45	            can_submit: Box::new(|draft| !draft.text().trim().is_empty()),
+    46	            claim_enter: Box::new(|_| false),
+    47	        }
+    48	    }
+    49	
+    50	    pub fn draft(&self) -> &Draft {
+    51	        &self.draft
+    52	    }
+    53	
+    54	    pub fn set_draft(&mut self, draft: Draft, cx: &mut Context<Self>) {
+    55	        self.draft = draft;
+    56	        self.edited(true, cx);
+    57	    }
+    58	
+    59	    pub fn set_placeholder(
+    60	        &mut self,
+    61	        placeholder: impl Into<SharedString>,
+    62	        cx: &mut Context<Self>,
+    63	    ) {
+    64	        self.placeholder = placeholder.into();
+    65	        cx.notify();
+    66	    }
+    67	
+    68	    pub fn set_can_submit(&mut self, gate: impl FnMut(&Draft) -> bool + 'static) {
+    69	        self.can_submit = Box::new(gate);
+    70	    }
+    71	
+    72	    /// Return true after handling Enter in an open completion or command menu.
+    73	    pub fn set_enter_arbitration(&mut self, claim: impl FnMut(&Draft) -> bool + 'static) {
+    74	        self.claim_enter = Box::new(claim);
+    75	    }
+    76	
+    77	    fn edited(&mut self, changed: bool, cx: &mut Context<Self>) {
+    78	        self.preferred_x = None;
+    79	        if changed {
+    80	            self.layout = None;
+    81	            cx.emit(ComposerInputEvent::DraftChanged);
+    82	        }
+    83	        cx.notify();
+    84	    }
+    85	
+    86	    fn key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+    87	        let key = event.keystroke.key.as_str();
+    88	        let mods = event.keystroke.modifiers;
+    89	        if key == "enter" {
+    90	            let mut gesture = EnterGesture {
+    91	                shift: mods.shift,
+    92	                control: mods.control,
+    93	                command: mods.platform,
+    94	                alt: mods.alt,
+    95	                composing: self.draft.composition_guard(),
+    96	                repeat: event.is_held,
+    97	                ..EnterGesture::default()
+    98	            };
+    99	            if gesture.resolve() == EnterAction::Consume {
+   100	                gesture.claimed_by_overlay = (self.claim_enter)(&self.draft);
+   101	                if !gesture.claimed_by_overlay && !gesture.repeat {
+   102	                    gesture.can_submit = (self.can_submit)(&self.draft);
+   103	                }
+   104	            }
+   105	            match gesture.resolve() {
+   106	                EnterAction::Pass => return,
+   107	                EnterAction::Consume => {}
+   108	                EnterAction::Newline => {
+   109	                    let changed = self.draft.insert("\n");
+   110	                    self.edited(changed, cx);
+   111	                }
+   112	                EnterAction::Submit { modified } => {
+   113	                    cx.emit(ComposerInputEvent::Submit { modified })
+   114	                }
+   115	            }
+   116	        } else {
+   117	            if self.draft.is_composing() {
+   118	                return;
+   119	            }
+   120	            let mac = cfg!(target_os = "macos");
+   121	            let shortcut = if mac {
+   122	                mods.platform && !mods.control
+   123	            } else {
+   124	                mods.control && !mods.platform
+   125	            };
+   126	            let word = if mac {
+   127	                mods.alt && !mods.control && !mods.platform
+   128	            } else {
+   129	                shortcut && !mods.alt
+   130	            };
+   131	            let plain = !mods.alt && !mods.control && !mods.platform;
+   132	            let horizontal = |left| match (left, word, mac && shortcut) {
+   133	                (true, true, _) => Motion::WordLeft,
+   134	                (false, true, _) => Motion::WordRight,
+   135	                (true, _, true) => Motion::LineStart,
+   136	                (false, _, true) => Motion::LineEnd,
+   137	                (true, _, _) => Motion::Left,
+   138	                (false, _, _) => Motion::Right,
+   139	            };
+   140	            let mut changed = false;
+   141	            let vertical = match key {
+   142	                "up" | "down" if plain => {
+   143	                    let Some(layout) = &self.layout else { return };
+   144	                    let Some(mut caret) = layout.position(self.draft.caret()) else {
+   145	                        return;
+   146	                    };
+   147	                    caret.x = *self.preferred_x.get_or_insert(caret.x);
+   148	                    caret.y += if key == "up" {
+   149	                        -layout.line_height
+   150	                    } else {
+   151	                        layout.line_height
+   152	                    };
+   153	                    self.draft.select_to(layout.index(caret), mods.shift);
+   154	                    cx.notify();
+   155	                    true
+   156	                }
+   157	                "left" | "right" if plain || word || (mac && shortcut && !mods.alt) => {
+   158	                    self.draft.move_caret(horizontal(key == "left"), mods.shift);
+   159	                    false
+   160	                }
+   161	                "home" | "end" if plain || (shortcut && !mods.alt) => {
+   162	                    let motion = match (key, shortcut) {
+   163	                        ("home", true) => Motion::DocumentStart,
+   164	                        ("home", false) => Motion::LineStart,
+   165	                        (_, true) => Motion::DocumentEnd,
+   166	                        _ => Motion::LineEnd,
+   167	                    };
+   168	                    self.draft.move_caret(motion, mods.shift);
+   169	                    false
+   170	                }
+   171	                "backspace" | "delete" if plain || word => {
+   172	                    changed = self.draft.delete(horizontal(key == "backspace"));
+   173	                    false
+   174	                }
+   175	                "a" if shortcut && !mods.alt && !mods.shift => {
+   176	                    self.draft.select_all();
+   177	                    false
+   178	                }
+   179	                "z" if shortcut && !mods.alt => {
+   180	                    changed = if mods.shift {
+   181	                        self.draft.redo()
+   182	                    } else {
+   183	                        self.draft.undo()
+   184	                    };
+   185	                    false
+   186	                }
+   187	                "y" if !mac && shortcut && !mods.alt && !mods.shift => {
+   188	                    changed = self.draft.redo();
+   189	                    false
+   190	                }
+   191	                "c" | "x" if shortcut && !mods.alt && !mods.shift => {
+   192	                    let selection = self.draft.selection();
+   193	                    if !selection.is_empty() {
+   194	                        cx.write_to_clipboard(ClipboardItem::new_string(
+   195	                            self.draft.text()[selection].to_owned(),
+   196	                        ));
+   197	                        if key == "x" {
+   198	                            changed = self.draft.delete(Motion::Left);
+   199	                        }
+   200	                    }
+   201	                    false
+   202	                }
+   203	                "v" if shortcut && !mods.alt && !mods.shift => {
+   204	                    if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) {
+   205	                        changed = self.draft.insert(&text);
+   206	                    }
+   207	                    false
+   208	                }
+   209	                _ => return,
+   210	            };
+   211	            if !vertical {
+   212	                self.edited(changed, cx);
+   213	            }
+   214	        }
+   215	        window.prevent_default();
+   216	        cx.stop_propagation();
+   217	    }
+   218	
+   219	    fn mouse_down(&mut self, event: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+   220	        self.focus.focus(window);
+   221	        self.mouse_selecting = true;
+   222	        if let Some(layout) = &self.layout {
+   223	            self.draft
+   224	                .select_to(layout.index(event.position), event.modifiers.shift);
+   225	            self.edited(false, cx);
+   226	        }
+   227	    }
+   228	
+   229	    fn mouse_move(&mut self, event: &MouseMoveEvent, _: &mut Window, cx: &mut Context<Self>) {
+   230	        if self.mouse_selecting
+   231	            && event.pressed_button == Some(MouseButton::Left)
+   232	            && let Some(layout) = &self.layout
+   233	        {
+   234	            self.draft.select_to(layout.index(event.position), true);
+   235	            self.edited(false, cx);
+   236	        }
+   237	    }
+   238	}
+   239	
+   240	impl EventEmitter<ComposerInputEvent> for ComposerInput {}
+   241	
+   242	impl Focusable for ComposerInput {
+   243	    fn focus_handle(&self, _: &App) -> FocusHandle {
+   244	        self.focus.clone()
+   245	    }
+   246	}
+   247	
+   248	impl Render for ComposerInput {
+   249	    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+   250	        let mut input = div()
+   251	            .w_full()
+   252	            .track_focus(&self.focus)
+   253	            .cursor(CursorStyle::IBeam)
+   254	            .on_key_down(cx.listener(Self::key_down))
+   255	            .on_mouse_down(MouseButton::Left, cx.listener(Self::mouse_down))
+   256	            .on_mouse_move(cx.listener(Self::mouse_move))
+   257	            .on_mouse_up(
+   258	                MouseButton::Left,
+   259	                cx.listener(|view, _, _, _| view.mouse_selecting = false),
+   260	            )
+   261	            .on_mouse_up_out(
+   262	                MouseButton::Left,
+   263	                cx.listener(|view, _, _, _| view.mouse_selecting = false),
+   264	            )
+   265	            .child(DraftElement(cx.entity()));
+   266	        if let Some(theme) = cx.try_global::<Theme>() {
+   267	            let text = theme.typography.composer();
+   268	            input = input
+   269	                .text_size(px(text.size))
+   270	                .line_height(px(text.line_height));
+   271	        }
+   272	        input
+   273	    }
+   274	}
+   275	
+   276	impl EntityInputHandler for ComposerInput {
+   277	    fn text_for_range(
+   278	        &mut self,
+   279	        range: Range<usize>,
+   280	        adjusted: &mut Option<Range<usize>>,
+### rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+   525	        div()
+   526	            .px(px(8.0))
+   527	            .py(px(4.0))
+   528	            .rounded(px(radius::SM))
+   529	            .bg(palette.alias_tooltip_bg)
+   530	            .text_color(palette.alias_tooltip_label)
+   531	            .text_size(px(12.0))
+   532	            .line_height(px(18.0))
+   533	            .whitespace_nowrap()
+   534	            .child(self.0.clone())
+   535	    }
+   536	}
+   537	
+   538	type EntityInput = dsh_ui_prelude::gpui::Entity<ComposerInput>;
+   539	
+   540	impl EventEmitter<InputBarEvent> for InputBar {}
+   541	
+   542	impl InputBar {
+   543	    pub fn new(props: InputBarProps, window: &mut Window, cx: &mut Context<Self>) -> Self {
+   544	        let decision = derive_input_bar(&props.facts);
+   545	        let can_submit = Rc::new(Cell::new(decision.editable));
+   546	        let enter_claimed = Rc::new(Cell::new(props.facts.enter_claimed));
+   547	        let editor = cx.new(|cx| {
+   548	            let mut input = ComposerInput::new(Draft::new(&props.facts.draft), "", cx);
+   549	            let submit_gate = Rc::clone(&can_submit);
+   550	            input.set_can_submit(move |_| submit_gate.get());
+   551	            let enter_gate = Rc::clone(&enter_claimed);
+   552	            input.set_enter_arbitration(move |_| enter_gate.get());
+   553	            input
+   554	        });
+   555	        let subscription =
+   556	            cx.subscribe_in(&editor, window, |this, editor, event, _, cx| match event {
+   557	                ComposerInputEvent::DraftChanged => {
+   558	                    let text = editor.read(cx).draft().text().to_owned();
+   559	                    this.props.facts.draft = text.clone();
+   560	                    cx.emit(InputBarEvent::DraftChanged(text));
+   561	                    cx.notify();
+   562	                }
+   563	                ComposerInputEvent::Submit { modified } => {
+   564	                    let decision = derive_input_bar(&this.props.facts);
+   565	                    match enter_submission_effect(&this.props.facts, &decision, *modified) {
+   566	                        EnterSubmissionEffect::Ignore => {}
+   567	                        EnterSubmissionEffect::SteerQueue => cx.emit(InputBarEvent::SteerQueue),
+   568	                        EnterSubmissionEffect::UploadsHeld => cx.emit(InputBarEvent::UploadsHeld(
+   569	                            this.props.facts.uploads_held_text.clone(),
+   570	                        )),
+   571	                        EnterSubmissionEffect::Submit { mode } => {
+   572	                            let draft = editor.read(cx).draft().text().to_owned();
+   573	                            cx.emit(InputBarEvent::Submit {
+   574	                                draft,
+   575	                                mode,
+   576	                                source: SubmissionSource::Enter,
+   577	                            });
+   578	                        }
+   579	                    }
+   580	                }
+   581	            });
+   582	        let applied_draft_rev = props.facts.draft_rev;
+   583	        let mut context_meter = ContextMeterState::default();
+   584	        context_meter.update(props.facts.context_pressure, props.facts.context_breakdown);
+   585	        Self {
+   586	            props,
+   587	            editor,
+   588	            subscription,
+   589	            applied_draft_rev,
+   590	            context_meter,
+   591	            can_submit,
+   592	            enter_claimed,
+   593	            workspace_focus: cx.focus_handle(),
+   594	            accessory_renderer: None,
+   595	        }
+   596	    }
+   597	
+   598	    pub fn editor(&self) -> EntityInput {
+   599	        self.editor.clone()
+   600	    }
+   601	
+   602	    /// Render the owner-prop accessory row above the draft without changing the
+   603	    /// resident composer tree. Native hosts install a renderer because GPUI
+   604	    /// elements are single-use values rather than cloneable React nodes.
+   605	    pub fn set_accessory_renderer(
+   606	        &mut self,
+   607	        renderer: Option<Rc<dyn Fn(&App) -> AnyElement>>,
+   608	        cx: &mut Context<Self>,
+   609	    ) {
+   610	        self.accessory_renderer = renderer;
+   611	        cx.notify();
+   612	    }
+   613	
+   614	    /// Publish fresh owner facts. External draft revisions replace the native
+   615	    /// document without resetting undo history on every echo of the same text.
+   616	    pub fn update(&mut self, props: InputBarProps, cx: &mut Context<Self>) {
+   617	        let replace_draft = props.facts.draft_rev != self.applied_draft_rev
+   618	            && props.facts.draft != self.editor.read(cx).draft().text();
+   619	        let decision = derive_input_bar(&props.facts);
+   620	        self.can_submit.set(decision.editable);
+   621	        self.enter_claimed.set(props.facts.enter_claimed);
+   622	        self.editor.update(cx, |editor, cx| {
+   623	            editor.set_placeholder("", cx);
+   624	            if replace_draft {
+   625	                editor.set_draft(Draft::new(&props.facts.draft), cx);
+   626	            }
+   627	        });
+   628	        self.applied_draft_rev = props.facts.draft_rev;
+   629	        self.context_meter
+   630	            .update(props.facts.context_pressure, props.facts.context_breakdown);
+   631	        self.props = props;
+   632	        cx.notify();
+   633	    }
+   634	
+   635	    fn emit_primary(&mut self, cx: &mut Context<Self>) {
+   636	        let decision = derive_input_bar(&self.props.facts);
+   637	        if decision.primary_disabled {
+   638	            return;
+   639	        }
+   640	        if decision.primary_stops {
+   641	            cx.emit(InputBarEvent::Stop);
+   642	        } else if decision.primary_retries {
+   643	            cx.emit(InputBarEvent::RetryContinuation);
+   644	        } else {
+   645	            let draft = self.editor.read(cx).draft().text().to_owned();
+   646	            cx.emit(InputBarEvent::Submit {
+   647	                draft,
+   648	                mode: decision.primary_submit_mode,
+   649	                source: SubmissionSource::Click,
+   650	            });
+   651	        }
+   652	    }
+   653	
+   654	    fn circular_button(
+   655	        id: &'static str,
+   656	        label: String,
+   657	        disabled: bool,
+   658	        primary: bool,
+   659	        sending: bool,
+   660	        cx: &mut Context<Self>,
+   661	    ) -> Stateful<Div> {
+   662	        let palette = cx.theme().palette;
+   663	        let tooltip_label: SharedString = label.clone().into();
+   664	        let mut button = div()
+   665	            .id(id)
+   666	            .flex()
+   667	            .flex_none()
+   668	            .w(px(composer_metrics::ROUND_BUTTON))
+   669	            .h(px(composer_metrics::ROUND_BUTTON))
+   670	            .items_center()
+   671	            .justify_center()
+   672	            .rounded(px(composer_metrics::ROUND_BUTTON / 2.0))
+   673	            .bg(if primary {
+   674	                palette.alias_button_info_fill
+   675	            } else {
+   676	                palette.specific_selector
+   677	            })
+   678	            .text_color(if primary {
+   679	                palette.alias_label_on_color
+   680	            } else {
+   681	                palette.alias_label_primary
+   682	            })
+   683	            .when(disabled, |button| {
+   684	                button.opacity(if primary {
+   685	                    if sending { 1.0 } else { 0.4 }
+   686	                } else {
+   687	                    0.5
+   688	                })
+   689	            })
+   690	            .when(!disabled, |button| {
+   691	                button.cursor_pointer().hover(move |style| {
+   692	                    style.bg(if primary {
+   693	                        palette.alias_button_info_hover
+   694	                    } else {
+   695	                        palette.alias_interactive_bg_hover_solid
+   696	                    })
+   697	                })
+   698	            });
+   699	        if !disabled {
+   700	            button = button
+   701	                .tooltip(move |_, cx| cx.new(|_| ComposerTooltip(tooltip_label.clone())).into());
+   702	        }
+   703	        button.child(div().hidden().child(label))
+   704	    }
+   705	
+   706	    fn render_slot(
+   707	        &self,
+   708	        slot: InputBarSlot,
+   709	        locked: bool,
+   710	        viewport: PopoverViewport,
+   711	        cx: &App,
+   712	    ) -> Option<AnyElement> {
+   713	        self.props
+   714	            .render_slot
+   715	            .as_ref()
+   716	            .and_then(|render| render(slot, locked, viewport, cx))
+   717	    }
+   718	}
+   719	
+   720	impl Render for InputBar {
+   721	    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+   722	        let facts = &self.props.facts;
+   723	        let decision = derive_input_bar(facts);
+   724	        let language = self.props.language.to_string();
+   725	        let palette = cx.theme().palette;
+   726	        let axis = conversation_width_axis(
+   727	            facts.column_width.max(1.0),
+   728	            facts.user_width,
+   729	            self.props.variant == ConversationPresentation::Embedded,
+   730	        );
+   731	        let hero = self.props.variant == ConversationPresentation::Hero;
+   732	        let popover_viewport = PopoverViewport::new(
+   733	            f32::from(window.viewport_size().width),
+   734	            f32::from(window.viewport_size().height),
+   735	        );
+   736	        let placeholder = input_placeholder(&language, facts, &decision);
+   737	        let hint = claim_hint(&language, facts);
+   738	        let primary_label = l10n::t(&language, decision.primary_label_key, &[]);
+   739	        let stop_label = l10n::t(&language, "input.stop", &[]);
+   740	        let command_label = l10n::t(&language, "input.commands", &[]);
+   741	
+   742	        let composer_text = cx.theme().typography.composer();
+   743	        let mut root = div()
+   744	            .flex()
+   745	            .flex_col()
+   746	            .items_center()
+   747	            .w_full()
+   748	            .pb(px(if hero { 0.0 } else { 4.0 }))
+   749	            .px(px(axis.side_clearance))
+   750	            .text_size(px(composer_text.size))
+   751	            .line_height(px(composer_text.line_height))
+   752	            .text_color(palette.alias_label_primary)
+   753	            .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
+   754	                if !this.props.facts.command_menu_open {
+   755	                    return;
+   756	                }
+   757	                let key = event.keystroke.key.as_str();
+   758	                if matches!(
+   759	                    key,
+   760	                    "up" | "down" | "home" | "end" | "enter" | "tab" | "escape"
+   761	                ) {
+   762	                    cx.stop_propagation();
+   763	                    cx.emit(InputBarEvent::CommandMenuKey(key.to_owned()));
+   764	                }
+   765	            }));
+   766	
+   767	        if let Some((kind, text, seq)) = &facts.notice
+   768	            && *kind == NoticeKind::Info
+   769	        {
+   770	            root = root.child(
+   771	                div()
+   772	                    .id(SharedString::from(format!("input-notice-{seq}")))
+   773	                    .w_full()
+   774	                    .max_w(px(axis.composer_card_max_width))
+   775	                    .mb(px(6.0))
+### rust/crates/client/ui-core/src/composer/draft_state.rs
+   315	    pub control: bool,
+   316	    pub command: bool,
+   317	    pub alt: bool,
+   318	    pub composing: bool,
+   319	    pub repeat: bool,
+   320	    pub claimed_by_overlay: bool,
+   321	    pub can_submit: bool,
+   322	}
+   323	
+   324	#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+   325	pub enum EnterAction {
+   326	    Pass,
+   327	    Newline,
+   328	    Consume,
+   329	    Submit { modified: bool },
+   330	}
+   331	
+   332	impl EnterGesture {
+   333	    pub fn resolve(self) -> EnterAction {
+   334	        if self.alt
+   335	            || (self.control && self.command)
+   336	            || (self.shift && (self.control || self.command))
+   337	        {
+   338	            EnterAction::Pass
+   339	        } else if self.shift {
+   340	            EnterAction::Newline
+   341	        } else if self.composing {
+   342	            EnterAction::Pass
+   343	        } else if self.claimed_by_overlay || self.repeat || !self.can_submit {
+   344	            EnterAction::Consume
+   345	        } else {
+   346	            EnterAction::Submit {
+   347	                modified: self.control || self.command,
+   348	            }
+   349	        }
+   350	    }
+   351	}
+   352	
+   353	#[cfg(test)]
+   354	mod tests {
+   355	    use super::*;
+   356	
+   357	    #[test]
+   358	    fn selection_and_undo_preserve_graphemes_and_direction() {
+   359	        let mut draft = Draft::new("one 👩‍💻\n好");
+   360	        draft.move_caret(Motion::LineStart, false);
+### rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs
+   450	        return true;
+   451	    };
+   452	    if prev.is_whitespace() {
+   453	        return true;
+   454	    }
+   455	    if is_word_char(prev) {
+   456	        return false;
+   457	    }
+   458	    if prev == '/' {
+   459	        return false;
+   460	    }
+   461	    if prev == ':' {
+   462	        if let Some((_, before_colon)) = prev_char(draft, prev_index) {
+   463	            if !before_colon.is_whitespace() {
+   464	                return false;
+   465	            }
+   466	        }
+   467	    }
+   468	    true
+   469	}
+   470	
+   471	/// Detect a trigger token at the caret under the guard tier.
+   472	pub fn detect_trigger(draft: &str, caret: usize, guard: TriggerGuard) -> Option<TriggerHit> {
+   473	    if guard.tier == GuardTier::Frozen {
+   474	        return None;
+   475	    }
+   476	    let caret = floor_char_boundary(draft, caret);
+   477	    if let Some((start, query, quoted)) = active_at_token(draft, caret) {
+   478	        return Some(TriggerHit {
+   479	            trigger: TriggerChar::At,
+   480	            query,
+   481	            quoted,
+   482	            position: token_position(draft, start),
+   483	            span: TokenSpan {
+   484	                start,
+   485	                end: caret,
+   486	                draft_rev: 0,
+   487	            },
+   488	        });
+   489	    }
+   490	    let mut index = caret;
+   491	    while let Some((slash_index, ch)) = prev_char(draft, index) {
+   492	        if ch.is_whitespace() {
+   493	            return None;
+   494	        }
+   495	        if ch != '/' {
+   496	            index = slash_index;
+   497	            continue;
+   498	        }
+   499	        if guard.tier != GuardTier::Claimed && boundary_ok(draft, slash_index) {
+   500	            return Some(TriggerHit {
+   501	                trigger: TriggerChar::Slash,
+   502	                query: draft.get(slash_index + 1..caret)?.to_string(),
+   503	                quoted: false,
+   504	                position: token_position(draft, slash_index),
+   505	                span: TokenSpan {
+   506	                    start: slash_index,
+   507	                    end: caret,
+   508	                    draft_rev: 0,
+   509	                },
+   510	            });
+   511	        }
+   512	        index = slash_index;
+   513	    }
+   514	    None
+   515	}
+   516	
+   517	/// Replace the group roster with pending groups in menu order.
+   518	pub fn seed_groups(state: &MenuState, sources: &[(String, bool)]) -> MenuState {
+   519	    MenuState {
+   520	        groups: sources
+   521	            .iter()
+   522	            .map(|(source, show_group_title)| MenuGroup {
+   523	                source: source.clone(),
+   524	                show_group_title: *show_group_title,
+   525	                status: MenuGroupStatus::Pending,
+### rust/crates/api/session-controller/src/units/u003/session.rs
+   640	            .rename(SessionRenameRequest {
+   641	                session_id: self.session_id.clone(),
+   642	                title: title.into(),
+   643	            })
+   644	            .await?;
+   645	        self.projections
+   646	            .apply("title", Value::String(value.title.clone()), value.seq);
+   647	        Ok(value)
+   648	    }
+   649	
+   650	    /// Execute one slash-command line against this session's agent without
+   651	    /// attachments, exactly as the oracle's Session convenience method.
+   652	    pub async fn command(&self, line: impl Into<String>) -> RemoteResult<bool> {
+   653	        self.command_with_attachments(line, Vec::new()).await
+   654	    }
+   655	
+   656	    /// Execute one slash-command line with browser-submitted attachments in
+   657	    /// submission order. The attachments cross the generated `commands.execute`
+   658	    /// Remote boundary as its third positional `submittedAttachments` argument;
+   659	    /// admission, receipt resolution, and validation remain backend behavior.
+   660	    pub async fn command_with_attachments(
+   661	        &self,
+   662	        line: impl Into<String>,
+   663	        attachments: Vec<CommandSubmitAttachment>,
+   664	    ) -> RemoteResult<bool> {
+   665	        self.remote
+   666	            .commands
+   667	            .execute_with_attachments(self.session_id.clone(), line.into(), attachments)
+   668	            .await
+   669	            .map(|value| value.is_some())
+   670	    }
+   671	
+   672	    /// First open: pull the tail page and follow the live journal.
+   673	    pub async fn open(self: &Arc<Self>) -> RemoteResult<()> {
+   674	        if self.lock().open_state == OpenState::Open {
+   675	            return Ok(());
+### rust/apps/dsh-gpui/src/remote.rs
+   365	        let response = self
+   366	            .client
+   367	            .client
+   368	            .post(url)
+   369	            .header(reqwest::header::COOKIE, self.client.cookie())
+   370	            .header(reqwest::header::CONTENT_TYPE, "application/json")
+   371	            .json(&body)
+   372	            .send()
+   373	            .await
+   374	            .map_err(transport_error)?;
+   375	        let envelope: Value = response.json().await.map_err(transport_error)?;
+   376	        let result = envelope.get("result").cloned().unwrap_or(Value::Null);
+   377	        match result.get("ok").and_then(Value::as_bool) {
+   378	            Some(true) => Ok(result
+   379	                .get("value")
+   380	                .cloned()
+   381	                .filter(|value| !value.is_null())),
+   382	            Some(false) => {
+   383	                let server_failure: RemoteFailure =
+   384	                    serde_json::from_value(result.get("error").cloned().unwrap_or(Value::Null))
+   385	                        .map_err(|error| failure("gateway/internal", error.to_string()))?;
+   386	                Err(server_failure)
+   387	            }
+   388	            _ => Err(failure(
+   389	                "gateway/internal",
+   390	                "commands/execute returned an invalid result",
+   391	            )),
+   392	        }
+   393	    }
+   394	}
+   395	
+   396	fn workspace_failure(error: RemoteFailure) -> workspace_api::RemoteFailure {
+   397	    workspace_api::RemoteFailure {
+   398	        code: error.code,
+### rust/crates/api/session-controller/src/units/u003/remote.rs
+   160	
+   161	#[derive(Clone, Debug, PartialEq)]
+   162	pub struct SubagentPromptRequest {
+   163	    pub request_id: SessionRequestId,
+   164	    pub child_session_id: SessionId,
+   165	    pub delivery: PromptMode,
+   166	    pub content: Vec<PromptContentPart>,
+   167	    pub client_time_zone: Option<String>,
+   168	}
+   169	
+   170	/// Slash-command execution facade.
+   171	#[async_trait]
+   172	pub trait CommandsNamespace: Send + Sync {
+   173	    /// `Ok(Some(_))` is a matched command admission; `Ok(None)` is no match.
+   174	    /// `submitted_attachments` is the generated Remote method's third positional
+   175	    /// argument, already carrying the oracle's wire JSON element shape.
+   176	    async fn execute(
+   177	        &self,
+   178	        session_id: SessionId,
+   179	        line: String,
+   180	        submitted_attachments: Vec<Value>,
+   181	    ) -> RemoteResult<Option<Value>>;
+   182	
+   183	    /// Forward one typed oracle `submittedAttachments` array without dropping
+   184	    /// or interpreting it. Implementors ordinarily override only [`execute`];
+   185	    /// serialization of this closed string-only shape cannot fail in practice,
+   186	    /// but a serializer failure is reported loudly rather than silently
+   187	    /// converting the invocation into an attachmentless command.
+   188	    async fn execute_with_attachments(
+   189	        &self,
+   190	        session_id: SessionId,
+### rust/crates/interaction/commands/src/units/u007c/runtime.rs
+   740	                    .unwrap_or_else(|| "<unrenderable thrown value>".to_owned());
+   741	                tracing::warn!("commands/change listener threw: {rendered}");
+   742	            }
+   743	        }
+   744	    }
+   745	
+   746	    /// Parse and execute a known command without sending it to the model.
+   747	    ///
+   748	    /// A resolved command's lifecycle is logged: `command/run` is appended
+   749	    /// before the handler is invoked and `command/done` after settlement (a
+   750	    /// thrown or aborted handler settles as `kind: 'error'`). Admission
+   751	    /// misses (syntax or unknown name) log nothing. A `command/run` append
+   752	    /// failure fails the execution loud; a `command/done` append failure on
+   753	    /// the handler-failure path is contained so the handler's own error stays
+   754	    /// the reported failure.
+   755	    ///
+   756	    /// Returns `Ok(None)` when syntax or name does not resolve.
+   757	    pub async fn execute(
+   758	        &self,
+   759	        agent: Arc<dyn CommandAgent>,
+   760	        line: &str,
+   761	        submitted_attachments: &[CommandSubmitAttachment],
+   762	        signal: &AbortSignal,
+   763	    ) -> Result<Option<CommandExecution>, CommandExecuteError> {
+   764	        let Some(parsed) = parse_command(line) else {
+   765	            return Ok(None);
+   766	        };
+   767	        let scope = agent.scope_key();
+   768	        let preset = agent.preset_scope_key();
+   769	        let Some(command) = self.view(Some(&scope), preset.as_ref()).get(&parsed.name).cloned() else {
+   770	            return Ok(None);
+   771	        };
+   772	        if let Some(message) = signal.cancellation() {
+   773	            return Err(CommandExecuteError::aborted(message));
+   774	        }
+   775	        let command_id = self.mint_command_id();
+   776	        let log = agent.session_log();
+   777	        log.append_command_run(CommandRunEvent {
+   778	            command_id: command_id.clone(),
+   779	            name: parsed.name.clone(),
+   780	            args: match command.record_input {

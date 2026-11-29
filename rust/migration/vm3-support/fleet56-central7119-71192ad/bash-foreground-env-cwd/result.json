@@ -1,0 +1,69 @@
+{
+  "lane": "bash-foreground-env-cwd",
+  "status": "fail",
+  "central_commit": "71192adb8480ad4c6102f808a241edc620829e61",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "generated_at": "2026-11-29T13:12:34.572611Z",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/bash-foreground-env-cwd",
+  "defect_count": 5,
+  "binary_built_at": "2026-11-29T13:05:31.842708+00:00",
+  "summary": "FAIL: all five foreground-bash lane defects remain residual at exact candidate 71192adb. Exact-source reinspection shows no workingDirectory ensure/current projection integration, missing profile/install/Node managed env facts, no production complete-output spill path, timeout/run_in_background/output schema oracle text mismatches, and null exitCode rendered as 0. Every lane-relevant implementation/composition blob is byte-identical to the immediate fleet55 baseline; the 32 fleet55-to-candidate changed files are outside this lane. Runtime freshness was verified and one correct binary launched, but the DeepSeek credential was rejected before any tool call; an NVIDIA retry never acquired the serialized runtime lock. Runtime is therefore inconclusive and does not weaken decisive static evidence.",
+  "fleet45_classification": {
+    "BASH-CWD-PROJECTION": "residual",
+    "BASH-ENV-BUILTINS": "residual",
+    "BASH-SPILL-LOSS": "residual",
+    "BASH-TIMEOUT-SCHEMA-TEXT": "residual-with-narrowed-subitem-fixed",
+    "BASH-NULL-EXIT-TEXT": "residual"
+  },
+  "fleet55_immediate_baseline_classification": {
+    "all_lane_relevant_blobs": "byte-identical-to-candidate",
+    "changed_files_intersect_lane": false,
+    "details": "fleet55-to-candidate-blob-comparison.json"
+  },
+  "fixed_or_changed_subitems": [
+    "disabled run_in_background rejection text remains oracle-matching at sandbox_factories.rs:1874-1882",
+    "command/description whitespace validation remains present before the execution path",
+    "tool registration remains scope-aware at sandbox_factories.rs:2239-2277, but this does not close any lane defect",
+    "post-fleet55 application/UI/model/plugin changes are outside the foreground bash lane and do not alter any decisive lane file"
+  ],
+  "runtime": {
+    "status": "inconclusive-auth-before-tool-then-lock-blocked",
+    "manifest": "/Users/devin/dsh-fleet56-runtime/build-manifest.json",
+    "binary": "/Users/devin/dsh-fleet56-runtime/dsh",
+    "binary_sha256": "961d514e8566d7b3ce23bbfd620fd6f387cc508b1f831e2dbfd3e5719191c649",
+    "binary_mtime_utc": "2026-11-29T13:05:31.650681Z",
+    "binary_size": 60550000,
+    "verification_at": "2026-11-29T13:06:20.548201Z",
+    "first_launch_at": "2026-11-29T13:06:20.549527Z",
+    "first_process_finished_at": "2026-11-29T13:06:22.849319Z",
+    "screenshot_time": null,
+    "first_attempt": "launched correct fresh binary after acquiring lock; remote DeepSeek authentication failed HTTP 401 before any tool call",
+    "second_attempt": "NVIDIA NIM retry blocked before launch by serialized runtime lock; terminated without stealing foreign lock",
+    "tool_call_count": 0,
+    "bash_call_count": 0,
+    "tool_result_count": 0,
+    "details": "runtime-logs/runtime-attempts.json"
+  },
+  "primary_files": {
+    "evidence": "evidence.md",
+    "defects": "defects.json",
+    "matrix": "matrix.json",
+    "static_analysis": "static-analysis.json",
+    "immediate_baseline_comparison": "fleet55-to-candidate-blob-comparison.json",
+    "commands": "commands.log",
+    "timestamps": "timestamps.txt",
+    "runtime_result": "runtime-logs/runtime-result.json",
+    "runtime_attempts": "runtime-logs/runtime-attempts.json"
+  },
+  "validation_constraints_observed": [
+    "no product-source edits",
+    "no commits/pushes/PRs",
+    "no branch switches",
+    "no cargo builds",
+    "no broad test suites",
+    "no dependency installs",
+    "no extra worktrees",
+    "artifact contains no binaries,node_modules,payload caches,target dirs,or large runtime state",
+    "foreign runtime locks were not stolen or removed"
+  ]
+}

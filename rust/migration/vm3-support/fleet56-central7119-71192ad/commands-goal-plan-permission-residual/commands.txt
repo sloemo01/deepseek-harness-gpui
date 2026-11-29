@@ -1,0 +1,18 @@
+# Exact command/evidence log; read-only except assigned artifact writes and lane-owned /tmp scope
+1. mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/commands-goal-plan-permission-residual/{logs,src,driver}
+2. cat /Users/devin/dsh-fleet56-runtime/build-manifest.json; copied to logs/build-manifest.json
+3. shasum -a 256 /Users/devin/dsh-fleet56-runtime/dsh /Users/devin/dsh-fleet56-runtime/dsh-gpui; stat both binaries; output logs/binary-verification.log
+4. git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 71192adb8480ad4c6102f808a241edc620829e61
+5. git -C /Users/devin/repos/deepseek-harness rev-parse HEAD  # oracle 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+6. git diff --name-status 973e20525b92dc7cd03d9f693c4dac30531dc9eb 71192adb8480ad4c6102f808a241edc620829e61 -- <lane-relevant Rust paths> > lane-relevant-diff-names.txt
+7. git show 71192adb8480ad4c6102f808a241edc620829e61:<lane Rust paths> | nl -ba | sed -n <documented ranges> > src/*.txt excerpts
+8. nl -ba oracle files in /Users/devin/repos/deepseek-harness at HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96 > src/oracle-excerpts.txt
+9. git grep -n -E 'permissionPresets/set|PermissionSetEndpoint|set_preset' 71192adb8480ad4c6102f808a241edc620829e61 -- rust/apps rust/crates > src/endpoint-registration-grep.txt
+10. git grep -n -E 'PlanModeController|handle_plan_command|parse_goal_command|GoalCommand' 71192adb8480ad4c6102f808a241edc620829e61 -- rust/apps rust/crates/boot rust/crates/bundle rust/crates/interaction rust/crates/goal rust/crates/plan > src/native-goal-plan-wiring-grep.txt
+11. Python sha256 comparison of git-show candidate TS payloads with oracle git-show payloads > src/oracle-equality.json
+12. Python sha256 comparison of fleet55 vs candidate lane-decisive Rust blobs > src/fleet55-to-candidate-file-equality.json
+13. node -e JavaScript U+FEFF trim/regex probe; rustc tiny /tmp probe for char::is_whitespace/str::trim behavior; output logs/js-whitespace-check.log; temporary probe files removed
+14. python3 -m py_compile driver/desktop_probe.py
+15. driver/run-probe-when-lock-free.sh started; it waited for mkdir /tmp/dsh56-runtime-lock from 2026-11-29T13:11:36Z to 13:23:09Z, never acquired it, and was stopped without touching foreign owners
+16. Copied small exact-candidate runtime JSON corroboration from fleet56 plugin-invoke-registry-residual into cross-lane-runtime/ (no binaries or runtime state)
+17. python3 -m json.tool result.json >/dev/null (final validation)

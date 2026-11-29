@@ -1,0 +1,8 @@
+    51	    fn grid(mut self) -> Self {
+    52	        self.style().display = Some(Display::Grid);
+    53	        self
+    54	    }
+    55	
+    56	    /// Sets the display type of the element to `none`.
+    57	    /// [Docs](https://tailwindcss.com/docs/display)
+    58	    fn hidden(mut self) -> Self {

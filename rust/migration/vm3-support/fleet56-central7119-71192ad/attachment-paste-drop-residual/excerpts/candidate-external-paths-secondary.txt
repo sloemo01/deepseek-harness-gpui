@@ -1,0 +1,23 @@
+rust/apps/dsh-gpui/src/main.rs:20284-20305 @ 71192adb8480ad4c6102f808a241edc620829e61
+20284:                     div()
+20285:                         .when(shell_phase == ConversationShellPhase::Settling, |seat| {
+20286:                             seat.invisible()
+20287:                         })
+20288:                         .child({
+20289:                             let shell = cx.weak_entity();
+20290:                             div()
+20291:                                 .size_full()
+20292:                                 .drag_over::<gpui::ExternalPaths>(|style, _, _, _| {
+20293:                                     style.bg(gpui::blue().opacity(0.08))
+20294:                                 })
+20295:                                 .on_drop::<gpui::ExternalPaths>(move |paths, _, cx| {
+20296:                                     let paths = paths.paths().to_vec();
+20297:                                     let _ = shell.update(cx, |this, cx| {
+20298:                                         this.intake_composer_paths(&paths, cx);
+20299:                                     });
+20300:                                 })
+20301:                                 .child(self.composer(false, column, &snapshot, window, cx))
+20302:                         }),
+20303:                 )
+20304:                 .into_any_element()
+20305:         };

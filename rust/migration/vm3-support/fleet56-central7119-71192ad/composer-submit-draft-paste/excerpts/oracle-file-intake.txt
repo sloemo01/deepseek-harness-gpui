@@ -1,0 +1,40 @@
+1	/**
+2	 * Document-level paste routing across every mounted composer.
+3	 *
+4	 * A file paste outside an editable control addresses at most one composer:
+5	 * the one that most recently held focus while it can accept files, otherwise
+6	 * the main Conversation's composer while it can. A composer inside a hidden or
+7	 * inert subtree, or behind the foreground modal dialog or menu, is never
+8	 * addressed.
+9	 */
+10	import { modalSelector } from '@deepseek-ai/dsh-client-ui-primitives'
+11	import type { ComposerFileIntake, ComposerFileIntakeTarget } from '../contract/slots.ts'
+12	
+13	/** Controls that own their own paste; the document-level route never takes it from them. */
+14	const EDITABLE = 'input, textarea, select, [contenteditable]:not([contenteditable="false"])'
+15	
+16	/**
+17	 * Clipboard files in clipboard order, with members the entry API reports as directories.
+18	 * @param transfer - clipboard payload of one paste event.
+19	 * @returns the pasted files and their directory members; empty when the payload has no file item.
+20	 */
+21	export function clipboardFiles(transfer: DataTransfer): { files: File[]; directories: Set<File> } {
+22	  const files: File[] = []
+23	  const directories = new Set<File>()
+24	  for (const item of transfer.items) {
+25	    if (item.kind !== 'file') continue
+26	    const file = item.getAsFile()
+27	    if (file === null) continue
+28	    files.push(file)
+29	    if (typeof item.webkitGetAsEntry === 'function' && item.webkitGetAsEntry()?.isDirectory === true) {
+30	      directories.add(file)
+31	    }
+32	  }
+33	  return { files, directories }
+34	}
+35	
+36	/**
+37	 * Create the paste router shared by the composers of one plugin instance.
+38	 * Its document listeners exist only while at least one composer is registered.
+39	 * @returns the registration callback injected into each composer.
+40	 */

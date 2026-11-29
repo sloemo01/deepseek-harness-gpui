@@ -1,0 +1,89 @@
+{
+  "counts": {
+    "01-initial.png": {
+      "count": 513,
+      "region": [
+        435,
+        65,
+        576,
+        623
+      ]
+    },
+    "02-live-stream-before-escape.png": {
+      "count": 1195,
+      "region": [
+        435,
+        65,
+        576,
+        623
+      ]
+    },
+    "03-after-quick-double-escape.png": {
+      "count": 1249,
+      "region": [
+        435,
+        65,
+        576,
+        623
+      ]
+    },
+    "04-after-expiry-generation-probe.png": {
+      "count": 1249,
+      "region": [
+        435,
+        65,
+        576,
+        623
+      ]
+    },
+    "05-after-pointer-reset-probe.png": {
+      "count": 1249,
+      "region": [
+        435,
+        65,
+        576,
+        623
+      ]
+    },
+    "06-final.png": {
+      "count": 1249,
+      "region": [
+        435,
+        65,
+        576,
+        623
+      ]
+    }
+  },
+  "interpretation": "The initial hero screen contains unrelated centered text and is not the zero baseline. After submission but before visible tokens, attempt 0 in the same transcript region had count 0; attempt 1 before Escape had count 1195 with integer rows visibly streaming. Thus the pre-Escape streaming claim does not rely on the hero-screen count.",
+  "method": "dark glyph pixels in native assistant transcript column region [34%-45%]x[8%-76%]; see run-runtime.py transcript_dark_count",
+  "post_submit_visibility_probes": [
+    {
+      "action": "streaming_visibility_probe",
+      "attempt": 0,
+      "count": 0,
+      "region": [
+        435,
+        65,
+        576,
+        623
+      ],
+      "threshold": 30,
+      "utc": "2026-11-29T13:18:43.061427Z"
+    },
+    {
+      "action": "streaming_visibility_probe",
+      "attempt": 1,
+      "count": 1195,
+      "region": [
+        435,
+        65,
+        576,
+        623
+      ],
+      "threshold": 30,
+      "utc": "2026-11-29T13:18:44.211815Z"
+    }
+  ],
+  "visual_observation": "02 shows streamed integers through approximately 31; 03 after quick double-Escape has advanced through approximately 41, so output visibly continued after the quick pair. 03-06 are byte-identical screenshots, but session events remain the decisive cancellation negative."
+}

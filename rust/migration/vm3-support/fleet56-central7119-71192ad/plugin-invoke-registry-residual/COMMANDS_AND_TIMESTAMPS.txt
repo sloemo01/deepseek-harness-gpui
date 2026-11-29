@@ -1,0 +1,13 @@
+2026-11-29T13:10:27.248510Z static extraction started: python3 driver/validate_current_static.py
+2026-11-29T13:10:28.159722Z supplemental extraction started: python3 driver/validate_supplemental_static.py
+2026-11-29T13:10:07Z acquired /tmp/dsh56-runtime-lock pid=73786 (see lock.log)
+2026-11-29T13:10:07.707642Z launched /tmp/dshcentralrel-target/release/dsh desktop-host /Users/devin/dsh-central-baea <lane-temp-project> with lane-private DSH_HOME under /tmp/dsh56-plugin-invoke-registry-xm7wdlq_
+2026-11-29T13:10:10.629432Z host ready
+2026-11-29T13:10:10.676070Z POST commands/list first catalog; finished 2026-11-29T13:10:10.676441Z
+2026-11-29T13:10:10.676893Z POST commands/execute /goal; finished 2026-11-29T13:10:10.678834Z
+2026-11-29T13:10:10.679231Z POST commands/execute /goal with one 1x1 PNG; finished 2026-11-29T13:10:10.679679Z
+2026-11-29T13:10:10.831951Z POST commands/list after execute; finished 2026-11-29T13:10:10.832398Z
+2026-11-29T13:10:10.938517Z runtime driver finished; shutdown rc=0; temp tree removed
+2026-11-29T13:24:09.623923Z final result/defect/matrix/evidence generation; oracle refs amended after review
+
+Exact static commands are embedded in driver/validate_current_static.py, driver/validate_supplemental_static.py, mechanical-grep.txt, and relevant-candidate-diff.txt. Exact runtime driver: driver/validate_runtime.py invoked through run_when_locked.sh. No product source edit, cargo build, broad test, dependency install, branch switch, commit, push, or PR.

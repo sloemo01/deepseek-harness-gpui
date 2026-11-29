@@ -1,0 +1,13 @@
+{
+  "checked_at": "2026-11-29T13:07:32.359649Z",
+  "entries": [
+    "owner",
+    "pid"
+  ],
+  "owner_raw_utf8": "lane=memory-base-light\npid=77480\nacquired=2026-11-29T13:07:23Z\n",
+  "path": "/tmp/dsh56-runtime-lock",
+  "pid_process_alive": true,
+  "pid_raw_utf8": "77480\n",
+  "present": true,
+  "runtime_probe": "not launched: serialized runtime lock exists; this lane never steals another lane's lock"
+}

@@ -1,0 +1,141 @@
+{
+  "generated_at": "2026-11-29T13:16:19.008059Z",
+  "candidate": "71192adb8480ad4c6102f808a241edc620829e61",
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "method": "Exact candidate git-show excerpts and oracle HEAD excerpts were paired per behavior invariant; every row is a candidate/oracle mismatch, so the lane fails. No hand-waved similarity is used as a pass.",
+  "rows": [
+    {
+      "defect": "AP-1",
+      "oracle_expectation_refs": [
+        "oracle packages/client/ui-conversation/src/client/input/editor/keymap.ts:342-358 handles PASTE_COMMAND clipboard files before text",
+        "oracle packages/client/ui-conversation/src/client/input/file-intake.ts:21-34 extracts clipboard file items"
+      ],
+      "candidate_actual_refs": [
+        "rust/crates/ui-prelude/src/composer_view.rs:203-206 reads only cx.read_from_clipboard().and_then(|item| item.text())",
+        "usage-grep.txt: ComposerFileIntake/PasteEvent occur only in ui-conversation definitions/tests/exports, not dsh-gpui production wiring"
+      ],
+      "mechanical_result": "mismatch",
+      "classification": "fleet45 residual; residual at 71192adb"
+    },
+    {
+      "defect": "AP-2",
+      "oracle_expectation_refs": [
+        "oracle packages/client/ui-conversation/src/client/input/file-intake.ts:41-99 installs document focusin/paste routing"
+      ],
+      "candidate_actual_refs": [
+        "rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:56-164 defines the router",
+        "usage-grep.txt: no dsh-gpui production construction/listener for ComposerFileIntake or PasteEvent"
+      ],
+      "mechanical_result": "mismatch",
+      "classification": "fleet45 residual; residual at 71192adb"
+    },
+    {
+      "defect": "AP-3",
+      "oracle_expectation_refs": [
+        "oracle packages/client/ui-attachment/src/client/drop-events.ts:32-94 installs document dragenter/dragover/dragleave/drop listeners",
+        "oracle packages/client/ui-attachment/src/client/ComposerAttachments.tsx:45-61 renders DropOverlay while dragActive"
+      ],
+      "candidate_actual_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:19733-19740 and 20292-20299 register only composer-seat ExternalPaths handlers that tint the seat",
+        "rust/crates/client/ui-attachment/src/units/u146a/view.rs:230-264 defines drag_enter/drop_items state machine",
+        "usage-grep.txt: no GPUI production drag_enter/drop_items call sites"
+      ],
+      "mechanical_result": "mismatch",
+      "classification": "fleet45 residual; residual at 71192adb"
+    },
+    {
+      "defect": "AP-4",
+      "oracle_expectation_refs": [
+        "oracle packages/client/ui-conversation/src/client/apply.ts:498-538 classifies desktop paths into uploads and file/folder references"
+      ],
+      "candidate_actual_refs": [
+        "rust/crates/client/ui-conversation/src/units/u121a/apply.rs:565-630 implements classify_file_intake",
+        "usage-grep.txt: classify_file_intake occurs only at definition/test, not production GPUI intake",
+        "rust/apps/dsh-gpui/src/main.rs:13052-13170 production intake uploads regular files and does if path.is_dir() { continue; } at 13138-13140"
+      ],
+      "mechanical_result": "mismatch",
+      "classification": "fleet45 residual; residual at 71192adb"
+    },
+    {
+      "defect": "AP-5",
+      "oracle_expectation_refs": [
+        "oracle packages/client/ui-attachment/src/client/ComposerAttachments.tsx:87-109 uses Tooltip openOnClick and explains pinning"
+      ],
+      "candidate_actual_refs": [
+        "rust/crates/client/ui-attachment/src/units/u146a/view.rs:703-712 consumes refusal text and 1235-1242 attaches only .tooltip",
+        "GPUI tooltip behavior is hover-based; no owner click handler or pinned state exists"
+      ],
+      "mechanical_result": "mismatch",
+      "classification": "fleet45 residual; residual at 71192adb (latent behind AP-9)"
+    },
+    {
+      "defect": "AP-6",
+      "oracle_expectation_refs": [
+        "oracle packages/attachment/attachment-local/src/file-store.ts:93-140 uses publishImmutableObject/publishImmutableAlias",
+        "oracle packages/attachment/attachment-local/src/store.ts:155-227 documents durable-home and immutable-object publication"
+      ],
+      "candidate_actual_refs": [
+        "rust/crates/attachment/attachment-local/src/units/u009b/canonical_store.rs:111-148 publish_object returns success on metadata existence without rehashing, writes through rename without fsynced immutable hard-link publication, and does not make objects read-only",
+        "canonical_store.rs:184-198 sync_ancestors_below_root stops before syncing the root/home boundary",
+        "canonical_store.rs:649,674 image/general saves call publish_object; staged immutable hard-link publication is not used there"
+      ],
+      "mechanical_result": "mismatch",
+      "classification": "fleet45 residual-narrowed; residual at 71192adb"
+    },
+    {
+      "defect": "AP-7",
+      "oracle_expectation_refs": [
+        "oracle packages/client/ui-attachment/src/AttachmentRail.tsx:100-122 returns when event.deltaY === 0 so pure horizontal pans stay native"
+      ],
+      "candidate_actual_refs": [
+        "rust/crates/client/ui-attachment/src/units/u146a/view.rs:1284-1312 special-cases delta_y == 0 && delta_x != 0 to Some(delta_x) and stops propagation",
+        "rust/crates/client/ui-attachment/src/units/u146a/mod.rs:477-502 correct helper returns None for delta_y == 0"
+      ],
+      "mechanical_result": "mismatch",
+      "classification": "fleet45 residual; residual at 71192adb"
+    },
+    {
+      "defect": "AP-8",
+      "oracle_expectation_refs": [
+        "oracle packages/client/ui-conversation/src/client/apply.ts:498-503 rejects drops while adjudicating/submitting/sending",
+        "oracle packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:247-249,277 computes and enforces canAcceptDrop",
+        "oracle packages/client/ui-attachment/src/client/drop-events.ts:57-80 sets dropEffect none and suppresses onAddFiles when acceptance is false"
+      ],
+      "candidate_actual_refs": [
+        "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:124,242-246 computes can_accept_drop including upload denial, file-intake availability, lock, and machine_busy",
+        "rust/apps/dsh-gpui/src/main.rs:19733-19740 and 20292-20299 unconditionally advertises/accepts ExternalPaths",
+        "rust/apps/dsh-gpui/src/main.rs:13052-13170 intake_composer_paths has no input phase/can_accept_drop check"
+      ],
+      "mechanical_result": "mismatch",
+      "classification": "fleet50/fleet52 regression versus fleet45; residual at 71192adb"
+    },
+    {
+      "defect": "AP-9",
+      "oracle_expectation_refs": [
+        "oracle packages/client/ui-conversation/src/client/service.ts:423-428 preserves refusal reason/details",
+        "oracle packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:118-122 selects file.uploadFailed or localized refusal copy"
+      ],
+      "candidate_actual_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:1478-1481 maps typed upload failure to error.message/error.to_string",
+        "main.rs:1360-1383 NativeComposerAttachment stores failure: Option<String> and marks every failure retryable",
+        "main.rs:7188-7196 settled handling stores only receiptId or a plain error string; main.rs:13006 sets projection.refusal = None",
+        "main.rs:13402-13408 uses file.stillUploading for held uploads"
+      ],
+      "mechanical_result": "mismatch",
+      "classification": "fleet50/fleet52 regression versus fleet45; residual at 71192adb"
+    },
+    {
+      "defect": "AP-10",
+      "oracle_expectation_refs": [
+        "oracle packages/client/ui-conversation/src/client/service.ts:259-275 uses storedFileOf(attachment) for echo and receiptId only for transport"
+      ],
+      "candidate_actual_refs": [
+        "rust/crates/client/file-upload/src/units/u167a/types.rs:165-170 receipt carries receipt_id plus durable file FileAttachmentRef",
+        "rust/apps/dsh-gpui/src/main.rs:1360-1371 stores only receipt_id in NativeComposerAttachment; main.rs:7188-7189 reads only receiptId from the receipt payload",
+        "main.rs:13431-13435 constructs echo FileAttachmentRef with id=receipt_id and local pre-upload metadata"
+      ],
+      "mechanical_result": "mismatch",
+      "classification": "fleet50/fleet52 regression versus fleet45; residual at 71192adb"
+    }
+  ]
+}

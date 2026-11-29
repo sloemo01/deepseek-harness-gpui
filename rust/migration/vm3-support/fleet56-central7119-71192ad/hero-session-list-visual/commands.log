@@ -1,0 +1,31 @@
+2026-11-29T13:05:54Z mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/hero-session-list-visual
+2026-11-29T13:06:00Z cat /Users/devin/dsh-fleet56-runtime/build-manifest.json
+2026-11-29T13:06:10Z find /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet55-central973e-973e205/hero-session-list-visual -maxdepth 2 -type f -print
+2026-11-29T13:06:30Z python3 - <<'PY' # read fleet55 result.json, logs/defects.json, static-mechanical-checks.json, runtime-results.json as prior baseline only
+2026-11-29T13:07:00Z git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 71192adb8480ad4c6102f808a241edc620829e61
+2026-11-29T13:07:05Z git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 973e20525b92dc7cd03d9f693c4dac30531dc9eb 71192adb8480ad4c6102f808a241edc620829e61 -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-workspace/src/units/u165c/view.rs rust/crates/client/ui-conversation/src/units/u117c rust/crates/client/ui-agent-preset rust/crates/client/ui-core/src/layout/metrics.rs rust/crates/client/ui-workspace/src/units/u163a/locales.rs
+2026-11-29T13:07:20Z git -C /Users/devin/repos/deepseek-harness-gpui diff 973e20525b92dc7cd03d9f693c4dac30531dc9eb 71192adb8480ad4c6102f808a241edc620829e61 -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-agent-preset/src/browser.css rust/crates/client/ui-agent-preset/src/browser.rs
+2026-11-29T13:07:40Z cd /Users/devin/dsh-fleet56-runtime && shasum -a 256 dsh dsh-gpui && stat -f '%N size=%z mtime=%Sm' -t '%Y-%m-%dT%H:%M:%S%z' dsh dsh-gpui
+2026-11-29T13:09:42Z cat > static_validate.py <<'PY' # exact-commit git-show extraction, oracle source excerpts, icon comparison, mechanical probes
+2026-11-29T13:09:47Z python3 static_validate.py > logs/static-mechanical.stdout 2> logs/static-mechanical.stderr
+2026-11-29T13:09:55Z python3 - <<'PY' # exact hero integration block comparison fleet55/candidate -> logs/hero-block-evolution.json
+2026-11-29T13:10:00Z git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 973e20525b92dc7cd03d9f693c4dac30531dc9eb 71192adb8480ad4c6102f808a241edc620829e61 -- <lane-relevant paths> > logs/relevant-diffstat.log
+2026-11-29T13:10:20Z python3 - <<'PY' # copy macgui.py/seed-settings.json/oracle reference images; adapt runtime_validate.py to fleet56 commit, binaries, tmp, and /tmp/dsh56-runtime-lock
+2026-11-29T13:10:29Z python3 runtime_validate.py > logs/runtime-runner.stdout.log 2> logs/runtime-runner.stderr.log # first runtime attempt; acquired lock 13:14:10Z after other lanes
+2026-11-29T13:12:30Z shasum/stat verification and oracle provenance -> logs/binary-verification.log and logs/oracle-reference-provenance.json
+2026-11-29T13:13:10Z python3 - <<'PY' # fleet45/fleet53/fleet54/fleet55/candidate blob and defect-pattern evolution -> logs/relevant-source-blob-evolution.json and logs/defect-pattern-evolution.json
+2026-11-29T13:13:20Z git -C /Users/devin/repos/deepseek-harness-gpui diff 973e20525b92dc7cd03d9f693c4dac30531dc9eb 71192adb8480ad4c6102f808a241edc620829e61 -- <lane-relevant paths> > logs/relevant-diff-excerpt.log
+2026-11-29T13:13:30Z git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 973e20525b92dc7cd03d9f693c4dac30531dc9eb 71192adb8480ad4c6102f808a241edc620829e61 > logs/full-diffstat-fleet55-to-candidate.log
+2026-11-29T13:14:34Z first runtime attempt finished successfully but its context-menu coordinate was stale because selecting the nonblank session removed the blank New Session row; raw result preserved as logs/runtime-results-first-coordinate-miss.json and not used as context proof
+2026-11-29T13:16:40Z python3 - <<'PY' # patch only rightclick_rel pinned-nonblank-session-row-context from .455 to .418 in runtime_validate.py, matching the post-selection row position
+2026-11-29T13:16:40Z python3 runtime_validate.py > logs/runtime-runner.stdout.log 2> logs/runtime-runner.stderr.log # second/corrected runtime attempt
+2026-11-29T13:20:48Z git show/repository provenance probes -> logs/repository-provenance.log
+2026-11-29T13:22:21Z corrected runtime acquired /tmp/dsh56-runtime-lock (owner lane=hero-session-list-visual pid=71368)
+2026-11-29T13:22:26Z corrected runtime seeded host and launched /Users/devin/dsh-fleet56-runtime/dsh-gpui pid 82150
+2026-11-29T13:22:37Z first corrected screenshot; 2026-11-29T13:22:42Z last corrected screenshot
+2026-11-29T13:22:43Z corrected runtime exited 0 after Cmd+Q, released /tmp/dsh56-runtime-lock, removed /tmp/dsh56-hero-session-list-visual-runtime
+2026-11-29T13:23:00Z ffmpeg -y -loglevel error -i screenshots/<capture>.png -vf scale=iw*2:ih*2:flags=neighbor screenshots/zoom-<capture>.png
+2026-11-29T13:23:20Z python3 - <<'PY' # compare current screenshot hashes with fleet55 and write observations -> logs/runtime-visual-analysis.json
+2026-11-29T13:24:18Z python3 finalize_results.py # writes logs/defects.json, logs/pass-fail-matrix.json, logs/screenshot-inventory.json, result.json
+2026-11-29T13:26:22Z python3 - <<'PY' # write evidence.md from defects/pass-fail/runtime/static JSON
+2026-11-29T13:27:20Z python3 - <<'PY' # add central_commit/evidence paths to result.json and validate JSON syntax

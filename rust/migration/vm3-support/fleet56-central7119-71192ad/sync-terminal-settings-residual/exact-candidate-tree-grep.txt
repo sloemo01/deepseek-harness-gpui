@@ -1,0 +1,6 @@
+# exact candidate git grep evidence
+command: git -C /Users/devin/repos/deepseek-harness-gpui grep -n "approval/request" 71192adb8480ad4c6102f808a241edc620829e61 -- rust/apps/dsh-gpui/src || true
+
+command: git grep attachWait/attach_wait
+
+command: git grep resetConnected/resetGeneration

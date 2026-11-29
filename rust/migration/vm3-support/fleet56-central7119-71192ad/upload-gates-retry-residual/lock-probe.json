@@ -1,0 +1,28 @@
+{
+  "probe_at": "2026-11-29T13:07:33.027530Z",
+  "lock": "/tmp/dsh56-runtime-lock",
+  "attempt": "atomic mkdir",
+  "acquired": false,
+  "owner_before": "lane=memory-base-light\npid=77480\nacquired=2026-11-29T13:07:23Z\n",
+  "owner_after": "lane=memory-base-light\npid=77480\nacquired=2026-11-29T13:07:23Z\n",
+  "action": "no launch; no lock removal",
+  "error": "FileExistsError",
+  "additional_observations": [
+    {
+      "probe_at": "2026-11-29T13:11:09.081569Z",
+      "attempt": "atomic mkdir",
+      "acquired": false,
+      "owner_before": "lane=right-sidebar-panels-residual\npid=80112\nacquired_at=2026-11-29T13:10:10Z\n",
+      "error": "FileExistsError",
+      "owner_after": "lane=right-sidebar-panels-residual\npid=80112\nacquired_at=2026-11-29T13:10:10Z\n"
+    },
+    {
+      "probe_at": "2026-11-29T13:12:17.655319Z",
+      "attempt": "atomic mkdir",
+      "acquired": false,
+      "owner_before": "lane=memory-payload-node-attribution\npid=72718\nacquired=2026-11-29T13:12:07Z\n",
+      "error": "FileExistsError",
+      "owner_after": "lane=memory-payload-node-attribution\npid=72718\nacquired=2026-11-29T13:12:07Z\n"
+    }
+  ]
+}

@@ -1,0 +1,4 @@
+oracle_head=4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+candidate_object_type=commit
+candidate_commit=71192adb8480ad4c6102f808a241edc620829e61
+checked_at=2026-11-29T13:19:31Z

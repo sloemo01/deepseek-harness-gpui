@@ -1,0 +1,24 @@
+candidate commit metadata
+commit=71192adb8480ad4c6102f808a241edc620829e61
+committer_date=2026-11-29 04:54:52 -0800
+subject=Align standalone system prompt and Plugins action presentation
+
+oracle commit
+4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+
+candidate integration grep
+--- use dsh_client_ui_workspace::units::u165c
+71192adb8480ad4c6102f808a241edc620829e61:rust/apps/dsh-gpui/src/main.rs:334:use dsh_client_ui_workspace::units::u165c::ordering::{
+71192adb8480ad4c6102f808a241edc620829e61:rust/apps/dsh-gpui/src/main.rs:338:use dsh_client_ui_workspace::units::u165c::{
+--- workspace_browser: Entity<WorkspaceBrowser>
+71192adb8480ad4c6102f808a241edc620829e61:rust/apps/dsh-gpui/src/main.rs:4539:    workspace_browser: Entity<WorkspaceBrowser>,
+--- WorkspaceBrowser::new
+71192adb8480ad4c6102f808a241edc620829e61:rust/apps/dsh-gpui/src/main.rs:5133:        let workspace_browser = cx.new(|cx| WorkspaceBrowser::new(workspace_snapshot.clone(), cx));
+--- cx.subscribe(&workspace_browser
+71192adb8480ad4c6102f808a241edc620829e61:rust/apps/dsh-gpui/src/main.rs:5187:        let workspace_events = cx.subscribe(&workspace_browser, |this, _, event, cx| {
+--- fn handle_workspace_browser_event
+71192adb8480ad4c6102f808a241edc620829e61:rust/apps/dsh-gpui/src/main.rs:11662:    fn handle_workspace_browser_event(
+--- .child(self.workspace_browser.clone())
+71192adb8480ad4c6102f808a241edc620829e61:rust/apps/dsh-gpui/src/main.rs:14999:                                .child(self.workspace_browser.clone()),
+--- self.workspace_browser.update
+71192adb8480ad4c6102f808a241edc620829e61:rust/apps/dsh-gpui/src/main.rs:20545:            self.workspace_browser.update(cx, |browser, cx| {

@@ -1,0 +1,63 @@
+{
+  "candidateCommit": "71192adb5b92dc7cd03d9f693c4dac30531dc9eb",
+  "oracleRepoHead": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "corpus": [
+    "goal",
+    "plan",
+    "feedback",
+    "compact",
+    "permission",
+    "model",
+    "export",
+    "deploy",
+    "apply-patch",
+    "plugin-manager",
+    "context",
+    "project-plan",
+    "plain-text",
+    "approval",
+    "prompt-library",
+    "portfolio",
+    "xylophone",
+    "deepseek-flash",
+    "refactor-build",
+    "big-model",
+    "model-list",
+    "mxoxdxexl"
+  ],
+  "queries": [
+    "pl",
+    "cmpct",
+    "cpt",
+    "mdl",
+    "gol",
+    "fdbk",
+    "expt",
+    "pmssn",
+    "pml",
+    "apl",
+    "prt",
+    "model",
+    "paste composer",
+    "rbp",
+    "sflsh"
+  ],
+  "mismatchCount": 1,
+  "mismatches": [
+    {
+      "query": "mdl",
+      "oracle": [
+        "model",
+        "big-model",
+        "model-list",
+        "mxoxdxexl"
+      ],
+      "rust": [
+        "model-list",
+        "model",
+        "big-model",
+        "mxoxdxexl"
+      ]
+    }
+  ]
+}

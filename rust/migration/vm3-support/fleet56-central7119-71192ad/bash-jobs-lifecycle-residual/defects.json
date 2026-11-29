@@ -1,0 +1,226 @@
+[
+  {
+    "id": "HEADLESS-PROFILE-TOOLS-ABSENT",
+    "severity": "critical",
+    "classification": "residual",
+    "counted": true,
+    "title": "production headless profile still admits no model-visible bash/jobs tools",
+    "oracle_refs": [
+      "packages/shell/tool-bash/src/index.ts:414-552",
+      "packages/jobs/tool-jobs/src/index.ts:434-615"
+    ],
+    "candidate_refs": [
+      "session-65af9ceb-799c-4997-89df-9522054f5e64-decompressed.jsonl:5-9",
+      "headless-analysis.json",
+      "rust/crates/bundle/base/oracle/cordis.patch.yml:255-296",
+      "rust/crates/bundle/headless/src/units/u103a/runner.rs:841-848",
+      "rust/crates/api/session-controller/src/units/u002/composer.rs:143-164"
+    ],
+    "expected": "The composed production headless profile advertises bash, job_output, job_list, and job_kill in request/header tools, and the model can invoke bash.",
+    "actual": "Fresh exact-binary headless session seq 5 has only harness:identity and deployment:persona-prefix sections; request/header seq 7 has provider/model and no tools key; zero durable tool/call or tool/result events exist. Final text says no bash tool is available. The new post-fleet55 request/context seq 8 does not change tool admission.",
+    "reproduction": "Run the exact headless command in exact-commands.txt with NVIDIA_NIM_API_KEY bound and inspect the decompressed isolated-home session.",
+    "runtime_evidence": "fresh exact-binary runtime-confirmed at 2026-11-29T13:15:40Z/exit 2026-11-29T13:16:51Z"
+  },
+  {
+    "id": "JOBS-OWNER-REGISTRY-CAPTURE",
+    "severity": "critical",
+    "classification": "residual",
+    "counted": true,
+    "title": "desktop production composition cannot admit owned background bash jobs: executing session is not visible as a live job owner",
+    "oracle_refs": [
+      "packages/jobs/jobs-local/src/index.ts:371-386"
+    ],
+    "candidate_refs": [
+      "rust/crates/boot/app-boot/src/units/u093a/jobs_factories.rs:403-435",
+      "rust/crates/boot/app-boot/src/units/u093a/jobs_factories.rs:228-235",
+      "rust/crates/jobs/jobs-local/src/units/u039c/registry.rs:927-945",
+      "desktop-lifecycle-analysis.json:background_start_results"
+    ],
+    "expected": "Oracle resolves the agents service lazily inside every start/owner resolution; a live executing session agent is found and the background job is admitted.",
+    "actual": "Fresh controlled desktop-host runtime admitted 41 tools, but both run_in_background bash calls returned coded JOB_OWNER_NOT_LIVE for the executing session; job_list stayed `(no background jobs)`. Exact source still captures the agents service once at plugin apply and uses a separate owner directory rather than the oracle lazy agents.get(session) lookup.",
+    "reproduction": "Run runtime_probe_runner.py under /tmp/dsh56-runtime-lock with NVIDIA_NIM_API_KEY bound; inspect desktop-lifecycle-analysis.json.",
+    "runtime_evidence": "fresh exact-binary runtime-confirmed at desktop probe 2026-11-29T13:16:53Z-13:17:17Z"
+  },
+  {
+    "id": "BASH-SCHEMA-BACKGROUND",
+    "severity": "critical",
+    "classification": "residual",
+    "counted": true,
+    "title": "bash schema still uses non-oracle timeout/background copy and number-or-null exitCode",
+    "oracle_refs": [
+      "packages/shell/tool-bash/src/index.ts:426-435",
+      "packages/shell/tool-bash/src/index.ts:449-512"
+    ],
+    "candidate_refs": [
+      "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:794-805",
+      "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:835-890",
+      "desktop-lifecycle-analysis.json:request_header"
+    ],
+    "expected": "Promotion-aware timeout says expiry moves the command to a background job; run_in_background copy exactly matches oracle; exitCode is integer-or-null.",
+    "actual": "Candidate schema still says timeout kills the command, paraphrases background copy, and emits exitCode number-or-null. Fresh desktop request/header seq 10 carried both wrong description strings.",
+    "reproduction": "Inspect exact candidate source or desktop-lifecycle-analysis.json request_header.",
+    "runtime_evidence": "schema runtime-confirmed in controlled desktop-host"
+  },
+  {
+    "id": "BASH-BG-ACK-TEXT",
+    "severity": "major",
+    "classification": "residual",
+    "counted": true,
+    "title": "background acknowledgement text does not match oracle",
+    "oracle_refs": [
+      "packages/shell/tool-bash/src/index.ts:514-520"
+    ],
+    "candidate_refs": [
+      "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:1068-1078"
+    ],
+    "expected": "Exactly `started background job <jobId>`.",
+    "actual": "Candidate renders `[running in background job <jobId>]`. Runtime admission is blocked by JOB_OWNER_NOT_LIVE, but the pure renderer mismatch is exact and unchanged.",
+    "reproduction": "Pure renderer comparison for a background result; no model call required."
+  },
+  {
+    "id": "BASH-CWD-PROJECTION",
+    "severity": "critical",
+    "classification": "residual",
+    "counted": true,
+    "title": "bash cwd ignores the working-directory projection/ensure contract",
+    "oracle_refs": [
+      "packages/shell/tool-bash/src/index.ts:524-542",
+      "packages/session/working-directory/src/index.ts:155-189"
+    ],
+    "candidate_refs": [
+      "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:1970-1976"
+    ],
+    "expected": "Resolve default cwd through workingDirectory.ensure(agent, signal), including committed workspace-root changes and recovery behavior.",
+    "actual": "Candidate reads immutable agent.header().cwd or falls back to policy.workspace_root; it never consults the workingDirectory service/projection.",
+    "reproduction": "Create in /tmp/a, move session working directory to /tmp/b, then run pwd without workdir. Oracle prints /tmp/b; candidate remains header/workspace anchored."
+  },
+  {
+    "id": "BASH-ENV-BUILTINS",
+    "severity": "major",
+    "classification": "residual",
+    "counted": true,
+    "title": "managed DSH_* bash environment is incomplete",
+    "oracle_refs": [
+      "packages/shell/shell-env/src/index.ts:164-200"
+    ],
+    "candidate_refs": [
+      "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:1977-1984"
+    ],
+    "expected": "shellEnv.collect receives complete execution facts; profile/profile-dir/install-dir and node executable facts are populated when applicable.",
+    "actual": "Candidate hard-codes profile: None and node_executable: None, so those oracle environment facts cannot appear.",
+    "reproduction": "Run `env | grep ^DSH_` in a configured profile and compare oracle keys/values."
+  },
+  {
+    "id": "BASH-SPILL-LOSS",
+    "severity": "critical",
+    "classification": "residual",
+    "counted": true,
+    "title": "bash output lacks durable complete-output spill paths despite schema/render surface",
+    "oracle_refs": [
+      "packages/shell/bash-local/src/index.ts:90-106",
+      "packages/shell/bash-local/src/index.ts:151-168",
+      "packages/shell/tool-bash/src/render.ts:11-15",
+      "packages/jobs/tool-jobs/src/render.ts:75-84"
+    ],
+    "candidate_refs": [
+      "rust/crates/shell/bash-sandbox/src/units/u112b/mod.rs:665-681",
+      "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:940-953",
+      "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs:1425-1444"
+    ],
+    "expected": "Bounded in-memory tails are coupled to complete stream spill files; foreground and background outputs expose those paths when truncation/ring loss occurs.",
+    "actual": "Bash CollectedOutput has no spill path, NormalizedShellResult::from_bash hard-codes stdout/stderr spill to None, and every bash job source hard-codes spill_path None.",
+    "reproduction": "Emit more than maxOutputBytes in foreground/background output. Oracle reports durable full-output paths; candidate reports unavailable or omits paths."
+  },
+  {
+    "id": "JOBS-OUTPUT-CONCURRENCY",
+    "severity": "major",
+    "classification": "residual",
+    "counted": true,
+    "title": "job_output is incorrectly marked concurrency-safe",
+    "oracle_refs": [
+      "packages/jobs/tool-jobs/src/index.ts:434-547"
+    ],
+    "candidate_refs": [
+      "rust/crates/boot/app-boot/src/units/u093a/jobs_factories.rs:637-659",
+      "desktop-lifecycle-analysis.json:parallel_job_control_call_pairs"
+    ],
+    "expected": "job_output is not concurrency-safe because it consumes output cursors and withdraws completion notices; oracle only marks job_list safe.",
+    "actual": "Candidate registers job_output with is_concurrency_safe true. Fresh runtime emitted adjacent parallel job-control batches containing job_output/job_list before their results.",
+    "reproduction": "Inspect candidate registration versus oracle; runtime seq pairs 21/22, 27/28, and 28/29 in desktop-lifecycle-analysis.json."
+  },
+  {
+    "id": "JOBS-WAITER-LEAK",
+    "severity": "critical",
+    "classification": "residual",
+    "counted": true,
+    "title": "user-steered job_output wait leaks registry waiter and corrupts settlement awaited state",
+    "oracle_refs": [
+      "packages/jobs/tool-jobs/src/index.ts:476-544",
+      "packages/jobs/jobs-local/src/index.ts:512-544",
+      "packages/jobs/jobs-local/src/index.ts:619-650"
+    ],
+    "candidate_refs": [
+      "rust/crates/jobs/tool-jobs/src/units/u037b/execute.rs:194-245",
+      "rust/crates/boot/app-boot/src/units/u093a/jobs_factories.rs:670-688",
+      "rust/crates/jobs/jobs-local/src/units/u039c/registry.rs:837-875"
+    ],
+    "expected": "The tool passes a combined cancellation signal into jobs.wait; registry abort cleanup removes the waiter before wait returns. Settlement awaited reflects only live waiters.",
+    "actual": "run_job_output_wait pins jobs.wait but, when user steering wins, returns and drops the pinned future. Registry cleanup removing waiter_ids is inside the dropped future and never executes.",
+    "reproduction": "Start a long job, call job_output(wait:true), send user input so the wait releases, then let the job settle. Runtime reach remains blocked by JOB_OWNER_NOT_LIVE, but exact source is unchanged and decisive."
+  },
+  {
+    "id": "JOBS-ERROR-IDENTITY",
+    "severity": "major",
+    "classification": "residual",
+    "counted": true,
+    "title": "jobs errors lose coded identity and kill errors collapse into already-finished",
+    "oracle_refs": [
+      "packages/jobs/jobs-local/src/index.ts:412-429",
+      "packages/jobs/jobs-local/src/index.ts:500-510",
+      "packages/jobs/tool-jobs/src/index.ts:599-612"
+    ],
+    "candidate_refs": [
+      "rust/crates/boot/app-boot/src/units/u093a/jobs_factories.rs:337-400",
+      "rust/crates/boot/app-boot/src/units/u093a/jobs_factories.rs:759-815",
+      "desktop-lifecycle-analysis.json:unknown_job_error_texts"
+    ],
+    "expected": "JOB_NOT_FOUND/JOB_FOREIGN_SESSION and kill failures propagate as coded failures; only a terminal job produces already-finished.",
+    "actual": "ComposedJobsFacade converts read/get/wait errors to bare Strings later wrapped as type_error. Its kill match maps every non-Requested result, including Err, to AlreadyFinished. Fresh runtime unknown-job outputs were plain `Error: unknown job ...` text without coded error metadata.",
+    "reproduction": "Call job_kill with an unknown or foreign job id. Oracle rejects with coded JobError; candidate emits untyped/plain or misclassified errors."
+  },
+  {
+    "id": "JOBS-COMPLETION-BUSY-CLASSIFICATION",
+    "severity": "major",
+    "classification": "residual",
+    "counted": true,
+    "title": "completion delivery misclassifies a busy agent as idle from empty inboxes",
+    "oracle_refs": [
+      "packages/jobs/tool-jobs/src/index.ts:357-413"
+    ],
+    "candidate_refs": [
+      "rust/crates/boot/app-boot/src/units/u093a/jobs_factories.rs:821-876",
+      "rust/crates/jobs/tool-jobs/src/units/u037b/controller.rs:166-218"
+    ],
+    "expected": "Oracle owner.status === idle selects followup only for a genuinely idle owner; a busy owner receives injected completion input inside the active turn.",
+    "actual": "Candidate computes idle as next_turn and next_step inbox emptiness. A busy mid-turn agent commonly has empty inboxes after claiming input, so completion is queued as a later followup rather than injected.",
+    "reproduction": "Start a short background job during a multi-step turn and let it settle mid-turn with no queued input. Oracle injects into the active turn; candidate queues later followup. Runtime notices remain unreachable because job admission fails."
+  },
+  {
+    "id": "PROC-KILL-ESCALATION",
+    "severity": "critical",
+    "classification": "residual",
+    "counted": true,
+    "title": "subprocess termination skips managed SIGTERM grace and immediately SIGKILLs",
+    "oracle_refs": [
+      "packages/subprocess/subprocess/src/types.ts:84-98",
+      "packages/subprocess/subprocess-local/src/spawn.ts:360-375"
+    ],
+    "candidate_refs": [
+      "rust/crates/subprocess/subprocess-local/src/local.rs:174-188",
+      "rust/crates/subprocess/subprocess-local/src/local.rs:266-273"
+    ],
+    "expected": "On cancellation/timeout the managed range receives SIGTERM first, then SIGKILL only after configured grace.",
+    "actual": "stop_child immediately calls kill_process_group(..., SIGKILL) on Unix and only falls back to child.start_kill. There is no SIGTERM phase or grace escalation.",
+    "reproduction": "Run a shell that traps SIGTERM and starts a child. Kill the job. Oracle exposes graceful phase and escalates after grace; candidate instantaneously SIGKILLs the process group. Runtime process-tree reach remains blocked by JOB_OWNER_NOT_LIVE, but exact source is unchanged and decisive."
+  }
+]

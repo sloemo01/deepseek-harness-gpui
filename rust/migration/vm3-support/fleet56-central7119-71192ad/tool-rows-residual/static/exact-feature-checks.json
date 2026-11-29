@@ -1,0 +1,16 @@
+{
+  "ask_action_not_copied": true,
+  "ask_inputs_default_only": true,
+  "ask_panel_action_not_rendered": true,
+  "ask_result_model_used": true,
+  "candidate_commit": "71192adb8480ad4c6102f808a241edc620829e61",
+  "generated_at": "2026-11-29T13:23:48.939735Z",
+  "production_process_group_mentions": 0,
+  "production_render_chat_count": 0,
+  "question_reply_bubble_render_present": true,
+  "question_reply_context_surface_present": true,
+  "question_reply_copy_feedback_test_present": true,
+  "question_reply_copy_feedback_wired": true,
+  "question_reply_from_tool_result_present": true,
+  "tool_row_text_shimmer_present": false
+}

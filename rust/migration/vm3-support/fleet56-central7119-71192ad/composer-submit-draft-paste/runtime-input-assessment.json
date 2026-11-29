@@ -1,0 +1,12 @@
+{
+  "generated_utc": "2026-11-29T13:18:05.146046Z",
+  "lock_never_stolen": true,
+  "runtime_note": "Runtime GUI interaction was blocked by the shared /tmp/dsh56-runtime-lock. The probe attempted mkdir acquisition for 180 seconds (2026-11-29T13:12:48.756962Z through 2026-11-29T13:15:48.985557Z) while ownership rotated through other fleet56 lanes; static-phase owner evidence: lane=stop-click-cancel-residual; pid=12788; acquired_at=2026-11-29T13:11:32.608398Z. This lane never acquired, launched, removed, or stole the lock. Exact candidate static source evidence remains conclusive for the listed defects.",
+  "runtime_status": "blocked-shared-runtime-lock-active",
+  "runtime_would_add": [
+    "visual line-ending paste",
+    "freeze/mutation timing screenshots",
+    "durable session user-text hex"
+  ],
+  "static_source_sufficient_for_defects": true
+}

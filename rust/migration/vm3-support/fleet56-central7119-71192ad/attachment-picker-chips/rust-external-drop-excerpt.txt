@@ -1,0 +1,67 @@
+ 19725	                                    )
+ 19726	                                }),
+ 19727	                        )
+ 19728	                        .child(self.agent_preset_seat.clone())
+ 19729	                        .child({
+ 19730	                            let shell = cx.weak_entity();
+ 19731	                            div()
+ 19732	                                .size_full()
+ 19733	                                .drag_over::<gpui::ExternalPaths>(|style, _, _, _| {
+ 19734	                                    style.bg(gpui::blue().opacity(0.08))
+ 19735	                                })
+ 19736	                                .on_drop::<gpui::ExternalPaths>(move |paths, _, cx| {
+ 19737	                                    let paths = paths.paths().to_vec();
+ 19738	                                    let _ = shell.update(cx, |this, cx| {
+ 19739	                                        this.intake_composer_paths(&paths, cx);
+ 19740	                                    });
+ 19741	                                })
+ 19742	                                .child(self.composer(true, column, &snapshot, window, cx))
+ 19743	                        }),
+ 19744	                )
+ 19745	                .into_any_element()
+ 19746	        } else if self.session_view == NativeSessionView::Trajectory {
+ 19747	            div()
+ 19748	                .flex()
+ 19749	                .flex_1()
+ 19750	                .min_h_0()
+ 19751	                .min_w_0()
+ 19752	                .child(self.trajectory_table.clone())
+ 19753	                .into_any_element()
+ 19754	        } else {
+ 19755	            let width = conv::chat_content_width(column);
+ 20285	                        .when(shell_phase == ConversationShellPhase::Settling, |seat| {
+ 20286	                            seat.invisible()
+ 20287	                        })
+ 20288	                        .child({
+ 20289	                            let shell = cx.weak_entity();
+ 20290	                            div()
+ 20291	                                .size_full()
+ 20292	                                .drag_over::<gpui::ExternalPaths>(|style, _, _, _| {
+ 20293	                                    style.bg(gpui::blue().opacity(0.08))
+ 20294	                                })
+ 20295	                                .on_drop::<gpui::ExternalPaths>(move |paths, _, cx| {
+ 20296	                                    let paths = paths.paths().to_vec();
+ 20297	                                    let _ = shell.update(cx, |this, cx| {
+ 20298	                                        this.intake_composer_paths(&paths, cx);
+ 20299	                                    });
+ 20300	                                })
+ 20301	                                .child(self.composer(false, column, &snapshot, window, cx))
+ 20302	                        }),
+ 20303	                )
+ 20304	                .into_any_element()
+ 20305	        };
+ 20306	        let menu_overlay = self.header_menu.and_then(|menu| {
+ 20307	            if blank || !session_present {
+ 20308	                return None;
+ 20309	            }
+ 20310	            let entity = cx.weak_entity();
+ 20311	            let close = move |cx: &mut App| {
+ 20312	                let _ = entity.update(cx, |this, cx| {
+ 20313	                    this.header_menu = None;
+ 20314	                    cx.notify();
+ 20315	                });
+ 20316	            };
+ 20317	            let close = Rc::new(close);
+ 20318	            let mut rows = div().flex().flex_col().p(px(4.0));
+ 20319	            if menu == NativeHeaderMenu::Views {
+ 20320	                for (index, label) in ["Browse other plugins", "Create your plugin"]

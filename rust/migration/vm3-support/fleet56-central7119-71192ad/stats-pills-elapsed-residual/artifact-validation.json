@@ -1,0 +1,16 @@
+{
+  "validated_at": "2026-11-29T13:18:03.807289Z",
+  "json_errors": [],
+  "file_count": 39,
+  "total_bytes": 239679,
+  "max_file_bytes": 28424,
+  "files_larger_than_1mb": [],
+  "tmp_runtime_exists": false,
+  "matrix_summary": {
+    "pass": 14,
+    "fail": 6,
+    "warning": 4,
+    "counted_defects": 6
+  },
+  "defect_count": 6
+}

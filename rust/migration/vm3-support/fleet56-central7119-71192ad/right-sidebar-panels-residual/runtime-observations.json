@@ -1,0 +1,41 @@
+{
+  "central_commit": "71192adb8480ad4c6102f808a241edc620829e61",
+  "generated_at": "2026-11-29T13:15:27Z",
+  "lane": "right-sidebar-panels-residual",
+  "method": "direct visual inspection of exact-candidate screenshots plus machine coordinates/hashes; first-run settings modal caveat is explicit",
+  "observed_right_sidebar_track": "x=864..1440 in screenshot coordinates for x=160,width=1280",
+  "observed_right_sidebar_width_css_px": 576,
+  "screenshot_hashes": {
+    "01-start-guide.png": "436883d5a5599826bbba6dcf3ec9e73e1274c48d8eef75a0d0dd0b53dfbbf29c",
+    "02-more-tools-menu.png": "07c9aacd4b1efe82713be868dccd5ef3281482670ed0332d4da7e51fa8eb23ff",
+    "02b-guide-cards-zoom.png": "241d62b5638edabcc54a22dedbec42f27db8dfd793dd2578141e6ca7003fd61f",
+    "03a-shell-menu-right576.png": "4ed8ef7bebf775b22332a2455013d8808a94dcc36c0bab51bf75550f764dd10d",
+    "06a-terminal-blank-right576.png": "718d51b582647525b920b852bc28628cade7429f56ea439052ce4b234f3e2cd8",
+    "07a-shell-echo-right576.png": "3de17295720a028e82dbf9fe483cba296532002eacad36887c06ff9041da5cb0",
+    "08a-cmd-t-readonly-right576.png": "18358a9ae6980b8bcb6946ad18c85ae5c079b837fe08c81c0beb133e9e933e57",
+    "10a-quick-start-guide-right576.png": "6ae6966523cceabd5d860bdce8b54b89ca8eba295a47fb6a0f2a7b3a2a3189a0",
+    "11a-quick-more-menu-right576.png": "1991f4895d4c820ce58b15b816f8262edc3f4921d2bbde717ab6a5d8681796f4",
+    "12a-quick-first-terminal-right576.png": "ece52734ca7c3136f5ac5f29e0649df95c6b5c5465a4194958ba8697b852b922",
+    "13a-quick-cmd-t-blank-right576.png": "8a64b8fd0fdd135c5dae063522855eca9ff5f12ea2db714520a03a7930fa6918"
+  },
+  "updated_at": "2026-11-29T13:20:34Z",
+  "visual_inspection": {
+    "cmd_t": "08a-cmd-t-readonly-right576.png shows a third bash tab after Cmd-T rather than Browser. Its viewport is blank at 1.2 seconds; this capture alone does not prove a persistent blank state. No Browser UI appears.",
+    "initial_guide_capture_caveat": "01-start-guide.png and 01a/01b were captured while an in-app Settings sheet was still open because the inherited driver clicked the collapsed rail settings control while probing. Later interactions closed that sheet. Therefore 01a/01b are not used as product-behavior proof. 02-more-tools-menu.png and derivative 02b-guide-cards-zoom.png are unobstructed and are the valid guide evidence.",
+    "more_menu_first_run": "The first More-tools click is inconclusive as a menu-open test because the Settings sheet was still up at the click instant and the click closed it; 02 shows no menu. The exact source still proves menu_entries is a zero-length array. A separate quick probe was launched to re-test unobstructed.",
+    "more_menu_quick": "11a-quick-more-menu-right576.png is an unobstructed exact-candidate capture after clicking More tools. It shows only Browse other plugins and Create your plugin; there are no Browser/terminal/custom tool entries and no pin rows. Its crop sha256 is byte-identical to the fleet55 corresponding crop, but this conclusion is independently captured at fleet56.",
+    "settings_incidental": "The obstructing Settings sheet incidentally confirms the post-fleet55 Remote connection settings row exists, but that is outside this lane.",
+    "shell_echo": "07a-shell-echo-right576.png shows output RSP56_SHELL_OK and a bash-5.3 prompt after clicking Take control/focusing/typing, but it does not show the typed command line echo RSP56_SHELL_OK or the pre-existing initial prompt history; the screen begins with the command output.",
+    "shell_menu": "03a-shell-menu-right576.png shows bash and zsh rows, bash checked, in a small menu anchored to the New terminal card.",
+    "start_guide": "02-more-tools-menu.png and 02b-guide-cards-zoom.png show exactly three vertically adjacent guide cards: Workspace files, New terminal, and More tools. No Browser card exists. The Workspace files chip visibly shows option+command+P.",
+    "terminal_inconsistency": "The shell-chooser-first path in the primary run did paint a prompt in the second tab after five seconds (06a), while the shortcut-only quick path remained blank after five seconds (13a). The defect is therefore residual and path/timing-dependent, not cleanly fixed.",
+    "terminal_quick_blank": "12a-quick-first-terminal-right576.png shows the first Ctrl-backquote terminal blank at 1.5 seconds. 13a-quick-cmd-t-blank-right576.png shows two bash tabs and an entirely blank terminal surface five seconds after Cmd-T created the second tab. This reproduces the fleet55 persistent blank symptom on the shortcut-only path. Its crop sha256 is byte-identical to fleet55 06a, but it is a fresh fleet56 capture.",
+    "terminal_second_after_five_seconds": "06a-terminal-blank-right576.png is not blank at fleet56: after Ctrl-backquote and a five-second wait it shows two bash tabs, a read-only banner with Take control, and a bash-5.3 prompt/cursor. This specifically does not reproduce fleet55\u2019s entirely blank five-second second-tab symptom."
+  },
+  "window_metrics_after_open": {
+    "height": 820,
+    "width": 1280,
+    "x": 160,
+    "y": 190
+  }
+}

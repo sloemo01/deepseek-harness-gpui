@@ -1,0 +1,105 @@
+{
+  "lane": "commands-compact-export-feedback-residual",
+  "generated_at": "2026-11-29T13:18:50.554113Z",
+  "status": "fail",
+  "central_commit": "71192adb8480ad4c6102f808a241edc620829e61",
+  "candidate_commit": "71192adb8480ad4c6102f808a241edc620829e61",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/commands-compact-export-feedback-residual",
+  "defect_count": 8,
+  "binary_built_at": "2026-11-29T13:05:31.842708+00:00",
+  "runtime": {
+    "performed": true,
+    "lock": "/tmp/dsh56-runtime-lock acquired/released for this measurement by run_when_lock_free.py without stealing; foreign owners before/after untouched; see lock.log",
+    "launch_at": "2026-11-29T13:15:02.298525Z",
+    "ready_at": "2026-11-29T13:15:04.539134Z",
+    "measurement_at": {
+      "first_http_started": "2026-11-29T13:15:04.539219Z",
+      "last_http_finished": "2026-11-29T13:15:04.557613Z"
+    },
+    "shutdown_returncode": 0,
+    "screenshot_time": null,
+    "screenshot_reason": "HTTP/Remote transport validation; no GUI pixel surface required",
+    "temp_cleanup": "isolated /tmp/dsh56-cef-residual-* tree removed by validate_runtime.py finally; only small logs/JSON retained"
+  },
+  "runtime_observations": {
+    "commands_list_names": [
+      "export",
+      "feedback",
+      "permission"
+    ],
+    "compact_result": {
+      "ok": true,
+      "value": {
+        "commandId": "cmd-39192823-1",
+        "result": {
+          "kind": "error",
+          "text": "Compaction is unavailable because this process has an active compaction, or the agent is not idle."
+        }
+      }
+    },
+    "feedback_text_result": {
+      "ok": false,
+      "error": {
+        "code": "commands/execute-failed",
+        "message": "JS bridge transport error: command invocation failed: session.append is not a function",
+        "details": {}
+      }
+    },
+    "feedback_event_kinds": [],
+    "export_bare_exact_copy": true,
+    "export_args_exact_copy": true,
+    "feedback_empty_exact_copy": true,
+    "unmatched_host_value_null": true,
+    "desktop_export_head_status": 401,
+    "desktop_export_get_status": 401,
+    "desktop_export_zip_entries": [],
+    "authenticated_export_head_status": 500,
+    "authenticated_export_get_status": 500,
+    "authenticated_export_get_prefix": "session log export failed to read the stored log",
+    "authenticated_export_zip_valid": false,
+    "authenticated_export_zip_entries": []
+  },
+  "fixed_since_fleet55": [],
+  "fleet45_overlap": [
+    {
+      "fleet45_id": "CEF-01",
+      "status": "residual",
+      "reason": "/compact oracle fresh-session behavior still fails"
+    },
+    {
+      "fleet45_id": "CEF-02",
+      "status": "residual",
+      "reason": "nonempty feedback durability still fails"
+    },
+    {
+      "fleet45_id": "CEF-03",
+      "status": "residual",
+      "reason": "unmatched admission still dropped/inexact in clients"
+    },
+    {
+      "fleet45_id": "CEF-04",
+      "status": "residual",
+      "reason": "no export download hook"
+    },
+    {
+      "fleet45_id": "CEF-05",
+      "status": "residual",
+      "reason": "fixed JSON menu write remains"
+    },
+    {
+      "fleet45_id": "CEF-06",
+      "status": "residual",
+      "reason": "archive implementation/transfer remains non-equivalent"
+    },
+    {
+      "fleet45_id": "CEF-07",
+      "status": "residual",
+      "reason": "desktop private cookie export route still fails 401/401"
+    }
+  ],
+  "defects_file": "defects.json",
+  "pass_fail_matrix_file": "pass-fail-matrix.json",
+  "evidence_file": "evidence.md",
+  "summary": "Exact runtime validation at 71192adb found 8 compact/export/feedback defects. Compact oracle pass=False; feedback durable pass=False; desktop export 401/401; authenticated browser export 500/500. Static unmatched/download/menu/archive defects remain."
+}

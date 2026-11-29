@@ -1,0 +1,39 @@
+14:  * @param props.children - step-owned body and actions.
+15:  * @returns the body-portaled modal.
+16:  */
+17: export function OnboardingModal({
+18:   title, focusTitle = false, children,
+19: }: {
+20:   title: string
+21:   focusTitle?: boolean
+22:   children: ReactNode
+23: }): ReactNode {
+24:   const titleRef = useRef<HTMLHeadingElement | null>(null)
+25: 
+26:   useEffect(() => {
+27:     const appRoot = document.getElementById('root')
+28:     if (appRoot === null) return
+29:     const previous = appRoot.inert
+30:     appRoot.inert = true
+31:     return () => { appRoot.inert = previous }
+32:   }, [])
+33: 
+34:   useEffect(() => {
+35:     if (focusTitle) titleRef.current?.focus()
+36:   }, [focusTitle])
+37: 
+38:   return (
+39:     <Modal
+40:       open
+41:       title={title}
+42:       onClose={ignoreImplicitDismiss}
+43:       headless
+44:       className={css.dialog as string}
+45:     >
+46:       <div className={css.content}>
+47:         <h2 ref={titleRef} className={css.title} tabIndex={focusTitle ? -1 : undefined}>{title}</h2>
+48:         <div className={css.body}>{children}</div>
+49:       </div>
+50:     </Modal>
+51:   )
+52: }

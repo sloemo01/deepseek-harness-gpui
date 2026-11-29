@@ -1,0 +1,60 @@
+## exact candidate production wiring grep
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-attachment/src/units/u146a/view.rs:230:    pub fn drag_enter(&mut self, drag: Drag, over_composer: bool, cx: &mut Context<Self>) -> bool {
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-conversation/src/units/u119a/slots.rs:913:pub struct ComposerFileIntakeTarget {
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-conversation/src/units/u119a/slots.rs:919:pub type ComposerFileIntakeDisposer = Box<dyn FnOnce() + Send>;
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-conversation/src/units/u119a/slots.rs:921:pub type ComposerFileIntake =
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-conversation/src/units/u119a/slots.rs:922:    Arc<dyn Fn(ComposerFileIntakeTarget) -> ComposerFileIntakeDisposer + Send + Sync>;
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-conversation/src/units/u119a/slots.rs:928:    pub register_file_intake: ComposerFileIntake,
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-conversation/src/units/u121a/apply.rs:565:pub fn classify_file_intake(
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-conversation/src/units/u121a/apply.rs:700:        let plan = classify_file_intake(&files, &dirs, Some(&Paths)).unwrap();
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:30:pub trait ComposerFileIntakeTarget {
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:48:pub struct PasteEvent {
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:56:pub struct ComposerFileIntake {
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:64:    targets: Vec<Arc<dyn ComposerFileIntakeTarget>>,
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:68:impl ComposerFileIntake {
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:71:    pub fn register(&mut self, target: Arc<dyn ComposerFileIntakeTarget>) -> impl FnMut() + use<> {
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:116:    ) -> impl Iterator<Item = &'a Arc<dyn ComposerFileIntakeTarget>> {
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:121:    pub fn paste_target(&self) -> Option<Arc<dyn ComposerFileIntakeTarget>> {
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:138:    pub fn paste(&self, event: PasteEvent) -> bool {
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:181:    impl ComposerFileIntakeTarget for Target {
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:216:        let mut intake = ComposerFileIntake::default();
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:234:        assert!(intake.paste(PasteEvent {
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:245:        let mut intake = ComposerFileIntake::default();
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:254:        assert!(!intake.paste(PasteEvent {
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:259:        assert!(!intake.paste(PasteEvent {
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:264:        assert!(intake.paste(PasteEvent {
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-conversation/src/units/u125a/mod.rs:9:    ClipboardFile, ComposerFileIntake, ComposerFileIntakeTarget, PasteEvent, clipboard_files,
+
+## all ComposerFileIntake/PasteEvent occurrences
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-conversation/src/units/u119a/slots.rs:913:pub struct ComposerFileIntakeTarget {
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-conversation/src/units/u119a/slots.rs:919:pub type ComposerFileIntakeDisposer = Box<dyn FnOnce() + Send>;
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-conversation/src/units/u119a/slots.rs:921:pub type ComposerFileIntake =
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-conversation/src/units/u119a/slots.rs:922:    Arc<dyn Fn(ComposerFileIntakeTarget) -> ComposerFileIntakeDisposer + Send + Sync>;
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-conversation/src/units/u119a/slots.rs:928:    pub register_file_intake: ComposerFileIntake,
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:30:pub trait ComposerFileIntakeTarget {
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:48:pub struct PasteEvent {
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:56:pub struct ComposerFileIntake {
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:64:    targets: Vec<Arc<dyn ComposerFileIntakeTarget>>,
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:68:impl ComposerFileIntake {
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:71:    pub fn register(&mut self, target: Arc<dyn ComposerFileIntakeTarget>) -> impl FnMut() + use<> {
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:116:    ) -> impl Iterator<Item = &'a Arc<dyn ComposerFileIntakeTarget>> {
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:121:    pub fn paste_target(&self) -> Option<Arc<dyn ComposerFileIntakeTarget>> {
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:138:    pub fn paste(&self, event: PasteEvent) -> bool {
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:181:    impl ComposerFileIntakeTarget for Target {
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:216:        let mut intake = ComposerFileIntake::default();
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:234:        assert!(intake.paste(PasteEvent {
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:245:        let mut intake = ComposerFileIntake::default();
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:254:        assert!(!intake.paste(PasteEvent {
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:259:        assert!(!intake.paste(PasteEvent {
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs:264:        assert!(intake.paste(PasteEvent {
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-conversation/src/units/u125a/mod.rs:9:    ClipboardFile, ComposerFileIntake, ComposerFileIntakeTarget, PasteEvent, clipboard_files,
+
+## all classify_file_intake occurrences
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-conversation/src/units/u121a/apply.rs:565:pub fn classify_file_intake(
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-conversation/src/units/u121a/apply.rs:700:        let plan = classify_file_intake(&files, &dirs, Some(&Paths)).unwrap();
+
+## all drag_enter/drop_items occurrences
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-attachment/src/units/u146a/view.rs:230:    pub fn drag_enter(&mut self, drag: Drag, over_composer: bool, cx: &mut Context<Self>) -> bool {
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-file-drag/src/units/u168a/mod.rs:30:    pub fn on_drag_enter(&mut self) {
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-file-drag/src/units/u168a/mod.rs:133:        s.on_drag_enter();
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-file-drag/src/units/u168a/mod.rs:134:        s.on_drag_enter();

@@ -1,0 +1,49 @@
+4114: /// Execute one Host command through the same `commands/execute` admission
+4115: /// boundary as the oracle. `None` means the line named no host command.
+4116: async fn execute_slash_command(
+4117:     state: ShellState,
+4118:     session_id: String,
+4119:     line: String,
+4120:     attachments: Vec<Value>,
+4121: ) -> bool {
+4122:     let result = unary_call(
+4123:         "commands/execute",
+4124:         json!({"agentId": session_id, "line": line, "submittedAttachments": attachments}),
+4125:     )
+4126:     .await;
+4127:     match result {
+4128:         Ok(value) if !value.is_null() => {
+4129:             let failed = value
+4130:                 .get("result")
+4131:                 .and_then(|result| result.get("kind"))
+4132:                 .and_then(Value::as_str)
+4133:                 == Some("error");
+4134:             if failed {
+4135:                 let text = value
+4136:                     .get("result")
+4137:                     .and_then(|result| result.get("text"))
+4138:                     .and_then(Value::as_str)
+4139:                     .unwrap_or("Command failed");
+4140:                 state.notice.set(Some(text.to_owned()));
+4141:                 false
+4142:             } else {
+4143:                 clear_composer_text(state);
+4144:                 clear_ready_composer_attachments(state);
+4145:                 state.notice.set(None);
+4146:                 refresh_sessions(state).await;
+4147:                 refresh_transcript(state).await;
+4148:                 true
+4149:             }
+4150:         }
+4151:         Ok(_) => {
+4152:             state
+4153:                 .notice
+4154:                 .set(Some("Unknown or unavailable slash command".to_owned()));
+4155:             false
+4156:         }
+4157:         Err(error) => {
+4158:             state.notice.set(Some(format!("Command failed: {error}")));
+4159:             false
+4160:         }
+4161:     }
+4162: }

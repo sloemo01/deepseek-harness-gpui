@@ -1,0 +1,17 @@
+# fleet56 workspace-search-locale-residual exact command families (timestamps UTC in generated JSON)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/workspace-search-locale-residual
+cat /Users/devin/dsh-fleet56-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet56-runtime/dsh /Users/devin/dsh-fleet56-runtime/dsh-gpui
+stat -f '%Sm %z %N' /Users/devin/dsh-fleet56-runtime/dsh /Users/devin/dsh-fleet56-runtime/dsh-gpui
+rm -rf /tmp/dsh56-wsl-src && mkdir -p /tmp/dsh56-wsl-src/candidate
+# for each inspected candidate path:
+git -C /Users/devin/repos/deepseek-harness-gpui show 71192adb8480ad4c6102f808a241edc620829e61:<path> > /tmp/dsh56-wsl-src/candidate/<path>
+python3 scan_integration.py > integration-wiring-scan.json
+python3 scan_rendered_keys.py > rendered-key-scan.json
+python3 probe_unicode_order_highlight.py > unicode-order-highlight-probe.json
+node compare_locale_dictionaries.cjs > sidebar-files-locale-diff.json
+python3 compare_source_identity.py > source-identity.json
+python3 <inline rg symlink probe> > ripgrep-symlink-probe.json
+python3 <inline source excerpt extractor> > source-excerpts.txt
+python3 runtime_workspace_files.py > logs/runtime-runner.stdout.log 2>&1
+# no cargo builds, test suites, dependency installs, commits, pushes, branch switches, or extra worktrees

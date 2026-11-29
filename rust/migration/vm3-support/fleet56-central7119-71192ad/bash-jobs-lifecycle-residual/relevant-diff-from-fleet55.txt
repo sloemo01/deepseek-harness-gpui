@@ -1,0 +1,17 @@
+UNCHANGED
+rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs
+rust/crates/boot/app-boot/src/units/u093a/jobs_factories.rs
+rust/crates/jobs/tool-jobs/src/units/u037b/execute.rs
+rust/crates/jobs/tool-jobs/src/units/u037b/schema.rs
+rust/crates/jobs/tool-jobs/src/units/u037b/render.rs
+rust/crates/jobs/tool-jobs/src/units/u037b/controller.rs
+rust/crates/jobs/jobs-local/src/units/u039c/registry.rs
+rust/crates/subprocess/subprocess-local/src/local.rs
+rust/crates/shell/bash-sandbox/src/units/u112b/mod.rs
+rust/crates/bundle/headless/src/units/u103a/runner.rs
+rust/apps/dsh/src/desktop.rs
+
+CHANGED
+rust/crates/api/session-controller/src/units/u002/composer.rs
+rust/apps/dsh/src/desktop_remote.rs
+rust/apps/web/src/backend.rs

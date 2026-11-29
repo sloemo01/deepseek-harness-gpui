@@ -1,0 +1,16 @@
+command: git -C /Users/devin/repos/deepseek-harness-gpui grep -n -E API_SESSION_(STATUS|ADDED|REMOVED|ACTIVITY)|api-session/status 71192adb8480ad4c6102f808a241edc620829e61 -- rust/crates/api/session-controller/src rust/crates/api/remotes/src
+exit: 0
+stdout:
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/api/remotes/src/units/u010b/host.rs:445:            .find(|entry| entry.event == "api-session/status")
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/api/remotes/src/units/u010b/remote_events.rs:74:    emit_session("api-session/status", SessionIdentity),
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/api/remotes/src/units/u010b/remote_events.rs:147:            Self::ApiSessionStatus => "api-session/status",
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/api/session-controller/src/units/u010b/remote_events.rs:4:pub const API_SESSION_ACTIVITY: &str = "api-session/activity";
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/api/session-controller/src/units/u010b/remote_events.rs:6:pub const API_SESSION_ADDED: &str = "api-session/added";
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/api/session-controller/src/units/u010b/remote_events.rs:10:pub const API_SESSION_REMOVED: &str = "api-session/removed";
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/api/session-controller/src/units/u010b/remote_events.rs:12:pub const API_SESSION_STATUS: &str = "api-session/status";
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/api/session-controller/src/units/u010b/remote_events.rs:16:    API_SESSION_ACTIVITY,
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/api/session-controller/src/units/u010b/remote_events.rs:17:    API_SESSION_ADDED,
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/api/session-controller/src/units/u010b/remote_events.rs:19:    API_SESSION_REMOVED,
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/api/session-controller/src/units/u010b/remote_events.rs:20:    API_SESSION_STATUS,
+
+stderr:

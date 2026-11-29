@@ -1,0 +1,16 @@
+# exact commands (secret values were bound through the host secret mechanism and never written)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/bash-jobs-lifecycle-residual
+shasum -a 256 /Users/devin/dsh-fleet56-runtime/dsh /Users/devin/dsh-fleet56-runtime/dsh-gpui
+stat -f '%N %m %Sm %z' /Users/devin/dsh-fleet56-runtime/dsh /Users/devin/dsh-fleet56-runtime/dsh-gpui /Users/devin/dsh-fleet56-runtime/build-manifest.json
+python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/bash-jobs-lifecycle-residual/static_validate.py
+# static extraction used: git show 71192adb8480ad4c6102f808a241edc620829e61:<path>
+# oracle extraction used read-only files at /Users/devin/repos/deepseek-harness commit 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+# runtime serialization used atomic mkdir /tmp/dsh56-runtime-lock with lane/pid owner metadata; no other lane's lock was removed
+NVIDIA_NIM_API_KEY=<secret> python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/bash-jobs-lifecycle-residual/runtime_probe_runner.py
+# runtime_probe_runner.py internally ran, while owning the lock:
+DSH_HOME=/tmp/dsh56-jobs-headless-home-<random> NVIDIA_NIM_API_KEY=<secret> /Users/devin/dsh-fleet56-runtime/dsh --profile headless --patch /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/bash-jobs-lifecycle-residual/nvidia-model-kimi.patch.yml --json --approval-policy never 'Use the bash tool exactly once to run exactly this command: printf runtime-bash-ok. Do not answer from memory. Then report the tool result exactly.'
+zstd -dc /tmp/dsh56-jobs-headless-home-<random>/sessions/--Users-devin--/session-65af9ceb-799c-4997-89df-9522054f5e64/session.v4.jsonl.zstd > /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/bash-jobs-lifecycle-residual/session-65af9ceb-799c-4997-89df-9522054f5e64-decompressed.jsonl
+NVIDIA_NIM_API_KEY=<secret> python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/bash-jobs-lifecycle-residual/desktop_lifecycle_probe.py
+# desktop_lifecycle_probe.py internally launched:
+/Users/devin/dsh-fleet56-runtime/dsh desktop-host /Users/devin/dsh-central-baea /tmp/dsh56-jobs-desktop-<random>/home/profiles/desktop
+# protocol deviation note: before the serialized measurement design was fully wired, `/Users/devin/dsh-fleet56-runtime/dsh --help | head -20` was invoked once outside the lock at about 2026-11-29T13:07Z. It exited immediately and was not measurement evidence; all validation launches below were serialized.

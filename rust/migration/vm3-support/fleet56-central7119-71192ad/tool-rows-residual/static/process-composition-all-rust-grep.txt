@@ -1,0 +1,36 @@
+71192adb8480ad4c6102f808a241edc620829e61:rust/apps/desktop/src/units/u015a/packaging_run.rs:283:            command.process_group(0);
+71192adb8480ad4c6102f808a241edc620829e61:rust/apps/desktop/src/units/u015c/login_shell_environment.rs:205:fn kill_process_group(child: &mut tokio::process::Child) {
+71192adb8480ad4c6102f808a241edc620829e61:rust/apps/desktop/src/units/u015c/login_shell_environment.rs:212:        let _ = kill_process_group(id, Signal::KILL);
+71192adb8480ad4c6102f808a241edc620829e61:rust/apps/desktop/src/units/u015c/login_shell_environment.rs:240:    command.process_group(0);
+71192adb8480ad4c6102f808a241edc620829e61:rust/apps/desktop/src/units/u015c/login_shell_environment.rs:292:                kill_process_group(&mut child);
+71192adb8480ad4c6102f808a241edc620829e61:rust/apps/desktop/src/units/u015c/login_shell_environment.rs:298:                kill_process_group(&mut child);
+71192adb8480ad4c6102f808a241edc620829e61:rust/apps/web/src/terminal.rs:324:    fn signal_process_group(&self, signal: i32) -> Result<(), String> {
+71192adb8480ad4c6102f808a241edc620829e61:rust/apps/web/src/terminal.rs:337:    fn foreground_process_group(&self) -> Option<u32> {
+71192adb8480ad4c6102f808a241edc620829e61:rust/apps/web/src/terminal.rs:443:            let state = match self.foreground_process_group() {
+71192adb8480ad4c6102f808a241edc620829e61:rust/apps/web/src/terminal.rs:462:            return Ok(self.foreground_process_group().map(|process_group_id| {
+71192adb8480ad4c6102f808a241edc620829e61:rust/apps/web/src/terminal.rs:479:                .foreground_process_group()
+71192adb8480ad4c6102f808a241edc620829e61:rust/apps/web/src/terminal.rs:509:        self.signal_process_group(libc::SIGTERM)?;
+71192adb8480ad4c6102f808a241edc620829e61:rust/apps/web/src/terminal.rs:525:        self.signal_process_group(libc::SIGKILL)?;
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-chat/src/units/u115a/view.rs:26:    ChatProjection, ChatTurnProcessPresentation, GroupSnapshot, RenderEntry,
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-chat/src/units/u115a/view.rs:79:    projection: &ChatProjection,
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-chat/src/units/u115a/view.rs:363:fn has_later_user_or_steering(projection: &ChatProjection, node: &ChatNode) -> bool {
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-chat/src/units/u115a/view.rs:380:    projection: Option<&ChatProjection>,
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-chat/src/units/u115a/view.rs:974:fn process_group_row(
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-chat/src/units/u115a/view.rs:1191:    projection: Option<&ChatProjection>,
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-chat/src/units/u115a/view.rs:1312:fn turn_process_state(projection: &ChatProjection, chrome: &ChatChrome, turn: u32) -> Option<bool> {
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-chat/src/units/u115a/view.rs:1325:    projection: &ChatProjection,
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-chat/src/units/u115a/view.rs:1381:    projection: &ChatProjection,
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-chat/src/units/u115a/view.rs:1389:        render_chat_node_with_process(
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-chat/src/units/u115a/view.rs:1404:fn render_chat_node_with_process(
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-chat/src/units/u115a/view.rs:1410:    projection: Option<&ChatProjection>,
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-chat/src/units/u115a/view.rs:1445:pub fn render_chat_node_with_state(
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-chat/src/units/u115a/view.rs:1453:    render_chat_node_with_process(node, group_part, policy, store, None, None, dispatch, cx)
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-chat/src/units/u115a/view.rs:1457:pub fn render_chat_node(node: &ChatNode, dispatch: &ChatDispatch, cx: &App) -> AnyElement {
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-chat/src/units/u115a/view.rs:1458:    render_chat_node_with_state(
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-chat/src/units/u115a/view.rs:1803:pub fn render_chat(
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-chat/src/units/u115a/view.rs:1804:    projection: &ChatProjection,
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-chat/src/units/u115a/view.rs:1864:                        seat = seat.child(process_group_row(
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-core/src/chat/projection.rs:879:pub struct ChatProjection {
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-core/src/chat/projection.rs:891:impl ChatProjection {
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-core/src/chat/projection.rs:1191:        let mut projection = ChatProjection::default();
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-core/src/chat/projection.rs:1223:        let mut projection = ChatProjection::default();

@@ -1,0 +1,10 @@
+{
+  "initialized": true,
+  "workspaceIds": [],
+  "archivedSessionIds": [],
+  "pinnedSessionIds": [],
+  "pendingMutation": {
+    "operation": "create",
+    "workspaceId": "83de4093-c82f-49ac-bebf-5ef84fbf4eac"
+  }
+}

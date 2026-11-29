@@ -1,0 +1,35 @@
+{
+  "source_lane": "memory-base-light",
+  "source_screenshot": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/memory-base-light/light-use-composer.png",
+  "source_screenshot_sha256": "b200479a766d17a63d1db5d43afa283887514c108b6701d114c6eaa141aa6e53",
+  "source_screenshot_mtime_utc": "2026-11-29T13:08:32.023835Z",
+  "source_lane_timing": {
+    "lock_acquired_utc": "2026-11-29T13:07:23Z",
+    "screenshot_utc": "2026-11-29T13:08:32Z",
+    "lock_released_utc": "2026-11-29T13:09:05Z"
+  },
+  "binary": {
+    "path": "/Users/devin/dsh-fleet56-runtime/dsh-gpui",
+    "sha256": "965e85259f389591618204ccfee23d5094fd0c920e309c7a8c6d54995f8f1461",
+    "built_at": "2026-11-29T13:05:31.842708+00:00",
+    "candidate_commit": "71192adb8480ad4c6102f808a241edc620829e61"
+  },
+  "crop": "corroborating-crops/memory-light-composer-model-row-crop.png",
+  "crop_sha256": "8690192ce996fcc4cf0e746998abba7fa0517021f630df6f7ef02a019f1d03c2",
+  "crop_geometry_source_pixels": {
+    "x": 1030,
+    "y": 630,
+    "width": 360,
+    "height": 110,
+    "scaled_to": [
+      1080,
+      330
+    ]
+  },
+  "visual_confirms": [
+    "leading data/model glyph before Select model at normal width",
+    "primary circular send button visible"
+  ],
+  "limitation": "preview notice occludes left controls in source lane, so this crop is used only for model-trigger/send corroboration, not for plus or permission geometry",
+  "recorded_at": "2026-11-29T13:11:53.716159Z"
+}

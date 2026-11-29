@@ -1,0 +1,85 @@
+24: /** Convert expected capability failures into concise human-only outcomes. */
+25: function expectedFailure(error: ManualCompactionError): CommandResult {
+26:   switch (error.code) {
+27:     case 'busy':
+28:       return {
+29:         kind: 'error',
+30:         text: 'Compaction is unavailable because this process has an active compaction, or the agent is not idle.',
+31:       }
+32:     case 'cancelled':
+33:       return { kind: 'error', text: 'Compaction cancelled.' }
+34:     case 'changed':
+35:       return {
+36:         kind: 'error',
+37:         text: 'The history selected for compaction changed before it could be replaced. The attempt is recorded in the session log.',
+38:       }
+39:     case 'summary':
+40:       return {
+41:         kind: 'error',
+42:         text: 'Compaction could not produce a useful summary. The attempt is recorded in the session log.',
+43:       }
+44:     case 'commit':
+45:       return {
+46:         kind: 'error',
+47:         text: 'Compaction did not finish cleanly; some session history may have changed. Inspect the current session state before retrying.',
+48:       }
+49:     case 'persistence':
+50:       return {
+51:         kind: 'error',
+52:         text: 'Compaction finished, but the session could not be saved.',
+53:       }
+54:     /* v8 ignore next 2 -- ManualCompactionErrorCode is closed and every member is handled above */
+55:     default: return assertNever(error.code)
+56:   }
+57: }
+58: 
+59: /** Execute one argument-free manual compaction request. */
+60: async function executeCompact(
+61:   ctx: Context,
+62:   invocation: CommandInvocation,
+63: ): Promise<CommandResult> {
+64:   if (invocation.rawInput.trim().length > 0) {
+65:     return { kind: 'error', text: USAGE }
+66:   }
+67:   try {
+68:     const result = await ctx.compaction.compactNow(invocation.agent, invocation.signal, invocation.commandId)
+69:     if (result === null) return { kind: 'success', text: 'No compactable history yet.' }
+70:     return {
+71:       kind: 'success',
+72:       text: `Compacted ${result.shadowedSeqs.length} history items (~${result.shadowedTokenCount} tokens).`,
+73:       sourceEventSeq: result.summarySeq,
+74:     }
+75:   } catch (error: unknown) {
+76:     if (invocation.signal.aborted) return { kind: 'error', text: 'Compaction cancelled.' }
+77:     if (error instanceof ManualCompactionError) return expectedFailure(error)
+78:     throw error
+79:   }
+80: }
+81: 
+82: /**
+83:  * Register `/compact` for every composed human-command adapter.
+84:  * @param ctx - context carrying the command registry and the compaction seam.
+85:  */
+86: export function apply(ctx: Context): void {
+87:   const active = new Set<Promise<CommandResult>>()
+88:   const handler = (invocation: CommandInvocation): Promise<CommandResult> => {
+89:     const operation = executeCompact(ctx, invocation)
+90:     active.add(operation)
+91:     const retire = (): void => { active.delete(operation) }
+92:     // Both branches retire without rethrowing, so the derived observer promise
+93:     // cannot become an unhandled mirror of an expected handler rejection.
+94:     void operation.then(retire, retire)
+95:     return operation
+96:   }
+97: 
+98:   ctx.effect(function* () {
+99:     // Yield drain before registration: composite teardown is LIFO, so no new
+100:     // invocation can enter while already-started handler promises quiesce.
+101:     yield async () => { await Promise.allSettled(active) }
+102:     yield ctx.commands.register({
+103:       definitionId: brandString<CommandDefinitionId>('@deepseek-ai/dsh-command-compact'),
+104:       name: 'compact',
+105:       description: 'Compact older conversation history',
+106:       handler,
+107:     })
+108:   }, 'command-compact lifecycle')

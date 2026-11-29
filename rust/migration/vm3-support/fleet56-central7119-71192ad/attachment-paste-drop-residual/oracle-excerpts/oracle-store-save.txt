@@ -1,0 +1,87 @@
+packages/attachment/attachment-local/src/store.ts:145-230 @ oracle HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+145:  * Create one private directory tree and persist every ancestor entry up to a
+146:  * caller-vouched durable boundary. The walk deliberately ignores what mkdir
+147:  * reports as newly created: a concurrent first save can create a level this
+148:  * process then merely observes, so "already existed" is not "already durable"
+149:  * — the entry may still be unsynced in the creator, and a crash would drop a
+150:  * directory the session checkpoint already references. Re-syncing a durable
+151:  * entry is harmless; skipping an unsynced one is not.
+152:  * @param path - absolute directory to create.
+153:  * @param boundary - absolute ancestor the caller vouches is already durable.
+154:  */
+155: async function ensureDurableDirectory(path: string, boundary: string): Promise<void> {
+156:   const target = resolve(path)
+157:   const stop = resolve(boundary)
+158:   await mkdir(target, { recursive: true, mode: 0o700 })
+159:   await chmod(target, 0o700)
+160:   let level = target
+161:   while (level !== stop) {
+162:     const parent = dirname(level)
+163:     await syncDirectory(parent)
+164:     /* v8 ignore next -- filesystem-root guard: callers pass a boundary that is an ancestor of path, so the walk reaches it first. */
+165:     if (parent === level) return
+166:     level = parent
+167:   }
+168: }
+169: 
+170: /**
+171:  * Establish this process's proof that one DSH_HOME entry and every ancestor
+172:  * below the filesystem root are durable. Mere existence is insufficient: a
+173:  * concurrent process may have created the directory but not synced its parent.
+174:  */
+175: async function ensureDurableHome(path: string): Promise<string> {
+176:   const home = resolve(path)
+177:   if (!durableHomes.has(home)) {
+178:     await ensureDurableDirectory(home, parse(home).root)
+179:     durableHomes.add(home)
+180:   }
+181:   return home
+182: }
+183: 
+184: /**
+185:  * Publish one already verified normalized image below a versioned attachment root.
+186:  * @param root - absolute `DSH_HOME/attachments/v1` root.
+187:  * @param prepared - deterministic normalized bytes and reference.
+188:  * @returns durable content-addressed normalized image reference.
+189:  */
+190: export async function commitPreparedImageFile(
+191:   root: string,
+192:   prepared: PreparedImageFile,
+193: ): Promise<ImageAttachmentRef> {
+194:   const normalized = prepared.data
+195:   const sha256 = ensureReference(prepared.ref)
+196:   if (digest(normalized) !== sha256 || normalized.byteLength !== prepared.ref.bytes) {
+197:     throw new AttachmentError('Prepared attachment bytes do not match their reference.', 'ATTACHMENT_CORRUPT')
+198:   }
+199:   await publishImmutableObject(root, normalizedImagePath(root, prepared.ref), normalized, sha256)
+200:   return prepared.ref
+201: }
+202: 
+203: /**
+204:  * Publish one immutable content-addressed object below a versioned attachment
+205:  * root: staged write, fsync, hard-link into place, digest-verified EEXIST
+206:  * deduplication, read-only mode, and durable directory entries from the
+207:  * target's parent up to (excluding) `root`.
+208:  * @param root - absolute `DSH_HOME/attachments/v1` root.
+209:  * @param target - absolute final object path below `root`.
+210:  * @param data - exact object bytes whose digest is `sha256`.
+211:  * @param sha256 - hex digest the stored bytes must match on deduplication.
+212:  */
+213: export async function publishImmutableObject(
+214:   root: string,
+215:   target: string,
+216:   data: Uint8Array,
+217:   sha256: string,
+218: ): Promise<void> {
+219:   const staged = await stageImmutableObject(root, (function* (): Iterable<Uint8Array> {
+220:     yield data
+221:   })())
+222:   if (staged.sha256 !== sha256) {
+223:     await removeTemporary(staged.path)
+224:     throw new AttachmentError('Attachment bytes do not match their publication digest.', 'ATTACHMENT_CORRUPT')
+225:   }
+226:   await publishStagedObject(root, target, staged)
+227: }
+228: 
+229: /** Digest and byte count produced while streaming one immutable object to disk. */
+230: export interface StreamedImmutableObject {

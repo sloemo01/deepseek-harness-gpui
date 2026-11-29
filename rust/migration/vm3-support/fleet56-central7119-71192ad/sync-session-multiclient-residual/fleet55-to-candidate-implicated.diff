@@ -1,0 +1,509 @@
+diff --git a/rust/apps/dsh-gpui/src/main.rs b/rust/apps/dsh-gpui/src/main.rs
+index ace45401c..bd5a11265 100644
+--- a/rust/apps/dsh-gpui/src/main.rs
++++ b/rust/apps/dsh-gpui/src/main.rs
+@@ -106,9 +106,10 @@ use dsh_client_ui_chat::units::u115a::stats_pills::{
+     stats_pills_dock_slot_renderer, token_usage_projection, usage_pill_model,
+ };
+ use dsh_client_ui_chat::units::u115a::transcript::{
+-    CompactionRowBinding, ProcessRowInteraction, Row, SystemPromptInteraction, TurnTailInteraction,
+-    browser_rows_tail_within, enforce_row_budget, merge_turn_tail_rows,
+-    render_row_with_interactions, retain_rows_tail_within, scale_turn_tail_rows_for_browser,
++    CompactionRowBinding, ProcessRowInteraction, QuestionReplyInteraction, Row,
++    SystemPromptInteraction, TurnTailInteraction, browser_rows_tail_within, enforce_row_budget,
++    merge_turn_tail_rows, render_row_with_interactions, retain_rows_tail_within,
++    scale_turn_tail_rows_for_browser,
+ };
+ use dsh_client_ui_chat::units::u116c::framework::{SessionEventLikeRef, SurfaceOp};
+ use dsh_client_ui_chat::units::u116c::turn_tail::transcript_tail_rows;
+@@ -4597,6 +4598,7 @@ struct HarnessShell {
+     session_open_target: Entity<OpenTargetButton>,
+     usage_open_turns: BTreeSet<u32>,
+     copied_turn: Option<(u32, u64)>,
++    copied_question_replies: HashMap<String, Task<()>>,
+     backend_revision: u64,
+     transcript_list: ListState,
+     transcript_scrolled_up: bool,
+@@ -6223,6 +6225,7 @@ impl HarnessShell {
+             session_open_target,
+             usage_open_turns: BTreeSet::new(),
+             copied_turn: None,
++            copied_question_replies: HashMap::new(),
+             backend_revision: initial_backend_revision,
+             transcript_list: ListState::new(0, ListAlignment::Bottom, px(600.0)),
+             transcript_scrolled_up: false,
+@@ -10763,6 +10766,7 @@ impl HarnessShell {
+         self.sidebar_state.active_panel_id = None;
+         self.usage_open_turns.clear();
+         self.copied_turn = None;
++        self.copied_question_replies.clear();
+         let previous_draft = if draft_prompt.is_some() {
+             Some(self.composer_draft_text(cx))
+         } else {
+@@ -11939,6 +11943,7 @@ impl HarnessShell {
+         self.composer_stats_open = ComposerStatsOpen::default();
+         self.usage_open_turns.clear();
+         self.copied_turn = None;
++        self.copied_question_replies.clear();
+         self.publish_workspace_snapshot(cx);
+         let runtime_state = self.runtime.read(cx);
+         let Some((sessions, terminals)) = runtime_state
+@@ -19225,6 +19230,24 @@ impl HarnessShell {
+         )
+     }
+ 
++    fn copy_question_reply(&mut self, call_id: &str, text: &str, cx: &mut Context<Self>) {
++        if self.copied_question_replies.contains_key(call_id) {
++            return;
++        }
++        cx.write_to_clipboard(ClipboardItem::new_string(text.to_owned()));
++        let key = call_id.to_owned();
++        let delay = cx.background_executor().timer(Duration::from_secs(1));
++        let timer = cx.spawn(async move |this, cx| {
++            delay.await;
++            let _ = this.update(cx, |this, cx| {
++                this.copied_question_replies.remove(&key);
++                cx.notify();
++            });
++        });
++        self.copied_question_replies.insert(call_id.to_owned(), timer);
++        cx.notify();
++    }
++
+     fn conversation(
+         &mut self,
+         column: f32,
+@@ -20145,12 +20168,36 @@ impl HarnessShell {
+                             .child(skill_entity)
+                             .into_any_element()
+                     } else {
++                        let question_reply_interaction = if let Row::QuestionReply { data, .. } =
++                            &transcript_rows[index]
++                        {
++                            let call_id = data.call_id.clone();
++                            let copied = shell_entity
++                                .read(cx)
++                                .copied_question_replies
++                                .contains_key(&call_id);
++                            let text = dsh_client_ui_user_questions::units::u123b::view::question_reply_clipboard(
++                                data, chat_locale,
++                            );
++                            let entity = shell_entity.downgrade();
++                            Some(QuestionReplyInteraction {
++                                copied,
++                                copy: Rc::new(move |_, cx| {
++                                    let _ = entity.update(cx, |this, cx| {
++                                        this.copy_question_reply(&call_id, &text, cx);
++                                    });
++                                }),
++                            })
++                        } else {
++                            None
++                        };
+                         render_row_with_interactions(
+                             &transcript_rows[index],
+                             compaction_bindings[index].as_ref(),
+                             turn_tail_interaction.as_ref(),
+                             system_prompt_interaction.as_ref(),
+                             process_interaction.as_ref(),
++                            question_reply_interaction.as_ref(),
+                             cx,
+                         )
+                     }
+@@ -20515,6 +20562,7 @@ impl Render for HarnessShell {
+                 self.composer_stats_open = ComposerStatsOpen::default();
+                 self.usage_open_turns.clear();
+                 self.copied_turn = None;
++                self.copied_question_replies.clear();
+             }
+             if self.right_sidebar.read(cx).controller.session_id != session_id.as_str() {
+                 self.right_sidebar.update(cx, |view, cx| {
+@@ -20965,11 +21013,11 @@ mod settings_composition_tests {
+         let rows = registry.rows(Locale::En);
+         assert_eq!(
+             rows.iter().map(|row| row.id.as_str()).collect::<Vec<_>>(),
+-            ["general", "models", "plugins", "agent-presets"]
++            ["general", "models", "plugins", "agent-presets", "remote-connection"]
+         );
+         assert_eq!(
+             rows.iter().map(|row| row.order).collect::<Vec<_>>(),
+-            [0, 10, 15, 20]
++            [0, 10, 15, 20, 25]
+         );
+     }
+ 
+@@ -21827,6 +21875,7 @@ mod tests {
+             // so the harness binds one before applying right-panel pressure.
+             this.runtime.update(cx, |runtime, _| {
+                 runtime.active_session_id = Some(api::SessionId::new("test-session"));
++                runtime.active_session_blank = Some(true);
+             });
+             this.composer.update(cx, |bar, cx| {
+                 bar.editor().update(cx, |input, cx| {
+@@ -21841,6 +21890,7 @@ mod tests {
+                     view.controller.toggle_expanded();
+                 }
+             });
++            cx.notify();
+         });
+         cx.run_until_parked();
+         let mut mismatches = Vec::new();
+@@ -21884,6 +21934,52 @@ mod tests {
+         );
+     }
+ 
++    #[gpui::test]
++    async fn question_reply_copy_feedback_expires_per_reply(cx: &mut gpui::TestAppContext) {
++        let tokio_runtime = tokio::runtime::Runtime::new().expect("tokio runtime");
++        cx.update(|cx| dsh_ui_prelude::init(cx, Appearance::Light, Locale::En));
++        let executor = cx.executor();
++        let runtime = cx.update(|cx| cx.new(|_| ChatRuntime::default()));
++        let host_bridge = HostBridge {
++            backend: None,
++            backend_error: None,
++            runtime: tokio_runtime.handle().clone(),
++            http: reqwest::Client::new(),
++        };
++        let (view, cx) = cx.add_window_view(|window, cx| {
++            HarnessShell::new(window, cx, runtime, host_bridge)
++        });
++        view.update(cx, |shell, cx| {
++            shell.copy_question_reply("ask-1", "First answer", cx);
++            assert!(shell.copied_question_replies.contains_key("ask-1"));
++            assert_eq!(
++                cx.read_from_clipboard().and_then(|item| item.text()).as_deref(),
++                Some("First answer")
++            );
++        });
++        cx.run_until_parked();
++        executor.advance_clock(Duration::from_millis(500));
++        view.update(cx, |shell, cx| {
++            shell.copy_question_reply("ask-1", "Ignored repeat", cx);
++            assert_eq!(
++                cx.read_from_clipboard().and_then(|item| item.text()).as_deref(),
++                Some("First answer")
++            );
++            shell.copy_question_reply("ask-2", "Second answer", cx);
++            assert_eq!(shell.copied_question_replies.len(), 2);
++        });
++        cx.run_until_parked();
++        executor.advance_clock(Duration::from_millis(500));
++        cx.run_until_parked();
++        view.update(cx, |shell, _| {
++            assert!(!shell.copied_question_replies.contains_key("ask-1"));
++            assert!(shell.copied_question_replies.contains_key("ask-2"));
++        });
++        executor.advance_clock(Duration::from_millis(500));
++        cx.run_until_parked();
++        view.update(cx, |shell, _| assert!(shell.copied_question_replies.is_empty()));
++    }
++
+     fn addressed_subagent(mode: api::SubagentMode) -> api::SubagentAddress {
+         api::SubagentAddress {
+             parent_session_id: api::SessionId::new("parent"),
+diff --git a/rust/apps/web/src/backend.rs b/rust/apps/web/src/backend.rs
+index 26bcb2537..d1c21a5aa 100644
+--- a/rust/apps/web/src/backend.rs
++++ b/rust/apps/web/src/backend.rs
+@@ -388,7 +388,7 @@ enum SessionCreateResolution {
+     },
+ }
+ 
+-fn workspace_header(header: &CoreSessionHeader) -> WorkspaceSessionHeader {
++pub(crate) fn workspace_header(header: &CoreSessionHeader) -> WorkspaceSessionHeader {
+     WorkspaceSessionHeader {
+         version: header.version,
+         id: WorkspaceSessionId::from(header.id.as_str()),
+@@ -1834,6 +1834,7 @@ pub struct BrowserBackendOptions {
+     pub directory_picker: DirectoryPickerBackendKind,
+     pub legacy_tools: Option<LegacyToolingConfig>,
+     pub profile_tooling: Option<ProfileTooling>,
++    pub profile_llm: Option<Arc<LlmRuntime>>,
+     pub command_runtime: Option<Arc<CommandRuntime>>,
+     pub profile_settings: Option<(
+         &'static [&'static str],
+@@ -1854,6 +1855,7 @@ impl Default for BrowserBackendOptions {
+             directory_picker: DirectoryPickerBackendKind::Browse,
+             legacy_tools: None,
+             profile_tooling: None,
++            profile_llm: None,
+             command_runtime: None,
+             profile_settings: None,
+             compose_plugin_manager: true,
+@@ -2354,7 +2356,7 @@ pub struct BrowserBackend {
+     account: AccountBackend,
+     settings: SettingsBackend,
+     profile_settings: Option<(
+-        &'static [&'static str],
++        Vec<String>,
+         Arc<dyn settings_controller::SettingsFormsPort>,
+     )>,
+     shortcuts: BrowserShortcutsBackend,
+@@ -2469,6 +2471,9 @@ impl BrowserBackend {
+         options: BrowserBackendOptions,
+         profile: Option<(&dsh_cordis::Runtime, &mut TypertGatewayDispatcher)>,
+     ) -> Result<Arc<Self>, String> {
++        let profile_settings = options.profile_settings.map(|(namespaces, owner)| {
++            (namespaces.iter().map(|ns| (*ns).to_owned()).collect(), owner)
++        }).or_else(|| profile.as_ref().and_then(|(runtime, _)| native_models_settings(runtime)));
+         if let Some(directory) = &options.documents_directory {
+             dsh_api_workspace_controller::units::u005a::validate_documents_directory(directory)?;
+         }
+@@ -2661,12 +2666,15 @@ impl BrowserBackend {
+             title_plane.service(),
+             runtime.agents(),
+         ));
++        let profile_llm = options
++            .profile_llm
++            .or_else(|| profile.as_ref().and_then(|(profile, _)| profile.get::<LlmRuntime>("llm")));
+         let mut turn_composition = TurnCompositionServices::nvidia_nim_with_api_key_resolver(
+             tool_registry,
+             api_key_resolver.clone(),
++            profile_llm.clone(),
+         );
+         let profile_commands = profile.as_ref().and_then(|(profile, _)| profile.get("commands"));
+-        let profile_llm = profile.as_ref().and_then(|(profile, _)| profile.get::<LlmRuntime>("llm"));
+         let profile_plugin_manager = profile
+             .as_ref()
+             .and_then(|(profile, _)| profile.get::<PluginManager>("pluginManager"));
+@@ -2688,6 +2696,7 @@ impl BrowserBackend {
+         };
+         let (services, shared) = crate::command_plane::command_plane_services(
+             workspace.clone(),
++            catalog.clone(),
+             projections.clone(),
+             settings.clone(),
+             api_key_resolver.clone(),
+@@ -2763,7 +2772,7 @@ impl BrowserBackend {
+             feedback_mutations: AsyncMutex::new(()),
+             account,
+             settings,
+-            profile_settings: options.profile_settings,
++            profile_settings,
+             shortcuts,
+             credentials,
+             home,
+@@ -5128,15 +5137,25 @@ pub fn compose_dispatcher_with_backend_and_llm(
+     finish_dispatcher(TypertGatewayDispatcher::new(), backend, llm, default_model)
+ }
+ 
++fn native_models_settings(
++    runtime: &dsh_cordis::Runtime,
++) -> Option<(Vec<String>, Arc<dyn settings_controller::SettingsFormsPort>)> {
++    let settings = runtime.get::<crate::profile_settings::ProfileModelsSettings>(
++        crate::profile_settings::PROFILE_MODELS_SETTINGS,
++    )?;
++    let owner = settings_controller::SettingsFormsAdapter::new(settings.forms.clone());
++    Some((settings.namespaces.clone(), Arc::new(owner)))
++}
++
+ struct ProfileSettingsRouter {
+-    namespaces: &'static [&'static str],
++    namespaces: Vec<String>,
+     live: Arc<dyn settings_controller::SettingsFormsPort>,
+     local: SettingsBackend,
+ }
+ 
+ impl ProfileSettingsRouter {
+     fn owner(&self, ns: &str) -> &dyn settings_controller::SettingsFormsPort {
+-        if self.namespaces.contains(&ns) {
++        if self.namespaces.iter().any(|namespace| namespace == ns) {
+             self.live.as_ref()
+         } else {
+             &self.local
+@@ -5152,7 +5171,7 @@ impl settings_controller::SettingsFormsPort for ProfileSettingsRouter {
+ 
+     fn describe_redacted(&self) -> Result<Vec<settings_controller::SettingsDescriptor>, String> {
+         let mut rows = self.local.describe_redacted()?;
+-        rows.retain(|row| !self.namespaces.contains(&row.ns.as_str()));
++        rows.retain(|row| !self.namespaces.contains(&row.ns));
+         rows.extend(self.live.describe_redacted()?);
+         rows.sort_by(|left, right| left.ns.cmp(&right.ns));
+         Ok(rows)
+@@ -5199,7 +5218,7 @@ fn finish_dispatcher(
+     let settings_provider: Arc<dyn settings_controller::SettingsFormsPort> =
+         match &backend.profile_settings {
+             Some((namespaces, live)) => Arc::new(ProfileSettingsRouter {
+-                namespaces,
++                namespaces: namespaces.clone(),
+                 live: live.clone(),
+                 local: backend.settings.clone(),
+             }),
+@@ -7524,6 +7543,152 @@ mod tests {
+         }])
+     }
+ 
++    #[tokio::test]
++    async fn profile_settings_add_and_rename_model_in_live_registry_and_after_restart() {
++        use dsh_boot_app_boot::units::u093a::{
++            Composition, LoaderPresetMounter, ProfileLayer, register_core_factories,
++            register_presets,
++        };
++        use dsh_boot_plugin_manager::units::u094b::manager::PluginManagerProfileContext;
++        use dsh_cordis::js_bridge::{DisabledJsBridge, EvalScope};
++        use dsh_preset_agent_preset_registry::units::u103b::AgentPresetRegistry;
++        use dsh_vendor_include::units::u102a::{compose, read_patch};
++        use dsh_vendor_loader::units::u101b::{Registry, activate};
++
++        let root = test_root();
++        let directory = root.join("profiles/web");
++        std::fs::create_dir_all(&directory).unwrap();
++        std::fs::write(directory.join("package.json"), "{}").unwrap();
++        let patch_path = directory.join("cordis.patch.yml");
++        let bundle = vec![json!({"insert":[
++            json!({"id":"llm","name":"@deepseek-ai/dsh-llm"}),
++            json!({"id":"llm-pi-ai","name":"@deepseek-ai/dsh-llm-pi-ai"}),
++            json!({"id":"agent-preset-registry","name":"@deepseek-ai/dsh-agent-preset-registry","config":{"default":"standard"}}),
++            json!({"id":"standard","name":"@deepseek-ai/dsh-agent-preset","config":{"id":"standard","plugins":[]}}),
++            json!({"id":"minimal","name":"@deepseek-ai/dsh-agent-preset","config":{"id":"minimal","plugins":[]}}),
++        ]})];
++        let boot = || async {
++            let composition = Composition {
++                name: "web".into(),
++                directory: directory.clone(),
++                tree: compose(Vec::new(), bundle.clone().into_iter().chain(if patch_path.exists() {
++                    read_patch(&patch_path, false).unwrap()
++                } else { Vec::new() }), |_, _| {}).unwrap(),
++                layers: vec![ProfileLayer { label: "base".into(), paths: vec![], patches: bundle.clone() }],
++                warnings: vec![],
++                skipped_bundles: vec![],
++            };
++            let source = crate::profile_settings::ProfileModelsSource::new(
++                PluginManagerProfileContext {
++                    name: "web".into(), dir: directory.clone(), patch_path: patch_path.clone(),
++                    install_anchor: root.clone(), started_bundles: vec!["base".into()],
++                    cwd: root.clone(), home: root.clone(), overlay_paths: vec![],
++                    telemetry_disabled_env: None,
++                }, &composition,
++            );
++            let mut registry = Registry::default();
++            register_core_factories(&mut registry);
++            let bridge = Arc::new(DisabledJsBridge::default());
++            let scope = EvalScope::default();
++            register_presets(&mut registry, Arc::new(LoaderPresetMounter::new(
++                Registry::default(), bridge.clone(), scope.clone(),
++            ))).unwrap();
++            let mut booted = activate(
++                composition.tree.entries, &registry, bridge, scope,
++                &["llm".into(), "llm-pi-ai".into(), "standard".into(), "minimal".into()],
++            ).await.unwrap();
++            source.mount(&mut booted).await.unwrap();
++            booted
++        };
++        let booted = boot().await;
++        let llm = booted.runtime.get::<LlmRuntime>("llm").unwrap();
++        let open_backend = |presets, directory: PathBuf| async move {
++            BrowserBackend::open_with_options(&directory, BrowserBackendOptions {
++                profile_tooling: Some(ProfileTooling {
++                    tools: Arc::new(ToolRegistry::new()),
++                    presets,
++                    agents: dsh_core_agent::LiveAgentRegistry::new(),
++                }),
++                ..BrowserBackendOptions::default()
++            }).await.unwrap()
++        };
++        let presets = booted.runtime.get::<AgentPresetRegistry>("agentPresets").unwrap();
++        let backend = open_backend(presets.clone(), root.join("browser")).await;
++        let (namespaces, live) = native_models_settings(&booted.runtime).unwrap();
++        let controller = SettingsController::new(Arc::new(StaticServiceLocator {
++            settings: Some(Arc::new(ProfileSettingsRouter {
++                namespaces,
++                live,
++                local: backend.settings.clone(),
++            })),
++            credentials: None,
++        }));
++        let original = controller.describe().unwrap().namespaces.into_iter()
++            .find(|row| row.ns == "llm-pi-ai").unwrap();
++        let added = controller.mutate(
++            "llm-pi-ai".into(),
++            serde_json::from_value(json!([{"op":"set","path":["providers","local-custom"],"value":{
++                "displayName":"Local provider", "api":"openai-completions",
++                "baseURL":"http://127.0.0.1:9999/v1",
++                "headers":{"x-test-header":"fixture-value"},
++                "models":[{"id":"fixture-model","name":"Before","input":["text"]}]
++            }}])).unwrap(),
++            Some(original.revision),
++        ).await.unwrap();
++        assert!(added.revision > original.revision);
++        assert!(added.value["providers"]["local-custom"].get("headers").is_none());
++        assert!(llm.list_configurable_providers().iter().any(|row| row.provider == "local-custom" && row.declared == Some(true)));
++        assert_eq!(llm.configured_models("local-custom").unwrap()[0].name, "Before");
++        let rename: Vec<settings_controller::SettingsPathOpView> = serde_json::from_value(json!([
++            {"op":"set","path":["providers","local-custom","models","0","name"],"value":"After"}
++        ])).unwrap();
++        assert!(controller.mutate("llm-pi-ai".into(), rename.clone(), Some(original.revision)).await.is_err());
++        let renamed = controller.mutate("llm-pi-ai".into(), rename, Some(added.revision)).await.unwrap();
++        assert!(renamed.revision > added.revision);
++        assert_eq!(llm.resolve_model_info("local-custom", "fixture-model", None).await.unwrap().name, "After");
++        let expanded = controller.mutate("llm-pi-ai".into(), serde_json::from_value(json!([
++            {"op":"set","path":["providers","local-custom","models"],"value":[
++                {"id":"second-model","name":"Second","contextWindow":32000,"maxTokens":4096},
++                {"id":"fixture-model","name":"After","input":["text","image"]},
++                {"id":"temporary-model","name":"Temporary"}
++            ]},
++            {"op":"set","path":["providers","local-custom","retryPolicy"],"value":{"mode":"normal","maxRetries":4}}
++        ])).unwrap(), Some(renamed.revision)).await.unwrap();
++        assert_eq!(llm.configured_models("local-custom").unwrap().iter().map(|model| model.id.as_str()).collect::<Vec<_>>(),
++            ["second-model", "fixture-model", "temporary-model"]);
++        let reduced = controller.mutate("llm-pi-ai".into(), serde_json::from_value(json!([
++            {"op":"unset","path":["providers","local-custom","models","2"]}
++        ])).unwrap(), Some(expanded.revision)).await.unwrap();
++        assert!(reduced.revision > expanded.revision);
++        assert_eq!(llm.configured_models("local-custom").unwrap().len(), 2);
++        let original = controller.describe().unwrap().namespaces.into_iter()
++            .find(|row| row.ns == "agent-preset-registry").unwrap();
++        assert_eq!(presets.default_id(), "standard");
++        let select = |id| serde_json::from_value(json!({"selectedDefault":id})).unwrap();
++        assert!(controller.update("agent-preset-registry".into(), select("unknown"), Some(original.revision)).await.is_err());
++        let selected = controller.update("agent-preset-registry".into(), select("minimal"), Some(original.revision)).await.unwrap();
++        assert!(selected.revision > original.revision);
++        assert!(presets.remote_export_list().await.presets.iter().any(|row| row.id == "minimal" && row.is_default));
++        assert_eq!(backend.session_create(SessionCreateRequest::default()).await.unwrap()["agentPreset"], "minimal");
++        drop(controller);
++        drop(backend);
++        booted.runtime.shutdown().await;
++        let restarted = boot().await;
++        let llm = restarted.runtime.get::<LlmRuntime>("llm").unwrap();
++        assert!(llm.list_configurable_providers().iter().any(|row| row.provider == "local-custom" && row.declared == Some(true)));
++        let models = llm.configured_models("local-custom").unwrap();
++        assert_eq!(models[0].name, "Second");
++        assert_eq!(models[1].name, "After");
++        assert_eq!(models.len(), 2);
++        let presets = restarted.runtime.get::<AgentPresetRegistry>("agentPresets").unwrap();
++        assert_eq!(presets.default_id(), "minimal");
++        let backend = open_backend(presets, root.join("restarted-browser")).await;
++        assert_eq!(backend.session_create(SessionCreateRequest::default()).await.unwrap()["agentPreset"], "minimal");
++        drop(backend);
++        restarted.runtime.shutdown().await;
++        std::fs::remove_dir_all(root).unwrap();
++    }
++
+     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+     async fn shortcuts_dispatcher_round_trips_update_reset_and_reset_all_through_settings() {
+         let root = test_root();
+@@ -8929,6 +9094,16 @@ mod tests {
+     async fn production_command_plane_executes_fork_attachment_and_queue_through_real_carrier() {
+         use base64::Engine as _;
+         let (backend, session_id, root) = backend_with_session().await;
++        let (header, _) = backend.read_session(&session_id).await.expect("source session");
++        let workspace = backend
++            .workspace_create(WorkspaceCreateRequest { path: header.cwd.expect("source cwd") })
++            .await
++            .expect("workspace for source");
++        let workspace_id = workspace["workspace"]["workspaceId"].as_str().expect("workspace id");
++        let workspace = backend.workspace
++            .get(&dsh_workspace_workspace::units::u036b::WorkspaceId::from(workspace_id))
++            .expect("workspace");
++        workspace.attach_session(session_id.as_str()).await.expect("attach source session");
+ 
+         // 1. A text prompt is admitted through the real command plane.
+         let prompt = carrier_call(
+@@ -8971,6 +9146,7 @@ mod tests {
+         .expect("fork executes through the production command plane");
+         let child_id = fork["sessionId"].as_str().expect("child id").to_owned();
+         assert_ne!(child_id, session_id);
++        assert!(workspace.session_ids().iter().any(|id| id.as_str() == child_id));
+         let (child_header, child_events) = backend
+             .read_session(&child_id)
+             .await

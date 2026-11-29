@@ -1,0 +1,31 @@
+8638:                     self.host_events.clone(),
+8639:                 ));
+8640:                 let platform = Platform::current();
+8641:                 let fullscreen = window.is_fullscreen();
+8642:                 let shell = cx.weak_entity();
+8643:                 let entity = cx.new(|cx| {
+8644:                     WelcomeNotice::new(
+8645:                         controller,
+8646:                         WelcomeOverlay {
+8647:                             frame_overlay_top: px(desktop_shell::views::frame_overlay_top(
+8648:                                 platform, fullscreen,
+8649:                             )),
+8650:                             frame_chrome_top: px(desktop_shell::views::frame_chrome_top(
+8651:                                 platform, fullscreen,
+8652:                             )),
+8653:                             reduce_motion: false,
+8654:                         },
+8655:                         move |_, cx| {
+8656:                             let _ = shell.update(cx, |this, cx| {
+8657:                                 this.complete_settings_onboarding("welcome-notice", cx);
+8658:                             });
+8659:                         },
+8660:                         |error| {
+8661:                             eprintln!("dsh-gpui: preview notice acknowledgement failed: {error}")
+8662:                         },
+8663:                         window,
+8664:                         cx,
+8665:                     )
+8666:                 });
+8667:                 Some(SettingsOnboardingMount::Welcome { entity })
+8668:             }

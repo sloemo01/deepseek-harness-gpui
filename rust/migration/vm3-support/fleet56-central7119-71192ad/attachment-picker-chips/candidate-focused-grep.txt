@@ -1,0 +1,78 @@
+Focused exact committed-tree grep at 71192adb8480ad4c6102f808a241edc620829e61. Negative means absent in that file; migration/ts2rust evidence trees are intentionally excluded.
+
+## rust/apps/dsh-gpui/src/main.rs
+### ReferenceInsert: 0 hit(s)
+### bind_file_picker: 0 hit(s)
+### pick_files(: 0 hit(s)
+### prompt_for_paths: 0 hit(s)
+### FilePickerFace: 0 hit(s)
+### fileUploads/upload: 0 hit(s)
+### remoteAccess: 0 hit(s)
+### useAccess: 0 hit(s)
+### ConversationController: 0 hit(s)
+### pump_file_uploads: 0 hit(s)
+### attachment_error_text(: 0 hit(s)
+
+## rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+### ReferenceInsert: 0 hit(s)
+### bind_file_picker: 0 hit(s)
+### pick_files(: 0 hit(s)
+### prompt_for_paths: 0 hit(s)
+### FilePickerFace: 0 hit(s)
+### fileUploads/upload: 0 hit(s)
+### remoteAccess: 0 hit(s)
+### useAccess: 0 hit(s)
+### ConversationController: 0 hit(s)
+### pump_file_uploads: 0 hit(s)
+### attachment_error_text(: 1 hit(s)
+380: pub fn attachment_error_text(
+
+## rust/crates/client/ui-conversation/src/units/u119b/input_facade.rs
+### ReferenceInsert: 8 hit(s)
+24: DraftInput, DraftQuote, DraftSnapshot, Occurrence, QuoteSummary, ReferenceInsert, TokenSpan,
+202: fn open_reference(&self, source: Option<&str>, reference: &ReferenceInsert) -> bool;
+211: Insert(ReferenceInsert),
+534: reference: &ReferenceInsert,
+562: fn insert_file_references(&mut self, references: &[ReferenceInsert]) -> bool {
+1109: pub fn add_files(&self, references: &[ReferenceInsert], ids: &[DraftAttachmentId]) -> bool {
+1122: pub fn add_references(&self, references: &[ReferenceInsert]) -> bool {
+1407: pub fn insert_reference(&self, reference: ReferenceInsert, span: TokenSpan) -> bool {
+### bind_file_picker: 1 hit(s)
+1519: pub fn bind_file_picker(&self, picker: Arc<dyn FilePickerFace>) -> impl FnOnce() {
+### pick_files(: 2 hit(s)
+1535: pub fn can_pick_files(&self) -> bool {
+1542: pub fn pick_files(&self) -> bool {
+### prompt_for_paths: 0 hit(s)
+### FilePickerFace: 3 hit(s)
+253: pub trait FilePickerFace: Send + Sync {
+723: file_picker: Option<Arc<dyn FilePickerFace>>,
+1519: pub fn bind_file_picker(&self, picker: Arc<dyn FilePickerFace>) -> impl FnOnce() {
+### fileUploads/upload: 0 hit(s)
+### remoteAccess: 0 hit(s)
+### useAccess: 0 hit(s)
+### ConversationController: 0 hit(s)
+### pump_file_uploads: 0 hit(s)
+### attachment_error_text(: 0 hit(s)
+
+## rust/crates/client/ui-conversation/src/units/u121b/runtime.rs
+### ReferenceInsert: 9 hit(s)
+11: DraftQuote, DraftReference, EditSelection, Occurrence, QuoteSummary, ReferenceInsert,
+69: pub reference: ReferenceInsert,
+194: fn open_reference(&mut self, _source: Option<&str>, _reference: &ReferenceInsert) -> bool {
+524: fn reference_node(&mut self, reference: ReferenceInsert) -> ComposerNode {
+620: reference: ReferenceInsert,
+648: pub fn insert_file_references(&mut self, references: &[ReferenceInsert]) -> bool {
+821: let insert = ReferenceInsert {
+882: fn reference(text: &str) -> ReferenceInsert {
+883: ReferenceInsert {
+### bind_file_picker: 0 hit(s)
+### pick_files(: 0 hit(s)
+### prompt_for_paths: 0 hit(s)
+### FilePickerFace: 0 hit(s)
+### fileUploads/upload: 0 hit(s)
+### remoteAccess: 0 hit(s)
+### useAccess: 0 hit(s)
+### ConversationController: 0 hit(s)
+### pump_file_uploads: 0 hit(s)
+### attachment_error_text(: 0 hit(s)
+

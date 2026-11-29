@@ -1,0 +1,17 @@
+# Exact commands/scripts used by this lane (artifact-relative paths unless absolute)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/runtime-smoke-version-preview
+cp /Users/devin/dsh-fleet56-runtime/build-manifest.json build-manifest-copy.json
+python3 static_validate.py > static-validate.stdout.json 2> static-validate.stderr.log
+# static_validate.py uses exact-source reads:
+git -C /Users/devin/repos/deepseek-harness-gpui show 71192adb8480ad4c6102f808a241edc620829e61:<path>
+git -C /Users/devin/repos/deepseek-harness-gpui rev-parse 71192adb8480ad4c6102f808a241edc620829e61:<path>
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+python3 run_validation.py > run-validation.stdout.log 2> run-validation.stderr.log
+# run_validation.py verifies sha256/size of /Users/devin/dsh-fleet56-runtime/dsh{,-gpui}, atomically acquires mkdir lock /tmp/dsh56-runtime-lock, probes:
+/Users/devin/dsh-fleet56-runtime/dsh --version
+/Users/devin/dsh-fleet56-runtime/dsh -V
+/Users/devin/dsh-fleet56-runtime/dsh custom --version
+(cd isolated-version-project && /Users/devin/dsh-fleet56-runtime/dsh --version)
+# Authoritative GUI run: launch /Users/devin/dsh-fleet56-runtime/dsh-gpui from /Users/devin/dsh-central-baea (HEAD exactly 71192adb8480ad4c6102f808a241edc620829e61) with fresh isolated HOME/profile/instance state and no shared legacy-plugin-payload cache; the payload materializes fresh inside the lane temp and is removed afterward.
+python3 analyze_runtime.py > analyze-runtime.stdout.json 2> analyze-runtime.stderr.log
+python3 finalize.py

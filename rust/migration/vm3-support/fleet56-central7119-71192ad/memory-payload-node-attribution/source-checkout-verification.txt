@@ -1,0 +1,9 @@
+captured_at=2026-11-29T13:09:50Z
+dsh-central-baea HEAD=71192adb8480ad4c6102f808a241edc620829e61
+expected=71192adb8480ad4c6102f808a241edc620829e61
+parent checkout HEAD (not evidence)=57a22bc1c9747bb065bf72aa8a7435697f503641
+postmeasurement_captured_at=2026-11-29T13:16:01Z
+postmeasurement_dsh-central-baea HEAD=71192adb8480ad4c6102f808a241edc620829e61
+postmeasurement_status_short_lines=0
+launch_at=2026-11-29T13:12:07.144755Z
+measure_end_at=2026-11-29T13:13:52.362963Z

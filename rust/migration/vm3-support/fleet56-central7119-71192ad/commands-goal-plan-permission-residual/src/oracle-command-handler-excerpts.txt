@@ -1,0 +1,123 @@
+--- oracle command-goal execution/catch/register
+   126	/** Execute one parsed human command through the domain that owns persistence. */
+   127	function executeGoalCommand(ctx: Context, invocation: CommandInvocation): CommandResult {
+   128	  const command = parseGoalCommand(invocation.rawInput)
+   129	  if (invocation.attachments.length > 0 && command.kind !== 'create' && command.kind !== 'edit') {
+   130	    return {
+   131	      kind: 'error',
+   132	      text: 'Attachments only accompany a goal objective: /goal <objective> or /goal edit <objective>.',
+   133	    }
+   134	  }
+   135	  try {
+   136	    const current = ctx.goals.get(invocation.agent)
+   137	    switch (command.kind) {
+   138	      case 'show':
+   139	        return current === undefined
+   140	          ? { kind: 'success', text: `No goal is currently set.\n${USAGE}` }
+   141	          : renderGoal('Goal', current)
+   142	      case 'invalid-edit':
+   143	        return { kind: 'error', text: `Goal editing requires a replacement objective.\n${USAGE}` }
+   144	      case 'create': {
+   145	        if (current !== undefined && current.phase !== 'complete') {
+   146	          return {
+   147	            kind: 'error',
+   148	            text: `A goal is already ${phaseLabel(current.phase)}. Use /goal edit <objective> to change it or /goal clear before replacing it.`,
+   149	          }
+   150	        }
+   151	        const created = ctx.goals.create(invocation.agent, { objective: command.objective })
+   152	        submitObjectiveAttachments(invocation)
+   153	        return renderGoal('Goal created', created)
+   154	      }
+   155	      case 'edit': {
+   156	        if (current === undefined) return missingGoal('edit')
+   157	        if (current.phase === 'complete') {
+   158	          const replaced = ctx.goals.create(invocation.agent, { objective: command.objective })
+   159	          submitObjectiveAttachments(invocation)
+   160	          return renderGoal('Goal created', replaced)
+   161	        }
+   162	        const edited = ctx.goals.edit(invocation.agent, goalRef(current), { objective: command.objective })
+   163	        submitObjectiveAttachments(invocation)
+   164	        return renderGoal('Goal updated', edited)
+   165	      }
+   166	      case 'pause':
+   167	        if (current === undefined) return missingGoal('pause')
+   168	        return renderGoal('Goal paused', ctx.goals.pause(invocation.agent, goalRef(current)))
+   169	      case 'resume':
+   170	        if (current === undefined) return missingGoal('resume')
+   171	        return renderGoal('Goal resumed', ctx.goals.resume(invocation.agent, goalRef(current)))
+   172	      case 'clear':
+   173	        if (current === undefined) return { kind: 'success', text: 'No goal to clear.' }
+   174	        ctx.goals.clear(invocation.agent, goalRef(current))
+   175	        return { kind: 'success', text: 'Goal cleared.' }
+   176	      /* v8 ignore next 2 -- GoalCommand is closed and every member is handled above */
+   177	      default: return assertNever(command, 'goal command')
+   178	    }
+   179	  } catch (error: unknown) {
+   180	    // Corrupt goal state is not a command-shape problem; the command runtime reports its cause.
+   181	    if (error instanceof GoalError && error.code !== 'GOAL_STATE_CORRUPT') {
+   182	      return {
+   183	        kind: 'error',
+   184	        text: 'The goal command is not valid for the current state. Run /goal to view available commands.',
+   185	      }
+   186	    }
+   187	    throw error
+   188	  }
+   189	}
+   190	
+   191	/** Register the Codex-shaped `/goal` command for every composed command adapter. */
+   192	export function apply(ctx: Context): void {
+   193	  ctx.commands.register({
+   194	    definitionId: brandString<CommandDefinitionId>('@deepseek-ai/dsh-command-goal'),
+   195	    name: 'goal',
+   196	    description: 'Set or view the goal for a long-running task',
+   197	    input: { hint: '[<objective>|clear|edit <objective>|pause|resume]', attachments: true },
+   198	    handler: invocation => executeGoalCommand(ctx, invocation),
+   199	  })
+--- oracle plan command registration/handler
+   248	    // The command child activates only when a command registry is composed.
+   249	    ctx.inject(['commands'], (commandCtx) => {
+   250	      commandCtx.commands.register({
+   251	        definitionId: brandString<CommandDefinitionId>('@deepseek-ai/dsh-plan-mode'),
+   252	        name: 'plan',
+   253	        description: 'Enter or leave plan mode',
+   254	        input: { hint: '[off|message]', attachments: true },
+   255	        handler: ({ agent, rawInput, attachments }) => {
+   256	          const message = rawInput.trim()
+   257	          if (message === 'off' && attachments.length > 0) {
+   258	            return { kind: 'error', text: 'Attachments cannot accompany /plan off.' }
+   259	          }
+   260	          if (message === 'off') {
+   261	            switch (this.set(agent, false)) {
+   262	              case 'committed':
+   263	                return { kind: 'success', text: 'Plan mode off.' }
+   264	              case 'queued':
+   265	                return { kind: 'success', text: 'Leaving plan mode (applies from the next step).' }
+   266	              case 'cancelled':
+   267	                return { kind: 'success', text: 'Plan mode entry cancelled.' }
+   268	              case 'noop':
+   269	                // Repeat the queued wording while an exit still awaits the
+   270	                // next accepted pre-step; only a truly inactive session reads
+   271	                // idempotent.
+   272	                return this.loggedActive(agent.session)
+   273	                  ? { kind: 'success', text: 'Leaving plan mode (applies from the next step).' }
+   274	                  : { kind: 'success', text: 'Plan mode is already inactive.' }
+   275	            }
+   276	          }
+   277	          const outcome = this.set(agent, true)
+   278	          if (message !== '' || attachments.length > 0) {
+   279	            agent.steer(createUserMessage({
+   280	              content: [
+   281	                ...attachments,
+   282	                ...(message === '' ? [] : [{ type: 'text' as const, text: message }]),
+   283	              ],
+   284	              source: { kind: 'user' },
+   285	            }))
+   286	          }
+   287	          return {
+   288	            kind: 'success',
+   289	            text: outcome === 'committed'
+   290	              ? 'Plan mode on. Use /plan off to leave.'
+   291	              : 'Entering plan mode (applies from the next step). Use /plan off to leave.',
+   292	          }
+   293	        },
+   294	      })

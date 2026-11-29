@@ -1,0 +1,142 @@
+[
+  {
+    "row": "BG-00",
+    "surface": "production desktop/GPUI composition seam",
+    "result": "pass-static",
+    "defect": null,
+    "note": "booted profile ToolRegistry/agents still reach BrowserBackend ProfileTooling; post-fleet55 profile_llm diff preserves handoff"
+  },
+  {
+    "row": "BG-00R",
+    "surface": "runtime tool admission (headless production profile)",
+    "result": "fail-runtime",
+    "defect": "HEADLESS-PROFILE-TOOLS-ABSENT",
+    "note": "fresh exact-binary Kimi probe: no tools key, zero durable tool events"
+  },
+  {
+    "row": "BG-00D",
+    "surface": "runtime tool admission (controlled desktop-host production composition)",
+    "result": "pass-runtime",
+    "defect": null,
+    "note": "fresh controlled desktop-host admitted 41 model-visible tools including bash, job_output, job_list, job_kill"
+  },
+  {
+    "row": "BG-00J",
+    "surface": "background job admission/owner liveness in controlled desktop-host",
+    "result": "fail-runtime",
+    "defect": "JOBS-OWNER-REGISTRY-CAPTURE",
+    "note": "both run_in_background bash calls failed JOB_OWNER_NOT_LIVE; job_list remained empty"
+  },
+  {
+    "row": "BG-01",
+    "surface": "run_in_background schema/output schema",
+    "result": "fail-static-and-runtime-schema",
+    "defect": "BASH-SCHEMA-BACKGROUND",
+    "note": "exact source mismatch; desktop request/header seq 10 carried wrong timeout/background copy"
+  },
+  {
+    "row": "BG-02",
+    "surface": "background start acknowledgement",
+    "result": "fail-static",
+    "defect": "BASH-BG-ACK-TEXT",
+    "note": "renderer mismatch; runtime admission failure prevents reaching acknowledgement"
+  },
+  {
+    "row": "BG-03",
+    "surface": "registration/owner/output pump/durable records",
+    "result": "fail-runtime",
+    "defect": "JOBS-OWNER-REGISTRY-CAPTURE",
+    "note": "basic registry/pump mechanics exist statically, but owned desktop jobs cannot be admitted"
+  },
+  {
+    "row": "BG-04",
+    "surface": "consuming output cursor mechanics",
+    "result": "pass-static-with-residuals",
+    "defect": null,
+    "note": "basic ring cursor mechanics present; concurrency/wait/error defects separate; runtime blocked by owner failure"
+  },
+  {
+    "row": "BG-05",
+    "surface": "job_output concurrency",
+    "result": "fail-static-runtime-consistent",
+    "defect": "JOBS-OUTPUT-CONCURRENCY",
+    "note": "registration marks consuming job_output safe; runtime emitted adjacent parallel job-control calls"
+  },
+  {
+    "row": "BG-06",
+    "surface": "wait release/exactly-once settlement",
+    "result": "fail-static",
+    "defect": "JOBS-WAITER-LEAK",
+    "note": "runtime blocked by owner failure"
+  },
+  {
+    "row": "BG-07",
+    "surface": "error identity/kill failure propagation",
+    "result": "fail-static-runtime-consistent",
+    "defect": "JOBS-ERROR-IDENTITY",
+    "note": "unknown-job runtime outputs were plain text errors; exact source collapses coded identity/kill errors"
+  },
+  {
+    "row": "BG-08",
+    "surface": "completion notices/system prompt wiring",
+    "result": "fail-static",
+    "defect": "JOBS-COMPLETION-BUSY-CLASSIFICATION",
+    "note": "structural wiring now exists (fleet45 wiring defect fixed), but busy/idle classification is wrong; runtime blocked by owner failure"
+  },
+  {
+    "row": "BG-09",
+    "surface": "timeout promotion",
+    "result": "pass-static",
+    "defect": null,
+    "note": "foreground start is job-backed and timeout promotes at sandbox_factories.rs:2037-2072, though owner failure can prevent admission in affected compositions"
+  },
+  {
+    "row": "BG-10",
+    "surface": "kill reaches process",
+    "result": "pass-static",
+    "defect": null,
+    "note": "cancellation token/shared execution reaches execution path; runtime blocked by owner failure"
+  },
+  {
+    "row": "BG-11",
+    "surface": "SIGTERM to SIGKILL escalation",
+    "result": "fail-static",
+    "defect": "PROC-KILL-ESCALATION",
+    "note": "stop_child immediate process-group SIGKILL; no SIGTERM/grace phase"
+  },
+  {
+    "row": "BG-12",
+    "surface": "process-tree termination",
+    "result": "pass-static-with-residual",
+    "defect": null,
+    "note": "Unix process group is created and signaled; immediate SIGKILL defect counted in BG-11; runtime process-tree probe negative because job never started"
+  },
+  {
+    "row": "BG-13",
+    "surface": "terminal outcome detail",
+    "result": "pass-static",
+    "defect": null,
+    "note": "exit code including zero and signal detail present in bash_job_outcome"
+  },
+  {
+    "row": "BG-14",
+    "surface": "spill paths/truncation notices",
+    "result": "fail-static",
+    "defect": "BASH-SPILL-LOSS",
+    "note": "foreground/background spill fields hard-code None and CollectedOutput has no spill path"
+  },
+  {
+    "row": "BG-15",
+    "surface": "cwd projection feeding jobs",
+    "result": "fail-static",
+    "defect": "BASH-CWD-PROJECTION",
+    "note": "uses immutable header/workspace cwd rather than workingDirectory.ensure"
+  },
+  {
+    "row": "BG-16",
+    "surface": "managed DSH_* environment",
+    "result": "fail-static",
+    "defect": "BASH-ENV-BUILTINS",
+    "note": "profile and node executable facts hard-code None"
+  }
+]

@@ -1,0 +1,143 @@
+{
+  "backend_ready_utc": "2026-11-29T13:18:36.794548Z",
+  "binary_built_at": "2026-11-29T13:05:31.842708+00:00",
+  "binary_verified_at": "2026-11-29T13:18:12.810327Z",
+  "driver_exit_code": 0,
+  "final_screenshot_utc": "2026-11-29T13:18:51.448656Z",
+  "first_screenshot_utc": "2026-11-29T13:18:41.648533Z",
+  "identical_post_escape_screenshot_sha256": true,
+  "key_present": true,
+  "launch_utc": "2026-11-29T13:18:20.640677Z",
+  "lock_acquired_at": "2026-11-29T13:18:20.639891Z",
+  "lock_release_utc": "2026-11-29T13:18:52.702304Z",
+  "probe": {
+    "expiry_probe_skipped": false,
+    "expiry_probe_timestamps": {
+      "first_before": "2026-11-29T13:18:46.149354Z",
+      "second_before": "2026-11-29T13:18:46.956292Z",
+      "third_before": "2026-11-29T13:18:47.195629Z"
+    },
+    "expiry_probe_turn_end_reasons": [],
+    "final_assistant_interrupted": false,
+    "final_total_events": 17,
+    "final_turn_end_reasons": [],
+    "pointer_probe_skipped": false,
+    "pointer_probe_turn_end_reasons": [],
+    "pre_escape_total_events": 17,
+    "prompt_started": true,
+    "quick_escape_assistant_interrupted": false,
+    "quick_escape_intervals_ms": {
+      "after_to_after_ms": 221.756,
+      "before_to_before_ms": 222.764,
+      "first_before_to_second_after_ms": 298.128
+    },
+    "quick_escape_turn_end_reasons": [],
+    "request_header_events": 1,
+    "runtime_result": "no cancellation after quick double-Escape, expiry/generation sequence, or pointer-reset probe; turn 1 had no turn/end when the process tree was killed",
+    "streaming caveat": "The probe detected visible assistant-stream glyph pixels in the transcript before Escape and also had turn/start, step/start, and request/header for a long-output model request. Durable partial chunks are still not written before completion/interruption in this session format, so the pixel probe is the direct first-token evidence.",
+    "streaming_visible": true,
+    "streaming_visible_pixels": {
+      "count": 1195,
+      "region": [
+        435,
+        65,
+        576,
+        623
+      ]
+    }
+  },
+  "runtime_status": "completed",
+  "screenshots": [
+    {
+      "bytes": 78433,
+      "file": "01-initial.png",
+      "sha256": "307be7f42dd6e5f3bad9deb22aa1d7b36c808e39e09c852436e238cc194b9651",
+      "utc": "2026-11-29T13:18:41.648533Z",
+      "window": [
+        160,
+        190,
+        1280,
+        820
+      ],
+      "window_id": "2387"
+    },
+    {
+      "bytes": 89611,
+      "file": "02-live-stream-before-escape.png",
+      "sha256": "91e9f93cde102e042f6e1b1cdb9aa4b9caf43094fbe2092b47bb390454723638",
+      "utc": "2026-11-29T13:18:42.680582Z",
+      "window": [
+        160,
+        190,
+        1280,
+        820
+      ],
+      "window_id": "2387"
+    },
+    {
+      "bytes": 81991,
+      "file": "02-live-stream-before-escape.png",
+      "sha256": "0447fcb0e773dc519fe4e9a5df63d51031707dbd2a02a439e377d6fd03eda00a",
+      "utc": "2026-11-29T13:18:43.815919Z",
+      "window": [
+        160,
+        190,
+        1280,
+        820
+      ],
+      "window_id": "2387"
+    },
+    {
+      "bytes": 83481,
+      "file": "03-after-quick-double-escape.png",
+      "sha256": "40254ccbc4719eaa66de8bc836c525c9b926a905e4242709f0f5c53347aae5a9",
+      "utc": "2026-11-29T13:18:46.144254Z",
+      "window": [
+        160,
+        190,
+        1280,
+        820
+      ],
+      "window_id": "2387"
+    },
+    {
+      "bytes": 83481,
+      "file": "04-after-expiry-generation-probe.png",
+      "sha256": "40254ccbc4719eaa66de8bc836c525c9b926a905e4242709f0f5c53347aae5a9",
+      "utc": "2026-11-29T13:18:48.711001Z",
+      "window": [
+        160,
+        190,
+        1280,
+        820
+      ],
+      "window_id": "2387"
+    },
+    {
+      "bytes": 83481,
+      "file": "05-after-pointer-reset-probe.png",
+      "sha256": "40254ccbc4719eaa66de8bc836c525c9b926a905e4242709f0f5c53347aae5a9",
+      "utc": "2026-11-29T13:18:50.396577Z",
+      "window": [
+        160,
+        190,
+        1280,
+        820
+      ],
+      "window_id": "2387"
+    },
+    {
+      "bytes": 83481,
+      "file": "06-final.png",
+      "sha256": "40254ccbc4719eaa66de8bc836c525c9b926a905e4242709f0f5c53347aae5a9",
+      "utc": "2026-11-29T13:18:51.448656Z",
+      "window": [
+        160,
+        190,
+        1280,
+        820
+      ],
+      "window_id": "2387"
+    }
+  ]
+}

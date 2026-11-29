@@ -1,0 +1,21 @@
+--- packages/api/session-controller/src/commands.ts:523-542 at 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+   523	  /**
+   524	   * Cancel one live ordinary Agent while retaining pending inbox work.
+   525	   * @param request - Session whose active Agent turn is cancelled.
+   526	   * @returns acknowledgement that cancellation was requested.
+   527	   */
+   528	  cancel(request: SessionCancelRequest): SessionCancelValue {
+   529	    const agent = this.ctx.agents.get(request.sessionId)
+   530	    if (agent === undefined) {
+   531	      throw new RemoteError(
+   532	        'session/not-found',
+   533	        `session "${request.sessionId}" not found (not attached)`,
+   534	        { sessionId: request.sessionId },
+   535	      )
+   536	    }
+   537	    if (hasApiSessionSubagentOwner(agent.session)) {
+   538	      throw apiSessionSubagentOwnershipError(request.sessionId)
+   539	    }
+   540	    agent.cancel({ kind: 'user' }, { keepInbox: true })
+   541	    return { accepted: true }
+   542	  }

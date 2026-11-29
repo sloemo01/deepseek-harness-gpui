@@ -1,0 +1,52 @@
+{
+  "wrote": [
+    "static-results.json",
+    "candidate-static-excerpts.txt"
+  ],
+  "derived": {
+    "failed_listener_never_invoked": true,
+    "follow_has_no_outer_reconnect_loop": true,
+    "restart_reuses_poisoned_stop": true,
+    "host_rename_never_calls_service": true,
+    "host_rename_direct_append": true,
+    "title_input_registered_in_host": true,
+    "independent_token_allocators_both_start_one": false,
+    "shared_token_allocator_for_live_and_cold": true,
+    "token_string_registry_key": true,
+    "manager_mutex_reentry_chain_present": true
+  },
+  "verdicts": {
+    "SMC-001": {
+      "verdict": "fixed-static",
+      "why": "single object-guarded live observer publishes authoritative committed envelopes; manual input echo is absent; opening subscription precedes opening read; lag fails stream"
+    },
+    "SMC-002": {
+      "verdict": "fixed-static",
+      "why": "live attachments and cold backend facades allocate from the same monotonic SessionProjectionRuntime token owner; independent backend counter remains absent; regression test present"
+    },
+    "SMC-003": {
+      "verdict": "residual-static",
+      "why": "native session/follow is one terminal carrier task with no failed-listener invocation and restart reuses the same stop channel after setting it true"
+    },
+    "SMC-004": {
+      "verdict": "residual-static",
+      "why": "handle_connected holds the non-reentrant manager mutex across store.clear; synchronous projection listeners reach project_list/list_snapshot/build_list_snapshot, which reenters the same mutex"
+    },
+    "SMC-005": {
+      "verdict": "fixed-static",
+      "why": "native session/control has an outer reconnecting generation and invokes handle_connected before consuming the opening baseline"
+    },
+    "SMC-006": {
+      "verdict": "fixed-static",
+      "why": "shipped Host registers unary session/events and native pager consumes it for older pages"
+    },
+    "SMC-007": {
+      "verdict": "fixed-static",
+      "why": "host composition registers title and titleInput projections and composes/passes the title owner"
+    },
+    "SMC-008": {
+      "verdict": "residual-static",
+      "why": "normalization and invalid-title failure shape remain fixed, but shipped session/rename still directly appends and bypasses SessionTitleService ownership/liveness/supersede"
+    }
+  }
+}

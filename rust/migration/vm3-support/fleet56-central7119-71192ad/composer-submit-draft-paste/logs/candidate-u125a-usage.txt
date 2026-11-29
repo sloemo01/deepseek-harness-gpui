@@ -1,0 +1,6 @@
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-conversation/src/units/mod.rs:12:pub mod u125a;
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-conversation/src/units/u125a/mod.rs:23:    create_conversation_store, create_view_pins, read_conversation_draft,
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-conversation/src/units/u125a/stores.rs:62:pub fn create_conversation_store(
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-conversation/src/units/u125a/stores.rs:119:pub fn read_conversation_draft(
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-conversation/src/units/u125a/stores.rs:289:        assert_eq!(read_conversation_draft(Some(&storage), "s").text, "hello");
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-conversation/src/units/u125a/stores.rs:291:        assert_eq!(read_conversation_draft(Some(&storage), "bad").text, "");

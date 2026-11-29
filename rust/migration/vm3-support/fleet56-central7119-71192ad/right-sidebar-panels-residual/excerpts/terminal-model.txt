@@ -1,0 +1,77 @@
+--- rust/crates/api/terminal-controller/src/units/u004c/model.rs:164-205 attach/refresh lifecycle
+164:     /// Attach the UI lifetime, starting the chosen shell or reconnecting the saved process.
+165:     pub fn mount(self: &Arc<Self>) -> Box<dyn FnOnce() + Send + 'static> {
+166:         *self.mounted.lock().expect("terminal view mounted poisoned") = true;
+167:         let state = self.state.get_snapshot();
+168:         if state.phase == TerminalViewPhase::Idle {
+169:             let view = Arc::clone(self);
+170:             self.runtime.spawn(async move {
+171:                 let _ = view.refresh().await;
+172:             });
+173:         } else if state.info.is_some()
+174:             && !matches!(
+175:                 state.phase,
+176:                 TerminalViewPhase::Failed | TerminalViewPhase::Closed
+177:             )
+178:         {
+179:             self.connect();
+180:         }
+181:         let view = Arc::clone(self);
+182:         Box::new(move || {
+183:             *view.mounted.lock().expect("terminal view mounted poisoned") = false;
+184:             view.detach();
+185:         })
+186:     }
+187: 
+188:     /// Start or explicitly retry this tab, sharing Session discovery with other views.
+189:     pub async fn refresh(self: &Arc<Self>) -> Result<(), String> {
+190:         let _operation = self.operation_lock.lock().await;
+191:         if self.lifetime.is_aborted()
+192:             || self.state.get_snapshot().phase == TerminalViewPhase::Closing
+193:         {
+194:             return Ok(());
+195:         }
+196:         self.patch(TerminalViewState {
+197:             phase: TerminalViewPhase::Loading,
+198:             error: None,
+199:             issue: None,
+200:             ..self.state.get_snapshot()
+201:         });
+202:         let environment = self
+203:             .remote
+204:             .environment(&self.session_id, &self.lifetime)
+205:             .await;
+--- rust/crates/api/terminal-controller/src/units/u004c/model.rs:303-335 creation error/missing terminal handling
+303:     fn adopt(self: &Arc<Self>, info: WebTerminalInfo) {
+304:         *self
+305:             .create_when_missing
+306:             .lock()
+307:             .expect("terminal view creation poisoned") = false;
+308:         self.patch(TerminalViewState {
+309:             title: Some(info.title.clone()),
+310:             info: Some(info),
+311:             ..self.state.get_snapshot()
+312:         });
+313:         if !*self.mounted.lock().expect("terminal view mounted poisoned") || self.stopped() {
+314:             return;
+315:         }
+316:         let retain = Arc::clone(&self.retain);
+317:         let cancellation = self.lifetime.clone();
+318:         let view = Arc::clone(self);
+319:         self.runtime.spawn(async move {
+320:             match retain(cancellation).await {
+321:                 Ok(()) => {
+322:                     if *view.mounted.lock().expect("terminal view mounted poisoned")
+323:                         && !view.stopped()
+324:                     {
+325:                         view.connect();
+326:                     }
+327:                 }
+328:                 Err(error) => {
+329:                     if !view.stopped() {
+330:                         view.fail(&error);
+331:                     }
+332:                 }
+333:             }
+334:         });
+335:     }

@@ -1,0 +1,589 @@
+{
+  "lane": "plugin-install-activate-residual",
+  "status": "fail",
+  "candidate_commit": "71192adb8480ad4c6102f808a241edc620829e61",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "generated_at": "2026-11-29T13:22:34.999309Z",
+  "summary": "19 defects at exact candidate 71192adb: all 18 fleet55 defects remain residual, re-proven by exact-object static inspection (7 defect-surface files byte-identical to fleet55 blobs; manager.rs delta is strictly additive package-owned display metadata plus its test), plus 1 new defect PIM-013: the post-fleet55 catalog edit added @deepseek-ai/dsh-read-aloud-bundle and @deepseek-ai/dsh-client-ui-connectors to OPTIONAL/EXTENSION/EXPERIMENTAL sets although no such package exists in the candidate repository tree or the pinned oracle 4b399c39, regressing the fleet55 OPTIONAL_BUNDLES exact match. Discover composition, install progress/log/cancel semantics, target resolution, registry classification/update prechecks, HMR activation, management guards, enable-time validation, generic configuration visibility, package-resolution publication, and the on-demand optional misreport are all unrepaired. Positive post-fleet55 change verified: list_bundles now resolves package-owned locale title/description/icon metadata (manager.rs:589-660 + unit test) and ui-plugin-manager decodes embedded base64 artwork. Runtime endpoint validation was blocked by serialized-lock contention (13 minutes, never acquired, never stolen); static exact-commit evidence is decisive because defect-surface code is byte-identical or additive-only.",
+  "binary_built_at": "2026-11-29T13:05:31.842708+00:00",
+  "manifest_built_at": "2026-11-29T13:05:31.842708+00:00",
+  "runtime": {
+    "state": "blocked-lock-contention-no-launch",
+    "notes": [
+      "No runtime endpoint process launched: /tmp/dsh56-runtime-lock remained owned by other fleet56 lanes throughout a 13-minute acquisition window (13:09:54Z-13:23Z). Owners observed in order: right-sidebar-start-cards-residual (13:06:30), workspace-relaunch-autoselect-rpc (13:09:08), right-sidebar-panels-residual (13:10:10), memory-payload-node-attribution (13:12:07), hero-session-list-visual (13:14:10), bash-jobs-lifecycle-residual (13:15:40), runtime-smoke-version-preview (13:17:17 and again 13:21:18), choose-workspace-picker (13:19:30). This lane never stole the lock and terminated its own waiting acquisition loop before finalization (runtime-lock-waiting-terminated.txt).",
+      "Runtime evidence is not decisive for this lane: every defect-surface file except manager.rs is byte-identical to the fleet55 blob at the exact candidate commit, and the manager.rs delta is a strictly additive list_bundles-metadata hunk plus its unit test, so all 18 fleet55 defect verdicts are re-proven statically at 71192adb with re-measured line numbers."
+    ],
+    "verdicts": {},
+    "confirmations": [],
+    "summary_file": null,
+    "binary_facts": {
+      "verified_at": "2026-11-29T13:11:59.843198Z",
+      "manifest_path": "/Users/devin/dsh-fleet56-runtime/build-manifest.json",
+      "manifest_candidate_commit": "71192adb8480ad4c6102f808a241edc620829e61",
+      "exact_candidate": true,
+      "manifest_built_at": "2026-11-29T13:05:31.842708+00:00",
+      "build_exit": 0,
+      "binaries": {
+        "dsh": {
+          "path": "/Users/devin/dsh-fleet56-runtime/dsh",
+          "actual_sha256": "961d514e8566d7b3ce23bbfd620fd6f387cc508b1f831e2dbfd3e5719191c649",
+          "actual_size": 60550000,
+          "manifest": {
+            "sha256": "961d514e8566d7b3ce23bbfd620fd6f387cc508b1f831e2dbfd3e5719191c649",
+            "size": 60550000,
+            "mtime": "2026-11-29T13:05:31.650681+00:00"
+          },
+          "manifest_match": true
+        },
+        "dsh-gpui": {
+          "path": "/Users/devin/dsh-fleet56-runtime/dsh-gpui",
+          "actual_sha256": "965e85259f389591618204ccfee23d5094fd0c920e309c7a8c6d54995f8f1461",
+          "actual_size": 60595824,
+          "manifest": {
+            "sha256": "965e85259f389591618204ccfee23d5094fd0c920e309c7a8c6d54995f8f1461",
+            "size": 60595824,
+            "mtime": "2026-11-29T13:05:31.715468+00:00"
+          },
+          "manifest_match": true
+        }
+      }
+    }
+  },
+  "pass_fail_matrix": [
+    {
+      "case": "PIM-001",
+      "surface": "Discover tab composition after enabling Custom plugin indexes",
+      "status": "fail",
+      "classification": "residual",
+      "fleet45_overlap": "stale",
+      "oracle_ref": "packages/experimental/plugin-market-bundle/cordis.patch.yml:5-10; packages/client/ui-plugin-market/src/client/index.ts:55-57; packages/experimental/plugin-market-bundle/README.md:27,37",
+      "candidate_ref": "rust/apps/dsh-gpui/Cargo.toml:41; rust/apps/dsh-gpui/src/plugin_manager.rs:485-486,2170; rust/crates/client/ui-plugin-manager/src/units/u153c/slots.rs:6-16",
+      "evidence": "Re-verified at 71192adb: rust/apps/dsh-gpui/src/plugin_manager.rs blob is byte-identical to fleet55/fleet54/fleet45 (same git object); git grep for plugin_market/PluginMarket/plugin-market under rust/apps/dsh-gpui at the candidate commit returns zero hits; ledger ConfigLedger::default at line 485 and tabs Vec::new() at 486 unchanged. ui-plugin-manager slots.rs also byte-identical. Discover composition still absent."
+    },
+    {
+      "case": "PIM-002",
+      "surface": "Install log stream and oracle-shaped registry attempt/progress events",
+      "status": "fail",
+      "classification": "residual",
+      "fleet45_overlap": "stale",
+      "oracle_ref": "packages/boot/plugin-manager/src/index.ts:1039-1046,1223-1238",
+      "candidate_ref": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:211-220,1096-1099,1138-1149,1914",
+      "evidence": "Re-verified at 71192adb: PLUGIN_MANAGER_INSTALL_LOG_EVENT occurs only in its declaration at manager.rs:1914 (line shifted +8 by the additive list_bundles metadata hunk); the string on_output is absent from manager.rs; operation_options at 211-220 unchanged. No oracle-shaped attempt/progress events."
+    },
+    {
+      "case": "PIM-003",
+      "surface": "Cancellation state machine",
+      "status": "fail",
+      "classification": "residual",
+      "fleet45_overlap": "stale",
+      "oracle_ref": "packages/boot/plugin-manager/src/index.ts:1104-1105,1133-1147",
+      "candidate_ref": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1100-1115,1325-1345",
+      "evidence": "Re-verified at 71192adb: applying:false at manager.rs:1105 remains the only assignment (no applying:true anywhere); cancel_install is still a synchronous pub fn at 1325 returning Cancelled/TooLate/NotRunning immediately instead of awaiting control.result as oracle index.ts:1139-1147 does."
+    },
+    {
+      "case": "PIM-004",
+      "surface": "Git/tarball install target resolution",
+      "status": "fail",
+      "classification": "residual",
+      "fleet45_overlap": "stale",
+      "oracle_ref": "packages/boot/plugin-manager/src/index.ts:1081-1090",
+      "candidate_ref": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1183-1215; rust/crates/boot/plugin-manager/src/units/u094c/operations.rs:927-1034",
+      "evidence": "Re-verified at 71192adb: manager.rs:1208 still falls back to dependencies.keys().last(); operations.rs blob is byte-identical to fleet55 and validates options.expected only at 945/1026 with no unconditional exactly-one dependency-delta check equivalent to oracle index.ts:1087-1090."
+    },
+    {
+      "case": "PIM-005",
+      "surface": "Registry inspection classification",
+      "status": "fail",
+      "classification": "residual",
+      "fleet45_overlap": "stale",
+      "oracle_ref": "packages/boot/plugin-manager/src/index.ts:663-674,897-925",
+      "candidate_ref": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:913-990",
+      "evidence": "Re-verified at 71192adb: inspect transport errors are still discarded with continue (manager.rs:938); terminal classification remains not-found with reason \"no registry names\" at 984. Oracle classifies not-found/network/unknown at index.ts:897-925."
+    },
+    {
+      "case": "PIM-006",
+      "surface": "Removal lifecycle guards and post-remove reload/publication",
+      "status": "fail",
+      "classification": "residual",
+      "fleet45_overlap": "residual",
+      "oracle_ref": "packages/boot/plugin-manager/src/index.ts:1156-1187,1326-1349",
+      "candidate_ref": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:352-379,1367-1488",
+      "evidence": "Re-verified at 71192adb: no refreshPackages/refresh_packages/pluginPackages.refresh symbol exists anywhere in manager.rs; apply_reload at 352-379 unchanged (HMR reconcile or composed-row validation only). Removal lifecycle/post-remove publication unrepaired."
+    },
+    {
+      "case": "PIM-007",
+      "surface": "listVersions registry selection/classification",
+      "status": "fail",
+      "classification": "residual",
+      "fleet45_overlap": "stale",
+      "oracle_ref": "packages/boot/plugin-manager/src/index.ts:692-724,883-925",
+      "candidate_ref": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1242,1452-1463,1495-1660",
+      "evidence": "Re-verified at 71192adb: installed_from is written at 1242/1452-1463 but never read inside list_versions; detail lookup failure still breaks rather than failing/classifying as oracle index.ts:688-724."
+    },
+    {
+      "case": "PIM-008",
+      "surface": "Registry update target precheck",
+      "status": "fail",
+      "classification": "residual",
+      "fleet45_overlap": "stale",
+      "oracle_ref": "packages/boot/plugin-manager/src/index.ts:763-766,853-875",
+      "candidate_ref": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1694-1796",
+      "evidence": "Re-verified at 71192adb: update path before self.remove_bundle still contains no registry inspect/view or bundle-declaration precheck; oracle emits check-step failures before mutation at index.ts:755,784 and preflights target data at 853-875."
+    },
+    {
+      "case": "PIM-009",
+      "surface": "Update progress/recovery semantics",
+      "status": "fail",
+      "classification": "residual",
+      "fleet45_overlap": "stale",
+      "oracle_ref": "packages/boot/plugin-manager/src/index.ts:746-807",
+      "candidate_ref": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1654-1871,1916",
+      "evidence": "Re-verified at 71192adb: PLUGIN_MANAGER_UPDATE_STATE_EVENT occurs only at declaration line 1916; zero emit sites. No Git reachability precheck in the update path, unlike oracle index.ts:746-807."
+    },
+    {
+      "case": "PIM-010",
+      "surface": "Git spec-host preflight",
+      "status": "fail",
+      "classification": "residual",
+      "fleet45_overlap": "stale",
+      "oracle_ref": "packages/boot/plugin-manager/src/index.ts:1000-1046",
+      "candidate_ref": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1078-1180; rust/crates/boot/plugin-manager/src/units/u094a/git_transport.rs:52",
+      "evidence": "Re-verified at 71192adb: git grep choose_git_transport across rust/ at the candidate commit hits only git_transport.rs:52 (definition) and u094a/mod.rs:25 (re-export); zero invocations in manager.rs/operations.rs (operations.rs byte-identical to fleet55). Oracle invokes checkGithubConnection at index.ts:1006 and chooseGitTransport at 1029 before pnpm."
+    },
+    {
+      "case": "PIM-011",
+      "surface": "Install enabled=false is ignored by service-layer autoactivation",
+      "status": "fail",
+      "classification": "residual",
+      "fleet45_overlap": "new",
+      "oracle_ref": "packages/boot/plugin-manager/src/index.ts:1110-1117,1223-1238",
+      "candidate_ref": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:211-220,1124,1450; rust/crates/boot/plugin-manager/src/units/u094c/operations.rs:717-785,1079-1096",
+      "evidence": "Re-verified at 71192adb: install path sets package_options.cancellation at 1124 but never activate_new_bundles=false; the only activate_new_bundles assignment remains removal-only at manager.rs:1450. operations.rs:1079 autoactivates unless Some(false) (file byte-identical), while oracle service pnpm always passes activateNewBundles:false at index.ts:1234."
+    },
+    {
+      "case": "PAM-D1",
+      "surface": "Live HMR activation",
+      "status": "fail",
+      "classification": "residual",
+      "fleet45_overlap": "stale",
+      "oracle_ref": "packages/bundle/base/cordis.patch.yml:27-30; packages/boot/plugin-manager/src/index.ts:1357-1366",
+      "candidate_ref": "rust/crates/boot/app-boot/src/units/u093a/inventory.rs:434-437; rust/crates/boot/app-boot/src/units/u093a/mod.rs:96-105; rust/apps/dsh/src/runtime_boot.rs:445-470; rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:2288-2315",
+      "evidence": "Re-verified at 71192adb: inventory.rs, app-boot mod.rs, runtime_boot.rs blobs are byte-identical to fleet55; inventory.rs:435 still legacy-admits @deepseek-ai/dsh-hmr and no native Hmr factory is registered, so production still resolves NoHmr while the manager looks for a concrete dsh_boot_hmr::Hmr."
+    },
+    {
+      "case": "PAM-D2",
+      "surface": "Truthful overridden row result",
+      "status": "fail",
+      "classification": "residual",
+      "fleet45_overlap": "stale",
+      "oracle_ref": "packages/boot/plugin-manager/src/index.ts:937-946",
+      "candidate_ref": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1019-1076",
+      "evidence": "Re-verified at 71192adb: ChangeApplication::Overridden has zero occurrences in manager.rs at the candidate commit; set_plugin_enabled writes/reloads/emits/returns without rereading row state, unlike oracle index.ts:937-946."
+    },
+    {
+      "case": "PAM-D3",
+      "surface": "Management bundle protection",
+      "status": "fail",
+      "classification": "residual",
+      "fleet45_overlap": "stale",
+      "oracle_ref": "packages/boot/plugin-manager/src/index.ts:1291-1317",
+      "candidate_ref": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:992-1017",
+      "evidence": "Re-verified at 71192adb: set_bundle_enabled body (992-1017) goes straight to persist_bundle_selection with no ManagementRequired/protectsManager refusal; the ManagementRequired check at 1032 is inside set_plugin_enabled (plugin-level) and existed identically in fleet55. Oracle refuses management-bundle disable at index.ts:1292 before persistence."
+    },
+    {
+      "case": "PAM-D4",
+      "surface": "Enable-time platform/compatibility/bundle-patch validation",
+      "status": "fail",
+      "classification": "residual",
+      "fleet45_overlap": "stale",
+      "oracle_ref": "packages/boot/plugin-manager/src/index.ts:1278-1289",
+      "candidate_ref": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:226-270,992-1017",
+      "evidence": "Re-verified at 71192adb: persist_bundle_selection at 226-270 unchanged (before the additive hunk) and still checks only readability/presence of the bundle patch; no pre-write assert_bundle_platform/evaluate_plugin_compatibility/composed-row validation equivalent to oracle index.ts:1278-1289."
+    },
+    {
+      "case": "PAM-D5",
+      "surface": "Plugin-contributed settings/configuration visibility",
+      "status": "fail",
+      "classification": "residual",
+      "fleet45_overlap": "stale",
+      "oracle_ref": "packages/client/ui-plugin-manager/src/client/config-ledger.ts:52-95",
+      "candidate_ref": "rust/apps/dsh-gpui/src/plugin_manager.rs:485,777-827,1406-1510",
+      "evidence": "Re-verified at 71192adb: GPUI plugin_manager.rs blob byte-identical to fleet55/fleet45; ConfigLedger::default at 485, no ConfigLedgerSource use, hard-coded rebuild_official_items mappings remain. The new ui-plugin-manager artwork/page_view changes are presentation-only and do not populate any generic configuration ledger."
+    },
+    {
+      "case": "PAM-D6",
+      "surface": "Startup-only/no-HMR package-resolution publication",
+      "status": "fail",
+      "classification": "residual",
+      "fleet45_overlap": "stale",
+      "oracle_ref": "packages/boot/plugin-manager/src/index.ts:1326-1349",
+      "candidate_ref": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:352-379,1984-2025,2315-2330",
+      "evidence": "Re-verified at 71192adb: no refresh_packages/publishAndReload implementation or call anywhere in manager.rs; apply_reload at 352-379 either invokes HMR or validates composed rows, and PAM-D1 makes production effectively no-HMR."
+    },
+    {
+      "case": "PIM-012",
+      "surface": "On-demand bundles are misreported as optional after the eligibility fix",
+      "status": "fail",
+      "classification": "residual",
+      "fleet45_overlap": "stale",
+      "oracle_ref": "packages/boot/plugin-manager/src/index.ts:525-533; packages/util/official-bundles/src/bundles.ts:58-82",
+      "candidate_ref": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:596,2102-2106; rust/crates/util/official-bundles/src/units/u072b/mod.rs:84-108",
+      "evidence": "Re-verified at 71192adb: manager.rs:596 still assigns the wire optional boolean directly from config.optional_bundles, and lines 2102-2106 still chain ON_DEMAND_BUNDLES into that set. Oracle index.ts:529 uses only OPTIONAL_BUNDLES. Both on-demand rows remain incorrectly optional:true."
+    },
+    {
+      "case": "PIM-013",
+      "surface": "Optional/extension catalog lists bundles with no backing package",
+      "status": "fail",
+      "classification": "new",
+      "fleet45_overlap": "new",
+      "oracle_ref": "packages/util/official-bundles/src/bundles.ts:58-82",
+      "candidate_ref": "rust/crates/util/official-bundles/src/units/u072b/mod.rs:95,104,148,176,189; rust/crates/client/ui-plugin-manager/src/units/u151a/page_model.rs:40; rust/crates/client/ui-plugin-manager/src/units/u153b/presentation.rs:74,87",
+      "evidence": "New at 71192adb (post-fleet55 edit): the catalog diff adds read-aloud-bundle and client-ui-connectors to OPTIONAL/EXTENSION/EXPERIMENTAL sets, but git ls-tree of the candidate packages/ tree contains neither package and the pinned oracle contains neither the packages nor the catalog entries. optional_exact_match flips from true (fleet55) to false."
+    },
+    {
+      "case": "PLUGIN-OPTIONAL-ELIGIBILITY",
+      "surface": "shipped OPTIONAL_BUNDLES eligibility (partial oracle eligibility repair)",
+      "status": "fail",
+      "classification": "changed",
+      "fleet45_overlap": "stale",
+      "oracle_ref": "packages/util/official-bundles/src/bundles.ts:58-82; packages/boot/plugin-manager/src/index.ts:525-533",
+      "candidate_ref": "rust/crates/util/official-bundles/src/units/u072b/mod.rs:84-108",
+      "evidence": "Changed at 71192adb: the fleet55 exact match regressed \u2014 rust OPTIONAL_BUNDLES now carries two extra entries (@deepseek-ai/dsh-read-aloud-bundle, @deepseek-ai/dsh-client-ui-connectors) absent from pinned oracle 4b399c39 and absent as packages in the candidate tree itself (see PIM-013). ON_DEMAND_BUNDLES still exactly matches oracle, but the wire optional boolean still misreports on-demand rows (PIM-012)."
+    },
+    {
+      "case": "PLUGIN-PACKAGE-METADATA",
+      "surface": "package-owned display metadata (title/description/icon) for shipped bundles in listBundles",
+      "status": "pass-static",
+      "classification": "new-positive",
+      "fleet45_overlap": "new",
+      "oracle_ref": "packages/boot/plugin-manager/src/index.ts (readBundles meta population); packages/util/official-bundles/src/bundles.ts:51-56",
+      "candidate_ref": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:589-660,2664-2702; rust/crates/client/ui-plugin-manager/src/units/u151a/page_view.rs:619-668",
+      "evidence": "Positive post-fleet55 change verified at 71192adb: list_bundles now resolves package-owned locale/icon metadata through PluginPackages::meta_of for shipped bundles missing meta, with a unit test asserting title/description/icon data-url; ui-plugin-manager artwork() now decodes embedded data:image base64 icons. This matches the oracle direction of package-owned Plugins artwork/copy and does not intersect any of the 18 residual defect surfaces."
+    }
+  ],
+  "defects": [
+    {
+      "id": "PIM-001",
+      "severity": "critical",
+      "surface": "Discover tab composition after enabling Custom plugin indexes",
+      "classification": "residual",
+      "fleet45_overlap": "stale",
+      "reproduction": "Install/enable the official Custom plugin indexes bundle (the oracle experimental plugin-market bundle), then open GPUI Plugins. Oracle inserts pluginMarket host service plus ui-plugin-market browser row and shows Installed/Discover. In the exact candidate dsh-gpui has no ui-plugin-market dependency and its tab vector is initialized empty and never mutated, so Discover cannot appear even when the bundle row is enabled.",
+      "oracle_ref": "packages/experimental/plugin-market-bundle/cordis.patch.yml:5-10; packages/client/ui-plugin-market/src/client/index.ts:55-57; packages/experimental/plugin-market-bundle/README.md:27,37",
+      "candidate_ref": "rust/apps/dsh-gpui/Cargo.toml:41; rust/apps/dsh-gpui/src/plugin_manager.rs:485-486,2170; rust/crates/client/ui-plugin-manager/src/units/u153c/slots.rs:6-16",
+      "evidence": "Re-verified at 71192adb: rust/apps/dsh-gpui/src/plugin_manager.rs blob is byte-identical to fleet55/fleet54/fleet45 (same git object); git grep for plugin_market/PluginMarket/plugin-market under rust/apps/dsh-gpui at the candidate commit returns zero hits; ledger ConfigLedger::default at line 485 and tabs Vec::new() at 486 unchanged. ui-plugin-manager slots.rs also byte-identical. Discover composition still absent.",
+      "reverification": "Re-verified at 71192adb: rust/apps/dsh-gpui/src/plugin_manager.rs blob is byte-identical to fleet55/fleet54/fleet45 (same git object); git grep for plugin_market/PluginMarket/plugin-market under rust/apps/dsh-gpui at the candidate commit returns zero hits; ledger ConfigLedger::default at line 485 and tabs Vec::new() at 486 unchanged. ui-plugin-manager slots.rs also byte-identical. Discover composition still absent.",
+      "reverified_commit": "71192adb8480ad4c6102f808a241edc620829e61"
+    },
+    {
+      "id": "PIM-002",
+      "severity": "high",
+      "surface": "Install log stream and oracle-shaped registry attempt/progress events",
+      "classification": "residual",
+      "fleet45_overlap": "stale",
+      "reproduction": "Start any requestId install and subscribe to plugin-manager/install-state plus plugin-manager/install-log. Rust emits only initial installing/cancelling state; no per-registry attempt metadata and no output chunks.",
+      "oracle_ref": "packages/boot/plugin-manager/src/index.ts:1039-1046,1223-1238",
+      "candidate_ref": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:211-220,1096-1099,1138-1149,1914",
+      "evidence": "Re-verified at 71192adb: PLUGIN_MANAGER_INSTALL_LOG_EVENT occurs only in its declaration at manager.rs:1914 (line shifted +8 by the additive list_bundles metadata hunk); the string on_output is absent from manager.rs; operation_options at 211-220 unchanged. No oracle-shaped attempt/progress events.",
+      "reverification": "Re-verified at 71192adb: PLUGIN_MANAGER_INSTALL_LOG_EVENT occurs only in its declaration at manager.rs:1914 (line shifted +8 by the additive list_bundles metadata hunk); the string on_output is absent from manager.rs; operation_options at 211-220 unchanged. No oracle-shaped attempt/progress events.",
+      "reverified_commit": "71192adb8480ad4c6102f808a241edc620829e61"
+    },
+    {
+      "id": "PIM-003",
+      "severity": "high",
+      "surface": "Cancellation state machine",
+      "classification": "residual",
+      "fleet45_overlap": "stale",
+      "reproduction": "Cancel during post-pnpm apply: TooLate is unreachable because applying is never assigned true. Cancel during pnpm: cancel_install returns before process exit/file restoration instead of awaiting the install result.",
+      "oracle_ref": "packages/boot/plugin-manager/src/index.ts:1104-1105,1133-1147",
+      "candidate_ref": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1100-1115,1325-1345",
+      "evidence": "Re-verified at 71192adb: applying:false at manager.rs:1105 remains the only assignment (no applying:true anywhere); cancel_install is still a synchronous pub fn at 1325 returning Cancelled/TooLate/NotRunning immediately instead of awaiting control.result as oracle index.ts:1139-1147 does.",
+      "reverification": "Re-verified at 71192adb: applying:false at manager.rs:1105 remains the only assignment (no applying:true anywhere); cancel_install is still a synchronous pub fn at 1325 returning Cancelled/TooLate/NotRunning immediately instead of awaiting control.result as oracle index.ts:1139-1147 does.",
+      "reverified_commit": "71192adb8480ad4c6102f808a241edc620829e61"
+    },
+    {
+      "id": "PIM-004",
+      "severity": "critical",
+      "surface": "Git/tarball install target resolution",
+      "classification": "residual",
+      "fleet45_overlap": "stale",
+      "reproduction": "With zzz-existing alphabetically last, install Git/tarball package aaa-plugin without an internal expected hint. Rust still falls back to zzz-existing as the result bundle/target instead of requiring exactly one before/after dependency delta.",
+      "oracle_ref": "packages/boot/plugin-manager/src/index.ts:1081-1090",
+      "candidate_ref": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1183-1215; rust/crates/boot/plugin-manager/src/units/u094c/operations.rs:927-1034",
+      "evidence": "Re-verified at 71192adb: manager.rs:1208 still falls back to dependencies.keys().last(); operations.rs blob is byte-identical to fleet55 and validates options.expected only at 945/1026 with no unconditional exactly-one dependency-delta check equivalent to oracle index.ts:1087-1090.",
+      "reverification": "Re-verified at 71192adb: manager.rs:1208 still falls back to dependencies.keys().last(); operations.rs blob is byte-identical to fleet55 and validates options.expected only at 945/1026 with no unconditional exactly-one dependency-delta check equivalent to oracle index.ts:1087-1090.",
+      "reverified_commit": "71192adb8480ad4c6102f808a241edc620829e61"
+    },
+    {
+      "id": "PIM-005",
+      "severity": "high",
+      "surface": "Registry inspection classification",
+      "classification": "residual",
+      "fleet45_overlap": "stale",
+      "reproduction": "Configure an unreachable primary registry and inspect a package. Rust reports not-found/no registry names rather than network with accurate attempt reasons.",
+      "oracle_ref": "packages/boot/plugin-manager/src/index.ts:663-674,897-925",
+      "candidate_ref": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:913-990",
+      "evidence": "Re-verified at 71192adb: inspect transport errors are still discarded with continue (manager.rs:938); terminal classification remains not-found with reason \"no registry names\" at 984. Oracle classifies not-found/network/unknown at index.ts:897-925.",
+      "reverification": "Re-verified at 71192adb: inspect transport errors are still discarded with continue (manager.rs:938); terminal classification remains not-found with reason \"no registry names\" at 984. Oracle classifies not-found/network/unknown at index.ts:897-925.",
+      "reverified_commit": "71192adb8480ad4c6102f808a241edc620829e61"
+    },
+    {
+      "id": "PIM-006",
+      "severity": "critical",
+      "surface": "Removal lifecycle guards and post-remove reload/publication",
+      "classification": "residual",
+      "fleet45_overlap": "residual",
+      "reproduction": "The fleet45 stop-profile and bundle-in-use reproductions are implemented, but startup-only removal still does not refresh/publish pluginPackages before reload, so package-resolution state remains stale in the overlapping no-HMR path.",
+      "oracle_ref": "packages/boot/plugin-manager/src/index.ts:1156-1187,1326-1349",
+      "candidate_ref": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:352-379,1367-1488",
+      "evidence": "Re-verified at 71192adb: no refreshPackages/refresh_packages/pluginPackages.refresh symbol exists anywhere in manager.rs; apply_reload at 352-379 unchanged (HMR reconcile or composed-row validation only). Removal lifecycle/post-remove publication unrepaired.",
+      "reverification": "Re-verified at 71192adb: no refreshPackages/refresh_packages/pluginPackages.refresh symbol exists anywhere in manager.rs; apply_reload at 352-379 unchanged (HMR reconcile or composed-row validation only). Removal lifecycle/post-remove publication unrepaired.",
+      "reverified_commit": "71192adb8480ad4c6102f808a241edc620829e61"
+    },
+    {
+      "id": "PIM-007",
+      "severity": "high",
+      "surface": "listVersions registry selection/classification",
+      "classification": "residual",
+      "fleet45_overlap": "stale",
+      "reproduction": "Install from a custom registry then call listVersions without explicit registry: Rust asks configured defaults, not original registry. Make one detail read fail: Rust returns a truncated successful list.",
+      "oracle_ref": "packages/boot/plugin-manager/src/index.ts:692-724,883-925",
+      "candidate_ref": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1242,1452-1463,1495-1660",
+      "evidence": "Re-verified at 71192adb: installed_from is written at 1242/1452-1463 but never read inside list_versions; detail lookup failure still breaks rather than failing/classifying as oracle index.ts:688-724.",
+      "reverification": "Re-verified at 71192adb: installed_from is written at 1242/1452-1463 but never read inside list_versions; detail lookup failure still breaks rather than failing/classifying as oracle index.ts:688-724.",
+      "reverified_commit": "71192adb8480ad4c6102f808a241edc620829e61"
+    },
+    {
+      "id": "PIM-008",
+      "severity": "critical",
+      "surface": "Registry update target precheck",
+      "classification": "residual",
+      "fleet45_overlap": "stale",
+      "reproduction": "Under HMR update to a nonexistent or non-bundle newer version. Oracle fails at step=check before removal; Rust removes the installed bundle before the install path can discover the target problem.",
+      "oracle_ref": "packages/boot/plugin-manager/src/index.ts:763-766,853-875",
+      "candidate_ref": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1694-1796",
+      "evidence": "Re-verified at 71192adb: update path before self.remove_bundle still contains no registry inspect/view or bundle-declaration precheck; oracle emits check-step failures before mutation at index.ts:755,784 and preflights target data at 853-875.",
+      "reverification": "Re-verified at 71192adb: update path before self.remove_bundle still contains no registry inspect/view or bundle-declaration precheck; oracle emits check-step failures before mutation at index.ts:755,784 and preflights target data at 853-875.",
+      "reverified_commit": "71192adb8480ad4c6102f808a241edc620829e61"
+    },
+    {
+      "id": "PIM-009",
+      "severity": "critical",
+      "surface": "Update progress/recovery semantics",
+      "classification": "residual",
+      "fleet45_overlap": "stale",
+      "reproduction": "Update a Git bundle while its host is unreachable: oracle refuses before removal; Rust has no host precheck. Subscribe to update-state: no Rust events exist.",
+      "oracle_ref": "packages/boot/plugin-manager/src/index.ts:746-807",
+      "candidate_ref": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1654-1871,1916",
+      "evidence": "Re-verified at 71192adb: PLUGIN_MANAGER_UPDATE_STATE_EVENT occurs only at declaration line 1916; zero emit sites. No Git reachability precheck in the update path, unlike oracle index.ts:746-807.",
+      "reverification": "Re-verified at 71192adb: PLUGIN_MANAGER_UPDATE_STATE_EVENT occurs only at declaration line 1916; zero emit sites. No Git reachability precheck in the update path, unlike oracle index.ts:746-807.",
+      "reverified_commit": "71192adb8480ad4c6102f808a241edc620829e61"
+    },
+    {
+      "id": "PIM-010",
+      "severity": "high",
+      "surface": "Git spec-host preflight",
+      "classification": "residual",
+      "fleet45_overlap": "stale",
+      "reproduction": "Install a GitHub spec while github.com is blocked. Oracle stops before pnpm with failedAt=spec-host and diagnostics; Rust proceeds directly to pnpm.",
+      "oracle_ref": "packages/boot/plugin-manager/src/index.ts:1000-1046",
+      "candidate_ref": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1078-1180; rust/crates/boot/plugin-manager/src/units/u094a/git_transport.rs:52",
+      "evidence": "Re-verified at 71192adb: git grep choose_git_transport across rust/ at the candidate commit hits only git_transport.rs:52 (definition) and u094a/mod.rs:25 (re-export); zero invocations in manager.rs/operations.rs (operations.rs byte-identical to fleet55). Oracle invokes checkGithubConnection at index.ts:1006 and chooseGitTransport at 1029 before pnpm.",
+      "reverification": "Re-verified at 71192adb: git grep choose_git_transport across rust/ at the candidate commit hits only git_transport.rs:52 (definition) and u094a/mod.rs:25 (re-export); zero invocations in manager.rs/operations.rs (operations.rs byte-identical to fleet55). Oracle invokes checkGithubConnection at index.ts:1006 and chooseGitTransport at 1029 before pnpm.",
+      "reverified_commit": "71192adb8480ad4c6102f808a241edc620829e61"
+    },
+    {
+      "id": "PIM-011",
+      "severity": "high",
+      "surface": "Install enabled=false is ignored by service-layer autoactivation",
+      "classification": "residual",
+      "fleet45_overlap": "new",
+      "reproduction": "Call pluginManager/installBundle with options.enabled=false for a valid bundle. Oracle leaves it unselected because service-run pnpm suppresses CLI autoactivation; Rust leaves activate_new_bundles at the default, so run_plugin_command selects the new dependency before the manager reaches its enabled conditional.",
+      "oracle_ref": "packages/boot/plugin-manager/src/index.ts:1110-1117,1223-1238",
+      "candidate_ref": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:211-220,1124,1450; rust/crates/boot/plugin-manager/src/units/u094c/operations.rs:717-785,1079-1096",
+      "evidence": "Re-verified at 71192adb: install path sets package_options.cancellation at 1124 but never activate_new_bundles=false; the only activate_new_bundles assignment remains removal-only at manager.rs:1450. operations.rs:1079 autoactivates unless Some(false) (file byte-identical), while oracle service pnpm always passes activateNewBundles:false at index.ts:1234.",
+      "reverification": "Re-verified at 71192adb: install path sets package_options.cancellation at 1124 but never activate_new_bundles=false; the only activate_new_bundles assignment remains removal-only at manager.rs:1450. operations.rs:1079 autoactivates unless Some(false) (file byte-identical), while oracle service pnpm always passes activateNewBundles:false at index.ts:1234.",
+      "reverified_commit": "71192adb8480ad4c6102f808a241edc620829e61"
+    },
+    {
+      "id": "PAM-D1",
+      "severity": "high",
+      "surface": "Live HMR activation",
+      "classification": "residual",
+      "fleet45_overlap": "stale",
+      "reproduction": "Launch a standard profile with hmr and call setBundleEnabled/setPluginEnabled. Production still activates @deepseek-ai/dsh-hmr as a legacy admission and no native Hmr service is registered, so the manager behaves as no-HMR.",
+      "oracle_ref": "packages/bundle/base/cordis.patch.yml:27-30; packages/boot/plugin-manager/src/index.ts:1357-1366",
+      "candidate_ref": "rust/crates/boot/app-boot/src/units/u093a/inventory.rs:434-437; rust/crates/boot/app-boot/src/units/u093a/mod.rs:96-105; rust/apps/dsh/src/runtime_boot.rs:445-470; rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:2288-2315",
+      "evidence": "Re-verified at 71192adb: inventory.rs, app-boot mod.rs, runtime_boot.rs blobs are byte-identical to fleet55; inventory.rs:435 still legacy-admits @deepseek-ai/dsh-hmr and no native Hmr factory is registered, so production still resolves NoHmr while the manager looks for a concrete dsh_boot_hmr::Hmr.",
+      "reverification": "Re-verified at 71192adb: inventory.rs, app-boot mod.rs, runtime_boot.rs blobs are byte-identical to fleet55; inventory.rs:435 still legacy-admits @deepseek-ai/dsh-hmr and no native Hmr factory is registered, so production still resolves NoHmr while the manager looks for a concrete dsh_boot_hmr::Hmr.",
+      "reverified_commit": "71192adb8480ad4c6102f808a241edc620829e61"
+    },
+    {
+      "id": "PAM-D2",
+      "severity": "high",
+      "surface": "Truthful overridden row result",
+      "classification": "residual",
+      "fleet45_overlap": "stale",
+      "reproduction": "Use a higher-priority layer forcing the opposite row state, call setPluginEnabled, and compare application with oracle.",
+      "oracle_ref": "packages/boot/plugin-manager/src/index.ts:937-946",
+      "candidate_ref": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:1019-1076",
+      "evidence": "Re-verified at 71192adb: ChangeApplication::Overridden has zero occurrences in manager.rs at the candidate commit; set_plugin_enabled writes/reloads/emits/returns without rereading row state, unlike oracle index.ts:937-946.",
+      "reverification": "Re-verified at 71192adb: ChangeApplication::Overridden has zero occurrences in manager.rs at the candidate commit; set_plugin_enabled writes/reloads/emits/returns without rereading row state, unlike oracle index.ts:937-946.",
+      "reverified_commit": "71192adb8480ad4c6102f808a241edc620829e61"
+    },
+    {
+      "id": "PAM-D3",
+      "severity": "high",
+      "surface": "Management bundle protection",
+      "classification": "residual",
+      "fleet45_overlap": "stale",
+      "reproduction": "Call pluginManager/setBundleEnabled enabled=false for a bundle containing plugin-manager or hmr. Oracle refuses management-required before persistence; Rust persists removal.",
+      "oracle_ref": "packages/boot/plugin-manager/src/index.ts:1291-1317",
+      "candidate_ref": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:992-1017",
+      "evidence": "Re-verified at 71192adb: set_bundle_enabled body (992-1017) goes straight to persist_bundle_selection with no ManagementRequired/protectsManager refusal; the ManagementRequired check at 1032 is inside set_plugin_enabled (plugin-level) and existed identically in fleet55. Oracle refuses management-bundle disable at index.ts:1292 before persistence.",
+      "reverification": "Re-verified at 71192adb: set_bundle_enabled body (992-1017) goes straight to persist_bundle_selection with no ManagementRequired/protectsManager refusal; the ManagementRequired check at 1032 is inside set_plugin_enabled (plugin-level) and existed identically in fleet55. Oracle refuses management-bundle disable at index.ts:1292 before persistence.",
+      "reverified_commit": "71192adb8480ad4c6102f808a241edc620829e61"
+    },
+    {
+      "id": "PAM-D4",
+      "severity": "high",
+      "surface": "Enable-time platform/compatibility/bundle-patch validation",
+      "classification": "residual",
+      "fleet45_overlap": "stale",
+      "reproduction": "Directly enable an unsupported-platform, incompatible, or malformed-patch bundle. Oracle refuses before persistence; Rust can persist then fail/restart.",
+      "oracle_ref": "packages/boot/plugin-manager/src/index.ts:1278-1289",
+      "candidate_ref": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:226-270,992-1017",
+      "evidence": "Re-verified at 71192adb: persist_bundle_selection at 226-270 unchanged (before the additive hunk) and still checks only readability/presence of the bundle patch; no pre-write assert_bundle_platform/evaluate_plugin_compatibility/composed-row validation equivalent to oracle index.ts:1278-1289.",
+      "reverification": "Re-verified at 71192adb: persist_bundle_selection at 226-270 unchanged (before the additive hunk) and still checks only readability/presence of the bundle patch; no pre-write assert_bundle_platform/evaluate_plugin_compatibility/composed-row validation equivalent to oracle index.ts:1278-1289.",
+      "reverified_commit": "71192adb8480ad4c6102f808a241edc620829e61"
+    },
+    {
+      "id": "PAM-D5",
+      "severity": "high",
+      "surface": "Plugin-contributed settings/configuration visibility",
+      "classification": "residual",
+      "fleet45_overlap": "stale",
+      "reproduction": "Install/enable a bundle contributing plugins.row.config, plugins.bundle.config, or settings.section. GPUI composition has no generic ledger population, so the contribution is invisible.",
+      "oracle_ref": "packages/client/ui-plugin-manager/src/client/config-ledger.ts:52-95",
+      "candidate_ref": "rust/apps/dsh-gpui/src/plugin_manager.rs:485,777-827,1406-1510",
+      "evidence": "Re-verified at 71192adb: GPUI plugin_manager.rs blob byte-identical to fleet55/fleet45; ConfigLedger::default at 485, no ConfigLedgerSource use, hard-coded rebuild_official_items mappings remain. The new ui-plugin-manager artwork/page_view changes are presentation-only and do not populate any generic configuration ledger.",
+      "reverification": "Re-verified at 71192adb: GPUI plugin_manager.rs blob byte-identical to fleet55/fleet45; ConfigLedger::default at 485, no ConfigLedgerSource use, hard-coded rebuild_official_items mappings remain. The new ui-plugin-manager artwork/page_view changes are presentation-only and do not populate any generic configuration ledger.",
+      "reverified_commit": "71192adb8480ad4c6102f808a241edc620829e61"
+    },
+    {
+      "id": "PAM-D6",
+      "severity": "medium",
+      "surface": "Startup-only/no-HMR package-resolution publication",
+      "classification": "residual",
+      "fleet45_overlap": "stale",
+      "reproduction": "In a startup-only profile enable a bundle. Oracle refreshes package resolution before reload; Rust only validates composition, and PAM-D1 makes production effectively no-HMR.",
+      "oracle_ref": "packages/boot/plugin-manager/src/index.ts:1326-1349",
+      "candidate_ref": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:352-379,1984-2025,2315-2330",
+      "evidence": "Re-verified at 71192adb: no refresh_packages/publishAndReload implementation or call anywhere in manager.rs; apply_reload at 352-379 either invokes HMR or validates composed rows, and PAM-D1 makes production effectively no-HMR.",
+      "reverification": "Re-verified at 71192adb: no refresh_packages/publishAndReload implementation or call anywhere in manager.rs; apply_reload at 352-379 either invokes HMR or validates composed rows, and PAM-D1 makes production effectively no-HMR.",
+      "reverified_commit": "71192adb8480ad4c6102f808a241edc620829e61"
+    },
+    {
+      "id": "PIM-012",
+      "severity": "medium",
+      "surface": "On-demand bundles are misreported as optional after the eligibility fix",
+      "classification": "residual",
+      "fleet45_overlap": "stale",
+      "reproduction": "Call pluginManager/listBundles on an installation carrying the official catalog. For @deepseek-ai/dsh-subagent-claude-code or @deepseek-ai/dsh-subagent-codex, oracle readBundles computes optional solely from OPTIONAL_BUNDLES and therefore returns optional:false while official/installTarget come from OFFICIAL_ON_DEMAND_CATALOG. Exact candidate RustOfficialCatalog.optional_bundles() chains ON_DEMAND_BUNDLES into the same set used for the wire optional boolean, so both on-demand rows are incorrectly optional:true. The shipped OPTIONAL_BUNDLES side is fixed, but the on-demand side remains oracle-incompatible.",
+      "oracle_ref": "packages/boot/plugin-manager/src/index.ts:525-533; packages/util/official-bundles/src/bundles.ts:58-82",
+      "candidate_ref": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:596,2102-2106; rust/crates/util/official-bundles/src/units/u072b/mod.rs:84-108",
+      "evidence": "Re-verified at 71192adb: manager.rs:596 still assigns the wire optional boolean directly from config.optional_bundles, and lines 2102-2106 still chain ON_DEMAND_BUNDLES into that set. Oracle index.ts:529 uses only OPTIONAL_BUNDLES. Both on-demand rows remain incorrectly optional:true.",
+      "reverification": "Re-verified at 71192adb: manager.rs:596 still assigns the wire optional boolean directly from config.optional_bundles, and lines 2102-2106 still chain ON_DEMAND_BUNDLES into that set. Oracle index.ts:529 uses only OPTIONAL_BUNDLES. Both on-demand rows remain incorrectly optional:true.",
+      "reverified_commit": "71192adb8480ad4c6102f808a241edc620829e61"
+    },
+    {
+      "id": "PIM-013",
+      "severity": "medium",
+      "surface": "Optional/extension catalog lists bundles with no backing package",
+      "classification": "new",
+      "fleet45_overlap": "new",
+      "reproduction": "Compare rust/crates/util/official-bundles OPTIONAL_BUNDLES/EXTENSION_BUNDLES/EXPERIMENTAL_BUNDLES at 71192adb with the candidate packages tree and the pinned oracle. @deepseek-ai/dsh-read-aloud-bundle and @deepseek-ai/dsh-client-ui-connectors appear in the rust catalog (and in ui-plugin-manager presentation/extension ranking) but no such package exists anywhere in the candidate repository (git grep across the full tree hits only the 4 rust catalog/presentation files) nor in the pinned TS oracle 4b399c39. listBundles will offer phantom rows whose install/enable cannot compose a real bundle patch; against the pinned oracle the OPTIONAL_BUNDLES arrays no longer exactly match.",
+      "oracle_ref": "packages/util/official-bundles/src/bundles.ts:58-82",
+      "candidate_ref": "rust/crates/util/official-bundles/src/units/u072b/mod.rs:95,104,148,176,189; rust/crates/client/ui-plugin-manager/src/units/u151a/page_model.rs:40; rust/crates/client/ui-plugin-manager/src/units/u153b/presentation.rs:74,87",
+      "evidence": "New at 71192adb (post-fleet55 edit): the catalog diff adds read-aloud-bundle and client-ui-connectors to OPTIONAL/EXTENSION/EXPERIMENTAL sets, but git ls-tree of the candidate packages/ tree contains neither package and the pinned oracle contains neither the packages nor the catalog entries. optional_exact_match flips from true (fleet55) to false.",
+      "reverification": "New at 71192adb (post-fleet55 edit): the catalog diff adds read-aloud-bundle and client-ui-connectors to OPTIONAL/EXTENSION/EXPERIMENTAL sets, but git ls-tree of the candidate packages/ tree contains neither package and the pinned oracle contains neither the packages nor the catalog entries. optional_exact_match flips from true (fleet55) to false.",
+      "reverified_commit": "71192adb8480ad4c6102f808a241edc620829e61"
+    }
+  ],
+  "positive_changes": [
+    {
+      "surface": "package-owned display metadata in listBundles + embedded artwork decoding",
+      "classification": "new-positive",
+      "evidence": {
+        "candidate_commit": "71192adb8480ad4c6102f808a241edc620829e61",
+        "candidate_ref": "rust/crates/boot/plugin-manager/src/units/u094b/manager.rs:589-660,2664-2702; rust/crates/client/ui-plugin-manager/src/units/u151a/page_view.rs:619-668",
+        "note": "Post-fleet55 additive hunk: shipped bundles gain package-owned locale title/description and base64 icon data-urls through PluginPackages::meta_of, with a unit test; ui-plugin-manager artwork() decodes data:image base64. Presentation/metadata only; no defect surface intersected."
+      }
+    }
+  ],
+  "eligibility_comparison": {
+    "candidate_commit": "71192adb8480ad4c6102f808a241edc620829e61",
+    "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+    "rust_optional": [
+      "@deepseek-ai/dsh-cua-bundle",
+      "@deepseek-ai/dsh-cua-mcp",
+      "@deepseek-ai/dsh-timeline",
+      "@deepseek-ai/dsh-experimental-session-search",
+      "@deepseek-ai/dsh-experimental-ralph-bundle",
+      "@deepseek-ai/dsh-experimental-terminal-bundle",
+      "@deepseek-ai/dsh-experimental-badge-skill-bundle",
+      "@deepseek-ai/dsh-experimental-session-titles-bundle",
+      "@deepseek-ai/dsh-experimental-voice-input-bundle",
+      "@deepseek-ai/dsh-read-aloud-bundle",
+      "@deepseek-ai/dsh-experimental-cot-translation-bundle",
+      "@deepseek-ai/dsh-experimental-auto-review",
+      "@deepseek-ai/dsh-experimental-inspector-profile",
+      "@deepseek-ai/dsh-experimental-liveshare",
+      "@deepseek-ai/dsh-experimental-plugin-market-bundle",
+      "@deepseek-ai/dsh-experimental-tool-worktree",
+      "@deepseek-ai/dsh-experimental-forge-bundle",
+      "@deepseek-ai/dsh-deepseek-chat-import",
+      "@deepseek-ai/dsh-client-ui-connectors"
+    ],
+    "oracle_optional": [
+      "@deepseek-ai/dsh-cua-bundle",
+      "@deepseek-ai/dsh-cua-mcp",
+      "@deepseek-ai/dsh-timeline",
+      "@deepseek-ai/dsh-experimental-session-search",
+      "@deepseek-ai/dsh-experimental-ralph-bundle",
+      "@deepseek-ai/dsh-experimental-terminal-bundle",
+      "@deepseek-ai/dsh-experimental-badge-skill-bundle",
+      "@deepseek-ai/dsh-experimental-session-titles-bundle",
+      "@deepseek-ai/dsh-experimental-voice-input-bundle",
+      "@deepseek-ai/dsh-experimental-cot-translation-bundle",
+      "@deepseek-ai/dsh-experimental-auto-review",
+      "@deepseek-ai/dsh-experimental-inspector-profile",
+      "@deepseek-ai/dsh-experimental-liveshare",
+      "@deepseek-ai/dsh-experimental-plugin-market-bundle",
+      "@deepseek-ai/dsh-experimental-tool-worktree",
+      "@deepseek-ai/dsh-experimental-forge-bundle",
+      "@deepseek-ai/dsh-deepseek-chat-import"
+    ],
+    "rust_on_demand": [
+      "@deepseek-ai/dsh-subagent-claude-code",
+      "@deepseek-ai/dsh-subagent-codex"
+    ],
+    "oracle_on_demand": [
+      "@deepseek-ai/dsh-subagent-claude-code",
+      "@deepseek-ai/dsh-subagent-codex"
+    ],
+    "optional_exact_match": false,
+    "on_demand_exact_match": true,
+    "rust_optional_minus_oracle": [
+      "@deepseek-ai/dsh-read-aloud-bundle",
+      "@deepseek-ai/dsh-client-ui-connectors"
+    ],
+    "oracle_optional_minus_rust": []
+  },
+  "artifact_notes": [
+    "Static evidence is exact-commit git object evidence, not mutable checkout evidence.",
+    "No binaries, node_modules, payload caches, extraction trees, target dirs, or large runtime state copied.",
+    "Runtime lock never stolen; acquisition loop with 25-minute deadline ran in background."
+  ],
+  "defect_count": 19
+}

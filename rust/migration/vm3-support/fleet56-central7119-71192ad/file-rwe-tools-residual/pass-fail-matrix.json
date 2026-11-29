@@ -1,0 +1,101 @@
+{
+  "generated_at": "2026-11-29T13:33:07.042566Z",
+  "candidate_commit": "71192adb8480ad4c6102f808a241edc620829e61",
+  "rows": [
+    {
+      "check": "binary manifest exact candidate, sha256, size, mtime",
+      "result": "pass",
+      "evidence": "binary-verification.json exact_match=true for dsh and dsh-gpui"
+    },
+    {
+      "check": "static inspection uses exact candidate git-show source",
+      "result": "pass",
+      "evidence": "candidate-rwe-excerpts.txt; static-analysis.json; candidate-vs-fleet55-file-hashes.json"
+    },
+    {
+      "check": "production read/write/edit tools present in request/header",
+      "result": "pass",
+      "evidence": "runtime-summary.json analysis.wire_schema_properties"
+    },
+    {
+      "check": "write/edit sandbox escalation schema matches oracle",
+      "result": "fail",
+      "defect": "RWE-NEW-01 / fleet45 RWE-08",
+      "evidence": "runtime write content,file_path and edit file_path,new_string,old_string,replace_all only; bash has sandbox_permissions+justification"
+    },
+    {
+      "check": "read/write/edit system-prompt guidance reaches durable/model-facing prompt",
+      "result": "fail",
+      "defect": "RWE-04",
+      "evidence": "runtime first system seq 7 content_count=0 sections=[] text_length=0; desktop composition statically excludes full profile systemPrompt"
+    },
+    {
+      "check": "read/write/edit presentationMeta survives into durable tool/result meta",
+      "result": "fail",
+      "defect": "RWE-03",
+      "evidence": "runtime rwe_result_meta_values all null, has_any_rwe_presentation_meta=false"
+    },
+    {
+      "check": "read/write/edit presenter callbacks survive mirror",
+      "result": "fail-static-mechanical",
+      "defect": "RWE-03",
+      "evidence": "js_mirror.rs:311-312 hardcodes present_call/present_result None"
+    },
+    {
+      "check": "read isConcurrencySafe survives mirror",
+      "result": "fail-static-mechanical",
+      "defect": "RWE-NEW-02",
+      "evidence": "oracle read.ts:137; js_mirror.rs:310 hardcodes None"
+    },
+    {
+      "check": "ordinary write/edit execution and durable filesystem effect",
+      "result": "fail",
+      "defect": "RWE-NEW-04",
+      "evidence": "runtime write/edit errors this.ctx.sandboxPolicy.resolve is not a function; probe_file_exists=false"
+    },
+    {
+      "check": "read execution for existing files",
+      "result": "pass",
+      "evidence": "runtime capped/big successful"
+    },
+    {
+      "check": "large-file streaming behavior",
+      "result": "pass",
+      "defect": "fleet45 RWE-01 externally fixed",
+      "evidence": "runtime big_read_result success; no FS_TOO_LARGE; exact continuation footer"
+    },
+    {
+      "check": "byte-cap footer behavior",
+      "result": "pass",
+      "defect": "fleet45 RWE-02 externally fixed",
+      "evidence": "runtime capped_read_result has_output_capped_footer=true and exact tail"
+    },
+    {
+      "check": "astral UTF-16 boundary behavior",
+      "result": "fail",
+      "defect": "RWE-NEW-03 / fleet45 RWE-07 residual changed",
+      "evidence": "runtime astral timeout after 300s; static node_worker.rs:303-315,7322 + serde_json lone-surrogate rejection"
+    },
+    {
+      "check": "outside-workspace write enforcement",
+      "result": "inconclusive-fail-closed-by-earlier-defect",
+      "evidence": "outside write hit sandboxPolicy projection failure before policy check; outside_file_exists=false"
+    },
+    {
+      "check": "standard preset apply_patch exposure matches oracle",
+      "result": "fail-adjacent-not-counted",
+      "defect": "RWE-ADJ-01",
+      "evidence": "candidate standard.patch.yml:27-30 true vs oracle standard.patch.yml:27-31 false; runtime wire includes apply_patch"
+    },
+    {
+      "check": "post-fleet55 transcript/error changes alter RWE card model behavior",
+      "result": "pass-no-lane-impact",
+      "evidence": "u127a/u127b card blobs byte-identical to fleet55; transcript diff concerns question replies and turn-error rows, not read/write/edit meta recovery"
+    },
+    {
+      "check": "runtime process tree shutdown, temp cleanup, lock release",
+      "result": "pass",
+      "evidence": "runtime-summary shutdown_returncode=0; runtime-evidence runtime_lock_released; /tmp/dsh56-rwe-fehlis6e removed"
+    }
+  ]
+}

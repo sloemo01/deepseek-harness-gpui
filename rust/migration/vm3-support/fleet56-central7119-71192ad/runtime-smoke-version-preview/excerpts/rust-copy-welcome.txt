@@ -1,0 +1,36 @@
+300:     ("retryInitialDelay", "Initial delay (ms)"),
+301:     ("retryJitter", "Jitter ratio"),
+302:     ("retryMaxDelay", "Max delay (ms)"),
+303:     ("retryMaxRetries", "Max retries"),
+304:     ("retryModeAlways", "All errors"),
+305:     ("retryModeDefault", "Default ({mode})"),
+306:     ("retryModeNormal", "Transient errors"),
+307:     ("retryPolicy", "Retry policy"),
+308:     ("retryValueInteger", "Enter a whole number."),
+309:     ("retryValueMax", "Must be at most {max}."),
+310:     ("retryValueMin", "Must be at least {min}."),
+311:     ("retryValueNumber", "Enter a number."),
+312:     ("retryValuePositive", "Must be greater than 0."),
+313:     ("savedProvider", "Saved {provider}."),
+314:     ("settingsPathUnresolvable", "unresolvable settings path"),
+315:     ("title", "Models"),
+316:     (
+317:         "welcomeBody",
+318:         "DeepSeek Harness 0.2 is still in preview, and many areas need continued improvement and refinement. We welcome feedback and suggestions from all developers and users. The new desktop app now targets a broad range of users, while developer-related advanced features can be enabled in the settings. DeepSeek Harness’s product features and plugin APIs are expected to continue rapid iteration and evolution, and will gradually stabilize over time.\n\nWe look forward to exploring the limits of intelligence together with users and developers around the world, building on open-source, reusable, and composable infrastructure. We welcome everyone to bring their ideas to life with DeepSeek Harness and participate in the community to enrich the plugin ecosystem.",
+319:     ),
+320:     ("welcomeContinue", "Continue"),
+321:     (
+322:         "welcomeError",
+323:         "The acknowledgement could not be saved. Please try again.",
+324:     ),
+325:     ("welcomeTitle", "Preview Notice"),
+326: ];
+327: 
+328: const ZH: &[(&str, &str)] = &[
+329:     ("accountSignedIn", "已登录"),
+330:     ("add", "添加模型提供商"),
+331:     ("addCatalog", "第三方模型提供商"),
+332:     ("addCatalogExhausted", "目录中的提供商都已添加。"),
+333:     (
+334:         "addCatalogHint",
+335:         "从内置目录中选择 OpenAI、Anthropic、Kimi 等提供商，填入其 API 密钥即可使用。",

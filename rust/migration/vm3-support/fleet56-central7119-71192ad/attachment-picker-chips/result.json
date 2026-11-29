@@ -1,0 +1,49 @@
+{
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/attachment-picker-chips",
+  "artifacts_index": "artifact-inventory.json",
+  "binary_built_at": "2026-11-29T13:05:31.842708+00:00",
+  "binary_sha256": "965e85259f389591618204ccfee23d5094fd0c920e309c7a8c6d54995f8f1461",
+  "binary_verified": true,
+  "candidate_commit": "71192adb8480ad4c6102f808a241edc620829e61",
+  "central_commit": "71192adb8480ad4c6102f808a241edc620829e61",
+  "defect_count": 11,
+  "defect_ids": [
+    "APC-001",
+    "APC-002",
+    "APC-005",
+    "APC-007",
+    "APC-008",
+    "APC-009",
+    "APC-010",
+    "APC-011",
+    "APC-012",
+    "APC-014",
+    "APC-015"
+  ],
+  "fixed_revalidated_count": 4,
+  "fleet45_overlap": {
+    "fixed": 4,
+    "new": 0,
+    "residual": 11,
+    "stale": 0
+  },
+  "generated_utc": "2026-11-29T13:32:46.155717Z",
+  "lane": "attachment-picker-chips",
+  "runtime_finished_utc": "2026-11-29T13:30:54.965667Z",
+  "runtime_launch": {
+    "binary": "/Users/devin/dsh-fleet56-runtime/dsh-gpui",
+    "launch_utc": "2026-11-29T13:30:10.416784Z",
+    "pid": 87428
+  },
+  "runtime_status": "completed",
+  "static_staleness": {
+    "blocks_changed": [],
+    "files_changed": [
+      "rust/apps/dsh-gpui/src/main.rs",
+      "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs",
+      "rust/crates/api/session-controller/src/units/u002/composer.rs"
+    ]
+  },
+  "status": "fail",
+  "summary": "Fail: all 11 fleet55 attachment picker/chip/upload-admission defects remain residual at exact 71192adb. Lane-relevant GPUI blocks and InputBarFacts are byte-identical to fleet55; fleet56 diffs are unrelated question-reply/settings/request-context changes plus one debug selector. No File picker row/binding, pathful files upload rather than become references, directories vanish, removal does not cancel, refusal/access/concurrency/admission gates remain incorrect."
+}

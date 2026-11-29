@@ -1,0 +1,12 @@
+$ git grep -n -E permissionPresets/set|PermissionSetEndpoint|set_preset candidate -- rust/apps rust/crates
+71192adb8480ad4c6102f808a241edc620829e61:rust/apps/dsh-gpui/src/main.rs:3691:        "permissionPresets/set" => named(method, args, &["request"]),
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/experimental/liveshare/src/units/u049d/endpoint_classification.rs:217:        "permissionPresets/set" => ViewerEndpointClass::OwnerOnly,
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/experimental/liveshare/src/units/u049d/endpoint_classification.rs:586:    ("permissionPresets/set", ViewerEndpointClass::OwnerOnly),
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/interaction/permission-presets/src/units/u006b/service.rs:697:    pub fn set_preset(
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/interaction/permission-presets/src/units/u006b/service/tests.rs:867:        .set_preset(&PermissionPresetSetRequest {
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/interaction/permission-presets/src/units/u006b/service/tests.rs:886:        .set_preset(&PermissionPresetSetRequest {
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/interaction/permission-presets/src/units/u006b/service/tests.rs:904:        .set_preset(&PermissionPresetSetRequest {
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/interaction/permission-presets/src/units/u006b/service/tests.rs:917:        .set_preset(&PermissionPresetSetRequest {
+71192adb8480ad4c6102f808a241edc620829e61:rust/crates/interaction/permission-presets/src/units/u006b/service/tests.rs:938:        .set_preset(&PermissionPresetSetRequest {
+
+interpretation: only GPUI consumer, liveshare classifier, service implementation/tests; no production endpoint registration

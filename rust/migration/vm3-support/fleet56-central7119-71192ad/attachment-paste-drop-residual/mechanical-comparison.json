@@ -1,0 +1,76 @@
+{
+  "generated_at": "2026-11-29T13:09:45.983061Z",
+  "candidate": "71192adb8480ad4c6102f808a241edc620829e61",
+  "fleet55_baseline": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+  "conclusion": "All behavior-bearing attachment paste/drop/upload/chip/failure/echo sections in main.rs are byte-identical to fleet55. The only input_bar.rs delta is a debug_selector attribute. The main.rs delta concerns question-reply copy feedback, remote-connection settings test expectations, and composer-width test synchronization; it does not alter attachment behavior.",
+  "main_relevant_sections": [
+    {
+      "section": "attachment_struct",
+      "byte_identical": true,
+      "bytes": 772,
+      "fleet55_sha256": "04a76fb0e116253d47a83e570324cfd0b9544674107caf9d23da0b9424707d3e",
+      "candidate_sha256": "04a76fb0e116253d47a83e570324cfd0b9544674107caf9d23da0b9424707d3e"
+    },
+    {
+      "section": "upload_error_mapping",
+      "byte_identical": true,
+      "bytes": 2279,
+      "fleet55_sha256": "7053c984c297a30ae137a995f399c38d5d5aabcebbcf6184e6d847f95f9f5077",
+      "candidate_sha256": "7053c984c297a30ae137a995f399c38d5d5aabcebbcf6184e6d847f95f9f5077"
+    },
+    {
+      "section": "settled_receipt_failure_branch",
+      "byte_identical": true,
+      "bytes": 1197,
+      "fleet55_sha256": "33383ed89bcfe54867f55806e4145bed14da69543b056aa5843fe525a5535b9e",
+      "candidate_sha256": "33383ed89bcfe54867f55806e4145bed14da69543b056aa5843fe525a5535b9e"
+    },
+    {
+      "section": "sync_projection_refusal",
+      "byte_identical": true,
+      "bytes": 2533,
+      "fleet55_sha256": "e30ffc439a4b78722b05a7e682613addec3398e4c248036cced0d5f621aed82a",
+      "candidate_sha256": "e30ffc439a4b78722b05a7e682613addec3398e4c248036cced0d5f621aed82a"
+    },
+    {
+      "section": "intake_paths_gate_dirs",
+      "byte_identical": true,
+      "bytes": 4578,
+      "fleet55_sha256": "ac6e3064511e4b4a2ad7e8496e7763f60aa9400712eef404ab111aac10a21e57",
+      "candidate_sha256": "ac6e3064511e4b4a2ad7e8496e7763f60aa9400712eef404ab111aac10a21e57"
+    },
+    {
+      "section": "start_upload_receipt_payload",
+      "byte_identical": true,
+      "bytes": 1587,
+      "fleet55_sha256": "61784d0a9bc6a56a463f2e43aae57d7c07f45f1805e43de1d214ea404d8b79cd",
+      "candidate_sha256": "61784d0a9bc6a56a463f2e43aae57d7c07f45f1805e43de1d214ea404d8b79cd"
+    },
+    {
+      "section": "submit_echo_copy",
+      "byte_identical": true,
+      "bytes": 5882,
+      "fleet55_sha256": "04813b75109602bce191b5d90259ae6bbe50173b6c23ecf719b1a5c0443e108b",
+      "candidate_sha256": "04813b75109602bce191b5d90259ae6bbe50173b6c23ecf719b1a5c0443e108b"
+    }
+  ],
+  "input_bar_delta_zero_context": "main-inputbar-fleet55-to-candidate-zero-context.diff",
+  "changed_lines_matching_attachment_terms": [
+    "+            .debug_selector(|| \"composer-card\".into())"
+  ],
+  "changed_line_count": 107,
+  "relevant_non_main_files": "file-hash-comparison.json",
+  "full_diff_scan": {
+    "changed_file_count": 32,
+    "changed_files_artifact": "fleet55-to-candidate-all-files.txt",
+    "attachment_term_changed_lines_artifact": "fleet55-to-candidate-attachment-term-diff-lines.txt",
+    "attachment_term_matches": [
+      "+        drop(controller);",
+      "+        drop(backend);",
+      "+        drop(backend);",
+      "+                        &mut projection.dropped_rows,",
+      "+            on:drop=move |event| {"
+    ],
+    "interpretation": "The only broad attachment-term matches are Rust ownership drops, transcript dropped-row accounting, and a Models settings drag-reorder on:drop handler. None is composer file/image paste, file drop intake, attachment upload, dedup, chip failure, or echo behavior. session-controller composer.rs changes record model request context/catalog metadata only."
+  }
+}

@@ -1,0 +1,174 @@
+{
+ "generated_at": "2026-11-29T13:13:10Z",
+ "candidate": "71192adb8480ad4c6102f808a241edc620829e61",
+ "oracle": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+ "method": "immutable git show/git grep probes; line-bearing excerpts in excerpts/*-current.txt",
+ "probes": {
+  "production_shell_uses_policy_renderer": {
+   "passed": false,
+   "evidence": "main.rs imports u115a.transcript rows at 108-113; no ChatChrome/render_chat/presentation policy reference in rust/apps/dsh-gpui/src/main.rs",
+   "candidate_refs": [
+    "rust/apps/dsh-gpui/src/main.rs:108-113",
+    "rust/apps/dsh-gpui/src/main.rs:19770-19810",
+    "rust/crates/client/ui-chat/src/units/u115a/view.rs:151-181,1803-1845"
+   ]
+  },
+  "transcript_settings_only_mirror_rows": {
+   "passed": false,
+   "evidence": "transcriptView/collapseTiming/foldedReplies are parsed only into TranscriptViewRowView state",
+   "candidate_refs": [
+    "rust/apps/dsh-gpui/src/main.rs:7548-7583",
+    "rust/apps/dsh-gpui/src/main.rs:7657-7684"
+   ]
+  },
+  "content_font_size_applies_to_user_and_assistant_rows": {
+   "passed": false,
+   "evidence": "user bubble/attachment rows fixed 14/22 and assistant outer row fixed 14/24",
+   "candidate_refs": [
+    "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1967-1968",
+    "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1983-1984",
+    "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:2028-2030"
+   ]
+  },
+  "inline_markdown_code_uses_configured_code_font_size_family": {
+   "passed": false,
+   "evidence": "inline flow only adds background; top-level inline code uses family but no configured size; primitive fallback hardcodes monospace/fixed sizes",
+   "candidate_refs": [
+    "rust/crates/client/ui-chat/src/units/u115a/markdown_view.rs:45-54",
+    "rust/crates/client/ui-chat/src/units/u115a/markdown_view.rs:371-375",
+    "rust/crates/client/ui-primitives/src/units/u130c/markdown.rs:686-688,741-743,1041-1042"
+   ]
+  },
+  "font_fallback_lists_preserved": {
+   "passed": false,
+   "evidence": "configured_family uses split(\",\")/next and applies only first family",
+   "candidate_refs": [
+    "rust/apps/dsh-gpui/src/main.rs:7843-7855",
+    "rust/apps/dsh-gpui/src/main.rs:7858-7875"
+   ]
+  },
+  "assistant_markdown_link_handler_uses_link_opening": {
+   "passed": false,
+   "evidence": "production assistant markdown still calls markdown_document(text, None, cx)",
+   "candidate_refs": [
+    "rust/crates/client/ui-chat/src/units/u115a/transcript.rs:2030",
+    "rust/apps/dsh-gpui/src/main.rs:18073-18108"
+   ]
+  },
+  "transcript_and_enter_writes_revision_fenced": {
+   "passed": false,
+   "evidence": "settings/mutate calls are positional and omit expectedRevision despite revisioned persist_settings_ops helper",
+   "candidate_refs": [
+    "rust/apps/dsh-gpui/src/main.rs:5865-5872",
+    "rust/apps/dsh-gpui/src/main.rs:5885-5892",
+    "rust/apps/dsh-gpui/src/main.rs:7693-7705"
+   ]
+  },
+  "dependent_settings_publish_optimistic_shared_values": {
+   "passed": false,
+   "evidence": "transcript/Enter callbacks only spawn RPC; link/performance clicks persist without local snapshot publication; composer reads authoritative busyEnter",
+   "candidate_refs": [
+    "rust/apps/dsh-gpui/src/main.rs:5852-5895",
+    "rust/apps/dsh-gpui/src/main.rs:18092-18103",
+    "rust/apps/dsh-gpui/src/main.rs:18130-18141",
+    "rust/apps/dsh-gpui/src/main.rs:18916"
+   ]
+  },
+  "permission_popupselect_present": {
+   "passed": false,
+   "evidence": "exact grep finds no popupSelect or command.decorate; generic session.command only",
+   "candidate_refs": [
+    "logs/static-grep.txt",
+    "rust/apps/dsh-gpui/src/main.rs:6915-6930",
+    "rust/apps/dsh-gpui/src/main.rs:12134-12154"
+   ]
+  },
+  "permission_modal_focus_semantics": {
+   "passed": false,
+   "evidence": "confirmation re-focuses same picker handle; no oracle modal autofocus/containment/restoration layer",
+   "candidate_refs": [
+    "rust/crates/client/ui-permission-presets/src/units/u147b/view.rs:165-228",
+    "rust/crates/client/ui-permission-presets/src/units/u147b/view.rs:593-799",
+    "oracle: packages/client/ui-primitives/src/useModalLayer.ts:49-115"
+   ]
+  },
+  "permission_compact_mode_reachable": {
+   "passed": false,
+   "evidence": "both shell constructors/projections pass compact:false",
+   "candidate_refs": [
+    "rust/apps/dsh-gpui/src/main.rs:5928-5934",
+    "rust/apps/dsh-gpui/src/main.rs:6745-6752"
+   ]
+  },
+  "permission_error_replaces_row_description": {
+   "passed": false,
+   "evidence": "settings permission errors are appended as separate child below picker",
+   "candidate_refs": [
+    "rust/apps/dsh-gpui/src/main.rs:17863-17901",
+    "oracle: packages/client/ui-permission-presets/src/client/PermissionRow.tsx:64-71"
+   ]
+  },
+  "link_and_performance_rows_are_option_popovers": {
+   "passed": false,
+   "evidence": "shared settings_button has click-only cycling and no menu/options",
+   "candidate_refs": [
+    "rust/apps/dsh-gpui/src/main.rs:17148-17175",
+    "rust/apps/dsh-gpui/src/main.rs:18073-18147",
+    "oracle: excerpts/oracle-preference-row-current.txt"
+   ]
+  },
+  "language_transcript_enter_popover_keyboard_semantics": {
+   "passed": false,
+   "evidence": "language is mouse-only; transcript and Enter selectors have click/focus but no key handlers",
+   "candidate_refs": [
+    "rust/apps/dsh-gpui/src/main.rs:17904-17999",
+    "rust/crates/client/ui-chat/src/units/u116d/transcript_view_row.rs:164-263",
+    "rust/crates/client/ui-conversation/src/units/u125b/enter_behavior.rs:94-190"
+   ]
+  },
+  "enter_menu_dismisses_on_outside_pointer_down": {
+   "passed": false,
+   "evidence": "Enter menu has no on_mouse_down_out; transcript menu does at 259-262, proving the missing asymmetry",
+   "candidate_refs": [
+    "rust/crates/client/ui-conversation/src/units/u125b/enter_behavior.rs:127-180",
+    "rust/crates/client/ui-chat/src/units/u116d/transcript_view_row.rs:259-262"
+   ]
+  },
+  "font_family_rows_editable": {
+   "passed": false,
+   "evidence": "font family row renders a static value/placeholder container with no input/commit path",
+   "candidate_refs": [
+    "rust/crates/client/ui-theme/src/units/u138a/rows.rs:256-315",
+    "oracle: packages/client/ui-theme/src/client/FontFamilyRow.tsx:35-64"
+   ]
+  },
+  "settings_general_copy_exact": {
+   "passed": false,
+   "evidence": "40 direct copy diffs: five rust-only general.group.* keys in each of 8 locales",
+   "candidate_refs": [
+    "locale-diff.json",
+    "copy-diff-summary.json",
+    "rust/crates/client/ui-settings-general/src/units/u158a/locales.rs:55-59"
+   ]
+  },
+  "settings_general_order_exact": {
+   "passed": false,
+   "evidence": "candidate inserts grouped Preferences/Chat experience/Interaction/Data/Updates ordering rather than oracle flattened slot order",
+   "candidate_refs": [
+    "row-order.json",
+    "rust/apps/dsh-gpui/src/main.rs:18000-18234",
+    "oracle: excerpts/oracle-settings-slot-order-current.txt"
+   ]
+  },
+  "question_reply_copy_feedback_matches_oracle": {
+   "passed": true,
+   "evidence": "new candidate change copies clipboard text, shows check/copy state for one second per reply, ignores repeat while success state active, clears on session close/switch; oracle useClipboardCopy has same active-copy guard",
+   "candidate_refs": [
+    "rust/apps/dsh-gpui/src/main.rs:19228-19246",
+    "rust/apps/dsh-gpui/src/main.rs:20166-20196",
+    "rust/crates/client/ui-user-questions/src/units/u123b/view.rs:1008-1112",
+    "oracle: packages/client/ui-primitives/src/use-clipboard-copy.ts:18-44"
+   ]
+  }
+ }
+}

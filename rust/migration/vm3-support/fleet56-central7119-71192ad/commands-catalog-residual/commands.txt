@@ -1,0 +1,13 @@
+# Exact validation commands executed by this lane (artifact paths abbreviated as $ART)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/commands-catalog-residual
+cat /Users/devin/dsh-fleet56-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet56-runtime/dsh /Users/devin/dsh-fleet56-runtime/dsh-gpui
+git -C /Users/devin/dsh-central-baea rev-parse HEAD
+git -C /Users/devin/dsh-central-baea status --porcelain=v1
+python3 $ART/static_validate.py > $ART/static_validate.stdout.json 2> $ART/static_validate.stderr.log
+python3 $ART/run_when_locked.py
+# run_when_locked.py acquired mkdir lock /tmp/dsh56-runtime-lock, then executed:
+python3 $ART/validate_runtime.py
+# validate_runtime.py posix-spawned:
+/Users/devin/dsh-fleet56-runtime/dsh desktop-host /Users/devin/dsh-central-baea <lane-private-temp-project>
+# then POSTed /api/session/create and /api/commands/list to the ready desktop-host URL using the private desktop cookie; finally sent {"type":"shutdown"} on fd 3 and removed the temp tree.

@@ -1,0 +1,174 @@
+Oracle commit:
+4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+
+--- packages/client/store/src/index.ts:146-162 ---
+   146	function attachPersistence<T>(api: StoreApi<T>, name: string): void {
+   147	  // Non-browser runs (node e2e booting the client tree) have no localStorage:
+   148	  // persistence silently disables — same contract as a storage failure, minus
+   149	  // the per-store console noise a ReferenceError would produce.
+   150	  if (typeof localStorage === 'undefined') return
+   151	  try {
+   152	    const raw = localStorage.getItem(name)
+   153	    if (raw !== null) {
+   154	      api.setState(devFreeze(JSON.parse(raw) as T), true)
+   155	    }
+   156	  } catch (error) {
+   157	    console.error(`snapshot store '${name}' rehydration failed:`, error)
+   158	  }
+   159	  api.subscribe((state) => {
+   160	    try {
+   161	      localStorage.setItem(name, JSON.stringify(state))
+   162	    } catch (error) {
+
+--- packages/client/ui-workspace/src/client/navigation.ts:175-176,255-282,440-512,533-554 ---
+   175	  private readonly selection = createSnapshotStore<MainSelection>(
+   176	    {}, { persist: { name: 'dsh.sessions.current' } },
+
+   255	      workspaceId: workspace.workspaceId,
+   256	      ...(blank === undefined ? {} : { sessionId: blank }),
+   257	      ...(options.agentPreset === undefined ? {} : { agentPreset: options.agentPreset }),
+   258	    })
+   259	  }
+   260	
+   261	  /**
+   262	   * Create through the Host. A named blank the Host declined may still read as
+   263	   * blank from stale cached list metadata, which hides it from the Session tree;
+   264	   * its projections are reloaded so the row reflects its log.
+   265	   */
+   266	  private async createNamed(request: {
+   267	    readonly workspaceId: WorkspaceId
+   268	    readonly sessionId?: SessionId
+   269	    readonly agentPreset?: string
+   270	  }): Promise<SessionId> {
+   271	    const sessionId = await this.sessions.create(request)
+   272	    const named = request.sessionId
+   273	    if (named !== undefined && named !== sessionId) {
+   274	      void this.sessions.refreshProjections(named).catch((reason: unknown) => {
+   275	        console.warn('declined blank Session projection reload failed:', reason)
+   276	      })
+   277	    }
+   278	    return sessionId
+   279	  }
+   280	
+   281	  /**
+   282	   * Reopen a saved blank Session under the preset its log recorded, or under
+
+   440	  private watchNavigation(): () => void {
+   441	    let initial: 'waiting' | 'connecting' | 'done' = 'waiting'
+   442	    const reconcile = (): void => {
+   443	      if (this.lifetime.signal.aborted) return
+   444	      if (this.clearArchivedCurrent()) return
+   445	      if (initial !== 'waiting' || this.restorationNavigation?.aborted === true) return
+   446	      const workspace = this.workspaces.list.getSnapshot()
+   447	      const sessions = this.sessions.list.getSnapshot()
+   448	      if (workspace.phase !== 'ready' || sessions.phase !== 'ready') return
+   449	      if (this.mainReference !== undefined) {
+   450	        initial = 'done'
+   451	        return
+   452	      }
+   453	      initial = 'connecting'
+   454	      void this.restoreSelection(workspace, sessions).then(
+   455	        () => { initial = 'done' },
+   456	        (reason: unknown) => {
+   457	          if (this.lifetime.signal.aborted) return
+   458	          initial = 'waiting'
+   459	          console.warn('initial Session restoration failed:', reason)
+   460	        },
+   461	      )
+   462	    }
+   463	
+   464	    const disposeWorkspaces = this.workspaces.list.subscribe(reconcile)
+   465	    const disposeSessions = this.sessions.list.subscribe(reconcile)
+   466	    reconcile()
+   467	    return () => {
+   468	      this.lifetime.abort()
+   469	      disposeSessions()
+   470	      disposeWorkspaces()
+   471	    }
+   472	  }
+   473	
+   474	  private async restoreSelection(workspaces: WorkspaceSnapshot, sessions: SessionListState): Promise<void> {
+   475	    const saved = this.selection.getSnapshot()
+   476	    if (saved.subagentAddress !== undefined) {
+   477	      this.replaceMain(saved.subagentAddress, this.lifetime.signal, 'preserve')
+   478	      return
+   479	    }
+   480	    const summary = saved.sessionId === undefined ? undefined : sessions.byId[saved.sessionId]
+   481	    const workspace = summary === undefined ? undefined
+   482	      : workspaces.items.find(item => item.sessionIds.includes(summary.id))
+   483	    if (summary !== undefined && (!summary.blank || workspace === undefined)) {
+   484	      this.replaceMain(summary.id, this.lifetime.signal, 'preserve')
+   485	      return
+   486	    }
+   487	    const navigation = AbortSignal.any([this.ctx.layout.beginNavigation(), this.lifetime.signal])
+   488	    this.restorationNavigation = navigation
+   489	    let sessionId: SessionId | undefined
+   490	    if (summary !== undefined && workspace !== undefined && summary.cwd === workspace.path
+   491	      && !workspaces.archivedSessionIds.includes(summary.id)) {
+   492	      sessionId = await this.restoreBlank(workspace.workspaceId, summary.id)
+   493	    }
+   494	    let target = workspace?.workspaceId ?? recentWorkspace(workspaces.items, sessions.byId)
+   495	    if (target === undefined && workspaces.items.length === 0 && sessions.ids.length === 0) {
+   496	      const prepared = await this.initializeDefaultWorkspace(navigation)
+   497	      if (navigation.aborted) return
+   498	      target = prepared?.workspaceId
+   499	    }
+   500	    if (sessionId === undefined && target !== undefined) sessionId = await this.connectWorkspace(target)
+   501	    if (sessionId !== undefined && !navigation.aborted) {
+   502	      this.replaceMain(sessionId, navigation, 'preserve')
+   503	    }
+   504	  }
+   505	
+   506	  private async initializeDefaultWorkspace(signal: AbortSignal): Promise<WorkspaceView | undefined> {
+   507	    try {
+   508	      return await this.workspaces.initializeDefault(signal)
+   509	    } catch (_error: unknown) {
+   510	      if (!signal.aborted) this.notify({ kind: 'defaultWorkspaceFailed' })
+   511	      return undefined
+   512	    }
+
+   533	  private replaceMain(
+   534	    target: SessionTarget,
+   535	    signal: AbortSignal,
+   536	    panel: 'reveal' | 'preserve',
+   537	    beforeOpen?: (sessionId: SessionId) => void,
+   538	  ): void {
+   539	    signal.throwIfAborted()
+   540	    const reference = this.sessions.retain(target, { source: 'mainView', facets: { conversation: true } })
+   541	    try {
+   542	      signal.throwIfAborted()
+   543	      beforeOpen?.(reference.sessionId)
+   544	      if (signal.aborted) {
+   545	        reference.release()
+   546	        return
+   547	      }
+   548	      const subagentAddress = typeof target === 'string'
+   549	        ? this.sessions.subagentAddress(reference.sessionId)
+   550	        : target
+   551	      this.selection.set({
+   552	        sessionId: reference.sessionId,
+   553	        ...(subagentAddress === undefined ? {} : { subagentAddress }),
+   554	      })
+
+--- workspaces-service client spec startup no-create ---
+   350	    await setImmediate()
+   351	    b.workspaces.list.set(workspaceState())
+   352	    b.sessions.list.set(sessionState())
+   353	    await setImmediate()
+   354	    expect(b.workspaces.initializeDefault).toHaveBeenCalledOnce()
+   355	    expect(b.sessions.create).not.toHaveBeenCalled()
+   356	    expect(b.notify).not.toHaveBeenCalled()
+   357	  })
+   358	
+   359	  it('requires explicit selection when the startup Session list contains history', async () => {
+   360	    const b = bench({ workspaces: workspaceState(), sessions: sessionState([summary('history')]) })
+   361	    await setImmediate()
+   362	    expect(b.workspaces.initializeDefault).not.toHaveBeenCalled()
+   363	    expect(b.sessions.create).not.toHaveBeenCalled()
+   364	  })
+   365	
+   366	  it('publishes a startup directory failure once without creating a Session', async () => {
+   367	    const b = bench({ workspaces: workspaceState(), sessions: sessionState(), configureWorkspaces: (workspaces) => {
+   368	      workspaces.initializeDefault.mockRejectedValueOnce(new Error('denied'))
+   369	    } })
+   370	    await vi.waitFor(() => { expect(b.notify).toHaveBeenCalledExactlyOnceWith({ kind: 'defaultWorkspaceFailed' }) })

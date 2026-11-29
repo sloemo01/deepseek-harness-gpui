@@ -1,0 +1,10 @@
+captured_at=2026-11-29T13:09:49Z
+manifest candidate/built_at:
+71192adb8480ad4c6102f808a241edc620829e61
+2026-11-29T13:05:31.842708+00:00
+sha256:
+961d514e8566d7b3ce23bbfd620fd6f387cc508b1f831e2dbfd3e5719191c649  /Users/devin/dsh-fleet56-runtime/dsh
+965e85259f389591618204ccfee23d5094fd0c920e309c7a8c6d54995f8f1461  /Users/devin/dsh-fleet56-runtime/dsh-gpui
+stat epoch/size:
+/Users/devin/dsh-fleet56-runtime/dsh size=60550000 mtime_epoch=1795957531
+/Users/devin/dsh-fleet56-runtime/dsh-gpui size=60595824 mtime_epoch=1795957531

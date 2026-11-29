@@ -1,0 +1,223 @@
+-    CompactionRowBinding, ProcessRowInteraction, Row, SystemPromptInteraction, TurnTailInteraction,
+-    browser_rows_tail_within, enforce_row_budget, merge_turn_tail_rows,
+-    render_row_with_interactions, retain_rows_tail_within, scale_turn_tail_rows_for_browser,
++    CompactionRowBinding, ProcessRowInteraction, QuestionReplyInteraction, Row,
++    SystemPromptInteraction, TurnTailInteraction, browser_rows_tail_within, enforce_row_budget,
++    merge_turn_tail_rows, render_row_with_interactions, retain_rows_tail_within,
++    scale_turn_tail_rows_for_browser,
++    copied_question_replies: HashMap<String, Task<()>>,
++            copied_question_replies: HashMap::new(),
++        self.copied_question_replies.clear();
++        self.copied_question_replies.clear();
++    fn copy_question_reply(&mut self, call_id: &str, text: &str, cx: &mut Context<Self>) {
++        if self.copied_question_replies.contains_key(call_id) {
++            return;
++        }
++        cx.write_to_clipboard(ClipboardItem::new_string(text.to_owned()));
++        let key = call_id.to_owned();
++        let delay = cx.background_executor().timer(Duration::from_secs(1));
++        let timer = cx.spawn(async move |this, cx| {
++            delay.await;
++            let _ = this.update(cx, |this, cx| {
++                this.copied_question_replies.remove(&key);
++                cx.notify();
++            });
++        });
++        self.copied_question_replies.insert(call_id.to_owned(), timer);
++        cx.notify();
++    }
++                        let question_reply_interaction = if let Row::QuestionReply { data, .. } =
++                            &transcript_rows[index]
++                        {
++                            let call_id = data.call_id.clone();
++                            let copied = shell_entity
++                                .read(cx)
++                                .copied_question_replies
++                                .contains_key(&call_id);
++                            let text = dsh_client_ui_user_questions::units::u123b::view::question_reply_clipboard(
++                                data, chat_locale,
++                            );
++                            let entity = shell_entity.downgrade();
++                            Some(QuestionReplyInteraction {
++                                copied,
++                                copy: Rc::new(move |_, cx| {
++                                    let _ = entity.update(cx, |this, cx| {
++                                        this.copy_question_reply(&call_id, &text, cx);
++                                    });
++                                }),
++                            })
++                        } else {
++                            None
++                        };
++                            question_reply_interaction.as_ref(),
++                self.copied_question_replies.clear();
+-            ["general", "models", "plugins", "agent-presets"]
++            ["general", "models", "plugins", "agent-presets", "remote-connection"]
+-            [0, 10, 15, 20]
++            [0, 10, 15, 20, 25]
++                runtime.active_session_blank = Some(true);
++            cx.notify();
++    #[gpui::test]
++    async fn question_reply_copy_feedback_expires_per_reply(cx: &mut gpui::TestAppContext) {
++        let tokio_runtime = tokio::runtime::Runtime::new().expect("tokio runtime");
++        cx.update(|cx| dsh_ui_prelude::init(cx, Appearance::Light, Locale::En));
++        let executor = cx.executor();
++        let runtime = cx.update(|cx| cx.new(|_| ChatRuntime::default()));
++        let host_bridge = HostBridge {
++            backend: None,
++            backend_error: None,
++            runtime: tokio_runtime.handle().clone(),
++            http: reqwest::Client::new(),
++        };
++        let (view, cx) = cx.add_window_view(|window, cx| {
++            HarnessShell::new(window, cx, runtime, host_bridge)
++        });
++        view.update(cx, |shell, cx| {
++            shell.copy_question_reply("ask-1", "First answer", cx);
++            assert!(shell.copied_question_replies.contains_key("ask-1"));
++            assert_eq!(
++                cx.read_from_clipboard().and_then(|item| item.text()).as_deref(),
++                Some("First answer")
++            );
++        });
++        cx.run_until_parked();
++        executor.advance_clock(Duration::from_millis(500));
++        view.update(cx, |shell, cx| {
++            shell.copy_question_reply("ask-1", "Ignored repeat", cx);
++            assert_eq!(
++                cx.read_from_clipboard().and_then(|item| item.text()).as_deref(),
++                Some("First answer")
++            );
++            shell.copy_question_reply("ask-2", "Second answer", cx);
++            assert_eq!(shell.copied_question_replies.len(), 2);
++        });
++        cx.run_until_parked();
++        executor.advance_clock(Duration::from_millis(500));
++        cx.run_until_parked();
++        view.update(cx, |shell, _| {
++            assert!(!shell.copied_question_replies.contains_key("ask-1"));
++            assert!(shell.copied_question_replies.contains_key("ask-2"));
++        });
++        executor.advance_clock(Duration::from_millis(500));
++        cx.run_until_parked();
++        view.update(cx, |shell, _| assert!(shell.copied_question_replies.is_empty()));
++    }
++use dsh_core_session::units::u023b::RequestContext;
++use dsh_llm_llm::units::u085c::runtime::LlmRuntime;
++    async fn record_request_context(
++        &self,
++        route: &ModelRoute,
++        context_window: Option<u64>,
++    ) -> Result<(), Failure> {
++        let context = RequestContext {
++            provider: route.provider.clone(),
++            model: route.model.clone(),
++            context_window,
++            system_prompt_update: None,
++        };
++        let session = self.agent.session();
++        if session.request_context().map_err(session_failure)?.as_ref() == Some(&context) {
++            return Ok(());
++        }
++        self.agent
++            .append_event("request/context", json!(context))
++            .map_err(session_failure)?;
++        Ok(())
++    }
++    model_catalog: Option<Arc<LlmRuntime>>,
++            model_catalog: None,
++    pub fn with_model_catalog(mut self, catalog: Arc<LlmRuntime>) -> Self {
++        self.model_catalog = Some(catalog);
++        self
++    }
++    async fn resolve_context_window(
++        &self,
++        route: &ModelRoute,
++        signal: &Cancellation,
++    ) -> Result<Option<u64>, Failure> {
++        let Some(catalog) = &self.model_catalog else {
++            return Ok(None);
++        };
++        let providers = catalog.list_providers();
++        let provider = if providers.iter().any(|provider| provider.id == route.provider) {
++            route.provider.as_str()
++        } else if route.provider == "nvidia-nim"
++            && providers.iter().any(|provider| provider.id == "nvidia")
++        {
++            "nvidia"
++        } else {
++            return Ok(None);
++        };
++        let cancel = CancellationToken::new();
++        let resolve = catalog.resolve_model_info(provider, &route.model, Some(cancel.clone()));
++        tokio::pin!(resolve);
++        let info = tokio::select! {
++            info = &mut resolve => info,
++            _ = signal.cancelled() => {
++                cancel.cancel();
++                let _ = resolve.await;
++                return Err(failure("ABORTED", "model preparation was cancelled"));
++            }
++        };
++        Ok(info
++            .ok()
++            .and_then(|info| info.context)
++            .map(|context| context.context_window as u64))
++    }
++            context_window: self.resolve_context_window(route, signal).await?,
++    context_window: Option<u64>,
++    fn context_window(&self) -> Option<u64> {
++        self.context_window
++    }
+-                            cache_read_tokens: None,
+-                            cache_write_tokens: None,
++                            cache_read_tokens: (usage.cache_read_tokens > 0)
++                                .then_some(usage.cache_read_tokens),
++                            cache_write_tokens: (usage.cache_write_tokens > 0)
++                                .then_some(usage.cache_write_tokens),
++        catalog: Option<Arc<LlmRuntime>>,
+-        Self::new(
+-            Arc::new(OpenAiCompletionsModelAdapter::nvidia_nim().with_api_key_resolver(resolver)),
+-            tool_registry,
+-        )
++        let mut adapter = OpenAiCompletionsModelAdapter::nvidia_nim().with_api_key_resolver(resolver);
++        if let Some(catalog) = catalog {
++            adapter = adapter.with_model_catalog(catalog);
++        }
++        Self::new(Arc::new(adapter), tool_registry)
++        fn context_window(&self) -> Option<u64> {
++            Some(128_000)
++        }
++        let context_records = events
++            .iter()
++            .filter(|event| event.kind == "request/context")
++            .collect::<Vec<_>>();
++        assert_eq!(context_records.len(), 1);
++        assert_eq!(
++            context_records[0].data,
++            json!({"provider": "fixture", "model": "fixture-model", "contextWindow": 128000})
++        );
++        assert!(context_records[0].surface_op.is_none());
+-    async fn wait_for_turn_end_count(agent: &dsh_core_agent::Agent, count: usize) {
+-        for _ in 0..200 {
+-            if agent
+-                .events()
+-                .iter()
+-                .filter(|event| event.kind == "turn/end")
+-                .count()
+-                >= count
+-            {
+-                return;
+-            }
+-            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+-        }
+-        panic!(
+-            "turn did not settle; events: {:?}",
+-            agent
+-                .events()
+-                .iter()
+-                .map(|event| event.kind.as_str())
+-                .collect::<Vec<_>>()
+-        );
+-    }
++            .debug_selector(|| "composer-card".into())

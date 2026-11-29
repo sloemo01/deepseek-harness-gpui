@@ -1,0 +1,35 @@
+===== exact candidate rust/Cargo.lock serde_json =====
+11997	name = "serde_json"
+11998	version = "1.0.154"
+11999	source = "registry+https://github.com/rust-lang/crates.io-index"
+12000	checksum = "e7e9cc8b1b85264074fbcc02a88680c4096b1e47df8f739dceb03bf482f04bd6"
+12001	dependencies = [
+12002	 "foldhash 0.2.0",
+12003	 "indexmap",
+12004	 "itoa",
+12005	 "memchr",
+
+===== serde_json 1.0.154 error.rs surrogate rejection =====
+  294	    /// Object key is a non-finite float value.
+  295	    FloatKeyMustBeFinite,
+  296	
+  297	    /// Lone leading surrogate in hex escape.
+  298	    LoneLeadingSurrogateInHexEscape,
+  299	
+  300	    /// JSON has a comma after the last value in an array or map.
+  376	                f.write_str("float key must be finite (got NaN or +/-inf)")
+  377	            }
+  378	            ErrorCode::LoneLeadingSurrogateInHexEscape => {
+  379	                f.write_str("lone leading surrogate in hex escape")
+  380	            }
+
+===== serde_json 1.0.154 tests/test.rs expectation =====
+ 1088	fn test_parse_string() {
+ 1089	    test_parse_err::<String>(&[
+ 1090	        ("\"", "EOF while parsing a string at line 1 column 1"),
+ 1091	        ("\"lol", "EOF while parsing a string at line 1 column 4"),
+ 1092	        ("\"lol\"a", "trailing characters at line 1 column 6"),
+ 1093	        (
+ 1094	            "\"\\uD83C\\uFFFF\"",
+ 1095	            "lone leading surrogate in hex escape at line 1 column 13",
+ 1096	        ),

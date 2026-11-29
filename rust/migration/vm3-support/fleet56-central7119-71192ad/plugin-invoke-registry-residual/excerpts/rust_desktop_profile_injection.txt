@@ -1,0 +1,52 @@
+--- exact candidate rust/apps/dsh/src/desktop.rs lines 186-208
+  186	    let gateway = match async {
+  187	        let tools = runtime
+  188	            .booted
+  189	            .runtime
+  190	            .get::<ToolRegistry>("tools")
+  191	            .ok_or_else(|| anyhow::anyhow!("booted desktop profile does not provide tools"))?;
+  192	        let agents = runtime
+  193	            .booted
+  194	            .runtime
+  195	            .get::<dsh_core_agent::LiveAgentRegistry>("agents")
+  196	            .ok_or_else(|| anyhow::anyhow!("booted desktop profile does not provide agents"))?;
+  197	        let commands = runtime.booted.runtime
+  198	            .get::<dsh_interaction_commands::units::u007c::CommandRuntime>("commands")
+  199	            .ok_or_else(|| anyhow::anyhow!("booted desktop profile does not provide commands"))?;
+  200	        let approval = runtime.booted.runtime.get("approval");
+  201	        let event_broker = runtime
+  202	            .booted
+  203	            .runtime
+  204	            .get::<dsh_api_gateway::TypertGateway>("typertGateway")
+  205	            .map(|gateway| gateway.remote_event_broker());
+  206	        install_desktop_remote(
+  207	            &mut router,
+  208	            &backend_state_root,
+--- exact candidate rust/apps/dsh/src/desktop.rs lines 194-220
+  194	            .runtime
+  195	            .get::<dsh_core_agent::LiveAgentRegistry>("agents")
+  196	            .ok_or_else(|| anyhow::anyhow!("booted desktop profile does not provide agents"))?;
+  197	        let commands = runtime.booted.runtime
+  198	            .get::<dsh_interaction_commands::units::u007c::CommandRuntime>("commands")
+  199	            .ok_or_else(|| anyhow::anyhow!("booted desktop profile does not provide commands"))?;
+  200	        let approval = runtime.booted.runtime.get("approval");
+  201	        let event_broker = runtime
+  202	            .booted
+  203	            .runtime
+  204	            .get::<dsh_api_gateway::TypertGateway>("typertGateway")
+  205	            .map(|gateway| gateway.remote_event_broker());
+  206	        install_desktop_remote(
+  207	            &mut router,
+  208	            &backend_state_root,
+  209	            llm_runtime,
+  210	            default_model,
+  211	            agent_presets,
+  212	            permission_presets,
+  213	            plugin_manager,
+  214	            Some(crate::desktop_remote::DesktopProfileRuntime {
+  215	                tools,
+  216	                agents: (*agents).clone(),
+  217	                commands,
+  218	                approval,
+  219	                event_broker,
+  220	                provider_settings: runtime.provider_settings.clone(),

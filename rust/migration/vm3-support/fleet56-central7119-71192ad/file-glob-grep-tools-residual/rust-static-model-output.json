@@ -1,0 +1,44 @@
+{
+  "sample_skewed_rust_static_model": {
+    "items": [
+      "a/1",
+      "b/1",
+      "a/2"
+    ],
+    "shown": 2,
+    "total": 2
+  },
+  "glob_unicode_command_rust_static_model": [
+    "--files",
+    "--glob=!**",
+    "--glob={é}/",
+    "--glob=é/*.ts",
+    "--sort=modified",
+    "--no-ignore",
+    "--hidden",
+    "--glob=!**/.git",
+    "--glob=!**/.git/**",
+    "--glob=!**/.svn",
+    "--glob=!**/.svn/**",
+    "--glob=!**/.hg",
+    "--glob=!**/.hg/**",
+    "--glob=!**/.bzr",
+    "--glob=!**/.bzr/**",
+    "--glob=!**/.jj",
+    "--glob=!**/.jj/**",
+    "--glob=!**/.sl",
+    "--glob=!**/.sl/**"
+  ],
+  "grep_scalar_record_rust_static_model": {
+    "ok": true,
+    "value": []
+  },
+  "grep_fractional_line_rust_static_model": {
+    "ok": false,
+    "error": "grep received malformed ripgrep --json output (a match record has no line number)"
+  },
+  "grep_negative_line_rust_static_model": {
+    "ok": false,
+    "error": "grep received malformed ripgrep --json output (a match record has no line number)"
+  }
+}

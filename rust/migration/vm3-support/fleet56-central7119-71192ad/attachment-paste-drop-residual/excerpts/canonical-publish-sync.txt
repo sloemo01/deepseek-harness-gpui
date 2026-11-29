@@ -1,0 +1,99 @@
+rust/crates/attachment/attachment-local/src/units/u009b/canonical_store.rs:105-202 @ 71192adb8480ad4c6102f808a241edc620829e61
+105:     root.join("objects").join(&sha256[..2]).join(sha256)
+106: }
+107: 
+108: /// Publish bytes as an immutable content-addressed object below `root`: a
+109: /// temporary sibling plus rename so readers never observe a partial object,
+110: /// with deduplication by digest when the object already exists.
+111: async fn publish_object(root: &Path, sha256: &str, data: &[u8]) -> Result<(), CanonicalError> {
+112:     let path = object_path(root, sha256);
+113:     if tokio::fs::metadata(&path).await.is_ok() {
+114:         return Ok(());
+115:     }
+116:     let parent = path.parent().expect("object path has shard parent");
+117:     tokio::fs::create_dir_all(parent).await.map_err(|error| {
+118:         CanonicalError::new(
+119:             format!("unable to create attachment object directory: {error}"),
+120:             "ATTACHMENT_WRITE_FAILED",
+121:         )
+122:     })?;
+123:     let nonce = SystemTime::now()
+124:         .duration_since(UNIX_EPOCH)
+125:         .map(|duration| duration.as_nanos())
+126:         .unwrap_or(0);
+127:     let temporary = parent.join(format!(".{sha256}.tmp-{nonce}"));
+128:     tokio::fs::write(&temporary, data).await.map_err(|error| {
+129:         CanonicalError::new(
+130:             format!("unable to write attachment object: {error}"),
+131:             "ATTACHMENT_WRITE_FAILED",
+132:         )
+133:     })?;
+134:     match tokio::fs::rename(&temporary, &path).await {
+135:         Ok(()) => Ok(()),
+136:         Err(error) => {
+137:             let _ = tokio::fs::remove_file(&temporary).await;
+138:             if tokio::fs::metadata(&path).await.is_ok() {
+139:                 Ok(())
+140:             } else {
+141:                 Err(CanonicalError::new(
+142:                     format!("unable to publish attachment object: {error}"),
+143:                     "ATTACHMENT_WRITE_FAILED",
+144:                 ))
+145:             }
+146:         }
+147:     }
+148: }
+149: 
+150: fn write_failure(action: &str, error: impl std::fmt::Display) -> CanonicalError {
+151:     CanonicalError::new(
+152:         format!("unable to {action}: {error}"),
+153:         "ATTACHMENT_WRITE_FAILED",
+154:     )
+155: }
+156: 
+157: async fn create_private_dir_all(path: &Path) -> Result<(), CanonicalError> {
+158:     tokio::fs::create_dir_all(path)
+159:         .await
+160:         .map_err(|error| write_failure("create attachment directory", error))?;
+161:     #[cfg(unix)]
+162:     {
+163:         use std::os::unix::fs::PermissionsExt;
+164:         tokio::fs::set_permissions(path, std::fs::Permissions::from_mode(0o700))
+165:             .await
+166:             .map_err(|error| write_failure("secure attachment directory", error))?;
+167:     }
+168:     Ok(())
+169: }
+170: 
+171: #[cfg(unix)]
+172: async fn sync_directory(path: &Path) -> std::io::Result<()> {
+173:     let path = path.to_path_buf();
+174:     tokio::task::spawn_blocking(move || std::fs::File::open(path)?.sync_all())
+175:         .await
+176:         .map_err(std::io::Error::other)?
+177: }
+178: 
+179: #[cfg(not(unix))]
+180: async fn sync_directory(_path: &Path) -> std::io::Result<()> {
+181:     Ok(())
+182: }
+183: 
+184: async fn sync_ancestors_below_root(root: &Path, start: &Path) -> Result<(), CanonicalError> {
+185:     let mut level = start.to_path_buf();
+186:     loop {
+187:         if level == root {
+188:             break;
+189:         }
+190:         sync_directory(&level)
+191:             .await
+192:             .map_err(|error| write_failure("sync attachment directory", error))?;
+193:         if !level.pop() {
+194:             break;
+195:         }
+196:     }
+197:     Ok(())
+198: }
+199: 
+200: async fn digest_file(path: &Path) -> std::io::Result<String> {
+201:     use sha2::Digest as _;
+202:     use tokio::io::AsyncReadExt as _;

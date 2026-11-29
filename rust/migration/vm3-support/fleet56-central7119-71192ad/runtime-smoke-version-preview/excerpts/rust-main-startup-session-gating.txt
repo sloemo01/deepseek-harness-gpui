@@ -1,0 +1,126 @@
+21380:                                         );
+21381:                                         for _ in 0..16 {
+21382:                                             let workspace_ready = matches!(
+21383:                                                 workspaces.snapshot().phase,
+21384:                                                 WorkspaceListPhase::Ready
+21385:                                             );
+21386:                                             let sessions_ready = matches!(
+21387:                                                 sessions.list_snapshot().phase,
+21388:                                                 api::SessionListPhase::Ready
+21389:                                             );
+21390:                                             if workspace_ready && sessions_ready {
+21391:                                                 break;
+21392:                                             }
+21393:                                             tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+21394:                                         }
+21395:                                         let mut snapshot = workspaces.snapshot();
+21396:                                         let session_list = sessions.list_snapshot();
+21397:                                         if snapshot.items.is_empty() && session_list.ids.is_empty() {
+21398:                                             let initialized = workspaces.initialize_default(None).await;
+21399:                                             if let workspace_api::RemoteResult::Err(error) = initialized {
+21400:                                                 Err(format!("{}: {}", error.code, error.message))?
+21401:                                             }
+21402:                                             snapshot = workspaces.snapshot();
+21403:                                         }
+21404:                                         let target = recent_workspace_id(&snapshot.items, &session_list);
+21405:                                         let (id, hint) = if let Some(target) = target {
+21406:                                             let hint = connect_workspace_session(
+21407:                                                 sessions.clone(),
+21408:                                                 workspaces.clone(),
+21409:                                                 target,
+21410:                                                 None,
+21411:                                             )
+21412:                                             .await?;
+21413:                                             (hint.session_id.clone(), Some(hint))
+21414:                                         } else {
+21415:                                             let cwd = std::env::current_dir()
+21416:                                                 .ok()
+21417:                                                 .map(|path| path.display().to_string());
+21418:                                             let id = sessions
+21419:                                                 .create(api::SessionCreateRequest {
+21420:                                                     workspace_id: None,
+21421:                                                     cwd,
+21422:                                                     session_id: None,
+21423:                                                     agent_preset: None,
+21424:                                                 })
+21425:                                                 .await
+21426:                                                 .map_err(|error| error.to_string())?;
+21427:                                             (id, None)
+21428:                                         };
+21429:                                         Ok::<_, String>((
+21430:                                             sessions,
+21431:                                             workspaces,
+21432:                                             follow,
+21433:                                             session_control,
+21434:                                             workspace_subscription,
+21435:                                             id,
+21436:                                             terminals,
+21437:                                             client,
+21438:                                             hint,
+21439:                                             tokio::runtime::Handle::current(),
+21440:                                         ))
+21441:                                     }
+21442:                                     .await;
+21443:                                     let _ = tx.send(result);
+21444:                                 });
+21445:                             }
+21446:                         }
+21447:                         workspace_changed = workspace_changed_rx.recv() => {
+21448:                             if workspace_changed.is_some() {
+21449:                                 let _ = runtime.update(cx, |_, cx| cx.notify());
+21450:                             }
+21451:                         }
+21452:                         created = created_rx.recv() => {
+21453:                             let Some(result) = created else { break };
+21454:                             match result {
+21455:                                 Ok((
+21456:                                     sessions,
+21457:                                     workspaces,
+21458:                                     follow,
+21459:                                     session_control,
+21460:                                     workspace_subscription,
+21461:                                     id,
+21462:                                     terminals,
+21463:                                     client,
+21464:                                     hint,
+21465:                                     host_runtime,
+21466:                                 )) => {
+21467:                                     let mut workspace_invalidations = workspaces.invalidations();
+21468:                                     let (session_list_tx, mut session_list_invalidations) =
+21469:                                         tokio::sync::watch::channel(0_u64);
+21470:                                     let session_list_subscription = sessions.subscribe_list(Arc::new(move || {
+21471:                                         session_list_tx.send_modify(|revision| {
+21472:                                             *revision = revision.wrapping_add(1);
+21473:                                         });
+21474:                                     }));
+21475:                                     let sessions_for_runtime = sessions.clone();
+21476:                                     let terminals_for_runtime = terminals.clone();
+21477:                                     let _ = runtime.update(cx, |runtime, cx| {
+21478:                                         runtime.workspaces = Some(workspaces);
+21479:                                         runtime.workspace_follow = Some(follow);
+21480:                                         runtime.session_control = Some(session_control);
+21481:                                         runtime.workspace_subscription = Some(workspace_subscription);
+21482:                                         runtime.session_client = Some(client);
+21483:                                         runtime.host_runtime = Some(host_runtime);
+21484:                                         runtime.sessions = Some(sessions_for_runtime);
+21485:                                         runtime.terminals = Some(terminals_for_runtime);
+21486:                                         runtime.session_list_subscription = Some(session_list_subscription);
+21487:                                         runtime.error = None;
+21488:                                         cx.notify();
+21489:                                     });
+21490:                                     let runtime_for_invalidations = runtime.clone();
+21491:                                     cx.spawn(async move |cx| {
+21492:                                         loop {
+21493:                                             let workspace_changed = workspace_invalidations.changed();
+21494:                                             let sessions_changed = session_list_invalidations.changed();
+21495:                                             tokio::pin!(workspace_changed, sessions_changed);
+21496:                                             let alive = tokio::select! {
+21497:                                                 changed = &mut workspace_changed => changed.is_ok(),
+21498:                                                 changed = &mut sessions_changed => changed.is_ok(),
+21499:                                             };
+21500:                                             if !alive {
+21501:                                                 break;
+21502:                                             }
+21503:                                             if runtime_for_invalidations
+21504:                                                 .update(cx, |_, cx| cx.notify())
+21505:                                                 .is_err()

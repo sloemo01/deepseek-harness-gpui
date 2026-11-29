@@ -1,0 +1,20 @@
+--- rust/apps/dsh-gpui/src/main.rs:335-343 GPUI import of dsh-client-web activation only
+335:     OrderingInputs, active_session_orders, ordered_flat_sessions, ordered_ungrouped_sessions,
+336:     ordered_workspace_sessions, ungrouped_member_ids,
+337: };
+338: use dsh_client_ui_workspace::units::u165c::{
+339:     BrowserSnapshot, WorkspaceBrowser, WorkspaceBrowserEvent,
+340: };
+341: use dsh_client_web::units::u143c::{BrowserActivationReport, activate_static_settings_manifest};
+342: use dsh_host::supervisor::{BackendController, ProcessBackend};
+343: use dsh_prelude::anyhow;
+--- rust/apps/dsh-gpui/src/main.rs:5604-5612 GPUI activates static settings manifest; no browser_app integration
+5604:         let settings_sections = SettingsSectionRegistry::new();
+5605:         let settings_section_registrations = register_product_settings_sections(&settings_sections);
+5606: 
+5607:         let models_section = cx.new(|cx| NativeModelsSection::new(host_bridge.clone(), window, cx));
+5608:         let browser_settings_report = activate_static_settings_manifest();
+5609:         let manual_workspace = WorkspaceBackend::current();
+5610:         let (workspace, workspace_error) = match &manual_workspace {
+5611:             Ok(workspace) => (Some(workspace.clone()), None),
+5612:             Err(error) => (None, Some(error.clone())),

@@ -1,0 +1,6 @@
+{
+  "status": "fail",
+  "runtime_status": "completed-backend-probe",
+  "defect_count": 10,
+  "binary_built_at": "2026-11-29T13:05:31.842708+00:00"
+}

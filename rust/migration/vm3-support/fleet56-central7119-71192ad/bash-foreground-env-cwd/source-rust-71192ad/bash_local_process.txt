@@ -1,0 +1,58 @@
+--- separate bash-local collector implements spill but is not the production executor lines 74-113 ---
+    74	fn collected_stream(
+    75	    max_bytes: f64,
+    76	    spill_max_bytes: f64,
+    77	    label: &'static str,
+    78	    spill_dir: PathBuf,
+    79	) -> (OutputReader, SharedStream) {
+    80	    let state = Arc::new(Mutex::new(CollectedStream {
+    81	        collector: OutputCollector::new(positive_bytes(max_bytes), label),
+    82	        spill: SpillOptions {
+    83	            max_bytes: spill_max_bytes as u64,
+    84	            dir: spill_dir,
+    85	            on_failure: Box::new(move |error, label| {
+    86	                eprintln!(
+    87	                    "dsh-subprocess-local: {label} spill failed; only the in-memory tail is retained: {error}"
+    88	                );
+    89	            }),
+    90	        },
+    91	    }));
+    92	    let reader_state = state.clone();
+    93	    let reader = OutputReader::new(move |from_byte| {
+    94	        let read = reader_state
+    95	            .lock()
+    96	            .expect("output collector poisoned")
+    97	            .collector
+    98	            .read_from(from_byte);
+    99	        OutputRead {
+   100	            text: bytes_to_string(&read.bytes),
+   101	            next_offset: read.next_offset,
+   102	            lossy: read.lossy,
+   103	            spill_path: read.spill_path,
+   104	        }
+   105	    });
+   106	    (reader, state)
+   107	}
+   108	
+   109	fn push_output(state: &SharedStream, chunk: &[u8]) {
+   110	    let mut guard = state.lock().expect("output collector poisoned");
+   111	    let stream = &mut *guard;
+   112	    stream.collector.push(chunk, Some(&mut stream.spill));
+   113	}
+
+--- spawn spec includes max_spill_bytes lines 123-136 ---
+   123	/// Fully specified spawn request used by the local bash executor's
+   124	/// subprocess provider boundary.
+   125	#[derive(Debug, Clone)]
+   126	pub struct BashSpawnSpec {
+   127	    pub argv: Vec<OsString>,
+   128	    pub cwd: PathBuf,
+   129	    pub stdin: Option<Vec<u8>>,
+   130	    pub stdout_max_bytes: f64,
+   131	    pub stderr_max_bytes: f64,
+   132	    pub max_spill_bytes: f64,
+   133	    pub grace: Duration,
+   134	    pub cancellation: CancellationToken,
+   135	    pub env: Environment,
+   136	}
+

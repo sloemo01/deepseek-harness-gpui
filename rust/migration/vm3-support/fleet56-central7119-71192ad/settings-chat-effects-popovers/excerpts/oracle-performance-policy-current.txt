@@ -1,0 +1,34 @@
+-- packages/client/ui-chat/src/client/performance-usage.ts:1-33 at 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+     1	/** Performance detail preference, live immediately and reconciled with accepted Host settings. */
+     2	import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
+     3	import type { ConfigForm } from '@deepseek-ai/dsh-client-ui-settings/client'
+     4	import { DEFAULT_PERFORMANCE_USAGE, type ChatSettings, type PerformanceUsageMode } from '../chat-settings.ts'
+     5	
+     6	/** Shared live preference for the settings row and chat statistics. */
+     7	export class PerformanceUsagePolicy {
+     8	  private readonly unsubscribe: () => void
+     9	  /** Current choice, reconciled with accepted Host settings when available. */
+    10	  readonly mode = createSnapshotStore<PerformanceUsageMode>(DEFAULT_PERFORMANCE_USAGE)
+    11	
+    12	  /** @param host - Chat settings scope persisted through the Host. */
+    13	  constructor(private readonly host: ConfigForm<ChatSettings>) {
+    14	    const adopt = (): void => {
+    15	      const accepted = host.getSnapshot().value?.performanceUsage
+    16	      if (accepted !== undefined) this.mode.set(accepted)
+    17	    }
+    18	    this.unsubscribe = host.subscribe(adopt)
+    19	    adopt()
+    20	  }
+    21	
+    22	  /** Release the accepted-value subscription. */
+    23	  dispose(): void { this.unsubscribe() }
+    24	
+    25	  /**
+    26	   * Publish a choice immediately and queue its Host write.
+    27	   * @param mode - Statistics detail selected by the user.
+    28	   */
+    29	  setMode(mode: PerformanceUsageMode): void {
+    30	    if (mode === this.mode.getSnapshot()) return
+    31	    this.mode.set(mode)
+    32	    void this.host.set('performanceUsage', mode)
+    33	  }

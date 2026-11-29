@@ -1,0 +1,20 @@
+{
+  "status": "blocked",
+  "blocked_reason": "runtime lock held",
+  "lock_owner": {
+    "owner": "lane=right-sidebar-panels-residual\npid=80112\nacquired_at=2026-11-29T13:10:10Z",
+    "pid": "80112"
+  },
+  "at": "2026-11-29T13:11:05.925482Z",
+  "binary_facts": {
+    "path": "/Users/devin/dsh-fleet56-runtime/dsh",
+    "manifest_path": "/Users/devin/dsh-fleet56-runtime/build-manifest.json",
+    "manifest_candidate_commit": "71192adb8480ad4c6102f808a241edc620829e61",
+    "manifest_built_at": "2026-11-29T13:05:31.842708+00:00",
+    "manifest_dsh_sha256": "961d514e8566d7b3ce23bbfd620fd6f387cc508b1f831e2dbfd3e5719191c649",
+    "actual_sha256": "961d514e8566d7b3ce23bbfd620fd6f387cc508b1f831e2dbfd3e5719191c649",
+    "actual_size": 60550000,
+    "actual_mtime_epoch": 1795957531.650681,
+    "verified_exact_manifest_match": true
+  }
+}

@@ -1,0 +1,220 @@
+$ git diff --stat 973e205... 71192ad... -- relevant files
+ rust/apps/dsh/src/desktop_remote.rs                |  1 +
+ .../session-controller/src/units/u002/composer.rs  | 87 ++++++++++++++++++++--
+ .../api/session-controller/tests/composer_smoke.rs | 37 ++++-----
+ 3 files changed, 96 insertions(+), 29 deletions(-)
+
+$ git diff ... desktop_remote.rs
+diff --git a/rust/apps/dsh/src/desktop_remote.rs b/rust/apps/dsh/src/desktop_remote.rs
+index 590bd2b88..b8a2b4afa 100644
+--- a/rust/apps/dsh/src/desktop_remote.rs
++++ b/rust/apps/dsh/src/desktop_remote.rs
+@@ -789,16 +789,17 @@ pub async fn install_desktop_remote(
+             })
+         })
+         .transpose()?;
+     let backend = dsh_app_web::backend::BrowserBackend::open_with_options(
+         state_root,
+         dsh_app_web::backend::BrowserBackendOptions {
+             compose_plugin_manager: false,
+             profile_tooling,
++            profile_llm: llm_runtime.clone(),
+             command_runtime: profile.as_ref().map(|profile| profile.commands.clone()),
+             profile_settings: profile
+                 .as_ref()
+                 .and_then(|profile| profile.provider_settings.clone())
+                 .map(|forms| {
+                     (
+                         crate::settings_profile::PROVIDER_NAMESPACES,
+                         Arc::new(forms)
+
+$ git diff ... composer.rs filtered hunks headers/meta lines
+diff --git a/rust/crates/api/session-controller/src/units/u002/composer.rs b/rust/crates/api/session-controller/src/units/u002/composer.rs
+index ff5e4dc05..9ec739e71 100644
+--- a/rust/crates/api/session-controller/src/units/u002/composer.rs
++++ b/rust/crates/api/session-controller/src/units/u002/composer.rs
+@@ -27,8 +27,9 @@ use dsh_core_agent_loop::{
+     TurnEvent, TurnHooks, TurnInput, TurnSession, TurnStoppingHookInput,
+ };
+ use dsh_core_scope::units::u041a::{ScopeGraph, ScopeKey};
+ use dsh_core_session::units::u023a::SessionEventInput;
++use dsh_core_session::units::u023b::RequestContext;
+ use dsh_core_system_prompt::units::u042a::{
+     AssembledSection, PromptAssembly, RenderedSection, SectionAdmissions, SystemAdmission,
+     SystemMessageDraft, SystemPrompt, SystemPromptSectionState, assemble_system_admission,
+     fold_section_admissions, interpolate_prompt_text, render_context_sections, sort_sections,
+@@ -42,8 +43,9 @@ use dsh_core_tools::units::u022b::{
+ use dsh_llm_llm::chat_completions::{
+     ChatApiKey, ChatCompletions, ChatConfig, ChatEvent, FinishReason as ChatFinishReason,
+     ProviderError, ProviderErrorKind, RetryPolicy,
+ };
++use dsh_llm_llm::units::u085c::runtime::LlmRuntime;
+ use dsh_prelude::async_trait;
+ use dsh_prelude::futures::channel::mpsc;
+ use dsh_prelude::futures::{SinkExt, StreamExt, stream};
+ use dsh_prelude::serde_json::{Map, Value, json};
+@@ -1398,8 +1400,29 @@ impl LiveAgentTurnSession {
+ }
+ 
+ #[async_trait]
+ impl TurnSession for LiveAgentTurnSession {
++    async fn record_request_context(
++        &self,
++        route: &ModelRoute,
++        context_window: Option<u64>,
++    ) -> Result<(), Failure> {
++        let context = RequestContext {
++            provider: route.provider.clone(),
++            model: route.model.clone(),
++            context_window,
++            system_prompt_update: None,
++        };
++        let session = self.agent.session();
++        if session.request_context().map_err(session_failure)?.as_ref() == Some(&context) {
++            return Ok(());
++        }
++        self.agent
++            .append_event("request/context", json!(context))
++            .map_err(session_failure)?;
++        Ok(())
++    }
++
+     async fn commit(&self, event: TurnEvent) -> Result<SessionSeq, Failure> {
+         let next_seq = self
+             .agent
+             .events()
+@@ -1632,8 +1655,9 @@ pub struct OpenAiCompletionsModelAdapter {
+     provider: String,
+     base_url: String,
+     api_key_env: String,
+     api_key_resolver: Option<Arc<dyn ModelApiKeyResolver>>,
++    model_catalog: Option<Arc<LlmRuntime>>,
+     retry: RetryPolicy,
+     read_timeout: std::time::Duration,
+ }
+ 
+@@ -1647,8 +1671,9 @@ impl OpenAiCompletionsModelAdapter {
+             provider: provider.into(),
+             base_url: base_url.into(),
+             api_key_env: api_key_env.into(),
+             api_key_resolver: None,
++            model_catalog: None,
+             retry: RetryPolicy {
+                 max_retries: 0,
+                 ..RetryPolicy::default()
+             },
+@@ -1662,8 +1687,48 @@ impl OpenAiCompletionsModelAdapter {
+         self.api_key_resolver = Some(resolver);
+         self
+     }
+ 
++    pub fn with_model_catalog(mut self, catalog: Arc<LlmRuntime>) -> Self {
++        self.model_catalog = Some(catalog);
++        self
++    }
++
++    async fn resolve_context_window(
++        &self,
++        route: &ModelRoute,
++        signal: &Cancellation,
++    ) -> Result<Option<u64>, Failure> {
++        let Some(catalog) = &self.model_catalog else {
++            return Ok(None);
++        };
++        let providers = catalog.list_providers();
++        let provider = if providers.iter().any(|provider| provider.id == route.provider) {
++            route.provider.as_str()
++        } else if route.provider == "nvidia-nim"
++            && providers.iter().any(|provider| provider.id == "nvidia")
++        {
++            "nvidia"
++        } else {
++            return Ok(None);
++        };
++        let cancel = CancellationToken::new();
++        let resolve = catalog.resolve_model_info(provider, &route.model, Some(cancel.clone()));
++        tokio::pin!(resolve);
++        let info = tokio::select! {
++            info = &mut resolve => info,
++            _ = signal.cancelled() => {
++                cancel.cancel();
++                let _ = resolve.await;
++                return Err(failure("ABORTED", "model preparation was cancelled"));
++            }
++        };
++        Ok(info
++            .ok()
++            .and_then(|info| info.context)
++            .map(|context| context.context_window as u64))
++    }
++
+     /// The validated NVIDIA NIM fast-model route used by the end-to-end smoke.
+     pub fn nvidia_nim() -> Self {
+         Self::new(
+             "nvidia-nim",
+@@ -1732,15 +1797,17 @@ impl ModelAdapter for OpenAiCompletionsModelAdapter {
+         .map_err(|error| provider_failure(&error))?;
+         Ok(Box::new(OpenAiPreparedModel {
+             route: route.clone(),
+             client: Arc::new(client),
++            context_window: self.resolve_context_window(route, signal).await?,
+         }))
+     }
+ }
+ 
+ struct OpenAiPreparedModel {
+     route: ModelRoute,
+     client: Arc<ChatCompletions>,
++    context_window: Option<u64>,
+ }
+ 
+ fn block_text(block: &Value) -> Option<String> {
+     match block.get("type").and_then(Value::as_str) {
+@@ -1836,8 +1903,12 @@ impl PreparedModel for OpenAiPreparedModel {
+     fn route(&self) -> &ModelRoute {
+         &self.route
+     }
+ 
++    fn context_window(&self) -> Option<u64> {
++        self.context_window
++    }
++
+     fn retry_policy(&self) -> Option<Value> {
+         Some(json!({ "mode": "normal" }))
+     }
+ 
+@@ -1953,10 +2024,12 @@ impl PreparedModel for OpenAiPreparedModel {
+                         usage: dsh_core_agent_loop::TokenUsage {
+                             input_tokens: usage.input_tokens,
+                             output_tokens: usage.output_tokens,
+                             total_tokens: usage.total_tokens,
+-                            cache_read_tokens: None,
+-                            cache_write_tokens: None,
++                            cache_read_tokens: (usage.cache_read_tokens > 0)
++                                .then_some(usage.cache_read_tokens),
++                            cache_write_tokens: (usage.cache_write_tokens > 0)
++                                .then_some(usage.cache_write_tokens),
+                             reasoning_tokens: None,
+                         },
+                     })],
+                     Ok(ChatEvent::Finish(reason)) => {
+@@ -2403,13 +2476,15 @@ impl TurnCompositionServices {
+     /// credential service, with process-environment fallback inside the client.
+     pub fn nvidia_nim_with_api_key_resolver(
+         tool_registry: Arc<ToolRegistry>,
+         resolver: Arc<dyn ModelApiKeyResolver>,
++        catalog: Option<Arc<LlmRuntime>>,
+     ) -> Self {
+-        Self::new(
+-            Arc::new(OpenAiCompletionsModelAdapter::nvidia_nim().with_api_key_resolver(resolver)),
+-            tool_registry,
+-        )
++        let mut adapter = OpenAiCompletionsModelAdapter::nvidia_nim().with_api_key_resolver(resolver);
++        if let Some(catalog) = catalog {
++            adapter = adapter.with_model_catalog(catalog);
++        }
++        Self::new(Arc::new(adapter), tool_registry)
+     }
+ }
+ 
+ /// Whether this exact turn reached its durable terminal record. The oracle

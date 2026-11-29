@@ -1,0 +1,5 @@
+generated_at=2026-11-29T13:10:15Z
+javascript:
+{"feffTrimLength":0,"editRegex":true,"permissionEmpty":true}
+rust:
+{"feff_trim_length":3,"feff_is_whitespace":false,"edit_feff_matches":false}

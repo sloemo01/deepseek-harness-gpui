@@ -1,0 +1,23 @@
+{
+  "events": [
+    {
+      "type": "session",
+      "sessionId": "session-bb085306-4338-42b6-8b5d-8124c237c891",
+      "cwd": "/private/tmp/dsh56-bash-foreground-env-cwd-runtime/work"
+    },
+    {
+      "type": "final",
+      "sessionId": "session-bb085306-4338-42b6-8b5d-8124c237c891",
+      "reason": {
+        "kind": "error",
+        "error": {
+          "code": "AUTH",
+          "message": "Authentication Fails, Your api key: ****U3bO is invalid (request_id: aa52bc4c-0e43-4e03-90cb-4f6527a76b36)",
+          "status": 401
+        }
+      },
+      "text": ""
+    }
+  ],
+  "note": "production --json projection strings are bounded by the candidate runner; raw stdout is preserved in headless.stdout.ndjson"
+}

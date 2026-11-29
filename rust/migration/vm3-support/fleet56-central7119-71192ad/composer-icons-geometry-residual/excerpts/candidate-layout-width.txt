@@ -1,0 +1,27 @@
+--- lines 74-98 ---
+   74	    let side_clearance = dsh_ui_prelude::metrics::composer::SIDE_CLEARANCE;
+   75	    // `ConversationWidthControls.resolveContentWidth`: adaptive width is
+   76	    // clamp(680px, column * 0.64, 880px); an explicit preference has a 640px
+   77	    // floor and a column - 176px ceiling. Neither is additionally clamped by
+   78	    // the composer side clearance.
+   79	    let content_width = crate::units::u117c::resolve_content_width(column_width, user_width);
+   80	    ConversationWidthAxis {
+   81	        content_width,
+   82	        composer_card_max_width: content_width + 32.0,
+   83	        side_clearance,
+   84	        dock_inset: conversation_root_css::COMPOSER_DOCK_INSET,
+   85	    }
+   86	}
+   87	
+   88	/// Horizontal placement of one width handle, resolved from the same CSS calc
+   89	/// expressions. `center_offset` is the distance from the body's inline center
+   90	/// to the strip's near edge; the width is gutter-capped at 10px.
+   91	#[derive(Clone, Copy, Debug, PartialEq)]
+   92	pub struct WidthHandleGeometry {
+   93	    pub left_center_offset: f32,
+   94	    pub right_center_offset: f32,
+   95	    pub left_width: f32,
+   96	    pub right_width: f32,
+   97	    pub glow_width: f32,
+   98	    pub glow_center_inset: f32,
+

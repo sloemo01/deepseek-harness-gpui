@@ -1,0 +1,18 @@
+{
+  "ok": true,
+  "functions_identical_to_973e": true,
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "keylines": {
+    "NativeCommandDescriptor drops definitionId": "rust/apps/dsh-gpui/src/main.rs:1338",
+    "ensure_command_catalog fetch-once caches empty failure": "rust/apps/dsh-gpui/src/main.rs:12039",
+    "ensure_skill_catalog fetch-once unwrap_or_default": "rust/apps/dsh-gpui/src/main.rs:12079",
+    "pick_command_candidate hand-rolled insert-or-execute": "rust/apps/dsh-gpui/src/main.rs:12227",
+    "command_menu_overlay position/localization/filter/sort/icons/skeleton": "rust/apps/dsh-gpui/src/main.rs:12750",
+    "toggle_composer_command_menu mutates draft": "rust/apps/dsh-gpui/src/main.rs:13552",
+    "slash trigger always GuardTier Plain": "rust/apps/dsh-gpui/src/main.rs:18694",
+    "InputBarFacts blocked false": "rust/apps/dsh-gpui/src/main.rs:18902",
+    "aggregate skill merge and same-name drop": "rust/apps/dsh-gpui/src/main.rs:18954",
+    "commands/list live registry": "rust/apps/web/src/backend.rs:5685",
+    "backend wire descriptor carries definitionId": "rust/crates/interaction/commands/src/units/u007c/types.rs:179"
+  }
+}

@@ -1,0 +1,74 @@
+{
+  "generated_at": "2026-11-29T13:07:02.393740Z",
+  "prior_commit": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+  "candidate_commit": "71192adb8480ad4c6102f808a241edc620829e61",
+  "all_lane_relevant_blobs_same": true,
+  "rows": [
+    {
+      "path": "rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs",
+      "fleet55_prior_blob": "98fbe2b386c7f07d91a2304f1412169eece7fb67",
+      "candidate_blob": "98fbe2b386c7f07d91a2304f1412169eece7fb67",
+      "same": true
+    },
+    {
+      "path": "rust/crates/shell/bash-sandbox/src/units/u112b/mod.rs",
+      "fleet55_prior_blob": "3013c19091f31813a1620cd5adbafcd7ce2a05bf",
+      "candidate_blob": "3013c19091f31813a1620cd5adbafcd7ce2a05bf",
+      "same": true
+    },
+    {
+      "path": "rust/crates/subprocess/subprocess/src/execution.rs",
+      "fleet55_prior_blob": "0de1b81fc0d149f95475b6ee697b7fdb60690d6e",
+      "candidate_blob": "0de1b81fc0d149f95475b6ee697b7fdb60690d6e",
+      "same": true
+    },
+    {
+      "path": "rust/crates/shell/bash-local/src/units/u110b/process.rs",
+      "fleet55_prior_blob": "efed69f0401413d35a07bc3a8023b1f0d74317ee",
+      "candidate_blob": "efed69f0401413d35a07bc3a8023b1f0d74317ee",
+      "same": true
+    },
+    {
+      "path": "rust/crates/shell/shell-env/src/units/u114a/mod.rs",
+      "fleet55_prior_blob": "ff064260f661047cf9bdf09afa6aa74b3c1cfef4",
+      "candidate_blob": "ff064260f661047cf9bdf09afa6aa74b3c1cfef4",
+      "same": true
+    },
+    {
+      "path": "rust/crates/core/agent/src/live.rs",
+      "fleet55_prior_blob": "3d338ee325b6b4df7a5f37add094eddc6d02a002",
+      "candidate_blob": "3d338ee325b6b4df7a5f37add094eddc6d02a002",
+      "same": true
+    },
+    {
+      "path": "rust/crates/boot/app-boot/src/units/u093a/inventory.rs",
+      "fleet55_prior_blob": "2307406065f3c67cf7d2aed4ed15ab0b96faaa41",
+      "candidate_blob": "2307406065f3c67cf7d2aed4ed15ab0b96faaa41",
+      "same": true
+    },
+    {
+      "path": "rust/crates/boot/app-boot/src/units/u093b/profile_context.rs",
+      "fleet55_prior_blob": "13a26c9efb7f2149cb9f99d12f7e7be5cd1b0996",
+      "candidate_blob": "13a26c9efb7f2149cb9f99d12f7e7be5cd1b0996",
+      "same": true
+    },
+    {
+      "path": "rust/apps/dsh/src/runtime_boot.rs",
+      "fleet55_prior_blob": "995b657a8d24508ffb92331f8f4bd1e4a9d8caca",
+      "candidate_blob": "995b657a8d24508ffb92331f8f4bd1e4a9d8caca",
+      "same": true
+    },
+    {
+      "path": "rust/crates/boot/app-boot/src/units/u093a/mod.rs",
+      "fleet55_prior_blob": "fcb4f1e5f11b92e116d9f617dd8bfd220a973728",
+      "candidate_blob": "fcb4f1e5f11b92e116d9f617dd8bfd220a973728",
+      "same": true
+    },
+    {
+      "path": "rust/crates/bundle/base/oracle/cordis.patch.yml",
+      "fleet55_prior_blob": "c1aa70ec84899dcf06ca799295351363a2e2deb3",
+      "candidate_blob": "c1aa70ec84899dcf06ca799295351363a2e2deb3",
+      "same": true
+    }
+  ]
+}

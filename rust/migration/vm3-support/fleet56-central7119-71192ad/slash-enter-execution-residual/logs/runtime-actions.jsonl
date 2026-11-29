@@ -1,0 +1,4 @@
+{"action": "runtime_lock_observed", "owner": "lane=workspace-relaunch-autoselect-rpc\npid=27899\nacquired=2026-11-29T13:09:08.668667Z\n", "utc": "2026-11-29T13:10:01.975221Z"}
+{"action": "runtime_lock_observed", "owner": "lane=plugin-invoke-registry-residual\npid=73786\nacquired=2026-11-29T13:10:07Z\ntoken=73786-plugin-invoke-registry\n", "utc": "2026-11-29T13:10:07.525893Z"}
+{"action": "runtime_lock_observed", "owner": "lane=right-sidebar-panels-residual\npid=80112\nacquired_at=2026-11-29T13:10:10Z\n", "utc": "2026-11-29T13:10:11.046171Z"}
+{"action": "runtime_lock_timeout", "observation_count": 3, "utc": "2026-11-29T13:11:17.106575Z"}

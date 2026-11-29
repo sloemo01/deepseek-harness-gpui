@@ -1,0 +1,188 @@
+$ git diff --stat 973e20525b92dc7cd03d9f693c4dac30531dc9eb 71192adb8480ad4c6102f808a241edc620829e61 -- <slash-relevant-files>
+ rust/apps/dsh-gpui/src/main.rs                     | 106 +++++++++++-
+ rust/apps/dsh/src/desktop_remote.rs                |   1 +
+ rust/apps/web/src/backend.rs                       | 192 ++++++++++++++++++++-
+ .../ui-conversation/src/units/u119c/input_bar.rs   |   1 +
+ 4 files changed, 287 insertions(+), 13 deletions(-)
+
+$ git diff --unified=8 ... input_bar.rs desktop_remote.rs
+diff --git a/rust/apps/dsh/src/desktop_remote.rs b/rust/apps/dsh/src/desktop_remote.rs
+index 590bd2b88..b8a2b4afa 100644
+--- a/rust/apps/dsh/src/desktop_remote.rs
++++ b/rust/apps/dsh/src/desktop_remote.rs
+@@ -789,16 +789,17 @@ pub async fn install_desktop_remote(
+             })
+         })
+         .transpose()?;
+     let backend = dsh_app_web::backend::BrowserBackend::open_with_options(
+         state_root,
+         dsh_app_web::backend::BrowserBackendOptions {
+             compose_plugin_manager: false,
+             profile_tooling,
++            profile_llm: llm_runtime.clone(),
+             command_runtime: profile.as_ref().map(|profile| profile.commands.clone()),
+             profile_settings: profile
+                 .as_ref()
+                 .and_then(|profile| profile.provider_settings.clone())
+                 .map(|forms| {
+                     (
+                         crate::settings_profile::PROVIDER_NAMESPACES,
+                         Arc::new(forms)
+diff --git a/rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs b/rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+index a3e09020d..d67826f28 100644
+--- a/rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
++++ b/rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+@@ -904,16 +904,17 @@ impl Render for InputBar {
+             .w_full()
+             .max_h(px(composer_metrics::TEXT_MAX_HEIGHT))
+             .overflow_y_scroll()
+             .mr(px(composer_metrics::SCROLL_MARGIN_RIGHT))
+             .child(grow);
+ 
+         let mut card = div()
+             .id("composer-card")
++            .debug_selector(|| "composer-card".into())
+             .group("composer-card")
+             .w_full()
+             .max_w(px(axis.composer_card_max_width))
+             .mx_auto()
+             .flex()
+             .flex_col()
+             .gap(px(composer_metrics::CARD_GAP))
+             .pt(px(composer_metrics::CARD_PADDING_TOP))
+
+$ git diff --unified=3 ... backend.rs | command-runtime lines
+@@ -1834,6 +1834,7 @@ pub struct BrowserBackendOptions {
+     pub directory_picker: DirectoryPickerBackendKind,
+     pub legacy_tools: Option<LegacyToolingConfig>,
+     pub profile_tooling: Option<ProfileTooling>,
++    pub profile_llm: Option<Arc<LlmRuntime>>,
+     pub command_runtime: Option<Arc<CommandRuntime>>,
+     pub profile_settings: Option<(
+         &'static [&'static str],
+@@ -1854,6 +1855,7 @@ impl Default for BrowserBackendOptions {
+             directory_picker: DirectoryPickerBackendKind::Browse,
+             legacy_tools: None,
+             profile_tooling: None,
++            profile_llm: None,
+             command_runtime: None,
+             profile_settings: None,
+             compose_plugin_manager: true,
+@@ -2354,7 +2356,7 @@ pub struct BrowserBackend {
+     account: AccountBackend,
+     settings: SettingsBackend,
+
+$ git diff --unified=5 ... main.rs | slash marker scan
+     pending_trajectory_inspect_call_id: Option<String>,
+     session_open_target: Entity<OpenTargetButton>,
+     usage_open_turns: BTreeSet<u32>,
+     copied_turn: Option<(u32, u64)>,
++    copied_question_replies: HashMap<String, Task<()>>,
+     backend_revision: u64,
+     transcript_list: ListState,
+     transcript_scrolled_up: bool,
+     transcript_limits: ResidencyLimits,
+--
+             pending_trajectory_inspect_call_id: None,
+             session_open_target,
+             usage_open_turns: BTreeSet::new(),
+             copied_turn: None,
++            copied_question_replies: HashMap::new(),
+             backend_revision: initial_backend_revision,
+             transcript_list: ListState::new(0, ListAlignment::Bottom, px(600.0)),
+             transcript_scrolled_up: false,
+             transcript_limits: ResidencyLimits::default(),
+--
+     ) {
+         self.sidebar_state.active_panel_id = None;
+         self.usage_open_turns.clear();
+         self.copied_turn = None;
++        self.copied_question_replies.clear();
+         let previous_draft = if draft_prompt.is_some() {
+             Some(self.composer_draft_text(cx))
+         } else {
+             None
+--
+     fn select_workspace_session(&mut self, session: &str, cx: &mut Context<Self>) {
+         self.composer_stats_open = ComposerStatsOpen::default();
+         self.usage_open_turns.clear();
+         self.copied_turn = None;
++        self.copied_question_replies.clear();
+         self.publish_workspace_snapshot(cx);
+         let runtime_state = self.runtime.read(cx);
+         let Some((sessions, terminals)) = runtime_state
+             .sessions
+--
+         )
+     }
+ 
++    fn copy_question_reply(&mut self, call_id: &str, text: &str, cx: &mut Context<Self>) {
++        if self.copied_question_replies.contains_key(call_id) {
++            return;
++        }
++        cx.write_to_clipboard(ClipboardItem::new_string(text.to_owned()));
++        let key = call_id.to_owned();
++        let delay = cx.background_executor().timer(Duration::from_secs(1));
++        let timer = cx.spawn(async move |this, cx| {
++            delay.await;
++            let _ = this.update(cx, |this, cx| {
++                this.copied_question_replies.remove(&key);
++                cx.notify();
++            });
++        });
++        self.copied_question_replies.insert(call_id.to_owned(), timer);
++        cx.notify();
++    }
++
+     fn conversation(
+--
++                        {
++                            let call_id = data.call_id.clone();
++                            let copied = shell_entity
++                                .read(cx)
++                                .copied_question_replies
++                                .contains_key(&call_id);
++                            let text = dsh_client_ui_user_questions::units::u123b::view::question_reply_clipboard(
++                                data, chat_locale,
++                            );
+--
+                 // statistics dialog never survives a session switch.
+                 self.composer_stats_open = ComposerStatsOpen::default();
+                 self.usage_open_turns.clear();
+                 self.copied_turn = None;
++                self.copied_question_replies.clear();
+             }
+             if self.right_sidebar.read(cx).controller.session_id != session_id.as_str() {
+                 self.right_sidebar.update(cx, |view, cx| {
+                     view.controller.session_id = session_id.as_str().to_owned();
+--
++            HarnessShell::new(window, cx, runtime, host_bridge)
++        });
++        view.update(cx, |shell, cx| {
++            shell.copy_question_reply("ask-1", "First answer", cx);
++            assert!(shell.copied_question_replies.contains_key("ask-1"));
++            assert_eq!(
++                cx.read_from_clipboard().and_then(|item| item.text()).as_deref(),
++                Some("First answer")
++            );
+--
++                cx.read_from_clipboard().and_then(|item| item.text()).as_deref(),
++                Some("First answer")
++            );
++            shell.copy_question_reply("ask-2", "Second answer", cx);
++            assert_eq!(shell.copied_question_replies.len(), 2);
++        });
++        cx.run_until_parked();
++        executor.advance_clock(Duration::from_millis(500));
++        cx.run_until_parked();
++        view.update(cx, |shell, _| {
++            assert!(!shell.copied_question_replies.contains_key("ask-1"));
++            assert!(shell.copied_question_replies.contains_key("ask-2"));
++        });
++        executor.advance_clock(Duration::from_millis(500));
++        cx.run_until_parked();
++        view.update(cx, |shell, _| assert!(shell.copied_question_replies.is_empty()));
++    }
++
+     fn addressed_subagent(mode: api::SubagentMode) -> api::SubagentAddress {
+         api::SubagentAddress {

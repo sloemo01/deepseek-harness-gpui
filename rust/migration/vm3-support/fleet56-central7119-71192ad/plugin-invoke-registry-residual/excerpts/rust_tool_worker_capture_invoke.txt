@@ -1,0 +1,92 @@
+--- exact candidate rust/crates/cordis/src/js_bridge/node_worker.rs lines 3118-3148
+ 3118	      if (registrations.has(definition.name)) {
+ 3119	        throw new Error(`tool "${definition.name}" is already registered (for a per-agent variant, register through that agent's \`agent.ctx\` instead)`);
+ 3120	      }
+ 3121	      const callbackId = `tool-cb-${nextCallbackId++}`;
+ 3122	      toolCallbacks.set(callbackId, definition);
+ 3123	      registrations.set(definition.name, { definition, callbackId, when: options?.when });
+ 3124	      if (key !== undefined) scoped.set(key, registrations);
+ 3125	      const dispose = () => {
+ 3126	        if (registrations.get(definition.name)?.callbackId !== callbackId) return;
+ 3127	        toolCallbacks.delete(callbackId);
+ 3128	        registrations.delete(definition.name);
+ 3129	        if (key !== undefined && !registrations.size) scoped.delete(key);
+ 3130	      };
+ 3131	      if (activation) {
+ 3132	        activation.toolCaptures.push({
+ 3133	          callbackId,
+ 3134	          routingKey: key,
+ 3135	          name: definition.name,
+ 3136	          description: typeof definition.description === 'string' ? definition.description : '',
+ 3137	          parameters: sanitizeJson(definition.parameters ?? {}),
+ 3138	          outputSchema: sanitizeJson(definition.output?.schema ?? {}),
+ 3139	          timeoutMs: typeof definition.timeoutMs === 'number' ? definition.timeoutMs : undefined,
+ 3140	          deferLoading: definition.deferLoading === true ? true : undefined,
+ 3141	          hasRender: typeof definition.output?.render === 'function',
+ 3142	        });
+ 3143	        activation.disposers.push(dispose);
+ 3144	      }
+ 3145	      return dispose;
+ 3146	    },
+ 3147	    get(name, scope) {
+ 3148	      return definitions(scope).get(name)?.definition;
+--- exact candidate rust/crates/cordis/src/js_bridge/node_worker.rs lines 6385-6443
+ 6385	  const deferredContexts = [];
+ 6386	  let concludesTurn = false;
+ 6387	  const facts = exec ?? {};
+ 6388	  const token = typeof facts.token === 'number' ? Symbol(`tool-exec-${facts.token}`) : Symbol('tool-exec');
+ 6389	  const parent = typeof facts.parent === 'number' ? Symbol(`tool-exec-${facts.parent}`) : undefined;
+ 6390	  const execShim = Object.assign({}, facts, {
+ 6391	    rootCallId: facts.rootCallId ?? facts.callId,
+ 6392	    arguments: args,
+ 6393	    token,
+ 6394	    parent,
+ 6395	    signal: controller.signal,
+ 6396	    deferContext(context) {
+ 6397	      deferredContexts.push(sanitizeJson(context));
+ 6398	    },
+ 6399	    concludeTurn() {
+ 6400	      concludesTurn = true;
+ 6401	    },
+ 6402	  });
+ 6403	  delete execShim.sessionId;
+ 6404	  delete execShim.cwd;
+ 6405	  const invokeBody = async () => {
+ 6406	    try {
+ 6407	      const agentFacts = facts.agent ?? undefined;
+ 6408	      let agent;
+ 6409	      if (agentFacts && typeof agentFacts === 'object') {
+ 6410	        const sessionFacts = agentFacts.session ?? {};
+ 6411	        if (serviceOwners.get('agents') === 'bridge-projection' && agentFacts.scopeKey) {
+ 6412	          const live = await hostServiceCall('agents/resolveToolAgent', {
+ 6413	            agentId: agentFacts.id,
+ 6414	            scopeKey: agentFacts.scopeKey,
+ 6415	          });
+ 6416	          if (!live) throw new Error('the calling agent is no longer live');
+ 6417	          applyAgentFacts(live);
+ 6418	          agent = mirrorAgent(live.id);
+ 6419	          agent.session.id = sessionFacts.id;
+ 6420	          agent.session.workingDirectory = sessionFacts.workingDirectory;
+ 6421	          agent.session.header.id = sessionFacts.header?.id;
+ 6422	        } else {
+ 6423	          const session = Object.assign({}, sessionFacts);
+ 6424	          agent = Object.assign({}, agentFacts, { session });
+ 6425	        }
+ 6426	        agent.session.requestHeader = () => sessionFacts.requestHeader ?? null;
+ 6427	      }
+ 6428	      controller.signal.throwIfAborted();
+ 6429	      execShim.agent = agent;
+ 6430	      const workingDirectory = invocationId && agent ? makeWorkingDirectoryProjection({ cwd: facts.cwd }) : undefined;
+ 6431	      const result = await invocationContext.run(
+ 6432	        { invocationId, exec: execShim, workingDirectory },
+ 6433	        () => definition.execute(args, execShim),
+ 6434	      );
+ 6435	      return {
+ 6436	        value: sanitizeJson(result),
+ 6437	        deferredContexts,
+ 6438	        concludesTurn,
+ 6439	      };
+ 6440	    } finally {
+ 6441	      if (invocationId) {
+ 6442	        activeInvocations.delete(invocationId);
+ 6443	      }

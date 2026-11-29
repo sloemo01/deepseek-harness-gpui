@@ -1,0 +1,8 @@
+Static transcript summary (exact command forms in exact-commands.txt):
+- candidate object resolution and central_baea HEAD/status: candidate-commit.txt
+- binary sha256/mtime verification: binary-verification.txt
+- oracle no-benchmark search: oracle-search.txt
+- oracle packaging excerpts: oracle-excerpts.txt
+- exact-candidate source excerpts: source-excerpts.txt
+- fleet55-to-candidate object IDs/diff: candidate-vs-fleet55-static-diff.txt
+No product source files were edited, no commits/pushes/PRs were made, no branches were switched, and no cargo builds or dependency installs were run by this validation lane. The runtime itself executed its product behavior, including legacy payload materialization/npm work inside the disposable isolated HOME, as part of the measured product boot; that runtime state was removed before completion.

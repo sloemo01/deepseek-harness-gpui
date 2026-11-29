@@ -1,0 +1,34 @@
+# Exact command/evidence capture for lane workspace-rows-icons-visual (times UTC)
+# Candidate 71192adb8480ad4c6102f808a241edc620829e61 / fleet56
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/workspace-rows-icons-visual
+cat /Users/devin/dsh-fleet56-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet56-runtime/dsh /Users/devin/dsh-fleet56-runtime/dsh-gpui
+stat -f '%N %Sm %z' /Users/devin/dsh-fleet56-runtime/dsh /Users/devin/dsh-fleet56-runtime/dsh-gpui
+python3 - <<'PY'  # wrote binary-verification.json with hashes/sizes/mtimes
+PY
+
+git -C /Users/devin/repos/deepseek-harness-gpui rev-parse --verify 71192adb8480ad4c6102f808a241edc620829e61^{commit}
+git -C /Users/devin/repos/deepseek-harness-gpui show -s --format='%H%n%ci%n%s' 71192adb8480ad4c6102f808a241edc620829e61
+git -C /Users/devin/repos/deepseek-harness-gpui show 71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-workspace/src/units/u165c/view.rs > rust-u165c-view.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 71192adb8480ad4c6102f808a241edc620829e61:rust/crates/ui-prelude/src/generated/icons.rs > rust-generated-icons.rs
+git -C /Users/devin/repos/deepseek-harness-gpui show 71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-workspace/src/units/u163b/styles.rs > rust-u163b-styles.rs
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD > oracle-commit.txt
+# oracle source excerpts copied from oracle commit 4b399c39a6d1479cd84ca591b4d7c88e24d38a96, clean at those paths
+python3 compare_icons.py > icon-artwork-comparison.txt
+python3 static_compare.py > static_compare_stdout.json
+
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 973e20525b92dc7cd03d9f693c4dac30531dc9eb 71192adb8480ad4c6102f808a241edc620829e61 -- rust/crates/client/ui-workspace rust/crates/ui-prelude/src/generated/icons.rs > relevant-git-diff-stat.txt
+git -C /Users/devin/repos/deepseek-harness-gpui diff 973e20525b92dc7cd03d9f693c4dac30531dc9eb 71192adb8480ad4c6102f808a241edc620829e61 -- rust/crates/client/ui-workspace/src/units/u165c/view.rs > u165c-diff-from-fleet55.txt
+git -C /Users/devin/repos/deepseek-harness-gpui diff 973e20525b92dc7cd03d9f693c4dac30531dc9eb 71192adb8480ad4c6102f808a241edc620829e61 -- rust/crates/ui-prelude/src/generated/icons.rs > icons-diff-from-fleet55.txt
+# object ids for fleet54/fleet55/fleet56 candidate recorded in source-object-hashes.json
+
+python3 runtime_validate.py > logs/runtime-driver.stdout.log 2> logs/runtime-driver.stderr.log
+# runtime_validate.py verifies manifest hashes, waits for mkdir /tmp/dsh56-runtime-lock without stealing it,
+# seeds an isolated HOME/project/workspace through dsh desktop-host, launches dsh-gpui, captures row screenshots,
+# terminates its process tree, removes /tmp/dsh56-workspace-rows-icons-visual-runtime, and releases the lock.
+ffmpeg -y -loglevel error -i screenshots/02-sidebar-hover-workspace-row.png -vf crop=358:150:0:190,scale=1074:450:flags=neighbor screenshots/zoom-02-workspace-hover.png
+ffmpeg -y -loglevel error -i screenshots/03-sidebar-hover-pinned-row.png -vf crop=358:150:0:190,scale=1074:450:flags=neighbor screenshots/zoom-03-session-hover.png
+ffmpeg -y -loglevel error -i screenshots/oracle-reference-workspace-row.png -vf crop=280:140:0:170,scale=840:420:flags=neighbor screenshots/zoom-oracle-workspace-hover-reference.png
+# Note: two earlier runtime_validate.py invocations were stopped while still waiting for the lock and before any dsh process launch;
+# the final invocation acquired the lock, completed, exited 0, and is the one represented by logs/runtime-results.json.

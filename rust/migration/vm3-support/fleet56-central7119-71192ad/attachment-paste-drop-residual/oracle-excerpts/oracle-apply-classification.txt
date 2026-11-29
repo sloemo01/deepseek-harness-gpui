@@ -1,0 +1,57 @@
+packages/client/ui-conversation/src/client/apply.ts:490-545 @ oracle HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+490:       }
+491:       const conversation = concreteConversation(ctx)
+492:       const shell = inputHub.shell(sessionId)
+493:       const inputTriggers = inputHub.inputTriggers(sessionId)
+494:       const bridge = hostPathBridge()
+495:       return {
+496:         registerFileIntake: fileIntake,
+497:         keyboard: shell,
+498:         addFiles: (files, directories = new Set()) => {
+499:           if (sessions.binding(sessionId) === undefined) return t('file.sessionUnavailable')
+500:           const { phase } = shell.snapshot
+501:           if (phase === 'adjudicating' || phase === 'submitting' || phase === 'sending') {
+502:             return t('attachment.dropBlocked')
+503:           }
+504:           const uploads: File[] = []
+505:           const references: ReferenceInsert[] = []
+506:           for (const file of files) {
+507:             const directory = directories.has(file)
+508:             if (bridge === undefined && directory) return t('attachment.directoryDesktopOnly')
+509:             const path = bridge?.pathFor(file) ?? ''
+510:             if (directory && path === '') return t('attachment.pathUnavailable')
+511:             if (path === '' || (!directory && isImageMediaType(file.type))) {
+512:               uploads.push(file)
+513:               continue
+514:             }
+515:             // The dropped path stays absolute, so the sent text names the same file after the Session's directory moves.
+516:             // A completed directory chip needs closed quotes; the directory grammar keeps them open for drill.
+517:             const mention = formatFileMention({ path: directory ? `${path}/` : path, kind: 'file' }, false)
+518:             if (mention === undefined) return t('attachment.pathUnsupported')
+519:             const label = workspaceTitleOf(path) || file.name
+520:             references.push({
+521:               source: 'reference', ref: mention, label: directory ? `${label}/` : label,
+522:               appearance: directory ? 'folder' : 'file', clipboardText: mention,
+523:             })
+524:           }
+525:           try {
+526:             // The Host stages uploads for ordinary Sessions only; a subagent continuation's images travel inline.
+527:             const ordinary = sessions.binding(sessionId)?.session.getSnapshot().subagent === null
+528:             const drafts = conversation.createDrafts(sessionId, uploads, ordinary)
+529:             if (!shell.addFiles(references, drafts.map(draft => draft.id))) {
+530:               conversation.releaseDraftAttachments(drafts)
+531:               return t('attachment.dropBlocked')
+532:             }
+533:             return null
+534:           } catch (error: unknown) {
+535:             if (error instanceof UnsupportedImageMediaTypeError) return t('image.unsupportedType')
+536:             return error instanceof Error ? error.message : String(error)
+537:           }
+538:         },
+539:         removeAttachment: (id) => {
+540:           if (shell.removeAttachment(id)) conversation.releaseDraftAttachment(id)
+541:         },
+542:         resolveDraftAttachments: ids => conversation.resolveDraftAttachments(ids),
+543:         retryFileUpload: (id) => {
+544:           if (sessions.binding(sessionId) !== undefined) conversation.retryFileUpload(sessionId, id)
+545:         },

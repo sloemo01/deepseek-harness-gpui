@@ -1,0 +1,4 @@
+M	rust/apps/dsh-gpui/src/main.rs
+M	rust/crates/api/session-controller/src/units/u002/composer.rs
+M	rust/crates/api/session-controller/tests/composer_smoke.rs
+M	rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs

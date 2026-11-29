@@ -1,0 +1,88 @@
+  2118	) -> BrowserSnapshot {
+  2119	    let state = view_store.state();
+  2120	    let (workspaces, archived_session_ids, pinned_session_ids, workspace_ready) =
+  2121	        match workspace_snapshot {
+  2122	            Some(snapshot) => (
+  2123	                ui_workspace_views(snapshot),
+  2124	                snapshot.archived_session_ids.clone(),
+  2125	                snapshot.pinned_session_ids.clone(),
+  2126	                matches!(snapshot.phase, workspace_api::WorkspaceListPhase::Ready)
+  2127	                    && snapshot.state != workspace_api::WorkspaceLoadState::Loading,
+  2128	            ),
+  2129	            None => (Vec::new(), Vec::new(), Vec::new(), false),
+  2130	        };
+  2131	    let workspace_phase_ready = workspace_snapshot
+  2132	        .is_some_and(|snapshot| matches!(snapshot.phase, workspace_api::WorkspaceListPhase::Ready));
+  2133	    // The GPUI shell is the owner principal of its Host. Publish explicit access
+  2134	    // snapshots rather than letting rows implicitly infer capability; viewer/principal
+  2135	    // denial can therefore be projected through the same map without changing rows.
+  2136	    let workspace_access = workspaces
+  2137	        .iter()
+  2138	        .map(|workspace| {
+  2139	            (
+  2140	                workspace.workspace_id.clone(),
+  2141	                [
+  2142	                    "session/create",
+  2143	                    "workspace/insertBefore",
+  2144	                    "workspace/rename",
+  2145	                    "workspace/delete",
+  2146	                ]
+  2147	                .into_iter()
+  2148	                .map(|endpoint| (endpoint.to_owned(), true))
+  2149	                .collect(),
+  2150	            )
+  2151	        })
+  2152	        .collect();
+  2153	    let session_access = session_list
+  2154	        .ids
+  2155	        .iter()
+  2156	        .map(|session_id| {
+  2157	            (
+  2158	                session_id.as_str().to_owned(),
+  2159	                [
+  2160	                    "workspace/pinSession",
+  2161	                    "workspace/unpinSession",
+  2162	                    "workspace/archiveSession",
+  2163	                    "workspace/unarchiveSession",
+  2164	                    "workspace/insertSessionBefore",
+  2165	                    "session/rename",
+  2166	                    "session/fork",
+  2167	                ]
+  2168	                .into_iter()
+  2169	                .map(|endpoint| (endpoint.to_owned(), true))
+  2170	                .collect(),
+  2171	            )
+  2172	        })
+  2173	        .collect();
+  2174	    BrowserSnapshot {
+  2175	        wide: true,
+  2176	        panel_active: false,
+  2177	        list: ui_session_list(session_list, None),
+  2178	        statuses: ui_workspace_model::SessionStatuses::new(),
+  2179	        workspaces,
+  2180	        workspace_ready,
+  2181	        workspace_phase_ready,
+  2182	        archived_session_ids,
+  2183	        pinned_session_ids,
+  2184	        group_by: state.group_by,
+  2185	        order_by: state.order_by,
+  2186	        archived_filter: state.archived_filter,
+  2187	        group_expansion: state.group_expansion.clone(),
+  2188	        session_order_by_account: state.session_order_by_account.clone(),
+  2189	        directory_flow_available: true,
+  2190	        search_result_limit,
+  2191	        search_request,
+  2192	        home: std::env::var("HOME")
+  2193	            .ok()
+  2194	            .filter(|home| !home.is_empty())
+  2195	            .or_else(|| {
+  2196	                std::env::var("USERPROFILE")
+  2197	                    .ok()
+  2198	                    .filter(|home| !home.is_empty())
+  2199	            }),
+  2200	        workspace_access,
+  2201	        session_access,
+  2202	        session_reading_ready: true,
+  2203	        file_manager_available: true,
+  2204	        finder_available: cfg!(target_os = "macos"),
+  2205	        search_shortcut_keys: None,

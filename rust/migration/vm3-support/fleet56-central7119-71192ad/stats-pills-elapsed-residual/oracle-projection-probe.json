@@ -1,0 +1,42 @@
+{
+  "basic": {
+    "turns": 1,
+    "steps": 1,
+    "llmMs": 3800,
+    "toolMs": 0,
+    "ttftMs": 800,
+    "ttftSteps": 1,
+    "decodeMs": 3000,
+    "decodeTokens": 60
+  },
+  "messageOnlyNoUsage": {
+    "turns": 1,
+    "steps": 1,
+    "llmMs": 3800,
+    "toolMs": 0,
+    "ttftMs": 800,
+    "ttftSteps": 1,
+    "decodeMs": 0,
+    "decodeTokens": 0
+  },
+  "toolsAndCancellation": {
+    "turns": 1,
+    "steps": 1,
+    "llmMs": 0,
+    "toolMs": 3500,
+    "ttftMs": 0,
+    "ttftSteps": 0,
+    "decodeMs": 0,
+    "decodeTokens": 0
+  },
+  "fractionalUsage": {
+    "turns": 1,
+    "steps": 1,
+    "llmMs": 3800,
+    "toolMs": 0,
+    "ttftMs": 800,
+    "ttftSteps": 1,
+    "decodeMs": 3000,
+    "decodeTokens": 60.75
+  }
+}

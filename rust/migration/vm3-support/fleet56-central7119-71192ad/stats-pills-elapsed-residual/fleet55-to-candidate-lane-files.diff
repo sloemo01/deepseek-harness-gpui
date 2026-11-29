@@ -1,0 +1,630 @@
+diff --git a/rust/apps/dsh-gpui/src/main.rs b/rust/apps/dsh-gpui/src/main.rs
+index ace45401c..bd5a11265 100644
+--- a/rust/apps/dsh-gpui/src/main.rs
++++ b/rust/apps/dsh-gpui/src/main.rs
+@@ -89,43 +89,44 @@ use dsh_client_ui_chat::browser::{
+ };
+ use dsh_client_ui_chat::units::u115a::compaction::{
+     CompactionCancellation, CompactionEventRecord, CompactionEventsFailure,
+     CompactionInteractionState, CompactionPreviewBackend, CompactionSessionAddress,
+     SubagentSessionAddress, open_compaction_summary,
+ };
+ use dsh_client_ui_chat::units::u115a::format::format_run_duration;
+ use dsh_client_ui_chat::units::u115a::locale::t as chat_t;
+ use dsh_client_ui_chat::units::u115a::model::ProcessActivity;
+ use dsh_client_ui_chat::units::u115a::settings::{
+     CollapseTiming, FoldedReplies, LinkOpening, PerformanceUsageMode, TranscriptViewMode,
+ };
+ use dsh_client_ui_chat::units::u115a::stats_pills::{
+     self as stats_pills, ComposerStatsOpen, SESSION_STATS_KEY, SessionStatsWireProjection,
+     StatPillModel, StatsPillDispatch, TOKEN_USAGE_KEY, TokenUsageWireProjection, WindowStats,
+     activity_pill_model, apply_stats_pill_gesture, decode_session_stats, decode_token_usage,
+     derive_stats_from_browser_rows, derive_stats_from_conversation_nodes, session_stats_projection,
+     stats_pills_dock_slot_renderer, token_usage_projection, usage_pill_model,
+ };
+ use dsh_client_ui_chat::units::u115a::transcript::{
+-    CompactionRowBinding, ProcessRowInteraction, Row, SystemPromptInteraction, TurnTailInteraction,
+-    browser_rows_tail_within, enforce_row_budget, merge_turn_tail_rows,
+-    render_row_with_interactions, retain_rows_tail_within, scale_turn_tail_rows_for_browser,
++    CompactionRowBinding, ProcessRowInteraction, QuestionReplyInteraction, Row,
++    SystemPromptInteraction, TurnTailInteraction, browser_rows_tail_within, enforce_row_budget,
++    merge_turn_tail_rows, render_row_with_interactions, retain_rows_tail_within,
++    scale_turn_tail_rows_for_browser,
+ };
+ use dsh_client_ui_chat::units::u116c::framework::{SessionEventLikeRef, SurfaceOp};
+ use dsh_client_ui_chat::units::u116c::turn_tail::transcript_tail_rows;
+ use dsh_client_ui_chat::units::u116d::transcript_view_row::{
+     TranscriptPreferenceSelection, TranscriptViewRowView,
+ };
+ use dsh_client_ui_chat::units::u120a::{
+     builtin_composer_dock_entries, fork_at_plan, resolve_composer_dock_entries,
+ };
+ use dsh_client_ui_chat::units::u126a::{LIVE_RUN_CLOCK_INTERVAL_MS, render_running_status};
+ use dsh_client_ui_conversation::units::u117a::assembler::{
+     ConversationAssembler, ConversationSnapshot, Event,
+ };
+ use dsh_client_ui_conversation::units::u117a::records::{ConversationNode, content_text};
+ use dsh_client_ui_conversation::units::u117a::{CommandClaim, InputPhase, InputSubmitMode};
+ use dsh_client_ui_conversation::units::u117b::view_binding::{
+     ComposerSubmitGesture, resolve_submit_mode,
+ };
+ use dsh_client_ui_conversation::units::u117c::{
+     ContextBreakdown, ContextMeterDispatch, ContextMeterGesture, ContextMeterState,
+@@ -4580,40 +4581,41 @@ struct HarnessShell {
+     terminal_shell_menu_open: bool,
+     terminal_selected_shell: Option<String>,
+     terminal_error: Option<String>,
+     terminal_scrolls: HashMap<(String, String), ScrollHandle>,
+     terminal_pump_started: bool,
+     browser_store: SharedBrowserStore,
+     browser_views: HashMap<String, Entity<BrowserTabView>>,
+     right_tab_menu: Option<String>,
+     right_more_menu_open: bool,
+     right_unpinned_guide_entries: BTreeSet<String>,
+     runtime: Entity<ChatRuntime>,
+     session_view: NativeSessionView,
+     header_menu: Option<NativeHeaderMenu>,
+     project_menu: Option<(String, gpui::Point<gpui::Pixels>)>,
+     session_panel_state: SessionPanelState,
+     trajectory_table: Entity<TrajectoryTable>,
+     pending_trajectory_inspect_call_id: Option<String>,
+     session_open_target: Entity<OpenTargetButton>,
+     usage_open_turns: BTreeSet<u32>,
+     copied_turn: Option<(u32, u64)>,
++    copied_question_replies: HashMap<String, Task<()>>,
+     backend_revision: u64,
+     transcript_list: ListState,
+     transcript_scrolled_up: bool,
+     transcript_limits: ResidencyLimits,
+     compaction_interactions: RefCell<BTreeMap<u64, CompactionInteractionState>>,
+     compaction_cancellations: RefCell<BTreeMap<(u64, u64), CompactionCancellation>>,
+     system_prompt_open_rows: RefCell<BTreeSet<String>>,
+     process_open_rows: RefCell<VecDeque<String>>,
+     skill_rows: BTreeMap<String, Entity<SkillRow>>,
+     sidebar_scroll: ScrollHandle,
+     _central_effects: CentralWorkflowEffects,
+     central_engine: CentralConversationEngine,
+     workflow_panels: HashMap<String, Entity<WorkflowRunPanel>>,
+     session_id: SessionId,
+     pending_navigations: Rc<RefCell<Vec<SubagentAddress>>>,
+     session_panel_subagents: Option<(String, Entity<SubagentsSectionView>)>,
+     files_open: bool,
+     files_navigator: Entity<FilesNavigatorView>,
+     document_preview: Entity<DocumentPreview>,
+     open_target: Entity<OpenTargetButton>,
+@@ -6206,40 +6208,41 @@ impl HarnessShell {
+             terminal_shell_menu_open: false,
+             terminal_selected_shell: None,
+             terminal_error: None,
+             terminal_scrolls: HashMap::new(),
+             terminal_pump_started: false,
+             browser_store: Rc::new(RefCell::new(BrowserState::default())),
+             browser_views: HashMap::new(),
+             right_tab_menu: None,
+             right_more_menu_open: false,
+             right_unpinned_guide_entries: BTreeSet::new(),
+             runtime,
+             session_view: NativeSessionView::Chat,
+             header_menu: None,
+             project_menu: None,
+             session_panel_state: SessionPanelState::default(),
+             trajectory_table,
+             pending_trajectory_inspect_call_id: None,
+             session_open_target,
+             usage_open_turns: BTreeSet::new(),
+             copied_turn: None,
++            copied_question_replies: HashMap::new(),
+             backend_revision: initial_backend_revision,
+             transcript_list: ListState::new(0, ListAlignment::Bottom, px(600.0)),
+             transcript_scrolled_up: false,
+             transcript_limits: ResidencyLimits::default(),
+             compaction_interactions: RefCell::new(BTreeMap::new()),
+             compaction_cancellations: RefCell::new(BTreeMap::new()),
+             system_prompt_open_rows: RefCell::new(BTreeSet::new()),
+             process_open_rows: RefCell::new(VecDeque::new()),
+             skill_rows: BTreeMap::new(),
+             sidebar_scroll: ScrollHandle::new(),
+             _central_effects: central_effects,
+             central_engine,
+             workflow_panels: HashMap::new(),
+             session_id: SessionId("local".to_owned()),
+             pending_navigations: Rc::new(RefCell::new(Vec::new())),
+             session_panel_subagents: None,
+             files_open: false,
+             files_navigator,
+             document_preview,
+             open_target,
+@@ -10746,40 +10749,41 @@ impl HarnessShell {
+         let prompt = entry_customization::creator_prompt(
+             EntryRegion::Rightbar,
+             cx.global::<Catalog>().locale(),
+         );
+         self.start_session_with_options(Some("cordis".to_owned()), Some(prompt.to_owned()), cx);
+     }
+ 
+     /// Shared workspace-session starter. `draft_prompt` models
+     /// `startSession(undefined, { prompt, whenDraftExists: 'append' })`: the
+     /// current text is retained and the localized Creator instructions are
+     /// appended as new paragraphs after the target blank session is installed.
+     fn start_session_with_options(
+         &mut self,
+         agent_preset: Option<String>,
+         draft_prompt: Option<String>,
+         cx: &mut Context<Self>,
+     ) {
+         self.sidebar_state.active_panel_id = None;
+         self.usage_open_turns.clear();
+         self.copied_turn = None;
++        self.copied_question_replies.clear();
+         let previous_draft = if draft_prompt.is_some() {
+             Some(self.composer_draft_text(cx))
+         } else {
+             None
+         };
+         self.composer_stats_open = ComposerStatsOpen::default();
+         self.reset_session_with_preset(agent_preset, true, draft_prompt, previous_draft, cx);
+     }
+ 
+     /// Enter the self-referential authoring flow. When navigation will reuse
+     /// the visible blank, stage `cordis` so the chip announces it; when that
+     /// blank already carries another preset, session creation owns the new
+     /// composition and the stage stays untouched, as in the oracle.
+     fn start_creator_session(&mut self, cx: &mut Context<Self>) {
+         let main_blank = self
+             .sync_agent_preset_current_session(cx)
+             .filter(|session| session.blank);
+         let stage_for_reused_blank = main_blank.as_ref().is_none_or(|session| {
+             session
+                 .agent_preset
+@@ -11922,40 +11926,41 @@ impl HarnessShell {
+         &mut self,
+         session_id: &str,
+         current_title: &str,
+         cx: &mut Context<Self>,
+     ) {
+         self.session_rename_dialog.update(cx, |dialog, cx| {
+             dialog.open(
+                 &SessionRenameTarget {
+                     session_id: session_id.to_owned(),
+                     current_title: current_title.to_owned(),
+                 },
+                 cx,
+             );
+         });
+     }
+ 
+     fn select_workspace_session(&mut self, session: &str, cx: &mut Context<Self>) {
+         self.composer_stats_open = ComposerStatsOpen::default();
+         self.usage_open_turns.clear();
+         self.copied_turn = None;
++        self.copied_question_replies.clear();
+         self.publish_workspace_snapshot(cx);
+         let runtime_state = self.runtime.read(cx);
+         let Some((sessions, terminals)) = runtime_state
+             .sessions
+             .clone()
+             .zip(runtime_state.terminals.clone())
+         else {
+             return;
+         };
+         let runtime_entity = self.runtime.clone();
+         let session_id = api::SessionId::new(session);
+         cx.spawn(async move |_, cx| {
+             let _ = cx.update(|cx| {
+                 install_session_runtime(runtime_entity, sessions, terminals, session_id, None, cx)
+             });
+         })
+         .detach();
+     }
+ 
+     fn new_session(&mut self, _: &NewSession, window: &mut Window, cx: &mut Context<Self>) {
+@@ -19208,40 +19213,58 @@ impl HarnessShell {
+             ))
+             .child(native_header_menu_row(
+                 "session-project-copy",
+                 "copy-outline",
+                 open_in_app_message(locale, "menu.copyDirectoryPath"),
+                 cx.listener(move |this, _, _, cx| {
+                     this.project_menu = None;
+                     cx.write_to_clipboard(ClipboardItem::new_string(path.clone()));
+                     cx.notify();
+                 }),
+                 cx,
+             ));
+         Some(
+             div()
+                 .child(row)
+                 .child(deferred(anchored().position(*position).snap_to_window_with_margin(px(12.0)).child(menu)))
+                 .into_any_element(),
+         )
+     }
+ 
++    fn copy_question_reply(&mut self, call_id: &str, text: &str, cx: &mut Context<Self>) {
++        if self.copied_question_replies.contains_key(call_id) {
++            return;
++        }
++        cx.write_to_clipboard(ClipboardItem::new_string(text.to_owned()));
++        let key = call_id.to_owned();
++        let delay = cx.background_executor().timer(Duration::from_secs(1));
++        let timer = cx.spawn(async move |this, cx| {
++            delay.await;
++            let _ = this.update(cx, |this, cx| {
++                this.copied_question_replies.remove(&key);
++                cx.notify();
++            });
++        });
++        self.copied_question_replies.insert(call_id.to_owned(), timer);
++        cx.notify();
++    }
++
+     fn conversation(
+         &mut self,
+         column: f32,
+         window: &mut Window,
+         cx: &mut Context<Self>,
+     ) -> impl IntoElement {
+         let theme = cx.theme();
+         let p = theme.palette;
+         let platform = theme.platform;
+         let typography = theme.typography.clone();
+         let terminal_header_button = self.terminal_header_button(cx);
+         let (
+             snapshot,
+             runtime_error,
+             turn_statuses,
+             turn_tail_rows,
+             session_running,
+             running_turn_start_ms,
+             compaction_session,
+             session_connected,
+@@ -20128,46 +20151,70 @@ impl HarnessShell {
+                                 usage_open: usage_open_turns.contains(&turn),
+                                 copied: copied_turn == Some(turn),
+                                 now_ms,
+                             },
+                             copy_action,
+                             branch_action,
+                             usage_toggle,
+                             locale: chat_locale,
+                         });
+                     } else {
+                         turn_tail_interaction = None;
+                     }
+                     if let Some((skill_entity, depth)) =
+                         skill_row_entities.get(index).cloned().flatten()
+                     {
+                         div()
+                             .pl(px((depth as f32) * 16.0))
+                             .child(skill_entity)
+                             .into_any_element()
+                     } else {
++                        let question_reply_interaction = if let Row::QuestionReply { data, .. } =
++                            &transcript_rows[index]
++                        {
++                            let call_id = data.call_id.clone();
++                            let copied = shell_entity
++                                .read(cx)
++                                .copied_question_replies
++                                .contains_key(&call_id);
++                            let text = dsh_client_ui_user_questions::units::u123b::view::question_reply_clipboard(
++                                data, chat_locale,
++                            );
++                            let entity = shell_entity.downgrade();
++                            Some(QuestionReplyInteraction {
++                                copied,
++                                copy: Rc::new(move |_, cx| {
++                                    let _ = entity.update(cx, |this, cx| {
++                                        this.copy_question_reply(&call_id, &text, cx);
++                                    });
++                                }),
++                            })
++                        } else {
++                            None
++                        };
+                         render_row_with_interactions(
+                             &transcript_rows[index],
+                             compaction_bindings[index].as_ref(),
+                             turn_tail_interaction.as_ref(),
+                             system_prompt_interaction.as_ref(),
+                             process_interaction.as_ref(),
++                            question_reply_interaction.as_ref(),
+                             cx,
+                         )
+                     }
+                 } else if index - chat_row_count < workflow_row_count {
+                     div()
+                         .flex()
+                         .flex_col()
+                         .w_full()
+                         .child(workflow_rows[index - chat_row_count].clone())
+                         .into_any_element()
+                 } else {
+                     div().into_any_element()
+                 };
+                 div()
+                     .flex()
+                     .justify_center()
+                     .w_full()
+                     .pt(px(if index == 0 { 16.0 } else { 8.0 }))
+                     .pb(px(if index + 1 == row_count { 16.0 } else { 8.0 }))
+                     .child(
+@@ -20498,40 +20545,41 @@ impl Render for HarnessShell {
+             self.workspace_browser.update(cx, |browser, cx| {
+                 browser.replace_snapshot(snapshot, cx);
+             });
+         }
+         let remote_session_id = {
+             let runtime = self.runtime.read(cx);
+             runtime
+                 .session_runtime
+                 .as_ref()
+                 .map(|owner| owner.reference.session_id().clone())
+         };
+         if let Some(session_id) = remote_session_id {
+             if self.session_id.0 != session_id.as_str() {
+                 self.session_id = SessionId(session_id.as_str().to_owned());
+                 self.workflow_panels.clear();
+                 // The oracle remounts dock pills per session, so an open
+                 // statistics dialog never survives a session switch.
+                 self.composer_stats_open = ComposerStatsOpen::default();
+                 self.usage_open_turns.clear();
+                 self.copied_turn = None;
++                self.copied_question_replies.clear();
+             }
+             if self.right_sidebar.read(cx).controller.session_id != session_id.as_str() {
+                 self.right_sidebar.update(cx, |view, cx| {
+                     view.controller.session_id = session_id.as_str().to_owned();
+                     cx.notify();
+                 });
+             }
+         }
+         self.sync_terminal_session();
+         let _ = self.ensure_terminal_service(cx);
+         self.ensure_terminal_watch();
+         self.sync_workspace_sessions(cx);
+         self.sync_workflow_panels(window, cx);
+         self.coordinate_settings_onboarding(window, cx);
+         self.start_terminal_pump(cx);
+         let viewport = f32::from(window.viewport_size().width);
+         if layout::should_auto_collapse(self.last_viewport, viewport) {
+             self.sidebar_open = false;
+         }
+         self.last_viewport = viewport;
+@@ -20948,45 +20996,45 @@ impl Render for HarnessShell {
+                 );
+         }
+         let account_overlay = self
+             .account_ui
+             .update(cx, |ui, cx| ui.render_shell_overlay(window, cx));
+         root.child(account_overlay)
+     }
+ }
+ 
+ #[cfg(test)]
+ mod settings_composition_tests {
+     use super::*;
+ 
+     #[test]
+     fn product_sections_project_the_oracle_roster_order() {
+         let registry = SettingsSectionRegistry::new();
+         let _registrations = register_product_settings_sections(&registry);
+         let rows = registry.rows(Locale::En);
+         assert_eq!(
+             rows.iter().map(|row| row.id.as_str()).collect::<Vec<_>>(),
+-            ["general", "models", "plugins", "agent-presets"]
++            ["general", "models", "plugins", "agent-presets", "remote-connection"]
+         );
+         assert_eq!(
+             rows.iter().map(|row| row.order).collect::<Vec<_>>(),
+-            [0, 10, 15, 20]
++            [0, 10, 15, 20, 25]
+         );
+     }
+ 
+     #[test]
+     fn account_registration_is_conditional_and_dropped_on_sign_out() {
+         let registry = SettingsSectionRegistry::new();
+         let _registrations = register_product_settings_sections(&registry);
+         assert!(
+             !registry
+                 .rows(Locale::En)
+                 .iter()
+                 .any(|row| row.id == "account")
+         );
+         let account = register_account_settings_section(&registry);
+         let rows = registry.rows(Locale::En);
+         assert_eq!(rows.first().map(|row| row.id.as_str()), Some("account"));
+         assert_eq!(rows.first().map(|row| row.order), Some(-10));
+         drop(account);
+         assert!(
+             !registry
+@@ -21810,54 +21858,56 @@ mod tests {
+ 
+     #[gpui::test]
+     async fn shell_hero_composer_layout_uses_conversation_width(cx: &mut gpui::TestAppContext) {
+         let tokio_runtime = tokio::runtime::Runtime::new().expect("tokio runtime");
+         cx.update(|cx| dsh_ui_prelude::init(cx, Appearance::Light, Locale::En));
+         let runtime = cx.update(|cx| cx.new(|_| ChatRuntime::default()));
+         let host_bridge = HostBridge {
+             backend: None,
+             backend_error: None,
+             runtime: tokio_runtime.handle().clone(),
+             http: reqwest::Client::new(),
+         };
+         let (view, cx) = cx.add_window_view(|window, cx| {
+             HarnessShell::new(window, cx, runtime.clone(), host_bridge.clone())
+         });
+         view.update(cx, |this, cx| {
+             // The right dock intentionally only opens against a live session,
+             // so the harness binds one before applying right-panel pressure.
+             this.runtime.update(cx, |runtime, _| {
+                 runtime.active_session_id = Some(api::SessionId::new("test-session"));
++                runtime.active_session_blank = Some(true);
+             });
+             this.composer.update(cx, |bar, cx| {
+                 bar.editor().update(cx, |input, cx| {
+                     input.set_draft(
+                         Draft::new("abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz"),
+                         cx,
+                     );
+                 });
+             });
+             this.right_sidebar.update(cx, |view, _| {
+                 if !view.controller.is_expanded() {
+                     view.controller.toggle_expanded();
+                 }
+             });
++            cx.notify();
+         });
+         cx.run_until_parked();
+         let mut mismatches = Vec::new();
+         for width in [1280.0, 1024.0, 800.0, 640.0, 500.0, 400.0] {
+             cx.simulate_resize(gpui::size(gpui::px(width), gpui::px(800.0)));
+             cx.run_until_parked();
+             let card = cx
+                 .debug_bounds("composer-card")
+                 .expect("composer card bounds");
+             let input = cx
+                 .debug_bounds("composer-input-surface")
+                 .expect("composer input bounds");
+             let card_width = f32::from(card.size.width);
+             let input_width = f32::from(input.size.width);
+             let input_height = f32::from(input.size.height);
+             let column_width = cx
+                 .debug_bounds("conversation-column")
+                 .map(|bounds| f32::from(bounds.size.width))
+                 .expect("conversation column bounds");
+             let expected_card = (column_width - 2.0 * (conv::HERO_PADDING_X + cm::SIDE_CLEARANCE))
+@@ -21867,40 +21917,86 @@ mod tests {
+                     "viewport {width}: card {card_width} expected {expected_card} column {column_width}"
+                 ));
+             }
+             assert!(
+                 input_width >= card_width - cm::SCROLL_MARGIN_RIGHT - 1.0
+                     && input_width <= card_width,
+                 "viewport {width}: input width {input_width} should fill card width {card_width}"
+             );
+             assert!(
+                 input_height < 180.0,
+                 "viewport {width}: horizontal wrapping should avoid a single-character column, got height {input_height} at width {input_width}"
+             );
+         }
+         assert!(
+             mismatches.is_empty(),
+             "composer card width should track the conversation column: {}",
+             mismatches.join("; ")
+         );
+     }
+ 
++    #[gpui::test]
++    async fn question_reply_copy_feedback_expires_per_reply(cx: &mut gpui::TestAppContext) {
++        let tokio_runtime = tokio::runtime::Runtime::new().expect("tokio runtime");
++        cx.update(|cx| dsh_ui_prelude::init(cx, Appearance::Light, Locale::En));
++        let executor = cx.executor();
++        let runtime = cx.update(|cx| cx.new(|_| ChatRuntime::default()));
++        let host_bridge = HostBridge {
++            backend: None,
++            backend_error: None,
++            runtime: tokio_runtime.handle().clone(),
++            http: reqwest::Client::new(),
++        };
++        let (view, cx) = cx.add_window_view(|window, cx| {
++            HarnessShell::new(window, cx, runtime, host_bridge)
++        });
++        view.update(cx, |shell, cx| {
++            shell.copy_question_reply("ask-1", "First answer", cx);
++            assert!(shell.copied_question_replies.contains_key("ask-1"));
++            assert_eq!(
++                cx.read_from_clipboard().and_then(|item| item.text()).as_deref(),
++                Some("First answer")
++            );
++        });
++        cx.run_until_parked();
++        executor.advance_clock(Duration::from_millis(500));
++        view.update(cx, |shell, cx| {
++            shell.copy_question_reply("ask-1", "Ignored repeat", cx);
++            assert_eq!(
++                cx.read_from_clipboard().and_then(|item| item.text()).as_deref(),
++                Some("First answer")
++            );
++            shell.copy_question_reply("ask-2", "Second answer", cx);
++            assert_eq!(shell.copied_question_replies.len(), 2);
++        });
++        cx.run_until_parked();
++        executor.advance_clock(Duration::from_millis(500));
++        cx.run_until_parked();
++        view.update(cx, |shell, _| {
++            assert!(!shell.copied_question_replies.contains_key("ask-1"));
++            assert!(shell.copied_question_replies.contains_key("ask-2"));
++        });
++        executor.advance_clock(Duration::from_millis(500));
++        cx.run_until_parked();
++        view.update(cx, |shell, _| assert!(shell.copied_question_replies.is_empty()));
++    }
++
+     fn addressed_subagent(mode: api::SubagentMode) -> api::SubagentAddress {
+         api::SubagentAddress {
+             parent_session_id: api::SessionId::new("parent"),
+             child_session_id: api::SessionId::new("child"),
+             mode,
+         }
+     }
+ 
+     #[test]
+     fn busy_enter_setting_defaults_to_queue() {
+         assert_eq!(busy_enter_preference(None), InputSubmitMode::Queue);
+         assert_eq!(
+             busy_enter_preference(Some(&json!("steer"))),
+             InputSubmitMode::Steer
+         );
+         assert_eq!(
+             busy_enter_preference(Some(&json!("queue"))),
+             InputSubmitMode::Queue
+         );
+     }
+diff --git a/rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs b/rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+index a3e09020d..d67826f28 100644
+--- a/rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
++++ b/rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+@@ -892,40 +892,41 @@ impl Render for InputBar {
+                 .overflow_hidden()
+                 .child(placeholder_element);
+             placeholder_box = if hero {
+                 placeholder_box.max_h(px(composer_text.line_height * 2.0))
+             } else {
+                 placeholder_box.whitespace_nowrap().text_ellipsis()
+             };
+             grow = grow.child(placeholder_box);
+         }
+         let input_surface = div()
+             .id("composer-input-surface")
+             .debug_selector(|| "composer-input-surface".into())
+             .w_full()
+             .max_h(px(composer_metrics::TEXT_MAX_HEIGHT))
+             .overflow_y_scroll()
+             .mr(px(composer_metrics::SCROLL_MARGIN_RIGHT))
+             .child(grow);
+ 
+         let mut card = div()
+             .id("composer-card")
++            .debug_selector(|| "composer-card".into())
+             .group("composer-card")
+             .w_full()
+             .max_w(px(axis.composer_card_max_width))
+             .mx_auto()
+             .flex()
+             .flex_col()
+             .gap(px(composer_metrics::CARD_GAP))
+             .pt(px(composer_metrics::CARD_PADDING_TOP))
+             .rounded(px(composer_metrics::CARD_RADIUS))
+             .bg(palette.specific_input_major)
+             .shadow(cx.theme().elevation_soft(if decision.workspace_trigger {
+                 dsh_ui_prelude::gpui::rgba(0x00000000)
+             } else {
+                 palette.alias_border_l2
+             }))
+             .when(decision.workspace_trigger, |card| card.cursor_pointer())
+             .when(!decision.workspace_trigger, |card| {
+                 card.on_mouse_down(
+                     dsh_ui_prelude::gpui::MouseButton::Left,
+                     cx.listener(|this, _, window, _cx| {

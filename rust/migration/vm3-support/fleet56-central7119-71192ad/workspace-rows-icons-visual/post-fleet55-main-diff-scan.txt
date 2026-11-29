@@ -1,0 +1,16 @@
+# post-fleet55 main.rs diff scan for workspace row integration terms
+no workspace_browser/WorkspaceBrowser/u165c hunks
+
+# hunk headers
+@@ -106,9 +106,10 @@ use dsh_client_ui_chat::units::u115a::stats_pills::{
+@@ -4597,6 +4598,7 @@ struct HarnessShell {
+@@ -6223,6 +6225,7 @@ impl HarnessShell {
+@@ -10763,6 +10766,7 @@ impl HarnessShell {
+@@ -11939,6 +11943,7 @@ impl HarnessShell {
+@@ -19225,6 +19230,24 @@ impl HarnessShell {
+@@ -20145,12 +20168,36 @@ impl HarnessShell {
+@@ -20515,6 +20562,7 @@ impl Render for HarnessShell {
+@@ -20965,11 +21013,11 @@ mod settings_composition_tests {
+@@ -21827,6 +21875,7 @@ mod tests {
+@@ -21841,6 +21890,7 @@ mod tests {
+@@ -21884,6 +21934,52 @@ mod tests {

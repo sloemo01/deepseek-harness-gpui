@@ -1,0 +1,12 @@
+# exact-commit grep rust/apps for prompt error consumption
+$ git grep -n -E "prompt_error|PromptError|promptError" 71192adb... -- rust/apps
+# exact-commit grep rust/apps toast facts assignment context
+71192adb8480ad4c6102f808a241edc620829e61:rust/apps/dsh-gpui/src/main.rs:168:    open_toast::OpenInAppToastSource,
+71192adb8480ad4c6102f808a241edc620829e61:rust/apps/dsh-gpui/src/main.rs:172:        OpenTargetSpec, Report, toast::OpenInAppToast,
+71192adb8480ad4c6102f808a241edc620829e61:rust/apps/dsh-gpui/src/main.rs:4550:    workspace_notice: Option<String>,
+71192adb8480ad4c6102f808a241edc620829e61:rust/apps/dsh-gpui/src/main.rs:4556:    workspace_toast: Entity<WorkspaceToastView>,
+71192adb8480ad4c6102f808a241edc620829e61:rust/apps/dsh-gpui/src/main.rs:4623:    open_toast: Entity<OpenInAppToast>,
+71192adb8480ad4c6102f808a241edc620829e61:rust/apps/dsh-gpui/src/main.rs:6177:            workspace_notice: None,
+71192adb8480ad4c6102f808a241edc620829e61:rust/apps/dsh-gpui/src/main.rs:11239:    fn show_workspace_notice(&mut self, notice: RowToast, cx: &mut Context<Self>) {
+71192adb8480ad4c6102f808a241edc620829e61:rust/apps/dsh-gpui/src/main.rs:18925:            notice: None,
+71192adb8480ad4c6102f808a241edc620829e61:rust/apps/dsh-gpui/src/main.rs:18926:            toast: None,

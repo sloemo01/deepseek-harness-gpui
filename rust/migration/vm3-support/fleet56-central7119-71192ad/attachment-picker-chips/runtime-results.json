@@ -1,0 +1,162 @@
+{
+  "binary_verification": {
+    "binary_built_at": "2026-11-29T13:05:31.842708+00:00",
+    "binary_path": "/Users/devin/dsh-fleet56-runtime/dsh-gpui",
+    "candidate_commit_matches": true,
+    "manifest_candidate_commit": "71192adb8480ad4c6102f808a241edc620829e61",
+    "manifest_mtime": "2026-11-29T13:05:31.715468+00:00",
+    "manifest_sha256": "965e85259f389591618204ccfee23d5094fd0c920e309c7a8c6d54995f8f1461",
+    "manifest_size": 60595824,
+    "mtime_epoch": 1795957531.7154677,
+    "mtime_matches": true,
+    "mtime_utc": "2026-11-29T13:05:31.715468Z",
+    "sha256": "965e85259f389591618204ccfee23d5094fd0c920e309c7a8c6d54995f8f1461",
+    "sha256_matches": true,
+    "size": 60595824,
+    "size_matches": true,
+    "verified_at": "2026-11-29T13:30:10.414721Z"
+  },
+  "finished_utc": "2026-11-29T13:30:54.965667Z",
+  "launch": {
+    "binary": "/Users/devin/dsh-fleet56-runtime/dsh-gpui",
+    "launch_utc": "2026-11-29T13:30:10.416784Z",
+    "pid": 87428
+  },
+  "lock_owner_observations": [],
+  "process_exit": -15,
+  "runtime_state_removed": true,
+  "runtime_status": "completed",
+  "screenshots": [
+    {
+      "bytes": 78433,
+      "file": "screenshots/00-initial-hero.png",
+      "method": "window-id",
+      "sha256": "307be7f42dd6e5f3bad9deb22aa1d7b36c808e39e09c852436e238cc194b9651",
+      "taken_utc": "2026-11-29T13:30:28.746717Z",
+      "window_metrics": [
+        160,
+        190,
+        1280,
+        820
+      ]
+    },
+    {
+      "bytes": 114628,
+      "file": "screenshots/01-plus-slash-menu.png",
+      "method": "window-id",
+      "sha256": "d7e65a96d7079223ab6f2a9a3cec8f96d9d8daa72906f8e9b1ecf6978672251a",
+      "taken_utc": "2026-11-29T13:30:32.066304Z",
+      "window_metrics": [
+        160,
+        190,
+        1280,
+        820
+      ]
+    },
+    {
+      "bytes": 76773,
+      "file": "screenshots/02-file-filtered-menu.png",
+      "method": "window-id",
+      "sha256": "acd195ba388340ad0d650925f679ae623836918e296ba68445bdbfe7ea56b2df",
+      "taken_utc": "2026-11-29T13:30:33.343130Z",
+      "window_metrics": [
+        160,
+        190,
+        1280,
+        820
+      ]
+    },
+    {
+      "bytes": 78105,
+      "file": "screenshots/03-after-image-drop.png",
+      "method": "window-id",
+      "sha256": "e45076b6c12c699cc2e788485e84d938a521c581327e43622ebe9fb868df1a72",
+      "taken_utc": "2026-11-29T13:30:42.212926Z",
+      "window_metrics": [
+        160,
+        190,
+        1280,
+        820
+      ]
+    },
+    {
+      "bytes": 78433,
+      "file": "screenshots/04-image-preview-lightbox.png",
+      "method": "window-id",
+      "sha256": "307be7f42dd6e5f3bad9deb22aa1d7b36c808e39e09c852436e238cc194b9651",
+      "taken_utc": "2026-11-29T13:30:44.087133Z",
+      "window_metrics": [
+        160,
+        190,
+        1280,
+        820
+      ]
+    },
+    {
+      "bytes": 78433,
+      "file": "screenshots/05-after-preview-escape.png",
+      "method": "window-id",
+      "sha256": "307be7f42dd6e5f3bad9deb22aa1d7b36c808e39e09c852436e238cc194b9651",
+      "taken_utc": "2026-11-29T13:30:45.067669Z",
+      "window_metrics": [
+        160,
+        190,
+        1280,
+        820
+      ]
+    },
+    {
+      "bytes": 78433,
+      "file": "screenshots/06-after-image-remove-click.png",
+      "method": "window-id",
+      "sha256": "307be7f42dd6e5f3bad9deb22aa1d7b36c808e39e09c852436e238cc194b9651",
+      "taken_utc": "2026-11-29T13:30:46.794393Z",
+      "window_metrics": [
+        160,
+        190,
+        1280,
+        820
+      ]
+    },
+    {
+      "bytes": 78740,
+      "file": "screenshots/07-after-pdf-drop.png",
+      "method": "window-id",
+      "sha256": "ee22e680562e1ca04ea0ea1df626ad71a550eaf63e53f0edaebea011142d077a",
+      "taken_utc": "2026-11-29T13:30:54.965442Z",
+      "window_metrics": [
+        160,
+        190,
+        1280,
+        820
+      ]
+    }
+  ],
+  "started_utc": "2026-11-29T13:30:10.390145Z",
+  "steps": {
+    "backend_ready": true,
+    "checker_detection_after_drop": {
+      "bbox": [
+        476,
+        382,
+        493,
+        399
+      ],
+      "found": true,
+      "height": 18,
+      "matches": 240,
+      "width": 18
+    },
+    "checker_detection_after_remove": {
+      "found": false,
+      "matches": 0
+    },
+    "completed_drive": true,
+    "initial_metrics": [
+      160,
+      190,
+      1280,
+      820
+    ]
+  }
+}

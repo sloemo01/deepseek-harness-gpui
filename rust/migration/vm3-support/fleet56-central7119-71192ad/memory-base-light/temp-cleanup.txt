@@ -1,0 +1,2 @@
+cleanup_time_utc=2026-11-29T13:11:25Z
+removed=/tmp/dsh56-memlight-ui-driver and artifact __pycache__; /tmp/dsh56-memlight-profile already removed by run-validation.sh; current /tmp/dsh56-runtime-lock belongs to another lane and was not touched

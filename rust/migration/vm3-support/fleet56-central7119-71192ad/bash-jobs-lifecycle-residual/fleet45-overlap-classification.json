@@ -1,0 +1,81 @@
+{
+  "candidate_commit": "71192adb8480ad4c6102f808a241edc620829e61",
+  "fleet45_baseline_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "mapping": {
+    "BASH-SCHEMA-BACKGROUND": {
+      "classification": "residual",
+      "current_defect": "BASH-SCHEMA-BACKGROUND",
+      "evidence": "static-analysis.json checks all true; schema copy and exitCode type unchanged from fleet55"
+    },
+    "BASH-BG-ACK-TEXT": {
+      "classification": "residual",
+      "current_defect": "BASH-BG-ACK-TEXT",
+      "evidence": "sandbox_factories.rs:1068-1078 unchanged non-oracle acknowledgement"
+    },
+    "BASH-CWD-PROJECTION": {
+      "classification": "residual",
+      "current_defect": "BASH-CWD-PROJECTION",
+      "evidence": "sandbox_factories.rs:1970-1976 unchanged header/workspace cwd logic"
+    },
+    "BASH-ENV-BUILTINS": {
+      "classification": "residual",
+      "current_defect": "BASH-ENV-BUILTINS",
+      "evidence": "sandbox_factories.rs:1977-1984 unchanged profile/node facts None"
+    },
+    "BASH-SPILL-LOSS": {
+      "classification": "residual",
+      "current_defect": "BASH-SPILL-LOSS",
+      "evidence": "CollectedOutput has no spill path; foreground/background spill fields hard-code None"
+    },
+    "JOBS-OUTPUT-CONCURRENCY": {
+      "classification": "residual",
+      "current_defect": "JOBS-OUTPUT-CONCURRENCY",
+      "evidence": "jobs_factories.rs:637-659 still marks consuming job_output concurrency-safe"
+    },
+    "JOBS-WAITER-LEAK": {
+      "classification": "residual",
+      "current_defect": "JOBS-WAITER-LEAK",
+      "evidence": "execute.rs:194-245 and registry.rs:837-875 unchanged"
+    },
+    "JOBS-ERROR-IDENTITY": {
+      "classification": "residual",
+      "current_defect": "JOBS-ERROR-IDENTITY",
+      "evidence": "jobs_factories.rs error string conversion and kill-result collapse unchanged"
+    },
+    "PROC-KILL-ESCALATION": {
+      "classification": "residual",
+      "current_defect": "PROC-KILL-ESCALATION",
+      "evidence": "local.rs:174-188 still immediate SIGKILL, no SIGTERM"
+    },
+    "JOBS-PRODUCTION-NOTICE-WIRING": {
+      "classification": "fixed-with-residual-successor",
+      "current_defect": "JOBS-COMPLETION-BUSY-CLASSIFICATION",
+      "evidence": "jobs_factories.rs:467-566 now installs system-prompt section, inbox/session observers, registry subscription, and deliver_settlement; delivery classification remains wrong for busy owners"
+    },
+    "BASH-TIMEOUT-PROMOTION-MISSING": {
+      "classification": "fixed",
+      "current_defect": null,
+      "evidence": "sandbox_factories.rs:2037-2072 starts job-backed foreground execution and wait_on_bash_job promotes on timeout"
+    },
+    "JOBS-KILL-LOCKOUT": {
+      "classification": "fixed",
+      "current_defect": null,
+      "evidence": "sandbox_factories.rs:1576-1591 cancel hook stores reason, cancels token, and process.kill() reaches shared execution rather than the fleet45 try_lock no-op shape"
+    },
+    "PROC-PROCESS-GROUP-ESCAPE": {
+      "classification": "fixed-with-residual-successor",
+      "current_defect": "PROC-KILL-ESCALATION",
+      "evidence": "local.rs:44-46 creates a Unix process group and stop_child signals that group; remaining defect is no SIGTERM grace before SIGKILL"
+    },
+    "JOBS-BASH-OUTCOME-DETAIL": {
+      "classification": "fixed",
+      "current_defect": null,
+      "evidence": "sandbox_factories.rs:1450-1488 includes exit code including zero and signal detail"
+    }
+  },
+  "counts": {
+    "residual": 9,
+    "fixed-with-residual-successor": 2,
+    "fixed": 3
+  }
+}

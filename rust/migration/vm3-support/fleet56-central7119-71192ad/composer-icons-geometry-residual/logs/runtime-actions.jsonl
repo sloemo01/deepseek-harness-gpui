@@ -1,0 +1,21 @@
+{"action": "runtime_lock_acquired", "utc": "2026-11-29T13:20:04.149004Z"}
+{"action": "fake_provider_started", "port": 56245, "utc": "2026-11-29T13:20:04.153591Z"}
+{"action": "launch", "binary": "/Users/devin/dsh-fleet56-runtime/dsh-gpui", "launch_utc": "2026-11-29T13:20:04.153855Z", "pid": 77480, "utc": "2026-11-29T13:20:04.156065Z"}
+{"action": "backend_ready", "exit": null, "ready": true, "utc": "2026-11-29T13:20:04.461443Z"}
+{"action": "set_window", "geometry": [40, 40, 1440, 900], "label": "oracle-size", "requested": [40, 40, 1440, 900], "returncode": 0, "stderr": "", "utc": "2026-11-29T13:20:05.720833Z"}
+{"action": "screenshot", "bytes": 163904, "file": "screenshots/00-hero-initial-1440x900.png", "region": "40,40,1440,900", "sha256": "0f4dfe4db3195be1a162557c55dd9c8e5f5c042b65d043a8db14749a911c50ba", "taken_utc": "2026-11-29T13:20:06.194377Z", "utc": "2026-11-29T13:20:06.194515Z", "window_geometry": [40, 40, 1440, 900]}
+{"action": "click", "label": "hero-composer", "rx": 0.5, "ry": 0.53, "utc": "2026-11-29T13:20:06.334274Z", "x": 760, "y": 517}
+{"action": "type", "chars": 12, "label": "create-session-draft", "text": "visual probe", "utc": "2026-11-29T13:20:06.470520Z"}
+{"action": "key", "code": 36, "mods": [], "utc": "2026-11-29T13:20:06.554693Z"}
+{"action": "screenshot", "bytes": 170108, "file": "screenshots/01-active-docked-composer.png", "region": "40,40,1440,900", "sha256": "11c8d177b3efc762b139a10ce96e67fc450c96e781f1bc25e79a5578edbc993c", "taken_utc": "2026-11-29T13:20:09.961336Z", "utc": "2026-11-29T13:20:09.961466Z", "window_geometry": [40, 40, 1440, 900]}
+{"action": "click", "label": "active-composer", "rx": 0.5, "ry": 0.86, "utc": "2026-11-29T13:20:10.100064Z", "x": 760, "y": 814}
+{"action": "type", "chars": 6, "label": "claim-hint-draft", "text": "/goal ", "utc": "2026-11-29T13:20:10.235507Z"}
+{"action": "screenshot", "bytes": 163904, "file": "screenshots/02-active-claim-hint.png", "region": "40,40,1440,900", "sha256": "0f4dfe4db3195be1a162557c55dd9c8e5f5c042b65d043a8db14749a911c50ba", "taken_utc": "2026-11-29T13:20:11.524012Z", "utc": "2026-11-29T13:20:11.524164Z", "window_geometry": [40, 40, 1440, 900]}
+{"action": "key", "code": 0, "mods": ["command down"], "utc": "2026-11-29T13:20:11.524286Z"}
+{"action": "key", "code": 51, "mods": [], "utc": "2026-11-29T13:20:11.596879Z"}
+{"action": "set_window", "geometry": [120, 80, 640, 820], "label": "narrow-row", "requested": [120, 80, 640, 820], "returncode": 0, "stderr": "", "utc": "2026-11-29T13:20:11.899666Z"}
+{"action": "screenshot", "bytes": 41391, "file": "screenshots/03-active-narrow-composer.png", "region": "120,80,640,820", "sha256": "ceac077e8a8c200d65c5ffb946833fbb258625ae51e612f626bd9d43b6337527", "taken_utc": "2026-11-29T13:20:12.995803Z", "utc": "2026-11-29T13:20:12.995935Z", "window_geometry": [120, 80, 640, 820]}
+{"action": "set_window", "geometry": [40, 40, 1440, 900], "label": "restore-oracle-size", "requested": [40, 40, 1440, 900], "returncode": 0, "stderr": "", "utc": "2026-11-29T13:20:13.224041Z"}
+{"action": "key", "code": 45, "mods": ["command down"], "utc": "2026-11-29T13:20:13.224199Z"}
+{"action": "screenshot", "bytes": 102004, "file": "screenshots/04-new-hero-after-session.png", "region": "40,40,1440,900", "sha256": "d2882bdd7ae58a40535880bccefe7cccc34bd54ef4d973a271fb61a7d28dbb7f", "taken_utc": "2026-11-29T13:20:15.434222Z", "utc": "2026-11-29T13:20:15.434359Z", "window_geometry": [40, 40, 1440, 900]}
+{"action": "runtime_lock_released", "utc": "2026-11-29T13:20:16.475777Z"}

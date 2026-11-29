@@ -1,0 +1,14 @@
+Exact principal commands executed (full machine-readable argv log: logs/commands-executed.jsonl):
+
+1. python3 static_validate56.py
+   - internally used only `git show 71192adb8480ad4c6102f808a241edc620829e61:<path>` for candidate source
+   - internally used `git diff 973e20525b92dc7cd03d9f693c4dac30531dc9eb 71192adb8480ad4c6102f808a241edc620829e61 -- <lane files>`
+   - internally used exact-commit `git grep` for u125a and sanitize_external_text
+2. shasum -a 256 /Users/devin/dsh-fleet56-runtime/dsh-gpui /Users/devin/dsh-fleet56-runtime/dsh
+3. stat -f '%Sm %N' /Users/devin/dsh-fleet56-runtime/dsh-gpui /Users/devin/dsh-fleet56-runtime/dsh
+4. python3 runtime_validate56.py
+   - verifies manifest commit/hash before any launch
+   - acquires /tmp/dsh56-runtime-lock only with mkdir, never by removal/stealing
+   - launches /Users/devin/dsh-fleet56-runtime/dsh-gpui only if the lock is acquired
+
+No cargo build, broad test suite, dependency installation, product-source edit, commit, push, branch switch, or PR operation was performed.

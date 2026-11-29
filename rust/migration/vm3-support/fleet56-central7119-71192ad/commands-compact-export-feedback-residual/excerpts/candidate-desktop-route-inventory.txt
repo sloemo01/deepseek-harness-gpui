@@ -1,0 +1,69 @@
+824:     let dispatcher = dsh_app_web::backend::compose_dispatcher_with_backend_and_llm(
+825:         backend.clone(),
+826:         llm_runtime,
+827:         default_model,
+828:     );
+829:     let dispatcher_unary_endpoints = dispatcher.unary_endpoints();
+830:     let gateway = Arc::new(TypertGatewayRuntime::new(dispatcher, events));
+831: 
+832:     if let Some(registry) = agent_presets {
+833:         register(
+834:             router,
+835:             "agentPresets/list",
+836:             Arc::new(AgentPresetListEndpoint {
+837:                 registry: registry.clone(),
+838:             }),
+839:         )?;
+840:         register(
+841:             router,
+842:             "agentPresets/read",
+843:             Arc::new(AgentPresetReadEndpoint { registry }),
+844:         )?;
+845:     }
+846:     if let Some(composition) = permission_presets {
+847:         let service = permission_service(composition.clone(), &backend)?;
+848:         let approval = match profile {
+849:             Some(profile) => profile.approval.ok_or_else(|| anyhow::anyhow!(
+850:                 "booted desktop permission presets require the approval service"
+851:             ))?,
+852:             None => Arc::new(ApprovalService::new(
+853:                 dsh_interaction_user_approval::units::u009c::ApprovalConfig {
+854:                     policy: match composition.approval_default_policy.as_deref() {
+855:                         Some("never") => Some(dsh_interaction_user_approval::units::u009c::ApprovalPolicy::Never),
+856:                         _ => Some(dsh_interaction_user_approval::units::u009c::ApprovalPolicy::Ask),
+857:                     },
+858:                 },
+859:             )),
+860:         };
+861:         backend.install_session_permissions(service.clone(), approval)
+862:             .map_err(anyhow::Error::msg)?;
+863:         register(
+864:             router,
+865:             "permissionPresets/catalog",
+866:             Arc::new(PermissionCatalogEndpoint {
+867:                 service,
+868:             }),
+869:         )?;
+870:     }
+871: 
+872:     // The desktop owner client may name every unary endpoint the composed
+873:     // dispatcher implements, exactly as the oracle desktop Host exposes its
+874:     // full gateway surface to the owner. Deriving the route set from the
+875:     // dispatcher inventory — instead of a second handwritten copy — is the
+876:     // durable fix for the missing-route defect class (`commands/list`,
+877:     // `terminal/create` 404s): an implemented endpoint can never again be
+878:     // left unregistered. The inventory is bounded by the dispatcher's
+879:     // registered method set, and each registration is an Arc-owned endpoint
+880:     // dropped with the router.
+881:     for endpoint in dispatcher_unary_endpoints
+882:         .into_iter()
+883:         .chain(std::iter::once(REMOTE_EVENT_RESULT_ENDPOINT.to_owned()))
+884:     {
+885:         let target: Arc<dyn RemoteEndpoint> = Arc::new(GatewayEndpoint {
+886:             endpoint: endpoint.clone(),
+887:             gateway: gateway.clone(),
+888:         });
+889:         register(router, &endpoint, target)?;
+890:     }
+891: 
+892:     Ok(gateway)

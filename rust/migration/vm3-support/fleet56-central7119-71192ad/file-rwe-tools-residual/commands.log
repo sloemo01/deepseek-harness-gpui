@@ -1,0 +1,28 @@
+# Exact command families executed by lane file-rwe-tools-residual (secrets were bound only as process environment; values never written)
+
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/file-rwe-tools-residual
+cat /Users/devin/dsh-fleet56-runtime/build-manifest.json
+ls -la /Users/devin/dsh-fleet56-runtime /tmp/dshcentralrel-target/release/dsh*
+python3 - <<'PY'  # stat/sha256 both runtime binaries against build-manifest.json; write binary-verification.json
+git -C /Users/devin/repos/deepseek-harness-gpui log -1 --format='%H %cI %s' 71192adb8480ad4c6102f808a241edc620829e61
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 973e20525b92dc7cd03d9f693c4dac30531dc9eb..71192adb8480ad4c6102f808a241edc620829e61 -- <lane-relevant paths>
+git -C /Users/devin/repos/deepseek-harness-gpui diff --name-only 973e20525b92dc7cd03d9f693c4dac30531dc9eb..71192adb8480ad4c6102f808a241edc620829e61
+python3 - <<'PY'  # compare git-show blobs at fleet55 973e205... and exact candidate 71192adb...; write candidate-vs-fleet55-file-hashes.json
+git -C /Users/devin/repos/deepseek-harness-gpui show 71192adb8480ad4c6102f808a241edc620829e61:<path>  # exact-candidate line excerpts only; no branch switch or mutable-source inspection
+sed -n '<lines>' /Users/devin/repos/deepseek-harness/packages/<oracle-path>  # oracle line excerpts only
+python3 - <<'PY'  # write candidate-rwe-excerpts.txt and oracle-rwe-excerpts.txt with line-numbered exact references
+cat > .../static_validate.py <<'PY'
+python3 .../static_validate.py > static_validate.stdout.json 2> static_validate.stderr.log  # write static-analysis.json
+python3 - <<'PY'  # append supplemental exact composition excerpts and serde_json lock/source excerpts
+python3 - <<'PY'  # adapt fleet55 runtime_probe.py to candidate/commit/artifacts/binary/lock; py_compile it
+NVIDIA_NIM_API_KEY=<secret-bound> DEEPSEEK_API_KEY=<secret-bound> python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/file-rwe-tools-residual/runtime_probe.py > runtime-probe.stdout.log 2> runtime-probe.stderr.log; echo $? > runtime-probe.exitcode
+# runtime_probe.py internally: atomic mkdir /tmp/dsh56-runtime-lock after other lanes released it; wrote owner/pid; launched /Users/devin/dsh-fleet56-runtime/dsh desktop-host /Users/devin/dsh-central-baea <isolated-profile>; used session/create, session/prompt, session/events; killed no foreign process; shut down its own host with returncode 0; removed only its own temp tree; released the lock.
+# Exact timestamps: lock acquired 2026-11-29T13:23:50.531537Z; launch 2026-11-29T13:23:50.581019Z; ready 2026-11-29T13:24:04.333670Z; collection finished 2026-11-29T13:29:17.777960Z; lock released 2026-11-29T13:29:20.067533Z.
+python3 - <<'PY'  # parse live session/events into runtime-live-extraction.json while the astral invocation was pending
+python3 - <<'PY'  # compact runtime-evidence.jsonl; retain lifecycle/create/prompt/first/final event pages; remove duplicate polling bodies; remove session-events-all-pages.json and __pycache__ inside artifact only
+cat > .../finalize_reports.py <<'PY'
+python3 .../finalize_reports.py  # write pass-fail-matrix.json, result.json, evidence.md
+python3 -m json.tool .../result.json >/dev/null
+python3 -m json.tool .../pass-fail-matrix.json >/dev/null
+# Additional read-only inspection commands used grep/sed/python git-show over exact candidate and oracle files; no product source edits, commits, pushes, PRs, branch switches, builds, dependency installs, broad tests, or extra worktrees.

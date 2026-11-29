@@ -1,0 +1,85 @@
+{
+  "generated_at": "2026-11-29T13:10:08.462191Z",
+  "fleet55_commit": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+  "candidate_commit": "71192adb8480ad4c6102f808a241edc620829e61",
+  "files": [
+    {
+      "path": "rust/apps/web/src/backend.rs",
+      "fleet55_sha256": "26d65a432777d598127a1d3acf325ccb9b2df2e89999da31450a8c5e604c5cda",
+      "candidate_sha256": "146225dff4f4593e6dd896b0b3d1228fec26f96e8c65a2c0723dd4f966285d64",
+      "byte_identical_to_fleet55": false
+    },
+    {
+      "path": "rust/apps/web/src/permission_plane.rs",
+      "fleet55_sha256": "f6b5d6066189adaa13b04d3b14204d3bafd123cac9f1558e391dc20dca1174df",
+      "candidate_sha256": "f6b5d6066189adaa13b04d3b14204d3bafd123cac9f1558e391dc20dca1174df",
+      "byte_identical_to_fleet55": true
+    },
+    {
+      "path": "rust/apps/dsh/src/desktop_remote.rs",
+      "fleet55_sha256": "33dd662dbc89f277913d5908e78cbf47c31deeff6c84c1e0481ba24e865d941a",
+      "candidate_sha256": "f6f87d86da3dedf944687a6d8c4f33b50ea156d44f24dff678f43e3eb67e2a47",
+      "byte_identical_to_fleet55": false
+    },
+    {
+      "path": "rust/crates/interaction/commands/src/units/u007c/js_mirror.rs",
+      "fleet55_sha256": "0fd2a9e5f8aa772df184abbf3bbe90a7976d14b080df097657033b1fc1eef9f6",
+      "candidate_sha256": "0fd2a9e5f8aa772df184abbf3bbe90a7976d14b080df097657033b1fc1eef9f6",
+      "byte_identical_to_fleet55": true
+    },
+    {
+      "path": "rust/crates/cordis/src/js_bridge/node_worker.rs",
+      "fleet55_sha256": "92f125b54b75566357baee400ad9d4b4de95f1c8e76025b5c826135cd81d8664",
+      "candidate_sha256": "92f125b54b75566357baee400ad9d4b4de95f1c8e76025b5c826135cd81d8664",
+      "byte_identical_to_fleet55": true
+    },
+    {
+      "path": "rust/crates/interaction/permission-presets/src/units/u006b/service.rs",
+      "fleet55_sha256": "82f995f780eb94ef62aaeb3b99477ee75851a72577e4df663acf2f91dd2b2480",
+      "candidate_sha256": "82f995f780eb94ef62aaeb3b99477ee75851a72577e4df663acf2f91dd2b2480",
+      "byte_identical_to_fleet55": true
+    },
+    {
+      "path": "rust/crates/goal/command-goal/src/units/u035b/mod.rs",
+      "fleet55_sha256": "1da5a5629e8d92becce201d6f853b0082de5921b1fafc3192306194cc7d3a79d",
+      "candidate_sha256": "1da5a5629e8d92becce201d6f853b0082de5921b1fafc3192306194cc7d3a79d",
+      "byte_identical_to_fleet55": true
+    },
+    {
+      "path": "rust/crates/plan/plan-mode/src/units/u032b/controller.rs",
+      "fleet55_sha256": "9c97ea0e33d312310f0f2b46b64aaf5c21d9eb64c3d334d335192cd398e4dc44",
+      "candidate_sha256": "9c97ea0e33d312310f0f2b46b64aaf5c21d9eb64c3d334d335192cd398e4dc44",
+      "byte_identical_to_fleet55": true
+    },
+    {
+      "path": "rust/crates/boot/app-boot/src/units/u093a/inventory.rs",
+      "fleet55_sha256": "96f6c45fae92694b43f64cd74bc70ecb9352858b5a61afc6d111e2e46d82e032",
+      "candidate_sha256": "96f6c45fae92694b43f64cd74bc70ecb9352858b5a61afc6d111e2e46d82e032",
+      "byte_identical_to_fleet55": true
+    },
+    {
+      "path": "rust/crates/bundle/base/oracle/cordis.patch.yml",
+      "fleet55_sha256": "cae6aef58a73612e27761348d1a2d4e2e32250951790c521ff7333469e7eaabf",
+      "candidate_sha256": "cae6aef58a73612e27761348d1a2d4e2e32250951790c521ff7333469e7eaabf",
+      "byte_identical_to_fleet55": true
+    },
+    {
+      "path": "rust/crates/bundle/web-app/oracle/presets/standard.patch.yml",
+      "fleet55_sha256": "318fea8d8dd607efdd1d742d5b398885257b8579c3f35864b8a9c4b76719743f",
+      "candidate_sha256": "318fea8d8dd607efdd1d742d5b398885257b8579c3f35864b8a9c4b76719743f",
+      "byte_identical_to_fleet55": true
+    },
+    {
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "fleet55_sha256": "89617a1f5202334f35f2f95d1fb1ffc6883fee0e8ba3b44cbf2198b2a665f4a9",
+      "candidate_sha256": "b257e3dfda079b454972b232f0f27f16f9810d1aea01fafba791b5e468426b50",
+      "byte_identical_to_fleet55": false
+    },
+    {
+      "path": "rust/apps/dsh-gpui/src/remote.rs",
+      "fleet55_sha256": "228669a9eda7456caee63f969319809677e76e28ded5c278052bbd099df2e6b8",
+      "candidate_sha256": "228669a9eda7456caee63f969319809677e76e28ded5c278052bbd099df2e6b8",
+      "byte_identical_to_fleet55": true
+    }
+  ]
+}

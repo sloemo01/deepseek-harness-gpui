@@ -1,0 +1,29 @@
+{
+  "acquired": false,
+  "acquisition_method": "os.mkdir only; no removal or stealing",
+  "conclusion": "The shared runtime lock remained continuously owned by other fleet56 lanes throughout the probe window. This lane never launched dsh-gpui and never stole/removed the lock.",
+  "generated_utc": "2026-11-29T13:16:17.597047Z",
+  "lock": "/tmp/dsh56-runtime-lock",
+  "observed_owners": [
+    {
+      "owner": "lane=stop-click-cancel-residual; pid=12788; acquired_at=2026-11-29T13:11:32.608398Z",
+      "utc": "2026-11-29T13:11:43.597792Z"
+    },
+    {
+      "owner": "lane=memory-payload-node-attribution; pid=72718; acquired=2026-11-29T13:12:07Z",
+      "utc": "2026-11-29T13:12:07Z"
+    },
+    {
+      "owner": "lane=terminal-basic-lifecycle-residual; pid=54607; acquired=2026-11-29T13:15:04Z",
+      "utc": "2026-11-29T13:15:04Z"
+    },
+    {
+      "owner": "lane=bash-jobs-lifecycle-residual fleet56; pid=64929; acquired_at=2026-11-29T13:15:40.960086Z",
+      "utc": "2026-11-29T13:16:05.518547Z"
+    }
+  ],
+  "probe_started_utc": "2026-11-29T13:12:48.756962Z",
+  "probe_timeout_logged_utc": "2026-11-29T13:15:48.985557Z",
+  "process_launched": false,
+  "wait_seconds": 180
+}

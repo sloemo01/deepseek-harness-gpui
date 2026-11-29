@@ -1,0 +1,39 @@
+{
+  "checked_at": "2026-11-29T13:16:16.963572Z",
+  "manifest_path": "/Users/devin/dsh-fleet56-runtime/build-manifest.json",
+  "manifest_present": true,
+  "manifest_candidate_commit": "71192adb8480ad4c6102f808a241edc620829e61",
+  "manifest_candidate_exact": true,
+  "manifest_built_at": "2026-11-29T13:05:31.842708+00:00",
+  "binaries": {
+    "dsh": {
+      "path": "/tmp/dshcentralrel-target/release/dsh",
+      "exists": true,
+      "size": 60550000,
+      "mtime_utc": "2026-11-29T13:03:23.006162Z",
+      "actual_sha256": "961d514e8566d7b3ce23bbfd620fd6f387cc508b1f831e2dbfd3e5719191c649",
+      "manifest_sha256": "961d514e8566d7b3ce23bbfd620fd6f387cc508b1f831e2dbfd3e5719191c649",
+      "sha256_matches_manifest": true,
+      "manifest_size": 60550000,
+      "size_matches_manifest": true,
+      "manifest_mtime": "2026-11-29T13:05:31.650681+00:00"
+    },
+    "dsh-gpui": {
+      "path": "/tmp/dshcentralrel-target/release/dsh-gpui",
+      "exists": true,
+      "size": 60595824,
+      "mtime_utc": "2026-11-29T13:03:45.230437Z",
+      "actual_sha256": "965e85259f389591618204ccfee23d5094fd0c920e309c7a8c6d54995f8f1461",
+      "manifest_sha256": "965e85259f389591618204ccfee23d5094fd0c920e309c7a8c6d54995f8f1461",
+      "sha256_matches_manifest": true,
+      "manifest_size": 60595824,
+      "size_matches_manifest": true,
+      "manifest_mtime": "2026-11-29T13:05:31.715468+00:00"
+    }
+  },
+  "launched": false,
+  "launch_time": null,
+  "screenshot_time": null,
+  "runtime_lock_acquired": false,
+  "reason_not_launched": "Static-only validation: every lane question is mechanically decidable from exact embedded SVG assets, pure branch construction, hardwired owner facts, exported modules, and grep-negative integration evidence. Runtime cannot transform stop-fill into composer-stop-exact, add keycaps to a one-field ComposerTooltip, synthesize focus/ARIA handlers, project access facts hardcoded false, or connect unreferenced EscapeShortcut/fixed_stop_shortcut code. No dsh/dsh-gpui process was launched, so the runtime lock was not needed."
+}

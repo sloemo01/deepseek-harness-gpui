@@ -1,0 +1,32 @@
+packages/client/ui-conversation/src/client/input/editor/keymap.ts:330-365 @ oracle HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+330:       // Menu-open Enter picks the highlight through arbitration; a
+331:       // no-highlight menu passes down to the submit gesture.
+332:       if (handlers.arbitrate('enter', false) !== 'pass') {
+333:         event?.preventDefault()
+334:         return true
+335:       }
+336:       event?.preventDefault()
+337:       if (event?.repeat === true) return true // held-down Enter must not machine-gun sends
+338:       if (!handlers.canSubmit()) return true
+339:       handlers.submit(event?.ctrlKey === true || event?.metaKey === true)
+340:       return true
+341:     }, COMMAND_PRIORITY_CRITICAL),
+342:     editor.registerCommand(PASTE_COMMAND, (event) => {
+343:       // Duck-typed: the payload union includes InputEvent, and test engines
+344:       // deliver clipboardData on plain events.
+345:       const clipboardData = (event as ClipboardEvent).clipboardData ?? null
+346:       if (clipboardData === null) return false
+347:       const { files, directories } = clipboardFiles(clipboardData)
+348:       if (files.length > 0) handlers.intakeFiles(files, directories.size === 0 ? undefined : directories)
+349:       const text = clipboardData.getData('text/plain')
+350:       if (text === '') {
+351:         if (files.length === 0) return false
+352:         event.preventDefault()
+353:         return true
+354:       }
+355:       event.preventDefault()
+356:       handlers.pasteText(text)
+357:       return true
+358:     }, COMMAND_PRIORITY_CRITICAL),
+359:   )
+360: }

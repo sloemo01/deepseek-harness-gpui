@@ -1,0 +1,69 @@
+{
+  "lane": "bash-jobs-lifecycle-residual",
+  "status": "fail",
+  "central_commit": "71192adb8480ad4c6102f808a241edc620829e61",
+  "candidate_commit": "71192adb8480ad4c6102f808a241edc620829e61",
+  "fleet55_baseline_commit": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+  "fleet45_baseline_commit": "94dca89161d346718661593dcac0d0b06be36273",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/bash-jobs-lifecycle-residual",
+  "generated_at": "2026-11-29T13:22:16.222527Z",
+  "binary_built_at": "2026-11-29T13:05:31.842708+00:00",
+  "binary_verification": {
+    "manifest_match": true,
+    "dsh_sha256": "961d514e8566d7b3ce23bbfd620fd6f387cc508b1f831e2dbfd3e5719191c649",
+    "dsh_gpui_sha256": "965e85259f389591618204ccfee23d5094fd0c920e309c7a8c6d54995f8f1461"
+  },
+  "defect_count": 12,
+  "defect_ids": [
+    "HEADLESS-PROFILE-TOOLS-ABSENT",
+    "JOBS-OWNER-REGISTRY-CAPTURE",
+    "BASH-SCHEMA-BACKGROUND",
+    "BASH-BG-ACK-TEXT",
+    "BASH-CWD-PROJECTION",
+    "BASH-ENV-BUILTINS",
+    "BASH-SPILL-LOSS",
+    "JOBS-OUTPUT-CONCURRENCY",
+    "JOBS-WAITER-LEAK",
+    "JOBS-ERROR-IDENTITY",
+    "JOBS-COMPLETION-BUSY-CLASSIFICATION",
+    "PROC-KILL-ESCALATION"
+  ],
+  "classifications": {
+    "HEADLESS-PROFILE-TOOLS-ABSENT": "residual",
+    "JOBS-OWNER-REGISTRY-CAPTURE": "residual",
+    "BASH-SCHEMA-BACKGROUND": "residual",
+    "BASH-BG-ACK-TEXT": "residual",
+    "BASH-CWD-PROJECTION": "residual",
+    "BASH-ENV-BUILTINS": "residual",
+    "BASH-SPILL-LOSS": "residual",
+    "JOBS-OUTPUT-CONCURRENCY": "residual",
+    "JOBS-WAITER-LEAK": "residual",
+    "JOBS-ERROR-IDENTITY": "residual",
+    "JOBS-COMPLETION-BUSY-CLASSIFICATION": "residual",
+    "PROC-KILL-ESCALATION": "residual"
+  },
+  "fleet45_overlap": {
+    "mapping_file": "fleet45-overlap-classification.json",
+    "counts": {
+      "residual": 9,
+      "fixed": 3,
+      "fixed-with-residual-successor": 2,
+      "new": 0,
+      "stale": 0
+    }
+  },
+  "runtime": {
+    "lock": "/tmp/dsh56-runtime-lock acquired 2026-11-29T13:15:40.960086Z pid 64929 and released 2026-11-29T13:17:17.678443Z; no foreign lock removed",
+    "headless_production": "failed tool admission: durable request/header lacked tools and zero tool events; final output honestly reported bash unavailable",
+    "desktop_controlled": "passed tool admission (41 tools including bash/job_output/job_list/job_kill), but both run_in_background bash calls failed JOB_OWNER_NOT_LIVE; no jobs/output/wait/kill/notices/process tree were created",
+    "gpui": "not separately launched; lane scope used exact dsh headless and desktop-host runtime probes rather than GUI pixel validation"
+  },
+  "matrix_file": "matrix.json",
+  "evidence_file": "evidence.md",
+  "matrix_rows": 20,
+  "validation_only": true,
+  "product_source_modified": false,
+  "commits_or_pushes": 0,
+  "summary": "Fail: 12 counted background-jobs lifecycle defects at exact candidate 71192adb. Fresh exact-binary runtime reproduces fleet55: controlled desktop-host admits bash/jobs tools but both background bash starts fail JOB_OWNER_NOT_LIVE, preventing output/wait/kill/notice/process-tree lifecycle; production headless still has no model-visible tools. Schema/ack/cwd/env/spill/concurrency/wait/error/completion/termination mechanisms remain exact-source residual. fleet45 overlap: 9 residual, 3 fixed, 2 fixed with residual successor defects."
+}

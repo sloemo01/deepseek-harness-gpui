@@ -1,0 +1,18 @@
+--- exact candidate rust/crates/bundle/web-app/oracle/presets/standard.patch.yml lines 20-36
+   20	            name: '@deepseek-ai/dsh-time-context'
+   21	          - id: tool-bash
+   22	            name: '@deepseek-ai/dsh-tool-bash'
+   23	            disabled: !!js process.platform === 'win32'
+   24	          - id: tool-pwsh
+   25	            name: '@deepseek-ai/dsh-tool-pwsh'
+   26	            disabled: !!js process.platform !== 'win32'
+   27	          - id: tool-fs
+   28	            name: '@deepseek-ai/dsh-tool-fs'
+   29	            config:
+   30	              applyPatch: true
+   31	          - id: tool-fs-search
+   32	            name: '@deepseek-ai/dsh-tool-fs-search'
+   33	            config:
+   34	              sampleOverCapGlobResults: false
+   35	          - id: tool-jobs
+   36	            name: '@deepseek-ai/dsh-tool-jobs'

@@ -1,0 +1,44 @@
+{
+ "lane": "settings-chat-effects-popovers",
+ "status": "fail",
+ "candidate_commit": "71192adb8480ad4c6102f808a241edc620829e61",
+ "central_commit": "71192adb8480ad4c6102f808a241edc620829e61",
+ "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+ "generated_at": "2026-11-29T13:27:48Z",
+ "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/settings-chat-effects-popovers",
+ "binary_built_at": "2026-11-29T13:05:31.842708+00:00",
+ "binary": {
+  "manifest_built_at": "2026-11-29T13:05:31.842708+00:00",
+  "dsh_sha256_matches": true,
+  "dsh_gpui_sha256_matches": true,
+  "dsh_size_matches": true,
+  "dsh_gpui_size_matches": true,
+  "launch_at": "2026-11-29T13:22:47Z",
+  "screenshot_time": "2026-11-29T13:22:56Z through 2026-11-29T13:23:02Z",
+  "backend_ready": false,
+  "runtime_limitation": "first exact-binary GUI probe disconnected because lane-private empty DSH_RUNTIME_DIR lacked package.json; visual composition evidence retained, interaction evidence inconclusive; corrected exact-runtime probe was prepared but the fleet lock was not reacquired before cutoff"
+ },
+ "defect_count": 19,
+ "defects_file": "defects.json",
+ "matrix_file": "pass-fail-matrix.json",
+ "evidence_file": "evidence.md",
+ "runtime": "exact binary verified and launched once under the fleet lock; screenshots corroborate non-oracle Settings grouping/order, but backend-env error made the Enter interaction inconclusive. Corrected exact-runtime relaunch was blocked by lock contention. Static exact-candidate evidence is authoritative for all 19 defects.",
+ "fleet_overlap": {
+  "fleet55_candidate": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+  "classification": "all 19 scoped fleet55 defects remain open at 71192adb; D1-D3/D6/D8-D10/D12-D19 residual, D4/D5/D7/D11 changed-but-residual; post-fleet55 Ask copy-feedback inspected and passing for its narrow scope; no new scoped static regression found"
+ },
+ "passing_or_clean_checks": [
+  "exact manifest candidate and binary sha256/size verification",
+  "0 direct copy diffs for chat settings, theme, shortcuts, action cards, session log, permission settings, permission access popup, and Enter behavior across 8 locales",
+  "appearance/theme/font persistence helper is revisioned and applies theme snapshot locally",
+  "permission picker glyph/menu-row structural parity and menu outside-dismissal implementation remain present statically",
+  "verbose mode omits folded-replies selector as in oracle",
+  "post-fleet55 Ask/question-reply copy feedback matches the oracle active-copy guard/per-reply success model in static comparison"
+ ],
+ "summary": "FAIL: exact-candidate static validation at 71192adb reconfirms all 19 open parity defects. Mechanical oracle comparison still shows 40 rust-only Settings General group-copy diffs and wrong grouped row order. The policy-aware u115a/view.rs renderer remains unwired in production; transcript/collapse/folded-replies are row-only settings, font/link effects remain incomplete, transcript/Enter writes still bypass revision fencing and dependent settings lack oracle-optimistic publication, /permission popupSelect is absent, permission modal/compact/error gaps remain, settings popovers lack oracle semantics, and font families are read-only. Post-fleet55 Ask copy-feedback and browser transcript changes were re-inspected and do not fix these defects. Runtime exact-binary screenshots corroborate the non-oracle Settings grouping/order, although the first probe backend disconnected due lane launch-env error and its Enter interaction is inconclusive; corrected relaunch was blocked by lock contention.",
+ "temp_cleanup": [
+  "/tmp/dsh56-settings-chat-effects-runtime removed after first probe",
+  "/tmp/dsh56-runtime-lock released after first probe",
+  "no product source or checkout mutation"
+ ]
+}

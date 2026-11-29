@@ -1,0 +1,97 @@
+[
+  {
+    "check": "manifest candidate exact",
+    "evidence": "candidate_match=True built_at=2026-11-29T13:05:31.842708+00:00",
+    "result": "pass"
+  },
+  {
+    "check": "binary sha256/size freshness",
+    "evidence": "both exact hashes/sizes match; dsh 961d514e\u2026, dsh-gpui 965e8525\u2026; see runtime-summary.json binaries",
+    "result": "pass"
+  },
+  {
+    "check": "runtime serialization lock discipline",
+    "evidence": "logs/runtime-actions.jsonl lock_acquired 2026-11-29T13:29:20.076090Z; lock_released_at 2026-11-29T13:29:54.013317Z",
+    "result": "pass"
+  },
+  {
+    "check": "dsh --version exact oracle output",
+    "evidence": "exit=0 stdout exactly 0.2.3-alpha.2\\n stderr empty at 2026-11-29T13:29:20.120725Z",
+    "result": "pass"
+  },
+  {
+    "check": "dsh -V exact oracle output",
+    "evidence": "exit=0 stdout exactly 0.2.3-alpha.2\\n stderr empty",
+    "result": "pass"
+  },
+  {
+    "check": "profile-shorthand launcher-position --version",
+    "evidence": "argv custom --version exits 0 with exact launcher version",
+    "result": "pass"
+  },
+  {
+    "check": "--version does not load project .env",
+    "evidence": "project cwd containing conflicting .env still exits 0 with exact launcher version",
+    "result": "pass"
+  },
+  {
+    "check": "GPUI launch/no crash/backend ready",
+    "evidence": "launched 2026-11-29T13:29:20.150062Z; backend Ready 2026-11-29T13:29:35.167158Z; panic=False; alive until controlled termination",
+    "result": "pass"
+  },
+  {
+    "check": "window geometry",
+    "evidence": "1280x820 at x=160 y=190; window-2489 captures",
+    "result": "pass"
+  },
+  {
+    "check": "clean boot/first observable paint",
+    "evidence": "screenshots/00a-03 paint the shell/hero without black frames or panic; final boot reaches default workspace/session",
+    "result": "pass"
+  },
+  {
+    "check": "startup session installation / preview modal presence",
+    "evidence": "RSVP-005 fixed: workspace record lists session-417c38fc-e9ee-4429-8486-05f74dcc8239 and Preview Notice detected at 2026-11-29T13:29:38.750932Z",
+    "result": "pass"
+  },
+  {
+    "check": "preview modal atomicity/compositing",
+    "evidence": "one mask+dialog composited together; settled capture mask_fraction=0.5832831554878048, no duplicate/torn dialog observed",
+    "result": "pass"
+  },
+  {
+    "check": "preview copy exactness in source and visible content",
+    "evidence": "static-analysis.json exact_literal_match for title/body/continue/error; screenshots show matching title, paragraphs, and Continue after scroll",
+    "result": "pass"
+  },
+  {
+    "check": "preview modal initial content completeness",
+    "evidence": "RSVP-001: initial settled modal clips second paragraph and Continue; scrolling exposes them",
+    "result": "fail"
+  },
+  {
+    "check": "implicit dismissal blocked (Escape/backdrop)",
+    "evidence": "04/05/06 sha256 identical after Escape and backdrop click; RSVP-004 remains fixed",
+    "result": "pass"
+  },
+  {
+    "check": "keyboard containment/inert underlay",
+    "evidence": "RSVP-002: Enter collapses underlying left rail while modal remains instead of activating Continue",
+    "result": "fail"
+  },
+  {
+    "check": "positive acknowledgement/dismissal path",
+    "evidence": "scroll exposes Continue; click at 2026-11-29T13:29:46.736220Z dismisses modal, settings welcomeNoticeVersion becomes 2026-09-28.1, composer accepts probe text",
+    "result": "pass"
+  },
+  {
+    "check": "reduced-motion modal behavior",
+    "evidence": "RSVP-003 exact static residual: reduce_motion:false hardcoded at rust/apps/dsh-gpui/src/main.rs:8653",
+    "result": "fail"
+  },
+  {
+    "check": "runtime cleanup",
+    "evidence": "runtime_state_removed=True; controlled final exit -15 after evidence collection",
+    "result": "pass"
+  }
+]

@@ -1,0 +1,121 @@
+{
+  "failed_rows": [
+    "cross-process rename writer ownership error shape",
+    "production create command-plane wiring",
+    "production rename command-plane wiring",
+    "write-handle rollback",
+    "blankness veto ordering",
+    "resume failure winner recheck"
+  ],
+  "generated_at": "2026-11-29T13:16:50Z",
+  "passed_rows": [
+    "binary freshness exact candidate 71192adb",
+    "same-process concurrent duplicate prevention",
+    "cross-process create mints replacement while writer held",
+    "owner rename commits",
+    "recovery after abrupt relaunch reuses prior blank",
+    "foreign rename not committed; owner rename committed once",
+    "relaunch list has single held row",
+    "replacement title is oracle null",
+    "replacement title not contaminated by held rename",
+    "cold/live projection token-space collision"
+  ],
+  "rows": [
+    {
+      "check": "binary freshness exact candidate 71192adb",
+      "evidence": "manifest commit/sha256/size all matched for dsh; dsh-gpui independently matched in binary-verification.json",
+      "result": "pass",
+      "surface": "runtime"
+    },
+    {
+      "check": "same-process concurrent duplicate prevention",
+      "evidence": "8 concurrent session/create calls all returned wo-held-1795957884 with no errors",
+      "result": "pass",
+      "surface": "runtime"
+    },
+    {
+      "check": "cross-process create mints replacement while writer held",
+      "evidence": "Host B returned replacement session-476d9444-ba3c-4e26-863b-2aa3e023a743 rather than the held id",
+      "result": "pass",
+      "surface": "runtime"
+    },
+    {
+      "check": "cross-process rename writer ownership error shape",
+      "evidence": "observed session/unavailable with empty details; oracle expects session/writer-held with sessionId",
+      "result": "fail",
+      "surface": "runtime"
+    },
+    {
+      "check": "owner rename commits",
+      "evidence": "owner rename returned seq 3",
+      "result": "pass",
+      "surface": "runtime"
+    },
+    {
+      "check": "recovery after abrupt relaunch reuses prior blank",
+      "evidence": "Host C create returned wo-held-1795957884",
+      "result": "pass",
+      "surface": "runtime"
+    },
+    {
+      "check": "foreign rename not committed; owner rename committed once",
+      "evidence": "foreign title count 0; owner title count 1",
+      "result": "pass",
+      "surface": "runtime"
+    },
+    {
+      "check": "relaunch list has single held row",
+      "evidence": "held row count 1",
+      "result": "pass",
+      "surface": "runtime"
+    },
+    {
+      "check": "replacement title is oracle null",
+      "evidence": "replacement title null",
+      "result": "pass",
+      "surface": "runtime"
+    },
+    {
+      "check": "replacement title not contaminated by held rename",
+      "evidence": "replacement title is null, not owner rename",
+      "result": "pass",
+      "surface": "runtime"
+    },
+    {
+      "check": "production create command-plane wiring",
+      "evidence": "session/create registration calls backend.session_create; implementation uses persistence create_session_with_seed/flush directly",
+      "result": "fail",
+      "surface": "static oracle wiring"
+    },
+    {
+      "check": "production rename command-plane wiring",
+      "evidence": "session/rename registration calls backend.session_rename; implementation uses append_events and maps acquisition failure to session/unavailable",
+      "result": "fail",
+      "surface": "static oracle wiring"
+    },
+    {
+      "check": "write-handle rollback",
+      "evidence": "detach_without_close bypasses handle.close; direct flush failure after publication has no rollback",
+      "result": "fail",
+      "surface": "static oracle race/fault"
+    },
+    {
+      "check": "blankness veto ordering",
+      "evidence": "claim checks is_blank only after host.resume_agent returns; LiveAgentHost activates/publishes first",
+      "result": "fail",
+      "surface": "static oracle race"
+    },
+    {
+      "check": "resume failure winner recheck",
+      "evidence": "error path directly maps AlreadyOwned to writer-held without live-Agent re-read",
+      "result": "fail",
+      "surface": "static oracle race"
+    },
+    {
+      "check": "cold/live projection token-space collision",
+      "evidence": "central allocator used by cold and live facades; replacement title remained null/uncontaminated",
+      "result": "pass",
+      "surface": "static+runtime"
+    }
+  ]
+}

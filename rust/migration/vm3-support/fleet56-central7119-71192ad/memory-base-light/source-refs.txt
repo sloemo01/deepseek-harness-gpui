@@ -1,0 +1,14 @@
+Exact-candidate source references (all obtained with git show 71192adb8480ad4c6102f808a241edc620829e61:path against /Users/devin/repos/deepseek-harness-gpui):
+- rust/apps/cli/src/profile_resolution.rs lines 24-41: collect admitted legacy entries and invoke materialize_legacy_payload during profile boot.
+- rust/apps/cli/src/profile_resolution.rs lines 65-73: construct/register NodeJsBridge and RuntimeLegacyResolver.
+- rust/apps/cli/src/profile_resolution.rs lines 275-316: fresh source checkout writes materializer/config, defaults to PATH node when DSH_NODE_EXECUTABLE is unset, and synchronously executes the materializer.
+- rust/apps/cli/src/legacy-payload-materializer.mjs lines 136-147: installs TypeScript with process.env.DSH_NPM_EXECUTABLE or PATH npm.
+- rust/apps/cli/src/legacy-payload-materializer.mjs lines 383-389: installs external JavaScript dependencies with PATH/default npm.
+- rust/migration/validation/memory-rss-harness/src/lib.rs lines 1-7 and 17-18: whole-process-tree 150 MiB product RSS budget and 16 MiB growth budget.
+- rust/migration/validation/README.md lines 30-37: real shell+host isolated-profile ps process-tree gate and release-build contract.
+TypeScript oracle references (working tree /Users/devin/repos/deepseek-harness, HEAD 4b399c39a6d1479cd84ca591b4d7c88e24d38a96):
+- apps/desktop/README.md line 110: Desktop carries independent Python/Node.js/pnpm distributions.
+- apps/desktop/README.md line 125: application must run without system Node.js or pnpm installation.
+- apps/desktop/README.md line 126: app.asar/dsh carries complete production dependency tree.
+- apps/desktop/README.md line 127: exclusive executable package-state ownership.
+Oracle search found no TypeScript fresh-boot whole-process-tree RSS benchmark; see oracle-search.txt.

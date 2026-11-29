@@ -1,0 +1,48 @@
+{
+  "lock": "/tmp/dsh56-runtime-lock",
+  "stolen": false,
+  "observations": [
+    {
+      "at": "2026-11-29T13:11:05.925482Z",
+      "held": true,
+      "source": "runtime-summary-blocked-first-attempt.json",
+      "owner": "lane=right-sidebar-panels-residual\npid=80112\nacquired_at=2026-11-29T13:10:10Z",
+      "pid": "80112"
+    },
+    {
+      "at": "2026-11-29T13:11:40.948777Z",
+      "held": true,
+      "source": "manual ls/cat",
+      "owner": "lane=stop-click-cancel-residual\npid=12788\nacquired_at=2026-11-29T13:11:32.608398Z",
+      "pid": "12788"
+    },
+    {
+      "at": "2026-11-29T13:14:52.255619Z",
+      "held": true,
+      "source": "runtime-summary-blocked-second-attempt.json",
+      "owner": "lane=workspace-rows-icons-visual fleet56 pid=56583 token=1795958030710808000\nacquired=2026-11-29T13:14:34.046664Z",
+      "pid": null
+    },
+    {
+      "at": "2026-11-29T13:13:39Z",
+      "held": true,
+      "source": "manual ls/cat",
+      "owner": "lane=memory-payload-node-attribution\npid=72718\nacquired=2026-11-29T13:12:07Z",
+      "pid": "72718"
+    },
+    {
+      "at": "2026-11-29T13:14:44Z",
+      "held": true,
+      "source": "manual ls/cat",
+      "owner": "lane=workspace-rows-icons-visual fleet56 pid=56583 token=1795958030710808000\nacquired=2026-11-29T13:14:34.046664Z",
+      "pid": "56583"
+    },
+    {
+      "at": "2026-11-29T13:16:08Z",
+      "held": true,
+      "source": "manual ls/cat",
+      "owner": "lane=bash-jobs-lifecycle-residual fleet56\npid=64929\nacquired_at=2026-11-29T13:15:40.960086Z",
+      "pid": "64929"
+    }
+  ]
+}

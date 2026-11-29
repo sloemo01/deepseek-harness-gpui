@@ -1,0 +1,72 @@
+   245	/// Session facts whose removal and subagent mode gate quote/reference insertion.
+   246	#[derive(Clone, Debug, Default, PartialEq, Eq)]
+   247	pub struct InsertionSessionFacts {
+   248	    pub removed: bool,
+   249	    pub non_continuable_subagent: bool,
+   250	}
+   251	
+   252	/// Native file-picker face bound by the mounted composer.
+   253	pub trait FilePickerFace: Send + Sync {
+   254	    fn available(&self) -> bool;
+   255	    fn open(&self);
+   256	}
+   257	
+   258	/// Construction dependencies of one input model. Optional callback absence has
+   259	/// the same meaning as in the TypeScript shell.
+   260	pub struct SessionInputDeps {
+   261	    pub submission_state: Option<Arc<dyn Fn() -> MessageSubmissionState + Send + Sync>>,
+   262	    pub message_submitted: Option<Arc<dyn Fn(MessageSubmission) + Send + Sync>>,
+   263	    pub input_triggers:
+   264	        Option<Arc<dyn Fn() -> Option<Arc<dyn InputTriggerController>> + Send + Sync>>,
+   265	    pub popup: Option<Arc<dyn Fn() -> Option<Arc<dyn PopupDismissFace>> + Send + Sync>>,
+   266	    pub inbox: Option<Arc<dyn Fn() -> Vec<Value> + Send + Sync>>,
+   267	    pub events: Option<Arc<dyn Fn() -> Vec<SessionEventLikeEntry> + Send + Sync>>,
+   268	    pub steer_queue: Option<Arc<dyn Fn() + Send + Sync>>,
+   269	    pub default_sink: Arc<
+   270	        dyn Fn(
+  1510	                    .persist_draft
+  1511	                    .as_ref()
+  1512	                    .is_some_and(|current| Arc::ptr_eq(current, &write))
+  1513	            {
+  1514	                inner.persist_draft = None;
+  1515	            }
+  1516	        }
+  1517	    }
+  1518	
+  1519	    pub fn bind_file_picker(&self, picker: Arc<dyn FilePickerFace>) -> impl FnOnce() {
+  1520	        let weak = Arc::downgrade(&self.inner);
+  1521	        self.lock().file_picker = Some(picker.clone());
+  1522	        move || {
+  1523	            if let Some(inner) = weak.upgrade()
+  1524	                && let Ok(mut inner) = inner.lock()
+  1525	                && inner
+  1526	                    .file_picker
+  1527	                    .as_ref()
+  1528	                    .is_some_and(|current| Arc::ptr_eq(current, &picker))
+  1529	            {
+  1530	                inner.file_picker = None;
+  1531	            }
+  1532	        }
+  1533	    }
+  1534	
+  1535	    pub fn can_pick_files(&self) -> bool {
+  1536	        self.lock()
+  1537	            .file_picker
+  1538	            .as_ref()
+  1539	            .is_some_and(|picker| picker.available())
+  1540	    }
+  1541	
+  1542	    pub fn pick_files(&self) -> bool {
+  1543	        let picker = self.lock().file_picker.clone();
+  1544	        let Some(picker) = picker else { return false };
+  1545	        if !picker.available() {
+  1546	            return false;
+  1547	        }
+  1548	        picker.open();
+  1549	        true
+  1550	    }
+  1551	
+  1552	    fn commit_draft(&self, retain_suffix_of: Option<String>) {
+  1553	        {
+  1554	            let mut inner = self.lock();
+  1555	            let retain_prefix_len = retain_suffix_of.and_then(|snapshot| {

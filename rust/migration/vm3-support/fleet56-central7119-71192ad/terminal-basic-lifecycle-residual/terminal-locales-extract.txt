@@ -1,0 +1,76 @@
+    45	        "命令在 Agent 的只读沙箱里运行，包括你在这里输入的命令。",
+    46	    ),
+    47	    (
+    48	        "badge.workspaceWriteHint",
+    49	        "命令在 Agent 的工作区沙箱里运行，包括你在这里输入的命令。",
+    50	    ),
+    51	];
+    52	
+    53	pub const EN: &[(&str, &str)] = &[
+    54	    ("shortcut.noSession", "Select a session first"),
+    55	    ("recoveryFailed", "Terminal recovery failed: {message}"),
+    56	    ("retryRecovery", "Retry terminal recovery"),
+    57	    ("shell", "Choose shell"),
+    58	    ("shellLoading", "Loading shells…"),
+    59	    ("shellEmpty", "No shells available"),
+    60	    ("description", "Run commands in the Session workspace"),
+    61	    ("title", "Terminal"),
+    62	    ("new", "New terminal"),
+    63	    ("loading", "Reading terminal environment…"),
+    64	    ("creating", "Starting…"),
+    65	    ("connecting", "Connecting…"),
+    66	    ("disconnected", "Disconnected."),
+    67	    ("reconnect", "Reconnect"),
+    68	    ("readonly", "This view is read-only."),
+    69	    ("control", "Take control"),
+    70	    ("closed", "Terminal closed."),
+    71	    ("exited", "Process exited ({code})"),
+    72	    ("failed", "Terminal error: {message}"),
+    73	    ("rename", "Terminal name"),
+    74	    ("unavailable", "Unavailable"),
+    75	    ("retry", "Retry"),
+    76	    (
+    77	        "cleanupFailed",
+    78	        "Terminal “{title}” could not be ended: {message}",
+    79	    ),
+    80	    (
+    81	        "missingTerminal",
+    82	        "This terminal no longer exists. Open a new terminal.",
+    83	    ),
+    84	    (
+    85	        "inputFull",
+    86	        "The input buffer is full. Reconnect and try again.",
+    87	    ),
+    88	    (
+    89	        "attachmentEnded",
+    90	        "The terminal connection ended. Reconnect to continue.",
+    91	    ),
+    92	    (
+    93	        "invalidOutput",
+    94	        "The terminal screen could not be received. Reconnect to recover it.",
+    95	    ),
+    96	    (
+    97	        "terminalLimit",
+    98	        "The terminal limit has been reached. Close unused terminals and try again. Exited terminals also count toward the limit.",
+    99	    ),
+   100	    ("badge.agent", "Agent"),
+   101	    (
+   102	        "badge.agentHint",
+   103	        "Opened by the agent. Typing here takes over; the agent can then only read it.",
+   104	    ),
+   105	    ("badge.sandbox", "Sandbox"),
+   106	    (
+   107	        "badge.readOnlyHint",
+   108	        "Commands run in the agent's read-only sandbox, including commands you type here.",
+   109	    ),
+   110	    (
+   111	        "badge.workspaceWriteHint",
+   112	        "Commands run in the agent's workspace sandbox, including commands you type here.",
+   113	    ),
+   114	];
+   115	
+   116	pub const JA: &[(&str, &str)] = &[
+   117	    ("shortcut.noSession", "先にセッションを選択してください"),
+   118	    (
+   119	        "recoveryFailed",
+   120	        "ターミナルの復元に失敗しました: {message}",

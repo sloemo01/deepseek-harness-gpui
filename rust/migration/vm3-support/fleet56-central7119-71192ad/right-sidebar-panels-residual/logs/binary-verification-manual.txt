@@ -1,0 +1,4 @@
+Manifest: /Users/devin/dsh-fleet56-runtime/build-manifest.json
+candidate_commit: 71192adb8480ad4c6102f808a241edc620829e61
+built_at: 2026-11-29T13:05:31.842708+00:00
+Verified by driver at 2026-11-29T13:06:59Z; sha256/size equal for both binaries. See binary-verification.json.

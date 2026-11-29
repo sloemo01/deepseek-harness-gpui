@@ -1,0 +1,19 @@
+commands executed by lane right-sidebar-panels-residual
+2026-11-29T13:06:59Z
+python3 driver/runtime_validate.py > logs/runtime-driver.stdout.log 2> logs/runtime-driver.stderr.log
+python3 driver/static_validate.py > logs/static-validate.stdout.log 2> logs/static-validate.stderr.log
+python3 driver/extract_accurate_excerpts.py
+python3 driver/postprocess_crops.py > logs/postprocess.stdout.log 2> logs/postprocess.stderr.log
+python3 driver/quick_more_terminal_probe.py > logs/runtime-quick.stdout.log 2> logs/runtime-quick.stderr.log
+python3 driver/generate_report_fleet56.py
+python3 driver/generate_report_fleet56.py (final regeneration after quick-probe crop/provenance updates)
+python3 driver/write_artifact_manifest.py
+supplemental exact commands:
+cat /Users/devin/dsh-fleet56-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet56-runtime/dsh /Users/devin/dsh-fleet56-runtime/dsh-gpui
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 973e20525b92dc7cd03d9f693c4dac30531dc9eb 71192adb8480ad4c6102f808a241edc620829e61 -- <relevant sidebar/browser/terminal paths>
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n TerminalBodyView 71192adb8480ad4c6102f808a241edc620829e61 -- rust
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n 'browser.new\|NewBrowser' 71192adb8480ad4c6102f808a241edc620829e61 -- rust/apps/dsh-gpui rust/crates/client/ui-shortcuts
+ffmpeg crops recorded in driver/postprocess_crops.py and the supplemental 10a/11a/12a/13a crop commands (crop=576:820:864:190)
+python3 driver/generate_report_fleet56.py (final fleet45-overlap mapping); python3 driver/write_artifact_manifest.py
+jq fleet45 baseline defects > logs/fleet45-defect-baseline-reference.json

@@ -1,0 +1,7 @@
+{
+  "path": "/private/tmp/dsh56-runtime-smoke-version-preview/workspace",
+  "title": "runtime-smoke-version-preview-workspace",
+  "sessionIds": [],
+  "createdAt": "2026-11-29T13:17:17.680776Z",
+  "updatedAt": "2026-11-29T13:17:17.680776Z"
+}

@@ -1,0 +1,61 @@
+   145	    locale: Locale,
+   146	    cx: &App,
+   147	) -> AnyElement {
+   148	    let mut root = div()
+   149	        .group("turn-tail")
+   150	        .flex()
+   151	        .flex_col()
+   152	        .gap(px(16.0))
+   153	        .min_w_0();
+   154	    if let Some(tail) = tail {
+   155	        root = root.child(tail);
+   156	    }
+   157	    let Some(closing) = &data.closing else {
+   158	        return root.into_any_element();
+   159	    };
+   160	
+   161	    let usage_action = if model.detailed_usage {
+   162	        data.token_usage.as_ref().map(|usage| {
+   163	            render_turn_usage_panel(
+   164	                &format!("{key}-{}", data.turn),
+   165	                usage,
+   166	                model.usage_open,
+   167	                usage_toggle,
+   168	                locale,
+   169	                cx,
+   170	            )
+   171	        })
+   172	    } else {
+   173	        None
+   174	    };
+   175	    let mut actions = MessageIconActionsModel::new(
+   176	        closing_copy_text(closing),
+   177	        Some(closing.time as i64),
+   178	        model.now_ms,
+   179	        MessageClockSide::End,
+   180	    );
+   181	    actions.copied = model.copied;
+   182	    actions.branch = if model.fork_allowed {
+   183	        if data.branch_unavailable || model.has_later_chat_node {
+   184	            BranchAction::Unavailable
+   185	        } else {
+   186	            BranchAction::Available
+   187	        }
+   188	    } else {
+   189	        BranchAction::Hidden
+   190	    };
+   191	    if let Some(entry) = feedback_entry.filter(|_| feedback_entry_available(data)) {
+   192	        // Feedback is the feature-owned assistant-actions contribution at order 10.
+   193	        // Chat inserts it before any later chain content while preserving copy-first order.
+   194	        extra_actions.insert(0, render_chat_feedback_entry(entry, locale, cx));
+   195	    }
+   196	    let mut action_row = div().mt(px(4.0)).ml(px(-6.0));
+   197	    if !model.ends_with_response {
+   198	        // Oracle: data-actions-reveal="hover" hides the row at rest and
+   199	        // reveals it from transcript-row hover. `focus` keeps keyboard focus
+   200	        // visible once the action itself receives focus.
+   201	        action_row = action_row
+   202	            .opacity(0.0)
+   203	            .group_hover("turn-tail", |style| style.opacity(1.0))
+   204	            .focus(|style| style.opacity(1.0));
+   205	    }

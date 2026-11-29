@@ -1,0 +1,39 @@
+{
+  "binary_built_at": "2026-11-29T13:05:31.842708+00:00",
+  "binary_verified_at": "2026-11-29T13:06:30Z",
+  "candidate": "71192adb8480ad4c6102f808a241edc620829e61",
+  "files": {
+    "cards_zoom": "runtime/11-cards-zoom.png",
+    "files_chip_zoom": "runtime/11-files-chip-zoom.png",
+    "more_click": "runtime/12-more-click.png",
+    "pre_session": "runtime/10-pre-session.png",
+    "start_guide": "runtime/11-start-guide.png"
+  },
+  "generated_at": "2026-11-29T13:11:12Z",
+  "launch_at": "2026-11-29T13:06:30Z",
+  "lock_acquired_at": "2026-11-29T13:06:30Z",
+  "lock_released_at": "2026-11-29T13:07:23Z",
+  "notes": "Runtime confirms static composition. The first-run Preview Notice remains visible because its acknowledgement control is not exposed in the visible clipped modal area; this overlay is outside this lane scope and is not counted as a Start-card defect.",
+  "start_guide_screenshot_at": "2026-11-29T13:07:20Z",
+  "visual": {
+    "browser_card_visible_between_new_terminal_and_more_tools": false,
+    "card_capsules_visible_count": 3,
+    "cards_visible_in_order": [
+      "Workspace files",
+      "New terminal",
+      "More tools"
+    ],
+    "more_click_screenshot": "12-more-click.png; no additional Browser card appears",
+    "new_terminal_shell_menu_and_control_backquote_shortcut_visible": true,
+    "preview_notice_overlay": "present and obscures the left part of the card text; right-side card order, capsule count/adjacency, and shortcut chips remain visible",
+    "workspace_files_shortcut_chip_visible": "\u2325 \u2318 P"
+  },
+  "window_metrics": {
+    "action": "window_metrics",
+    "h": 820,
+    "utc": "2026-11-29T13:06:39Z",
+    "w": 1280,
+    "x": 160,
+    "y": 190
+  }
+}

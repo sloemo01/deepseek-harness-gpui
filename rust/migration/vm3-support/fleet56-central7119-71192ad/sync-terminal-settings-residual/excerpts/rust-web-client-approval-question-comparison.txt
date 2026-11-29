@@ -1,0 +1,194 @@
+# exact candidate adjacent Rust Web client comparison 71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/web/src/browser_app.rs
+
+# lines 3348-3408
+  3348	fn spawn_question_attach_wait(
+  3349	    state: ShellState,
+  3350	    event_id: String,
+  3351	    agent_id: String,
+  3352	    call_id: String,
+  3353	) {
+  3354	    wasm_bindgen_futures::spawn_local(async move {
+  3355	        let Some(mux) = REMOTE_EVENT_MUX.with(|slot| slot.borrow().clone()) else {
+  3356	            return;
+  3357	        };
+  3358	        let mut stream = match mux
+  3359	            .open(
+  3360	                "userQuestions/attachWait",
+  3361	                json!({"args":{"agentId":agent_id,"callId":call_id}}),
+  3362	            )
+  3363	            .await
+  3364	        {
+  3365	            Ok(stream) => stream,
+  3366	            Err(_) => return,
+  3367	        };
+  3368	        let first = match stream.next().await {
+  3369	            Ok(Some(Some(value))) => value,
+  3370	            Ok(Some(None)) => Value::Null,
+  3371	            _ => return,
+  3372	        };
+  3373	        let Some(remaining) = first.get("remainingMs").and_then(Value::as_f64) else {
+  3374	            return;
+  3375	        };
+  3376	        let now = js_sys::Date::now() as i64;
+  3377	        let deadline = now.saturating_add(remaining.max(0.0) as i64);
+  3378	        update_question(state, &event_id, |row| {
+  3379	            if row.engaged || row.held || row.continued || row.settled {
+  3380	                return;
+  3381	            }
+  3382	            let (next_deadline, next_remaining) =
+  3383	                question_attach_deadline(deadline, row.focused, now);
+  3384	            row.deadline_ms = next_deadline;
+  3385	            row.remaining_ms = next_remaining;
+  3386	        });
+  3387	        loop {
+  3388	            match stream.next().await {
+  3389	                Ok(Some(Some(_))) | Ok(Some(None)) => continue,
+  3390	                Ok(None) => {
+  3391	                    let active = lookup_question(state, &event_id).is_some_and(|row| {
+  3392	                        row.waterfall && !row.settled && !row.continued && row.busy.is_none()
+  3393	                    });
+  3394	                    if active {
+  3395	                        reject_question(
+  3396	                            state,
+  3397	                            event_id.clone(),
+  3398	                            "ASK_TIMED_OUT",
+  3399	                            ASK_TIMED_OUT_MESSAGE,
+  3400	                        );
+  3401	                    }
+  3402	                    break;
+  3403	                }
+  3404	                Err(_) => break,
+  3405	            }
+  3406	        }
+  3407	    });
+  3408	}
+
+# lines 3410-3505
+  3410	fn accept_remote_event_invocation(
+  3411	    state: ShellState,
+  3412	    invocation: dsh_client_ui_core::interaction::RemoteEventInvocation,
+  3413	) {
+  3414	    match invocation.event.as_str() {
+  3415	        "approval/request" => {
+  3416	            let Some(request) = parse_approval_request(&invocation.request) else {
+  3417	                return;
+  3418	            };
+  3419	            upsert_pending_interaction(
+  3420	                state,
+  3421	                BrowserPendingInteraction::Approval(BrowserApprovalInteraction {
+  3422	                    key: interaction_key(
+  3423	                        "approval",
+  3424	                        &invocation.agent_id,
+  3425	                        request.call_id.as_deref(),
+  3426	                        &invocation.event_id,
+  3427	                    ),
+  3428	                    event_id: invocation.event_id,
+  3429	                    agent_id: invocation.agent_id,
+  3430	                    tool_name: request.tool_name,
+  3431	                    call_id: request.call_id,
+  3432	                    reason: request.reason,
+  3433	                    display_reason: request.display_reason,
+  3434	                    answered: false,
+  3435	                }),
+  3436	            );
+  3437	        }
+  3438	        "user-questions/request" => {
+  3439	            let Some(questions) =
+  3440	                parse_question_items(invocation.request.get("questions").unwrap_or(&Value::Null))
+  3441	            else {
+  3442	                return;
+  3443	            };
+  3444	            if questions.is_empty() {
+  3445	                return;
+  3446	            }
+  3447	            let wait = invocation.request.get("wait").and_then(Value::as_object);
+  3448	            let call_id = wait
+  3449	                .and_then(|wait| wait.get("callId"))
+  3450	                .and_then(Value::as_str)
+  3451	                .map(str::to_owned);
+  3452	            let timed = wait
+  3453	                .and_then(|wait| wait.get("timed"))
+  3454	                .and_then(Value::as_bool)
+  3455	                .unwrap_or(false);
+  3456	            let key = interaction_key(
+  3457	                "question",
+  3458	                &invocation.agent_id,
+  3459	                call_id.as_deref(),
+  3460	                &invocation.event_id,
+  3461	            );
+  3462	            let event_id = invocation.event_id.clone();
+  3463	            let agent_id = invocation.agent_id.clone();
+  3464	            let existing = state
+  3465	                .pending_interactions
+  3466	                .get_untracked()
+  3467	                .iter()
+  3468	                .any(|row| matches!(row, BrowserPendingInteraction::Question(question) if question.key == key));
+  3469	            if existing {
+  3470	                state.pending_interactions.update(|rows| {
+  3471	                    if let Some(BrowserPendingInteraction::Question(question)) = rows.iter_mut().find(|row| {
+  3472	                        matches!(row, BrowserPendingInteraction::Question(question) if question.key == key)
+  3473	                    }) {
+  3474	                        question.event_id = event_id.clone();
+  3475	                        question.questions = questions.clone();
+  3476	                        question.drafts = initial_question_drafts(&questions);
+  3477	                        question.timed = timed;
+  3478	                        question.hidden = false;
+  3479	                        question.continued = false;
+  3480	                        question.settled = false;
+  3481	                        question.waterfall = true;
+  3482	                        question.projection_state = UserQuestionState::Open;
+  3483	                    }
+  3484	                });
+  3485	            } else {
+  3486	                upsert_pending_interaction(
+  3487	                    state,
+  3488	                    BrowserPendingInteraction::Question(BrowserQuestionInteraction {
+  3489	                        key,
+  3490	                        event_id: event_id.clone(),
+  3491	                        agent_id: agent_id.clone(),
+  3492	                        drafts: initial_question_drafts(&questions),
+  3493	                        questions,
+  3494	                        call_id: call_id.clone(),
+  3495	                        timed,
+  3496	                        hidden: false,
+  3497	                        minimized: false,
+  3498	                        busy: None,
+  3499	                        feedback: None,
+  3500	                        index: 0,
+  3501	                        deadline_ms: None,
+  3502	                        remaining_ms: None,
+  3503	                        focused: false,
+  3504	                        engaged: false,
+  3505	                        held: false,
+
+# lines 3531-3560
+  3531	    state: ShellState,
+  3532	    event_id: String,
+  3533	    outcome: Value,
+  3534	    rejection: Option<(&'static str, &'static str)>,
+  3535	    after: impl FnOnce(ShellState, String, Result<(), String>) + 'static,
+  3536	) {
+  3537	    let Some(client_id) = state.remote_event_client_id.get_untracked() else {
+  3538	        after(
+  3539	            state,
+  3540	            event_id,
+  3541	            Err("remote event stream is not ready".to_owned()),
+  3542	        );
+  3543	        return;
+  3544	    };
+  3545	    let args = match rejection {
+  3546	        Some((code, message)) => remote_event_rejection_args(&client_id, &event_id, code, message),
+  3547	        None => remote_event_result_args(&client_id, &event_id, outcome),
+  3548	    };
+  3549	    let generation_signal = current_remote_event_generation_signal();
+  3550	    wasm_bindgen_futures::spawn_local(async move {
+  3551	        let result = post_remote_event_result(args, generation_signal).await;
+  3552	        after(state, event_id, result);
+  3553	    });
+  3554	}
+  3555	
+  3556	fn settle_question(state: ShellState, event_id: String, answer: Value, remote_channel: bool) {
+  3557	    let Some(current) = lookup_question(state, &event_id) else {
+  3558	        return;
+  3559	    };
+  3560	    state.pending_interactions.update(|rows| {

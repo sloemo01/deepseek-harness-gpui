@@ -1,0 +1,7 @@
+{
+  "path": "/Users/devin/Documents/deepseek-harness/default-workspace",
+  "title": "default-workspace",
+  "sessionIds": [],
+  "createdAt": "2026-11-29T13:17:19.259Z",
+  "updatedAt": "2026-11-29T13:17:19.259Z"
+}

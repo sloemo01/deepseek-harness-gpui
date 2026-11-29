@@ -1,0 +1,97 @@
+152:/// Derive every boolean branch and primary-button mode exactly as the TSX does.
+153:pub fn derive_input_bar(facts: &InputBarFacts) -> InputBarDecision {
+154:    let live = facts.live_input && facts.live_keyboard && facts.live_actions;
+155:    let empty = facts.draft.trim().is_empty() && facts.attachment_count == 0;
+156:    let disabled = facts.removed || facts.inert || !live || facts.blocked;
+157:    let locked = disabled;
+158:    let model_seat_locked = facts.removed || facts.inert || !live;
+159:    let machine_busy = matches!(
+160:        facts.phase,
+161:        InputPhase::Adjudicating | InputPhase::Submitting | InputPhase::Sending
+162:    );
+163:    let sending = facts.phase == InputPhase::Sending;
+164:    let workspace_trigger = facts.inert && !facts.removed && facts.workspace_trigger_available;
+165:    let editor_disabled = facts.removed || (locked && !workspace_trigger);
+166:    let editable = live && !locked && !machine_busy;
+167:    let steering_available = !facts.subagent || facts.continuable_subagent;
+168:    let can_steer_queue = !locked
+169:        && !machine_busy
+170:        && !facts.command_menu_open
+171:        && empty
+172:        && facts.running
+173:        && steering_available
+174:        && facts.queue_len > 0;
+175:    let primary_stops = facts.running && !facts.subagent && !sending && (empty || facts.blocked);
+176:    let primary_retries = !facts.running
+177:        && !facts.subagent
+178:        && empty
+179:        && facts.retryable_failure
+180:        && facts.retry_available
+181:        && !facts.pending_human_input
+182:        && facts.history_open
+183:        && !facts.submission_pending
+184:        && !disabled
+185:        && facts.queue_len == 0
+186:        && facts.phase == InputPhase::Plain;
+187:    let primary_disabled = if primary_stops {
+188:        facts.cancel_denied
+189:    } else {
+190:        (!primary_retries && empty) || disabled || machine_busy || facts.uploads_pending
+191:    };
+192:    let interruptible =
+193:        facts.running && (facts.continuable_subagent || (sending && !facts.subagent));
+194:    let primary_submit_mode =
+195:        resolve_submit_mode(facts.busy_enter, facts.running, false, steering_available);
+196:    let plain_message_draft =
+197:        !empty && facts.phase == InputPhase::Plain && !facts.draft.trim_start().starts_with('/');
+198:    let primary_label_key = if primary_stops {
+199:        "input.stop"
+200:    } else if sending {
+201:        "input.sending"
+202:    } else if primary_retries {
+203:        "input.continue"
+204:    } else if facts.running
+205:        && steering_available
+206:        && !disabled
+207:        && !facts.uploads_pending
+208:        && plain_message_draft
+209:    {
+210:        match primary_submit_mode {
+211:            InputSubmitMode::Steer => "input.send.steer",
+212:            InputSubmitMode::Queue => "input.send.queue",
+213:        }
+214:    } else {
+215:        "input.send"
+216:    };
+217:    InputBarDecision {
+218:        live,
+219:        empty,
+220:        disabled,
+221:        locked,
+222:        model_seat_locked,
+223:        machine_busy,
+224:        sending,
+225:        workspace_trigger,
+226:        editor_disabled,
+227:        editable,
+228:        steering_available,
+229:        can_steer_queue,
+230:        primary_stops,
+231:        primary_retries,
+232:        primary_disabled,
+233:        interruptible,
+234:        primary_submit_mode,
+235:        plain_message_draft,
+236:        primary_label_key,
+237:        show_primary: !(if primary_stops {
+238:            facts.cancel_denied
+239:        } else {
+240:            facts.prompt_denied
+241:        }),
+242:        can_accept_drop: !facts.upload_denied
+243:            && facts.file_intake_available
+244:            && (!facts.subagent || facts.continuable_subagent)
+245:            && !locked
+246:            && !machine_busy,
+247:    }
+248:}

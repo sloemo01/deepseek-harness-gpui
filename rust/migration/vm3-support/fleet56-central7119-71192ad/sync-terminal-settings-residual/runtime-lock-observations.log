@@ -1,0 +1,6 @@
+runtime lock observations (never stole another lane's lock)
+2026-11-29T13:14:01Z occupied owner: lane=memory-payload-node-attribution;pid=72718;acquired=2026-11-29T13:12:07Z;
+2026-11-29T13:14:02Z occupied owner: lane=memory-payload-node-attribution;pid=72718;acquired=2026-11-29T13:12:07Z;
+2026-11-29T13:14:03Z occupied owner: lane=memory-payload-node-attribution;pid=72718;acquired=2026-11-29T13:12:07Z;
+final probe 2026-11-29T13:20:58Z
+occupied owner: lane=runtime-smoke-version-preview;pid=77285;acquired=2026-11-29T13:20:16.481861Z;

@@ -1,0 +1,26 @@
+{
+  "binary_verification": {
+    "binary_built_at": "2026-11-29T13:05:31.842708+00:00",
+    "binary_path": "/Users/devin/dsh-fleet56-runtime/dsh-gpui",
+    "candidate_commit_matches": true,
+    "manifest_candidate_commit": "71192adb8480ad4c6102f808a241edc620829e61",
+    "manifest_mtime": "2026-11-29T13:05:31.715468+00:00",
+    "manifest_sha256": "965e85259f389591618204ccfee23d5094fd0c920e309c7a8c6d54995f8f1461",
+    "manifest_size": 60595824,
+    "mtime_epoch": 1795957531.7154677,
+    "mtime_matches": true,
+    "mtime_utc": "2026-11-29T13:05:31.715468Z",
+    "sha256": "965e85259f389591618204ccfee23d5094fd0c920e309c7a8c6d54995f8f1461",
+    "sha256_matches": true,
+    "size": 60595824,
+    "size_matches": true,
+    "verified_at": "2026-11-29T13:24:47.387593Z"
+  },
+  "cancelled_utc": "2026-11-29T13:28:44.480513Z",
+  "last_observed_lock_owner": "lane=file-rwe-tools-residual\npid=50430\nacquired_at=2026-11-29T13:23:50.531537Z\n",
+  "reason": "Second corrected-drag probe was stopped before acquiring the shared runtime lock; it never launched a dsh/dsh-gui process and never drove the GUI. The completed first probe already proved the File-row absence, while chip/upload behaviors are conclusively covered by byte-identical exact-source comparison. The lock remained owned by another lane, so it was not stolen.",
+  "runtime_state_removed": true,
+  "runtime_status": "cancelled-before-lock-or-launch",
+  "screenshots": [],
+  "started_utc": "2026-11-29T13:24:47Z"
+}

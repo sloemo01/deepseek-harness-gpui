@@ -1,0 +1,39 @@
+# Exact command/constraint record — fleet56 bash-foreground-env-cwd
+# All commands were run from the validation lane; no product source was edited, no commit/push/PR/branch switch occurred, no cargo build/test suite/dependency install/extra worktree was run.
+
+1. Create artifact directory:
+   mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/bash-foreground-env-cwd
+
+2. Read runtime manifest and verify binary freshness:
+   cat /Users/devin/dsh-fleet56-runtime/build-manifest.json
+   shasum -a 256 /Users/devin/dsh-fleet56-runtime/dsh /Users/devin/dsh-fleet56-runtime/dsh-gpui
+   stat -f '%N size=%z mtime=%Sm' -t '%Y-%m-%dT%H:%M:%SZ' /Users/devin/dsh-fleet56-runtime/dsh /Users/devin/dsh-fleet56-runtime/dsh-gpui
+
+3. Copy lane-owned fleet55 probe/extraction scripts into this lane artifact scope and retarget them to candidate 71192adb8480ad4c6102f808a241edc620829e61, /Users/devin/dsh-fleet56-runtime, and /tmp/dsh56-runtime-lock. Scripts are evidence tooling only; no product source was modified.
+
+4. Exact-source static extraction:
+   python3 /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/bash-foreground-env-cwd/extract_static.py \
+     > static-extract.stdout.json 2> static-extract.stderr.log
+   The script uses git -C /Users/devin/repos/deepseek-harness-gpui show 71192adb8480ad4c6102f808a241edc620829e61:<path> and never uses the mutable parent checkout content as evidence.
+
+5. Immediate baseline mechanical comparison:
+   git -C /Users/devin/repos/deepseek-harness-gpui rev-parse 973e20525b92dc7cd03d9f693c4dac30531dc9eb:<lane-file>
+   git -C /Users/devin/repos/deepseek-harness-gpui rev-parse 71192adb8480ad4c6102f808a241edc620829e61:<lane-file>
+   git -C /Users/devin/repos/deepseek-harness-gpui diff --name-only 973e20525b92dc7cd03d9f693c4dac30531dc9eb 71192adb8480ad4c6102f808a241edc620829e61
+
+6. Oracle identity/cleanliness:
+   git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+   git -C /Users/devin/repos/deepseek-harness status --short -- packages/shell/tool-bash/src/index.ts packages/shell/tool-bash/src/render.ts packages/session/working-directory/src/index.ts packages/shell/shell-env/src/index.ts packages/shell/bash-local/src/index.ts packages/subprocess/subprocess/src/types.ts
+
+7. First runtime attempt (serialized by the probe itself using mkdir /tmp/dsh56-runtime-lock):
+   DEEPSEEK_API_KEY=<secret-ref-not-written> python3 runtime_probe.py
+   Effective product argv recorded in runtime-logs/runtime-result.json:
+   /Users/devin/dsh-fleet56-runtime/dsh headless --patch <lane-temp-patch> --json <probe-task>
+   Result: correct fresh binary launched; remote service returned HTTP 401 before any tool call. No secret was written.
+
+8. Second runtime attempt (NVIDIA NIM retry; probe itself waits for mkdir /tmp/dsh56-runtime-lock):
+   NVIDIA_NIM_API_KEY=<secret-ref-not-written> python3 runtime_probe.py
+   Result: terminated while waiting before lock acquisition/product launch; foreign owners observed but never stolen/removed.
+
+9. Temp/artifact hygiene:
+   confirmed /tmp/dsh56-bash-foreground-env-cwd-runtime absent; did not remove foreign /tmp/dsh56-runtime-lock; artifact contains no binaries, node_modules, payload caches, .tmp extraction trees, target dirs, or large runtime state.

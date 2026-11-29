@@ -1,0 +1,80 @@
+{
+  "binary_built_at": "2026-11-29T13:05:31.842708+00:00",
+  "candidate": "71192adb8480ad4c6102f808a241edc620829e61",
+  "central_commit": "71192adb8480ad4c6102f808a241edc620829e61",
+  "defect_count": 4,
+  "defects": [
+    {
+      "classification": "residual",
+      "id": "D1-browser-card-missing",
+      "proof": "static + runtime",
+      "severity": "user-visible order/content mismatch",
+      "summary": "Start guide fixed cards are Workspace files -> New terminal -> More tools; Browser order-30 card is absent despite existing Browser locale copy and oracle registration."
+    },
+    {
+      "classification": "residual",
+      "id": "D2-shortcut-chip-hardcoded-web-binding",
+      "proof": "static + runtime",
+      "severity": "user-visible incorrect shortcut",
+      "summary": "Workspace files chip is hardcoded \u2325\u2318P on macOS rather than live shortcut catalog desktop default \u2318P."
+    },
+    {
+      "classification": "residual",
+      "id": "D3-unsafe-overflow-centering",
+      "proof": "static",
+      "severity": "overflow geometry mismatch",
+      "summary": "Guide uses plain .justify_center() at rust/apps/dsh-gpui/src/main.rs:16179 rather than oracle justify-content: safe center."
+    },
+    {
+      "classification": "residual",
+      "id": "D4-existing-files-page-leaves-guide-open",
+      "proof": "static control flow",
+      "severity": "navigation state mismatch",
+      "summary": "open_dock_page returns early for an existing Files/Browser page at main.rs:13908 before guide-close logic at main.rs:13922."
+    }
+  ],
+  "fixed_or_passing_scope": [
+    "Workspace files localized title/description are wired through files_copy guide.title/guide.description",
+    "New terminal custom card directly follows Workspace files and includes the oracle-owned shell menu pattern",
+    "card width/max-width/min-height/padding/gap/border/radius/icon-box numerics match oracle for cards that exist",
+    "guide column gap/padding/vertical scrolling/hero/trailing 10% lift numerics match oracle except safe-centering defect",
+    "More tools card/menu placement and empty overflow entries are byte-identical to prior candidate; Browser cannot be supplied by that overflow"
+  ],
+  "generated_at": "2026-11-29T13:13:42Z",
+  "lane": "right-sidebar-start-cards-residual",
+  "oracle_commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "pass_fail_matrix": "pass-fail-matrix.json",
+  "prior_fleet45_candidate": "94dca89161d346718661593dcac0d0b06be36273",
+  "prior_fleet55_candidate": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+  "runtime_confirmation": {
+    "browser_card_visible_between_new_terminal_and_more_tools": false,
+    "card_capsules_visible_count": 3,
+    "cards_visible_in_order": [
+      "Workspace files",
+      "New terminal",
+      "More tools"
+    ],
+    "more_click_screenshot": "12-more-click.png; no additional Browser card appears",
+    "new_terminal_shell_menu_and_control_backquote_shortcut_visible": true,
+    "preview_notice_overlay": "present and obscures the left part of the card text; right-side card order, capsule count/adjacency, and shortcut chips remain visible",
+    "workspace_files_shortcut_chip_visible": "\u2325 \u2318 P"
+  },
+  "runtime_screenshots": {
+    "cards_zoom": "runtime/11-cards-zoom.png",
+    "files_chip_zoom": "runtime/11-files-chip-zoom.png",
+    "more_click": "runtime/12-more-click.png",
+    "pre_session": "runtime/10-pre-session.png",
+    "start_guide": "runtime/11-start-guide.png"
+  },
+  "runtime_times": {
+    "binary_built_at": "2026-11-29T13:05:31.842708+00:00",
+    "binary_verified_at": "2026-11-29T13:06:30Z",
+    "launch_at": "2026-11-29T13:06:30Z",
+    "lock_acquired_at": "2026-11-29T13:06:30Z",
+    "lock_released_at": "2026-11-29T13:07:23Z",
+    "start_guide_screenshot_at": "2026-11-29T13:07:20Z"
+  },
+  "static_proof": "static-analysis.json",
+  "status": "fail",
+  "summary": "FAIL: exact candidate 71192adb still composes and visually shows only Workspace files -> New terminal -> More tools. Browser order-30 card remains absent, Workspace files shortcut remains hardcoded \u2325\u2318P instead of live desktop-macOS \u2318P, guide overflow centering remains unsafe plain justify_center, and existing Files/Browser page reveal still returns before guide-close logic. All four fleet45/fleet55 scoped defects are residual; no scoped fix or regression was found. The guide composition is byte-identical to fleet55 candidate 973e2052."
+}

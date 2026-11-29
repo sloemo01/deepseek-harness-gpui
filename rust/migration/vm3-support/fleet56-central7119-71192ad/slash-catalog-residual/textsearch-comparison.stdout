@@ -1,0 +1,18 @@
+{
+  "mismatchCount": 1,
+  "first": {
+    "query": "mdl",
+    "oracle": [
+      "model",
+      "big-model",
+      "model-list",
+      "mxoxdxexl"
+    ],
+    "rust": [
+      "model-list",
+      "model",
+      "big-model",
+      "mxoxdxexl"
+    ]
+  }
+}

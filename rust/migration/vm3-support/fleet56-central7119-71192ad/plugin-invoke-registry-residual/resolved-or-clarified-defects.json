@@ -1,0 +1,17 @@
+[
+  {
+    "id": "F54-PIR-D1",
+    "status": "fixed-retained",
+    "evidence": "commands/execute runtime HTTP 200/result ok; no 404"
+  },
+  {
+    "id": "F54-PIR-D2 architectural detached-registry mechanism",
+    "status": "fixed-retained",
+    "evidence": "backend consumes injected/profile command runtime; desktop extracts booted service"
+  },
+  {
+    "id": "F55-PIR-D9 persistent-versus-transient uncertainty",
+    "status": "changed-not-fixed",
+    "evidence": "after execute catalog is exact oracle catalog, but first post-create catalog remains incomplete because session/create does not activate the live preset"
+  }
+]

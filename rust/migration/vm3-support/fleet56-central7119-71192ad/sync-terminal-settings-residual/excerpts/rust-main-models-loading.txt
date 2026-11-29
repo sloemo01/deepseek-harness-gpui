@@ -1,0 +1,23 @@
+# exact candidate 71192adb8480ad4c6102f808a241edc620829e61:rust/apps/dsh-gpui/src/main.rs
+
+# lines 8863-8882
+  8863	    fn ensure_models_loaded(&mut self, cx: &mut Context<Self>) {
+  8864	        if self.models_store.snapshot().status != ModelsStatus::Idle {
+  8865	            return;
+  8866	        }
+  8867	        let load = self.models_store.load();
+  8868	        cx.spawn(async move |this, cx| {
+  8869	            load.refresh.await;
+  8870	            let _ = load.completion.await;
+  8871	            let _ = this.update(cx, |_, cx| cx.notify());
+  8872	        })
+  8873	        .detach();
+  8874	    }
+  8875	
+  8876	    fn request_section_data(&mut self, section: &str, cx: &mut Context<Self>) {
+  8877	        match section {
+  8878	            "account" => self.refresh_account_data(cx),
+  8879	            "models" => {
+  8880	                self.ensure_models_loaded(cx);
+  8881	                self.models_section.update(cx, |section, cx| section.ensure_loaded(cx));
+  8882	            }

@@ -1,0 +1,101 @@
+--- rust/apps/dsh/src/desktop_remote.rs:695-710
+   695	struct DesktopLiveSessions(std::sync::Weak<dsh_app_web::backend::BrowserBackend>);
+   696	
+   697	impl LiveSessions for DesktopLiveSessions {
+   698	    fn get(&self, id: &dsh_core::ids::SessionId) -> Option<Arc<dyn PermissionSession>> {
+   699	        self.0.upgrade()?.live_permission_session(id)
+   700	    }
+   701	}
+   702	
+   703	struct PermissionCatalogEndpoint {
+   704	    service: Arc<PermissionPresetService>,
+   705	}
+   706	
+   707	#[async_trait]
+   708	impl RemoteEndpoint for PermissionCatalogEndpoint {
+   709	    async fn call(&self, _invocation: Invocation, payload: Option<Value>) -> RemoteResult {
+   710	        empty_arguments("permissionPresets/catalog", &payload)?;
+--- rust/apps/dsh/src/desktop_remote.rs:840-890
+   840	        register(
+   841	            router,
+   842	            "agentPresets/read",
+   843	            Arc::new(AgentPresetReadEndpoint { registry }),
+   844	        )?;
+   845	    }
+   846	    if let Some(composition) = permission_presets {
+   847	        let service = permission_service(composition.clone(), &backend)?;
+   848	        let approval = match profile {
+   849	            Some(profile) => profile.approval.ok_or_else(|| anyhow::anyhow!(
+   850	                "booted desktop permission presets require the approval service"
+   851	            ))?,
+   852	            None => Arc::new(ApprovalService::new(
+   853	                dsh_interaction_user_approval::units::u009c::ApprovalConfig {
+   854	                    policy: match composition.approval_default_policy.as_deref() {
+   855	                        Some("never") => Some(dsh_interaction_user_approval::units::u009c::ApprovalPolicy::Never),
+   856	                        _ => Some(dsh_interaction_user_approval::units::u009c::ApprovalPolicy::Ask),
+   857	                    },
+   858	                },
+   859	            )),
+   860	        };
+   861	        backend.install_session_permissions(service.clone(), approval)
+   862	            .map_err(anyhow::Error::msg)?;
+   863	        register(
+   864	            router,
+   865	            "permissionPresets/catalog",
+   866	            Arc::new(PermissionCatalogEndpoint {
+   867	                service,
+   868	            }),
+   869	        )?;
+   870	    }
+   871	
+   872	    // The desktop owner client may name every unary endpoint the composed
+   873	    // dispatcher implements, exactly as the oracle desktop Host exposes its
+   874	    // full gateway surface to the owner. Deriving the route set from the
+   875	    // dispatcher inventory — instead of a second handwritten copy — is the
+   876	    // durable fix for the missing-route defect class (`commands/list`,
+   877	    // `terminal/create` 404s): an implemented endpoint can never again be
+   878	    // left unregistered. The inventory is bounded by the dispatcher's
+   879	    // registered method set, and each registration is an Arc-owned endpoint
+   880	    // dropped with the router.
+   881	    for endpoint in dispatcher_unary_endpoints
+   882	        .into_iter()
+   883	        .chain(std::iter::once(REMOTE_EVENT_RESULT_ENDPOINT.to_owned()))
+   884	    {
+   885	        let target: Arc<dyn RemoteEndpoint> = Arc::new(GatewayEndpoint {
+   886	            endpoint: endpoint.clone(),
+   887	            gateway: gateway.clone(),
+   888	        });
+   889	        register(router, &endpoint, target)?;
+   890	    }
+--- rust/apps/dsh-gpui/src/main.rs:3665-3695
+  3665	    match method {
+  3666	        "settings/describe"
+  3667	        | "settings/openSettingsDocument"
+  3668	        | "llm/listProviders"
+  3669	        | "llm/listConfigurableProviders"
+  3670	        | "session/modelCatalog"
+  3671	        | "agentPresets/list"
+  3672	        | "pluginManager/listBundles"
+  3673	        | "permissionPresets/catalog" => {
+  3674	            if args.is_empty() {
+  3675	                Ok(json!({}))
+  3676	            } else {
+  3677	                Err(HostRpcError::transport(format!(
+  3678	                    "invalid positional call for {method}: expected 0 argument(s), got {}",
+  3679	                    args.len()
+  3680	                )))
+  3681	            }
+  3682	        }
+  3683	        "settings/mutate" => named(method, args, &["ns", "ops", "expectedRevision"]),
+  3684	        "settings/update" => named(method, args, &["ns", "patch", "expectedRevision"]),
+  3685	        "settings/replace" => named(method, args, &["ns", "section", "expectedRevision"]),
+  3686	        "credentials/describe" => named(method, args, &["refs"]),
+  3687	        "credentials/set" => named(method, args, &["ref", "value"]),
+  3688	        "credentials/unset" => named(method, args, &["ref"]),
+  3689	        "llm/discoverModels" => named(method, args, &["settingsNs", "request"]),
+  3690	        "productAnalytics/report" => named(method, args, &["event"]),
+  3691	        "permissionPresets/set" => named(method, args, &["request"]),
+  3692	        _ if args.is_empty() => Ok(json!({})),
+  3693	        _ => Err(HostRpcError::transport(format!(
+  3694	            "invalid positional call for {method}: no wire-name projection is registered"
+  3695	        ))),

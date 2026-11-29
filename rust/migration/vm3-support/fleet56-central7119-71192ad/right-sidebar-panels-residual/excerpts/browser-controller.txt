@@ -1,0 +1,55 @@
+--- rust/crates/client/ui-sidebar-browser/src/units/u169b/controller.rs:39-70 controller concretely owns MemoryBrowserFrame
+39: /// Shared store handle used while the slot-store migration seam is assembled.
+40: pub type SharedBrowserStore = Rc<RefCell<BrowserState>>;
+41: 
+42: /// Owns input validation, restore behavior, persistence checkpoints and page lifetime.
+43: pub struct BrowserController {
+44:     tab_id: String,
+45:     application_origin: String,
+46:     frame: MemoryBrowserFrame,
+47:     store: SharedBrowserStore,
+48:     checkpoint: Option<BrowserTabState>,
+49:     restore_target: Option<BrowserTarget>,
+50:     address_failure: Option<BrowserAddressFailure>,
+51:     address_revision: u64,
+52:     started: bool,
+53:     disposed: bool,
+54: }
+55: 
+56: impl BrowserController {
+57:     pub fn new(
+58:         tab_id: impl Into<String>,
+59:         application_origin: impl Into<String>,
+60:         initial: Option<BrowserTabState>,
+61:         store: SharedBrowserStore,
+62:     ) -> Self {
+63:         let checkpoint = initial.clone();
+64:         Self {
+65:             tab_id: tab_id.into(),
+66:             application_origin: application_origin.into(),
+67:             frame: MemoryBrowserFrame::new(initial),
+68:             store,
+69:             restore_target: current_browser_target(checkpoint.as_ref()).cloned(),
+70:             checkpoint,
+--- rust/crates/client/ui-sidebar-browser/src/units/u169b/controller.rs:166-186 load completion forwarding methods
+166:         self.frame.set_sandbox(enabled);
+167:         self.after_frame_change(false);
+168:     }
+169: 
+170:     /// Carrier load observation, accepted by generation inside the frame.
+171:     pub fn handle_loaded(&mut self, revision: u64) {
+172:         self.frame.handle_loaded(revision);
+173:         self.after_frame_change(false);
+174:     }
+175: 
+176:     /// Carrier failure observation, carrying its native diagnostic when available.
+177:     pub fn handle_load_failed(
+178:         &mut self,
+179:         revision: u64,
+180:         code: Option<i32>,
+181:         description: Option<String>,
+182:     ) {
+183:         self.frame.handle_load_failed(revision, code, description);
+184:         self.after_frame_change(false);
+185:     }
+186: 

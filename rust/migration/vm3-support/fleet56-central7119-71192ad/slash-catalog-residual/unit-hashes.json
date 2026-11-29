@@ -1,0 +1,98 @@
+[
+  {
+    "path": "rust/apps/dsh-gpui/src/main.rs",
+    "fleet55_973e_blob": "ace45401c19e312fb6f11c087deeafd9d7addb59",
+    "candidate_blob": "bd5a11265314dd28a65e25232b4d83d58767f31b",
+    "byte_identical_to_fleet55_973e": false,
+    "fleet54_blob": "7d61952304c5045d52e95c0dec5282f3979865ea",
+    "byte_identical_to_fleet54": false
+  },
+  {
+    "path": "rust/apps/dsh-gpui/Cargo.toml",
+    "fleet55_973e_blob": "d67a6755d81a65dd4664092ad331489954c5baac",
+    "candidate_blob": "d67a6755d81a65dd4664092ad331489954c5baac",
+    "byte_identical_to_fleet55_973e": true,
+    "fleet54_blob": "b83341eec7d1700ba415b2c289ff916dafce8fc8",
+    "byte_identical_to_fleet54": false
+  },
+  {
+    "path": "rust/crates/client/ui-commands/src/units/u144b/mod.rs",
+    "fleet55_973e_blob": "7c5c2cff12c401e247acf332c0804adf8132cd84",
+    "candidate_blob": "7c5c2cff12c401e247acf332c0804adf8132cd84",
+    "byte_identical_to_fleet55_973e": true,
+    "fleet54_blob": "7c5c2cff12c401e247acf332c0804adf8132cd84",
+    "byte_identical_to_fleet54": true
+  },
+  {
+    "path": "rust/crates/client/ui-commands/src/units/u144b/catalog.rs",
+    "fleet55_973e_blob": "5d8afe86505de0a643b3fd864602a7718f8058d5",
+    "candidate_blob": "5d8afe86505de0a643b3fd864602a7718f8058d5",
+    "byte_identical_to_fleet55_973e": true,
+    "fleet54_blob": "5d8afe86505de0a643b3fd864602a7718f8058d5",
+    "byte_identical_to_fleet54": true
+  },
+  {
+    "path": "rust/crates/client/ui-commands/src/units/u144b/directory.rs",
+    "fleet55_973e_blob": "503339cacf42095c69c57fef3737f197915d47ed",
+    "candidate_blob": "503339cacf42095c69c57fef3737f197915d47ed",
+    "byte_identical_to_fleet55_973e": true,
+    "fleet54_blob": "503339cacf42095c69c57fef3737f197915d47ed",
+    "byte_identical_to_fleet54": true
+  },
+  {
+    "path": "rust/crates/client/ui-commands/src/units/u144b/popup.rs",
+    "fleet55_973e_blob": "621376c8ba07fc38491ebeac58c77b8ad56c0e35",
+    "candidate_blob": "621376c8ba07fc38491ebeac58c77b8ad56c0e35",
+    "byte_identical_to_fleet55_973e": true,
+    "fleet54_blob": "621376c8ba07fc38491ebeac58c77b8ad56c0e35",
+    "byte_identical_to_fleet54": true
+  },
+  {
+    "path": "rust/crates/client/ui-commands/src/units/u144b/surface.rs",
+    "fleet55_973e_blob": "a73e5bd7db9b450071b7d104114df1db3561ab09",
+    "candidate_blob": "a73e5bd7db9b450071b7d104114df1db3561ab09",
+    "byte_identical_to_fleet55_973e": true,
+    "fleet54_blob": "a73e5bd7db9b450071b7d104114df1db3561ab09",
+    "byte_identical_to_fleet54": true
+  },
+  {
+    "path": "rust/crates/client/ui-commands/src/units/u144b/skill_menu.rs",
+    "fleet55_973e_blob": "2fbda6b0806d612abce4419e900db65715e80116",
+    "candidate_blob": "2fbda6b0806d612abce4419e900db65715e80116",
+    "byte_identical_to_fleet55_973e": true,
+    "fleet54_blob": "2fbda6b0806d612abce4419e900db65715e80116",
+    "byte_identical_to_fleet54": true
+  },
+  {
+    "path": "rust/crates/util/text-search/src/units/u078a/mod.rs",
+    "fleet55_973e_blob": "5df148962edf73efddae020c6b7ff452f0ecd517",
+    "candidate_blob": "5df148962edf73efddae020c6b7ff452f0ecd517",
+    "byte_identical_to_fleet55_973e": true,
+    "fleet54_blob": "5df148962edf73efddae020c6b7ff452f0ecd517",
+    "byte_identical_to_fleet54": true
+  },
+  {
+    "path": "rust/crates/client/ui-input-trigger/src/units/u141b/mod.rs",
+    "fleet55_973e_blob": "2848873687416144ba3775a4aa57ae4655b06ff6",
+    "candidate_blob": "2848873687416144ba3775a4aa57ae4655b06ff6",
+    "byte_identical_to_fleet55_973e": true,
+    "fleet54_blob": "2848873687416144ba3775a4aa57ae4655b06ff6",
+    "byte_identical_to_fleet54": true
+  },
+  {
+    "path": "rust/crates/interaction/commands/src/units/u007c/types.rs",
+    "fleet55_973e_blob": "5cc048d666b99f75adf1f23d5cc2335233cc0a32",
+    "candidate_blob": "5cc048d666b99f75adf1f23d5cc2335233cc0a32",
+    "byte_identical_to_fleet55_973e": true,
+    "fleet54_blob": "5cc048d666b99f75adf1f23d5cc2335233cc0a32",
+    "byte_identical_to_fleet54": true
+  },
+  {
+    "path": "rust/apps/web/src/backend.rs",
+    "fleet55_973e_blob": "26bcb253778266220b5f2a415a20ee696f6d7ee5",
+    "candidate_blob": "d1c21a5aa7031d64e836b0ea13483a69a13a39e3",
+    "byte_identical_to_fleet55_973e": false,
+    "fleet54_blob": "092d8c9be673bed8d3986a677427b9718a4497ca",
+    "byte_identical_to_fleet54": false
+  }
+]

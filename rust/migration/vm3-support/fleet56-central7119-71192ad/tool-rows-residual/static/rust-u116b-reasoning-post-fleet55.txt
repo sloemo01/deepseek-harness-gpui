@@ -1,0 +1,186 @@
+   100	pub struct ReasoningRowModel {
+   101	    pub raw_text: String,
+   102	    pub text: String,
+   103	    pub running: bool,
+   104	    pub expanded: bool,
+   105	    pub hidden: bool,
+   106	    pub summary: String,
+   107	    pub preview: bool,
+   108	}
+   109	
+   110	fn leading_glyph(expanded: bool) -> &'static str {
+   111	    if expanded {
+   112	        "chevron-up-outline"
+   113	    } else {
+   114	        "think-outline"
+   115	    }
+   116	}
+   117	
+   118	/// Apply the exact preparation, hidden-signature, summary, and preview rules.
+   119	pub fn reasoning_row_model(
+   120	    raw_text: impl Into<String>,
+   121	    running: bool,
+   122	    expanded: bool,
+   123	    settled_reasoning_preview: bool,
+   124	) -> ReasoningRowModel {
+   125	    let raw_text = raw_text.into();
+   126	    let text = reasoning_text(&raw_text).to_owned();
+   127	    let hidden = text != raw_text && text.trim().is_empty();
+   128	    let summary_text = if running {
+   129	        latest_completed_paragraph_first_line(&text)
+   130	    } else {
+   131	        first_line(&text).to_owned()
+   132	    };
+   133	    let summary = summary_text.replace("**", "");
+   134	    let preview = !expanded && !summary.is_empty() && (running || settled_reasoning_preview);
+   135	    ReasoningRowModel {
+   136	        raw_text,
+   137	        text,
+   138	        running,
+   139	        expanded,
+   140	        hidden,
+   141	        summary,
+   142	        preview,
+   143	    }
+   144	}
+   145	
+   146	/// Render the reasoning disclosure. `expanded_body` is the already-composed
+   147	/// reasoning body slot; when absent and the row is expanded, the unit falls
+   148	/// back to the package's native Markdown projection of the prepared text.
+   149	pub fn render_reasoning_row(
+   150	    key: &str,
+   151	    model: &ReasoningRowModel,
+   152	    _text_interaction_source: bool,
+   153	    expanded_body: Option<AnyElement>,
+   154	    toggle: RowCallback,
+   155	    locale: Locale,
+   156	    cx: &App,
+   157	) -> AnyElement {
+   158	    if model.hidden {
+   159	        return div().into_any_element();
+   160	    }
+   161	    let palette = cx.theme().palette;
+   162	    // `DisclosureRow.module.css` keeps one tertiary row color in every state;
+   163	    // the running state reads through the shimmer rather than a hue change.
+   164	    let header_color = palette.alias_label_tertiary;
+   165	    // DisclosureRow chrome: 24px+delta row, secondary-tier title at 24px+delta
+   166	    // line height (`DisclosureRow.module.css` `.row`/`.title`).
+   167	    let delta = cx.theme().typography.delta();
+   168	    let group = format!("reasoning-row-{key}");
+   169	    let icon_size = 14.0 + delta;
+   170	    let mut leading = div()
+   171	        .relative()
+   172	        .flex()
+   173	        .flex_none()
+   174	        .items_center()
+   175	        .justify_center()
+   176	        .size(px(16.0 + delta))
+   177	        .child(
+   178	            div()
+   179	                .when(!model.expanded, |element| {
+   180	                    element.group_hover(group.clone(), |style| style.opacity(0.0))
+   181	                })
+   182	                .child(icon(leading_glyph(model.expanded)).size(icon_size)),
+   183	        );
+   184	    if !model.expanded {
+   185	        leading = leading.child(
+   186	            div()
+   187	                .absolute()
+   188	                .inset_0()
+   189	                .flex()
+   190	                .items_center()
+   191	                .justify_center()
+   192	                .opacity(0.0)
+   193	                .group_hover(group.clone(), |style| style.opacity(1.0))
+   194	                .child(icon("chevron-down-outline").size(icon_size)),
+   195	        );
+   196	    }
+   197	    let mut header = div()
+   198	        .group(group.clone())
+   199	        .flex()
+   200	        .flex_row()
+   201	        .items_center()
+   202	        .min_w_0()
+   203	        .h(px(24.0 + delta))
+   204	        .overflow_hidden()
+   205	        .text_size(px(cx.theme().typography.secondary_size()))
+   206	        .line_height(px(24.0 + delta))
+   207	        .text_color(header_color)
+   208	        .hover(|style| style.text_color(palette.alias_label_secondary))
+   209	        .child(leading)
+   210	        .child(
+   211	            div()
+   212	                .flex_none()
+   213	                .ml(px(6.0))
+   214	                .child(t(locale, "message.think")),
+   215	        );
+   216	    if model.preview {
+   217	        header = header
+   218	            .child(
+   219	                div()
+   220	                    .flex_none()
+   221	                    .size(px(2.0))
+   222	                    .mx(px(8.0))
+   223	                    .rounded(px(1.0))
+   224	                    .bg(palette.alias_label_caption),
+   225	            )
+   226	            .child(
+   227	                div()
+   228	                    .flex_1()
+   229	                    .min_w_0()
+   230	                    .truncate()
+   231	                    .line_height(px(7.0 + cx.theme().typography.secondary_size()))
+   232	                    .text_color(palette.alias_label_tertiary)
+   233	                    .when(model.running, |element| {
+   234	                        element.text_color(palette.alias_label_shimmer)
+   235	                    })
+   236	                    .child(model.summary.clone()),
+   237	            );
+   238	    }
+   239	    let header = action_control(ElementId::Name(group.into()), header, toggle, cx);
+   240	    let mut root = div().flex().flex_col().min_w_0().child(header);
+   241	    if !model.expanded {
+   242	        root = root.h(px(24.0 + delta));
+   243	    }
+   244	    if model.expanded {
+   245	        let body = expanded_body.unwrap_or_else(|| {
+   246	            let labels = markdown_labels(locale);
+   247	            markdown_document(
+   248	                &model.text,
+   249	                &MarkdownRenderOptions {
+   250	                    variant: MarkdownVariant::Compact,
+   251	                    labels: Some(MarkdownLabels {
+   252	                        code: MarkdownCodeLabels {
+   253	                            copy_label: labels.code.copy_label,
+   254	                            copied_label: labels.code.copied_label,
+   255	                            toolbar_labels: Some(CodeToolbarLabels {
+   256	                                code_label: labels.code.toolbar_labels.code_label,
+   257	                                wrap_label: labels.code.toolbar_labels.wrap_label,
+   258	                                unwrap_label: labels.code.toolbar_labels.unwrap_label,
+   259	                            }),
+   260	                        },
+   261	                        footnotes: labels.footnotes,
+   262	                    }),
+   263	                    ..Default::default()
+   264	                },
+   265	                cx,
+   266	            )
+   267	        });
+   268	        root = root.child(div().min_w_0().pl(px(22.0 + delta)).child(body));
+   269	    }
+   270	    root.into_any_element()
+   271	}
+   272	
+   273	#[cfg(test)]
+   274	mod tests {
+   275	    use super::*;
+   276	
+   277	    #[test]
+   278	    fn first_line_is_physical() {
+   279	        assert_eq!(first_line("abc\ndef"), "abc");
+   280	        assert_eq!(first_line("abc"), "abc");
+   281	        assert_eq!(first_line("\nabc"), "");
+   282	    }
+   283	
+   284	    #[test]
+   285	    fn streaming_preview_uses_latest_completed_paragraph() {

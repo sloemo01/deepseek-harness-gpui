@@ -1,0 +1,111 @@
+{
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/prompt-error-cancel-surface",
+  "binary": {
+    "built_at": "2026-11-29T13:05:31.842708+00:00",
+    "dsh_gpui_sha256": "965e85259f389591618204ccfee23d5094fd0c920e309c7a8c6d54995f8f1461",
+    "dsh_sha256": "961d514e8566d7b3ce23bbfd620fd6f387cc508b1f831e2dbfd3e5719191c649",
+    "freshness": "pass",
+    "manifest": "/Users/devin/dsh-fleet56-runtime/build-manifest.json",
+    "verified_at": "2026-11-29T13:14:19.402571Z"
+  },
+  "binary_built_at": "",
+  "candidate_commit_timestamp": "2026-11-29T04:54:52-08:00",
+  "central_commit": "71192adb8480ad4c6102f808a241edc620829e61",
+  "defect_count": 1,
+  "defects": [
+    {
+      "classification": "residual",
+      "exact_candidate_refs": {
+        "apps_absence": "zero exact-commit grep hits for prompt_error/PromptError/promptError under rust/apps at 71192adb",
+        "cancel_misroute": "rust/apps/dsh-gpui/src/main.rs:13530-13543",
+        "composer_projection_omission": "rust/apps/dsh-gpui/src/main.rs:930-957 composer projection values omit promptError",
+        "dead_correct_helpers": "rust/crates/client/ui-conversation/src/units/u119c/prompt_error.rs:55-74; rust/crates/client/ui-core/src/states.rs:439-456",
+        "facts_unwired": "rust/apps/dsh-gpui/src/main.rs:18925-18926 hardcode notice: None, toast: None",
+        "object_pass": "rust/crates/api/session-controller/src/units/u003/session.rs:608-633; snapshot field at 137 and projection at 401",
+        "static_toast_renderer": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs:787-805",
+        "transcript_row": "rust/apps/dsh-gpui/src/main.rs:19262-19282 and 19935-19940",
+        "wrong_copy_order": "rust/crates/api/session-controller/src/units/u003/wire.rs:126-129"
+      },
+      "fleet45_overlap": "residual",
+      "fleet54_overlap": "residual",
+      "fleet55_overlap": "residual; focused implementation byte-identical at 71192adb",
+      "id": "PE-CANCEL-1",
+      "oracle_refs": {
+        "cancel_publication": "packages/api/session-controller/src/client/sessions/session.ts:371-388",
+        "composer_subscription": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:71",
+        "no_transcript_surface": "packages/client/ui-conversation/src/client/apply.ts:262-265",
+        "tests": "packages/api/session-controller/tests/session.client.spec.ts:918-927,1151-1156,1312-1319; packages/client/ui-conversation/tests/input-bar.client.spec.tsx:2123-2134",
+        "toast_copy": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:123-141",
+        "toast_render": "packages/client/ui-conversation/src/client/skeleton/InputBar.tsx:437-447; packages/client/ui-primitives/src/Toast.tsx:7-20,46-60,73-101"
+      },
+      "reproduction": [
+        "Open a GPUI session with a running turn.",
+        "Force session/cancel or subagents/interruptByUser to return a business/transport failure.",
+        "Press the composer Stop control.",
+        "Oracle: transient composer toast `<message> (<code>)`; no transcript error row.",
+        "Candidate exact-source behavior: no composer toast can appear because rust/apps never reads prompt_error and production InputBarFacts hardcode toast None; the failure is written to runtime.error and rendered as transcript Row::Error in `code: message` order."
+      ],
+      "severity": "major",
+      "title": "promptError composer surface is unwired and cancel failures are misrouted to transcript rows"
+    }
+  ],
+  "evidence_files": [
+    "binary-verification.json",
+    "candidate-commit-and-diffstat.log",
+    "commands.log",
+    "evidence-draft.md",
+    "evidence.md",
+    "finalize.py",
+    "find-window.swift",
+    "focused-comparison.json",
+    "focused-diff-973e-to-7119.log",
+    "foreign-lock-owner-at-block.txt",
+    "helper-use-grep.log",
+    "macgui.py",
+    "oracle-excerpts.txt",
+    "pass-fail-matrix.json",
+    "repo-status.log",
+    "run-runtime.py",
+    "runtime-actions.jsonl",
+    "runtime-driver-leftover.txt",
+    "runtime-driver.exitcode",
+    "runtime-driver.stderr.log",
+    "runtime-driver.stdout.log",
+    "runtime-summary.json",
+    "rust-exact-excerpts.txt",
+    "static-grep.log"
+  ],
+  "generated_at": "2026-11-29T13:16:42.006659Z",
+  "lane": "prompt-error-cancel-surface",
+  "oracle": "/Users/devin/repos/deepseek-harness",
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "runtime": {
+    "active_stop_detected": false,
+    "app_pid": null,
+    "attempted": true,
+    "backend_ready": null,
+    "binary_verified_at": "2026-11-29T13:14:19.402571Z",
+    "blue_probe_count": 0,
+    "cancel_specific_result": "blocked-lock-contention",
+    "cancel_trace_lines": [],
+    "driver_exitcode": "terminated-by-lane-after-serialized-lock-contention-before-acquisition",
+    "host_children_killed": 0,
+    "launched_at": null,
+    "lock": {
+      "acquired": false,
+      "acquired_at": null,
+      "owner_pid": null,
+      "path": "/tmp/dsh56-runtime-lock",
+      "released_at": null,
+      "timeout": false
+    },
+    "post_failure_screenshots_byte_identical": false,
+    "reason": "The exact fresh binaries were hash-verified, but the lane did not acquire /tmp/dsh56-runtime-lock within the serialized runtime attempt window; no dsh/dsh-gui process was launched. This does not weaken the exact-source defect proof because the relevant implementation is byte-identical to the fleet55 residual path.",
+    "screenshot_files": [],
+    "screenshot_times": [],
+    "script_started_at": "2026-11-29T13:14:19.344581Z",
+    "stop_click_events": []
+  },
+  "status": "fail",
+  "summary": "FAIL: fleet45/fleet54/fleet55 PE-CANCEL-1 is residual at exact candidate 71192adb. Object-layer cancel failures correctly land in SessionSnapshot.prompt_error op=Stop, but rust/apps never reads prompt_error, production composer facts hardcode toast=None, and stop_composer instead writes failures to runtime.error rendered as transcript Row::Error in `code: message` order. Focused implementation is byte-identical to fleet55; oracle expects a transient composer toast `message (code)` and no transcript row. Runtime: blocked-lock-contention."
+}

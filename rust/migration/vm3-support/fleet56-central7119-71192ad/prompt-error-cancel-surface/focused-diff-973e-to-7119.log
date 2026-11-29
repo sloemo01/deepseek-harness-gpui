@@ -1,0 +1,35 @@
+$ git diff --stat 973e2052..71192adb focused files
+ rust/apps/dsh-gpui/src/main.rs                     | 106 ++++++++++++++++++++-
+ .../ui-conversation/src/units/u119c/input_bar.rs   |   1 +
+ 2 files changed, 102 insertions(+), 5 deletions(-)
+$ git diff 973e2052..71192adb -- session/u119c/u003 relevant crates
+diff --git a/rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs b/rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+index a3e09020d..d67826f28 100644
+--- a/rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
++++ b/rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+@@ -909,6 +909,7 @@ impl Render for InputBar {
+ 
+         let mut card = div()
+             .id("composer-card")
++            .debug_selector(|| "composer-card".into())
+             .group("composer-card")
+             .w_full()
+             .max_w(px(axis.composer_card_max_width))
+# main.rs hunks are unrelated question-reply copy/remote settings/test edits; no prompt_error/stop_composer/InputBarFacts toast wiring changes appear in the focused diff:
+12:+    CompactionRowBinding, ProcessRowInteraction, QuestionReplyInteraction, Row,
+23:+    copied_question_replies: HashMap<String, Task<()>>,
+31:+            copied_question_replies: HashMap::new(),
+39:+        self.copied_question_replies.clear();
+47:+        self.copied_question_replies.clear();
+56:+        if self.copied_question_replies.contains_key(call_id) {
+65:+                this.copied_question_replies.remove(&key);
+69:+        self.copied_question_replies.insert(call_id.to_owned(), timer);
+80:+                        let question_reply_interaction = if let Row::QuestionReply { data, .. } =
+86:+                                .copied_question_replies
+92:+                            Some(QuestionReplyInteraction {
+117:+                self.copied_question_replies.clear();
+172:+            assert!(shell.copied_question_replies.contains_key("ask-1"));
+187:+            assert_eq!(shell.copied_question_replies.len(), 2);
+193:+            assert!(!shell.copied_question_replies.contains_key("ask-1"));
+194:+            assert!(shell.copied_question_replies.contains_key("ask-2"));
+198:+        view.update(cx, |shell, _| assert!(shell.copied_question_replies.is_empty()));

@@ -1,0 +1,20 @@
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/double-escape-cancel-residual
+cat /Users/devin/dsh-fleet56-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet56-runtime/dsh /Users/devin/dsh-fleet56-runtime/dsh-gpui
+stat -f '%N %m %Sm %z' /Users/devin/dsh-fleet56-runtime/dsh /Users/devin/dsh-fleet56-runtime/dsh-gpui
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -e 71192adb8480ad4c6102f808a241edc620829e61^{commit}
+git -C /Users/devin/repos/deepseek-harness-gpui log -1 --format='%H%n%cd%n%s' 71192adb8480ad4c6102f808a241edc620829e61
+git -C /Users/devin/repos/deepseek-harness-gpui grep -nE 'StopSequence|EscapeShortcut|stop_sequence|cancel_active_session|observe_fixed_input|observeFixedInput|response\.stop|prompt_error|fixed_stop|close_drawer_surface|stopSequenceMs' 71192adb8480ad4c6102f808a241edc620829e61 -- rust/apps rust/crates/client rust/crates/api
+git -C /Users/devin/repos/deepseek-harness-gpui diff --stat 973e20525b92dc7cd03d9f693c4dac30531dc9eb 71192adb8480ad4c6102f808a241edc620829e61 -- rust/apps/dsh-gpui/src/main.rs rust/apps/dsh-gpui/src/shortcuts.rs rust/crates/client/ui-conversation/src/units/u121c rust/crates/client/ui-conversation/src/units/u121a/apply.rs rust/crates/client/ui-shortcuts/src/units/u142c rust/crates/client/shortcuts/src/units/u144a rust/crates/api/session-controller/src/units/u003/session.rs
+git -C /Users/devin/repos/deepseek-harness-gpui diff --unified=5 973e20525b92dc7cd03d9f693c4dac30531dc9eb 71192adb8480ad4c6102f808a241edc620829e61 -- rust/apps/dsh-gpui/src/main.rs rust/crates/client/ui-conversation/src/units/u121c rust/crates/client/ui-conversation/src/units/u121a/apply.rs rust/apps/dsh-gpui/src/shortcuts.rs rust/crates/client/ui-shortcuts/src/units/u142c rust/crates/client/shortcuts/src/units/u144a rust/crates/api/session-controller/src/units/u003/session.rs
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n double_press 973e20525b92dc7cd03d9f693c4dac30531dc9eb -- rust/crates/client/web/src/browser_app.rs
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n double_press 71192adb8480ad4c6102f808a241edc620829e61 -- rust/crates/client/web/src/browser_app.rs
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+python3 static_validate.py
+python3 run-runtime.py  # NVIDIA_NIM_API_KEY was bound only in the process environment; no secret value was written to artifacts
+python3 analyze_runtime.py
+python3 pixel_counts.py
+python3 write_reports.py
+python3 hash_artifacts.py
+# gpui-stdout.log was edited only to replace the disposable local web URL token with <redacted-runtime-token> after the process tree was killed.
+# No cargo builds, broad test suites, dependency installs, product-source edits, commits, pushes, PRs, branch switches, or extra worktrees were performed.

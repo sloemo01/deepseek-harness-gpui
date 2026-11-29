@@ -1,0 +1,110 @@
+$ git diff --name-status fleet55..fleet56 lane paths
+M	rust/apps/dsh-gpui/src/main.rs
+M	rust/apps/dsh/src/desktop_remote.rs
+M	rust/apps/web/src/backend.rs
+
+$ git diff --unified=8 fleet55..fleet66 desktop_remote/backend relevant hunks
+index 590bd2b88..b8a2b4afa 100644
+--- a/rust/apps/dsh/src/desktop_remote.rs
++++ b/rust/apps/dsh/src/desktop_remote.rs
+@@ -789,16 +789,17 @@ pub async fn install_desktop_remote(
+             })
+         })
+         .transpose()?;
+     let backend = dsh_app_web::backend::BrowserBackend::open_with_options(
+         state_root,
+         dsh_app_web::backend::BrowserBackendOptions {
+             compose_plugin_manager: false,
+             profile_tooling,
++            profile_llm: llm_runtime.clone(),
+             command_runtime: profile.as_ref().map(|profile| profile.commands.clone()),
+             profile_settings: profile
+                 .as_ref()
+                 .and_then(|profile| profile.provider_settings.clone())
+                 .map(|forms| {
+                     (
+                         crate::settings_profile::PROVIDER_NAMESPACES,
+                         Arc::new(forms)
+diff --git a/rust/apps/web/src/backend.rs b/rust/apps/web/src/backend.rs
+index 26bcb2537..d1c21a5aa 100644
+--- a/rust/apps/web/src/backend.rs
++++ b/rust/apps/web/src/backend.rs
+--
+         parent_session: header
+             .parent_session
+             .as_ref()
+@@ -1829,16 +1829,17 @@ impl ComposedDirectoryPicker {
+ /// Explicit backend-composition choices that the oracle exposes as Workspace
+ /// controller and directory-picker configuration.
+ pub struct BrowserBackendOptions {
+     pub documents_directory: Option<String>,
+     pub documents_lookup_timeout: Duration,
+     pub directory_picker: DirectoryPickerBackendKind,
+     pub legacy_tools: Option<LegacyToolingConfig>,
+     pub profile_tooling: Option<ProfileTooling>,
++    pub profile_llm: Option<Arc<LlmRuntime>>,
+     pub command_runtime: Option<Arc<CommandRuntime>>,
+     pub profile_settings: Option<(
+         &'static [&'static str],
+         Arc<dyn settings_controller::SettingsFormsPort>,
+     )>,
+     /// Compose the standalone Web profile's persistent manager. Desktop Hosts
+     /// set this false and inject the booted profile's manager instead.
+     pub compose_plugin_manager: bool,
+@@ -1849,16 +1850,17 @@ pub struct BrowserBackendOptions {
+ impl Default for BrowserBackendOptions {
+     fn default() -> Self {
+         Self {
+             documents_directory: None,
+             documents_lookup_timeout: Duration::from_secs(10),
+             directory_picker: DirectoryPickerBackendKind::Browse,
+             legacy_tools: None,
+             profile_tooling: None,
++            profile_llm: None,
+             command_runtime: None,
+             profile_settings: None,
+             compose_plugin_manager: true,
+             workspace_file_max_entries: crate::workspace_files::DEFAULT_MAX_ENTRIES,
+         }
+     }
+ }
+ 
+@@ -2349,17 +2351,17 @@ pub struct BrowserBackend {
+     default_model_service: Arc<crate::command_plane::SettingsDefaultModel>,
+     model_registry: Arc<dyn LlmRegistryFacade>,
+     session_event_objects: SyncMutex<HashMap<String, (u64, CoreSessionStatusConnector)>>,
+--
+         }
+         if options.workspace_file_max_entries == 0 {
+             return Err("workspaceFileMaxEntries must be at least 1".into());
+@@ -2656,22 +2661,25 @@ impl BrowserBackend {
+             projections.as_ref(),
+             runtime.agents(),
+             api_key_resolver.clone(),
+         )?;
+         let titles = Arc::new(crate::title_plane::ServiceTitleFacade::new(
+             title_plane.service(),
+             runtime.agents(),
+         ));
++        let profile_llm = options
++            .profile_llm
++            .or_else(|| profile.as_ref().and_then(|(profile, _)| profile.get::<LlmRuntime>("llm")));
+         let mut turn_composition = TurnCompositionServices::nvidia_nim_with_api_key_resolver(
+             tool_registry,
+             api_key_resolver.clone(),
++            profile_llm.clone(),
+         );
+         let profile_commands = profile.as_ref().and_then(|(profile, _)| profile.get("commands"));
+-        let profile_llm = profile.as_ref().and_then(|(profile, _)| profile.get::<LlmRuntime>("llm"));
+         let profile_plugin_manager = profile
+             .as_ref()
+             .and_then(|(profile, _)| profile.get::<PluginManager>("pluginManager"));
+         let preset_dispatcher = if let Some((profile, dispatcher)) = profile {
+             let system_prompt = profile.get::<SystemPrompt>("systemPrompt").ok_or("web profile has no systemPrompt service")?;
+             turn_composition = turn_composition.with_system_prompt(system_prompt);
+             let bridge = profile.get::<dsh_cordis::js_bridge::JsCompatFacade>(dsh_cordis::js_bridge::JS_BRIDGE_SERVICE_KEY)
+                 .ok_or("web profile has no JS compatibility bridge")?;
+@@ -2683,16 +2691,17 @@ impl BrowserBackend {
+                 return Err(format!("Agent preset {} is unavailable: {error}", default.id));
+             }
+             Some(dispatcher)

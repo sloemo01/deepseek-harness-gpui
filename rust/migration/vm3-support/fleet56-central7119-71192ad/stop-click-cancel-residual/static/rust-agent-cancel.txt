@@ -1,0 +1,30 @@
+--- rust/crates/core/agent/src/live.rs:995-1023 at 71192adb8480ad4c6102f808a241edc620829e61
+   995	    /// Clear queued and steering work — unless `keep_inbox` — and abort the
+   996	    /// active turn or between-turn task. First cause wins. Queue-write
+   997	    /// failures still abort the activity and propagate to the caller.
+   998	    pub fn cancel(&self, cause: CancelCause, keep_inbox: bool) -> Result<(), AgentError> {
+   999	        let mut result = Ok(());
+  1000	        if !keep_inbox {
+  1001	            result = self.clear_inbox();
+  1002	        }
+  1003	        let mut guard = self.inner.phase.lock().expect("agent phase lock poisoned");
+  1004	        match &mut guard.phase {
+  1005	            Phase::Idle { .. } => {}
+  1006	            Phase::Maintenance {
+  1007	                cancel,
+  1008	                wake_requested,
+  1009	                ..
+  1010	            }
+  1011	            | Phase::Running {
+  1012	                cancel,
+  1013	                wake_requested,
+  1014	                ..
+  1015	            } => {
+  1016	                if !keep_inbox {
+  1017	                    *wake_requested = false;
+  1018	                }
+  1019	                cancel.cancel(cause);
+  1020	            }
+  1021	        }
+  1022	        result
+  1023	    }

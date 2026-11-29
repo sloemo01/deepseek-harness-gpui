@@ -1,0 +1,78 @@
+--- TypeScript oracle packages/goal/command-goal/src/index.ts lines 110-180
+  110	}
+  111	
+  112	/**
+  113	 * Submit the invocation's admitted composer attachments as one model-visible user
+  114	 * message ahead of the goal's next round. The attachments precede a fixed text
+  115	 * block naming their role, so a later goal round reads them from ordinary
+  116	 * session history without the goal domain storing attachment state.
+  117	 */
+  118	function submitObjectiveAttachments(invocation: CommandInvocation): void {
+  119	  if (invocation.attachments.length === 0) return
+  120	  invocation.agent.followup(createUserMessage({
+  121	    content: [...invocation.attachments, { type: 'text', text: 'Reference attachments for the goal objective.' }],
+  122	    source: { kind: 'user' },
+  123	  }))
+  124	}
+  125	
+  126	/** Execute one parsed human command through the domain that owns persistence. */
+  127	function executeGoalCommand(ctx: Context, invocation: CommandInvocation): CommandResult {
+  128	  const command = parseGoalCommand(invocation.rawInput)
+  129	  if (invocation.attachments.length > 0 && command.kind !== 'create' && command.kind !== 'edit') {
+  130	    return {
+  131	      kind: 'error',
+  132	      text: 'Attachments only accompany a goal objective: /goal <objective> or /goal edit <objective>.',
+  133	    }
+  134	  }
+  135	  try {
+  136	    const current = ctx.goals.get(invocation.agent)
+  137	    switch (command.kind) {
+  138	      case 'show':
+  139	        return current === undefined
+  140	          ? { kind: 'success', text: `No goal is currently set.\n${USAGE}` }
+  141	          : renderGoal('Goal', current)
+  142	      case 'invalid-edit':
+  143	        return { kind: 'error', text: `Goal editing requires a replacement objective.\n${USAGE}` }
+  144	      case 'create': {
+  145	        if (current !== undefined && current.phase !== 'complete') {
+  146	          return {
+  147	            kind: 'error',
+  148	            text: `A goal is already ${phaseLabel(current.phase)}. Use /goal edit <objective> to change it or /goal clear before replacing it.`,
+  149	          }
+  150	        }
+  151	        const created = ctx.goals.create(invocation.agent, { objective: command.objective })
+  152	        submitObjectiveAttachments(invocation)
+  153	        return renderGoal('Goal created', created)
+  154	      }
+  155	      case 'edit': {
+  156	        if (current === undefined) return missingGoal('edit')
+  157	        if (current.phase === 'complete') {
+  158	          const replaced = ctx.goals.create(invocation.agent, { objective: command.objective })
+  159	          submitObjectiveAttachments(invocation)
+  160	          return renderGoal('Goal created', replaced)
+  161	        }
+  162	        const edited = ctx.goals.edit(invocation.agent, goalRef(current), { objective: command.objective })
+  163	        submitObjectiveAttachments(invocation)
+  164	        return renderGoal('Goal updated', edited)
+  165	      }
+  166	      case 'pause':
+  167	        if (current === undefined) return missingGoal('pause')
+  168	        return renderGoal('Goal paused', ctx.goals.pause(invocation.agent, goalRef(current)))
+  169	      case 'resume':
+  170	        if (current === undefined) return missingGoal('resume')
+  171	        return renderGoal('Goal resumed', ctx.goals.resume(invocation.agent, goalRef(current)))
+  172	      case 'clear':
+  173	        if (current === undefined) return { kind: 'success', text: 'No goal to clear.' }
+  174	        ctx.goals.clear(invocation.agent, goalRef(current))
+  175	        return { kind: 'success', text: 'Goal cleared.' }
+  176	      /* v8 ignore next 2 -- GoalCommand is closed and every member is handled above */
+  177	      default: return assertNever(command, 'goal command')
+  178	    }
+  179	  } catch (error: unknown) {
+  180	    // Corrupt goal state is not a command-shape problem; the command runtime reports its cause.
+--- TypeScript oracle packages/goal/goal/src/index.ts lines 471-475
+  471	  /** Enforce exact live-agent identity rather than trusting a matching id. */
+  472	  private assertLive(agent: Agent): void {
+  473	    if (this.ctx.agents.get(agent.id) !== agent) {
+  474	      throw new GoalError(`agent "${agent.id}" is not live in this registry`, 'GOAL_AGENT_NOT_LIVE')
+  475	    }

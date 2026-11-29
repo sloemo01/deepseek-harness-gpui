@@ -1,0 +1,113 @@
+--- rust/apps/dsh-gpui/src/remote.rs:1689-1800 at 71192adb8480ad4c6102f808a241edc620829e61
+  1689	impl NativeSessionControl {
+  1690	    pub fn start(client: HostUnaryClient, sessions: Arc<ClientSessions>) -> Self {
+  1691	        let (stop, stop_rx) = watch::channel(false);
+  1692	        let task = tokio::spawn(async move {
+  1693	            loop {
+  1694	                if *stop_rx.borrow() {
+  1695	                    break;
+  1696	                }
+  1697	                session_control_generation(client.clone(), sessions.clone()).await;
+  1698	                if *stop_rx.borrow() {
+  1699	                    break;
+  1700	                }
+  1701	                tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+  1702	            }
+  1703	        });
+  1704	        Self { stop, task }
+  1705	    }
+  1706	}
+  1707	
+  1708	impl Drop for NativeSessionControl {
+  1709	    fn drop(&mut self) {
+  1710	        self.stop.send_replace(true);
+  1711	        self.task.abort();
+  1712	    }
+  1713	}
+  1714	
+  1715	async fn session_control_generation(client: HostUnaryClient, sessions: Arc<ClientSessions>) {
+  1716	    let result: RemoteResult<()> = async {
+  1717	        let request = mux_request(client.base_url(), client.cookie()).map_err(transport_error)?;
+  1718	        let (socket, _) = tokio_tungstenite::connect_async(request)
+  1719	            .await
+  1720	            .map_err(transport_error)?;
+  1721	        let (mut writer, mut reader) = socket.split();
+  1722	        let stream_id = uuid::Uuid::new_v4().to_string();
+  1723	        let open = json!({
+  1724	            "type": "open",
+  1725	            "streamId": stream_id,
+  1726	            "endpoint": "session/control",
+  1727	            "payload": { "args": {} },
+  1728	        });
+  1729	        writer
+  1730	            .send(Message::Text(open.to_string().into()))
+  1731	            .await
+  1732	            .map_err(transport_error)?;
+  1733	        // The carrier is open: realign every projection sequence space before
+  1734	        // the generation's opening baseline, mirroring the oracle's
+  1735	        // connection-generation `handleConnected` ordering.
+  1736	        sessions.handle_connected();
+  1737	        let mut baseline = false;
+  1738	        while let Some(message) = reader.next().await {
+  1739	            let message = message.map_err(transport_error)?;
+  1740	            let Message::Text(text) = message else {
+  1741	                if matches!(message, Message::Close(_)) {
+  1742	                    break;
+  1743	                }
+  1744	                continue;
+  1745	            };
+  1746	            let frame: Value = serde_json::from_str(&text).map_err(transport_error)?;
+  1747	            match frame.get("type").and_then(Value::as_str) {
+  1748	                Some("item") => {
+  1749	                    let value = frame.get("value").cloned().unwrap_or(Value::Null);
+  1750	                    let control_frame: SessionControlFrame = serde_json::from_value(value)
+  1751	                        .map_err(|error| failure("gateway/result-invalid", error.to_string()))?;
+  1752	                    match (&control_frame, baseline) {
+  1753	                        (SessionControlFrame::Baseline { .. }, true) => {
+  1754	                            return Err(failure(
+  1755	                                "gateway/result-invalid",
+  1756	                                "session/control emitted more than one baseline",
+  1757	                            ));
+  1758	                        }
+  1759	                        (SessionControlFrame::Baseline { .. }, false) => baseline = true,
+  1760	                        (SessionControlFrame::Projection { .. }, false) => {
+  1761	                            return Err(failure(
+  1762	                                "gateway/result-invalid",
+  1763	                                "session/control emitted a projection before its baseline",
+  1764	                            ));
+  1765	                        }
+  1766	                        _ => {}
+  1767	                    }
+  1768	                    sessions.handle_control_frame(control_frame);
+  1769	                }
+  1770	                Some("error") => {
+  1771	                    let error = frame.get("error").cloned().unwrap_or(Value::Null);
+  1772	                    let remote: RemoteFailure =
+  1773	                        serde_json::from_value(error).unwrap_or_else(|_| {
+  1774	                            failure("gateway/internal", "Remote control stream failed")
+  1775	                        });
+  1776	                    return Err(remote);
+  1777	                }
+  1778	                Some("end") => {
+  1779	                    return Err(failure(
+  1780	                        "gateway/internal",
+  1781	                        "session/control stream ended without a terminal result",
+  1782	                    ));
+  1783	                }
+  1784	                _ => {}
+  1785	            }
+  1786	        }
+  1787	        if baseline {
+  1788	            Ok(())
+  1789	        } else {
+  1790	            Err(failure(
+  1791	                "gateway/internal",
+  1792	                "session/control disconnected before its baseline",
+  1793	            ))
+  1794	        }
+  1795	    }
+  1796	    .await;
+  1797	    if let Err(error) = result {
+  1798	        eprintln!("dsh-gpui: session control stream generation failed: {error}");
+  1799	    }
+  1800	}

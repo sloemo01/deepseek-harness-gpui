@@ -1,0 +1,34 @@
+{
+  "SA-1": {
+    "status": "residual",
+    "severity": "major"
+  },
+  "SA-2": {
+    "status": "residual",
+    "severity": "major"
+  },
+  "SA-3": {
+    "status": "residual",
+    "severity": "major"
+  },
+  "SA-5": {
+    "status": "residual",
+    "severity": "major"
+  },
+  "SA-6": {
+    "status": "residual",
+    "severity": "major"
+  },
+  "SA-7": {
+    "status": "residual",
+    "severity": "major"
+  },
+  "SA-4": {
+    "status": "fixed-in-presence-only",
+    "severity": "minor"
+  },
+  "P1": {
+    "status": "pass-negative-space",
+    "severity": "info"
+  }
+}

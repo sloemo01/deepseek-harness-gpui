@@ -1,0 +1,9 @@
+34	  useLayoutEffect(() => {
+35	    if (editor !== null) editor.setEditable(editable)
+36	  }, [editor, editable])
+37	  return (
+38	    <div
+39	      ref={ref}
+40	      // Lexical's setRootElement never touches contenteditable; the binding
+41	      // renders it, and setEditable above keeps the editor's own gate in step.
+42	      contentEditable={editor !== null && editable}

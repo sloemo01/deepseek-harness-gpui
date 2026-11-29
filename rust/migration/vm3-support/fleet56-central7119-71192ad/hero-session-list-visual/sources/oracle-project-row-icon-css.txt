@@ -1,0 +1,48 @@
+   128	.sessionRow .title {
+   129	  margin: 0 12px 0 var(--dsh-sidebar-label-gap);
+   130	}
+   131	
+   132	.slot {
+   133	  flex: none;
+   134	  width: 16px;
+   135	  height: 20px;
+   136	  display: inline-flex;
+   137	  align-items: center;
+   138	  justify-content: center;
+   139	  color: var(--dsw-alias-label-tertiary);
+   140	}
+   141	
+   142	.visuallyHidden {
+   143	  position: absolute;
+   144	  width: 1px;
+   145	  height: 1px;
+   146	  overflow: hidden;
+   147	  clip: rect(0 0 0 0);
+   148	  white-space: nowrap;
+   149	}
+   150	
+   151	.folderActive {
+   152	  color: var(--dsw-alias-state-business-primary);
+   153	}
+   154	
+   155	
+   156	/* Project leading slot: folder by default, expand arrow on row hover. */
+   157	.projectRow .chevron { display: none; }
+   158	@media (hover: hover) {
+   159	  .projectRow:hover .chevron { display: inline-flex; }
+   160	
+   161	  .projectRow:hover .folder { display: none; }
+   162	}
+   163	
+   164	/* Expand arrow (filled triangle): points right closed, rotates to point down open. */
+   165	.arrow {
+   166	  transition: transform 150ms var(--ds-ease-in-out);
+   167	}
+   168	
+   169	.arrowOpen {
+   170	  transform: rotate(90deg);
+   171	}
+   172	
+   173	.projectText {
+   174	  flex: 1;
+   175	  min-width: 0;

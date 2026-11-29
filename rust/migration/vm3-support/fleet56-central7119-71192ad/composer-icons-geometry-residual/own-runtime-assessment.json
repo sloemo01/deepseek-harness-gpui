@@ -1,0 +1,85 @@
+{
+  "backend_ready": true,
+  "generated_at": "2026-11-29T13:22:06.930579Z",
+  "interpretation": {
+    "crop": "own-crops/00-hero-empty-composer-control-row.png",
+    "crop_sha256": "690b1e2830a712a2c4877777a4a30ab776ab4d09d26ee0c7e752dd173e29cd4c",
+    "not_used_for": "model/permission compaction, claim-hint placement, active docked composer geometry, or hero agent-preset split",
+    "reason": "the isolated profile intentionally had no seeded workspace records, so the UI stayed at Choose workspace and the typed prompt did not create a session; 02 is byte-identical to 00 and active/narrow labels are therefore misnomers despite completed GUI actions",
+    "usable_for": "fresh exact-binary launch provenance; empty/unselected-workspace hero card geometry; plus and primary circular button geometry"
+  },
+  "launch_utc": "2026-11-29T13:20:04.153855Z",
+  "lock_acquired_utc": "2026-11-29T13:20:04.149004Z",
+  "lock_released_utc": "2026-11-29T13:20:16.475777Z",
+  "pid": 77480,
+  "runtime_status": "completed",
+  "screenshots": [
+    {
+      "bytes": 163904,
+      "file": "screenshots/00-hero-initial-1440x900.png",
+      "region": "40,40,1440,900",
+      "sha256": "0f4dfe4db3195be1a162557c55dd9c8e5f5c042b65d043a8db14749a911c50ba",
+      "taken_utc": "2026-11-29T13:20:06.194377Z",
+      "window_geometry": [
+        40,
+        40,
+        1440,
+        900
+      ]
+    },
+    {
+      "bytes": 170108,
+      "file": "screenshots/01-active-docked-composer.png",
+      "region": "40,40,1440,900",
+      "sha256": "11c8d177b3efc762b139a10ce96e67fc450c96e781f1bc25e79a5578edbc993c",
+      "taken_utc": "2026-11-29T13:20:09.961336Z",
+      "window_geometry": [
+        40,
+        40,
+        1440,
+        900
+      ]
+    },
+    {
+      "bytes": 163904,
+      "file": "screenshots/02-active-claim-hint.png",
+      "region": "40,40,1440,900",
+      "sha256": "0f4dfe4db3195be1a162557c55dd9c8e5f5c042b65d043a8db14749a911c50ba",
+      "taken_utc": "2026-11-29T13:20:11.524012Z",
+      "window_geometry": [
+        40,
+        40,
+        1440,
+        900
+      ]
+    },
+    {
+      "bytes": 41391,
+      "file": "screenshots/03-active-narrow-composer.png",
+      "region": "120,80,640,820",
+      "sha256": "ceac077e8a8c200d65c5ffb946833fbb258625ae51e612f626bd9d43b6337527",
+      "taken_utc": "2026-11-29T13:20:12.995803Z",
+      "window_geometry": [
+        120,
+        80,
+        640,
+        820
+      ]
+    },
+    {
+      "bytes": 102004,
+      "file": "screenshots/04-new-hero-after-session.png",
+      "region": "40,40,1440,900",
+      "sha256": "d2882bdd7ae58a40535880bccefe7cccc34bd54ef4d973a271fb61a7d28dbb7f",
+      "taken_utc": "2026-11-29T13:20:15.434222Z",
+      "window_geometry": [
+        40,
+        40,
+        1440,
+        900
+      ]
+    }
+  ],
+  "temp_state_path": "/tmp/dsh56-composer-icons-geometry-runtime",
+  "temp_state_removed": true
+}

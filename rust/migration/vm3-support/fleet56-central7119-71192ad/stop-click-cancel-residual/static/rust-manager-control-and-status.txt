@@ -1,0 +1,81 @@
+--- rust/crates/api/session-controller/src/units/u003/manager.rs:573-580 at 71192adb8480ad4c6102f808a241edc620829e61
+   573	                        for summary in state.summaries.clone() {
+   574	                            if let Some(session) = state.sessions.get(&summary.session_id) {
+   575	                                session.handle_blank(
+   576	                                    summary.blank
+   577	                                        && !state.engaged_sessions.contains(&summary.session_id),
+   578	                                );
+   579	                                session.handle_running(summary.running);
+   580	                            }
+
+--- rust/crates/api/session-controller/src/units/u003/manager.rs:742-762 at 71192adb8480ad4c6102f808a241edc620829e61
+   742	    /// Apply a complete control baseline or one later per-event projection frame.
+   743	    pub fn handle_control_frame(self: &Arc<Self>, frame: SessionControlFrame) {
+   744	        match frame {
+   745	            SessionControlFrame::Baseline { value } => {
+   746	                for (session_id, block) in value.projections {
+   747	                    self.projection_store(&session_id).seed(&block);
+   748	                }
+   749	            }
+   750	            SessionControlFrame::Projection {
+   751	                session_id,
+   752	                seq,
+   753	                changes,
+   754	            } => {
+   755	                let store = self.projection_store(&session_id);
+   756	                for change in changes {
+   757	                    store.apply(change.key, change.val, seq);
+   758	                }
+   759	            }
+   760	        }
+   761	        self.mark_dirty();
+   762	    }
+
+--- rust/crates/api/session-controller/src/units/u003/manager.rs:846-862 at 71192adb8480ad4c6102f808a241edc620829e61
+   846	    /// Apply one live Agent running-state change.
+   847	    pub fn handle_session_status(&self, session_id: &SessionId, running: bool) {
+   848	        {
+   849	            let mut state = self.lock();
+   850	            if !state.disposed && running {
+   851	                state.engaged_sessions.insert(session_id.clone());
+   852	            }
+   853	        }
+   854	        self.record_mutation(SessionListMutation::Status {
+   855	            session_id: session_id.clone(),
+   856	            running,
+   857	            agent_available: true,
+   858	        });
+   859	        if let Some(session) = self.lock().sessions.get(session_id).cloned() {
+   860	            session.handle_running(running);
+   861	        }
+   862	    }
+
+--- rust/crates/api/session-controller/src/units/u003/manager.rs:879-906 at 71192adb8480ad4c6102f808a241edc620829e61
+   879	    /// Repair one re-established Host-event generation with queryable baselines.
+   880	    pub fn handle_connected(self: &Arc<Self>) {
+   881	        let parents = {
+   882	            let mut state = self.lock();
+   883	            for store in state.projection_stores.values() {
+   884	                store.clear();
+   885	            }
+   886	            state.list_mutations = None;
+   887	            state.list_generation += 1;
+   888	            for token in state.projection_cancel.values() {
+   889	                token.cancel();
+   890	            }
+   891	            state.projection_cancel.clear();
+   892	            let mut parents: HashSet<SessionId> = state.projection_loads.keys().cloned().collect();
+   893	            for id in state.sessions.keys() {
+   894	                if let Some(address) = state.addresses.get(id) {
+   895	                    parents.insert(address.parent_session_id.clone());
+   896	                }
+   897	            }
+   898	            state.projection_loads.clear();
+   899	            parents.into_iter().collect::<Vec<_>>()
+   900	        };
+   901	        let manager = Arc::clone(self);
+   902	        tokio::spawn(async move { manager.refresh_list().await });
+   903	        for parent in parents {
+   904	            let manager = Arc::clone(self);
+   905	            tokio::spawn(async move { manager.refresh_projections(parent).await });
+   906	        }

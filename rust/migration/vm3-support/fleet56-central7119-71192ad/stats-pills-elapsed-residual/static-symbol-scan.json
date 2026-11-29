@@ -1,0 +1,105 @@
+{
+  "candidate_commit": "71192adb8480ad4c6102f808a241edc620829e61",
+  "symbols": {
+    "ToggleAt": [],
+    "CloseOutside": [],
+    "suppressed_toggle": [],
+    "click_mouse_down_position": [],
+    "begin_pointer_sequence": [],
+    "close_stats_popover_on_escape": [
+      {
+        "file": "rust/apps/dsh-gpui/src/main.rs",
+        "lines": [
+          7638
+        ]
+      }
+    ],
+    "escape_key_down": [
+      {
+        "file": "rust/apps/dsh-gpui/src/main.rs",
+        "lines": [
+          9564,
+          20696
+        ]
+      }
+    ],
+    "derive_stats_from_browser_rows(&transcript.rows)": [
+      {
+        "file": "rust/apps/dsh-gpui/src/main.rs",
+        "lines": [
+          18844
+        ]
+      }
+    ],
+    "ContextMeterGesture::Toggle": [
+      {
+        "file": "rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs",
+        "lines": [
+          324
+        ]
+      },
+      {
+        "file": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs",
+        "lines": [
+          1198
+        ]
+      },
+      {
+        "file": "rust/apps/dsh-gpui/src/main.rs",
+        "lines": [
+          5291
+        ]
+      }
+    ],
+    "on_mouse_down_out": [
+      {
+        "file": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs",
+        "lines": [
+          703,
+          734
+        ]
+      },
+      {
+        "file": "rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs",
+        "lines": [
+          479
+        ]
+      },
+      {
+        "file": "rust/apps/dsh-gpui/src/main.rs",
+        "lines": [
+          14779,
+          15647,
+          16337,
+          16596,
+          19194
+        ]
+      }
+    ],
+    "event.keystroke.key == \"escape\"": [
+      {
+        "file": "rust/crates/client/ui-chat/src/units/u115a/stats_pills.rs",
+        "lines": [
+          788
+        ]
+      },
+      {
+        "file": "rust/crates/client/ui-conversation/src/units/u117c/context_meter.rs",
+        "lines": [
+          326
+        ]
+      },
+      {
+        "file": "rust/apps/dsh-gpui/src/main.rs",
+        "lines": [
+          7639
+        ]
+      }
+    ]
+  },
+  "key_absences": {
+    "fleet45_stats_suppression_symbols_absent": true,
+    "close_stats_popover_on_escape_reference_count": 1,
+    "escape_key_down_reference_count": 2
+  }
+}

@@ -1,0 +1,1 @@
+No integrated GUI screenshot was captured in fleet56 terminal-basic-lifecycle-residual. Sidebar presentation failures are exact static integration absences in rust/apps/dsh-gpui/src/main.rs; host-wire runtime validation used the verified dsh binary. See evidence.md lines "Integrated GUI screenshot" and pass-fail-matrix.json.

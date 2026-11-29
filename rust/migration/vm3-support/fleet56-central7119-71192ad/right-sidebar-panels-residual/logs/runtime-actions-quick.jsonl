@@ -1,0 +1,23 @@
+{"action": "ui_lock_waiting", "elapsed_seconds": 30.0, "owner": "lane=terminal-basic-lifecycle-residual; pid=54607; acquired=2026-11-29T13:15:04Z; ", "utc": "2026-11-29T13:15:08Z"}
+{"action": "ui_lock_waiting", "elapsed_seconds": 60.0, "owner": "lane=terminal-basic-lifecycle-residual; pid=54607; acquired=2026-11-29T13:15:04Z; ", "utc": "2026-11-29T13:15:38Z"}
+{"action": "ui_lock_waiting", "elapsed_seconds": 90.0, "owner": "lane=bash-jobs-lifecycle-residual fleet56; pid=64929; acquired_at=2026-11-29T13:15:40.960086Z; ", "utc": "2026-11-29T13:16:08Z"}
+{"action": "ui_lock_waiting", "elapsed_seconds": 120.0, "owner": "lane=bash-jobs-lifecycle-residual fleet56; pid=64929; acquired_at=2026-11-29T13:15:40.960086Z; ", "utc": "2026-11-29T13:16:38Z"}
+{"action": "ui_lock_waiting", "elapsed_seconds": 150.0, "owner": "lane=bash-jobs-lifecycle-residual fleet56; pid=64929; acquired_at=2026-11-29T13:15:40.960086Z; ", "utc": "2026-11-29T13:17:08Z"}
+{"action": "ui_lock_waiting", "elapsed_seconds": 180.1, "owner": "lane=runtime-smoke-version-preview; pid=70908; acquired=2026-11-29T13:17:17.679483Z; ", "utc": "2026-11-29T13:17:38Z"}
+{"action": "ui_lock_waiting", "elapsed_seconds": 210.1, "owner": "lane=runtime-smoke-version-preview; pid=70908; acquired=2026-11-29T13:17:17.679483Z; ", "utc": "2026-11-29T13:18:08Z"}
+{"action": "ui_lock_waiting", "elapsed_seconds": 240.1, "owner": "lane=double-escape-cancel-residual; pid=73762; acquired_at=2026-11-29T13:18:20.639631Z; ", "utc": "2026-11-29T13:18:38Z"}
+{"action": "ui_lock_acquired", "utc": "2026-11-29T13:18:52Z", "wait_seconds": 254.47}
+{"action": "launch", "pid": 75089, "utc": "2026-11-29T13:18:52Z"}
+{"action": "backend_ready", "exit": null, "ready": true, "utc": "2026-11-29T13:19:07Z"}
+{"action": "key", "code": 38, "mods": ["command down"], "utc": "2026-11-29T13:19:13Z"}
+{"action": "dock_probe", "attempt": 1, "changed": true, "utc": "2026-11-29T13:19:15Z"}
+{"action": "screenshot", "attempt": 1, "bytes": 1523724, "captured_at": "2026-11-29T13:19:15Z", "file": "screenshots/10-quick-start-guide.png", "sha256": "269f9b3e7e8994330327162cb633f1c4bbdb85c4ac7215f6d8c6371a8119ba95", "utc": "2026-11-29T13:19:15Z"}
+{"action": "click", "name": "more-tools-card-unobstructed", "utc": "2026-11-29T13:19:15Z", "x": 1290.0, "y": 698.4}
+{"action": "screenshot", "bytes": 1537077, "captured_at": "2026-11-29T13:19:16Z", "file": "screenshots/11-quick-more-tools-menu.png", "sha256": "05643735e4697f935fc64dd8ef1d593e0ab2a0a9b6595738dbc036d6887aaa73", "utc": "2026-11-29T13:19:16Z"}
+{"action": "click", "name": "outside-menu-dismiss", "utc": "2026-11-29T13:19:16Z", "x": 790.0, "y": 540.0}
+{"action": "key", "code": 50, "mods": ["control down"], "utc": "2026-11-29T13:19:17Z"}
+{"action": "screenshot", "bytes": 1507974, "captured_at": "2026-11-29T13:19:18Z", "file": "screenshots/12-quick-first-terminal.png", "sha256": "f505308f3dfaa91ba3916c1c2137c78226304af520e1a2182add2b932565a579", "utc": "2026-11-29T13:19:18Z"}
+{"action": "key", "code": 17, "mods": ["command down"], "utc": "2026-11-29T13:19:18Z"}
+{"action": "screenshot", "bytes": 1509204, "captured_at": "2026-11-29T13:19:24Z", "file": "screenshots/13-quick-cmd-t-after-5s.png", "sha256": "d545a846e67f5f4963b61644c4fa120c3db02048231f009a59352692fc1c5d92", "utc": "2026-11-29T13:19:24Z"}
+{"action": "ui_lock_released", "utc": "2026-11-29T13:19:28Z"}
+{"action": "finish", "exit": 0, "runtime_state_removed": true, "utc": "2026-11-29T13:19:28Z"}

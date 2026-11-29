@@ -1,0 +1,54 @@
+# fleet56 thinking-rows-residual exact commands (all read-only)
+# Candidate: 71192adb8480ad4c6102f808a241edc620829e61, oracle TS repo: /Users/devin/repos/deepseek-harness
+
+# 1. Binary freshness verification against /Users/devin/dsh-fleet56-runtime/build-manifest.json
+cat /Users/devin/dsh-fleet56-runtime/build-manifest.json
+#   candidate_commit=71192adb8480ad4c6102f808a241edc620829e61 built_at=2026-11-29T13:05:31Z build_exit=0
+shasum -a 256 /tmp/dshcentralrel-target/release/dsh /tmp/dshcentralrel-target/release/dsh-gpui
+#   dsh      961d514e8566d7b3ce23bbfd620fd6f387cc508b1f831e2dbfd3e5719191c649  MATCHES manifest
+#   dsh-gpui 965e85259f389591618204ccfee23d5094fd0c920e309c7a8c6d54995f8f1461  MATCHES manifest
+
+# 2. Exact-candidate source extraction (no branch switch, read-only git show)
+cd /Users/devin/repos/deepseek-harness-gpui
+git cat-file -t 71192adb8480ad4c6102f808a241edc620829e61   # commit
+git show 71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-chat/src/units/u116b/reasoning.rs
+git show 71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-chat/src/units/u126a/running.rs
+git show 71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-chat/src/units/u115a/transcript.rs
+git show 71192adb8480ad4c6102f808a241edc620829e61:rust/crates/client/ui-chat/src/browser.rs
+git show 71192adb8480ad4c6102f808a241edc620829e61:rust/apps/dsh-gpui/src/main.rs
+
+# 3. Inter-candidate blob comparison (fleet55 candidate 973e2052 -> fleet56 candidate 71192adb)
+for f in rust/crates/client/ui-chat/src/units/u126a/running.rs \
+         rust/crates/client/ui-primitives/src/units/u131b/controls.rs \
+         rust/crates/client/ui-chat/src/units/u115a/assistant.rs \
+         rust/crates/client/ui-chat/src/units/u115a/view.rs \
+         rust/crates/client/ui-chat/src/units/u116b/reasoning.rs \
+         rust/crates/client/ui-chat/src/units/u115a/transcript.rs \
+         rust/apps/dsh-gpui/src/main.rs \
+         rust/crates/client/ui-chat/src/browser.rs \
+         rust/crates/client/ui-core/src/chat/format.rs; do
+  a=$(git rev-parse 973e20525b92dc7cd03d9f693c4dac30531dc9eb:$f)
+  b=$(git rev-parse 71192adb8480ad4c6102f808a241edc620829e61:$f)
+  [ "$a" = "$b" ] && echo "IDENTICAL $f" || echo "CHANGED $f"
+done
+# Result:
+#   IDENTICAL running.rs controls.rs u115a/assistant.rs u115a/view.rs browser.rs ui-core/format.rs
+#   CHANGED   u116b/reasoning.rs u115a/transcript.rs main.rs
+git diff 973e20525b92dc7cd03d9f693c4dac30531dc9eb 71192adb8480ad4c6102f808a241edc620829e61 \
+  -- rust/crates/client/ui-chat/src/units/u116b/reasoning.rs rust/crates/client/ui-chat/src/units/u115a/transcript.rs rust/apps/dsh-gpui/src/main.rs
+
+# 4. Production wiring checks
+git grep -n "u115a::assistant\|render_assistant" 71192adb8480ad4c6102f808a241edc620829e61 -- rust/apps rust/crates/client/ui-chat/src
+#   -> render_assistant_markdown has NO production caller in rust/apps/dsh-gpui (definition only; u116b/assistant.rs is a re-export shim)
+git grep -in "disclosure_reset\|disclosureReset" 71192adb8480ad4c6102f808a241edc620829e61 -- rust/crates/client/ui-chat/src rust/apps/dsh-gpui/src
+#   -> only u126a/state.rs test `disclosure_choice_is_scoped_to_reset_generation`; no production shell use
+grep -n "u115a::view\|presentation" main.rs extract
+#   -> u115a/view.rs (oracle-like policy-aware pipeline) has NO caller in main.rs
+
+# 5. Oracle comparison references
+sed -n '1,120p' /Users/devin/repos/deepseek-harness/packages/client/ui-chat/src/client/chat/ReasoningRow.tsx
+cat /Users/devin/repos/deepseek-harness/packages/client/ui-chat/src/client/chat/ReasoningRow.module.css
+grep -rn disclosureReset /Users/devin/repos/deepseek-harness/packages/client/ui-chat/src/client/
+
+# 6. Runtime lock attempts (never acquired; never stolen)
+mkdir /tmp/dsh56-runtime-lock   # 13:09Z busy lane=memory-base-light pid=77480; 13:12Z busy lane=workspace-relaunch-autoselect-rpc pid=27899

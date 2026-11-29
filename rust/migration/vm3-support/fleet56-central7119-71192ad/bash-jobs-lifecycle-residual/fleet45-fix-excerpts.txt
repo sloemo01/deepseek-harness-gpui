@@ -1,0 +1,355 @@
+===== candidate 71192adb8480ad4c6102f808a241edc620829e61 rust/crates/boot/app-boot/src/units/u093a/jobs_factories.rs fleet45-fix evidence =====
+--- lines 467-566 ---
+  467	    async fn apply(&self, ctx: &Context) -> Result<()> {
+  468	        let tools = ctx
+  469	            .get::<dsh_core_tools::units::u022a::ToolRegistry>("tools")
+  470	            .ok_or_else(|| anyhow!("tools service is unavailable"))?;
+  471	        let jobs = ctx
+  472	            .get::<JobsService>("jobs")
+  473	            .ok_or_else(|| anyhow!("jobs service is unavailable"))?;
+  474	        let prompts = ctx
+  475	            .get::<SystemPrompt>("systemPrompt")
+  476	            .ok_or_else(|| anyhow!("systemPrompt service is unavailable"))?;
+  477	
+  478	        let tool_scope = ctx
+  479	            .get::<dsh_core_scope::units::u041a::ScopeKey>(TOOL_REGISTRATION_SCOPE_SERVICE)
+  480	            .as_deref()
+  481	            .copied();
+  482	        let routing_scope = tool_scope.map(|scope| ScopeKey::from_raw(scope.id()));
+  483	        let controller_registration = jobs
+  484	            .registry
+  485	            .attach_controller(routing_scope, tj::CONTROLLER_NAME);
+  486	        ctx.effect(move || async move {
+  487	            controller_registration.dispose();
+  488	        })?;
+  489	
+  490	        let mut section = PromptSection::static_text(
+  491	            tj::SYSTEM_PROMPT_SECTION,
+  492	            prompts
+  493	                .get_section_order(tj::SYSTEM_PROMPT_ORDER_KEY)
+  494	                .ok_or_else(|| anyhow!("TOOL_JOBS section order is unavailable"))?,
+  495	            tj::SYSTEM_PROMPT_TEXT,
+  496	        );
+  497	        section.retirement = Some(tj::SYSTEM_PROMPT_RETIREMENT.into());
+  498	        prompts
+  499	            .section(ctx, tool_scope, section)
+  500	            .map_err(|error| anyhow!(error.to_string()))?;
+  501	
+  502	        let shared: tj::SharedController = Arc::new(Mutex::new(ToolJobsController::new(self.0)));
+  503	        let inbox_claimed = jobs.observe_inbox_claimed(routing_scope, {
+  504	            let shared = shared.clone();
+  505	            move |agent, source_is_user| {
+  506	                shared
+  507	                    .lock()
+  508	                    .expect("jobs controller poisoned")
+  509	                    .on_inbox_claimed(agent, source_is_user);
+  510	            }
+  511	        });
+  512	        ctx.effect(move || async move {
+  513	            inbox_claimed.dispose();
+  514	        })?;
+  515	        if let Some(plane) = ctx.get::<dsh_cordis::EventPlane>(dsh_cordis::EVENT_PLANE_SERVICE_KEY)
+  516	        {
+  517	            plane
+  518	                .event::<SessionEventPublication>("session/event")
+  519	                .on(ctx, false, {
+  520	                    let shared = shared.clone();
+  521	                    move |publication: &SessionEventPublication| {
+  522	                        if publication.event.kind != "user/message"
+  523	                            || publication.event.data["source"]["kind"].as_str()
+  524	                                != Some("tool-jobs")
+  525	                        {
+  526	                            return Ok(());
+  527	                        }
+  528	                        if let Some(message_id) = publication.event.data["id"].as_str() {
+  529	                            shared
+  530	                                .lock()
+  531	                                .expect("jobs controller poisoned")
+  532	                                .on_user_message_logged(
+  533	                                    publication.session.id().as_str(),
+  534	                                    message_id,
+  535	                                );
+  536	                        }
+  537	                        Ok(())
+  538	                    }
+  539	                })?;
+  540	        }
+  541	        let subscription = jobs.registry.subscribe(
+  542	            routing_scope,
+  543	            JobEventFilter::OwnersScope,
+  544	            Arc::new({
+  545	                let jobs = jobs.clone();
+  546	                let shared = shared.clone();
+  547	                move |event| {
+  548	                    let jobs = jobs.clone();
+  549	                    let shared = shared.clone();
+  550	                    tokio::spawn(async move {
+  551	                        let settled = {
+  552	                            shared
+  553	                                .lock()
+  554	                                .expect("jobs controller poisoned")
+  555	                                .handle_event(&convert_event(event))
+  556	                        };
+  557	                        if let Some(settled) = settled {
+  558	                            deliver_settlement(jobs, shared, settled).await;
+  559	                        }
+  560	                    });
+  561	                }
+  562	            }),
+  563	        );
+  564	        ctx.effect(move || async move {
+  565	            subscription.dispose();
+  566	        })?;
+===== candidate 71192adb8480ad4c6102f808a241edc620829e61 rust/crates/boot/app-boot/src/units/u093a/sandbox_factories.rs fleet45-fix evidence =====
+--- lines 1450-1488 ---
+ 1450	        result.signal.map_or_else(
+ 1451	            || "killed before exit".to_owned(),
+ 1452	            |signal| format!("signal: {}", signal_name(signal)),
+ 1453	        )
+ 1454	    } else {
+ 1455	        format!("exit code: {}", result.exit_code.unwrap_or(0))
+ 1456	    };
+ 1457	    let mut notes = Vec::new();
+ 1458	    if let Some(sandbox) = &result.sandbox {
+ 1459	        if sandbox.runner_failed {
+ 1460	            notes.push(format!(
+ 1461	                "[sandbox: the sandbox runner itself failed under {} mode — the command did not run; this is a sandbox problem, not a command failure]",
+ 1462	                sandbox.mode.as_str()
+ 1463	            ));
+ 1464	        } else if sandbox.denied {
+ 1465	            notes.push(sandbox_denial_marker(sandbox.mode));
+ 1466	            notes.push(dsh_sandbox_sandbox::units::u110b::escalation_hint_marker(
+ 1467	                "command",
+ 1468	            ));
+ 1469	        }
+ 1470	    }
+ 1471	    if !notes.is_empty() {
+ 1472	        detail.push_str("; ");
+ 1473	        detail.push_str(&notes.join(" "));
+ 1474	    }
+ 1475	    JobOutcome {
+ 1476	        status: if killed {
+ 1477	            JobOutcomeStatus::Killed
+ 1478	        } else {
+ 1479	            JobOutcomeStatus::Completed
+ 1480	        },
+ 1481	        detail: Some(detail),
+ 1482	        exit_code: if killed {
+ 1483	            None
+ 1484	        } else {
+ 1485	            Some(result.exit_code.unwrap_or(0) as f64)
+ 1486	        },
+ 1487	        result: None,
+ 1488	    }
+--- lines 1491-1606 ---
+ 1491	fn start_bash_job(
+ 1492	    jobs: Arc<JobsService>,
+ 1493	    executor: Arc<SandboxBashExecutor>,
+ 1494	    mut spec: BashExecSpec,
+ 1495	    exec: &ToolRunContext,
+ 1496	) -> std::result::Result<StartedBashJob, dsh_jobs_jobs_local::units::u039c::JobError> {
+ 1497	    let cancellation = CancellationToken::default();
+ 1498	    spec.cancellation = cancellation.clone();
+ 1499	    let shared = Arc::new(BashJobShared {
+ 1500	        process: Mutex::new(None),
+ 1501	        stopped: Mutex::new(None),
+ 1502	        failure: Mutex::new(None),
+ 1503	        result: Mutex::new(None),
+ 1504	    });
+ 1505	    let starter_shared = shared.clone();
+ 1506	    let mut job_spec = LocalJobSpec::new("bash", spec.command.clone(), move |_handle| {
+ 1507	        let done_shared = starter_shared.clone();
+ 1508	        let cancel_shared = starter_shared.clone();
+ 1509	        let done_executor = executor.clone();
+ 1510	        let done_cancellation = cancellation.clone();
+ 1511	        let cancel_token = done_cancellation.clone();
+ 1512	        let done = async move {
+ 1513	            match done_executor.execute(spec).await {
+ 1514	                Ok(execution) => {
+ 1515	                    *done_shared
+ 1516	                        .process
+ 1517	                        .lock()
+ 1518	                        .expect("bash job process poisoned") = Some(execution.clone());
+ 1519	                    if done_cancellation.cancelled_at().is_some() {
+ 1520	                        execution.kill();
+ 1521	                    }
+ 1522	                    match execution.result().await {
+ 1523	                        Ok(result) => {
+ 1524	                            *done_shared.result.lock().expect("bash job result poisoned") =
+ 1525	                                Some(Ok(result.clone()));
+ 1526	                            Ok(bash_job_outcome(&result))
+ 1527	                        }
+ 1528	                        Err(error) => {
+ 1529	                            let harness = bash_execution_error(&error);
+ 1530	                            let killed = done_cancellation.cancelled_at().is_some();
+ 1531	                            if !killed {
+ 1532	                                *done_shared
+ 1533	                                    .failure
+ 1534	                                    .lock()
+ 1535	                                    .expect("bash job failure poisoned") = Some(harness.clone());
+ 1536	                            }
+ 1537	                            *done_shared.result.lock().expect("bash job result poisoned") =
+ 1538	                                Some(Err(harness));
+ 1539	                            Ok(JobOutcome {
+ 1540	                                status: if killed {
+ 1541	                                    JobOutcomeStatus::Killed
+ 1542	                                } else {
+ 1543	                                    JobOutcomeStatus::Failed
+ 1544	                                },
+ 1545	                                detail: Some(error.to_string()),
+ 1546	                                exit_code: None,
+ 1547	                                result: None,
+ 1548	                            })
+ 1549	                        }
+ 1550	                    }
+ 1551	                }
+ 1552	                Err(error) => {
+ 1553	                    let harness = bash_execution_error(&error);
+ 1554	                    let killed = done_cancellation.cancelled_at().is_some();
+ 1555	                    if !killed {
+ 1556	                        *done_shared
+ 1557	                            .failure
+ 1558	                            .lock()
+ 1559	                            .expect("bash job failure poisoned") = Some(harness.clone());
+ 1560	                    }
+ 1561	                    *done_shared.result.lock().expect("bash job result poisoned") =
+ 1562	                        Some(Err(harness));
+ 1563	                    Ok(JobOutcome {
+ 1564	                        status: if killed {
+ 1565	                            JobOutcomeStatus::Killed
+ 1566	                        } else {
+ 1567	                            JobOutcomeStatus::Failed
+ 1568	                        },
+ 1569	                        detail: Some(error.to_string()),
+ 1570	                        exit_code: None,
+ 1571	                        result: None,
+ 1572	                    })
+ 1573	                }
+ 1574	            }
+ 1575	        };
+ 1576	        Ok(JobHooks::new(
+ 1577	            move |reason| {
+ 1578	                *cancel_shared
+ 1579	                    .stopped
+ 1580	                    .lock()
+ 1581	                    .expect("bash job stopped poisoned") = reason;
+ 1582	                cancel_token.cancel();
+ 1583	                if let Some(process) = cancel_shared
+ 1584	                    .process
+ 1585	                    .lock()
+ 1586	                    .expect("bash job process poisoned")
+ 1587	                    .as_ref()
+ 1588	                {
+ 1589	                    process.kill();
+ 1590	                }
+ 1591	                Ok(())
+ 1592	            },
+ 1593	            done,
+ 1594	        ))
+ 1595	    });
+ 1596	    job_spec.owner = bash_job_owner(exec);
+ 1597	    job_spec.tool_call = Some(JobToolCall {
+ 1598	        call_id: exec.call_id.clone(),
+ 1599	        root_call_id: exec.root_call_id.clone(),
+ 1600	    });
+ 1601	    job_spec.output = vec![
+ 1602	        bash_job_source(shared.clone(), OutputStream::Stdout, JobChannel::Stdout),
+ 1603	        bash_job_source(shared.clone(), OutputStream::Stderr, JobChannel::Stderr),
+ 1604	    ];
+ 1605	    let id = jobs.start(job_spec)?;
+ 1606	    Ok(StartedBashJob { id, shared })
+--- lines 2037-2072 ---
+ 2037	            let promote = tool_config.promote_on_timeout && jobs.is_some();
+ 2038	            if promote {
+ 2039	                let request = BashExecRequest {
+ 2040	                    command: command.clone(),
+ 2041	                    workdir: Some(cwd.clone()),
+ 2042	                    timeout,
+ 2043	                    on_expiry: ExpiryPolicy::None,
+ 2044	                    cancellation: cancellation.clone(),
+ 2045	                    dsh_env: managed_env.clone(),
+ 2046	                    sandbox_policy: Some(bash_execution_policy(&policy)),
+ 2047	                    ..Default::default()
+ 2048	                };
+ 2049	                let spec = executor
+ 2050	                    .resolve(request)
+ 2051	                    .map_err(|error| bash_execution_error(&error))?;
+ 2052	                let timeout = spec.timeout;
+ 2053	                let sandbox_mode = spec.sandbox_policy.mode;
+ 2054	                if let Ok(attached) = start_bash_job(
+ 2055	                    jobs.clone()
+ 2056	                        .expect("promotion jobs checked before dispatch"),
+ 2057	                    executor.clone(),
+ 2058	                    spec,
+ 2059	                    &exec,
+ 2060	                ) {
+ 2061	                    forward.abort();
+ 2062	                    return wait_on_bash_job(
+ 2063	                        jobs.clone()
+ 2064	                            .expect("promotion jobs checked before dispatch"),
+ 2065	                        attached,
+ 2066	                        &exec,
+ 2067	                        cwd,
+ 2068	                        timeout,
+ 2069	                        sandbox_mode,
+ 2070	                    )
+ 2071	                    .await;
+ 2072	                }
+===== candidate 71192adb8480ad4c6102f808a241edc620829e61 rust/crates/subprocess/subprocess-local/src/local.rs fleet45-fix evidence =====
+--- lines 17-47 ---
+   17	/// An unconfined local provider. Unix stop requests kill the child's process
+   18	/// group immediately; other platforms stop the direct child only.
+   19	#[derive(Default)]
+   20	pub struct LocalExecutionProvider;
+   21	
+   22	impl ExecutionProvider for LocalExecutionProvider {
+   23	    fn spawn(&self, spec: SpawnSpec) -> io::Result<Box<dyn RunningProcess>> {
+   24	        let runtime = tokio::runtime::Handle::try_current().map_err(io::Error::other)?;
+   25	        let killed = CancellationToken::default();
+   26	        let stopped = first_stop(&spec.cancellation, &killed, spec.deadline);
+   27	        let child = if stopped.is_some() {
+   28	            None
+   29	        } else {
+   30	            let mut command = Command::new(&spec.program);
+   31	            command
+   32	                .args(&spec.args)
+   33	                .current_dir(&spec.cwd)
+   34	                .env_clear()
+   35	                .envs(&spec.env)
+   36	                .stdin(if spec.stdin.is_some() {
+   37	                    Stdio::piped()
+   38	                } else {
+   39	                    Stdio::null()
+   40	                })
+   41	                .stdout(Stdio::piped())
+   42	                .stderr(Stdio::piped())
+   43	                .kill_on_drop(true);
+   44	            #[cfg(unix)]
+   45	            command.process_group(0);
+   46	            Some(command.spawn()?)
+   47	        };
+--- lines 174-188 ---
+  174	fn stop_child(child: &mut Child) -> io::Result<()> {
+  175	    #[cfg(unix)]
+  176	    if let Some(group) = child
+  177	        .id()
+  178	        .and_then(|id| rustix::process::Pid::from_raw(id as i32))
+  179	    {
+  180	        use rustix::io::Errno;
+  181	        use rustix::process::{Signal, kill_process_group};
+  182	        match kill_process_group(group, Signal::KILL) {
+  183	            Ok(()) => return Ok(()),
+  184	            Err(Errno::SRCH) => {}
+  185	            Err(error) => return Err(error.into()),
+  186	        }
+  187	    }
+  188	    child.start_kill()
+--- lines 266-273 ---
+  266	                reason = stop_requested(&spec, &killed), if status.is_none() && outcome.stopped.is_none() && pipe_failure.is_none() => {
+  267	                    if let Some(exited) = child.try_wait()? {
+  268	                        status = Some(exited);
+  269	                        drain_at = Some(drain_deadline(spec.drain_grace)?);
+  270	                    } else {
+  271	                        outcome.stopped = Some(reason);
+  272	                        stop_child(&mut child)?;
+  273	                    }

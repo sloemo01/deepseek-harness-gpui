@@ -1,0 +1,71 @@
+{
+  "artifact_dir": "/Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/upload-gates-retry-residual",
+  "binary_built_at": "2026-11-29T13:05:31.842708+00:00",
+  "binary_sha256": "965e85259f389591618204ccfee23d5094fd0c920e309c7a8c6d54995f8f1461",
+  "binary_sha256_matches": true,
+  "binary_verified_at": "2026-11-29T13:06:28.049223Z",
+  "candidate_commit": "71192adb8480ad4c6102f808a241edc620829e61",
+  "central_commit": "71192adb8480ad4c6102f808a241edc620829e61",
+  "defect_count": 10,
+  "generated_at": "2026-11-29T13:12:29.827156Z",
+  "key_files": {
+    "binary": "binary-verification.json",
+    "commands": "commands.log",
+    "defects": "defects.json",
+    "evidence": "evidence.md",
+    "lock": "lock-probe.json",
+    "matrix": "pass-fail-matrix.json",
+    "oracle": "oracle-mechanical-checks.json",
+    "static": "static-mechanical-checks.json"
+  },
+  "lane": "upload-gates-retry-residual",
+  "oracle_head": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "runtime": {
+    "binary_sha256": "965e85259f389591618204ccfee23d5094fd0c920e309c7a8c6d54995f8f1461",
+    "binary_sha256_matches": true,
+    "binary_verified_at": "2026-11-29T13:06:28.049223Z",
+    "candidate_commit": "71192adb8480ad4c6102f808a241edc620829e61",
+    "finished_at": "2026-11-29T13:12:29.826680Z",
+    "lane": "upload-gates-retry-residual",
+    "launched_at": null,
+    "lock": "/tmp/dsh56-runtime-lock",
+    "lock_acquired": false,
+    "lock_probe": {
+      "acquired": false,
+      "action": "no launch; no lock removal",
+      "additional_observations": [
+        {
+          "acquired": false,
+          "attempt": "atomic mkdir",
+          "error": "FileExistsError",
+          "owner_after": "lane=right-sidebar-panels-residual\npid=80112\nacquired_at=2026-11-29T13:10:10Z\n",
+          "owner_before": "lane=right-sidebar-panels-residual\npid=80112\nacquired_at=2026-11-29T13:10:10Z\n",
+          "probe_at": "2026-11-29T13:11:09.081569Z"
+        },
+        {
+          "acquired": false,
+          "attempt": "atomic mkdir",
+          "error": "FileExistsError",
+          "owner_after": "lane=memory-payload-node-attribution\npid=72718\nacquired=2026-11-29T13:12:07Z\n",
+          "owner_before": "lane=memory-payload-node-attribution\npid=72718\nacquired=2026-11-29T13:12:07Z\n",
+          "probe_at": "2026-11-29T13:12:17.655319Z"
+        }
+      ],
+      "attempt": "atomic mkdir",
+      "error": "FileExistsError",
+      "lock": "/tmp/dsh56-runtime-lock",
+      "owner_after": "lane=memory-base-light\npid=77480\nacquired=2026-11-29T13:07:23Z\n",
+      "owner_before": "lane=memory-base-light\npid=77480\nacquired=2026-11-29T13:07:23Z\n",
+      "probe_at": "2026-11-29T13:07:33.027530Z"
+    },
+    "lock_stolen": false,
+    "manifest_built_at": "2026-11-29T13:05:31.842708+00:00",
+    "note": "Runtime GUI probe not attempted because the shared runtime lock was externally owned at three once-per-minute atomic probes. All reported defects are exact-candidate static control-flow mismatches byte-identical to the immediate fleet55 baseline.",
+    "product_process_launched": false,
+    "screenshot_times": [],
+    "screenshots": [],
+    "status": "blocked-lock-contention"
+  },
+  "status": "fail",
+  "summary": "Fail: exact-candidate static oracle comparison revalidates 10 residual upload gate, picker, concurrency, retry/stale-progress, cancellation, echo-retirement, prompt-acceptance supersession, cross-session rebind, and reusable-service image-submission defects. Owner-local prompt/cancel/upload permission hardcoding remains semantically valid because the GPUI sibling desktop-host invokes as PrincipalKind::Owner; fleet45 D1 remains stale after the one-line profile_llm desktop_remote change. Runtime GUI probe blocked because /tmp/dsh56-runtime-lock was externally owned at three once-per-minute atomic probes; no product process launched and no lock stolen."
+}

@@ -1,0 +1,137 @@
+=== backend execute/list/live agent excerpts
+--- rust/apps/web/src/backend.rs:1873-1918
+  1873	struct LiveSlashCommandAgent {
+  1874	    agent: Arc<dsh_core_agent::Agent>,
+  1875	    preset: Option<ScopeKey>,
+  1876	}
+  1877	
+  1878	impl CommandAgent for LiveSlashCommandAgent {
+  1879	    fn scope_key(&self) -> ScopeKey {
+  1880	        ScopeKey::new(self.agent.id().as_str())
+  1881	    }
+  1882	
+  1883	    fn preset_scope_key(&self) -> Option<ScopeKey> {
+  1884	        self.preset.clone()
+  1885	    }
+  1886	
+  1887	    fn session_log(&self) -> Arc<dyn CommandSessionLog> {
+  1888	        Arc::new(LiveSlashCommandLog(self.agent.session()))
+  1889	    }
+  1890	}
+  1891	
+  1892	struct LiveSlashCommandLog(LiveSession);
+  1893	
+  1894	impl LiveSlashCommandLog {
+  1895	    fn append(&self, kind: &str, event: impl serde::Serialize) -> Result<(), CommandLogError> {
+  1896	        self.0
+  1897	            .append(SessionEventInput {
+  1898	                kind: kind.to_owned(),
+  1899	                data: serde_json::to_value(event).map_err(|error| CommandLogError(error.to_string()))?,
+  1900	                surface_op: None,
+  1901	                source_event_seqs: None,
+  1902	                ignorable: None,
+  1903	                time: None,
+  1904	            })
+  1905	            .map(|_| ())
+  1906	            .map_err(|error| CommandLogError(error.to_string()))
+  1907	    }
+  1908	}
+  1909	
+  1910	impl CommandSessionLog for LiveSlashCommandLog {
+  1911	    fn append_command_run(&self, event: CommandRunEvent) -> Result<(), CommandLogError> {
+  1912	        self.append("command/run", event)
+  1913	    }
+  1914	
+  1915	    fn append_command_done(&self, event: CommandDoneEvent) -> Result<(), CommandLogError> {
+  1916	        self.append("command/done", event)
+  1917	    }
+  1918	}
+--- rust/apps/web/src/backend.rs:2905-2948
+  2905	    async fn execute_slash_command(
+  2906	        &self,
+  2907	        agent_id: &str,
+  2908	        line: &str,
+  2909	        attachments: &[CommandSubmitAttachment],
+  2910	        invocation: &GatewayInvocation,
+  2911	    ) -> Result<Value, RemoteFailure> {
+  2912	        self.agent_host.resolve_agent(agent_id).await.map_err(|error| {
+  2913	            failure_with_details(&error.code, error.message, error.details)
+  2914	        })?;
+  2915	        let agent = self
+  2916	            .agent_host
+  2917	            .live_registry()
+  2918	            .get(&CoreSessionId::from(agent_id))
+  2919	            .ok_or_else(|| failure("session/not-found", "command target is no longer live"))?;
+  2920	        self.forward_live_session_events(agent_id);
+  2921	        let preset = self.command_preset_scope(&agent);
+  2922	        let (controller, signal) = AbortController::new();
+  2923	        let cancellation = invocation.signal.clone();
+  2924	        if cancellation.is_cancelled() {
+  2925	            controller.abort(cancellation.reason());
+  2926	        }
+  2927	        let forward = async {
+  2928	            cancellation.wait().await;
+  2929	            controller.abort(cancellation.reason());
+  2930	        };
+  2931	        let execution = self.command_runtime.execute(
+  2932	            Arc::new(LiveSlashCommandAgent { agent, preset }),
+  2933	            line,
+  2934	            attachments,
+  2935	            &signal,
+  2936	        );
+  2937	        tokio::pin!(execution);
+  2938	        let result = tokio::select! {
+  2939	            result = &mut execution => result,
+  2940	            _ = forward => execution.await,
+  2941	        };
+  2942	        encode(result.map_err(|error| {
+  2943	            failure(
+  2944	                if error.is_abort() { "gateway/cancelled" } else { "commands/execute-failed" },
+  2945	                error.message,
+  2946	            )
+  2947	        })?)
+  2948	    }
+--- rust/apps/web/src/backend.rs:5682-5724
+  5682	    // Oracle anchor: `packages/interaction/commands/src/index.ts` `list` —
+  5683	    // name-sorted effective descriptors of the receiving agent's scope after
+  5684	    // scoped shadowing, read live from the one backend-owned registry.
+  5685	    register_unary(&mut dispatcher, "commands", "list", vec!["agentId"], {
+  5686	        let backend = backend.clone();
+  5687	        Arc::new(move |args, _invocation| {
+  5688	            let backend = backend.clone();
+  5689	            Box::pin(async move {
+  5690	                let agent_id: String = decode(&args, 0, "commands/list agentId")?;
+  5691	                let scope = ScopeKey::new(agent_id.as_str());
+  5692	                let preset = backend
+  5693	                    .agent_host
+  5694	                    .live_registry()
+  5695	                    .get(&CoreSessionId::from(agent_id.as_str()))
+  5696	                    .and_then(|agent| backend.command_preset_scope(&agent));
+  5697	                encode(backend.command_runtime().list_with_preset(Some(&scope), preset.as_ref()))
+  5698	            })
+  5699	        })
+  5700	    });
+  5701	    register_unary_cancellable(
+  5702	        &mut dispatcher,
+  5703	        "commands",
+  5704	        "execute",
+  5705	        vec!["agentId", "line", "submittedAttachments"],
+  5706	        {
+  5707	            let backend = backend.clone();
+  5708	            Arc::new(move |args, invocation| {
+  5709	                let backend = backend.clone();
+  5710	                Box::pin(async move {
+  5711	                    if invocation.peer.principal.kind
+  5712	                        != dsh_api_gateway::units::u001::types::PrincipalKind::Owner
+  5713	                    {
+  5714	                        return Err(failure("remote-access/denied", "Command execution requires owner access"));
+  5715	                    }
+  5716	                    let id: String = decode(&args, 0, "commands/execute agentId")?;
+  5717	                    let line: String = decode(&args, 1, "commands/execute line")?;
+  5718	                    let attachments: Vec<CommandSubmitAttachment> =
+  5719	                        decode(&args, 2, "commands/execute submittedAttachments")?;
+  5720	                    backend.execute_slash_command(&id, &line, &attachments, &invocation).await
+  5721	                })
+  5722	            })
+  5723	        },
+  5724	    );

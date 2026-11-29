@@ -1,0 +1,304 @@
+{
+  "analysis_window_utc": "2026-11-29T13:07-13:13Z",
+  "artifact_files": [
+    "result.json",
+    "evidence.md",
+    "defects.json",
+    "pass-fail-matrix.json",
+    "mechanical_compare.json",
+    "binary-verification.json",
+    "build-manifest-copy.json",
+    "runtime-lock.json",
+    "runtime-lock-final.json",
+    "validate_static.py",
+    "validate_static.stdout.json",
+    "validate_static.stderr.log",
+    "write_results.py",
+    "commands.txt",
+    "diff-973e-relevant.txt",
+    "diff-973e-relevant.json",
+    "excerpts/",
+    "logs/"
+  ],
+  "binary_built_at": "",
+  "binary_sha256_verified": {
+    "dsh": "961d514e8566d7b3ce23bbfd620fd6f387cc508b1f831e2dbfd3e5719191c649",
+    "dsh-gpui": "965e85259f389591618204ccfee23d5094fd0c920e309c7a8c6d54995f8f1461",
+    "matches_manifest": true,
+    "mtime_iso_utc": {
+      "dsh": "2026-11-29T13:05:31.650681Z",
+      "dsh-gpui": "2026-11-29T13:05:31.715468Z"
+    },
+    "verified_at": "2026-11-29T13:07:32.301727Z"
+  },
+  "central_commit": "71192adb8480ad4c6102f808a241edc620829e61",
+  "defect_count": 4,
+  "defects": [
+    {
+      "classification": "residual unchanged from fleet55 in every relevant raw block/file; new regression/reintroduction relative to fleet45",
+      "fleet45_overlap": "D1 outside pointer dismissal was fixed in fleet45, but exact 71192adb has no outside-close path; relevant source is unchanged from fleet55",
+      "id": "UP56-D1",
+      "mechanical_evidence": {
+        "candidate_usage_module_has_outside_handler": false,
+        "oracle_capture_click_sibling_close": true,
+        "oracle_outside_pointerdown": true,
+        "root_mouse_handlers_mention_usage": false,
+        "usage_open_turn_lines": [
+          4599,
+          6226,
+          10767,
+          11944,
+          19961,
+          20121,
+          20122,
+          20124,
+          20126,
+          20128,
+          20151,
+          20563
+        ]
+      },
+      "oracle_refs": [
+        "packages/client/ui-chat/src/client/chat/stat-dialog.ts:28-33",
+        "packages/client/ui-chat/src/client/chat/stat-dialog.ts:39-47",
+        "packages/client/ui-primitives/src/useDismissOnOutsidePointer.ts:24-32"
+      ],
+      "reproduction": [
+        "Open a completed detailed-mode turn usage panel.",
+        "Press or click outside both the pill and panel (blank transcript space, composer, or another control).",
+        "Oracle closes on outside pointerdown and outside capture-phase click. Exact candidate has no outside handler or usage_open_turns mutation in shell mouse handling, so the panel remains open."
+      ],
+      "rust_refs": [
+        "rust/crates/client/ui-chat/src/units/u116b/usage.rs:198-242",
+        "rust/crates/client/ui-chat/src/units/u116b/usage.rs:244-252",
+        "rust/apps/dsh-gpui/src/main.rs:20696-20715",
+        "rust/apps/dsh-gpui/src/main.rs:4599,6226,10767,11944,19961,20121,20122,20124,20126,20128,20151,20563"
+      ],
+      "severity": "moderate",
+      "title": "Outside pointer/click dismissal is absent"
+    },
+    {
+      "classification": "residual unchanged from fleet55 in the exact Escape/drawer/stats blocks; new regression relative to fleet45 basic Escape behavior",
+      "fleet45_overlap": "D2 basic Escape dismissal was fixed in fleet45; exact 71192adb Escape handling again never clears usage state",
+      "id": "UP56-D2",
+      "mechanical_evidence": {
+        "close_drawer_surface_mentions_usage": false,
+        "close_stats_popover_mentions_usage": false,
+        "escape_key_down_mentions_usage": false,
+        "oracle_escape_any_keydown": true
+      },
+      "oracle_refs": [
+        "packages/client/ui-chat/src/client/chat/stat-dialog.ts:34-47"
+      ],
+      "reproduction": [
+        "Open a completed detailed-mode turn usage panel.",
+        "Press plain unmodified Escape while the shell has focus.",
+        "Oracle document keydown closes the dialog. Candidate escape_key_down delegates only to close_drawer_surface; neither that path nor close_stats_popover_on_escape clears usage_open_turns, so the panel remains open."
+      ],
+      "rust_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:9564-9575",
+        "rust/apps/dsh-gpui/src/main.rs:10665-10690",
+        "rust/apps/dsh-gpui/src/main.rs:7638-7646",
+        "rust/apps/dsh-gpui/src/main.rs:20696-20715"
+      ],
+      "severity": "moderate",
+      "title": "Escape never dismisses TurnUsagePanel"
+    },
+    {
+      "classification": "residual from fleet45/fleet55 and still broadened because outside dismissal is absent",
+      "fleet45_overlap": "D3 sibling exclusion was a keyboard-only residual in fleet45; absence of outside dismissal broadens it at exact 71192adb",
+      "id": "UP56-D3",
+      "mechanical_evidence": {
+        "oracle_capture_click_sibling_close": true,
+        "toggle_capacity_eviction_only": true,
+        "toggle_clears_siblings_before_insert": false,
+        "toggle_is_multi_member_btree_set": true
+      },
+      "oracle_refs": [
+        "packages/client/ui-chat/src/client/chat/stat-dialog.ts:28-31",
+        "packages/client/ui-chat/src/client/chat/stat-dialog.ts:39-47"
+      ],
+      "reproduction": [
+        "Open usage for turn 1.",
+        "Activate usage for turn 2 with a mouse click, or focus it and press Enter/Space.",
+        "Oracle capture-click closure closes the first dialog before the sibling opens. Candidate stores open IDs in a multi-member BTreeSet and toggles only the activated turn; both panels can remain open. Capacity eviction is not sibling exclusion."
+      ],
+      "rust_refs": [
+        "rust/apps/dsh-gpui/src/main.rs:4599",
+        "rust/apps/dsh-gpui/src/main.rs:19955-19961",
+        "rust/apps/dsh-gpui/src/main.rs:20117-20134",
+        "rust/crates/client/ui-chat/src/units/u116b/controls.rs:14-35"
+      ],
+      "severity": "minor",
+      "title": "Sibling trigger activation leaves multiple usage panels open"
+    },
+    {
+      "classification": "residual unchanged from fleet45/fleet55",
+      "fleet45_overlap": "D4 placement/clamping/flip/scroll remains residual",
+      "id": "UP56-D4",
+      "mechanical_evidence": {
+        "candidate_panel_fixed_above_trigger": true,
+        "candidate_panel_has_flip_or_position_fallback": false,
+        "candidate_panel_has_max_height": false,
+        "candidate_panel_has_overflow_scroll": false,
+        "oracle_panel_clamps_flips_scrolls": true
+      },
+      "oracle_refs": [
+        "packages/client/ui-chat/src/client/chat/stat-dialog.module.css:24-34",
+        "packages/client/ui-chat/src/client/chat/stat-dialog.module.css:106-149"
+      ],
+      "reproduction": [
+        "Open TurnUsagePanel on a turn near the viewport top, right/bottom edge, or with enough provider/model route content to exceed available height.",
+        "Candidate remains fixed at bottom=36px/left=0 with no max-height, clamping, flip fallback, or scrolling; oracle clamps/flips within viewport insets and scrolls long content."
+      ],
+      "rust_refs": [
+        "rust/crates/client/ui-chat/src/units/u116b/usage.rs:244-252"
+      ],
+      "severity": "moderate",
+      "title": "Panel placement lacks viewport clamping, flip fallbacks, and scrolling"
+    }
+  ],
+  "exact_candidate_diff_vs_fleet55_relevant_paths": "usage/turn-tail/controls/format/u115a files and extracted Escape/drawer/stats/toggle/shell-mouse/detailed-mode blocks are whitespace-exact equal to fleet55; see diff-973e-relevant.txt/json. This is freshness evidence, not a copied conclusion: every predicate was recomputed from immutable 71192adb objects.",
+  "fleet45_overlap_classification": {
+    "D1_outside_pointer_dismissal": "residual unchanged from fleet55; new regression/reintroduction relative to fleet45 as UP56-D1",
+    "D2_escape_dismissal": "residual unchanged from fleet55; new regression relative to fleet45 basic Escape behavior as UP56-D2",
+    "D3_sibling_exclusion": "residual from fleet45/fleet55 and broadened as UP56-D3",
+    "D4_placement_clamping_flip_scroll": "residual unchanged as UP56-D4",
+    "D5_legacy_u115a_dead_implementation": "residual maintenance trap, still not counted as a separate user-visible defect",
+    "D6_trigger_press_close": "fixed at exact 71192adb by click-only activation in controls.rs:29-35",
+    "D7_filtered_escape_edges": "stale/superseded because even plain Escape no longer closes (UP56-D2)"
+  },
+  "immediate_baseline_comparison": {
+    "files": [
+      {
+        "candidate_sha256": "8d326c48faecfce8c923ed44b8667c12396ed7fe6beca441810b0ab2b831d51d",
+        "fleet55_sha256": "8d326c48faecfce8c923ed44b8667c12396ed7fe6beca441810b0ab2b831d51d",
+        "label": "usage.rs",
+        "path": "rust/crates/client/ui-chat/src/units/u116b/usage.rs",
+        "whole_file_equal": true
+      },
+      {
+        "candidate_sha256": "2fa5f63666704b60e5c832076d462abdcf886451cb56b86eaccaa87231643960",
+        "fleet55_sha256": "2fa5f63666704b60e5c832076d462abdcf886451cb56b86eaccaa87231643960",
+        "label": "turn_tail.rs",
+        "path": "rust/crates/client/ui-chat/src/units/u116b/turn_tail.rs",
+        "whole_file_equal": true
+      },
+      {
+        "candidate_sha256": "97efbdc5f3e07e69ea52587f4de3e0194c1389c9b738645893f646305020448b",
+        "fleet55_sha256": "97efbdc5f3e07e69ea52587f4de3e0194c1389c9b738645893f646305020448b",
+        "label": "controls.rs",
+        "path": "rust/crates/client/ui-chat/src/units/u116b/controls.rs",
+        "whole_file_equal": true
+      },
+      {
+        "candidate_sha256": "5eaa0e9fb7f62554d54497f0df891ac6038c23b69fbf40516145008d105a6397",
+        "fleet55_sha256": "5eaa0e9fb7f62554d54497f0df891ac6038c23b69fbf40516145008d105a6397",
+        "label": "format.rs",
+        "path": "rust/crates/client/ui-core/src/chat/format.rs",
+        "whole_file_equal": true
+      },
+      {
+        "candidate_sha256": "abba64ee0d2d2e036553fcf9bd6048a1e4e1ab401fb5cc69b576d37d1dce9c0f",
+        "fleet55_sha256": "abba64ee0d2d2e036553fcf9bd6048a1e4e1ab401fb5cc69b576d37d1dce9c0f",
+        "label": "u115a-view.rs",
+        "path": "rust/crates/client/ui-chat/src/units/u115a/view.rs",
+        "whole_file_equal": true
+      },
+      {
+        "candidate_sha256": "b257e3dfda079b454972b232f0f27f16f9810d1aea01fafba791b5e468426b50",
+        "fleet55_sha256": "89617a1f5202334f35f2f95d1fb1ffc6883fee0e8ba3b44cbf2198b2a665f4a9",
+        "label": "main.rs",
+        "path": "rust/apps/dsh-gpui/src/main.rs",
+        "whole_file_equal": false
+      }
+    ],
+    "main_blocks": [
+      {
+        "block": "escape_key_down",
+        "candidate_bytes": 310,
+        "candidate_sha256": "cb173b799531fd2a6ab9c0a3c7ef28413c21f74b1551a92309fea5964f193d01",
+        "exact_equal": true,
+        "fleet55_bytes": 310,
+        "fleet55_sha256": "cb173b799531fd2a6ab9c0a3c7ef28413c21f74b1551a92309fea5964f193d01"
+      },
+      {
+        "block": "close_drawer_surface",
+        "candidate_bytes": 838,
+        "candidate_sha256": "bc36b2f2854090b3b5c1f940b4bafdb3fc3614cadcf631eea5713cbc651c65e6",
+        "exact_equal": true,
+        "fleet55_bytes": 838,
+        "fleet55_sha256": "bc36b2f2854090b3b5c1f940b4bafdb3fc3614cadcf631eea5713cbc651c65e6"
+      },
+      {
+        "block": "close_stats_popover_on_escape",
+        "candidate_bytes": 331,
+        "candidate_sha256": "a88b95084996569b08a956d84df7c78a89cac603969b303ec8efc35447e0fb05",
+        "exact_equal": true,
+        "fleet55_bytes": 331,
+        "fleet55_sha256": "a88b95084996569b08a956d84df7c78a89cac603969b303ec8efc35447e0fb05"
+      },
+      {
+        "block": "usage_toggle",
+        "candidate_bytes": 1056,
+        "candidate_sha256": "63e81c360ebacdf3cf4ddd75eb1c7f821ed6e2227f3b08ccc8cb0ee5b943fe28",
+        "exact_equal": true,
+        "fleet55_bytes": 1056,
+        "fleet55_sha256": "63e81c360ebacdf3cf4ddd75eb1c7f821ed6e2227f3b08ccc8cb0ee5b943fe28"
+      },
+      {
+        "block": "root_key_mouse_wiring",
+        "candidate_bytes": 1010,
+        "candidate_sha256": "e0b5b229d7314c2df03b99dca00058ad42159cda3bde41e777798f86588c612f",
+        "exact_equal": true,
+        "fleet55_bytes": 1010,
+        "fleet55_sha256": "e0b5b229d7314c2df03b99dca00058ad42159cda3bde41e777798f86588c612f"
+      },
+      {
+        "block": "detailed_mode_projection",
+        "candidate_bytes": 343,
+        "candidate_sha256": "dbfa46cfe2425eb828aad86cd9cddf1778c0d94f49dba4d8e0cc72cdcf6ce5e3",
+        "exact_equal": true,
+        "fleet55_bytes": 343,
+        "fleet55_sha256": "dbfa46cfe2425eb828aad86cd9cddf1778c0d94f49dba4d8e0cc72cdcf6ce5e3"
+      }
+    ]
+  },
+  "lane": "usage-panel-dismiss-residual",
+  "manifest_binary_built_at": "2026-11-29T13:05:31.842708+00:00",
+  "mechanical_identity_to_fleet55": {
+    "controls": true,
+    "format": true,
+    "legacy_u115a": true,
+    "main": false,
+    "turn_tail": true,
+    "usage": true
+  },
+  "oracle": {
+    "checkout": "/Users/devin/repos/deepseek-harness",
+    "clean_at_validation": true,
+    "commit": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96"
+  },
+  "pass_fail_matrix_file": "pass-fail-matrix.json",
+  "result_written_at": "2026-11-29T13:14:36.939794Z",
+  "runtime": {
+    "launch_time": "",
+    "launched": false,
+    "lock_final": {
+      "checked_at": "2026-11-29T13:14:36.936596Z",
+      "decision": "runtime GUI/app probe not launched; lock directory is owned by another lane and this lane never steals it",
+      "entries": [
+        "owner"
+      ],
+      "owner_raw_utf8": "lane=workspace-rows-icons-visual fleet56 pid=56583 token=1795958030710808000\nacquired=2026-11-29T13:14:34.046664Z\n",
+      "path": "/tmp/dsh56-runtime-lock",
+      "pid_process_alive": true,
+      "pid_raw_utf8": "56583\n",
+      "present": true
+    },
+    "reason": "/tmp/dsh56-runtime-lock owned by another lane at initial and final checks; static wiring decisive",
+    "screenshot_time": ""
+  },
+  "status": "fail",
+  "validation_mode": "static-only exact-candidate mechanical oracle comparison. No dsh/dsh-gpui/app process was launched because the serialized runtime lock was owned by other lanes. Missing outside/Escape state transitions are statically decisive: exact-source enumeration of every usage_open_turns mutation shows no gesture path for those dismissals."
+}

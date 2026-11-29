@@ -1,0 +1,22 @@
+rust/crates/client/file-upload/src/units/u167a/types.rs:158-178 @ 71192adb8480ad4c6102f808a241edc620829e61
+158:     /// Canonical base64 encoding of the exact file bytes.
+159:     pub data: String,
+160:     /// Optional display name; the Host sanitizes it into the stored leaf name.
+161:     #[serde(default, skip_serializing_if = "Option::is_none")]
+162:     pub name: Option<String>,
+163: }
+164: 
+165: /// Durable receipt for one staged file upload.
+166: #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+167: #[serde(rename_all = "camelCase")]
+168: pub struct FileUploadValue {
+169:     pub receipt_id: FileUploadReceiptId,
+170:     pub file: FileAttachmentRef,
+171: }
+172: 
+173: /// Durable receipt for one staged image upload.
+174: #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+175: #[serde(rename_all = "camelCase")]
+176: pub struct ImageUploadValue {
+177:     pub receipt_id: FileUploadReceiptId,
+178:     pub image: ImageAttachmentRef,

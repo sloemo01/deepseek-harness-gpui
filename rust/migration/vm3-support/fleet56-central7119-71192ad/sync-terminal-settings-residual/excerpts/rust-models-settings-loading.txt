@@ -1,0 +1,162 @@
+# exact candidate 71192adb8480ad4c6102f808a241edc620829e61:rust/apps/dsh-gpui/src/models_settings.rs
+
+# lines 2434-2565
+  2434	pub(crate) struct NativeModelsSection {
+  2435	    host: NativeHost,
+  2436	    schema: Arc<NativeSchemaOps>,
+  2437	    state: projection::ModelsSettingsState,
+  2438	    custom_enabled: bool,
+  2439	    loading: bool,
+  2440	    editing: Option<EditorTarget>,
+  2441	    editor: Option<Entity<NativeProviderEditor>>,
+  2442	    editor_is_add: bool,
+  2443	    add_open: bool,
+  2444	    add_mode: AddMode,
+  2445	    visited: HashSet<AddMode>,
+  2446	    catalog_busy: bool,
+  2447	    custom_busy: bool,
+  2448	    custom_editor: Option<Entity<deepseek_editor::CustomProviderCard>>,
+  2449	    delete_target: Option<EditorTarget>,
+  2450	    deleting: bool,
+  2451	    delete_failure: Option<String>,
+  2452	    saved_target: Option<ProviderIdentity>,
+  2453	    dismissed_setup: HashSet<String>,
+  2454	    focuses: [FocusHandle; 5],
+  2455	    _subscriptions: Vec<Subscription>,
+  2456	}
+  2457	
+  2458	#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+  2459	enum AddMode {
+  2460	    Catalog,
+  2461	    Custom,
+  2462	}
+  2463	
+  2464	impl NativeModelsSection {
+  2465	    pub(crate) fn new(bridge: HostBridge, _window: &mut Window, cx: &mut Context<Self>) -> Self {
+  2466	        let host = NativeHost { bridge };
+  2467	        let this = Self {
+  2468	            host,
+  2469	            schema: Arc::new(NativeSchemaOps),
+  2470	            state: projection::ModelsSettingsState::default(),
+  2471	            custom_enabled: false,
+  2472	            loading: false,
+  2473	            editing: None,
+  2474	            editor: None,
+  2475	            editor_is_add: false,
+  2476	            add_open: false,
+  2477	            add_mode: AddMode::Catalog,
+  2478	            visited: HashSet::new(),
+  2479	            catalog_busy: false,
+  2480	            custom_busy: false,
+  2481	            custom_editor: None,
+  2482	            delete_target: None,
+  2483	            deleting: false,
+  2484	            delete_failure: None,
+  2485	            saved_target: None,
+  2486	            dismissed_setup: HashSet::new(),
+  2487	            focuses: std::array::from_fn(|_| cx.focus_handle().tab_stop(true)),
+  2488	            _subscriptions: Vec::new(),
+  2489	        };
+  2490	        this
+  2491	    }
+  2492	
+  2493	    pub(crate) fn ensure_loaded(&mut self, cx: &mut Context<Self>) {
+  2494	        if self.state.status == projection::ModelsStatus::Idle {
+  2495	            self.load(cx);
+  2496	        }
+  2497	    }
+  2498	
+  2499	    fn load(&mut self, cx: &mut Context<Self>) {
+  2500	        if self.loading {
+  2501	            return;
+  2502	        }
+  2503	        self.loading = true;
+  2504	        self.state.status = projection::ModelsStatus::Loading;
+  2505	        cx.notify();
+  2506	        let host = self.host.clone();
+  2507	        cx.spawn(async move |view, cx| {
+  2508	            let result = load_models_state(host).await;
+  2509	            let _ = view.update(cx, |view, cx| {
+  2510	                view.loading = false;
+  2511	                match result {
+  2512	                    Ok(state) => {
+  2513	                        view.custom_enabled =
+  2514	                            !protocol_choices(state.namespaces.get(PI_AI), view.schema.as_ref())
+  2515	                                .is_empty();
+  2516	                        view.state = state;
+  2517	                    }
+  2518	                    Err(error) => {
+  2519	                        view.state.status = projection::ModelsStatus::Error;
+  2520	                        view.state.error = Some(error);
+  2521	                    }
+  2522	                }
+  2523	                cx.notify();
+  2524	            });
+  2525	        })
+  2526	        .detach();
+  2527	    }
+  2528	
+  2529	    fn close_editor(&mut self, changed: bool, cx: &mut Context<Self>) {
+  2530	        let identity = self.editing.as_ref().map(|target| target.identity.clone());
+  2531	        if !self.editor_is_add
+  2532	            && !changed
+  2533	            && let Some(target) = &self.editing
+  2534	        {
+  2535	            let any_usable = self.state.rows.iter().any(provider_usable);
+  2536	            if let Some(row) = self
+  2537	                .state
+  2538	                .rows
+  2539	                .iter()
+  2540	                .find(|row| row.entry.declaration.provider == target.identity.provider)
+  2541	                && needs_setup(row, any_usable)
+  2542	            {
+  2543	                self.dismissed_setup
+  2544	                    .insert(target.identity.provider.clone());
+  2545	            }
+  2546	        }
+  2547	        self.editing = None;
+  2548	        self.editor = None;
+  2549	        self.editor_is_add = false;
+  2550	        self.add_open = false;
+  2551	        self.catalog_busy = false;
+  2552	        if changed {
+  2553	            if let Some(identity) = identity {
+  2554	                self.saved_target = Some(identity);
+  2555	            }
+  2556	            self.load(cx);
+  2557	        }
+  2558	        cx.notify();
+  2559	    }
+  2560	
+  2561	    fn open_provider_editor(
+  2562	        &mut self,
+  2563	        target: EditorTarget,
+  2564	        row: projection::ProviderRow,
+  2565	        namespace: SettingsNamespaceView,
+
+# lines 2788-2812
+  2788	
+  2789	impl Render for NativeModelsSection {
+  2790	    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+  2791	        let copy = ModelsCopy::current(cx);
+  2792	        let p = cx.theme().palette;
+  2793	        if self.state.status == projection::ModelsStatus::Idle && !self.loading {
+  2794	            self.load(cx);
+  2795	        }
+  2796	        if self.state.status == projection::ModelsStatus::Error {
+  2797	            let mut out = div().flex().flex_col().gap(px(12.)).child(error_text(
+  2798	                format!(
+  2799	                    "{}: {}",
+  2800	                    copy.text("loadFailed"),
+  2801	                    self.state.error.clone().unwrap_or_default()
+  2802	                ),
+  2803	                cx,
+  2804	            ));
+  2805	            out = out.child(
+  2806	                section_button("models-retry", copy.text("retry"), false, false, cx)
+  2807	                    .on_click(cx.listener(|view, _, _, cx| view.load(cx))),
+  2808	            );
+  2809	            return out;
+  2810	        }
+  2811	        if self.state.status != projection::ModelsStatus::Ready {
+  2812	            return div()

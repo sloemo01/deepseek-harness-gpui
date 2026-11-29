@@ -1,0 +1,35 @@
+{
+  "old_commit": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+  "candidate_commit": "71192adb8480ad4c6102f808a241edc620829e61",
+  "path": "rust/apps/dsh-gpui/src/main.rs",
+  "rows": [
+    {
+      "snippet": "close_stats_popover_on_escape",
+      "fleet55_start_line": 7635,
+      "candidate_start_line": 7638,
+      "identical": true,
+      "fleet55_sha256": "f2e015b0cb2a8af76a38d5c1e4d6fe3ab8a461535f93e2b40109e6a994137261",
+      "candidate_sha256": "f2e015b0cb2a8af76a38d5c1e4d6fe3ab8a461535f93e2b40109e6a994137261",
+      "candidate_excerpt": "    fn close_stats_popover_on_escape(&mut self, event: &KeyDownEvent, cx: &mut Context<Self>) {\n        if event.keystroke.key == \"escape\"\n            && self.composer_stats_open != ComposerStatsOpen::default()\n        {\n            self.composer_stats_open = ComposerStatsOpen::default();\n            cx.notify();\n        }\n    }"
+    },
+    {
+      "snippet": "escape_key_down",
+      "fleet55_start_line": 9561,
+      "candidate_start_line": 9564,
+      "identical": true,
+      "fleet55_sha256": "f3dd4b3d718b25b1d285ea51986cfba6d8c42807269d365fee8e82f42bdd168a",
+      "candidate_sha256": "f3dd4b3d718b25b1d285ea51986cfba6d8c42807269d365fee8e82f42bdd168a",
+      "candidate_excerpt": "    fn escape_key_down(\n        &mut self,\n        event: &KeyDownEvent,\n        window: &mut Window,\n        cx: &mut Context<Self>,\n    ) {\n        if gpui_key_identity(&event.keystroke).code == \"Escape\" {\n            self.close_drawer_surface(window, cx);\n            cx.stop_propagation();\n        }\n    }"
+    },
+    {
+      "snippet": "browser_row_fallback",
+      "fleet55_start_line": 18839,
+      "candidate_start_line": 18844,
+      "identical": true,
+      "fleet55_sha256": "04feece23227a5e79f4d4cd6aced1b94e62c8a818b7380b7c81aa9c18a20cf4a",
+      "candidate_sha256": "04feece23227a5e79f4d4cd6aced1b94e62c8a818b7380b7c81aa9c18a20cf4a",
+      "candidate_excerpt": "            .as_ref()\n            .is_some_and(|address| address.mode == api::SubagentMode::Continuable);\n        let stats: WindowStats = projections\n            .session_stats\n            .map(Into::into)\n            .unwrap_or_else(|| derive_stats_from_browser_rows(&transcript.rows));\n        let activity = (!hero && session_present)\n            .then(|| activity_pill_model(stats, performance_mode, locale))\n            .flatten();\n        let usage = (!hero && session_present)\n            .then(|| usage_pill_model(projections.token_usage.as_ref(), performance_mode, locale))\n            .flatten();\n        let placeholder_key = match self.composer_placeholder_mode {\n            ComposerPlaceholderMode::Hero => \"placeholder.hero\",\n            ComposerPlaceholderMode::Session => \"placeholder.default\",\n        };\n        let command_claim = if draft.starts_with('/') {\n            self.runtime"
+    }
+  ],
+  "conclusion": "all lane-relevant main.rs snippets byte-identical aside from line shifts"
+}

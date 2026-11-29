@@ -1,0 +1,22 @@
+--- rust/crates/client/web/src/browser_app.rs:13691-13711 separate web shell Browser guide row; not GPUI integration
+13691:               }
+13692:             }).collect_view().into_any()
+13693:           }}
+13694:         </div></Portal></Show>
+13695:         </Show>
+13696:         <Show when=move || !state.guide_unpinned.get().iter().any(|entry| entry == "browser:new")>
+13697:           <div class="rs-guideEntryCell"><button type="button" class="rs-guideEntry" data-sidebar-right-guide-entry="browser" on:click=move |_| open_sidebar_kind(state, RightDockTabKind::Browser)>
+13698:             <span class="rs-guideEntryIcon">{guide_browser_artwork(26)}</span>
+13699:             <span class="rs-guideEntryText"><span class="rs-guideEntryTitle">{move || copy_value(&locale.get(), "sidebarBrowser:guide.title")}</span><span class="rs-guideEntryDescription">{move || copy_value(&locale.get(), "sidebarBrowser:guide.description")}</span></span>
+13700:           </button></div>
+13701:         </Show>
+13702:         <div class="rs-guideMoreAnchor"><button type="button" class="rs-guideEntry" aria-label=move || copy_value(&locale.get(), "sidebarRight:tab.guide.more") aria-haspopup="menu" aria-expanded=move || state.rightbar_more_open.get().to_string() on:click=move |_| state.rightbar_more_open.update(|open| *open = !*open)>
+13703:           <span class="rs-guideEntryIcon">{guide_more_icon()}</span>
+13704:           <span class="rs-guideEntryText"><span class="rs-guideEntryTitle">{move || copy_value(&locale.get(), "sidebarRight:tab.guide.more")}</span></span>
+13705:         </button>
+13706:         <Show when=move || state.rightbar_more_open.get()><div class="rs-guideMoreMenu" role="menu">
+13707:           <button type="button" role="menuitem" on:click=move |_| create_plugin_from_guide(state)><span class="rs-guideMenuIcon">{plus_icon(16)}</span><span>{move || settings_copy(&locale.get(), "entryCustomization", "create")}</span></button>
+13708:         </div></Show>
+13709:         </div>
+13710:       </div>
+13711:     }

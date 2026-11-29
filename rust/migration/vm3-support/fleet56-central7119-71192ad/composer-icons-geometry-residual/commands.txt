@@ -1,0 +1,20 @@
+# Exact command log (artifact paths abbreviated as $ART; all git reads used exact commits)
+mkdir -p /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/composer-icons-geometry-residual
+cat /Users/devin/dsh-fleet56-runtime/build-manifest.json
+shasum -a 256 /Users/devin/dsh-fleet56-runtime/dsh /Users/devin/dsh-fleet56-runtime/dsh-gpui
+stat -f '%Sm %N' -t '%Y-%m-%dT%H:%M:%S%z' /Users/devin/dsh-fleet56-runtime/dsh /Users/devin/dsh-fleet56-runtime/dsh-gpui
+git -C /Users/devin/repos/deepseek-harness rev-parse HEAD
+git -C /Users/devin/repos/deepseek-harness-gpui cat-file -t 71192adb8480ad4c6102f808a241edc620829e61
+python3 $ART/validate_static.py > $ART/static-validate.log 2>&1
+# validate_static.py internally uses only:
+#   git -C /Users/devin/repos/deepseek-harness-gpui show 71192adb8480ad4c6102f808a241edc620829e61:<path>
+#   git -C /Users/devin/repos/deepseek-harness show 4b399c39a6d1479cd84ca591b4d7c88e24d38a96:<path>
+git -C /Users/devin/repos/deepseek-harness-gpui diff 973e20525b92dc7cd03d9f693c4dac30531dc9eb 71192adb8480ad4c6102f808a241edc620829e61 -- rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs rust/apps/dsh-gpui/src/main.rs rust/apps/dsh-gpui/src/model_picker.rs rust/crates/client/ui-conversation/src/units/u125b/skeleton_model.rs rust/crates/client/ui-conversation/src/units/u117c/width.rs rust/crates/client/ui-conversation/src/units/u119c/layout.rs > $ART/fleet55-to-candidate-relevant-full.diff
+git -C /Users/devin/repos/deepseek-harness-gpui diff --name-status 973e20525b92dc7cd03d9f693c4dac30531dc9eb 71192adb8480ad4c6102f808a241edc620829e61
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n "observe_control_row\|ControlRowObserver::observe" 71192adb8480ad4c6102f808a241edc620829e61 -- rust/apps/dsh-gpui rust/crates/client
+git -C /Users/devin/repos/deepseek-harness-gpui grep -n "on_mouse_down\|MouseButton::Left" 71192adb8480ad4c6102f808a241edc620829e61 -- rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs
+python3 $ART/runtime_probe.py > $ART/runtime-probe.stdout 2> $ART/runtime-probe.stderr
+# runtime_probe.py verifies manifest hash/mtime first, then waits for mkdir lock /tmp/dsh56-runtime-lock; it does not launch without owning that lock.
+ffmpeg -y -loglevel error -i /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/hero-session-list-visual/screenshots/01-full-initial-hero.png -vf "crop=760:130:560:490,scale=1520:260:flags=neighbor" $ART/corroborating-crops/exact-candidate-hero-workspace-mode-rows.png
+ffmpeg -y -loglevel error -i /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/hero-session-list-visual/screenshots/01-full-initial-hero.png -vf "crop=760:170:560:570,scale=1520:340:flags=neighbor" $ART/corroborating-crops/exact-candidate-hero-composer-control-row.png
+ffmpeg -y -loglevel error -i /Users/devin/dsh-vm3-support-output/rust/migration/vm3-support/fleet56-central7119-71192ad/memory-base-light/light-use-composer.png -vf "crop=360:110:1030:630,scale=1080:330:flags=neighbor" $ART/corroborating-crops/memory-light-composer-model-row-crop.png

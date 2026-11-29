@@ -1,0 +1,235 @@
+--- rust/crates/interaction/permission-presets/src/units/u006b/service.rs:633-718
+   633	    pub fn handle_permission_command(
+   634	        &self,
+   635	        session: &dyn PermissionSession,
+   636	        raw_input: &str,
+   637	        set_approval: impl FnMut(ApprovalPolicy),
+   638	    ) -> Result<CommandOutcome, PermissionError> {
+   639	        let name = raw_input.trim();
+   640	        let names = self.names();
+   641	        if name.is_empty() {
+   642	            return Ok(CommandOutcome::Success(format!(
+   643	                "current preset {} (available: {})",
+   644	                self.current(session)?,
+   645	                names.join(", ")
+   646	            )));
+   647	        }
+   648	        if !names.iter().any(|candidate| candidate == name) {
+   649	            return Ok(CommandOutcome::Error(format!(
+   650	                "unknown preset \"{name}\" (available: {})",
+   651	                names.join(", ")
+   652	            )));
+   653	        }
+   654	        self.apply(session, name, set_approval)?;
+   655	        Ok(CommandOutcome::Success(format!("preset {name}")))
+   656	    }
+   657	
+   658	    /// Apply one preset switch, letting the caller own the approval write.
+   659	    fn apply(
+   660	        &self,
+   661	        session: &dyn PermissionSession,
+   662	        name: &str,
+   663	        mut set_approval: impl FnMut(ApprovalPolicy),
+   664	    ) -> Result<(), PermissionError> {
+   665	        let spec = self.resolve(name)?;
+   666	        if name == AUTO_PRESET {
+   667	            let admit = self.auto_admit.read().expect("auto admit poisoned").clone();
+   668	            if let Some(admit) = admit {
+   669	                // The oracle's admission gate is synchronous and its throw
+   670	                // refuses the selection before any write; the Result-returning
+   671	                // facade closure is the exact Rust analog.
+   672	                admit().map_err(permission_error)?;
+   673	            }
+   674	        }
+   675	        let current = self.current(session)?;
+   676	        let knobs = self.permission_state(session)?.knobs();
+   677	        if current != name {
+   678	            session.append(PERMISSION_PRESET_EVENT, json!({ "preset": name }));
+   679	        }
+   680	        if spec.sandbox != knobs.sandbox.unwrap_or(self.shell_sandbox_mode) {
+   681	            set_sandbox_mode(session, spec.sandbox);
+   682	        }
+   683	        let effective_approval = knobs
+   684	            .approval
+   685	            .or(self.approval_default_policy)
+   686	            .unwrap_or(ApprovalPolicy::Ask);
+   687	        if spec.approval != effective_approval {
+   688	            set_approval(spec.approval);
+   689	        }
+   690	        Ok(())
+   691	    }
+   692	
+   693	    /// Switch one live Session to another preset — the `set` Remote. The
+   694	    /// call's `session` resource is the Session named by `request.sessionId`;
+   695	    /// access is decided before any preset is resolved or any knob written.
+   696	    /// Persisted-only Sessions are refused: they have no live log to append to.
+   697	    pub fn set_preset(
+   698	        &self,
+   699	        request: &PermissionPresetSetRequest,
+   700	    ) -> Result<PermissionSelection, RemoteError> {
+   701	        let session = self.sessions.get(&request.session_id).ok_or_else(|| {
+   702	            remote_error(format!(
+   703	                "permission: no live session \"{}\"",
+   704	                request.session_id
+   705	            ))
+   706	        })?;
+   707	        let writer_target = session.clone();
+   708	        self.apply(session.as_ref(), &request.preset, move |policy| {
+   709	            set_approval_policy(writer_target.as_ref(), policy);
+   710	        })
+   711	        .map_err(|error| remote_error(error.0))?;
+   712	        let current = self
+   713	            .current(session.as_ref())
+   714	            .map_err(|error| remote_error(error.0))?;
+   715	        Ok(PermissionSelection {
+   716	            current_value: current,
+   717	        })
+   718	    }
+--- rust/crates/goal/command-goal/src/units/u035b/mod.rs:265-315
+   265	fn edit_rest(input: &str) -> Option<&str> {
+   266	    let mut chars = input.char_indices();
+   267	    let mut folded = String::new();
+   268	    for _ in 0..4 {
+   269	        match chars.next() {
+   270	            Some((_, c)) => folded.push(c.to_ascii_lowercase()),
+   271	            None => return None,
+   272	        }
+   273	    }
+   274	    if folded != "edit" {
+   275	        return None;
+   276	    }
+   277	    match chars.next() {
+   278	        Some((_, c)) if c.is_whitespace() => {
+   279	            // The first four characters are ASCII, so the rest starts at byte 4.
+   280	            Some(&input[4..])
+   281	        }
+   282	        _ => None,
+   283	    }
+   284	}
+   285	
+   286	/// Parse only the grammar owned by `/goal`; arbitrary other input is an objective.
+   287	///
+   288	/// `raw_input` is the verbatim text after the command name, exactly as the
+   289	/// command runtime's `parseCommand` split provides it.
+   290	pub fn parse_goal_command(raw_input: &str) -> GoalCommand {
+   291	    let input = raw_input.trim();
+   292	    if input.is_empty() {
+   293	        return GoalCommand::Show;
+   294	    }
+   295	    if is_control(input, "clear") {
+   296	        return GoalCommand::Clear;
+   297	    }
+   298	    if is_control(input, "pause") {
+   299	        return GoalCommand::Pause;
+   300	    }
+   301	    if is_control(input, "resume") {
+   302	        return GoalCommand::Resume;
+   303	    }
+   304	    if is_control(input, "edit") {
+   305	        return GoalCommand::InvalidEdit;
+   306	    }
+   307	    if let Some(rest) = edit_rest(input) {
+   308	        return GoalCommand::Edit {
+   309	            objective: rest.trim().to_owned(),
+   310	        };
+   311	    }
+   312	    GoalCommand::Create {
+   313	        objective: input.to_owned(),
+   314	    }
+   315	}
+--- rust/apps/web/src/permission_plane.rs:124-218
+   124	struct PermissionCommand {
+   125	    service: Arc<PermissionPresetService>,
+   126	    approval: Arc<ApprovalService>,
+   127	    projections: Arc<SessionProjectionRuntime>,
+   128	    agents: LiveAgentRegistry,
+   129	}
+   130	
+   131	#[async_trait]
+   132	impl CommandHandler for PermissionCommand {
+   133	    async fn invoke(
+   134	        &self,
+   135	        invocation: CommandInvocation,
+   136	    ) -> Result<CommandResult, Box<dyn std::error::Error + Send + Sync>> {
+   137	        let id = SessionId::from(invocation.agent.scope_key().as_str());
+   138	        let agent = self
+   139	            .agents
+   140	            .get(&id)
+   141	            .ok_or_else(|| std::io::Error::other("permission command target is not live"))?;
+   142	        let session = LivePermissionSession::new(agent.session(), self.projections.clone());
+   143	        let agent: Arc<dyn ApprovalAgent> = agent;
+   144	        let mut approval_result = Ok(());
+   145	        let outcome =
+   146	            self.service
+   147	                .handle_permission_command(&session, &invocation.raw_input, |policy| {
+   148	                    let policy = match policy {
+   149	                        ApprovalPolicy::Ask => LiveApprovalPolicy::Ask,
+   150	                        ApprovalPolicy::Never => LiveApprovalPolicy::Never,
+   151	                    };
+   152	                    approval_result = self.approval.set_policy(&agent, policy);
+   153	                })?;
+   154	        approval_result.map_err(|error| std::io::Error::other(error.to_string()))?;
+   155	        Ok(match outcome {
+   156	            CommandOutcome::Success(text) => CommandResult::Success {
+   157	                text: Some(text),
+   158	                source_event_seq: None,
+   159	            },
+   160	            CommandOutcome::Error(text) => CommandResult::Error { text },
+   161	        })
+   162	    }
+   163	}
+   164	
+   165	pub(crate) struct PermissionPlane {
+   166	    service: Arc<PermissionPresetService>,
+   167	    _command: CommandRegistration,
+   168	}
+   169	
+   170	impl PermissionPlane {
+   171	    pub(crate) fn install(
+   172	        service: Arc<PermissionPresetService>,
+   173	        approval: Arc<ApprovalService>,
+   174	        projections: &Arc<SessionProjectionRuntime>,
+   175	        commands: &Arc<CommandRuntime>,
+   176	        agents: LiveAgentRegistry,
+   177	    ) -> Result<Self, String> {
+   178	        projections.register_projection(Arc::new(PermissionProjection(service.clone())))?;
+   179	        let existing = agents
+   180	            .list()
+   181	            .into_iter()
+   182	            .map(|agent| {
+   183	                Arc::new(LivePermissionSession::new(
+   184	                    agent.session(),
+   185	                    projections.clone(),
+   186	                )) as Arc<dyn PermissionSession>
+   187	            })
+   188	            .collect::<Vec<_>>();
+   189	        service
+   190	            .activate(&existing)
+   191	            .map_err(|error| error.to_string())?;
+   192	        let command = commands
+   193	            .register(
+   194	                CommandDefinition {
+   195	                    definition_id: Some(CommandDefinitionId::new(PERMISSION_COMMAND_DEFINITION_ID)),
+   196	                    name: PERMISSION_COMMAND_NAME.to_owned(),
+   197	                    description: "Switch the permission preset (sandbox mode + approval policy)"
+   198	                        .to_owned(),
+   199	                    input: Some(CommandInputDescriptor {
+   200	                        hint: "<preset>".to_owned(),
+   201	                        attachments: None,
+   202	                    }),
+   203	                    record_input: None,
+   204	                    handler: Arc::new(PermissionCommand {
+   205	                        service: service.clone(),
+   206	                        approval,
+   207	                        projections: projections.clone(),
+   208	                        agents,
+   209	                    }),
+   210	                },
+   211	                None,
+   212	            )
+   213	            .map_err(|error| error.to_string())?;
+   214	        Ok(Self {
+   215	            service,
+   216	            _command: command,
+   217	        })
+   218	    }

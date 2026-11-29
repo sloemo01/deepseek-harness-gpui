@@ -1,0 +1,175 @@
+{
+  "collected_at": 1795958300.474528,
+  "entries": [
+    {
+      "path": "home",
+      "type": "dir"
+    },
+    {
+      "path": "home/.anonymous-user-id",
+      "type": "file",
+      "size": 37,
+      "mtime": 1795958239.0066104
+    },
+    {
+      "path": "home/.credentials.yaml",
+      "type": "file",
+      "size": 161,
+      "mtime": 1795958239.0216026
+    },
+    {
+      "path": "home/legacy-runtime-resolution-loader.mjs",
+      "type": "file",
+      "size": 178811,
+      "mtime": 1795958238.9552512
+    },
+    {
+      "path": "home/profiles",
+      "type": "dir"
+    },
+    {
+      "path": "home/profiles/desktop",
+      "type": "dir"
+    },
+    {
+      "path": "home/profiles/desktop/desktop-backend",
+      "type": "dir"
+    },
+    {
+      "path": "home/profiles/desktop/desktop-backend/settings.json",
+      "type": "file",
+      "size": 1521,
+      "mtime": 1795958237.6805477
+    },
+    {
+      "path": "instance",
+      "type": "dir"
+    },
+    {
+      "path": "instance/instance.lock",
+      "type": "file",
+      "size": 0,
+      "mtime": 1795958237.7574453
+    },
+    {
+      "path": "project",
+      "type": "dir"
+    },
+    {
+      "path": "project/cordis.patch.yml",
+      "type": "file",
+      "size": 217,
+      "mtime": 1795958237.8038647
+    },
+    {
+      "path": "project/cordis.yml",
+      "type": "file",
+      "size": 223,
+      "mtime": 1795958237.945778
+    },
+    {
+      "path": "project/desktop-backend",
+      "type": "dir"
+    },
+    {
+      "path": "project/desktop-backend/sessions",
+      "type": "dir"
+    },
+    {
+      "path": "project/desktop-backend/settings.json",
+      "type": "file",
+      "size": 1580,
+      "mtime": 1795958239.0647418
+    },
+    {
+      "path": "project/desktop-backend/workspace",
+      "type": "dir"
+    },
+    {
+      "path": "project/desktop-backend/workspace/global.json",
+      "type": "file",
+      "size": 211,
+      "mtime": 1795958239.2704492
+    },
+    {
+      "path": "project/desktop-backend/workspace/records",
+      "type": "dir"
+    },
+    {
+      "path": "project/desktop-backend/workspace/records/b0cb765e-7487-43ed-b1e6-765ada75f1fc.json",
+      "type": "file",
+      "size": 211,
+      "mtime": 1795958239.267281
+    },
+    {
+      "path": "project/package.json",
+      "type": "file",
+      "size": 211,
+      "mtime": 1795958237.7577283
+    },
+    {
+      "path": "project/pnpm-workspace.yaml",
+      "type": "file",
+      "size": 61,
+      "mtime": 1795958237.782487
+    },
+    {
+      "path": "runtime",
+      "type": "dir"
+    },
+    {
+      "path": "runtime/package.json",
+      "type": "file",
+      "size": 69,
+      "mtime": 1795958237.6806998
+    },
+    {
+      "path": "user-data",
+      "type": "dir"
+    },
+    {
+      "path": "version-project",
+      "type": "dir"
+    },
+    {
+      "path": "version-project/.env",
+      "type": "file",
+      "size": 24,
+      "mtime": 1795958237.747095
+    },
+    {
+      "path": "web-state",
+      "type": "dir"
+    },
+    {
+      "path": "web-state/settings.json",
+      "type": "file",
+      "size": 1521,
+      "mtime": 1795958237.6806283
+    },
+    {
+      "path": "web-state/workspace",
+      "type": "dir"
+    },
+    {
+      "path": "web-state/workspace/global.json",
+      "type": "file",
+      "size": 211,
+      "mtime": 1795958237.6809573
+    },
+    {
+      "path": "web-state/workspace/records",
+      "type": "dir"
+    },
+    {
+      "path": "web-state/workspace/records/55555555-6666-4555-8666-777777777777.json",
+      "type": "file",
+      "size": 240,
+      "mtime": 1795958237.6808896
+    },
+    {
+      "path": "workspace",
+      "type": "dir"
+    }
+  ]
+}

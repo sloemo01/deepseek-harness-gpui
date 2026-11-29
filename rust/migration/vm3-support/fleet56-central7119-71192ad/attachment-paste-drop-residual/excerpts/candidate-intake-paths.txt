@@ -1,0 +1,125 @@
+rust/apps/dsh-gpui/src/main.rs:13047-13170 @ 71192adb8480ad4c6102f808a241edc620829e61
+13047:                 max_image_dimension: projection.get("maxImageDimension")?.as_u64()? as u32,
+13048:             },
+13049:         )
+13050:     }
+13051: 
+13052:     fn intake_composer_paths(&mut self, paths: &[std::path::PathBuf], cx: &mut Context<Self>) {
+13053:         self.reconcile_composer_attachment_session(cx);
+13054:         let Some(session_id) = self
+13055:             .runtime
+13056:             .read(cx)
+13057:             .active_session_id
+13058:             .as_ref()
+13059:             .map(|session| session.as_str().to_owned())
+13060:         else {
+13061:             self.runtime.update(cx, |runtime, cx| {
+13062:                 runtime.error = Some("File upload requires a connected session".to_owned());
+13063:                 cx.notify();
+13064:             });
+13065:             return;
+13066:         };
+13067:         let Some(backend) = self.host_bridge.backend.clone() else {
+13068:             self.runtime.update(cx, |runtime, cx| {
+13069:                 runtime.error = Some("File upload requires a connected Host".to_owned());
+13070:                 cx.notify();
+13071:             });
+13072:             return;
+13073:         };
+13074:         let noncontinuable_child = self
+13075:             .runtime
+13076:             .read(cx)
+13077:             .session
+13078:             .as_ref()
+13079:             .and_then(|session| session.snapshot().subagent)
+13080:             .is_some_and(|address| address.mode != api::SubagentMode::Continuable);
+13081:         if noncontinuable_child {
+13082:             let text = cx.t(ns::CONVERSATION, "attachment.dropBlocked").to_string();
+13083:             self.runtime.update(cx, |runtime, cx| {
+13084:                 runtime.error = Some(text);
+13085:                 cx.notify();
+13086:             });
+13087:             return;
+13088:         }
+13089:         let files = paths
+13090:             .iter()
+13091:             .map(|path| {
+13092:                 let media = composer_image_media_type(path);
+13093:                 IntakeFile {
+13094:                     media_type: media
+13095:                         .map(|media| media.as_str().to_owned())
+13096:                         .unwrap_or_else(|| "application/octet-stream".to_owned()),
+13097:                     bytes: std::fs::metadata(path).map(|meta| meta.len()).unwrap_or(0),
+13098:                     directory: path.is_dir(),
+13099:                 }
+13100:             })
+13101:             .collect::<Vec<_>>();
+13102:         let continuable_child = self
+13103:             .runtime
+13104:             .read(cx)
+13105:             .session
+13106:             .as_ref()
+13107:             .and_then(|session| session.snapshot().subagent)
+13108:             .is_some_and(|address| address.mode == api::SubagentMode::Continuable);
+13109:         let existing_images = self
+13110:             .composer_attachments
+13111:             .iter()
+13112:             .filter(|attachment| attachment.image)
+13113:             .collect::<Vec<_>>();
+13114:         if let Some(rejection) = intake_rejection(
+13115:             cx.global::<Catalog>().locale().code(),
+13116:             &files,
+13117:             existing_images.len(),
+13118:             existing_images
+13119:                 .iter()
+13120:                 .map(|attachment| attachment.bytes)
+13121:                 .sum(),
+13122:             continuable_child,
+13123:             self.composer_image_limits(cx),
+13124:         ) {
+13125:             self.runtime.update(cx, |runtime, cx| {
+13126:                 runtime.error = Some(rejection);
+13127:                 cx.notify();
+13128:             });
+13129:             return;
+13130:         }
+13131:         let ordinary_session = self
+13132:             .runtime
+13133:             .read(cx)
+13134:             .session
+13135:             .as_ref()
+13136:             .is_some_and(|session| session.snapshot().subagent.is_none());
+13137:         for path in paths {
+13138:             if path.is_dir() {
+13139:                 continue;
+13140:             }
+13141:             let name = path
+13142:                 .file_name()
+13143:                 .and_then(|name| name.to_str())
+13144:                 .unwrap_or("file")
+13145:                 .to_owned();
+13146:             let bytes = std::fs::metadata(path).map(|meta| meta.len()).unwrap_or(0);
+13147:             let media = composer_image_media_type(path);
+13148:             let id = uuid::Uuid::new_v4().to_string();
+13149:             let inline = media.is_some() && !ordinary_session;
+13150:             self.composer_attachments.push(NativeComposerAttachment {
+13151:                 id: id.clone(),
+13152:                 path: path.clone(),
+13153:                 name: name.clone(),
+13154:                 bytes,
+13155:                 media_type: media.map(|media| media.as_str().to_owned()),
+13156:                 image: media.is_some(),
+13157:                 receipt_id: None,
+13158:                 inline,
+13159:                 uploading: !inline,
+13160:                 progress: (!inline).then_some(0.0),
+13161:                 failure: None,
+13162:             });
+13163:             if !inline {
+13164:                 self.start_composer_attachment_upload(
+13165:                     id,
+13166:                     path.clone(),
+13167:                     name,
+13168:                     media,
+13169:                     session_id.clone(),
+13170:                     backend.clone(),

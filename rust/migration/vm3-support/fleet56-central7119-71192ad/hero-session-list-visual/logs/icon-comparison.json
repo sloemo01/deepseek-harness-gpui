@@ -1,0 +1,110 @@
+{
+  "agent-preset-outline": {
+    "exact_svg_match": true,
+    "oracle_default_size": 16,
+    "oracle_len": 1968,
+    "oracle_sha256": "9b90c605b30e6f5525a634a8456b1dba9663a23b6c418d200daa8309d558b4bf",
+    "rust_blob": "14c4abdeaa5a8c42e887fd37150aa8c155c5914f",
+    "rust_len": 1968,
+    "rust_sha256": "9b90c605b30e6f5525a634a8456b1dba9663a23b6c418d200daa8309d558b4bf"
+  },
+  "archive-outline": {
+    "exact_svg_match": true,
+    "oracle_default_size": 20,
+    "oracle_len": 679,
+    "oracle_sha256": "80988c9665ab364808d24c5856eee6830e4a0bf344cd81db44d86055e6a888b6",
+    "rust_blob": "0ff7a2569b8a2e882d2ba3dd58418788b5e30184",
+    "rust_len": 679,
+    "rust_sha256": "80988c9665ab364808d24c5856eee6830e4a0bf344cd81db44d86055e6a888b6"
+  },
+  "chevron-down-outline": {
+    "exact_svg_match": true,
+    "oracle_default_size": 14,
+    "oracle_len": 243,
+    "oracle_sha256": "70358af8f5a6a749af8064f76784878525dd9193e4202026103c6bbffb669d49",
+    "rust_blob": "24eb8ddb5cf385a84335cc0d47937ce3c9ad966c",
+    "rust_len": 243,
+    "rust_sha256": "70358af8f5a6a749af8064f76784878525dd9193e4202026103c6bbffb669d49"
+  },
+  "ellipsis-outline": {
+    "exact_svg_match": true,
+    "oracle_default_size": 16,
+    "oracle_len": 521,
+    "oracle_sha256": "fe08b1b020c452a8887c22c846ce995fce5f0e54cb2110f25a356886fc1ad1ad",
+    "rust_blob": "b3dcc611939053e93a9910c9969b172ecb5bc4b1",
+    "rust_len": 521,
+    "rust_sha256": "fe08b1b020c452a8887c22c846ce995fce5f0e54cb2110f25a356886fc1ad1ad"
+  },
+  "folder-close": {
+    "exact_svg_match": true,
+    "oracle_default_size": 16,
+    "oracle_len": 632,
+    "oracle_sha256": "cf66d4eb8451ed1974636aabe52346bdd22c8b51bcf28a10c09610cedd32a382",
+    "rust_blob": "34c5e0dc64dafcd5c58f031a29dcc53c2f748743",
+    "rust_len": 632,
+    "rust_sha256": "cf66d4eb8451ed1974636aabe52346bdd22c8b51bcf28a10c09610cedd32a382"
+  },
+  "folder-open": {
+    "exact_svg_match": true,
+    "oracle_default_size": 16,
+    "oracle_len": 1659,
+    "oracle_sha256": "bd1ce4d74bd52a70c1276a829bee36cb4234972e06cc7ca50c9e6a2491ab60a2",
+    "rust_blob": "23f5dc22ee6db880ce73c606c4ab8736f6317af3",
+    "rust_len": 1659,
+    "rust_sha256": "bd1ce4d74bd52a70c1276a829bee36cb4234972e06cc7ca50c9e6a2491ab60a2"
+  },
+  "loading-outline": {
+    "exact_svg_match": true,
+    "oracle_default_size": 16,
+    "oracle_len": 559,
+    "oracle_sha256": "7ab86ccb02ea8402840a137ac5e778c902be2a3861d40a30b85e16ad19d689a9",
+    "rust_blob": "881947eaea08b96645544b2b23dac27a8ac71cc5",
+    "rust_len": 559,
+    "rust_sha256": "7ab86ccb02ea8402840a137ac5e778c902be2a3861d40a30b85e16ad19d689a9"
+  },
+  "new-chat-outline": {
+    "exact_svg_match": true,
+    "oracle_default_size": 16,
+    "oracle_len": 822,
+    "oracle_sha256": "45725b09f70d960bb6612c0fa17d36f28baf72e632b89715e6988ebdd9413145",
+    "rust_blob": "6dc0d7fb6d290b0a47c2c3a747bddba60f2f0f72",
+    "rust_len": 822,
+    "rust_sha256": "45725b09f70d960bb6612c0fa17d36f28baf72e632b89715e6988ebdd9413145"
+  },
+  "pin-fill": {
+    "exact_svg_match": true,
+    "oracle_default_size": 16,
+    "oracle_len": 555,
+    "oracle_sha256": "018b95a0c9e5de557811a7ec571e3d4dd77adbd3144395ee4f451917510ecb96",
+    "rust_blob": "5e3e421fb90de38326fcb0d5f05e551b847b05bf",
+    "rust_len": 555,
+    "rust_sha256": "018b95a0c9e5de557811a7ec571e3d4dd77adbd3144395ee4f451917510ecb96"
+  },
+  "pin-outline": {
+    "exact_svg_match": true,
+    "oracle_default_size": 16,
+    "oracle_len": 535,
+    "oracle_sha256": "6a56b00d5b93dede5839838b86a384dd71fe114a1c2d205004cec44784c7993b",
+    "rust_blob": "fbc20be2aeccf96d1338d0d09ec87965caabe36a",
+    "rust_len": 535,
+    "rust_sha256": "6a56b00d5b93dede5839838b86a384dd71fe114a1c2d205004cec44784c7993b"
+  },
+  "triangle-right-fill": {
+    "exact_svg_match": true,
+    "oracle_default_size": 14,
+    "oracle_len": 702,
+    "oracle_sha256": "0ea489bd0a7a707754d3d18ce2b96f8cfceb1035cc3f3a5c087b966e62452214",
+    "rust_blob": "61c419db6b30432a38ddd8ac5c5b80e6b25c6cde",
+    "rust_len": 702,
+    "rust_sha256": "0ea489bd0a7a707754d3d18ce2b96f8cfceb1035cc3f3a5c087b966e62452214"
+  },
+  "unarchive-outline": {
+    "exact_svg_match": true,
+    "oracle_default_size": 20,
+    "oracle_len": 2137,
+    "oracle_sha256": "a7256f7fca6f841bfeed5243e1ae0f1c0c61b84932f15b81263f792bc69ae334",
+    "rust_blob": "93bfd006271d3e7733d80926be9fc0a058c0c85f",
+    "rust_len": 2137,
+    "rust_sha256": "a7256f7fca6f841bfeed5243e1ae0f1c0c61b84932f15b81263f792bc69ae334"
+  }
+}

@@ -1,0 +1,44 @@
+-- packages/client/ui-permission-presets/src/client/index.ts:160-205 at oracle HEAD
+   160	  const select = (preset: string): Promise<void> => controller.select(preset)
+   161	  const injected = (): PermissionRowInjected => ({
+   162	    hooks: { permission: controller.store },
+   163	    load,
+   164	    select,
+   165	  })
+   166	
+   167	  ctx.effect(() => () => { controller.dispose() }, 'ui-permission: settings row directory')
+   168	
+   169	  ctx.slots.inject('settings.general.item', () => ctx.slots.register({
+   170	    name: 'settings.general.item',
+   171	    id: 'permission',
+   172	    order: -20,
+   173	    locale: 'settings.permission',
+   174	    inject: injected,
+   175	  }, PermissionRow))
+   176	
+   177	  ctx.slots.inject('conversation.input.permission', () => ctx.slots.register({
+   178	    name: 'conversation.input.permission',
+   179	    locale: PERMISSION_ACCESS_NS,
+   180	    inject: (sessionId: SessionId): PermissionSelectInjected => ({
+   181	      hooks: { permissionCatalog: catalog.store },
+   182	      select: preset => submit(sessionId, preset),
+   183	    }),
+   184	  }, PermissionSelect))
+   185	
+   186	  ctx.effect(() => command.decorate({
+   187	    name: 'permission',
+   188	    // The Session's current value alone decides availability. A missing catalog
+   189	    // surfaces through `options()`, which keeps the picker's own retry entry
+   190	    // reachable after a failed read instead of hiding the command.
+   191	    available: session => selectionOf(sessionFor(session)) !== undefined,
+   192	    ui: {
+   193	      kind: 'popupSelect',
+   194	      options: async (session) => {
+   195	        const selection = selectionOf(sessionFor(session))
+   196	        if (selection === undefined) throw new Error('permission presets are not available on this host')
+   197	        return optionsOf(await catalog.load(), selection.currentValue, t)
+   198	      },
+   199	      onSelect: (option, session) => submit(session.sessionId, option.id).then(() => undefined),
+   200	    },
+   201	  }), 'ui-permission: /permission decoration')
+   202	}

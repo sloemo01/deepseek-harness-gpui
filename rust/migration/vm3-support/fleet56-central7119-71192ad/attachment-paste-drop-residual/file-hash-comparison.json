@@ -1,0 +1,70 @@
+{
+  "old": "973e20525b92dc7cd03d9f693c4dac30531dc9eb",
+  "candidate": "71192adb8480ad4c6102f808a241edc620829e61",
+  "files": [
+    {
+      "path": "rust/apps/dsh-gpui/src/main.rs",
+      "fleet55_sha256": "89617a1f5202334f35f2f95d1fb1ffc6883fee0e8ba3b44cbf2198b2a665f4a9",
+      "candidate_sha256": "b257e3dfda079b454972b232f0f27f16f9810d1aea01fafba791b5e468426b50",
+      "byte_identical": false,
+      "bytes": 949916
+    },
+    {
+      "path": "rust/crates/ui-prelude/src/composer_view.rs",
+      "fleet55_sha256": "5e7bd06f0dbdf7bd92e4f8ef7baee16205fbce7c22ebd148872567e1b8fb620e",
+      "candidate_sha256": "5e7bd06f0dbdf7bd92e4f8ef7baee16205fbce7c22ebd148872567e1b8fb620e",
+      "byte_identical": true,
+      "bytes": 21312
+    },
+    {
+      "path": "rust/crates/client/ui-conversation/src/units/u125a/file_intake.rs",
+      "fleet55_sha256": "c11d8479d3c6d85dc3d2bc29e2d5b383d5d4c4dd99e88bc2f53186cddbc4e179",
+      "candidate_sha256": "c11d8479d3c6d85dc3d2bc29e2d5b383d5d4c4dd99e88bc2f53186cddbc4e179",
+      "byte_identical": true,
+      "bytes": 8600
+    },
+    {
+      "path": "rust/crates/client/ui-conversation/src/units/u121a/apply.rs",
+      "fleet55_sha256": "8ea15918866e3a60bfab12f9a15daf57c545ba1e861ce72d6af77285c94e2547",
+      "candidate_sha256": "8ea15918866e3a60bfab12f9a15daf57c545ba1e861ce72d6af77285c94e2547",
+      "byte_identical": true,
+      "bytes": 24276
+    },
+    {
+      "path": "rust/crates/client/ui-conversation/src/units/u119c/input_bar.rs",
+      "fleet55_sha256": "2ce0802eca02510f8f71609274d54cfd542adc75b0ef41c02c9435e675aa3dbf",
+      "candidate_sha256": "b20f37ed4d544b9a917ccd2745eaa193e59973f982965feee22d694eb98b38cb",
+      "byte_identical": false,
+      "bytes": 51070
+    },
+    {
+      "path": "rust/crates/client/ui-attachment/src/units/u146a/view.rs",
+      "fleet55_sha256": "d9816a4c59ec595bfee91b3152aaaf007f21136d19285332c21bc615cac2f3ab",
+      "candidate_sha256": "d9816a4c59ec595bfee91b3152aaaf007f21136d19285332c21bc615cac2f3ab",
+      "byte_identical": true,
+      "bytes": 54388
+    },
+    {
+      "path": "rust/crates/client/ui-attachment/src/units/u146a/mod.rs",
+      "fleet55_sha256": "f3467192dba876e049e05bd388feeedda4aead70d1319531c973bc5275d18cc6",
+      "candidate_sha256": "f3467192dba876e049e05bd388feeedda4aead70d1319531c973bc5275d18cc6",
+      "byte_identical": true,
+      "bytes": 37667
+    },
+    {
+      "path": "rust/crates/attachment/attachment-local/src/units/u009b/canonical_store.rs",
+      "fleet55_sha256": "3ddc9ecd25f1e63f3f885672407e0b25e434adeb6d2fc802f53efbcb0203529d",
+      "candidate_sha256": "3ddc9ecd25f1e63f3f885672407e0b25e434adeb6d2fc802f53efbcb0203529d",
+      "byte_identical": true,
+      "bytes": 43494
+    },
+    {
+      "path": "rust/crates/client/file-upload/src/units/u167a/types.rs",
+      "fleet55_sha256": "15150bb48f28640354c350d396df5e1fef077e84bd117b18a8403b123d6d39bb",
+      "candidate_sha256": "15150bb48f28640354c350d396df5e1fef077e84bd117b18a8403b123d6d39bb",
+      "byte_identical": true,
+      "bytes": 6697
+    }
+  ],
+  "generated_at": "2026-11-29T13:07:01.885377Z"
+}

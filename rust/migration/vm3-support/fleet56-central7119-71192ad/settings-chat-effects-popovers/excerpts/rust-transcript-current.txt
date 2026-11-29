@@ -1,0 +1,150 @@
+-- rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1884-1935 at 71192adb8480ad4c6102f808a241edc620829e61
+  1884	pub fn render_row(
+  1885	    row: &Row,
+  1886	    interaction: Option<&TurnTailInteraction>,
+  1887	    cx: &App,
+  1888	) -> gpui::AnyElement {
+  1889	    render_row_impl(row, interaction, None, None, None, cx)
+  1890	}
+  1891	
+  1892	fn render_row_impl(
+  1893	    row: &Row,
+  1894	    interaction: Option<&TurnTailInteraction>,
+  1895	    system_prompt: Option<&SystemPromptInteraction>,
+  1896	    process: Option<&ProcessRowInteraction>,
+  1897	    question_reply: Option<&QuestionReplyInteraction>,
+  1898	    cx: &App,
+  1899	) -> gpui::AnyElement {
+  1900	    let c = cx.theme().palette;
+  1901	    match row {
+  1902	        Row::QuestionReply { data, .. } => {
+  1903	            let locale = render_locale(cx);
+  1904	            if let Some(interaction) = question_reply {
+  1905	                return question_reply_bubble(
+  1906	                    data, locale, interaction.copied, interaction.copy.clone(), cx,
+  1907	                );
+  1908	            }
+  1909	            let text = question_reply_clipboard(data, locale);
+  1910	            question_reply_bubble(
+  1911	                data,
+  1912	                locale,
+  1913	                false,
+  1914	                Rc::new(move |_, cx| {
+  1915	                    cx.write_to_clipboard(gpui::ClipboardItem::new_string(text.clone()));
+  1916	                }),
+  1917	                cx,
+  1918	            )
+  1919	        }
+  1920	        Row::TurnTail { data, .. } => {
+  1921	            let interaction =
+  1922	                interaction.expect("rendering a turn-tail row requires shell interaction state");
+  1923	            render_turn_tail_node(
+  1924	                &format!("shell-turn-tail-{}", data.turn),
+  1925	                data,
+  1926	                &interaction.view,
+  1927	                None,
+  1928	                Vec::new(),
+  1929	                None,
+  1930	                interaction.copy_action.clone(),
+  1931	                interaction.branch_action.clone(),
+  1932	                interaction.usage_toggle.clone(),
+  1933	                interaction.locale,
+  1934	                cx,
+  1935	            )
+
+-- rust/crates/client/ui-chat/src/units/u115a/transcript.rs:1937-2031 at 71192adb8480ad4c6102f808a241edc620829e61
+  1937	        Row::User {
+  1938	            seq,
+  1939	            text,
+  1940	            attachments,
+  1941	            actions_visible,
+  1942	            ..
+  1943	        } => {
+  1944	            let mut stack = div()
+  1945	                .flex()
+  1946	                .flex_col()
+  1947	                .items_end()
+  1948	                .gap(px(8.0))
+  1949	                .max_w(px(525.0));
+  1950	            if !attachments.is_empty() {
+  1951	                stack = stack.child(
+  1952	                    div()
+  1953	                        .flex()
+  1954	                        .flex_wrap()
+  1955	                        .justify_end()
+  1956	                        .gap(px(8.0))
+  1957	                        .children(attachments.iter().map(|attachment| {
+  1958	                            div()
+  1959	                                .w(px(240.0))
+  1960	                                .min_h(px(64.0))
+  1961	                                .px(px(12.0))
+  1962	                                .py(px(8.0))
+  1963	                                .rounded(px(dsh_ui_prelude::metrics::radius::LG))
+  1964	                                .border(px(0.5))
+  1965	                                .border_color(c.alias_border_l2)
+  1966	                                .bg(c.specific_input_major)
+  1967	                                .text_size(px(14.0))
+  1968	                                .line_height(px(22.0))
+  1969	                                .text_color(c.alias_label_primary)
+  1970	                                .child(attachment.clone())
+  1971	                        })),
+  1972	                );
+  1973	            }
+  1974	            if !text.is_empty() {
+  1975	                stack = stack.child(
+  1976	                    div()
+  1977	                        .max_w_full()
+  1978	                        .px(px(16.0))
+  1979	                        .py(px(10.0))
+  1980	                        .rounded(px(dsh_ui_prelude::metrics::radius::XL))
+  1981	                        .bg(c.specific_bubble)
+  1982	                        .text_color(c.alias_label_primary)
+  1983	                        .text_size(px(14.0))
+  1984	                        .line_height(px(22.0))
+  1985	                        .child(text.clone()),
+  1986	                );
+  1987	            }
+  1988	            let copy_text = text.clone();
+  1989	            let copy_action: RowCallback = Rc::new(move |_window, cx| {
+  1990	                cx.write_to_clipboard(gpui::ClipboardItem::new_string(copy_text.clone()));
+  1991	            });
+  1992	            let mut action_model =
+  1993	                MessageIconActionsModel::new(text.clone(), None, 0, MessageClockSide::Start);
+  1994	            action_model.branch = BranchAction::Hidden;
+  1995	            let actions = render_message_icon_actions(
+  1996	                &format!("transcript-user-{seq}"),
+  1997	                &action_model,
+  1998	                copy_action,
+  1999	                None,
+  2000	                Vec::new(),
+  2001	                None,
+  2002	                render_locale(cx),
+  2003	                cx,
+  2004	            );
+  2005	            let mut action_row = div().child(actions);
+  2006	            if !actions_visible {
+  2007	                action_row = action_row
+  2008	                    .opacity(0.0)
+  2009	                    .group_hover("user-message-row", |style| style.opacity(1.0));
+  2010	            }
+  2011	            div()
+  2012	                .group("user-message-row")
+  2013	                .w_full()
+  2014	                .flex()
+  2015	                .flex_col()
+  2016	                .items_end()
+  2017	                .gap(px(6.0))
+  2018	                .child(stack)
+  2019	                .child(action_row)
+  2020	                .into_any_element()
+  2021	        }
+  2022	        Row::Assistant { text, .. } => div()
+  2023	            .flex()
+  2024	            .flex_col()
+  2025	            .gap(px(16.0))
+  2026	            .min_w_0()
+  2027	            .text_color(c.alias_label_primary)
+  2028	            .text_size(px(14.0))
+  2029	            .line_height(px(24.0))
+  2030	            .child(markdown_document(text, None, cx))
+  2031	            .into_any_element(),

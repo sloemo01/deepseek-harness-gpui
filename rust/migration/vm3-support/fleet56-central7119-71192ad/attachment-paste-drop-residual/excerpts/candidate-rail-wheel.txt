@@ -1,0 +1,32 @@
+rust/crates/client/ui-attachment/src/units/u146a/view.rs:1284-1314 @ 71192adb8480ad4c6102f808a241edc620829e61
+1284:             .track_scroll(&self.rail_scroll)
+1285:             .on_scroll_wheel(cx.listener(
+1286:                 |this, event: &dsh_ui_prelude::gpui::ScrollWheelEvent, _, cx| {
+1287:                     use dsh_ui_prelude::gpui::ScrollDelta;
+1288:                     let (delta_x, delta_y, mode) = match event.delta {
+1289:                         ScrollDelta::Pixels(delta) => (
+1290:                             f32::from(delta.x),
+1291:                             f32::from(delta.y),
+1292:                             super::WheelDeltaMode::Pixel,
+1293:                         ),
+1294:                         ScrollDelta::Lines(delta) => {
+1295:                             (delta.x, delta.y, super::WheelDeltaMode::Line)
+1296:                         }
+1297:                     };
+1298:                     let client_width: f32 = this.rail_scroll.bounds().size.width.into();
+1299:                     let step = if delta_y == 0. && delta_x != 0. {
+1300:                         Some(delta_x)
+1301:                     } else {
+1302:                         super::rail_wheel_step(delta_x, delta_y, mode, client_width)
+1303:                     };
+1304:                     if let Some(step) = step {
+1305:                         let offset = this.rail_scroll.offset();
+1306:                         this.rail_scroll
+1307:                             .set_offset(point(offset.x - px(step), offset.y));
+1308:                         cx.stop_propagation();
+1309:                         cx.notify();
+1310:                     }
+1311:                 },
+1312:             ))
+1313:             .children(self.items.iter().map(|item| self.item(item, cx)));
+1314:         let mut rail = div()
