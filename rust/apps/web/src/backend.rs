@@ -2658,6 +2658,9 @@ impl BrowserBackend {
         );
         let profile_commands = profile.as_ref().and_then(|(profile, _)| profile.get("commands"));
         let profile_llm = profile.as_ref().and_then(|(profile, _)| profile.get::<LlmRuntime>("llm"));
+        let profile_plugin_manager = profile
+            .as_ref()
+            .and_then(|(profile, _)| profile.get::<PluginManager>("pluginManager"));
         let preset_dispatcher = if let Some((profile, dispatcher)) = profile {
             let system_prompt = profile.get::<SystemPrompt>("systemPrompt").ok_or("web profile has no systemPrompt service")?;
             turn_composition = turn_composition.with_system_prompt(system_prompt);
@@ -2706,7 +2709,10 @@ impl BrowserBackend {
         let agent_host = composition.host.clone();
         let command_port = composition.command_port.clone();
         let plugin_manager = if options.compose_plugin_manager {
-            Some(open_web_plugin_manager(state_root)?)
+            match profile_plugin_manager {
+                Some(manager) => Some(manager),
+                None => Some(open_web_plugin_manager(state_root)?),
+            }
         } else {
             None
         };

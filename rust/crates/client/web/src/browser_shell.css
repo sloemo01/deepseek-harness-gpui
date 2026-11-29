@@ -9130,6 +9130,12 @@ body .dsh-ap-dialog-scrim { z-index: 1001; }
 .st-pluginGroup h3 { margin:0; font-size:14px; line-height:20px; font-weight:500; }
 .st-pluginGroup ul { margin:8px 0 0; padding:0; list-style:none; }
 .st-pluginEntryCard { flex-direction:row; align-items:center; border:0; background:none; padding:8px 0; }
+.st-pluginEntryText { flex:1; min-width:0; overflow-wrap:anywhere; }
+.st-pluginActions { display:flex; gap:8px; flex-wrap:wrap; }
+.st-pluginInstall { display:grid; gap:12px; padding:14px 16px; border:.5px solid var(--dsw-alias-settings-card-stroke); border-radius:var(--dsw-radius-xl); }
+.st-pluginInstall h3,.st-pluginInstall p { margin:0; }
+.st-pluginInstall label { display:grid; gap:6px; }
+.st-pluginInstall input { min-width:0; font:inherit; color:inherit; background:var(--dsw-alias-bg-layer-2); border:.5px solid var(--dsw-alias-border-l2); border-radius:var(--dsw-radius-sm); padding:6px 8px; }
 .st-pluginRowIcon { display:grid; place-items:center; flex:none; width:48px; height:48px; border:.5px solid var(--dsw-alias-border-l2); border-radius:var(--dsw-radius-xl,10px); }
 .sb-panelRow[aria-current="page"] { background:var(--dsw-alias-bg-layer-2); }
 .st-pluginEntryText p,.st-remoteDescription,.st-remoteCaution p { margin:4px 0 0; color:var(--dsw-alias-label-secondary); font-size:12px; line-height:18px; }
