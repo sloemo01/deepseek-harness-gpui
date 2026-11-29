@@ -3219,7 +3219,7 @@ impl BrowserBackend {
                 })
             })
             .transpose()?;
-        let bundled_skill_dir = crate::skill_assets::materialize_skill_assets(state_root)?;
+        let skill_assets = crate::skill_assets::materialize_skill_assets(state_root)?;
         let recommendation_catalogs = {
             let official_root = state_root.to_path_buf();
             let pages_root = state_root.to_path_buf();
@@ -3233,8 +3233,11 @@ impl BrowserBackend {
                 }),
             }
         };
-        let browser_skills =
-            crate::skills::BrowserSkills::new(&bundled_skill_dir, recommendation_catalogs)?;
+        let browser_skills = crate::skills::BrowserSkills::new(
+            &skill_assets.bundled,
+            &skill_assets.office,
+            recommendation_catalogs,
+        )?;
         let (tool_registry, live_presets, builtin_tool_registrations) =
             match standalone_tooling.or(options.profile_tooling) {
                 Some(profile) => {
@@ -12056,7 +12059,10 @@ mod tests {
             .await
             .expect("first catalog succeeds");
         assert_eq!(first["default"]["model"], json!("alpha"));
-        assert_eq!(first["routableProviders"], json!(["fixture"]));
+        // The executable fallback route is genuinely routable in every
+        // deployment whose turn composer serves it, so the catalog admits it
+        // after the profile-registered providers.
+        assert_eq!(first["routableProviders"], json!(["fixture", "nvidia-nim"]));
         assert_eq!(first["groups"][0]["name"], json!("Fixture provider"));
         assert_eq!(
             first["groups"][0]["models"][0]["id"],
