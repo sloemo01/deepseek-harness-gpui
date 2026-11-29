@@ -22154,6 +22154,32 @@ mod tests {
     }
 
     #[gpui::test]
+    async fn appearance_cards_share_a_row_or_stack_together(cx: &mut gpui::TestAppContext) {
+        cx.update(|cx| dsh_ui_prelude::init(cx, Appearance::Light, Locale::En));
+        let (_, cx) = cx.add_window_view(|_, cx| {
+            ThemeAppearanceRow::new(ThemeRuntime::new(None, false, None), "en", cx)
+        });
+        let bounds = |cx: &mut gpui::VisualTestContext| {
+            ["appearance-light", "appearance-dark", "appearance-system"]
+                .map(|name| cx.debug_bounds(name).expect("appearance card"))
+        };
+
+        cx.simulate_resize(gpui::size(px(480.0), px(400.0)));
+        cx.run_until_parked();
+        let [light, dark, system] = bounds(cx);
+        assert_eq!(light.origin.y, dark.origin.y, "{light:?} {dark:?} {system:?}");
+        assert_eq!(dark.origin.y, system.origin.y);
+        assert!(light.origin.x < dark.origin.x && dark.origin.x < system.origin.x);
+
+        cx.simulate_resize(gpui::size(px(330.0), px(400.0)));
+        cx.run_until_parked();
+        let [light, dark, system] = bounds(cx);
+        assert_eq!(light.origin.x, dark.origin.x);
+        assert_eq!(dark.origin.x, system.origin.x);
+        assert!(light.origin.y < dark.origin.y && dark.origin.y < system.origin.y);
+    }
+
+    #[gpui::test]
     async fn shell_hero_composer_layout_uses_conversation_width(cx: &mut gpui::TestAppContext) {
         let tokio_runtime = tokio::runtime::Runtime::new().expect("tokio runtime");
         cx.update(|cx| dsh_ui_prelude::init(cx, Appearance::Light, Locale::En));
