@@ -2,7 +2,6 @@
 
 use super::signal::CancelToken;
 use super::types::{SubprocessPlatform, SubprocessTerminalEnvironment, TerminalShell};
-use std::collections::BTreeMap;
 use std::error::Error;
 use std::fmt::{Display, Formatter};
 
@@ -39,6 +38,27 @@ impl Display for ShellResolutionError {
 
 impl Error for ShellResolutionError {}
 
+#[cfg(unix)]
+fn account_login_shell() -> Option<String> {
+    let passwd = unsafe { libc::getpwuid(libc::geteuid()) };
+    if passwd.is_null() {
+        return None;
+    }
+    let shell = unsafe { (*passwd).pw_shell };
+    if shell.is_null() {
+        return None;
+    }
+    let shell = unsafe { std::ffi::CStr::from_ptr(shell) }
+        .to_string_lossy()
+        .into_owned();
+    (!shell.is_empty()).then_some(shell)
+}
+
+#[cfg(not(unix))]
+fn account_login_shell() -> Option<String> {
+    None
+}
+
 /// Resolve the configured shell or the execution environment's default shell.
 pub async fn resolve_shell(
     runtime: &dyn TerminalShellRuntime,
@@ -52,11 +72,24 @@ pub async fn resolve_shell(
         Some(shell) => shell.clone(),
         None => {
             let environment = runtime.terminal_environment(cancellation).await?;
+            let login_shell = if environment.default_shell.is_none()
+                && environment.platform == SubprocessPlatform::Posix
+            {
+                account_login_shell()
+            } else {
+                None
+            };
             let fallback = match environment.platform {
                 SubprocessPlatform::Windows => "cmd.exe",
                 SubprocessPlatform::Posix => "/bin/sh",
             };
-            shell_profile(environment.default_shell.as_deref().unwrap_or(fallback))
+            shell_profile(
+                environment
+                    .default_shell
+                    .as_deref()
+                    .or(login_shell.as_deref())
+                    .unwrap_or(fallback),
+            )
         }
     };
     let resolved = runtime
@@ -126,17 +159,22 @@ pub async fn discover_shells(
     cancellation: &CancelToken,
 ) -> Result<Vec<TerminalShell>, ShellResolutionError> {
     let preferred = resolve_shell(runtime, configured, cancellation).await?;
-    let mut shells = BTreeMap::new();
-    shells.insert(shell_kind(&preferred.path), preferred);
+    let mut shells = vec![preferred];
     for candidate in candidates {
         let result = resolve_shell(runtime, Some(&shell_profile(candidate)), cancellation).await;
         if is_not_found(&result) {
             continue;
         }
         let shell = result?;
-        shells.entry(shell_kind(&shell.path)).or_insert(shell);
+        let kind = shell_kind(&shell.path);
+        if !shells
+            .iter()
+            .any(|existing| shell_kind(&existing.path) == kind)
+        {
+            shells.push(shell);
+        }
     }
-    Ok(shells.into_values().collect())
+    Ok(shells)
 }
 
 #[cfg(test)]
@@ -161,5 +199,72 @@ mod tests {
         ];
         assert_eq!(find_shell(&shells, "ZSH.EXE").unwrap().path, "/bin/zsh");
         assert_eq!(find_shell(&shells, "cMd").unwrap().name, "cmd.exe");
+    }
+
+    struct StaticRuntime {
+        default_shell: Option<&'static str>,
+    }
+
+    #[dsh_prelude::async_trait]
+    impl TerminalShellRuntime for StaticRuntime {
+        async fn terminal_environment(
+            &self,
+            _cancellation: &CancelToken,
+        ) -> Result<SubprocessTerminalEnvironment, ShellResolutionError> {
+            Ok(SubprocessTerminalEnvironment {
+                platform: SubprocessPlatform::Posix,
+                default_shell: self.default_shell.map(str::to_owned),
+            })
+        }
+
+        async fn resolve_executable(
+            &self,
+            executable: &str,
+            _cancellation: &CancelToken,
+        ) -> Result<Option<String>, ShellResolutionError> {
+            Ok(Some(executable.to_owned()))
+        }
+    }
+
+    #[tokio::test]
+    async fn posix_default_uses_login_shell_before_sh() {
+        let runtime = StaticRuntime {
+            default_shell: None,
+        };
+        let shell = resolve_shell(&runtime, None, &CancelToken::new())
+            .await
+            .unwrap();
+        let expected = account_login_shell().unwrap_or_else(|| "/bin/sh".to_owned());
+        assert_eq!(shell.path, expected);
+        assert_eq!(shell.args, vec!["-i"]);
+    }
+
+    #[tokio::test]
+    async fn reported_environment_shell_wins_over_login_shell() {
+        let runtime = StaticRuntime {
+            default_shell: Some("/environment/shell"),
+        };
+        let shell = resolve_shell(&runtime, None, &CancelToken::new())
+            .await
+            .unwrap();
+        assert_eq!(shell.path, "/environment/shell");
+    }
+
+    #[tokio::test]
+    async fn discovery_preserves_oracle_insertion_order() {
+        let runtime = StaticRuntime {
+            default_shell: Some("/bin/zsh"),
+        };
+        let candidates = ["bash".to_owned(), "zsh".to_owned(), "fish".to_owned()];
+        let shells = discover_shells(&runtime, None, &candidates, &CancelToken::new())
+            .await
+            .unwrap();
+        assert_eq!(
+            shells
+                .iter()
+                .map(|shell| shell.path.as_str())
+                .collect::<Vec<_>>(),
+            vec!["/bin/zsh", "bash", "fish"]
+        );
     }
 }

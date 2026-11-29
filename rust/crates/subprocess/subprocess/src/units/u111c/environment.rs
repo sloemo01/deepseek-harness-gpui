@@ -181,6 +181,29 @@ pub fn scrubbed_parent_env() -> BTreeMap<OsString, OsString> {
     )
 }
 
+/// Read the account shell through the passwd record exposed by Node's
+/// `os.userInfo().shell` on POSIX.
+#[cfg(unix)]
+pub fn account_login_shell() -> Option<String> {
+    let passwd = unsafe { libc::getpwuid(libc::geteuid()) };
+    if passwd.is_null() {
+        return None;
+    }
+    let shell = unsafe { (*passwd).pw_shell };
+    if shell.is_null() {
+        return None;
+    }
+    let shell = unsafe { std::ffi::CStr::from_ptr(shell) }
+        .to_string_lossy()
+        .into_owned();
+    (!shell.is_empty()).then_some(shell)
+}
+
+#[cfg(not(unix))]
+pub fn account_login_shell() -> Option<String> {
+    None
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

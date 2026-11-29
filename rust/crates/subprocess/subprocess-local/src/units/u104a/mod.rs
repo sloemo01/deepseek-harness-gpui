@@ -109,7 +109,9 @@ pub mod runner_protocol;
 pub mod shell_activity;
 
 pub use environment::{
-    DSH_ENV_PREFIX, child_env, scrub_env, scrubbed_parent_env, sensitive_env_name,
+    DSH_ENV_PREFIX, account_login_shell, child_env, local_terminal_environment, scrub_env,
+    scrubbed_parent_env, sensitive_env_name, terminal_child_environment,
+    terminal_environment_selection,
 };
 pub use output::{CollectedOutput, CollectorRead, OutputCollector, SpillOptions};
 pub use process_inspector::{
