@@ -2092,8 +2092,9 @@ impl OfficialCatalogFacade for RustOfficialCatalog {
     }
 
     fn optional_bundles(&self) -> BTreeSet<String> {
-        dsh_util_official_bundles::units::u072b::ON_DEMAND_BUNDLES
+        dsh_util_official_bundles::units::u072b::OPTIONAL_BUNDLES
             .iter()
+            .chain(dsh_util_official_bundles::units::u072b::ON_DEMAND_BUNDLES)
             .map(|name| (*name).to_owned())
             .collect()
     }
@@ -2650,6 +2651,26 @@ mod tests {
         for file in ["package.json", "cordis.yml"] {
             fs::copy(source.join(file), target.join(file)).expect("copy profile bundle payload");
         }
+    }
+
+    #[tokio::test]
+    async fn shipped_official_optional_bundle_can_be_enabled_without_installing() {
+        let (root, mut config) = fixture();
+        let name = "@deepseek-ai/dsh-experimental-voice-input-bundle";
+        write_bundle(&root, name);
+        fs::write(
+            &config.install_anchor,
+            serde_json::json!({"dependencies": { (name): "0.1.0" }}).to_string(),
+        )
+        .unwrap();
+        config.optional_bundles = RustOfficialCatalog.optional_bundles();
+        let manager = PluginManager::new(config);
+        let row = manager.list_bundles().unwrap().into_iter().find(|row| row.name == name).unwrap();
+        assert!(row.official && row.optional && !row.installed && !row.enabled);
+        assert_eq!(row.availability, BundleAvailability::Installation);
+        manager.set_bundle_enabled(name, true).await.unwrap();
+        let row = manager.list_bundles().unwrap().into_iter().find(|row| row.name == name).unwrap();
+        assert!(row.enabled && !row.installed);
     }
 
     fn select_bundle(root: &tempfile::TempDir, name: &str, installed: bool) {
