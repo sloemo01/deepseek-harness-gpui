@@ -10,7 +10,7 @@ use axum::{
 };
 use dsh_api_gateway::unary::{
     API_PATH, RpcResult as WireRpcResult, ServerResponse, ServerResponseBody, check_unary_http,
-    parse_body, parse_client_request,
+    endpoint_from_path, parse_body, parse_client_request,
 };
 use dsh_api_gateway::units::u001::host_api::TypertGatewayRuntime;
 use dsh_api_gateway::units::u001::stream_server::{
@@ -184,10 +184,27 @@ pub(crate) async fn handle(State(state): State<Arc<HostState>>, request: Request
     // a native unary adapter for endpoints that have no webserver owner, but it
     // must not shadow an explicitly registered plugin route such as
     // `/api/bili-duty` or `/api/dsh-free-search-settings/describe`.
-    if state
-        .webserver()
-        .is_some_and(|webserver| webserver.has_named_route(request.uri().path()))
-    {
+    let path = request.uri().path();
+    let delegate_to_webserver = state.webserver().is_some_and(|webserver| {
+        let Some(owner) = webserver.matching_named_route_path(path) else {
+            return false;
+        };
+        if owner != API_PATH {
+            return true;
+        }
+        let Some(endpoint) = endpoint_from_path(API_PATH, path) else {
+            return true;
+        };
+        // The generic Connection `/api` prefix owns endpoints only while the
+        // composition Gateway claims them. During the native migration the
+        // desktop command plane is the fallback implementation for unclaimed
+        // endpoints; a later legacy or native composition registration always
+        // wins this branch. Longer plugin prefixes remain webserver-owned.
+        state
+            .composition_gateway()
+            .is_some_and(|gateway| gateway.claims_endpoint(endpoint))
+    });
+    if delegate_to_webserver {
         return crate::serve_webserver_route(state, request).await;
     }
     let (parts, body) = request.into_parts();

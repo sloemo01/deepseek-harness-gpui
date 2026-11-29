@@ -1223,12 +1223,26 @@ impl WebServer {
     /// must be able to distinguish a real plugin/connection route from the
     /// fallback owner without reimplementing the oracle's longest-prefix match.
     pub fn has_named_route(&self, pathname: &str) -> bool {
+        self.matching_named_route_path(pathname).is_some()
+    }
+
+    /// The exact or longest prefix registration naming this path, excluding the
+    /// fallback seat. Returning the owned path keeps the route table lock
+    /// scoped to this lookup while letting the Host distinguish the generic
+    /// `/api` Connection prefix from a more specific plugin owner.
+    pub fn matching_named_route_path(&self, pathname: &str) -> Option<String> {
         let tables = self.tables.lock().expect("webserver route mutex poisoned");
-        tables.exact.contains_key(pathname)
-            || tables
-                .prefixes
-                .keys()
-                .any(|prefix| pathname == prefix || pathname.starts_with(&format!("{prefix}/")))
+        if tables.exact.contains_key(pathname) {
+            return Some(pathname.to_owned());
+        }
+        tables
+            .prefixes
+            .keys()
+            .filter(|prefix| {
+                pathname == prefix.as_str() || pathname.starts_with(&format!("{prefix}/"))
+            })
+            .max_by_key(|prefix| prefix.len())
+            .cloned()
     }
 
     /// Read the response an HTTP request for the same URL would receive, as
