@@ -8757,15 +8757,47 @@ struct BrowserPluginBundle {
     name: String,
     official: bool,
     installed: bool,
+    enabled: bool,
+    read_only_reason: Option<String>,
+    install_target: Option<BrowserPluginInstallTarget>,
     listed_by_default: Option<bool>,
     description: Option<String>,
     meta: Option<Value>,
+}
+
+#[derive(Clone, serde::Deserialize)]
+struct BrowserPluginInstallTarget {
+    spec: String,
+}
+
+#[derive(Clone, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct BrowserPluginEntry {
+    entry_id: String,
+    module_name: String,
+    enabled: bool,
+    patch_id: Option<String>,
+    read_only_reason: Option<String>,
+    meta: Option<Value>,
+}
+
+fn plugin_metadata(meta: Option<&Value>, key: &str, locale: &str) -> Option<String> {
+    let text = meta?.get(key)?;
+    text.as_str()
+        .or_else(|| text.get(locale).and_then(Value::as_str))
+        .or_else(|| text.get("en").and_then(Value::as_str))
+        .map(str::to_owned)
 }
 
 #[component]
 fn PluginsPage(state: ShellState) -> impl IntoView {
     let refresh = RwSignal::new(0_u32);
     let more = RwSignal::new(false);
+    let install_open = RwSignal::new(false);
+    let spec = RwSignal::new(String::new());
+    let busy = RwSignal::new(false);
+    let outcome = RwSignal::new(None::<&'static str>);
+    let install_target = RwSignal::new(None::<String>);
     let bundles = LocalResource::new(move || {
         refresh.track();
         async {
@@ -8773,14 +8805,82 @@ fn PluginsPage(state: ShellState) -> impl IntoView {
             serde_json::from_value::<Vec<BrowserPluginBundle>>(value).map_err(|error| error.to_string())
         }
     });
+    let inventory = LocalResource::new(move || {
+        refresh.track();
+        async {
+            let value = unary_call("pluginManager/listPlugins", json!({})).await?;
+            serde_json::from_value::<Vec<BrowserPluginEntry>>(value).map_err(|error| error.to_string())
+        }
+    });
     let copy = move |key: &str| settings_copy(&state.locale.get(), "pluginManager", key);
+    let change = move |method: &'static str, args: Value| {
+        if busy.get_untracked() { return; }
+        busy.set(true);
+        outcome.set(None);
+        wasm_bindgen_futures::spawn_local(async move {
+            let result = unary_call(method, args).await;
+            let status = match result.as_ref().ok().and_then(|value| value["application"].as_str()) {
+                Some("applied") => None,
+                Some("restart-required") => Some("restartNotice"),
+                Some("overridden") => Some("statusNotRunning"),
+                _ => Some("statusProblem"),
+            };
+            if result.as_ref().ok().and_then(|value| value["application"].as_str())
+                .is_some_and(|value| matches!(value, "applied" | "restart-required" | "overridden")) {
+                let _ = install_open.try_set(false);
+                let _ = refresh.try_update(|value| *value += 1);
+            }
+            let _ = outcome.try_set(status);
+            let _ = busy.try_set(false);
+        });
+    };
+    let start_install = move |target: Option<String>| {
+        spec.set(target.clone().unwrap_or_default());
+        install_target.set(target);
+        outcome.set(None);
+        install_open.set(true);
+    };
     view! {
         <div class="st-pluginsPage" data-settings-section-view="plugins">
           <div class="st-pluginsPageContents">
             <header class="st-pluginsHeading">
                 <SettingsSectionHeading title=copy("title") intro=copy("intro")/>
-                <button type="button" class="st-outlineButton" on:click=move |_| refresh.update(|value| *value += 1)>{move || copy("refresh")}</button>
+                <div class="st-pluginActions">
+                    <button type="button" class="st-outlineButton" disabled=move || busy.get() on:click=move |_| refresh.update(|value| *value += 1)>{move || copy("refresh")}</button>
+                    <button type="button" class="st-outlineButton" disabled=move || busy.get() on:click=move |_| start_install(None)>{move || copy("addPlugin")}</button>
+                </div>
             </header>
+            <Show when=move || install_open.get()>
+                <form class="st-pluginInstall" aria-label=move || copy("installTitle")
+                    on:submit=move |event| {
+                        event.prevent_default();
+                        let input = spec.get_untracked();
+                        let input = input.trim();
+                        if !input.is_empty() {
+                            change("pluginManager/installBundle", json!({"spec": input}));
+                        }
+                    }>
+                    <h3>{move || copy("installTitle")}</h3>
+                    <label>{move || copy("installSpecLabel")}
+                        <input type="text" autofocus prop:value=move || spec.get()
+                            readonly=move || install_target.get().is_some()
+                            disabled=move || busy.get()
+                            on:input=move |event| spec.set(event_target_value(&event))/>
+                    </label>
+                    <p>{move || copy("installGuideSafety")}</p>
+                    <div class="st-pluginActions">
+                        <button type="button" class="st-outlineButton" disabled=move || busy.get()
+                            on:click=move |_| install_open.set(false)>{move || copy("cancel")}</button>
+                        <button type="submit" class="st-primaryButton" disabled=move || busy.get() || spec.with(|s| s.trim().is_empty())>{move || copy("installRun")}</button>
+                    </div>
+                </form>
+            </Show>
+            {move || outcome.get().map(|key| {
+                let message = if key == "restartNotice" {
+                    copy(key).replace("{reason}", &copy("restartReasonNoHmr"))
+                } else { copy(key) };
+                view! { <p role=if key == "statusProblem" { "alert" } else { "status" }>{message}</p> }
+            })}
             {move || match bundles.get() {
                 None => view! { <p role="status">{copy("loading")}</p> }.into_any(),
                 Some(Err(_)) => view! { <p role="alert">{copy("refreshError")}</p> }.into_any(),
@@ -8791,15 +8891,30 @@ fn PluginsPage(state: ShellState) -> impl IntoView {
                     let group = |official| rows.iter().filter(|row| row.official == official
                         && (if official { show_more || row.listed_by_default != Some(false) } else { row.installed }))
                         .map(|row| {
-                            let localized = |key: &str| row.meta.as_ref().and_then(|meta| meta.get(key)).and_then(|text| {
-                                text.as_str().or_else(|| text.get(&locale).and_then(Value::as_str))
-                                    .or_else(|| text.get("en").and_then(Value::as_str))
-                            }).map(str::to_owned);
+                            let localized = |key: &str| plugin_metadata(row.meta.as_ref(), key, &locale);
                             let title = localized("title").unwrap_or_else(|| row.name.clone());
                             let description = localized("description").or_else(|| row.description.clone());
+                            let label = title.clone();
+                            let name = row.name.clone();
+                            let enabled = row.enabled;
+                            let read_only = row.read_only_reason.is_some();
+                            let installed = row.installed;
+                            let target = row.install_target.clone();
                             view! {
                                 <li class="st-pluginEntryCard"><span class="st-pluginRowIcon" aria-hidden="true">{plugin_icon(22)}</span>
                                     <div class="st-pluginEntryText"><h3>{title}</h3>{description.map(|description| view! { <p>{description}</p> })}</div>
+                                    {if installed {
+                                        view! { <input type="checkbox" role="switch" aria-label=label
+                                            disabled=move || busy.get() || read_only prop:checked=enabled
+                                            on:change=move |event| {
+                                                let next = event_target_checked(&event);
+                                                event_target::<web_sys::HtmlInputElement>(&event).set_checked(enabled);
+                                                change("pluginManager/setBundleEnabled", json!({"name": name, "enabled": next}));
+                                            }/> }.into_any()
+                                    } else {
+                                        target.map(|target| view! { <button type="button" class="st-outlineButton" disabled=move || busy.get()
+                                            on:click=move |_| start_install(Some(target.spec.clone()))>{move || copy("installRun")}</button> }).into_any()
+                                    }}
                                 </li>
                             }
                         }).collect_view();
@@ -8815,6 +8930,38 @@ fn PluginsPage(state: ShellState) -> impl IntoView {
                         })}
                     }.into_any()
                 }
+            }}
+            {move || match inventory.get() {
+                Some(Ok(rows)) if !rows.is_empty() => {
+                    let locale = state.locale.get();
+                    view! {
+                        <section class="st-pluginGroup">
+                            <h3>{copy("partsLabel")}</h3>
+                            <ul>{rows.into_iter().map(|row| {
+                                let title = plugin_metadata(row.meta.as_ref(), "title", &locale)
+                                    .unwrap_or(row.module_name);
+                                let label = title.clone();
+                                let enabled = row.enabled;
+                                let read_only = row.read_only_reason.is_some() || row.patch_id.is_none();
+                                let id = row.entry_id;
+                                view! {
+                                    <li class="st-pluginEntryCard">
+                                        <div class="st-pluginEntryText"><h3>{title}</h3></div>
+                                        <input type="checkbox" role="switch" aria-label=label
+                                            disabled=move || busy.get() || read_only prop:checked=enabled
+                                            on:change=move |event| {
+                                                let next = event_target_checked(&event);
+                                                event_target::<web_sys::HtmlInputElement>(&event).set_checked(enabled);
+                                                change("pluginManager/setPluginEnabled", json!({"id": id, "enabled": next}));
+                                            }/>
+                                    </li>
+                                }
+                            }).collect_view()}</ul>
+                        </section>
+                    }.into_any()
+                }
+                Some(Err(_)) => view! { <p role="alert">{copy("refreshError")}</p> }.into_any(),
+                _ => ().into_any(),
             }}
           </div>
         </div>
