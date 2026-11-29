@@ -511,6 +511,40 @@ pub struct JsWebIndexTapCapture {
     pub callback_id: String,
 }
 
+/// One `webServer.registerUpgrade` call captured from a JS plugin.
+///
+/// The upgrade handler closure stays live in the bridge backend under
+/// `callback_id`. `path` is the oracle exact pathname and `auth` the static
+/// oracle policy projection, resolved exactly like [`JsWebRouteCapture`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JsWebUpgradeCapture {
+    pub callback_id: String,
+    pub path: String,
+    #[serde(default)]
+    pub auth: Option<String>,
+}
+
+/// One admitted upgrade projected into the bridge backend for a captured
+/// upgrade handler.
+///
+/// Carries the serializable half of the oracle upgrade dispatch: the request
+/// target, method, and headers. The oracle handler also receives the upgraded
+/// socket and head bytes; the native upgrade facade is byte-stream
+/// ownership-neutral and no socket transport integration exists yet, so the
+/// socket cannot cross and is not represented here.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JsWebUpgradeRequest {
+    pub method: String,
+    pub url: String,
+    #[serde(default)]
+    pub headers: Vec<(String, String)>,
+    /// Base64 bytes the transport already read past the HTTP headers.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub head_base64: Option<String>,
+}
+
 /// Native mirror sink for captured JS web route registrations.
 ///
 /// Implemented by the canonical host-webserver owner (see
@@ -524,6 +558,16 @@ pub trait JsWebRouteMirror: Send + Sync {
     fn mirror_route(
         &self,
         capture: &JsWebRouteCapture,
+        bridge: Arc<dyn JsBridge>,
+    ) -> Result<(), String>;
+
+    /// Mirror one captured upgrade registration into the native webserver
+    /// upgrade table. The implementation retains the registration ownership
+    /// for exactly the native runtime lifetime and dispatches admitted
+    /// upgrades back through `bridge`.
+    fn mirror_upgrade(
+        &self,
+        capture: &JsWebUpgradeCapture,
         bridge: Arc<dyn JsBridge>,
     ) -> Result<(), String>;
 
@@ -565,6 +609,8 @@ pub struct JsActivation {
     pub web_route_captures: Vec<JsWebRouteCapture>,
     #[serde(default)]
     pub web_index_tap_captures: Vec<JsWebIndexTapCapture>,
+    #[serde(default)]
+    pub web_upgrade_captures: Vec<JsWebUpgradeCapture>,
 }
 
 /// Outcome of disposing one JS plugin activation.
@@ -662,6 +708,30 @@ pub trait JsBridge: Send + Sync {
             operation: "invoke_web_route",
             reason: format!(
                 "{} backend does not capture web route callbacks",
+                self.backend_name()
+            ),
+        })
+    }
+
+    /// Invoke one captured upgrade handler inside the bridge backend.
+    ///
+    /// In the oracle the handler runs in-process against the live upgraded
+    /// socket; here the serializable request facts cross into the worker and
+    /// the worker's own JavaScript closure performs the oracle's negotiation
+    /// behavior. The socket itself cannot cross the bridge: the native
+    /// upgrade facade is byte-stream ownership-neutral and no socket
+    /// transport integration exists yet, so this invocation carries every
+    /// fact the native facade itself exposes.
+    async fn invoke_web_upgrade(
+        &self,
+        callback_id: &str,
+        request: JsWebUpgradeRequest,
+    ) -> Result<(), JsBridgeError> {
+        let _ = (callback_id, request);
+        Err(JsBridgeError::BridgeUnavailable {
+            operation: "invoke_web_upgrade",
+            reason: format!(
+                "{} backend does not capture web upgrade callbacks",
                 self.backend_name()
             ),
         })
@@ -1056,7 +1126,8 @@ impl Plugin for JsBridgePlugin {
             }
         }
         if (!activation.web_route_captures.is_empty()
-            || !activation.web_index_tap_captures.is_empty())
+            || !activation.web_index_tap_captures.is_empty()
+            || !activation.web_upgrade_captures.is_empty())
             && let Some(mirror) =
                 ctx.get_str::<JsWebRouteMirrorService>(JS_WEB_ROUTE_MIRROR_SERVICE_KEY)
         {
@@ -1070,6 +1141,12 @@ impl Plugin for JsBridgePlugin {
                 mirror
                     .0
                     .mirror_index_tap(capture, facade.bridge().clone())
+                    .map_err(anyhow::Error::msg)?;
+            }
+            for capture in &activation.web_upgrade_captures {
+                mirror
+                    .0
+                    .mirror_upgrade(capture, facade.bridge().clone())
                     .map_err(anyhow::Error::msg)?;
             }
         }
