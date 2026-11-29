@@ -73,6 +73,7 @@ dsh-client-shortcuts = { path = "../../crates/client/shortcuts" }
 dsh-client-ui-shortcuts = { path = "../../crates/client/ui-shortcuts" }
 dsh-client-store = { path = "../../crates/client/store" }
 dsh-client-remote-connection = { path = "../../crates/client/remote-connection" }
+notify = "8"
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
@@ -83,3 +84,4 @@ objc = "0.2"
 
 [dev-dependencies]
 gpui = { workspace = true, features = ["test-support"] }
+tempfile = "3"
