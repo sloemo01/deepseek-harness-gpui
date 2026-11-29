@@ -28,9 +28,9 @@
 
 use std::rc::Rc;
 
-use dsh_ui_prelude::gpui::{App, Div, Stateful, Window, prelude::*};
+use dsh_ui_prelude::gpui::{prelude::*, App, Div, Stateful, Window};
 use dsh_ui_prelude::metrics::radius;
-use dsh_ui_prelude::{ActiveTheme, FocusRing, Locale, div, icon, px};
+use dsh_ui_prelude::{div, icon, px, ActiveTheme, FocusRing, Locale};
 
 use crate::units::u158a::copy;
 
@@ -241,6 +241,165 @@ pub fn switch_control(
 pub(crate) fn row_separator(d: Div, cx: &App) -> Div {
     let p = cx.theme().palette;
     d.border_b(px(0.5)).border_color(p.alias_border_l2)
+}
+
+/// Click callback for the General row controls. GPUI's keyboard and pointer
+/// paths share the same operation identity, matching the oracle button's
+/// single activation behavior.
+pub type ControlAction = Rc<dyn Fn(&mut Window, &mut App)>;
+
+fn activate_on_click_or_key(
+    control: Stateful<Div>,
+    action: ControlAction,
+    disabled: bool,
+) -> Stateful<Div> {
+    let click = action.clone();
+    let key = action;
+    control
+        .focusable()
+        .tab_index(0)
+        .when(disabled, |d| d.cursor_default().opacity(0.5))
+        .when(!disabled, |d| {
+            d.cursor_pointer()
+                .on_click(move |_, window, cx| click(window, cx))
+                .on_key_down(move |event, window, cx| {
+                    if !event.is_held && matches!(event.keystroke.key.as_str(), "enter" | "space") {
+                        cx.stop_propagation();
+                        key(window, cx);
+                    }
+                })
+        })
+}
+
+/// Oracle `PreferenceRow` selector button: 36px high platform-module pill,
+/// 14px horizontal padding, 12px label/chevron gap, inherit-sized 14/22
+/// primary text and a 14px down chevron. The callback toggles the owner-owned
+/// menu; selection itself is intentionally not hard-coded here because the
+/// feature row owns focus restoration and the settings write.
+pub fn selector_button(
+    id: impl Into<dsh_ui_prelude::gpui::ElementId>,
+    selected_label: impl Into<String>,
+    disabled: bool,
+    on_toggle: ControlAction,
+    cx: &App,
+) -> Stateful<Div> {
+    let p = cx.theme().palette;
+    let control = div()
+        .id(id)
+        .flex()
+        .flex_none()
+        .items_center()
+        .gap(px(12.0))
+        .h(px(36.0))
+        .px(px(14.0))
+        .rounded(px(radius::MD))
+        .bg(p.alias_bg_module_platform)
+        .when(!disabled, |d| {
+            d.hover(|style| style.bg(p.alias_interactive_bg_hover))
+        })
+        .focus_ring(cx)
+        .text_size(px(14.0))
+        .line_height(px(22.0))
+        .text_color(p.alias_label_primary)
+        .child(selected_label.into())
+        .child(
+            icon("chevron-down-outline")
+                .size(14.0)
+                .color(p.alias_label_primary),
+        );
+    activate_on_click_or_key(control, on_toggle, disabled)
+}
+
+/// Oracle shortcuts-row action button (`Reference.module.css`): 36px high,
+/// minimum 90px/maximum 280px, platform-module pill with 14px horizontal
+/// padding. The label is row-owned localized copy (`view` in the oracle
+/// dictionaries; the rendered English text is “Edit shortcuts”).
+pub fn settings_action_button(
+    id: impl Into<dsh_ui_prelude::gpui::ElementId>,
+    label: impl Into<String>,
+    disabled: bool,
+    on_click: ControlAction,
+    cx: &App,
+) -> Stateful<Div> {
+    let p = cx.theme().palette;
+    let control = div()
+        .id(id)
+        .flex()
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .h(px(36.0))
+        .min_w(px(90.0))
+        .max_w(px(280.0))
+        .px(px(14.0))
+        .rounded(px(radius::MD))
+        .bg(p.alias_bg_module_platform)
+        .when(!disabled, |d| {
+            d.hover(|style| style.bg(p.alias_interactive_bg_hover))
+        })
+        .focus_ring(cx)
+        .text_size(px(14.0))
+        .line_height(px(22.0))
+        .text_color(p.alias_label_primary)
+        .child(label.into());
+    activate_on_click_or_key(control, on_click, disabled)
+}
+
+/// Oracle General shortcuts row. It is an action row, not a selector: the
+/// right-hand button opens the singleton shortcut-reference overlay. Keyboard
+/// shortcut badges participate only in the tooltip/aria metadata owned by the
+/// shortcuts feature, so this renderer keeps the row visually exact without
+/// duplicating catalog behavior.
+pub fn shortcut_settings_row(
+    id: impl Into<dsh_ui_prelude::gpui::ElementId>,
+    title: impl Into<String>,
+    description: impl Into<String>,
+    action_label: impl Into<String>,
+    disabled: bool,
+    on_open: ControlAction,
+    cx: &App,
+) -> Div {
+    let p = cx.theme().palette;
+    row_separator(
+        div()
+            .flex()
+            .items_center()
+            .justify_between()
+            .gap(px(8.0))
+            .min_h(px(60.0))
+            .py(px(16.0))
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .flex_1()
+                    .min_w_0()
+                    .gap(px(4.0))
+                    .pr(px(48.0))
+                    .child(
+                        div()
+                            .text_size(px(14.0))
+                            .line_height(px(22.0))
+                            .text_color(p.alias_label_primary)
+                            .child(title.into()),
+                    )
+                    .child(
+                        div()
+                            .text_size(px(12.0))
+                            .line_height(px(18.0))
+                            .text_color(p.alias_label_tertiary)
+                            .child(description.into()),
+                    ),
+            )
+            .child(settings_action_button(
+                id,
+                action_label,
+                disabled,
+                on_open,
+                cx,
+            )),
+        cx,
+    )
 }
 
 /// Specification of one oracle toggle row (`SettingsRow`/`UploadRow`/
