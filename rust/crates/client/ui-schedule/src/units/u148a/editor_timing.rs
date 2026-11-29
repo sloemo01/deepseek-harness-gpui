@@ -64,11 +64,14 @@ fn now_ms() -> i64 {
 }
 
 /// Render an instant as the selected zone's local date and clock time.
+///
+/// The projection is total: an instant outside jiff's representable range —
+/// including the lenient-parse sentinel for a malformed stored `scheduledAt` —
+/// renders the Unix epoch rather than an empty string, so every positional
+/// consumer mirrors the oracle's `slice` semantics without panicking.
 pub fn start_in_zone(time_zone: &str, at: i64) -> String {
     let zone = TimeZone::get(time_zone).unwrap_or(TimeZone::UTC);
-    let Some(ts) = jiff::Timestamp::from_millisecond(at).ok() else {
-        return String::new();
-    };
+    let ts = jiff::Timestamp::from_millisecond(at).unwrap_or(jiff::Timestamp::UNIX_EPOCH);
     let dt = ts.to_zoned_datetime(zone).datetime();
     format!(
         "{:04}-{:02}-{:02}T{:02}:{:02}:{:02}",
@@ -104,10 +107,10 @@ pub fn default_timing() -> TimingDraft {
 pub fn default_timing_at(now: i64, system_zone: &str) -> TimingDraft {
     // Local wall clock one hour ahead, in the device zone (the oracle uses the
     // browser zone, which the integration layer passes as `system_zone`).
-    let start = start_in_zone(system_zone, now + 60 * 60_000);
-    let start = format!("{}:00", &start[..16]);
-    let day: u32 = start[8..10].parse().unwrap_or(1);
-    let weekday = iso_weekday_of(&start[..10]);
+    let start = start_in_zone(system_zone, now.saturating_add(60 * 60_000));
+    let start = format!("{}:00", js_slice(&start, 0, 16));
+    let day: u32 = js_slice(&start, 8, 10).parse().unwrap_or(1);
+    let weekday = iso_weekday_of(js_slice(&start, 0, 10));
     TimingDraft {
         frequency: FrequencyPreset::Once,
         interval: "1".to_owned(),
@@ -117,8 +120,16 @@ pub fn default_timing_at(now: i64, system_zone: &str) -> TimingDraft {
         retained_timing: None,
         weekdays: vec![weekday],
         month_day: day,
-        daily_time: start[11..16].to_owned(),
+        daily_time: js_slice(&start, 11, 16).to_owned(),
     }
+}
+
+/// JavaScript `slice(start, end)` for the projection's positional reads:
+/// out-of-range or unaligned bounds yield an empty slice, never a panic.
+/// The strings read this way are generated ASCII clock or digit text, so byte
+/// positions and UTF-16 positions coincide for every well-formed input.
+fn js_slice(text: &str, start: usize, end: usize) -> &str {
+    text.get(start..end).unwrap_or("")
 }
 
 fn strip_separators(text: &str) -> String {
@@ -298,9 +309,9 @@ pub fn timing_from_record_at(
             start: start.clone(),
             time_zone: time_zone.clone(),
             retained_timing: Some(retained_timing),
-            daily_time: start[11..16].to_owned(),
-            month_day: start[8..10].parse().unwrap_or(1),
-            weekdays: vec![iso_weekday_of(&start[..10])],
+            daily_time: js_slice(&start, 11, 16).to_owned(),
+            month_day: js_slice(&start, 8, 10).parse().unwrap_or(1),
+            weekdays: vec![iso_weekday_of(js_slice(&start, 0, 10))],
             ..default_timing_at(now, system_zone)
         };
         match record {
@@ -388,11 +399,11 @@ pub fn timing_from_record_at(
     let hour = fields
         .get("BYHOUR")
         .cloned()
-        .unwrap_or_else(|| start[11..13].to_owned());
+        .unwrap_or_else(|| js_slice(&start, 11, 13).to_owned());
     let minute = fields
         .get("BYMINUTE")
         .cloned()
-        .unwrap_or_else(|| start[14..16].to_owned());
+        .unwrap_or_else(|| js_slice(&start, 14, 16).to_owned());
     let month_day = if kind == HostFrequencyKind::Monthly {
         fields
             .get("BYMONTHDAY")
@@ -400,7 +411,7 @@ pub fn timing_from_record_at(
     } else {
         None
     };
-    let start_weekday = iso_weekday_of(&start[..10]);
+    let start_weekday = iso_weekday_of(js_slice(&start, 0, 10));
     TimingDraft {
         frequency: if kind == HostFrequencyKind::Custom {
             FrequencyPreset::Advanced
@@ -430,13 +441,13 @@ pub fn timing_from_record_at(
         } else {
             by_day
         },
-        month_day: month_day.unwrap_or_else(|| start[8..10].parse().unwrap_or(1)),
+        month_day: month_day.unwrap_or_else(|| js_slice(&start, 8, 10).parse().unwrap_or(1)),
         daily_time: if kind == HostFrequencyKind::Daily {
             let hour_num: u32 = hour.parse().unwrap_or(0);
             let minute_num: u32 = minute.parse().unwrap_or(0);
             format!("{hour_num:02}:{minute_num:02}")
         } else {
-            start[11..16].to_owned()
+            js_slice(&start, 11, 16).to_owned()
         },
     }
 }
@@ -453,10 +464,11 @@ fn parse_dtstart(rrule_text: &str) -> Option<(Option<String>, String)> {
             } else {
                 continue;
             };
-            if value.len() == 15
-                && value[..8].bytes().all(|b| b.is_ascii_digit())
-                && value.as_bytes().get(8) == Some(&b'T')
-                && value[9..].bytes().all(|b| b.is_ascii_digit())
+            let bytes = value.as_bytes();
+            if bytes.len() == 15
+                && bytes[..8].iter().all(|b| b.is_ascii_digit())
+                && bytes[8] == b'T'
+                && bytes[9..].iter().all(|b| b.is_ascii_digit())
             {
                 return Some((zone, value.to_owned()));
             }
@@ -653,5 +665,231 @@ mod tests {
         let recovered = timing_from_record_at(&entry, now, "UTC");
         assert_eq!(recovered.frequency, FrequencyPreset::Monthly);
         assert_eq!(recovered.month_day, 15);
+    }
+
+    fn daily_entry(scheduled_at: &str, time: &str) -> ScheduleCatalogEntry {
+        ScheduleCatalogEntry {
+            record: ScheduleRecord::Daily(super::super::model::DailyScheduleRecord {
+                id: "t".into(),
+                title: "t".into(),
+                prompt: "p".into(),
+                time: time.into(),
+                time_zone: "UTC".into(),
+                scheduled_at: scheduled_at.into(),
+            }),
+            target: super::super::model::ScheduleTarget::Session {
+                session_id: "s".into(),
+            },
+            involved_session_ids: vec![],
+            status: super::super::model::CatalogStatus::Active,
+            created_at: None,
+            updated_at: None,
+            execution_active: None,
+            delivery_floor_ends_at: None,
+            last_delivery: None,
+            ended_reason: None,
+        }
+    }
+
+    fn weekly_entry(scheduled_at: &str, time: &str) -> ScheduleCatalogEntry {
+        ScheduleCatalogEntry {
+            record: ScheduleRecord::Weekly(super::super::model::WeeklyScheduleRecord {
+                id: "t".into(),
+                title: "t".into(),
+                prompt: "p".into(),
+                time: time.into(),
+                time_zone: "UTC".into(),
+                weekdays: vec![1, 5],
+                scheduled_at: scheduled_at.into(),
+            }),
+            target: super::super::model::ScheduleTarget::Session {
+                session_id: "s".into(),
+            },
+            involved_session_ids: vec![],
+            status: super::super::model::CatalogStatus::Active,
+            created_at: None,
+            updated_at: None,
+            execution_active: None,
+            delivery_floor_ends_at: None,
+            last_delivery: None,
+            ended_reason: None,
+        }
+    }
+
+    #[test]
+    fn valid_daily_and_weekly_records_project_guided_timing() {
+        let now = super::super::cron::parse_instant_ms("2026-07-01T08:00:00.000Z").unwrap();
+        let daily = timing_from_record_at(
+            &daily_entry("2026-07-01T09:30:00.000Z", "09:30:00.000"),
+            now,
+            "UTC",
+        );
+        assert_eq!(daily.frequency, FrequencyPreset::Daily);
+        assert_eq!(daily.daily_time, "09:30");
+        let weekly = timing_from_record_at(
+            &weekly_entry("2026-07-01T09:30:00.000Z", "09:30:15.000"),
+            now,
+            "UTC",
+        );
+        assert_eq!(weekly.frequency, FrequencyPreset::Weekly);
+        assert_eq!(weekly.weekdays, vec![1, 5]);
+    }
+
+    #[test]
+    fn malformed_scheduled_at_never_panics_for_any_record_kind() {
+        // Regression: a lenient-parse failure yields the i64::MIN sentinel,
+        // which used to render an empty local start that panicked the guided
+        // projection's positional slices for daily and weekly records (and
+        // every other typed kind sharing the guided construction).
+        let now = super::super::cron::parse_instant_ms("2026-07-01T08:00:00.000Z").unwrap();
+        for scheduled_at in [
+            "not-an-instant",
+            "",
+            "2026-07-01",
+            "99999-01-01T00:00:00.000Z",
+            "é",
+        ] {
+            let daily =
+                timing_from_record_at(&daily_entry(scheduled_at, "09:30:00.000"), now, "UTC");
+            assert_eq!(daily.frequency, FrequencyPreset::Daily, "{scheduled_at}");
+            let weekly =
+                timing_from_record_at(&weekly_entry(scheduled_at, "09:30:15.000"), now, "UTC");
+            assert_eq!(weekly.frequency, FrequencyPreset::Weekly, "{scheduled_at}");
+            // The projection stays well formed even for corrupt input.
+            assert_eq!(daily.start.len(), 19, "{scheduled_at}");
+            assert!(weekly.start.len() >= 19, "{scheduled_at}");
+        }
+    }
+
+    #[test]
+    fn extreme_instants_never_panic_the_default_projection() {
+        for now in [i64::MAX, i64::MIN, 0, -1] {
+            let draft = default_timing_at(now, "UTC");
+            let text = rrule_from_draft(&draft, false);
+            assert!(text.starts_with("DTSTART;TZID=UTC:"), "{text}");
+            let draft = default_timing_at(now, "America/New_York");
+            let _ = rrule_from_draft(&draft, true);
+        }
+    }
+
+    /// Byte-length-15 DTSTART values with one two-byte scalar sweeping every
+    /// position, so each positional digit boundary is straddled once.
+    fn multibyte_dtstart_values() -> Vec<String> {
+        let valid = "20260701T093000";
+        let mut values = Vec::new();
+        for i in 0..valid.len() - 2 {
+            // Replacing two ASCII digits with one two-byte `\u{e9}` keeps the
+            // byte length at exactly 15 while moving the scalar across every
+            // char boundary the shape validators slice at.
+            values.push(format!("{}\u{e9}{}", &valid[..i], &valid[i + 2..]));
+        }
+        values
+    }
+
+    #[test]
+    fn multibyte_hostile_text_never_panics_any_projection() {
+        // Regression: byte-length shape guards sliced at fixed byte positions,
+        // panicking when a multibyte scalar straddled the boundary.
+        let now = super::super::cron::parse_instant_ms("2026-07-01T08:00:00.000Z").unwrap();
+        let mut draft = default_timing_at(now, "UTC");
+        draft.frequency = FrequencyPreset::Advanced;
+        for value in multibyte_dtstart_values() {
+            for hostile in [
+                format!("DTSTART;TZID=UTC:{value}\nRRULE:FREQ=DAILY"),
+                format!("DTSTART:{value}Z\nRRULE:FREQ=DAILY"),
+            ] {
+                draft.rrule = hostile.clone();
+                let _ = rrule_from_draft(&draft, false);
+                let _ = timing_from_draft(&draft, false);
+                let _ = super::super::task_record::host_frequency_kind(&hostile);
+                let entry = ScheduleCatalogEntry {
+                    record: ScheduleRecord::RRule(super::super::model::RRuleScheduleRecord {
+                        id: "t".into(),
+                        title: "t".into(),
+                        prompt: "p".into(),
+                        rrule: hostile.clone(),
+                        scheduled_at: "2026-07-15T09:00:00.000Z".into(),
+                    }),
+                    target: super::super::model::ScheduleTarget::Session {
+                        session_id: "s".into(),
+                    },
+                    involved_session_ids: vec![],
+                    status: super::super::model::CatalogStatus::Active,
+                    created_at: None,
+                    updated_at: None,
+                    execution_active: None,
+                    delivery_floor_ends_at: None,
+                    last_delivery: None,
+                    ended_reason: None,
+                };
+                let _ = timing_from_record_at(&entry, now, "UTC");
+                let parsed = super::super::rrule::RRule::parse(&hostile);
+                assert!(
+                    parsed.is_err(),
+                    "multibyte digit text must reject: {hostile}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn dst_gap_clock_time_projects_without_panic() {
+        // America/New_York sprang forward on 2026-03-08: 02:30 never existed.
+        let now = super::super::cron::parse_instant_ms("2026-03-08T00:00:00.000Z").unwrap();
+        let entry = ScheduleCatalogEntry {
+            record: ScheduleRecord::Daily(super::super::model::DailyScheduleRecord {
+                id: "t".into(),
+                title: "t".into(),
+                prompt: "p".into(),
+                time: "02:30:00.000".into(),
+                time_zone: "America/New_York".into(),
+                scheduled_at: "2026-03-08T07:30:00.000Z".into(),
+            }),
+            target: super::super::model::ScheduleTarget::Session {
+                session_id: "s".into(),
+            },
+            involved_session_ids: vec![],
+            status: super::super::model::CatalogStatus::Active,
+            created_at: None,
+            updated_at: None,
+            execution_active: None,
+            delivery_floor_ends_at: None,
+            last_delivery: None,
+            ended_reason: None,
+        };
+        let draft = timing_from_record_at(&entry, now, "UTC");
+        assert_eq!(draft.frequency, FrequencyPreset::Daily);
+        assert_eq!(draft.daily_time, "02:30");
+        let text = rrule_from_draft(&draft, true);
+        assert!(text.contains("FREQ=DAILY"), "{text}");
+        // Fall-back overlap: 01:30 happens twice; the projection still resolves.
+        let mut fall = draft.clone();
+        fall.daily_time = "01:30".to_owned();
+        let _ = rrule_from_draft(&fall, true);
+    }
+
+    #[test]
+    fn guided_monthly_and_interval_recurrences_round_trip_without_panic() {
+        let now = super::super::cron::parse_instant_ms("2026-07-01T08:00:00.000Z").unwrap();
+        for (frequency, month_day) in [
+            (FrequencyPreset::Monthly, 31),
+            (FrequencyPreset::Monthly, 1),
+            (FrequencyPreset::Weekly, 15),
+            (FrequencyPreset::Daily, 15),
+        ] {
+            let mut draft = default_timing_at(now, "UTC");
+            draft.frequency = frequency;
+            draft.month_day = month_day;
+            draft.retained_timing = Some(ScheduleTiming::Daily {
+                daily: DailyInput {
+                    time: "09:30:00.000".into(),
+                    time_zone: "UTC".into(),
+                },
+            });
+            let text = rrule_from_draft(&draft, true);
+            assert!(text.starts_with("DTSTART;TZID=UTC:"), "{text}");
+            let timing = timing_from_draft(&draft, true);
+            assert!(matches!(timing, ScheduleTiming::RRule { .. }));
+        }
     }
 }

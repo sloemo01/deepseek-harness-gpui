@@ -203,10 +203,13 @@ fn valid_calendar(year: i32, month: i32, day: i32, hour: i32, minute: i32, secon
 /// milliseconds, rejecting normalization.
 fn basic_time(field: &str, text: &str) -> Result<i64, RRuleRejection> {
     let digits = |range: &str| range.parse::<i32>().unwrap_or(0);
-    let digit_shape = text.len() == 15
-        && text[..8].bytes().all(|b| b.is_ascii_digit())
-        && text.as_bytes().get(8) == Some(&b'T')
-        && text[9..].bytes().all(|b| b.is_ascii_digit());
+    // Shape validation reads byte slices so multibyte text can never panic on
+    // a char boundary; a shape-passing value is pure ASCII.
+    let bytes = text.as_bytes();
+    let digit_shape = bytes.len() == 15
+        && bytes[..8].iter().all(|b| b.is_ascii_digit())
+        && bytes[8] == b'T'
+        && bytes[9..].iter().all(|b| b.is_ascii_digit());
     if !digit_shape {
         return Err(syntax(format!(
             "{field} must be a real calendar date and time in years 0100 through 9999."
@@ -229,12 +232,14 @@ fn basic_time(field: &str, text: &str) -> Result<i64, RRuleRejection> {
 /// Read DTSTART as its canonical zone and UTC-shaped wall time.
 fn parse_start(line: &str) -> Result<(String, i64), RRuleRejection> {
     let bytes = line.as_bytes();
-    let is_digits8 = |text: &str| text.len() == 8 && text.bytes().all(|b| b.is_ascii_digit());
+    // Shape validation reads byte slices so multibyte text can never panic on
+    // a char boundary; a shape-passing value is pure ASCII.
     let time_shape = |text: &str| {
-        text.len() == 15
-            && is_digits8(&text[..8])
-            && text.as_bytes()[8] == b'T'
-            && text[9..].bytes().all(|b| b.is_ascii_digit())
+        let bytes = text.as_bytes();
+        bytes.len() == 15
+            && bytes[..8].iter().all(|b| b.is_ascii_digit())
+            && bytes[8] == b'T'
+            && bytes[9..].iter().all(|b| b.is_ascii_digit())
     };
     if let Some(rest) = line.strip_prefix("DTSTART:") {
         if let Some(basic) = rest.strip_suffix('Z') {
