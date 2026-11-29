@@ -1,0 +1,14 @@
+{
+  "central": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "central_at_runtime_copy": "20dbd22ff",
+  "created_at": "2026-11-29T08:56:02.593877+00:00",
+  "staleness_note": "central advanced 6 commits to 20dbd22ff during/after build; fleet50 exactly validates 2af33fae. Known post-candidate commits include transcript folding/bash grouping, browser Files workspace path, and later small fixes; stale lane failures on those exact surfaces must be revalidated against newer central.",
+  "status": "direct-central-validated-fleet50-running",
+  "strategy": "validate direct central first because central absorbed major backend/visual remediation; use older integration branches only as fallback residual sources",
+  "validation": {
+    "cargo_check": "pass on direct central baea code snapshot before 2af checkout: cargo check --locked -p dsh -p dsh-gpui in 2m01s",
+    "release_build": "pass on exact 2af33fae: cargo build --locked --release -p dsh -p dsh-gpui -j 2 in 11m37s"
+  },
+  "validation_head": "2af33fae601a4cfcadca2582fa313f4737286564",
+  "workflow": "wfr-bf100760225b4146822d06dee67adc66"
+}
