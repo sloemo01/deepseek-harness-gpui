@@ -1187,9 +1187,13 @@ impl Render for InputBar {
             .flex()
             .items_center()
             .justify_center()
-            .gap(px(12.0))
-            .min_h(px(22.0));
+            .gap(px(12.0));
+        if !hero {
+            dock_row = dock_row.min_h(px(22.0));
+        }
+        let mut dock_has_content = false;
         if let Some(dock) = dock {
+            dock_has_content = true;
             dock_row = dock_row.child(dock);
         }
         if !facts.activity_expanded {
@@ -1210,10 +1214,11 @@ impl Render for InputBar {
                 popover_viewport,
                 cx,
             ) {
+                dock_has_content = true;
                 dock_row = dock_row.child(meter);
             }
         }
-        root.child(dock_row)
+        root.when(!hero || dock_has_content, |root| root.child(dock_row))
     }
 }
 

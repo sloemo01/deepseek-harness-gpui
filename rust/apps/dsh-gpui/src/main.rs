@@ -5083,8 +5083,6 @@ impl HarnessShell {
                 AttachmentEvent::Retry(id) => this.retry_composer_attachment(id, cx),
             },
         );
-        let composer_focus = composer.read(cx).editor().read(cx).focus_handle(cx);
-        window.focus(&composer_focus);
         let composer_events = cx.subscribe_in(
             &composer,
             window,
@@ -19300,7 +19298,10 @@ impl HarnessShell {
                             }
                         }
                         if slot == InputBarSlot::Attachments {
-                            return Some(attachment_seat.clone().into_any_element());
+                            // CSS flex gaps apply to a mounted zero-height seat too;
+                            // the oracle's absent attachment row contributes no 12px gap.
+                            return (composer_attachment_count > 0)
+                                .then(|| attachment_seat.clone().into_any_element());
                         }
                         if slot == InputBarSlot::Permission && permission_current.is_some() {
                             return Some(permission_seat.clone().into_any_element());
