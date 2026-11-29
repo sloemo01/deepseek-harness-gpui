@@ -2666,6 +2666,235 @@ mod tests {
         );
     }
 
+    #[test]
+    fn oracle_wire_matrix_preserves_reasoning_tool_signatures_and_final_usage() {
+        let mut assembler = OpenAiCompletionsAssembler::new(&model(), None, Some("m".into()), None);
+        assembler.start().unwrap();
+        let first = assembler.push_chunk(&json!({
+            "id":"",
+            "choices":[{"index":0,"delta":{
+                "reasoning_content":"think-a",
+                "reasoning":"duplicate-field-ignored",
+                "reasoning_details":[
+                    {"type":"ignored","text":"noise"},
+                    {"type":"reasoning.text","text":"alpha","format":"openai"},
+                    {"type":"reasoning.text","text":"beta","id":"rs_1","index":2,"signature":"detail-sig"}
+                ],
+                "content":"answer",
+                "tool_calls":[
+                    {"index":0,"id":"call_a","type":"function","function":{"name":"lookup","arguments":"{\"a\":1"},"extra_content":{"google":{"thought_signature":"gemini-signature"}}},
+                    {"index":1,"id":"call_b","type":"function","function":{"name":"lookup","arguments":"{\"b\":"}}
+                ]
+            },"finish_reason":null}],
+            "usage":{"prompt_tokens":99,"completion_tokens":99}
+        })).unwrap();
+        let second = assembler
+            .push_chunk(&json!({
+                "id":"chatcmpl-real",
+                "choices":[{"index":0,"delta":{
+                    "tool_calls":[
+                        {"id":"call_a","function":{"arguments":"}"}},
+                        {"index":1,"function":{"arguments":"2}"}}
+                    ]
+                },"finish_reason":"tool_calls"}],
+                "usage":{
+                    "prompt_tokens":12,
+                    "completion_tokens":5,
+                    "prompt_cache_hit_tokens":4,
+                    "prompt_tokens_details":{"cache_write_tokens":1},
+                    "completion_tokens_details":{"reasoning_tokens":3}
+                }
+            }))
+            .unwrap();
+        let final_chunks = assembler.finish_success().unwrap();
+        let all = first
+            .iter()
+            .chain(second.iter())
+            .chain(final_chunks.iter())
+            .cloned()
+            .collect::<Vec<_>>();
+        assert!(all.iter().any(
+            |chunk| matches!(chunk, StreamChunk::ReasoningDelta { text, .. } if text == "think-a")
+        ));
+        assert!(!all.iter().any(|chunk| matches!(chunk, StreamChunk::ReasoningDelta { text, .. } if text.contains("duplicate"))));
+        assert_eq!(
+            all.iter()
+                .filter(|chunk| matches!(chunk, StreamChunk::ToolCallDelta { .. }))
+                .count(),
+            4
+        );
+        assert!(all.iter().any(|chunk| matches!(chunk, StreamChunk::Usage { usage } if usage.input_tokens == 7.0 && usage.output_tokens == 5.0 && usage.cache_read_tokens == Some(4.0) && usage.cache_write_tokens == Some(1.0) && usage.total_tokens == Some(17.0))));
+        assert!(all.iter().any(|chunk| matches!(
+            chunk,
+            StreamChunk::Finish {
+                reason: FinishReason::ToolCalls,
+                ..
+            }
+        )));
+        let finish = all
+            .iter()
+            .find_map(|chunk| match chunk {
+                StreamChunk::Finish {
+                    replay_state: Some(replay),
+                    ..
+                } => Some(replay),
+                _ => None,
+            })
+            .expect("finish replay");
+        assert_eq!(
+            finish.response.get("responseId").and_then(Value::as_str),
+            Some("chatcmpl-real")
+        );
+        let blocks = finish.blocks.as_ref().expect("replay blocks");
+        let reasoning_signature = blocks
+            .iter()
+            .find_map(|block| block.get("thinkingSignature").and_then(Value::as_str))
+            .expect("reasoning signature");
+        let details = serde_json::from_str::<Value>(reasoning_signature).unwrap();
+        assert_eq!(
+            details,
+            json!([{"type":"reasoning.text","text":"alphabeta","format":"openai","signature":"detail-sig","id":"rs_1","index":2}])
+        );
+        let signatures = blocks
+            .iter()
+            .filter(|block| block.get("type").and_then(Value::as_str) == Some("tool-call"))
+            .map(|block| block.get("thoughtSignature").and_then(Value::as_str))
+            .collect::<Vec<_>>();
+        assert_eq!(signatures, vec![Some("gemini-signature"), None]);
+    }
+
+    #[test]
+    fn reasoning_details_without_valid_entries_do_not_open_reasoning_block() {
+        let mut assembler = OpenAiCompletionsAssembler::new(&model(), None, None, None);
+        assembler.start().unwrap();
+        let chunks = assembler.push_chunk(&json!({
+            "choices":[{"index":0,"delta":{"reasoning_details":[{"type":"reasoning.text","text":1},{"type":"other"}],"content":"answer"},"finish_reason":"stop"}]
+        })).unwrap();
+        assert!(!chunks.iter().any(|chunk| match chunk {
+            StreamChunk::ReasoningDelta { .. } => true,
+            StreamChunk::BlockStart { block_type, .. } => block_type == "reasoning",
+            _ => false,
+        }));
+    }
+
+    #[test]
+    fn usage_cache_spellings_and_overflow_safe_subtraction_match_oracle() {
+        for (usage, cache_read) in [
+            (
+                json!({"prompt_tokens":10,"completion_tokens":2,"prompt_tokens_details":{"cached_tokens":3}}),
+                3,
+            ),
+            (
+                json!({"prompt_tokens":10,"completion_tokens":2,"prompt_cache_hit_tokens":4}),
+                4,
+            ),
+            (
+                json!({"prompt_tokens":10,"completion_tokens":2,"cached_tokens":5}),
+                5,
+            ),
+        ] {
+            let parsed = parse_chunk_usage(&usage, None);
+            assert_eq!(parsed.cache_read, cache_read);
+            assert_eq!(parsed.input, 10 - cache_read);
+            assert_eq!(parsed.total_tokens, 12);
+        }
+        let saturated = parse_chunk_usage(
+            &json!({"prompt_tokens":1,"completion_tokens":2,"cached_tokens":99,"prompt_tokens_details":{"cache_write_tokens":99}}),
+            None,
+        );
+        assert_eq!(saturated.input, 0);
+        assert_eq!(saturated.total_tokens, 200);
+    }
+
+    #[test]
+    fn assistant_wire_replay_preserves_reasoning_details_and_gemini_signatures() {
+        let detail = json!({"type":"reasoning.encrypted","id":"rs_1","data":"encrypted"});
+        let signed_details = serde_json::to_string(&json!([detail.clone()])).unwrap();
+        let legacy_detail = serde_json::to_string(&detail).unwrap();
+        let assistant = PiAssistantMessage {
+            role: "assistant".into(),
+            content: vec![
+                PiAssistantContent::Thinking {
+                    thinking: "think".into(),
+                    thinking_signature: Some(signed_details.clone()),
+                    redacted: None,
+                },
+                PiAssistantContent::Text {
+                    text: "answer".into(),
+                    text_signature: None,
+                },
+                PiAssistantContent::ToolCall {
+                    id: "gemini".into(),
+                    name: "lookup".into(),
+                    arguments: json!({}),
+                    thought_signature: Some("gemini-signature".into()),
+                    namespace: None,
+                },
+                PiAssistantContent::ToolCall {
+                    id: "legacy".into(),
+                    name: "lookup".into(),
+                    arguments: json!({}),
+                    thought_signature: Some(legacy_detail),
+                    namespace: None,
+                },
+            ],
+            api: "openai-completions".into(),
+            provider: "nvidia".into(),
+            model: "m".into(),
+            response_model: None,
+            response_id: None,
+            provider_thinking_level: None,
+            thinking_level: None,
+            usage: PiUsage::zero(),
+            stop_reason: "toolUse".into(),
+            error_message: None,
+            raw_stop_reason: None,
+            end_turn: None,
+            timestamp: 0.0,
+            duration_ms: None,
+            extra: Map::new(),
+        };
+        let context = PrefixBoundContext {
+            context: crate::units::u084c::pi::PiContext {
+                system_prompt: None,
+                messages: vec![PiMessage::Assistant(assistant)],
+                tools: None,
+            },
+            digest: None,
+        };
+        let messages = openai_messages(&context, &model());
+        let wire = &messages[0];
+        assert_eq!(wire.get("reasoning_details"), Some(&json!([detail])));
+        assert!(wire.get("reasoning_content").is_none());
+        let calls = wire.get("tool_calls").and_then(Value::as_array).unwrap();
+        assert_eq!(
+            calls[0]
+                .pointer("/extra_content/google/thought_signature")
+                .and_then(Value::as_str),
+            Some("gemini-signature")
+        );
+        assert!(calls[1].get("extra_content").is_none());
+    }
+
+    #[test]
+    fn malformed_tool_terminal_preserves_usage_before_runtime_error_chunk() {
+        let mut assembler = OpenAiCompletionsAssembler::new(&model(), None, None, None);
+        assembler.start().unwrap();
+        assembler.push_chunk(&json!({
+            "choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"bad","function":{"name":"write","arguments":"not json"}}]},"finish_reason":"stop"}],
+            "usage":{"prompt_tokens":4,"completion_tokens":2}
+        })).unwrap();
+        let chunks = assembler.finish_success().unwrap();
+        let usage_position = chunks
+            .iter()
+            .position(
+                |chunk| matches!(chunk, StreamChunk::Usage { usage } if usage.input_tokens == 4.0),
+            )
+            .expect("usage");
+        let error_position = chunks.iter().position(|chunk| matches!(chunk, StreamChunk::Finish { reason: FinishReason::Error { failure }, .. } if failure.code == "MALFORMED_RESPONSE")).expect("malformed finish");
+        assert!(usage_position < error_position);
+    }
+
     fn live_context() -> PrefixBoundContext {
         PrefixBoundContext {
             context: crate::units::u084c::pi::PiContext {
