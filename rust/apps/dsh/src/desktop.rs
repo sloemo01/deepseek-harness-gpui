@@ -168,8 +168,7 @@ pub async fn run(
     let default_model = runtime
         .booted
         .runtime
-        .get::<AgentDefaultModelConfig>("agentDefaultModel")
-        .map(|service| service.current_selection());
+        .get::<AgentDefaultModelConfig>("agentDefaultModel");
     let agent_presets =
         runtime
             .booted

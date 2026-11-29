@@ -184,8 +184,15 @@ impl NodeJsBridge {
 
     fn spawn_worker(&self) -> Result<WorkerProcess, JsBridgeError> {
         let mut cmd = Command::new(&self.config.node_bin);
+        // The Electron compatibility shim ships inside the worker script as a
+        // JSON-encoded string literal; the worker materializes it to a
+        // content-addressed cache file at startup so both the CJS and ESM
+        // resolution interception can point at a real module.
+        let shim_json = serde_json::to_string(ELECTRON_SHIM_CJS)
+            .expect("electron shim source is valid utf-8");
+        let worker_script = WORKER_SCRIPT.replace("__DSH_ELECTRON_SHIM_SOURCE_JSON__", &shim_json);
         cmd.args(&self.config.node_args)
-            .args(["--input-type=module", "-e", WORKER_SCRIPT])
+            .args(["--input-type=module", "-e", &worker_script])
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             // Plugin console output is diagnostic product output in the oracle's
@@ -1467,6 +1474,16 @@ fn map_import_error(specifier: &str, error: Option<WorkerError>) -> JsBridgeErro
     }
 }
 
+/// Electron main-process compatibility shim, materialized by the worker into
+/// a content-addressed cache file and installed as the resolution target for
+/// the bare `electron` specifier in both the CJS (`require`) and ESM
+/// (`import`) paths. See the file header for the oracle-faithfulness contract:
+/// the oracle desktop host runs plugins in `ELECTRON_RUN_AS_NODE` mode where
+/// no electron module surface exists, so this shim provides real OS-backed
+/// implementations only for the headless-meaningful surface (`shell`,
+/// `clipboard`) and fails loud everywhere else.
+const ELECTRON_SHIM_CJS: &str = include_str!("electron_shim.cjs");
+
 /// Embedded ESM worker script executed by `NodeJsBridge`.
 ///
 /// Mirrors:
@@ -1485,8 +1502,10 @@ fn map_import_error(specifier: &str, error: Option<WorkerError>) -> JsBridgeErro
 const WORKER_SCRIPT: &str = r#"
 import { createInterface } from 'node:readline';
 import { EventEmitter } from 'node:events';
-import { createRequire, isBuiltin } from 'node:module';
+import { createRequire, isBuiltin, Module as NodeModule, register as registerModuleHooks } from 'node:module';
 import { AsyncLocalStorage } from 'node:async_hooks';
+import fs from 'node:fs';
+import { createHash } from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -1506,6 +1525,90 @@ console.info = writeErr;
 console.warn = writeErr;
 console.error = writeErr;
 console.debug = writeErr;
+
+// ---------------------------------------------------------------------------
+// Electron compatibility surface.
+//
+// Oracle facts (ts-oracle `apps/desktop/src/host-process.ts` +
+// `node-environment.ts`): the desktop application spawns its plugin host as
+// the Electron binary in ELECTRON_RUN_AS_NODE mode with --expose-internals.
+// In that mode the process is a plain Node.js runtime and `require('electron')`
+// does not resolve to any application surface — the oracle exposes no
+// BrowserWindow/ipcMain/app lifecycle to plugin code at all. The CLI and web
+// oracle profiles are plain Node.js from the start. Accordingly:
+//
+//   - `process.versions.electron` is deliberately left undefined here. This
+//     worker is a genuine Node.js binary, so plugin feature detection
+//     correctly concludes that grandchildren must not propagate
+//     ELECTRON_RUN_AS_NODE — propagating it would be a lie about the runtime.
+//   - The bare `electron` specifier is intercepted in both the CJS (require)
+//     and ESM (import) paths and resolves to the embedded compatibility shim:
+//     real OS-backed implementations for the headless-meaningful surface
+//     (shell.openExternal/openPath/showItemInFolder/trashItem,
+//     clipboard.readText/writeText/clear) and fail-loud stubs for everything
+//     else, matching the oracle's unavailable-surface contract as closely as
+//     a provided module can.
+// ---------------------------------------------------------------------------
+const ELECTRON_SHIM_SOURCE = __DSH_ELECTRON_SHIM_SOURCE_JSON__;
+
+function installElectronCompat() {
+  if (typeof ELECTRON_SHIM_SOURCE !== 'string' || ELECTRON_SHIM_SOURCE.length === 0) return;
+  let shimPath;
+  try {
+    const hash = createHash('sha256').update(ELECTRON_SHIM_SOURCE).digest('hex').slice(0, 16);
+    const dir = path.join(os.tmpdir(), 'dsh-electron-compat');
+    fs.mkdirSync(dir, { recursive: true });
+    shimPath = path.join(dir, 'electron-' + hash + '.cjs');
+    // Content-addressed cache: one file per embedded shim revision. Stale
+    // revisions from older hosts are pruned so the cache stays bounded to the
+    // current revision; the file itself is deliberately left in place across
+    // worker restarts (a cache, not a session allocation).
+    const self = path.basename(shimPath);
+    for (const entry of fs.readdirSync(dir)) {
+      if (entry.startsWith('electron-') && entry.endsWith('.cjs') && entry !== self) {
+        try { fs.unlinkSync(path.join(dir, entry)); } catch {
+          // A concurrent host may hold it; leaving one extra bounded file is fine.
+        }
+      }
+    }
+    let current = null;
+    try { current = fs.readFileSync(shimPath, 'utf8'); } catch {
+      // Absent or unreadable — rewritten below.
+    }
+    if (current !== ELECTRON_SHIM_SOURCE) {
+      const tmp = shimPath + '.tmp-' + process.pid;
+      fs.writeFileSync(tmp, ELECTRON_SHIM_SOURCE);
+      fs.renameSync(tmp, shimPath);
+    }
+  } catch (error) {
+    writeErr('dsh: electron compatibility shim materialization failed:', error?.message ?? error);
+    return;
+  }
+  // CJS interception: require('electron') resolves to the shim. Exact bare
+  // specifier only — the real electron module exposes no subpath surface.
+  const originalLoad = NodeModule._load;
+  NodeModule._load = function (request, parent, isMain) {
+    if (request === 'electron') {
+      return originalLoad.call(this, shimPath, parent, isMain);
+    }
+    return originalLoad.call(this, request, parent, isMain);
+  };
+  // ESM interception: import 'electron' resolves to the shim through a
+  // registered resolve hook. Hooks run in their own thread; only the shim
+  // file URL crosses, which is all they need.
+  try {
+    const shimHref = pathToFileURL(shimPath).href;
+    const hooksSource = 'export async function resolve(specifier, context, next) {\n' +
+      '  if (specifier === \'electron\') return { url: ' + JSON.stringify(shimHref) + ', shortCircuit: true };\n' +
+      '  return next(specifier, context);\n' +
+      '}\n';
+    registerModuleHooks('data:text/javascript,' + encodeURIComponent(hooksSource));
+  } catch (error) {
+    writeErr('dsh: electron compatibility ESM hooks unavailable:', error?.message ?? error);
+  }
+}
+
+installElectronCompat();
 
 function expandTilde(input) {
   if (input === '~') return os.homedir();
@@ -3475,10 +3578,6 @@ function makeConnectionProjection() {
       }
       return { peer };
     },
-    requestRejection(request) {
-      const admission = this.admit(request);
-      return 'rejection' in admission ? admission.rejection : undefined;
-    },
     fetch: {
       register(route) {
         // Mirrors packages/client/connection/src/rpc-host.ts assertFetchRoute:
@@ -4016,6 +4115,11 @@ function makeContextView(scope, effectiveEnv) {
     if (serviceRegistry[name] !== undefined && serviceOwners.get(name) !== 'bridge-projection') {
       return serviceRegistry[name];
     }
+    // The native activation seam serializes loader rows into scope.services as
+    // a carrier for hydrateBridgeLoaderEntries(); those rows are not the oracle
+    // loader service. Always expose the live facade reconstructed in this worker
+    // so `ctx.loader.entries()` keeps the oracle method shape.
+    if (name === 'loader' && serviceRegistry.loader !== undefined) return serviceRegistry.loader;
     if (Object.prototype.hasOwnProperty.call(services, name)) return services[name];
     if (serviceRegistry[name] !== undefined) return serviceRegistry[name];
     if (serviceNames.has(name)) return {};
@@ -4968,14 +5072,23 @@ function makeSyntheticNodeExchange(method, target, headerList, bodyBytes) {
   // has already bounded and buffered the body before crossing the bridge, so a
   // one-chunk Readable preserves `on('data')`/`on('end')`, async iteration, and
   // listener removal semantics without adding another unbounded copy.
+  const socket = { destroyed: false };
   const req = Readable.from(
     bodyBytes !== undefined && bodyBytes.length > 0 ? [bodyBytes] : [],
     { objectMode: false },
   );
+  // Readable.destroy is authoritative for the stream state and any supplied
+  // error; mirror that destruction onto the oracle-visible socket as
+  // IncomingMessage does for a destroyed raw request.
+  const destroyRequest = req.destroy.bind(req);
+  req.destroy = (error) => {
+    socket.destroyed = true;
+    return destroyRequest(error);
+  };
   req.method = method;
   req.url = target;
   req.headers = headerObject;
-  req.socket = { destroyed: false };
+  req.socket = socket;
   let resolveSettled;
   const settled = new Promise((resolve) => { resolveSettled = resolve; });
   const state = {
@@ -5631,3 +5744,136 @@ rl.on('line', async (line) => {
   }
 });
 "#;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    fn probe_dir(label: &str) -> PathBuf {
+        static COUNTER: AtomicUsize = AtomicUsize::new(0);
+        let nonce = COUNTER.fetch_add(1, Ordering::Relaxed);
+        let ts = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let dir = std::env::temp_dir().join(format!("dsh-electron-compat-{label}-{ts}-{nonce}"));
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    /// The worker intercepts the bare `electron` specifier in both the CJS and
+    /// ESM resolution paths and resolves it to the embedded compatibility
+    /// shim: real OS-backed `shell`/`clipboard`, fail-loud stubs for the
+    /// window/IPC/application surface, and no `process.versions.electron`
+    /// pretense (oracle: plugins run in a plain Node.js runtime).
+    #[tokio::test]
+    async fn electron_specifier_resolves_to_the_compat_shim() {
+        let dir = probe_dir("spec");
+        let cjs_result = dir.join("cjs-result.json");
+        let esm_result = dir.join("esm-result.json");
+        fs::write(
+            dir.join("cjs-probe.cjs"),
+            format!(
+                r#"
+'use strict';
+const electron = require('electron');
+const results = {{}};
+results.hasShell = typeof electron.shell?.openExternal === 'function';
+results.hasClipboard = typeof electron.clipboard?.writeText === 'function';
+try {{ electron.app.getPath('userData'); results.appFailLoud = false; }}
+catch (error) {{ results.appFailLoud = error.code === 'ERR_ELECTRON_UNAVAILABLE'; }}
+try {{ new electron.BrowserWindow(); results.browserWindowFailLoud = false; }}
+catch (error) {{ results.browserWindowFailLoud = error.code === 'ERR_ELECTRON_UNAVAILABLE'; }}
+results.versionsElectronUndefined = process.versions.electron === undefined;
+require('node:fs').writeFileSync({:?}, JSON.stringify(results));
+module.exports = {{ name: 'cjs-electron-probe', apply() {{}} }};
+"#,
+                cjs_result.to_string_lossy()
+            ),
+        )
+        .unwrap();
+        fs::write(
+            dir.join("esm-probe.mjs"),
+            format!(
+                r#"
+import electron, {{ shell, clipboard, ipcMain }} from 'electron';
+import {{ writeFileSync }} from 'node:fs';
+const results = {{}};
+results.hasShell = typeof shell.openExternal === 'function';
+results.hasClipboard = typeof clipboard.writeText === 'function';
+results.defaultSameShell = electron.shell === shell;
+try {{ ipcMain.handle('x', () => {{}}); results.ipcMainFailLoud = false; }}
+catch (error) {{ results.ipcMainFailLoud = error.code === 'ERR_ELECTRON_UNAVAILABLE'; }}
+writeFileSync({:?}, JSON.stringify(results));
+export const name = 'esm-electron-probe';
+export function apply() {{}}
+"#,
+                esm_result.to_string_lossy()
+            ),
+        )
+        .unwrap();
+
+        let bridge = NodeJsBridge::default();
+        for specifier in ["cjs-probe.cjs", "esm-probe.mjs"] {
+            let path = dir.join(specifier);
+            let metadata = bridge
+                .inspect_plugin(&path.to_string_lossy(), None)
+                .await
+                .unwrap_or_else(|error| panic!("{specifier} must inspect through the shim: {error:?}"));
+            assert!(metadata.resolved_name.contains("electron-probe"));
+        }
+
+        let cjs: Value = serde_json::from_slice(&fs::read(&cjs_result).unwrap()).unwrap();
+        assert_eq!(cjs["hasShell"], json!(true));
+        assert_eq!(cjs["hasClipboard"], json!(true));
+        assert_eq!(cjs["appFailLoud"], json!(true));
+        assert_eq!(cjs["browserWindowFailLoud"], json!(true));
+        assert_eq!(cjs["versionsElectronUndefined"], json!(true));
+
+        let esm: Value = serde_json::from_slice(&fs::read(&esm_result).unwrap()).unwrap();
+        assert_eq!(esm["hasShell"], json!(true));
+        assert_eq!(esm["hasClipboard"], json!(true));
+        assert_eq!(esm["defaultSameShell"], json!(true));
+        assert_eq!(esm["ipcMainFailLoud"], json!(true));
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// The shim's clipboard surface is backed by the real platform clipboard
+    /// where one exists. CI runners may legitimately have no clipboard tool
+    /// (headless Linux without xclip/xsel/wl-clipboard), so this stays opt-in
+    /// for maintainers validating the OS integration on a workstation.
+    #[tokio::test]
+    #[ignore = "requires a workstation clipboard tool (pbcopy, wl-copy, xclip, or xsel)"]
+    async fn electron_clipboard_roundtrips_through_the_platform_tools() {
+        let dir = probe_dir("clipboard");
+        let result_path = dir.join("clipboard-result.json");
+        fs::write(
+            dir.join("clipboard-probe.cjs"),
+            format!(
+                r#"
+'use strict';
+const electron = require('electron');
+const probe = 'dsh-electron-clipboard-' + process.pid;
+electron.clipboard.writeText(probe);
+const roundtrip = electron.clipboard.readText();
+require('node:fs').writeFileSync({:?}, JSON.stringify({{ probe, roundtrip, match: roundtrip === probe }}));
+module.exports = {{ name: 'clipboard-probe', apply() {{}} }};
+"#,
+                result_path.to_string_lossy()
+            ),
+        )
+        .unwrap();
+        let bridge = NodeJsBridge::default();
+        bridge
+            .inspect_plugin(&dir.join("clipboard-probe.cjs").to_string_lossy(), None)
+            .await
+            .unwrap();
+        let result: Value = serde_json::from_slice(&fs::read(&result_path).unwrap()).unwrap();
+        assert_eq!(result["match"], json!(true));
+        let _ = fs::remove_dir_all(&dir);
+    }
+}

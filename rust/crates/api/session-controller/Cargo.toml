@@ -25,6 +25,8 @@ tokio-util = "0.7"
 dsh-fs-fs = { path = "../../fs/fs" }
 dsh-preset-agent-preset-registry = { path = "../../preset/agent-preset-registry" }
 dsh-session-session-projection = { path = "../../session/session-projection" }
+dsh-session-session-title = { path = "../../session/session-title" }
+dsh-session-session-title-first-prompt-llm = { path = "../../session/session-title-first-prompt-llm" }
 serde.workspace = true
 serde_json.workspace = true
 async-trait.workspace = true
