@@ -856,6 +856,23 @@ pub trait JsBridge: Send + Sync {
     /// Dispose an active JS plugin, running its JS-side `ctx.effect` disposers LIFO.
     async fn dispose_plugin(&self, activation_id: &str) -> Result<JsDisposeReport, JsBridgeError>;
 
+    /// Invoke the `agent/pre-step` waterfall listeners captured inside the
+    /// bridge backend. Backends without an event bridge fail loud rather than
+    /// silently dropping oracle context injections.
+    async fn invoke_agent_pre_step(
+        &self,
+        invocation: JsPreStepInvocation,
+    ) -> Result<JsPreStepOutcome, JsBridgeError> {
+        let _ = invocation;
+        Err(JsBridgeError::BridgeUnavailable {
+            operation: "invoke_agent_pre_step",
+            reason: format!(
+                "{} backend does not capture agent pre-step listeners",
+                self.backend_name()
+            ),
+        })
+    }
+
     /// Invoke one captured tool's `execute` callback inside the bridge backend.
     ///
     /// `invocation_id` correlates cooperative cancellation through
@@ -1227,6 +1244,42 @@ impl JsCompatFacade {
             }),
         }
     }
+}
+
+/// Serializable request facts for one native `agent/pre-step` waterfall.
+///
+/// The oracle listeners run inside the JavaScript compatibility worker. The
+/// native loop remains the waterfall owner: it supplies the claimed batch,
+/// the already-computed downstream fallback (including runtime context), and
+/// a suffix of committed session events needed by session projections. No
+/// worker-side cache is authoritative; the suffix is reconciled by sequence
+/// and retained only as the mirror of the durable Session log.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JsPreStepInvocation {
+    pub agent_id: String,
+    pub turn: u64,
+    pub step: u64,
+    pub model_selection: Value,
+    /// Claimed input carried by the original waterfall payload.
+    pub messages: Vec<Value>,
+    /// Native downstream fallback input messages. The worker fallback returns
+    /// exactly these messages in an `enter` decision.
+    pub fallback_messages: Vec<Value>,
+    /// Committed session-event suffix not yet mirrored by this composer.
+    pub session_events: Vec<Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub inherited_event_count: Option<u64>,
+    /// Exact agent-preset generation key when the activation realm carries one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub routing_key: Option<u64>,
+}
+
+/// The serializable decision returned by the worker-mediated pre-step waterfall.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JsPreStepOutcome {
+    pub decision: Value,
 }
 
 /// Native Cordis plugin that mounts a [`JsCompatFacade`] service onto a [`crate::Runtime`].

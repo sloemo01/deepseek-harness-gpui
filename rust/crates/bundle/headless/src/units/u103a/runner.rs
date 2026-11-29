@@ -485,6 +485,7 @@ struct RunServices {
     permission_presets: Option<Arc<PermissionPresetService>>,
     sandbox_policy: Option<Arc<SandboxPolicyService>>,
     tree_work: Option<Arc<HeadlessTreeWorkService>>,
+    js_bridge: Option<Arc<dyn dsh_cordis::js_bridge::JsBridge>>,
 }
 
 /// Consumer seam of the optional `subagents` service for exactly one oracle
@@ -837,11 +838,14 @@ async fn run_headless_with_model(
             set_approval_policy(&session, policy).map_err(|error| anyhow!(error))?;
         }
     }
-    let composer = AgentTurnComposer::install(
-        agent.clone(),
-        TurnCompositionServices::new(model, services.tools.clone())
-            .with_system_prompt(services.system_prompt.clone()),
-    );
+    let composer = AgentTurnComposer::install(agent.clone(), {
+        let composition = TurnCompositionServices::new(model, services.tools.clone())
+            .with_system_prompt(services.system_prompt.clone());
+        match &services.js_bridge {
+            Some(bridge) => composition.with_js_bridge(bridge.clone()),
+            None => composition,
+        }
+    });
     let json_mode = json_mode(&config, startup.as_ref());
     let first_seq = agent.session().len();
     let projection = json_mode.then(|| {
@@ -1026,6 +1030,11 @@ impl Plugin for HeadlessRunnerPlugin {
             permission_presets: ctx.get::<PermissionPresetService>("permissionPresets"),
             sandbox_policy: ctx.get::<SandboxPolicyService>("sandboxPolicy"),
             tree_work: ctx.get::<HeadlessTreeWorkService>("subagents"),
+            js_bridge: ctx
+                .get::<dsh_cordis::js_bridge::JsCompatFacade>(
+                    dsh_cordis::js_bridge::JS_BRIDGE_SERVICE_KEY,
+                )
+                .map(|facade| facade.bridge().clone()),
         };
         let startup = ctx
             .get::<dsh_cordis::js_bridge::JsServiceValue>(
@@ -1102,6 +1111,7 @@ mod production_path_tests {
             permission_presets: None,
             sandbox_policy: None,
             tree_work: None,
+            js_bridge: None,
         }
     }
 
@@ -1765,6 +1775,94 @@ mod production_path_tests {
             "terminal reason must be completed: {}",
             terminal.data
         );
+    }
+
+    /// Parent-run live validation for the oracle context-injection lane. This
+    /// uses the real NIM adapter and production runner turn composition while a
+    /// worker-resident listener supplies catalog/time rows through the same
+    /// oracle `agent/pre-step` bridge plane used by the legacy plugins. Run:
+    /// `NVIDIA_NIM_API_KEY=... cargo test -p dsh-bundle-headless live_nim_context_injection_rows -- --ignored --nocapture`
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    #[ignore = "live NVIDIA NIM validation; requires NVIDIA_NIM_API_KEY, Node.js, and network access"]
+    async fn live_nim_context_injection_rows_commit_in_oracle_order() {
+        assert!(
+            std::env::var("NVIDIA_NIM_API_KEY").is_ok(),
+            "NVIDIA_NIM_API_KEY is required for this live validation"
+        );
+        let dir = std::env::temp_dir().join(format!(
+            "dsh-live-context-injection-{}",
+            dsh_prelude::uuid::Uuid::new_v4()
+        ));
+        std::fs::create_dir_all(&dir).expect("fixture directory");
+        let plugin_path = dir.join("context-fixture.mjs");
+        std::fs::write(
+            &plugin_path,
+            r#"
+export const name = 'live-context-injection-fixture';
+export function apply(ctx) {
+  ctx.systemPrompt.context({ name: 'fixture-runtime', order: 0, text: 'fixture runtime context' });
+  ctx.on('agent/pre-step', async ({ turn, step }, next) => {
+    const decision = await next();
+    if (decision.kind !== 'enter') return decision;
+    const row = (kind, form, extra = {}) => ({
+      id: `${kind}-${turn}-${step}`, role: 'user',
+      content: [{ type: 'text', text: `${kind} fixture` }],
+      source: { kind, form, ...extra },
+    });
+    decision.messages.push(row('skill-catalog', 'catalog', { entries: [{ name: 'fixture-skill', description: 'fixture' }] }));
+    decision.messages.push(row('time-context', 'snapshot', { sections: [{ name: 'time-context', text: 'time fixture' }] }));
+    return decision;
+  });
+}
+"#,
+        )
+        .expect("write fixture plugin");
+        let bridge: Arc<dyn dsh_cordis::js_bridge::JsBridge> =
+            Arc::new(dsh_cordis::js_bridge::NodeJsBridge::default());
+        bridge
+            .activate_plugin(
+                &dsh_cordis::js_bridge::JsPluginSpec::new(
+                    "live-context-fixture",
+                    plugin_path.to_string_lossy().to_string(),
+                ),
+                &dsh_cordis::js_bridge::EvalScope {
+                    service_names: vec!["systemPrompt".into()],
+                    ..Default::default()
+                },
+            )
+            .await
+            .expect("activate fixture");
+        let mut services = test_services();
+        services.js_bridge = Some(bridge.clone());
+        let code = run_headless_inner(inline_task_config(), None, &services)
+            .await
+            .expect("headless run completes without runtime failure");
+        assert_eq!(code, 0, "completed NIM turn must exit 0");
+        let rows = services.agents.list()[0]
+            .events()
+            .iter()
+            .filter(|event| event.kind == "user/message")
+            .filter_map(|event| {
+                event
+                    .data
+                    .pointer("/source/kind")
+                    .and_then(Value::as_str)
+                    .map(str::to_owned)
+            })
+            .collect::<Vec<_>>();
+        assert!(
+            rows.windows(4).any(|window| {
+                window.iter().map(String::as_str).eq([
+                    "user",
+                    "runtime-context",
+                    "skill-catalog",
+                    "time-context",
+                ])
+            }),
+            "oracle rows missing or out of order: {rows:?}"
+        );
+        bridge.shutdown().await.expect("bridge shutdown");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// Parent-run live negative path: NIM rejects an impossible deployment and
