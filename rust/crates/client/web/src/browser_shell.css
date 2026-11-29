@@ -8168,6 +8168,13 @@ body[data-ds-dark-theme] .dsh-workspace-menu {
 .tm-column[data-transcript-view='compact'] .tm-reasoning { display: none; }
 /* Oracle Menu/PreferenceRow measurements for the settings selectors. */
 .st-prefRow { gap: 8px; }
+.st-shortcutEditor { display:grid; gap:8px; padding:12px 0; }
+.st-shortcutEditor h3 { margin:0; font-size:14px; font-weight:500; }
+.st-shortcutEditor .st-prefRow { justify-content:flex-end; min-height:40px; padding:4px 0; flex-wrap:wrap; }
+.st-shortcutEditor .st-prefRow > span { margin-inline-end:auto; }
+.st-shortcutEditor [hidden] { display:none; }
+.st-shortcutEditor input { min-width:0; color:var(--dsw-alias-label-primary); background:var(--dsw-alias-bg-layer-2); border:.5px solid var(--dsw-alias-border-l2); border-radius:var(--dsw-radius-sm); padding:5px 8px; }
+.st-shortcutEditor > button { justify-self:start; }
 .st-prefText { display: flex; flex-direction: column; gap: 4px; padding-right: 48px; }
 .st-menuAnchor { position: relative; display: inline-flex; flex: none; }
 .st-selector { display: inline-flex; align-items: center; gap: 12px; min-width: 0; width: auto; height: 36px; padding: 0 14px; border: 0; border-radius: var(--dsw-radius-md, 8px); background: var(--dsw-alias-bg-module-platform, rgb(0 0 0 / 5%)); font-size: 14px; line-height: 22px; text-align: left; }

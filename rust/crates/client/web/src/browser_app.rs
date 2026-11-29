@@ -35,6 +35,13 @@ use dsh_client_ui_core::chat::settings::{
 use dsh_client_ui_core::composer::input_machine::{
     ComposerSubmitGesture, InputSubmitMode, resolve_submit_mode,
 };
+use dsh_client_ui_core::shortcuts::binding::{
+    ShortcutBinding, ShortcutCommandId, ShortcutModifier, ShortcutPlatform, ShortcutRuntime,
+    normalize_binding, present_binding, shortcut_profile,
+};
+use dsh_client_ui_core::shortcuts::configuration::{
+    ShortcutDefinition, ShortcutDocument, ShortcutEdit, effective_shortcuts,
+};
 use dsh_client_ui_core::conversation::{
     SessionFollowFrame, SessionWireEvent, TranscriptProjection, TranscriptRow,
     TranscriptRowContent, TranscriptRowKind,
@@ -1471,6 +1478,7 @@ struct ShellState {
     settings_open: RwSignal<bool>,
     plugins_open: RwSignal<bool>,
     settings_snapshot: RwSignal<BrowserSettingsSnapshot>,
+    shortcut_document: RwSignal<ShortcutDocument>,
     settings_connection: RwSignal<BrowserSettingsConnection>,
     settings_connection_generation: RwSignal<u64>,
     settings_controller: StoredValue<BrowserWebSettingsController, LocalStorage>,
@@ -5885,22 +5893,80 @@ fn open_menu(state: ShellState, menu: &'static str) {
     });
 }
 
-fn primary_modifier(event: &web_sys::KeyboardEvent) -> bool {
-    let macos = web_sys::window()
+const BROWSER_SHORTCUTS: [(&str, &str, &str, &str, &[ShortcutModifier]); 5] = {
+    use ShortcutModifier::*;
+    [
+        ("terminal.new", "sidebarTerminal", "new", "Backquote", &[Control]),
+        ("sidebar.right.toggle", "sidebarRight", "command.toggle", "KeyB", &[Primary, Shift]),
+        ("workspace.files", "sidebarFiles", "guide.title", "KeyP", &[Primary, Alt]),
+        ("pane.split", "sidebarRight", "dock.splitPane", "Backslash", &[Primary]),
+        ("pane.fullscreen.toggle", "sidebarRight", "command.fullscreen", "Enter", &[Primary, Alt]),
+    ]
+};
+
+fn browser_shortcut_platform() -> ShortcutPlatform {
+    let platform = web_sys::window()
         .map(|window| {
             window
                 .navigator()
                 .platform()
                 .unwrap_or_default()
                 .to_ascii_lowercase()
-                .contains("mac")
         })
-        .unwrap_or(false);
-    if macos {
-        event.meta_key()
+        .unwrap_or_default();
+    if platform.contains("mac") {
+        ShortcutPlatform::Macos
+    } else if platform.contains("win") {
+        ShortcutPlatform::Windows
     } else {
-        event.ctrl_key()
+        ShortcutPlatform::Linux
     }
+}
+
+fn browser_shortcut_definitions() -> Vec<ShortcutDefinition> {
+    BROWSER_SHORTCUTS.iter().map(|&(id, _, _, code, modifiers)| ShortcutDefinition {
+        id: ShortcutCommandId(id.to_owned()),
+        defaults: [ShortcutPlatform::Macos, ShortcutPlatform::Windows].into_iter().map(|platform| (
+            shortcut_profile(ShortcutRuntime::Web, platform),
+            ShortcutBinding {code: code.to_owned(), second_code: None, modifiers: modifiers.to_vec()},
+        )).collect(),
+        fixed: None,
+    }).collect()
+}
+
+fn shortcut_event_binding(event: &web_sys::KeyboardEvent) -> ShortcutBinding {
+    use ShortcutModifier::*;
+    ShortcutBinding {
+        code: event.code(),
+        second_code: None,
+        modifiers: [(event.ctrl_key(), Control), (event.alt_key(), Alt), (event.shift_key(), Shift), (event.meta_key(), Meta)]
+            .into_iter().filter_map(|(held, modifier)| held.then_some(modifier)).collect(),
+    }
+}
+
+fn browser_shortcut_hint(state: ShellState, id: &str) -> dsh_client_ui_core::shortcuts::binding::PresentedBinding {
+    let platform = browser_shortcut_platform();
+    state.shortcut_document.with(|document| {
+        let rows = effective_shortcuts(&browser_shortcut_definitions(), document, ShortcutRuntime::Web, platform);
+        let binding = rows.iter().find(|row| row.id.0 == id && row.issue.is_none() && row.conflicts.is_empty())
+            .and_then(|row| row.binding.as_ref());
+        present_binding(binding, platform)
+    })
+}
+
+async fn load_browser_shortcuts(state: ShellState) -> Result<Value, String> {
+    let snapshot = unary_call("shortcuts/get", json!({
+        "definitions": browser_shortcut_definitions(),
+        "platform": browser_shortcut_platform(),
+    })).await?;
+    publish_browser_shortcuts(state, &snapshot)?;
+    Ok(snapshot)
+}
+
+fn publish_browser_shortcuts(state: ShellState, snapshot: &Value) -> Result<(), String> {
+    let document = serde_json::from_value(snapshot["document"].clone()).map_err(|error| error.to_string())?;
+    let _ = state.shortcut_document.try_set(document);
+    Ok(())
 }
 
 fn menu_keydown(event: web_sys::KeyboardEvent) {
@@ -6037,20 +6103,26 @@ fn install_menu_lifecycle(state: ShellState) {
     pointer.forget();
     let key_state = state;
     let last_escape = std::rc::Rc::new(std::cell::Cell::new(0.0_f64));
+    let shortcut_platform = browser_shortcut_platform();
+    let definitions = browser_shortcut_definitions();
+    let bindings = Memo::new(move |_| key_state.shortcut_document.with(|document| {
+        effective_shortcuts(&definitions, document, ShortcutRuntime::Web, shortcut_platform)
+    }));
+    wasm_bindgen_futures::spawn_local(async move { let _ = load_browser_shortcuts(key_state).await; });
     let keydown =
         Closure::<dyn FnMut(web_sys::KeyboardEvent)>::new(move |event: web_sys::KeyboardEvent| {
-            let primary = primary_modifier(&event);
-            if event.ctrl_key()
-                && !event.meta_key()
-                && !event.alt_key()
-                && !event.shift_key()
-                && event.code() == "Backquote"
-            {
+            let command = (!key_state.settings_open.get_untracked() && !event.default_prevented() && !event.is_composing())
+                .then(|| normalize_binding(&shortcut_event_binding(&event), shortcut_platform).ok())
+                .flatten().and_then(|binding| bindings.with_untracked(|rows| {
+                    rows.iter().find(|row| row.issue.is_none() && row.conflicts.is_empty() && row.binding.as_ref() == Some(&binding))
+                        .map(|row| row.id.0.clone())
+                }));
+            if command.as_deref() == Some("terminal.new") {
                 event.prevent_default();
                 open_sidebar_kind(key_state, RightDockTabKind::Terminal);
                 return;
             }
-            if primary && !event.alt_key() && event.shift_key() && event.code() == "KeyB" {
+            if command.as_deref() == Some("sidebar.right.toggle") {
                 event.prevent_default();
                 if key_state.rightbar_expanded.get_untracked() {
                     key_state.rightbar_expanded.set(false);
@@ -6059,19 +6131,19 @@ fn install_menu_lifecycle(state: ShellState) {
                 }
                 return;
             }
-            if primary && event.alt_key() && !event.shift_key() && event.code() == "KeyP" {
+            if command.as_deref() == Some("workspace.files") {
                 event.prevent_default();
                 open_sidebar_kind(key_state, RightDockTabKind::Files);
                 return;
             }
-            if primary && !event.alt_key() && !event.shift_key() && event.code() == "Backslash" {
+            if command.as_deref() == Some("pane.split") {
                 event.prevent_default();
                 if key_state.rightbar_expanded.get_untracked() {
                     split_rightbar(key_state);
                 }
                 return;
             }
-            if primary && event.alt_key() && !event.shift_key() && event.code() == "Enter" {
+            if command.as_deref() == Some("pane.fullscreen.toggle") {
                 event.prevent_default();
                 if key_state.rightbar_expanded.get_untracked() {
                     key_state
@@ -8156,11 +8228,119 @@ fn UnavailablePreferenceRow(
 
 #[component]
 fn ShortcutsSettingsRow(state: ShellState) -> impl IntoView {
+    let expanded = RwSignal::new(false);
     view! {
         <div class="st-prefRow" data-settings-row="shortcuts">
             <div class="st-prefText"><div class="st-prefTitle">{move || settings_copy(&state.locale.get(),"shortcuts","settings")}</div><div class="st-prefDescription">{move || settings_copy(&state.locale.get(),"shortcuts","description")}</div></div>
-            <button type="button" class="st-outlineButton st-shortcutEdit" aria-label=move || settings_copy(&state.locale.get(),"shortcuts","view") on:click=move |_| state.notice.set(Some("Keyboard shortcut editing is not exposed by the Rust web backend".to_owned()))>{move || settings_copy(&state.locale.get(),"shortcuts","view")}</button>
+            <button type="button" class="st-outlineButton st-shortcutEdit" aria-expanded=move || expanded.get().to_string() on:click=move |_| expanded.update(|value| *value = !*value)>{move || settings_copy(&state.locale.get(),"shortcuts","view")}</button>
         </div>
+        <Show when=move || expanded.get()><BrowserShortcutEditor state/></Show>
+    }
+}
+
+#[component]
+fn BrowserShortcutEditor(state: ShellState) -> impl IntoView {
+    let snapshot = RwSignal::new(None::<Value>);
+    let busy = RwSignal::new(false);
+    let issue = RwSignal::new(None::<String>);
+    let active = RwSignal::new(None::<&'static str>);
+    let draft = RwSignal::new(None::<ShortcutBinding>);
+    let search = RwSignal::new(String::new());
+    let platform = browser_shortcut_platform();
+    let copy = move |key: &str| settings_copy(&state.locale.get(), "shortcuts", key);
+    let load = move || {
+        busy.set(true);
+        issue.set(None);
+        wasm_bindgen_futures::spawn_local(async move {
+            match load_browser_shortcuts(state).await {
+                Ok(value) => { let _ = snapshot.try_set(Some(value)); }
+                Err(_) => { let _ = issue.try_set(Some("not-ready".to_owned())); }
+            }
+            let _ = busy.try_set(false);
+        });
+    };
+    load();
+    let ready = move || snapshot.with(|value| value.as_ref().is_some_and(|value| value["status"] == "ready")) && !busy.get();
+    let save = move |edit: ShortcutEdit| {
+        let Some(revision) = snapshot.with_untracked(|value| value.as_ref().filter(|value| value["status"] == "ready").map(|value| value["revision"].clone())) else { return };
+        if busy.get_untracked() { return; }
+        busy.set(true);
+        issue.set(None);
+        wasm_bindgen_futures::spawn_local(async move {
+            let result = unary_call("shortcuts/edit", json!({"edit": edit, "revision": revision, "platform": platform})).await;
+            match result {
+                Ok(value) if publish_browser_shortcuts(state, &value["snapshot"]).is_ok() => {
+                    let _ = snapshot.try_set(Some(value["snapshot"].clone()));
+                    if value["status"] == "saved" {
+                        let _ = active.try_set(None);
+                        let _ = draft.try_set(None);
+                    } else {
+                        let key = match value["issue"].as_str().or(value["status"].as_str()) {
+                            Some(key @ ("reserved" | "unsupported-browser" | "modifier-required" | "unsupported-key" | "stale" | "write-failed")) => key,
+                            Some("conflict") => "reserved",
+                            _ => "not-ready",
+                        };
+                        let _ = issue.try_set(Some(key.to_owned()));
+                    }
+                }
+                _ => { let _ = issue.try_set(Some("write-failed".to_owned())); }
+            }
+            let _ = busy.try_set(false);
+        });
+    };
+    let definitions = browser_shortcut_definitions();
+    let effective = Memo::new(move |_| state.shortcut_document.with(|document| {
+        effective_shortcuts(&definitions, document, ShortcutRuntime::Web, platform)
+    }));
+    view! {
+        <section class="st-shortcutEditor" aria-label=move || copy("title") aria-busy=move || busy.get().to_string()>
+            <h3>{move || copy("title")}</h3>
+            <input type="search" aria-label=move || copy("search") placeholder=move || copy("search") on:input=move |event| search.set(event_target_value(&event))/>
+            <Show when=move || !ready() && !busy.get()>
+                <button type="button" class="st-outlineButton" on:click=move |_| load()>{move || copy("retry-save")}</button>
+            </Show>
+            {move || issue.get().map(|key| view! { <p role="alert">{copy(&key)}</p> })}
+            {BROWSER_SHORTCUTS.into_iter().map(|(id, namespace, key, _, _)| {
+                let label = move || settings_copy(&state.locale.get(), namespace, key);
+                let binding_label = move || {
+                    let keys = effective.with(|rows| {
+                        let binding = rows.iter().find(|row| row.id.0 == id).and_then(|row| row.binding.as_ref());
+                        present_binding(binding, platform).keys.join(" ")
+                    });
+                    if keys.is_empty() { copy("unbound") } else { keys }
+                };
+                view! {
+                    <div class="st-prefRow" hidden=move || !label().to_lowercase().contains(&search.get().trim().to_lowercase())>
+                        <span>{label}</span>
+                        <Show when=move || active.get() == Some(id) fallback=move || view! {
+                            <button type="button" class="st-outlineButton" disabled=move || !ready()
+                                aria-label=move || format!("{}: {}", label(), binding_label())
+                                on:click=move |_| { active.set(Some(id)); draft.set(None); issue.set(None); }>{binding_label}</button>
+                        }>
+                            <input type="text" readonly autofocus aria-label=move || copy("record") placeholder=move || copy("record")
+                                on:keydown=move |event: web_sys::KeyboardEvent| {
+                                    if event.key() == "Tab" { return; }
+                                    event.stop_propagation();
+                                    event.prevent_default();
+                                    if event.key() == "Escape" { active.set(None); draft.set(None); issue.set(None); return; }
+                                    let binding = shortcut_event_binding(&event);
+                                    if normalize_binding(&binding, platform).is_ok() { draft.set(Some(binding)); }
+                                }
+                                on:keyup=move |event: web_sys::KeyboardEvent| {
+                                    if let Some(binding) = draft.get_untracked().filter(|binding| binding.code == event.code()) {
+                                        draft.set(None);
+                                        save(ShortcutEdit::Set { id: ShortcutCommandId(id.to_owned()), binding: Some(binding) });
+                                    }
+                                }/>
+                            <button type="button" class="st-outlineButton" disabled=move || !ready() on:click=move |_| save(ShortcutEdit::Set { id: ShortcutCommandId(id.to_owned()), binding: None })>{move || copy("clear")}</button>
+                            <button type="button" class="st-outlineButton" disabled=move || !ready() on:click=move |_| save(ShortcutEdit::Reset { id: ShortcutCommandId(id.to_owned()) })>{move || copy("reset")}</button>
+                            <button type="button" class="st-outlineButton" on:click=move |_| { active.set(None); draft.set(None); issue.set(None); }>{move || copy("cancel")}</button>
+                        </Show>
+                    </div>
+                }
+            }).collect_view()}
+            <button type="button" class="st-outlineButton" disabled=move || !ready() on:click=move |_| save(ShortcutEdit::ResetAll)>{move || copy("reset-all")}</button>
+        </section>
     }
 }
 
@@ -12420,17 +12600,17 @@ fn RightbarGuide(state: ShellState) -> impl IntoView {
     view! {
       <div class="rs-guide" data-sidebar-right-guide>
         <span class="rs-guideHero" aria-hidden="true">{compass_icon(56, "rs-compass")}</span>
-        <div class="rs-guideEntryCell"><button type="button" class="rs-guideEntry" data-sidebar-right-guide-entry="files" aria-keyshortcuts="Alt+Meta+KeyP" on:click=move |_| open_sidebar_kind(state, RightDockTabKind::Files)>
+        <div class="rs-guideEntryCell"><button type="button" class="rs-guideEntry" data-sidebar-right-guide-entry="files" aria-keyshortcuts=move || browser_shortcut_hint(state, "workspace.files").aria on:click=move |_| open_sidebar_kind(state, RightDockTabKind::Files)>
           <span class="rs-guideEntryIcon">{guide_files_artwork(26)}</span>
           <span class="rs-guideEntryText"><span class="rs-guideEntryTitle">{move || copy_value(&locale.get(), "sidebarFiles:guide.title")}</span><span class="rs-guideEntryDescription">{move || copy_value(&locale.get(), "sidebarFiles:guide.description")}</span></span>
-          <span class="rs-guideShortcut" aria-hidden="true">"⌥⌘P"</span>
+          <span class="rs-guideShortcut" aria-hidden="true">{move || browser_shortcut_hint(state, "workspace.files").keys.join("")}</span>
         </button></div>
         <Show when=move || !state.guide_unpinned.get().iter().any(|entry| entry == "terminal:new")>
         <div class="rs-guideEntryCell rs-terminalGuideCell" data-sidebar-right-guide-entry="terminal">
-          <button type="button" class="rs-guideEntry rs-terminalMain" aria-label=move || format!("{} {}", copy_value(&locale.get(), "sidebarTerminal:new"), copy_value(&locale.get(), "sidebarTerminal:description")) on:click=move |_| open_sidebar_kind(state, RightDockTabKind::Terminal)></button>
+          <button type="button" class="rs-guideEntry rs-terminalMain" aria-keyshortcuts=move || browser_shortcut_hint(state, "terminal.new").aria aria-label=move || format!("{} {}", copy_value(&locale.get(), "sidebarTerminal:new"), copy_value(&locale.get(), "sidebarTerminal:description")) on:click=move |_| open_sidebar_kind(state, RightDockTabKind::Terminal)></button>
           <span class="rs-guideEntryIcon">{guide_terminal_artwork(26)}</span>
           <span class="rs-guideEntryText"><span class="rs-terminalTitleRow"><span class="rs-guideEntryTitle">{move || copy_value(&locale.get(), "sidebarTerminal:new")}</span><span class="rs-terminalMenuAnchor" data-menu-root data-menu-anchor-for="guide-terminal-shell"><button type="button" class="rs-terminalShellTrigger" aria-label=move || copy_value(&locale.get(), "sidebarTerminal:shell") aria-haspopup="menu" aria-expanded=move || (state.active_menu.get() == Some("guide-terminal-shell")).to_string() on:click=load_shells>{chevron_down_icon(14)}</button></span></span><span class="rs-guideEntryDescription">{move || copy_value(&locale.get(), "sidebarTerminal:description")}</span></span>
-          <span class="rs-guideShortcut" aria-hidden="true">"⌃`"</span>
+          <span class="rs-guideShortcut" aria-hidden="true">{move || browser_shortcut_hint(state, "terminal.new").keys.join("")}</span>
         </div>
         <Show when=move || state.active_menu.get() == Some("guide-terminal-shell")><Portal><div class="st-menu rs-shellMenu" data-menu="guide-terminal-shell" role="menu" on:keydown=menu_keydown>
           {move || {
@@ -13281,7 +13461,7 @@ fn RightSidebarPane(state: ShellState, pane: u8) -> impl IntoView {
           <div class="rs-stripFill"></div>
           <button type="button" class="rs-iconButton rs-addTab" aria-label=move || copy_value(&locale.get(), "sidebarRight:dock.addTab") on:click=move |_| add_or_focus_guide(state, pane)>{plus_icon(14)}</button>
           {if pane == 0 {
-            view! { <button type="button" class="rs-iconButton" aria-label=move || copy_value(&locale.get(), "sidebarRight:dock.splitPane") aria-keyshortcuts="Meta+Backslash" disabled=move || state.rightbar_split.get() on:click=move |_| split_rightbar(state)>{split_icon(15)}</button> }.into_any()
+            view! { <button type="button" class="rs-iconButton" aria-label=move || copy_value(&locale.get(), "sidebarRight:dock.splitPane") aria-keyshortcuts=move || browser_shortcut_hint(state, "pane.split").aria disabled=move || state.rightbar_split.get() on:click=move |_| split_rightbar(state)>{split_icon(15)}</button> }.into_any()
           } else {
             view! { <button type="button" class="rs-iconButton" aria-label=move || copy_value(&locale.get(), "sidebarRight:dock.closeTab") on:click=move |_| close_secondary_rightbar_pane(state)>{rs_close_icon(15)}</button> }.into_any()
           }}
@@ -14124,6 +14304,7 @@ fn BrowserApp() -> impl IntoView {
         settings_open: RwSignal::new(false),
         plugins_open: RwSignal::new(false),
         settings_snapshot: RwSignal::new(BrowserSettingsSnapshot::default()),
+        shortcut_document: RwSignal::new(ShortcutDocument::default()),
         settings_connection: RwSignal::new(BrowserSettingsConnection::Connecting),
         settings_connection_generation: RwSignal::new(0),
         settings_controller: StoredValue::new_local(BrowserWebSettingsController::new(

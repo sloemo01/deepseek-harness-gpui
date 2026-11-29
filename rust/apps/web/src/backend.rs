@@ -134,7 +134,7 @@ use tokio_util::sync::CancellationToken as TokioCancellationToken;
 use crate::account_backend::AccountBackend;
 use crate::shortcuts::{
     BrowserShortcutsBackend, MAX_SHORTCUT_DEFINITIONS, MAX_SHORTCUT_DEFINITIONS_BYTES,
-    MAX_SHORTCUT_EDIT_BYTES,
+    MAX_SHORTCUT_EDIT_BYTES, SHORTCUTS_SETTINGS_NAMESPACE,
 };
 use crate::terminal::{LocalTerminalRuntime, TerminalSessionCwdMap};
 use crate::workspace_files::{
@@ -857,6 +857,7 @@ fn settings_defaults() -> Value {
         "action-cards": {"enabled": true},
         "session-log-deepseek": {"enabled": false},
         "llm": {"providers": {}},
+        (SHORTCUTS_SETTINGS_NAMESPACE): null,
     })
 }
 
