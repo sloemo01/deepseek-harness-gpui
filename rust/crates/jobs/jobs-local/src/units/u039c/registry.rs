@@ -858,9 +858,18 @@ impl LocalJobRegistry {
             }
             _ = tokio::time::sleep(duration) => Wake::Timeout,
         };
-        lock_shared(&tracked.shared).waiter_ids.remove(&waiter_id);
+        let terminal = {
+            let mut job = lock_shared(&tracked.shared);
+            job.waiter_ids.remove(&waiter_id);
+            job.status.is_terminal()
+        };
         match wake {
             Wake::Settled | Wake::Timeout => Ok(self.view_tracked(&tracked)),
+            // The oracle settlement synchronously releases every waiter before
+            // anything else can react, so a wait whose job has already settled
+            // resolves even when the caller's cancellation lands in the same
+            // window; only a genuinely unsettled wait reports the abort.
+            Wake::Cancelled if terminal => Ok(self.view_tracked(&tracked)),
             Wake::Cancelled => Err(JobError::wait_aborted()),
         }
     }
@@ -1639,6 +1648,61 @@ mod tests {
         let timeout_id = registry.start(timeout_parts.spec).unwrap();
         let live = registry.wait(&timeout_id, 1.0, None).await.unwrap();
         assert_eq!(live.status, JobStatus::Running);
+    }
+
+    #[tokio::test]
+    async fn cancellation_after_settlement_still_delivers_the_terminal_projection() {
+        let registry = harness(Config::default());
+        let parts = producer();
+        let id = registry.start(parts.spec).unwrap();
+        let (release_tx, release_rx) = oneshot::channel::<()>();
+        let waiter_registry = registry.clone();
+        let waiter_id = id.clone();
+        let waiter = tokio::spawn(async move {
+            waiter_registry
+                .wait_with_cancellation(&waiter_id, 5_000.0, None, async {
+                    let _ = release_rx.await;
+                })
+                .await
+        });
+        tokio::task::yield_now().await;
+        parts
+            .settle
+            .send(outcome(super::super::types::JobOutcomeStatus::Completed))
+            .unwrap();
+        // Wait for the settlement to commit before the cancellation lands:
+        // the oracle releases waiters inside settlement, so the terminal
+        // projection is owed however the caller's cancellation then fires.
+        registry.wait(&id, 1000.0, None).await.unwrap();
+        // The settlement already released the waiter, so this cancellation
+        // typically lands after the waiter future completed; either way the
+        // terminal projection is what the waiter observes.
+        let _ = release_tx.send(());
+        let view = waiter.await.unwrap().unwrap();
+        assert_eq!(view.status, JobStatus::Completed);
+    }
+
+    #[tokio::test]
+    async fn cancellation_before_settlement_rejects_the_wait_only() {
+        let registry = harness(Config::default());
+        let parts = producer();
+        let id = registry.start(parts.spec).unwrap();
+        let (release_tx, release_rx) = oneshot::channel::<()>();
+        let waiter_registry = registry.clone();
+        let waiter_id = id.clone();
+        let waiter = tokio::spawn(async move {
+            waiter_registry
+                .wait_with_cancellation(&waiter_id, 5_000.0, None, async {
+                    let _ = release_rx.await;
+                })
+                .await
+        });
+        tokio::task::yield_now().await;
+        release_tx.send(()).unwrap();
+        let error = waiter.await.unwrap().unwrap_err();
+        assert_eq!(error.name, "AbortError");
+        // The job itself is untouched by the caller's cancellation.
+        assert_eq!(registry.get(&id, None).unwrap().status, JobStatus::Running);
     }
 
     #[tokio::test]

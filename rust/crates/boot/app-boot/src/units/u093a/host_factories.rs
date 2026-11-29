@@ -282,11 +282,11 @@ impl product::EventReporterFactory for OTelReporterFactory {
         on_failure: product::FailureReporter,
     ) -> Box<dyn product::EventLogReporter> {
         let compression = match exporter.compression {
+            // Preserve the oracle's three-way choice: gzip, explicit none, or
+            // unset (which alone permits the OTLP environment fallback).
             Some(product::Compression::Gzip) => Some(otel::Compression::Gzip),
-            // The OTel backend currently exposes only gzip-or-unset. An explicit
-            // product `none` therefore remains unset here; that backend type gap
-            // is owned by the telemetry crate rather than hidden in this adapter.
-            Some(product::Compression::None) | None => None,
+            Some(product::Compression::None) => Some(otel::Compression::None),
+            None => None,
         };
         let reporter = self.0.create_event_reporter(otel::EventLogOptions {
             exporter: otel::LogExporterOptions {

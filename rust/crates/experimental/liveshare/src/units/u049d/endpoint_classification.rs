@@ -410,6 +410,8 @@ pub const VIEWER_ENDPOINT_CLASS_TABLE: &[(&str, ViewerEndpointClass)] = &[
     ),
     ("settings/replace", ViewerEndpointClass::OwnerOnly),
     ("settings/update", ViewerEndpointClass::OwnerOnly),
+    ("shortcuts/edit", ViewerEndpointClass::OwnerOnly),
+    ("shortcuts/get", ViewerEndpointClass::OwnerOnly),
     ("terminal/attach", ViewerEndpointClass::OwnerOnly),
     ("terminal/close", ViewerEndpointClass::OwnerOnly),
     ("terminal/create", ViewerEndpointClass::OwnerOnly),
@@ -653,7 +655,7 @@ mod tests {
 
     #[test]
     fn table_preserves_complete_source_order_and_classes() {
-        assert_eq!(VIEWER_ENDPOINT_CLASS_TABLE.len(), 200);
+        assert_eq!(VIEWER_ENDPOINT_CLASS_TABLE.len(), 202);
         assert_eq!(
             viewer_endpoint_class("session/prompt"),
             ViewerEndpointClass::ReaderSessionInput

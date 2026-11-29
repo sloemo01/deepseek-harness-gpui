@@ -1195,6 +1195,12 @@ fn credential_withdrawal_error() -> LlmError {
     LlmError::new("DeepSeek Messages transport failed", "TRANSPORT")
 }
 
+/// Caller cancellation has precedence over credential failure mapping in the
+/// oracle's terminal `catch`, so keep this exact stable failure at every stage.
+fn caller_abort_error() -> LlmError {
+    LlmError::new("DeepSeek Messages request aborted", "ABORTED")
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum StreamWithdrawal {
     Consumer,
@@ -1435,15 +1441,24 @@ impl LlmAdapter for DeepSeekAdapter {
         } else if let Some(key) = &bearer_key {
             request = request.bearer_auth(key);
         }
-        // A credential already withdrawn before dispatch never contacts the
-        // provider. While dispatch is in flight the same token races the socket;
-        // dropping the send future closes the request exactly as oracle
-        // `AbortSignal.any([signal, auth.revoked])` does.
+        // Caller cancellation and credential withdrawal are both transport-close
+        // authorities before the first response. Dropping the in-flight send
+        // future closes the socket exactly as the oracle's fused AbortSignal does.
+        if options
+            .signal
+            .as_ref()
+            .is_some_and(|token| token.is_cancelled())
+        {
+            return Err(caller_abort_error());
+        }
         if revoked.as_ref().is_some_and(|token| token.is_cancelled()) {
             return Err(map_request_error(credential_withdrawal_error(), &on_request_error).await);
         }
         let response = tokio::select! {
             response = request.json(&body).send() => response,
+            _ = wait_cancellation(options.signal.clone()) => {
+                return Err(caller_abort_error());
+            }
             _ = wait_cancellation(revoked.clone()) => {
                 return Err(
                     map_request_error(credential_withdrawal_error(), &on_request_error).await,
@@ -1462,7 +1477,17 @@ impl LlmAdapter for DeepSeekAdapter {
         };
         if !response.status().is_success() {
             let status = response.status();
-            let text = response.text().await.unwrap_or_default();
+            let text = tokio::select! {
+                text = response.text() => text.unwrap_or_default(),
+                _ = wait_cancellation(options.signal.clone()) => {
+                    return Err(caller_abort_error());
+                }
+                _ = wait_cancellation(revoked.clone()) => {
+                    return Err(
+                        map_request_error(credential_withdrawal_error(), &on_request_error).await,
+                    );
+                }
+            };
             let code = match status.as_u16() {
                 401 | 403 => "AUTH",
                 429 => "RATE_LIMIT",
@@ -1500,7 +1525,7 @@ impl LlmAdapter for DeepSeekAdapter {
                     Ok(Some(item)) => item,
                     Ok(None) => break,
                     Err(StreamWithdrawal::Consumer) => {
-                        yield StreamChunk::Finish { reason: FinishReason::Aborted { failure: LlmFailure::new("DeepSeek stream aborted", "ABORTED") }, replay_state: None };
+                        yield StreamChunk::Finish { reason: FinishReason::Aborted { failure: caller_abort_error().failure }, replay_state: None };
                         finished = true;
                         break;
                     }
@@ -1965,6 +1990,140 @@ mod tests {
             session_id: None,
             purpose: None,
         }
+    }
+
+    #[tokio::test]
+    async fn caller_cancellation_before_first_response_closes_the_socket() {
+        use tokio::io::AsyncReadExt;
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let (accepted_tx, accepted_rx) = tokio::sync::oneshot::channel();
+        let (closed_tx, closed_rx) = tokio::sync::oneshot::channel();
+        tokio::spawn(async move {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let mut received = Vec::new();
+            let mut buffer = [0_u8; 1024];
+            while !received.windows(4).any(|window| window == b"\r\n\r\n") {
+                let read = socket.read(&mut buffer).await.unwrap();
+                if read == 0 {
+                    return;
+                }
+                received.extend_from_slice(&buffer[..read]);
+            }
+            let _ = accepted_tx.send(());
+            loop {
+                let read = socket.read(&mut buffer).await.unwrap();
+                if read == 0 {
+                    let _ = closed_tx.send(());
+                    return;
+                }
+            }
+        });
+
+        let mut adapter = DeepSeekAdapter::new(Arc::new(|| Some("test-key".into())));
+        adapter.base_url = format!("http://{address}");
+        let cancellation = tokio_util::sync::CancellationToken::new();
+        let mut options = credential_test_options();
+        options.signal = Some(cancellation.clone());
+        let request = tokio::spawn(async move {
+            <DeepSeekAdapter as LlmAdapter>::stream(&adapter, options).await
+        });
+        tokio::time::timeout(std::time::Duration::from_secs(2), accepted_rx)
+            .await
+            .expect("provider accepted the request")
+            .expect("accept notification");
+        cancellation.cancel();
+        let outcome = tokio::time::timeout(std::time::Duration::from_secs(2), request)
+            .await
+            .expect("caller cancellation settles the pre-response request")
+            .expect("request task joined");
+        let error = match outcome {
+            Ok(_) => panic!("cancelled pre-response request must fail"),
+            Err(error) => error,
+        };
+        assert_eq!(error.failure.code, "ABORTED");
+        assert_eq!(error.failure.message, "DeepSeek Messages request aborted");
+        tokio::time::timeout(std::time::Duration::from_secs(2), closed_rx)
+            .await
+            .expect("provider socket closed after cancellation")
+            .expect("close notification");
+    }
+
+    #[tokio::test]
+    async fn caller_cancellation_mid_stream_emits_aborted_and_closes_the_socket() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let (closed_tx, closed_rx) = tokio::sync::oneshot::channel();
+        tokio::spawn(async move {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let mut received = Vec::new();
+            let mut buffer = [0_u8; 1024];
+            while !received.windows(4).any(|window| window == b"\r\n\r\n") {
+                let read = socket.read(&mut buffer).await.unwrap();
+                if read == 0 {
+                    return;
+                }
+                received.extend_from_slice(&buffer[..read]);
+            }
+            socket
+                .write_all(
+                    b"HTTP/1.1 200 OK\r\ncontent-type: text/event-stream\r\nconnection: close\r\n\r\n",
+                )
+                .await
+                .unwrap();
+            socket
+                .write_all(
+                    b"data: {\"type\":\"message_start\",\"message\":{\"usage\":{\"input_tokens\":1,\"output_tokens\":1}}}\n\ndata: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"text\",\"text\":\"hello\"}}\n\n",
+                )
+                .await
+                .unwrap();
+            loop {
+                let read = socket.read(&mut buffer).await.unwrap();
+                if read == 0 {
+                    let _ = closed_tx.send(());
+                    return;
+                }
+            }
+        });
+
+        let mut adapter = DeepSeekAdapter::new(Arc::new(|| Some("test-key".into())));
+        adapter.base_url = format!("http://{address}");
+        let cancellation = tokio_util::sync::CancellationToken::new();
+        let mut options = credential_test_options();
+        options.signal = Some(cancellation.clone());
+        let mut stream = <DeepSeekAdapter as LlmAdapter>::stream(&adapter, options)
+            .await
+            .unwrap();
+        assert!(matches!(
+            stream.next().await,
+            Some(StreamChunk::BlockStart { .. })
+        ));
+        cancellation.cancel();
+        let mut terminal = None;
+        while let Some(chunk) = stream.next().await {
+            if matches!(chunk, StreamChunk::Finish { .. }) {
+                terminal = Some(chunk);
+                break;
+            }
+        }
+        match terminal {
+            Some(StreamChunk::Finish {
+                reason: FinishReason::Aborted { failure },
+                ..
+            }) => {
+                assert_eq!(failure.code, "ABORTED");
+                assert_eq!(failure.message, "DeepSeek Messages request aborted");
+            }
+            other => panic!("expected caller-aborted finish, got {other:?}"),
+        }
+        drop(stream);
+        tokio::time::timeout(std::time::Duration::from_secs(2), closed_rx)
+            .await
+            .expect("provider socket closed after mid-stream cancellation")
+            .expect("close notification");
     }
 
     #[tokio::test]

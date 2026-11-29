@@ -845,6 +845,10 @@ pub fn open_attachment_store(state_root: &std::path::Path) -> Arc<dyn Attachment
 /// late-bound host handle plus the composed model route.
 pub struct CommandPlaneShared {
     pub host: Arc<OnceLock<LiveAgentHost>>,
+    /// Settings-backed default-model authority shared with the command plane.
+    /// Keeping this one Arc lets catalog reads observe selections saved in the
+    /// background without caching a second model value.
+    pub default_model: Arc<SettingsDefaultModel>,
 }
 
 /// Assemble the production command plane services over the backend's real
@@ -899,7 +903,7 @@ pub fn command_plane_services(
             },
             api_keys,
         )),
-        default_model,
+        default_model: default_model.clone(),
         logger: Arc::new(TracingCommandLogger),
         titles,
         attachments: Arc::new(StoreAttachments::new(attachments)),
@@ -912,5 +916,11 @@ pub fn command_plane_services(
         fork_seed: Arc::new(CoreForkSeed),
         default_cwd,
     };
-    (services, CommandPlaneShared { host })
+    (
+        services,
+        CommandPlaneShared {
+            host,
+            default_model,
+        },
+    )
 }

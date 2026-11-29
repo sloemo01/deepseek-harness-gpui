@@ -176,7 +176,13 @@ struct PendingEntry {
 struct BrokerState {
     registration: Option<RegistrationState>,
     clients: HashMap<String, ClientEntry>,
+    /// Live Client insertion order, mirroring JavaScript `Map` iteration.
+    /// Entries are removed with their Client, so this is bounded by active streams.
+    client_order: Vec<String>,
     pending: HashMap<String, PendingEntry>,
+    /// Pending waterfall insertion order, mirroring JavaScript `Map` iteration.
+    /// Entries are removed at settlement, so this is bounded by unsettled work.
+    pending_order: Vec<String>,
 }
 
 /// Host dispatcher for application-selected forwarded events.
@@ -222,8 +228,9 @@ impl RemoteEventBroker {
             .lock()
             .map(|state| {
                 state
-                    .pending
-                    .values()
+                    .pending_order
+                    .iter()
+                    .filter_map(|id| state.pending.get(id))
                     .map(|pending| PendingRemoteEventInfo {
                         event: pending.event.clone(),
                         agent_id: pending.agent_id.clone(),
@@ -351,8 +358,9 @@ impl RemoteEventBroker {
                     deliveries: HashSet::new(),
                 },
             );
+            state.client_order.push(client_id.clone());
             if answers {
-                let pending_ids = state.pending.keys().cloned().collect::<Vec<_>>();
+                let pending_ids = state.pending_order.clone();
                 for pending_id in pending_ids {
                     deliver_pending_locked(&mut state, &pending_id, &client_id);
                 }
@@ -561,26 +569,18 @@ impl RemoteEventBroker {
         let event_name = frame.event.clone();
         let event_args = frame.args.clone();
         let wire = json!({ "type": "emit", "event": event_name, "args": event_args });
-        let recipients = {
-            let Ok(state) = self.state.lock() else { return };
-            state
-                .clients
-                .iter()
-                .map(|(id, client)| {
-                    (
-                        id.clone(),
-                        client.answers,
-                        client.principal.clone(),
-                        client.sender.clone(),
-                    )
-                })
-                .collect::<Vec<_>>()
-        };
+        let Ok(state) = self.state.lock() else { return };
         let mut resolved_resources: Option<
             Option<Vec<crate::units::u001::types::RemoteAccessResource>>,
         > = None;
-        for (_, answers, principal, sender) in recipients {
-            if !answers {
+        // Enqueue while holding the broker lock. `UnboundedSender::send` does not
+        // wait for the receiver, and the critical section is what preserves the
+        // oracle's atomic event-dispatch order across Sessions and cancellation/result tasks.
+        for client_id in &state.client_order {
+            let Some(client) = state.clients.get(client_id) else {
+                continue;
+            };
+            if !client.answers {
                 if resolved_resources.is_none() {
                     let reader_args = frame
                         .args
@@ -596,7 +596,7 @@ impl RemoteEventBroker {
                 };
                 let allowed = self.remote_access.as_ref().is_some_and(|access| {
                     access.decide(
-                        &principal,
+                        &client.principal,
                         &format!("event:{}", frame.event),
                         resources,
                         None,
@@ -606,7 +606,7 @@ impl RemoteEventBroker {
                     continue;
                 }
             }
-            let _ = sender.send(wire.clone());
+            let _ = client.sender.send(wire.clone());
         }
     }
 
@@ -654,22 +654,26 @@ impl RemoteEventBroker {
             deliveries: HashSet::new(),
             watcher_stop: watcher_stop.clone(),
         };
-        let clients = {
-            let Ok(mut state) = self.state.lock() else {
-                return;
-            };
-            state.pending.insert(id.clone(), pending);
-            state
-                .clients
-                .iter()
-                .filter(|(_, client)| client.answers)
-                .map(|(client_id, _)| client_id.clone())
-                .collect::<Vec<_>>()
-        };
         {
             let Ok(mut state) = self.state.lock() else {
                 return;
             };
+            state.pending.insert(id.clone(), pending);
+            state.pending_order.push(id.clone());
+            let clients = state
+                .client_order
+                .iter()
+                .filter(|client_id| {
+                    state
+                        .clients
+                        .get(*client_id)
+                        .is_some_and(|client| client.answers)
+                })
+                .cloned()
+                .collect::<Vec<_>>();
+            // Initial waterfall delivery is part of the same atomic admission
+            // step as insertion. Queue frames before releasing the broker lock
+            // so no broadcast or settlement can pass them on a per-client FIFO.
             for client_id in clients {
                 deliver_pending_locked(&mut state, &id, &client_id);
             }
@@ -720,30 +724,25 @@ impl RemoteEventBroker {
     }
 
     fn finish_remote_event(&self, event_id: &str) -> Option<PendingEntry> {
-        let (pending, cancellation_senders) = {
+        let pending = {
             let Ok(mut state) = self.state.lock() else {
                 return None;
             };
             let pending = state.pending.remove(event_id)?;
-            let senders = pending
-                .deliveries
-                .iter()
-                .filter_map(|client_id| {
-                    if let Some(client) = state.clients.get_mut(client_id) {
-                        client.deliveries.remove(event_id);
-                        Some(client.sender.clone())
-                    } else {
-                        None
-                    }
-                })
-                .collect::<Vec<_>>();
-            (pending, senders)
+            remove_ordered_id(&mut state.pending_order, event_id);
+            let cancellation = json!({ "type": "cancel", "eventId": event_id });
+            // Cancellation is part of the same atomic settlement step as removal.
+            // Queue it before releasing the broker lock so a concurrently admitted
+            // broadcast cannot pass it on a per-client FIFO.
+            for client_id in &pending.deliveries {
+                if let Some(client) = state.clients.get_mut(client_id) {
+                    client.deliveries.remove(event_id);
+                    let _ = client.sender.send(cancellation.clone());
+                }
+            }
+            pending
         };
         pending.watcher_stop.cancel("Remote event settled");
-        let cancellation = json!({ "type": "cancel", "eventId": event_id });
-        for sender in cancellation_senders {
-            let _ = sender.send(cancellation.clone());
-        }
         Some(pending)
     }
 
@@ -752,15 +751,15 @@ impl RemoteEventBroker {
             let Ok(mut state) = self.state.lock() else {
                 return;
             };
-            let pending = state
-                .pending
-                .drain()
-                .map(|(id, pending)| (id, pending))
+            let pending_ids = std::mem::take(&mut state.pending_order);
+            let pending = pending_ids
+                .into_iter()
+                .filter_map(|id| state.pending.remove(&id).map(|pending| (id, pending)))
                 .collect::<Vec<_>>();
-            let clients = state
-                .clients
-                .drain()
-                .map(|(_, client)| client)
+            let client_ids = std::mem::take(&mut state.client_order);
+            let clients = client_ids
+                .into_iter()
+                .filter_map(|id| state.clients.remove(&id))
                 .collect::<Vec<_>>();
             (pending, clients)
         };
@@ -782,6 +781,7 @@ impl RemoteEventBroker {
             };
             let client = state.clients.remove(client_id);
             if client.is_some() {
+                remove_ordered_id(&mut state.client_order, client_id);
                 for pending in state.pending.values_mut() {
                     pending.deliveries.remove(client_id);
                 }
@@ -814,6 +814,12 @@ fn deliver_pending_locked(state: &mut BrokerState, pending_id: &str, client_id: 
     };
     client.deliveries.insert(pending_id.to_owned());
     let _ = client.sender.send(frame);
+}
+
+fn remove_ordered_id(order: &mut Vec<String>, id: &str) {
+    if let Some(position) = order.iter().position(|candidate| candidate == id) {
+        order.remove(position);
+    }
 }
 
 fn validate_event_stream_payload(payload: &Value) -> Result<(), RemoteFailure> {
@@ -957,5 +963,131 @@ impl RemoteEventSourceRegistration {
 impl Drop for RemoteEventSourceRegistration {
     fn drop(&mut self) {
         self.detach();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use futures::StreamExt;
+
+    fn invocation(
+        event: &str,
+        agent_id: &str,
+    ) -> (
+        TypertRemoteEventInvocation,
+        oneshot::Receiver<Result<TypertRemoteEventOutcome, RemoteEventRejection>>,
+    ) {
+        let (continuation, receiver) = RemoteEventContinuation::channel();
+        (
+            TypertRemoteEventInvocation {
+                event: event.to_owned(),
+                request: Map::new(),
+                agent_id: agent_id.to_owned(),
+                signal: None,
+                context_released: CancelToken::new(),
+                continuation,
+            },
+            receiver,
+        )
+    }
+
+    #[tokio::test]
+    async fn reconnect_replays_pending_waterfalls_in_source_order_across_sessions() {
+        let broker = RemoteEventBroker::default();
+        let (first, first_receiver) = invocation("approval/request", "agent-a");
+        let (second, second_receiver) = invocation("user-questions/request", "agent-b");
+        let (third, third_receiver) = invocation("approval/request", "agent-a");
+        let invocations = std::sync::Mutex::new(Some(vec![first, second, third]));
+        let source: TypertRemoteEventSource = Arc::new(move |_| {
+            let invocations = invocations
+                .lock()
+                .expect("test invocation state poisoned")
+                .take()
+                .unwrap_or_default();
+            futures::stream::iter(
+                invocations
+                    .into_iter()
+                    .map(|invocation| {
+                        Ok::<_, RemoteFailure>(TypertRemoteEventDispatch::Invocation(invocation))
+                    })
+                    .collect::<Vec<_>>(),
+            )
+            .chain(futures::stream::pending())
+            .boxed()
+        });
+        let registration = broker
+            .register_remote_events(
+                source,
+                RemoteEventHostInfo {
+                    home: "/tmp/host".to_owned(),
+                },
+            )
+            .expect("register event source");
+
+        for _ in 0..50 {
+            if broker.pending_remote_events().len() == 3 {
+                break;
+            }
+            tokio::task::yield_now().await;
+        }
+        assert_eq!(
+            broker
+                .pending_remote_events()
+                .into_iter()
+                .map(|pending| (pending.event, pending.agent_id))
+                .collect::<Vec<_>>(),
+            vec![
+                ("approval/request".to_owned(), "agent-a".to_owned()),
+                ("user-questions/request".to_owned(), "agent-b".to_owned()),
+                ("approval/request".to_owned(), "agent-a".to_owned()),
+            ],
+            "pending introspection must expose the oracle's source insertion order",
+        );
+
+        let payload = json!({ "args": {} });
+        let first_peer = PeerScope::owner();
+        let first_stream = broker
+            .open_remote_events(&payload, first_peer, CancelToken::new())
+            .expect("open first event generation");
+        drop(first_stream);
+
+        let reconnect_peer = PeerScope::owner();
+        let mut reconnected = broker
+            .open_remote_events(&payload, reconnect_peer, CancelToken::new())
+            .expect("open reconnected event generation");
+        let ready = reconnected.next().await.expect("ready frame");
+        assert_eq!(ready.get("type").and_then(Value::as_str), Some("ready"));
+        let mut replayed = Vec::new();
+        for _ in 0..3 {
+            let frame = reconnected.next().await.expect("replayed waterfall");
+            replayed.push((
+                frame
+                    .get("event")
+                    .and_then(Value::as_str)
+                    .expect("event field")
+                    .to_owned(),
+                frame
+                    .get("agentId")
+                    .and_then(Value::as_str)
+                    .expect("agentId field")
+                    .to_owned(),
+            ));
+        }
+        assert_eq!(
+            replayed,
+            vec![
+                ("approval/request".to_owned(), "agent-a".to_owned()),
+                ("user-questions/request".to_owned(), "agent-b".to_owned()),
+                ("approval/request".to_owned(), "agent-a".to_owned()),
+            ],
+            "reconnect replay must preserve per-session order and the cross-session source order",
+        );
+
+        drop(reconnected);
+        registration.dispose().await;
+        drop(first_receiver);
+        drop(second_receiver);
+        drop(third_receiver);
     }
 }

@@ -10,6 +10,7 @@ anyhow = { workspace = true }
 dsh-cordis = { path = "../../cordis" }
 dsh-core = { path = "../../core" }
 dsh-core-session = { path = "../../core/session" }
+dsh-core-agent = { path = "../../core/agent" }
 dsh-experimental-timeline = { path = "../../experimental/timeline" }
 dsh-llm-token-meter = { path = "../../llm/token-meter" }
 dsh-prelude = { path = "../../prelude" }

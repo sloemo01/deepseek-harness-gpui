@@ -45,7 +45,8 @@ use dsh_api_session_controller::units::u003::wire::{
     SessionProjectionBaseline, SessionProjectionChangeValue, SessionProjectionHints,
     SessionProjectionHintsKind, SessionProjectionsRequest, SessionProjectionsValue,
     SessionPromptRequest, SessionRenameRequest, SessionRenameValue, SessionSearchItem,
-    SessionSearchRequest, SessionSearchValue, SessionSummary, SessionWireEvent, SessionWireHeader,
+    SessionSearchRequest, SessionSearchValue, SessionSelectModelRequest, SessionSummary,
+    SessionWireEvent, SessionWireHeader,
 };
 use dsh_api_session_controller::units::u003::wire::{
     SessionAttachmentRequest, SessionForkRequest, SessionUpdateQueueRequest,
@@ -105,6 +106,7 @@ use dsh_session_session_persistence_jsonl::JsonlCompression;
 use dsh_session_session_persistence_jsonl::units::u020b::JsonlSessionPersistence;
 use dsh_session_session_projection::integration::{SessionProjectionRuntime, projection_event};
 use dsh_session_session_projection::units::u038a::{ProjectionEvent, ProjectionSession};
+use dsh_session_session_title::units::u037c::normalize::normalize_session_title;
 use dsh_util_native_command::units::u082c::NativeCommandSignal;
 use dsh_workspace_workspace::units::u036b::{
     ArchiveSessionOptions, MemorySessionCatalog, SessionCatalog,
@@ -127,6 +129,9 @@ use crate::shortcuts::{
     MAX_SHORTCUT_EDIT_BYTES,
 };
 use crate::terminal::{LocalTerminalRuntime, TerminalSessionCwdMap};
+use crate::workspace_files::{
+    ByteReadOptions, PageRange, WorkspaceFileScopeWire, WorkspaceFilesConfig, WorkspaceFilesHost,
+};
 
 fn failure(code: &str, message: impl Into<String>) -> RemoteFailure {
     RemoteFailure::with_details(code, message.into(), serde_json::Map::new())
@@ -653,6 +658,22 @@ fn register_unary(
     });
 }
 
+fn register_unary_void(
+    dispatcher: &mut TypertGatewayDispatcher,
+    namespace: &str,
+    method: &str,
+    parameters: Vec<&str>,
+    function: UnitHandlerFn,
+) {
+    let mut descriptor = descriptor(namespace, method, parameters, false);
+    descriptor.result = TypertCodec::Void;
+    dispatcher.register(RegisteredRemoteMethod {
+        descriptor,
+        resources: Vec::new(),
+        handler: Arc::new(UnaryHandler { function }),
+    });
+}
+
 fn register_unary_cancellable(
     dispatcher: &mut TypertGatewayDispatcher,
     namespace: &str,
@@ -1072,20 +1093,35 @@ impl SettingsBackend {
     ) -> Result<Value, RemoteFailure> {
         let _serialized = self.io.lock().await;
         let namespace = ns.clone();
-        {
+        // Oracle write semantics: the change is produced against a detached
+        // section and committed only when every edit succeeds — a rejected
+        // write never leaves partial values in the visible document — and the
+        // revision clock advances only when the stored value actually changes,
+        // so a no-op write emits no `settings/document-updated` and a reader
+        // holding the current revision may still write after one.
+        let changed = {
             let mut rows = self.state.lock().expect("settings state poisoned");
             let row = rows
                 .as_object_mut()
                 .ok_or_else(|| internal("invalid settings store"))?
-                .entry(ns.clone())
-                .or_insert_with(|| json!({"value": {}, "revision": 0}));
+                .get_mut(&ns)
+                .ok_or_else(|| {
+                    RemoteFailure::with_details(
+                        "settings/rejected",
+                        format!("No configurable plugin entry \"{ns}\""),
+                        json!({"ns": ns})
+                            .as_object()
+                            .expect("details object")
+                            .clone(),
+                    )
+                })?;
             let revision = row.get("revision").and_then(Value::as_u64).unwrap_or(0);
             if let Some(expected) = expected {
                 if expected != revision {
                     return Err(RemoteFailure::with_details(
                         "settings/conflict",
                         format!(
-                            "settings revision conflict: expected {expected}, actual {revision}"
+                            "settings namespace \"{ns}\" changed since it was read (expected revision {expected}, now {revision})"
                         ),
                         json!({"ns": ns, "expected": expected, "actual": revision})
                             .as_object()
@@ -1094,10 +1130,12 @@ impl SettingsBackend {
                     ));
                 }
             }
-            let value = row
-                .get_mut("value")
+            let before = row
+                .get("value")
+                .cloned()
                 .ok_or_else(|| internal("invalid settings namespace"))?;
-            change(value).map_err(|error| {
+            let mut next = before.clone();
+            change(&mut next).map_err(|error| {
                 RemoteFailure::with_details(
                     if error.code == "settings/conflict" {
                         "settings/conflict"
@@ -1108,9 +1146,14 @@ impl SettingsBackend {
                     error.details,
                 )
             })?;
-            row["revision"] = json!(advanced_revision(revision));
-        }
-        self.persist_unlocked().await?;
+            if next == before {
+                false
+            } else {
+                row["value"] = next;
+                row["revision"] = json!(advanced_revision(revision));
+                true
+            }
+        };
         let (value, revision) = {
             let rows = self.state.lock().expect("settings state poisoned");
             let row = rows
@@ -1121,6 +1164,10 @@ impl SettingsBackend {
                 row.get("revision").and_then(Value::as_u64).unwrap_or(0),
             )
         };
+        if !changed {
+            return Ok(Self::namespace_row(&namespace, &value, revision));
+        }
+        self.persist_unlocked().await?;
         publish_settings_changes(&self.events, vec![(namespace.clone(), revision)]);
         Ok(Self::namespace_row(&namespace, &value, revision))
     }
@@ -1147,11 +1194,18 @@ impl SettingsBackend {
         replacement: Value,
         expected: Option<u64>,
     ) -> Result<Value, RemoteFailure> {
+        let base_ns = ns.clone();
         self.write(ns, expected, move |value| {
             if !replacement.is_object() {
                 return Err(bad_request("settings section must be an object"));
             }
-            *value = replacement;
+            // Oracle `replace` resets live form fields onto the inherited
+            // entry config rather than erasing that ordinary configuration.
+            // This backend's inherited layer is the composed namespace default;
+            // profile/plugin schema layering beyond that is a documented gap.
+            let mut merged = settings_namespace_base(&base_ns);
+            merge_json(&mut merged, replacement);
+            *value = merged;
             Ok(())
         })
         .await
@@ -1163,49 +1217,146 @@ impl SettingsBackend {
         ops: Value,
         expected: Option<u64>,
     ) -> Result<Value, RemoteFailure> {
+        let base_ns = ns.clone();
         self.write(ns, expected, move |value| {
             let Some(ops) = ops.as_array() else {
                 return Err(bad_request("settings ops must be an array"));
             };
+            // Apply the batch to one detached section and commit it only after
+            // every operation succeeds, matching the oracle's in-memory reduce
+            // before the provider write. The input document is already bounded
+            // by the unary body and settings-document byte limits; no cache or
+            // intermediate outlives this call.
+            let base = settings_namespace_base(&base_ns);
+            let mut next = value.clone();
             for op in ops {
-                let path = op
-                    .get("path")
-                    .and_then(Value::as_array)
-                    .and_then(|path| path.iter().map(Value::as_str).collect::<Option<Vec<_>>>())
-                    .ok_or_else(|| bad_request("invalid settings path"))?;
-                if path.is_empty() || path.len() > 32 {
-                    return Err(bad_request("invalid settings path"));
-                }
-                let mut node = &mut *value;
-                for key in &path[..path.len() - 1] {
-                    if !node.is_object() {
-                        *node = json!({});
-                    }
-                    node = node
-                        .as_object_mut()
-                        .and_then(|object| object.get_mut(*key))
-                        .ok_or_else(|| bad_request("invalid settings path"))?;
-                }
-                let object = node
-                    .as_object_mut()
-                    .ok_or_else(|| bad_request("invalid settings target"))?;
-                let last = *path.last().expect("nonempty path");
-                match op.get("op").and_then(Value::as_str) {
-                    Some("set") => {
-                        object.insert(
-                            last.to_owned(),
-                            op.get("value").cloned().unwrap_or(Value::Null),
-                        );
-                    }
-                    Some("unset") => {
-                        object.remove(last);
-                    }
-                    _ => return Err(bad_request("invalid settings operation")),
-                }
+                let effective_op = oracle_effective_settings_op(&next, &base, op);
+                next = apply_settings_path_op(&next, &effective_op)?;
             }
+            *value = next;
             Ok(())
         })
         .await
+    }
+}
+
+fn settings_namespace_base(ns: &str) -> Value {
+    settings_defaults()
+        .as_object()
+        .and_then(|defaults| defaults.get(ns))
+        .cloned()
+        .filter(Value::is_object)
+        .unwrap_or_else(|| json!({}))
+}
+
+fn settings_member<'a>(node: &'a Value, key: &str) -> Option<&'a Value> {
+    match node {
+        Value::Object(object) => object.get(key),
+        Value::Array(array) => {
+            if key.bytes().all(|byte| byte.is_ascii_digit())
+                && !key.is_empty()
+                && (key == "0" || !key.starts_with('0'))
+            {
+                key.parse::<usize>().ok().and_then(|index| array.get(index))
+            } else {
+                None
+            }
+        }
+        _ => None,
+    }
+}
+
+fn settings_path_value<'a>(mut node: &'a Value, path: &[&str]) -> Option<&'a Value> {
+    for key in path {
+        node = settings_member(node, key)?;
+    }
+    Some(node)
+}
+
+fn oracle_effective_settings_op(current: &Value, base: &Value, op: &Value) -> Value {
+    if op.get("op").and_then(Value::as_str) != Some("unset") {
+        return op.clone();
+    }
+    let Ok(path) = settings_path_segments(op) else {
+        return op.clone();
+    };
+    let parent_path = &path[..path.len().saturating_sub(1)];
+    if settings_path_value(current, parent_path).is_some_and(Value::is_array) {
+        return op.clone();
+    }
+    let Some(inherited) = settings_path_value(base, &path).cloned() else {
+        return op.clone();
+    };
+    json!({"op":"set","path":path,"value":inherited})
+}
+
+fn settings_path_segments<'a>(op: &'a Value) -> Result<Vec<&'a str>, RemoteFailure> {
+    op.get("path")
+        .and_then(Value::as_array)
+        .and_then(|path| path.iter().map(Value::as_str).collect::<Option<Vec<_>>>())
+        .ok_or_else(|| bad_request("invalid settings path"))
+}
+
+fn edit_settings_path(
+    input: Option<&Value>,
+    path: &[&str],
+    op: &Value,
+) -> Result<Option<Value>, RemoteFailure> {
+    let Some((head, rest)) = path.split_first() else {
+        return match op.get("op").and_then(Value::as_str) {
+            Some("set") => Ok(Some(op.get("value").cloned().unwrap_or(Value::Null))),
+            Some("unset") => Ok(None),
+            _ => Err(bad_request("invalid settings operation")),
+        };
+    };
+    if let Some(Value::Array(array)) = input {
+        let index = (!head.is_empty()
+            && head.bytes().all(|byte| byte.is_ascii_digit())
+            && (*head == "0" || !head.starts_with('0')))
+        .then(|| head.parse::<usize>().ok())
+        .flatten()
+        .ok_or_else(|| bad_request(format!("Config array index \"{head}\" is out of range")))?;
+        if index > array.len()
+            || (index == array.len()
+                && (!rest.is_empty() || op.get("op").and_then(Value::as_str) == Some("unset")))
+        {
+            return Err(bad_request(format!(
+                "Config array index \"{head}\" is out of range"
+            )));
+        }
+        let mut result = array.clone();
+        if rest.is_empty() && op.get("op").and_then(Value::as_str) == Some("unset") {
+            result.remove(index);
+        } else {
+            let child = edit_settings_path(result.get(index), rest, op)?
+                .ok_or_else(|| bad_request("Config array entries cannot be undefined"))?;
+            if index == result.len() {
+                result.push(child);
+            } else {
+                result[index] = child;
+            }
+        }
+        return Ok(Some(Value::Array(result)));
+    }
+
+    let mut result = match input {
+        Some(Value::Object(object)) => object.clone(),
+        _ => serde_json::Map::new(),
+    };
+    let child = edit_settings_path(result.get(*head), rest, op)?;
+    match child {
+        Some(child) => result.insert((*head).to_owned(), child),
+        None => result.remove(*head),
+    };
+    Ok(Some(Value::Object(result)))
+}
+
+fn apply_settings_path_op(section: &Value, op: &Value) -> Result<Value, RemoteFailure> {
+    let path = settings_path_segments(op)?;
+    let result = edit_settings_path(Some(section), &path, op)?;
+    match result {
+        Some(value @ Value::Object(_)) => Ok(value),
+        _ => Err(bad_request("Config root must be a plain object")),
     }
 }
 
@@ -1316,6 +1467,12 @@ impl settings_controller::SettingsFormsPort for SettingsBackend {
 #[derive(Clone)]
 struct CredentialsBackend {
     provider: Arc<dsh_credentials_credentials_local::units::u005b::LocalCredentialProvider>,
+    events: Arc<SyncMutex<Option<RemoteEventBroker>>>,
+    /// Serializes provider writes with their event projection. The store's
+    /// broadcast is process-wide; without this edge two concurrent Remote
+    /// writers could each forward the other's commit and duplicate exactly-once
+    /// invalidations. No task, cache, or unbounded queue is retained here.
+    write_serialization: Arc<AsyncMutex<()>>,
 }
 
 pub(crate) struct BackendModelApiKeyResolver {
@@ -1358,7 +1515,55 @@ impl CredentialsBackend {
             .map_err(|error| error.to_string())?;
         Ok(Self {
             provider: Arc::new(provider),
+            events: Arc::new(SyncMutex::new(None)),
+            write_serialization: Arc::new(AsyncMutex::new(())),
         })
+    }
+
+    fn set_event_broker(&self, broker: RemoteEventBroker) {
+        *self.events.lock().expect("credential events poisoned") = Some(broker);
+    }
+
+    /// Forward every committed credential-store change observed by this write
+    /// generation. The broadcast receiver is created before the write so the
+    /// commit cannot be missed; it is dropped with the call, and lagging marks
+    /// the write generation lossy rather than fabricating a replay.
+    fn publish_store_events(
+        &self,
+        receiver: &mut tokio::sync::broadcast::Receiver<
+            dsh_credentials_credentials_local::units::u005b::CredentialStoreEvent,
+        >,
+    ) {
+        use dsh_credentials_credentials_local::units::u005b::CredentialStoreEvent;
+        let broker = self
+            .events
+            .lock()
+            .expect("credential events poisoned")
+            .clone();
+        let Some(broker) = broker else {
+            return;
+        };
+        loop {
+            match receiver.try_recv() {
+                Ok(CredentialStoreEvent::ReferenceUpdated(reference)) => broker
+                    .publish_notification(
+                        "credentials/reference-updated",
+                        vec![json!(reference.to_string())],
+                    ),
+                Ok(CredentialStoreEvent::RecordUpdated(key)) => broker.publish_notification(
+                    "credentials/record-updated",
+                    vec![json!(key.to_string())],
+                ),
+                Err(tokio::sync::broadcast::error::TryRecvError::Empty) => break,
+                Err(tokio::sync::broadcast::error::TryRecvError::Lagged(_)) => {
+                    tracing::warn!(
+                        "credential event projection lagged; clients refresh on the next committed change"
+                    );
+                    break;
+                }
+                Err(tokio::sync::broadcast::error::TryRecvError::Closed) => break,
+            }
+        }
     }
 }
 
@@ -1384,18 +1589,26 @@ impl settings_controller::CredentialProviderPort for CredentialsBackend {
 
     async fn set(&self, reference: &str, value: &str) -> Result<(), String> {
         let reference = CredentialRef::new(reference).map_err(|error| error.to_string())?;
+        let _write = self.write_serialization.lock().await;
+        let mut store_events = self.provider.subscribe();
         self.provider
             .set(&reference, value)
             .await
-            .map_err(|error| error.to_string())
+            .map_err(|error| error.to_string())?;
+        self.publish_store_events(&mut store_events);
+        Ok(())
     }
 
     async fn unset(&self, reference: &str) -> Result<(), String> {
         let reference = CredentialRef::new(reference).map_err(|error| error.to_string())?;
+        let _write = self.write_serialization.lock().await;
+        let mut store_events = self.provider.subscribe();
         self.provider
             .unset(&reference)
             .await
-            .map_err(|error| error.to_string())
+            .map_err(|error| error.to_string())?;
+        self.publish_store_events(&mut store_events);
+        Ok(())
     }
 }
 
@@ -2013,6 +2226,7 @@ pub struct BrowserBackend {
     plugin_manager: SyncMutex<Option<Arc<PluginManager>>>,
     agent_host: LiveAgentHost,
     default_model: AgentModelSelection,
+    default_model_service: Arc<crate::command_plane::SettingsDefaultModel>,
     session_event_objects: SyncMutex<HashMap<String, u64>>,
     account: AccountBackend,
     settings: SettingsBackend,
@@ -2183,10 +2397,19 @@ impl BrowserBackend {
         {
             let control_sender = control_events.clone();
             let ids = Arc::clone(&projection_session_ids);
+            let projections_for_control = projections.clone();
             projections
                 .registry()
                 .on_event_change(Box::new(move |token, changes, seq| {
-                    let session_id = ids.lock().expect("poisoned").get(&token).cloned();
+                    let session_id = projections_for_control
+                        .session_id_for_token(token)
+                        .or_else(|| {
+                            ids.lock()
+                                .expect("poisoned")
+                                .get(&token)
+                                .cloned()
+                                .map(CoreSessionId::from)
+                        });
                     let Some(session_id) = session_id else {
                         return;
                     };
@@ -2194,7 +2417,7 @@ impl BrowserBackend {
                     // control stream's next baseline realigns it, matching the
                     // follow streams' lagged-frame policy.
                     let _ = control_sender.send(SessionControlFrame::Projection {
-                        session_id: session_id.into(),
+                        session_id: session_id.as_str().into(),
                         seq,
                         changes: changes
                             .iter()
@@ -2287,6 +2510,7 @@ impl BrowserBackend {
         // The fork-query and upload facades late-bind exactly this one host;
         // composition is fully assembled before any command can execute.
         let _ = shared.host.set(composition.host.clone());
+        let default_model_service = shared.default_model.clone();
         let agent_host = composition.host.clone();
         let command_port = composition.command_port.clone();
         let plugin_manager = if options.compose_plugin_manager {
@@ -2319,6 +2543,7 @@ impl BrowserBackend {
             plugin_manager: SyncMutex::new(plugin_manager),
             agent_host,
             default_model,
+            default_model_service,
             session_event_objects: SyncMutex::new(HashMap::new()),
             account,
             settings,
@@ -2388,9 +2613,13 @@ impl BrowserBackend {
         )
     }
 
-    /// Forward committed settings revisions through the Host's Remote event owner.
+    /// Forward committed settings and credential revisions through the Host's
+    /// Remote event owner. Both projections keep no subscriber task or cache:
+    /// settings publishes at its commit point, while credential writes forward
+    /// the store events observed by their serialized write generation.
     pub fn install_settings_event_broker(&self, broker: RemoteEventBroker) {
-        self.settings.set_event_broker(broker);
+        self.settings.set_event_broker(broker.clone());
+        self.credentials.set_event_broker(broker);
     }
 
     fn command_serving(&self) -> Option<Arc<SessionCommandServing>> {
@@ -2436,10 +2665,28 @@ impl BrowserBackend {
         }
     }
 
+    /// Exact projection baseline for one Session, preferring the live
+    /// attachment facade so baseline reads and event-driven updates share one
+    /// watermark cell. Cold Sessions keep the backend-owned stable facade;
+    /// live Sessions never duplicate projection state under a second token.
+    fn projection_baseline_for_session(
+        &self,
+        session_id: &str,
+        header: &CoreSessionHeader,
+        events: Arc<Vec<EventEnvelope>>,
+    ) -> SessionProjectionBaseline {
+        let id = CoreSessionId::from(session_id);
+        if let Some(facade) = self.projections.facade_of(&id) {
+            return self.projection_baseline(facade.as_ref());
+        }
+        let facade = self.projection_facade(session_id, header, events);
+        self.projection_baseline(&facade)
+    }
+
     /// Exact projection baseline at the session's current cursor. The
     /// registry's watermark cells advance incrementally across calls, so a
     /// repeated read folds only events committed since the previous read.
-    fn projection_baseline(&self, facade: &BackendProjectionSession) -> SessionProjectionBaseline {
+    fn projection_baseline(&self, facade: &dyn ProjectionSession) -> SessionProjectionBaseline {
         let snapshot = self.projections.registry().snapshot(facade, None);
         SessionProjectionBaseline {
             as_of_seq: snapshot.as_of_seq,
@@ -2447,14 +2694,28 @@ impl BrowserBackend {
         }
     }
 
+    /// Summary hints prefer the live facade for the same single-watermark
+    /// reason as exact baselines; cold Sessions retain the backend-owned
+    /// stable facade.
+    fn projection_hints_for_session(
+        &self,
+        session_id: &str,
+        header: &CoreSessionHeader,
+        events: Arc<Vec<EventEnvelope>>,
+    ) -> Option<SessionProjectionHints> {
+        let id = CoreSessionId::from(session_id);
+        if let Some(facade) = self.projections.facade_of(&id) {
+            return self.projection_hints(facade.as_ref());
+        }
+        let facade = self.projection_facade(session_id, header, events);
+        self.projection_hints(&facade)
+    }
+
     /// Summary-scoped projection hints for one list row, or `None` when no
     /// summary key carries a value — the oracle's `hintsOf` empty-block rule.
     /// The fold is exact rather than cache-served, so the watermark is in the
     /// session's own sequence space and the kind is `sequenced`.
-    fn projection_hints(
-        &self,
-        facade: &BackendProjectionSession,
-    ) -> Option<SessionProjectionHints> {
+    fn projection_hints(&self, facade: &dyn ProjectionSession) -> Option<SessionProjectionHints> {
         let keys = self.projections.registry().summary_keys();
         let snapshot = self.projections.registry().snapshot(facade, Some(&keys));
         if snapshot.values.is_empty() {
@@ -2626,9 +2887,9 @@ impl BrowserBackend {
         &self,
         session_id: &str,
         events: Vec<EventEnvelope>,
-    ) -> Result<(), RemoteFailure> {
+    ) -> Result<Vec<EventEnvelope>, RemoteFailure> {
         if events.is_empty() {
-            return Ok(());
+            return Ok(Vec::new());
         }
         let id = CoreSessionId::from(session_id);
         let session = match self.runtime.materialized_session(&id) {
@@ -2666,19 +2927,28 @@ impl BrowserBackend {
         // rare host operations (rename today), so the re-read is bounded by
         // the session's own size.
         if let Ok((header, full)) = self.read_session(session_id).await {
-            let facade = self.projection_facade(session_id, &header, Arc::new(full));
-            for item in &committed {
-                self.projections
-                    .registry()
-                    .drive(&facade, &projection_event(item));
+            // A retained live attachment already observes `append_many` and
+            // drives its own facade synchronously. This manual drive is only
+            // for the un-attached stable facade; driving the live facade here
+            // would duplicate the observer's work.
+            if self
+                .projections
+                .facade_of(&CoreSessionId::from(session_id))
+                .is_none()
+            {
+                let facade = self.projection_facade(session_id, &header, Arc::new(full));
+                for item in &committed {
+                    self.projections
+                        .registry()
+                        .drive(&facade, &projection_event(item));
+                }
             }
         }
-        for item in &events {
-            let _ = self
-                .session_events
-                .send((session_id.to_owned(), wire_event(item)));
-        }
-        Ok(())
+        // Observers registered by forward_live_session_events publish the same
+        // committed envelopes. Do not echo the caller's provisional inputs here:
+        // that both duplicates every live append and can expose a stale seq when
+        // another writer wins the intervening append lock.
+        Ok(committed)
     }
 
     async fn session_events(&self, request: Value) -> Result<Value, RemoteFailure> {
@@ -2711,8 +2981,7 @@ impl BrowserBackend {
     ) -> Result<Value, RemoteFailure> {
         let session_id = request.session_id.as_str().to_owned();
         let (header, events) = self.read_session(&session_id).await?;
-        let facade = self.projection_facade(&session_id, &header, Arc::new(events));
-        let baseline = self.projection_baseline(&facade);
+        let baseline = self.projection_baseline_for_session(&session_id, &header, Arc::new(events));
         encode(Some(SessionProjectionsValue::Sequenced {
             as_of_seq: baseline.as_of_seq,
             values: baseline.values,
@@ -2730,9 +2999,11 @@ impl BrowserBackend {
         let mut blocks = std::collections::BTreeMap::new();
         for session in self.runtime.sessions().list() {
             let session_id = session.id().as_str().to_owned();
-            let facade =
-                self.projection_facade(&session_id, &session.header(), Arc::new(session.events()));
-            let baseline = self.projection_baseline(&facade);
+            let baseline = self.projection_baseline_for_session(
+                &session_id,
+                &session.header(),
+                Arc::new(session.events()),
+            );
             blocks.insert(session_id.into(), baseline);
         }
         Ok(stream! {
@@ -2751,6 +3022,35 @@ impl BrowserBackend {
             }
         }
         .boxed())
+    }
+
+    /// Oracle `workspaceFileScopeOf`: resolve the workspace root a Session's
+    /// file views use without activating an Agent — the committed
+    /// `workingDirectory` projection state, then the header directory, then
+    /// the deployment fallback. The client-sent root inside the wire scope is
+    /// never trusted for read authority.
+    async fn workspace_file_root(
+        &self,
+        scope: &WorkspaceFileScopeWire,
+    ) -> Result<PathBuf, RemoteFailure> {
+        let session = scope.session_id.as_str();
+        let (header, events) = self.read_session(session).await.map_err(|_| {
+            failure(
+                "workspace-file/not-found",
+                format!("no live or stored Session \"{session}\" for workspaceFileScope"),
+            )
+        })?;
+        let facade = self.projection_facade(session, &header, Arc::new(events));
+        let root = self
+            .projections
+            .registry()
+            .state_of("workingDirectory", &facade)
+            .as_ref()
+            .and_then(Value::as_str)
+            .map(str::to_owned)
+            .or_else(|| header.cwd.clone())
+            .unwrap_or_else(|| self.cwd.clone());
+        Ok(PathBuf::from(root))
     }
 
     /// Project the Session's committed working directory into the terminal
@@ -3407,9 +3707,11 @@ impl BrowserBackend {
                     updated_at = last.time;
                 }
                 blank = !events.iter().any(|event| event.kind == "turn/start");
-                let facade =
-                    self.projection_facade(snapshot.header.id.as_str(), &header, Arc::new(events));
-                projections = self.projection_hints(&facade);
+                projections = self.projection_hints_for_session(
+                    snapshot.header.id.as_str(),
+                    &header,
+                    Arc::new(events),
+                );
             }
             items.push(SessionSummary {
                 agent_available: self
@@ -3734,22 +4036,60 @@ impl BrowserBackend {
     }
 
     async fn session_rename(&self, request: SessionRenameRequest) -> Result<Value, RemoteFailure> {
-        if request.title.trim().is_empty() {
-            return Err(bad_request("session/rename requires a non-empty title"));
+        // The web bundle composes session-title with maxTitleBytes: 80. Naming
+        // that deployment value here keeps the host append on the same wire
+        // contract while append_many remains the single ordering authority.
+        const WEB_SESSION_TITLE_MAX_BYTES: usize = 80;
+        let title = normalize_session_title(&request.title, WEB_SESSION_TITLE_MAX_BYTES);
+        if title.is_empty() {
+            return Err(failure_with_details(
+                "session/title-invalid",
+                "session title must contain visible characters",
+                json!({ "sessionId": request.session_id.as_str() }),
+            ));
         }
-        let (_header, events) = self.read_session(request.session_id.as_str()).await?;
-        let seq = events.len() as u64;
         let item = event(
             "session/title",
-            seq,
-            json!({"title":request.title,"messageSeqs":[],"source":{"kind":"user"}}),
+            0,
+            json!({"title":title.clone(),"messageSeqs":[],"source":{"kind":"user"}}),
         )?;
-        self.append_events(request.session_id.as_str(), vec![item])
+        // Never derive the response seq by reading the log first: a concurrent
+        // rename or other writer can append in that gap. `append_many` assigns
+        // authoritative sequence numbers under the session write lock and
+        // returns the exact committed envelope.
+        let committed = self
+            .append_events(request.session_id.as_str(), vec![item])
             .await?;
+        let item = committed
+            .first()
+            .ok_or_else(|| internal("session rename committed no title event"))?;
         encode(SessionRenameValue {
-            title: request.title,
-            seq: seq as i64,
+            title,
+            seq: item.seq.get() as i64,
         })
+    }
+
+    /// `session/selectModel` through the oracle command plane. Validation,
+    /// durable `model/selection` admission, and background default persistence
+    /// all remain in the Session command controller; this adapter only carries
+    /// the committed result or typed refusal across the wire.
+    async fn session_select_model(
+        &self,
+        request: SessionSelectModelRequest,
+    ) -> Result<Value, RemoteFailure> {
+        let Some(serving) = self.command_serving() else {
+            return Err(failure(
+                "session/agent-unavailable",
+                "no production agent runtime is composed for browser model selection yet",
+            ));
+        };
+        let session_id = request.session_id.as_str().to_owned();
+        let value = serving
+            .select_model(request)
+            .await
+            .map_err(serving_failure)?;
+        self.forward_live_session_events(&session_id);
+        encode(value)
     }
 
     async fn session_prompt(
@@ -3951,8 +4291,8 @@ impl BrowserBackend {
             .map(|event| event.seq.get() as i64)
             .unwrap_or(-1);
         let events = Arc::new(events);
-        let facade = self.projection_facade(session_id.as_str(), &header, Arc::clone(&events));
-        let projections = self.projection_baseline(&facade);
+        let projections =
+            self.projection_baseline_for_session(session_id.as_str(), &header, Arc::clone(&events));
         let records = events
             .iter()
             .map(
@@ -4170,58 +4510,6 @@ impl LookupProvider for WorkspaceFileScopeLookup {
     }
 }
 
-fn register_workspace_files_list(
-    dispatcher: &mut TypertGatewayDispatcher,
-    backend: Arc<BrowserBackend>,
-) {
-    let mut descriptor = descriptor("workspaceFiles", "list", vec!["path"], false);
-    descriptor.parameters.insert(
-        0,
-        InvocationParameterDescriptor {
-            name: "workspaceFileScope".to_owned(),
-            wire: "workspaceFileScopeId".to_owned(),
-            source: InvocationParameterSource::Lookup,
-            lookup: Some("workspaceFileScope".to_owned()),
-            codec: TypertCodec::Strict(Arc::new(SessionIdWireCodec)),
-            accepts_undefined: false,
-        },
-    );
-    descriptor.cancellation = true;
-    dispatcher.register(RegisteredRemoteMethod {
-        descriptor,
-        resources: Vec::new(),
-        handler: Arc::new(UnaryHandler {
-            function: Arc::new(move |args, invocation| {
-                let backend = backend.clone();
-                Box::pin(async move {
-                    if invocation.signal.is_cancelled() {
-                        return Err(failure(
-                            "gateway/cancelled",
-                            "workspaceFiles/list cancelled",
-                        ));
-                    }
-                    let scope: WorkspaceFileScope =
-                        decode(&args, 0, "workspaceFiles/list workspaceFileScope")?;
-                    let path: String = decode(&args, 1, "workspaceFiles/list path")?;
-                    let listing = crate::workspace_files::list_workspace_directory(
-                        &scope,
-                        &path,
-                        backend.workspace_file_max_entries,
-                    )
-                    .await?;
-                    if invocation.signal.is_cancelled() {
-                        return Err(failure(
-                            "gateway/cancelled",
-                            "workspaceFiles/list cancelled",
-                        ));
-                    }
-                    encode(listing)
-                })
-            }),
-        }),
-    });
-}
-
 struct RuntimeLlmRegistryFacade {
     runtime: Arc<LlmRuntime>,
 }
@@ -4348,7 +4636,7 @@ pub fn compose_dispatcher_with_backend(backend: Arc<BrowserBackend>) -> TypertGa
 pub fn compose_dispatcher_with_backend_and_llm(
     backend: Arc<BrowserBackend>,
     llm: Option<Arc<LlmRuntime>>,
-    default_model: Option<Arc<dsh_core_agent_default_model::units::u041a::AgentDefaultModelConfig>>,
+    _default_model: Option<Arc<dsh_core_agent_default_model::units::u041a::AgentDefaultModelConfig>>,
 ) -> TypertGatewayDispatcher {
     let mut dispatcher = TypertGatewayDispatcher::new();
     let settings_provider: Arc<dyn settings_controller::SettingsFormsPort> =
@@ -4364,7 +4652,6 @@ pub fn compose_dispatcher_with_backend_and_llm(
         .register_lookup(Arc::new(WorkspaceFileScopeLookup {
             backend: backend.clone(),
         }));
-    register_workspace_files_list(&mut dispatcher, backend.clone());
 
     // Oracle plugin management surface. Registration is conditional because an
     // oracle profile without pluginManager has no Remote surface at all; when
@@ -4603,6 +4890,145 @@ pub fn compose_dispatcher_with_backend_and_llm(
             })
         },
     );
+    // Oracle `packages/api/workspace-files`: the `workspaceFiles` namespace is
+    // exported by the one Host composition for every client face. The browser
+    // backend is that Host for web sessions, so the export set must match the
+    // desktop surface endpoint-for-endpoint: read, readBytes, stat, list,
+    // search, and the changes stream.
+    let workspace_files = Arc::new(WorkspaceFilesHost::new(WorkspaceFilesConfig {
+        max_entries: backend.workspace_file_max_entries,
+        ..WorkspaceFilesConfig::default()
+    }));
+    register_unary(
+        &mut dispatcher,
+        "workspaceFiles",
+        "read",
+        vec!["workspaceFileScope", "path", "range"],
+        {
+            let backend = backend.clone();
+            let host = workspace_files.clone();
+            Arc::new(move |args, _invocation| {
+                let backend = backend.clone();
+                let host = host.clone();
+                Box::pin(async move {
+                    let scope: WorkspaceFileScopeWire =
+                        decode(&args, 0, "workspaceFiles/read scope")?;
+                    let path: String = decode(&args, 1, "workspaceFiles/read path")?;
+                    let range: Option<PageRange> =
+                        decode_optional(&args, 2, "workspaceFiles/read range")?;
+                    let root = backend.workspace_file_root(&scope).await?;
+                    encode(host.read(root, path, range).await?)
+                })
+            })
+        },
+    );
+    register_unary(
+        &mut dispatcher,
+        "workspaceFiles",
+        "readBytes",
+        vec!["workspaceFileScope", "path", "options"],
+        {
+            let backend = backend.clone();
+            let host = workspace_files.clone();
+            Arc::new(move |args, _invocation| {
+                let backend = backend.clone();
+                let host = host.clone();
+                Box::pin(async move {
+                    let scope: WorkspaceFileScopeWire =
+                        decode(&args, 0, "workspaceFiles/readBytes scope")?;
+                    let path: String = decode(&args, 1, "workspaceFiles/readBytes path")?;
+                    let options: Option<ByteReadOptions> =
+                        decode_optional(&args, 2, "workspaceFiles/readBytes options")?;
+                    let root = backend.workspace_file_root(&scope).await?;
+                    encode(host.read_bytes(root, path, options).await?)
+                })
+            })
+        },
+    );
+    register_unary(
+        &mut dispatcher,
+        "workspaceFiles",
+        "stat",
+        vec!["workspaceFileScope", "path"],
+        {
+            let backend = backend.clone();
+            let host = workspace_files.clone();
+            Arc::new(move |args, _invocation| {
+                let backend = backend.clone();
+                let host = host.clone();
+                Box::pin(async move {
+                    let scope: WorkspaceFileScopeWire =
+                        decode(&args, 0, "workspaceFiles/stat scope")?;
+                    let path: String = decode(&args, 1, "workspaceFiles/stat path")?;
+                    let root = backend.workspace_file_root(&scope).await?;
+                    encode(host.stat(root, path).await?)
+                })
+            })
+        },
+    );
+    register_unary_cancellable(
+        &mut dispatcher,
+        "workspaceFiles",
+        "list",
+        vec!["workspaceFileScope", "path"],
+        {
+            let backend = backend.clone();
+            let host = workspace_files.clone();
+            Arc::new(move |args, _invocation| {
+                let backend = backend.clone();
+                let host = host.clone();
+                Box::pin(async move {
+                    let scope: WorkspaceFileScopeWire =
+                        decode(&args, 0, "workspaceFiles/list scope")?;
+                    let path: String = decode(&args, 1, "workspaceFiles/list path")?;
+                    let root = backend.workspace_file_root(&scope).await?;
+                    encode(host.list(root, path).await?)
+                })
+            })
+        },
+    );
+    register_unary_cancellable(
+        &mut dispatcher,
+        "workspaceFiles",
+        "search",
+        vec!["workspaceFileScope", "request"],
+        {
+            let backend = backend.clone();
+            let host = workspace_files.clone();
+            Arc::new(move |args, _invocation| {
+                let backend = backend.clone();
+                let host = host.clone();
+                Box::pin(async move {
+                    let scope: WorkspaceFileScopeWire =
+                        decode(&args, 0, "workspaceFiles/search scope")?;
+                    let request = decode(&args, 1, "workspaceFiles/search request")?;
+                    let root = backend.workspace_file_root(&scope).await?;
+                    encode(host.search(root, request).await?)
+                })
+            })
+        },
+    );
+    register_stream(
+        &mut dispatcher,
+        "workspaceFiles",
+        "changes",
+        vec!["workspaceFileScope", "path"],
+        {
+            let backend = backend.clone();
+            let host = workspace_files.clone();
+            Arc::new(move |args, invocation| {
+                let backend = backend.clone();
+                let host = host.clone();
+                Box::pin(async move {
+                    let scope: WorkspaceFileScopeWire =
+                        decode(&args, 0, "workspaceFiles/changes scope")?;
+                    let path: String = decode(&args, 1, "workspaceFiles/changes path")?;
+                    let root = backend.workspace_file_root(&scope).await?;
+                    host.changes(root, path, invocation.signal.clone())
+                })
+            })
+        },
+    );
     register_stream(&mut dispatcher, "workspace", "follow", vec![], {
         let backend = backend.clone();
         Arc::new(move |_args, _invocation| {
@@ -4652,6 +5078,22 @@ pub fn compose_dispatcher_with_backend_and_llm(
             })
         })
     });
+    register_unary(
+        &mut dispatcher,
+        "session",
+        "selectModel",
+        vec!["request"],
+        {
+            let backend = backend.clone();
+            Arc::new(move |args, _invocation| {
+                let backend = backend.clone();
+                Box::pin(async move {
+                    let request = decode(&args, 0, "session/selectModel request")?;
+                    backend.session_select_model(request).await
+                })
+            })
+        },
+    );
     register_unary(&mut dispatcher, "session", "rename", vec!["request"], {
         let backend = backend.clone();
         Arc::new(move |args, _invocation| {
@@ -4914,7 +5356,7 @@ pub fn compose_dispatcher_with_backend_and_llm(
             })
         })
     });
-    register_unary(
+    register_unary_void(
         &mut dispatcher,
         "credentials",
         "set",
@@ -4930,13 +5372,13 @@ pub fn compose_dispatcher_with_backend_and_llm(
                         .credentials_controller()
                         .set(reference, value)
                         .await
-                        .map(|()| json!({}))
+                        .map(|()| Value::Null)
                         .map_err(settings_controller_failure)
                 })
             })
         },
     );
-    register_unary(&mut dispatcher, "credentials", "unset", vec!["ref"], {
+    register_unary_void(&mut dispatcher, "credentials", "unset", vec!["ref"], {
         let controller = controller.clone();
         Arc::new(move |args, _invocation| {
             let controller = controller.clone();
@@ -4946,7 +5388,7 @@ pub fn compose_dispatcher_with_backend_and_llm(
                     .credentials_controller()
                     .unset(reference)
                     .await
-                    .map(|()| json!({}))
+                    .map(|()| Value::Null)
                     .map_err(settings_controller_failure)
             })
         })
@@ -5175,19 +5617,17 @@ pub fn compose_dispatcher_with_backend_and_llm(
     );
     register_unary(&mut dispatcher, "session", "modelCatalog", vec![], {
         let llm = llm.clone();
-        let default_model = default_model.clone();
+        let default_model = backend.default_model_service.clone();
         Arc::new(move |_args, _invocation| {
             let llm = llm.clone();
             let default_model = default_model.clone();
             Box::pin(async move {
                 let llm = llm.ok_or_else(|| internal("llm runtime is unavailable"))?;
-                let default_model = default_model
-                    .ok_or_else(|| internal("agent default model service is unavailable"))?
-                    .current_selection();
+                let current = default_model.current_model();
                 let default = ModelSelection {
-                    provider: default_model.provider,
-                    model: default_model.model,
-                    reasoning_effort: default_model.reasoning_effort,
+                    provider: current.provider,
+                    model: current.model,
+                    reasoning_effort: current.reasoning_effort,
                 };
                 let facade = RuntimeLlmRegistryFacade { runtime: llm };
                 encode(build_model_catalog(&facade, &default).await)
@@ -5310,7 +5750,7 @@ pub fn compose_dispatcher_with_backend_and_llm(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::collections::HashSet;
+    use std::collections::{HashMap, HashSet};
 
     use dsh_api_gateway::units::u001::types::{InvokeRemoteRequest, PeerScope};
     use dsh_api_session_controller::units::u002::agent::{
@@ -5340,6 +5780,100 @@ mod tests {
         (backend, session_id, root)
     }
 
+    #[tokio::test]
+    async fn concurrent_session_renames_are_last_write_wins_with_committed_seqs() {
+        let (backend, session_id, root) = backend_with_session().await;
+        let mut broadcasts = backend.session_events.subscribe();
+        while broadcasts.try_recv().is_ok() {}
+        let (_header, before) = backend
+            .read_session(&session_id)
+            .await
+            .expect("read empty log");
+        let base_len = before.len();
+        let first = backend.session_rename(SessionRenameRequest {
+            session_id: session_id.as_str().into(),
+            title: "  first   writer  ".into(),
+        });
+        let second = backend.session_rename(SessionRenameRequest {
+            session_id: session_id.as_str().into(),
+            title: "second writer".into(),
+        });
+        let (first, second) = tokio::join!(first, second);
+        let first = first.expect("first rename is last-write-wins, not a conflict");
+        let second = second.expect("second rename is last-write-wins, not a conflict");
+        assert_eq!(first["title"], json!("first writer"));
+        assert_eq!(second["title"], json!("second writer"));
+        let mut response_seqs = vec![
+            first["seq"].as_i64().expect("first seq"),
+            second["seq"].as_i64().expect("second seq"),
+        ];
+        response_seqs.sort_unstable();
+        assert_eq!(response_seqs, vec![base_len as i64, base_len as i64 + 1]);
+
+        let (_header, events) = backend.read_session(&session_id).await.expect("read log");
+        assert_eq!(events.len(), base_len + 2);
+        let title_events = &events[base_len..];
+        assert_eq!(title_events[0].kind, "session/title");
+        assert_eq!(title_events[1].kind, "session/title");
+        for (index, item) in title_events.iter().enumerate() {
+            assert_eq!(item.seq.get() as usize, base_len + index);
+        }
+        let seq_to_title = title_events
+            .iter()
+            .map(|item| {
+                (
+                    item.seq.get() as i64,
+                    item.data["title"].as_str().expect("event title").to_owned(),
+                )
+            })
+            .collect::<HashMap<_, _>>();
+        assert_eq!(
+            seq_to_title.get(&first["seq"].as_i64().expect("first seq")),
+            Some(&"first writer".to_owned())
+        );
+        assert_eq!(
+            seq_to_title.get(&second["seq"].as_i64().expect("second seq")),
+            Some(&"second writer".to_owned())
+        );
+
+        // The live observer is the single publication path and broadcasts the
+        // authoritative committed seqs, never the caller's provisional values.
+        let mut broadcast_seqs = Vec::new();
+        for _ in 0..2 {
+            let (id, item) = broadcasts.recv().await.expect("title broadcast");
+            assert_eq!(id, session_id);
+            assert_eq!(item.event_type, "session/title");
+            broadcast_seqs.push(item.seq);
+        }
+        broadcast_seqs.sort_unstable();
+        assert_eq!(broadcast_seqs, vec![base_len as i64, base_len as i64 + 1]);
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[tokio::test]
+    async fn session_rename_uses_oracle_invalid_title_failure_shape() {
+        let (backend, session_id, root) = backend_with_session().await;
+        let error = backend
+            .session_rename(SessionRenameRequest {
+                session_id: session_id.as_str().into(),
+                title: " \u{200b} ".into(),
+            })
+            .await
+            .expect_err("invisible-only title is invalid");
+        assert_eq!(error.code, "session/title-invalid");
+        assert_eq!(
+            error.message,
+            "session title must contain visible characters"
+        );
+        assert_eq!(
+            error.details.get("sessionId").and_then(Value::as_str),
+            Some(session_id.as_str())
+        );
+        let (_header, events) = backend.read_session(&session_id).await.expect("read log");
+        assert!(events.is_empty(), "invalid rename must not append");
+        let _ = std::fs::remove_dir_all(root);
+    }
+
     async fn edit_settings_document(path: &Path, edit: impl FnOnce(&mut Value)) {
         let text = tokio::fs::read_to_string(path)
             .await
@@ -5352,6 +5886,79 @@ mod tests {
         )
         .await
         .expect("write settings document");
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn concurrent_settings_writes_serialize_and_reject_the_stale_revision() {
+        let root = test_root();
+        std::fs::create_dir_all(&root).expect("create settings root");
+        let settings = SettingsBackend::open(&root).await.expect("open settings");
+        let first = settings.update("first".into(), json!({"count": 7}), Some(0));
+        let second = settings.update("first".into(), json!({"count": 8}), Some(0));
+        let (first, second) = tokio::join!(first, second);
+        let outcomes = vec![first, second];
+        assert_eq!(
+            outcomes.iter().filter(|outcome| outcome.is_ok()).count(),
+            1,
+            "exactly one same-revision writer commits"
+        );
+        let conflict = outcomes
+            .into_iter()
+            .find_map(Result::err)
+            .expect("the loser observes a revision conflict");
+        assert_eq!(conflict.code, "settings/conflict");
+        assert_eq!(
+            conflict.message,
+            "settings namespace \"first\" changed since it was read (expected revision 0, now 1)"
+        );
+        assert_eq!(
+            conflict.details.get("ns").and_then(Value::as_str),
+            Some("first")
+        );
+        assert_eq!(
+            conflict.details.get("expected").and_then(Value::as_u64),
+            Some(0)
+        );
+        assert_eq!(
+            conflict.details.get("actual").and_then(Value::as_u64),
+            Some(1)
+        );
+
+        // Omitting expectedRevision is the oracle's unordered last-write-wins
+        // path: the write still serializes, but no revision rejection occurs.
+        settings
+            .update("first".into(), json!({"count": 9}), None)
+            .await
+            .expect("unrevisioned write wins after serialization");
+        let rows = settings.state.lock().expect("settings state poisoned");
+        let row = rows.get("first").expect("first namespace");
+        assert_eq!(row["revision"], json!(2));
+        assert_eq!(row["value"]["count"], json!(9));
+
+        // The product route exposes the same failure through SettingsController:
+        // code, message, and details are the oracle wire shape.
+        let controller = SettingsController::new(Arc::new(StaticServiceLocator {
+            settings: Some(Arc::new(settings.clone())),
+            credentials: None,
+        }));
+        let patch = json!({"count": 10})
+            .as_object()
+            .expect("patch object")
+            .clone();
+        let wire = controller
+            .update("first".into(), patch, Some(1))
+            .await
+            .expect_err("controller maps the stale revision");
+        assert_eq!(wire.code, "settings/conflict");
+        assert_eq!(
+            wire.message,
+            "settings namespace \"first\" changed since it was read (expected revision 1, now 2)"
+        );
+        assert_eq!(
+            wire.details,
+            serde_json::json!({"ns":"first","expected":1,"actual":2})
+        );
+        let _ = std::fs::remove_dir_all(root);
     }
 
     async fn await_settings_event(
@@ -5501,6 +6108,167 @@ mod tests {
         assert_eq!(default_model.current_model().model, "repaired-model");
 
         drop(default_model);
+        drop(settings);
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    /// Cross-client propagation contract: one client's write must reach every
+    /// other connected event stream in the oracle's wire shape and ordering,
+    /// a no-op write must not move the conflict clock or emit, and a rejected
+    /// multi-op write must not leak partial values into later reads.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn settings_write_propagates_revision_and_values_to_every_connected_client() {
+        use futures::StreamExt;
+
+        let root = test_root();
+        std::fs::create_dir_all(&root).expect("create settings root");
+        let settings = SettingsBackend::open(&root).await.expect("open settings");
+        let broker = RemoteEventBroker::new(None);
+        settings.set_event_broker(broker.clone());
+        let _source = broker
+            .register_remote_events(
+                Arc::new(|_| {
+                    futures::stream::pending::<
+                        Result<_, dsh_api_gateway::units::u001::error::RemoteFailure>,
+                    >()
+                    .boxed()
+                }),
+                dsh_api_gateway::units::u001::protocol::RemoteEventHostInfo {
+                    home: root.display().to_string(),
+                },
+            )
+            .expect("test event source registers");
+        let open_stream = || {
+            broker.open_remote_events(
+                &json!({"args":{}}),
+                PeerScope::owner(),
+                dsh_api_gateway::units::u001::types::CancelToken::new(),
+            )
+        };
+        let mut writer_events = open_stream().expect("writer event stream opens");
+        let mut observer_events = open_stream().expect("observer event stream opens");
+        assert_eq!(writer_events.next().await.expect("ready frame")["type"], "ready");
+        assert_eq!(
+            observer_events.next().await.expect("ready frame")["type"],
+            "ready"
+        );
+
+        // The writing client's commit publishes exactly one frame in oracle
+        // shape — positional [ns, revision] args — to BOTH connected streams.
+        let written = settings
+            .update("ui-chat".into(), json!({"performanceUsage": "compact"}), Some(0))
+            .await
+            .expect("first write commits");
+        assert_eq!(written["revision"], json!(1));
+        assert_eq!(written["value"]["performanceUsage"], json!("compact"));
+        for stream in [&mut writer_events, &mut observer_events] {
+            let frame = tokio::time::timeout(std::time::Duration::from_secs(2), stream.next())
+                .await
+                .expect("write propagates to every connected client")
+                .expect("event stream remains open");
+            assert_eq!(frame["type"], json!("emit"));
+            assert_eq!(frame["event"], json!("settings/document-updated"));
+            assert_eq!(frame["args"], json!(["ui-chat", 1]));
+        }
+
+        // Changed values propagate through the redacted re-read every client
+        // mirror performs after the invalidation.
+        let redescribed = settings_controller::SettingsFormsPort::describe_redacted(&settings)
+            .expect("describe after write")
+            .into_iter()
+            .find(|row| row.ns == "ui-chat")
+            .expect("ui-chat descriptor");
+        assert_eq!(redescribed.revision, 1);
+        assert_eq!(redescribed.value["performanceUsage"], json!("compact"));
+
+        // Oracle revision semantics: a write restating the stored values does
+        // not advance the clock, emits nothing, and does not conflict away the
+        // revision other clients are holding.
+        let rewritten = settings
+            .update("ui-chat".into(), json!({"performanceUsage": "compact"}), Some(1))
+            .await
+            .expect("no-op write still succeeds");
+        assert_eq!(rewritten["revision"], json!(1));
+        for stream in [&mut writer_events, &mut observer_events] {
+            assert!(
+                tokio::time::timeout(std::time::Duration::from_millis(300), stream.next())
+                    .await
+                    .is_err(),
+                "no-op write must not publish settings/document-updated"
+            );
+        }
+
+        // A rejected multi-op write commits nothing: no partial values, no
+        // revision movement, no event.
+        let rejected = settings
+            .mutate(
+                "ui-chat".into(),
+                json!([
+                    {"op": "set", "path": ["transcriptView"], "value": "uncommitted"},
+                    {"op": "definitely-not-an-op", "path": ["x"]}
+                ]),
+                Some(1),
+            )
+            .await
+            .expect_err("invalid op rejects the whole write");
+        assert_eq!(rejected.code, "settings/rejected");
+        let after_rejection = settings_controller::SettingsFormsPort::describe_redacted(&settings)
+            .expect("describe after rejection")
+            .into_iter()
+            .find(|row| row.ns == "ui-chat")
+            .expect("ui-chat descriptor");
+        assert_eq!(after_rejection.revision, 1);
+        assert_ne!(
+            after_rejection.value.get("transcriptView"),
+            Some(&json!("uncommitted")),
+            "rejected write leaked a partial value: {}",
+            after_rejection.value
+        );
+
+        // A second client holding the current revision can still write after
+        // the no-op write; a client holding a stale revision receives the
+        // oracle conflict surface through the controller port.
+        let conflict = settings_controller::SettingsFormsPort::update(
+            &settings,
+            "ui-chat",
+            json!({"performanceUsage": "detailed"})
+                .as_object()
+                .expect("patch object")
+                .clone(),
+            Some(0),
+        )
+        .await
+        .expect_err("stale revision conflicts");
+        let settings_controller::SettingsWriteError::Conflict(facts) = &conflict else {
+            panic!("stale write must surface as a conflict: {conflict:?}")
+        };
+        assert_eq!(
+            facts.message,
+            "settings namespace \"ui-chat\" changed since it was read (expected revision 0, now 1)"
+        );
+        assert_eq!(facts.expected, 0);
+        assert_eq!(facts.actual, 1);
+
+        settings_controller::SettingsFormsPort::update(
+            &settings,
+            "ui-chat",
+            json!({"performanceUsage": "detailed"})
+                .as_object()
+                .expect("patch object")
+                .clone(),
+            Some(1),
+        )
+        .await
+        .expect("current revision writes after the no-op write");
+        let frame = tokio::time::timeout(
+            std::time::Duration::from_secs(2),
+            observer_events.next(),
+        )
+        .await
+        .expect("observer receives the concurrent client's write")
+        .expect("event stream remains open");
+        assert_eq!(frame["args"], json!(["ui-chat", 2]));
+
         drop(settings);
         let _ = std::fs::remove_dir_all(root);
     }
@@ -6760,6 +7528,84 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn live_model_selection_reaches_control_stream_and_exact_projection_read() {
+        let (backend, session_id, root) = backend_with_session().await;
+        assert!(
+            backend
+                .projections
+                .facade_of(&CoreSessionId::from(session_id.as_str()))
+                .is_some(),
+            "session creation retains the production live projection attachment"
+        );
+        let mut stream = backend
+            .session_control_stream()
+            .await
+            .expect("control stream");
+        let first = stream
+            .next()
+            .await
+            .expect("baseline frame")
+            .expect("frame ok")
+            .expect("frame value");
+        assert_eq!(first["type"], json!("baseline"));
+        assert_eq!(
+            first["value"]["projections"][&session_id]["values"]["modelSelection"],
+            json!({ "lastUsed": null, "next": null }),
+            "opening baseline uses the live facade's modelSelection wire view"
+        );
+
+        let selection = event(
+            "model/selection",
+            0,
+            json!({ "provider": "nvidia-nim", "model": "nemotron", "reasoningEffort": "high" }),
+        )
+        .expect("model selection event");
+        backend
+            .append_events(&session_id, vec![selection])
+            .await
+            .expect("append model selection");
+        let frame = tokio::time::timeout(std::time::Duration::from_secs(2), async {
+            loop {
+                let frame = stream
+                    .next()
+                    .await
+                    .expect("control stream remains open")
+                    .expect("frame ok")
+                    .expect("frame value");
+                if frame["type"] == json!("projection") {
+                    break frame;
+                }
+            }
+        })
+        .await
+        .expect("live projection frame arrives");
+        assert_eq!(frame["sessionId"], json!(session_id.as_str()));
+        assert_eq!(frame["seq"], json!(0));
+        let change = frame["changes"]
+            .as_array()
+            .expect("changes")
+            .iter()
+            .find(|change| change["key"] == json!("modelSelection"))
+            .expect("modelSelection change");
+        assert_eq!(
+            change["val"]["next"],
+            json!({ "provider": "nvidia-nim", "model": "nemotron", "reasoningEffort": "high" })
+        );
+
+        let exact = backend
+            .session_projections(SessionProjectionsRequest {
+                session_id: session_id.as_str().into(),
+            })
+            .await
+            .expect("exact projection read");
+        assert_eq!(
+            exact["values"]["modelSelection"]["next"]["model"],
+            json!("nemotron")
+        );
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[tokio::test]
     async fn session_list_rows_carry_summary_projection_hints() {
         let (backend, session_id, root) = backend_with_session().await;
         let list = backend.session_list().await.expect("list");
@@ -6857,6 +7703,7 @@ mod tests {
 
     struct RecordingPort {
         prompts: SyncMutex<Vec<(String, String, Option<String>)>>,
+        selections: SyncMutex<Vec<(String, String, String)>>,
         forked: SyncMutex<Vec<String>>,
         cancelled: SyncMutex<Vec<String>>,
     }
@@ -6865,6 +7712,7 @@ mod tests {
         fn new() -> Self {
             Self {
                 prompts: SyncMutex::new(Vec::new()),
+                selections: SyncMutex::new(Vec::new()),
                 forked: SyncMutex::new(Vec::new()),
                 cancelled: SyncMutex::new(Vec::new()),
             }
@@ -6891,12 +7739,25 @@ mod tests {
 
         async fn select_model(
             &self,
-            _request: dsh_api_session_controller::units::u003::wire::SessionSelectModelRequest,
+            request: dsh_api_session_controller::units::u003::wire::SessionSelectModelRequest,
         ) -> Result<
             dsh_api_session_controller::units::u003::wire::SessionSelectModelValue,
             dsh_api_session_controller::units::u003::wire::RemoteFailure,
         > {
-            Err(unavailable("select_model"))
+            self.selections.lock().expect("poisoned").push((
+                request.session_id.as_str().to_owned(),
+                request.provider.clone(),
+                request.model.clone(),
+            ));
+            Ok(
+                dsh_api_session_controller::units::u003::wire::SessionSelectModelValue {
+                    selected: dsh_api_session_controller::units::u003::wire::ModelSelection {
+                        provider: request.provider,
+                        model: request.model,
+                        reasoning_effort: request.reasoning_effort,
+                    },
+                },
+            )
         }
 
         async fn rename(
@@ -7011,6 +7872,40 @@ mod tests {
             }
             dsh_api_gateway::units::u001::host_api::CarrierUnaryResult::Absent => Ok(Value::Null),
         }
+    }
+
+    #[tokio::test]
+    async fn carrier_routes_select_model_through_command_port() {
+        let (backend, session_id, root) = backend_with_session().await;
+        let port = Arc::new(RecordingPort::new());
+        backend.install_command_serving(Arc::new(
+            dsh_api_session_controller::units::u003::host::SessionCommandServing::new(port.clone()),
+        ));
+        let value = carrier_call(
+            compose_dispatcher_with_backend(backend.clone()),
+            "session/selectModel",
+            json!({
+                "request": {
+                    "sessionId": session_id,
+                    "provider": "nvidia-nim",
+                    "model": "nemotron",
+                    "reasoningEffort": "high",
+                }
+            }),
+        )
+        .await
+        .expect("selectModel unary is registered");
+        assert_eq!(value["selected"]["model"], json!("nemotron"));
+        assert_eq!(value["selected"]["reasoningEffort"], json!("high"));
+        assert_eq!(
+            port.selections.lock().expect("poisoned").as_slice(),
+            &[(
+                session_id.clone(),
+                "nvidia-nim".to_owned(),
+                "nemotron".to_owned()
+            )]
+        );
+        let _ = std::fs::remove_dir_all(root);
     }
 
     /// The serving plane routes `session/prompt` through the installed command
@@ -8301,5 +9196,291 @@ mod tests {
 
         drop(discovery_handle);
         std::fs::remove_dir_all(root).unwrap();
+    }
+    /// End-to-end through the same Typert dispatcher the browser unary/stream
+    /// carriers forward into: `workspaceFiles` endpoints must resolve, confine
+    /// directory observations to the workspace, and stream change frames.
+    #[tokio::test]
+    async fn workspace_files_dispatcher_exports_full_endpoint_set() {
+        let root = test_root();
+        let workspace = root.join("workspace");
+        std::fs::create_dir_all(workspace.join("sub")).expect("fixture dirs");
+        std::fs::write(workspace.join("alpha.txt"), "first\nsecond\nthird\n").expect("alpha");
+        std::fs::write(workspace.join("sub").join("beta.txt"), "nested\n").expect("beta");
+        let backend = BrowserBackend::open(&root).await.expect("open backend");
+        let created = backend
+            .session_create(SessionCreateRequest {
+                workspace_id: None,
+                cwd: Some(workspace.display().to_string()),
+                session_id: None,
+                agent_preset: None,
+            })
+            .await
+            .expect("create session");
+        let session_id = created["sessionId"].as_str().expect("session id").to_owned();
+        let dispatcher = compose_dispatcher_with_backend(backend);
+        let scope = json!({
+            "sessionId": session_id,
+            "workspaceRoot": workspace.display().to_string(),
+        });
+        let call = |method: &str, args: Value| {
+            remote_namespace_request("workspaceFiles", method, args)
+        };
+
+        // The defect: every workspaceFiles endpoint used to fail resolution
+        // with `no active Remote method exports this endpoint`.
+        let listing = dispatcher
+            .invoke(call("list", json!({"workspaceFileScope": scope, "path": ""})))
+            .await
+            .expect("workspaceFiles/list dispatches");
+        let names: Vec<&str> = listing["entries"]
+            .as_array()
+            .expect("entries")
+            .iter()
+            .filter_map(|entry| entry["name"].as_str())
+            .collect();
+        assert!(names.contains(&"alpha.txt"), "root listing contains alpha.txt: {names:?}");
+        assert!(names.contains(&"sub"), "root listing contains sub: {names:?}");
+        assert_eq!(listing["truncated"], json!(false));
+
+        let nested = dispatcher
+            .invoke(call("list", json!({"workspaceFileScope": scope, "path": "sub"})))
+            .await
+            .expect("workspaceFiles/list sub dispatches");
+        assert_eq!(nested["path"], json!("sub"));
+        assert_eq!(nested["entries"][0]["name"], json!("beta.txt"));
+
+        // Directory observations stay workspace-scoped.
+        let escape = dispatcher
+            .invoke(call("list", json!({"workspaceFileScope": scope, "path": ".."})))
+            .await
+            .expect_err("workspaceFiles/list refuses workspace escape");
+        assert_eq!(escape.code, "workspace-file/outside-workspace");
+
+        let page = dispatcher
+            .invoke(call(
+                "read",
+                json!({"workspaceFileScope": scope, "path": "alpha.txt", "range": {"offset": 2, "limit": 1}}),
+            ))
+            .await
+            .expect("workspaceFiles/read dispatches");
+        assert_eq!(page["text"], json!("second"));
+        assert_eq!(page["lines"], json!(1));
+        assert_eq!(page["eof"], json!(false));
+        assert!(page["version"].is_string());
+
+        let complete = dispatcher
+            .invoke(call("read", json!({"workspaceFileScope": scope, "path": "alpha.txt"})))
+            .await
+            .expect("workspaceFiles/read whole file");
+        assert_eq!(complete["text"], json!("first\nsecond\nthird"));
+        assert_eq!(complete["eof"], json!(true));
+
+        let stat = dispatcher
+            .invoke(call("stat", json!({"workspaceFileScope": scope, "path": "alpha.txt"})))
+            .await
+            .expect("workspaceFiles/stat dispatches");
+        assert_eq!(stat["bytes"], json!(19));
+        assert!(stat["version"].is_string());
+
+        let window = dispatcher
+            .invoke(call(
+                "readBytes",
+                json!({"workspaceFileScope": scope, "path": "alpha.txt", "options": {"range": {"offset": 0, "length": 3}}}),
+            ))
+            .await
+            .expect("workspaceFiles/readBytes dispatches");
+        let data: Vec<u8> = window["data"]
+            .as_array()
+            .expect("byte array")
+            .iter()
+            .filter_map(|byte| byte.as_u64().map(|value| value as u8))
+            .collect();
+        assert_eq!(data, b"fir");
+        assert_eq!(window["eof"], json!(false));
+
+        // Search either runs through the packaged ripgrep sidecar or rejects
+        // with the oracle's search-failed code; both prove endpoint resolution.
+        match dispatcher
+            .invoke(call(
+                "search",
+                json!({"workspaceFileScope": scope, "request": {"query": "alpha"}}),
+            ))
+            .await
+        {
+            Ok(result) => {
+                assert!(
+                    result["matches"]
+                        .as_array()
+                        .expect("matches")
+                        .iter()
+                        .any(|entry| entry["path"] == json!("alpha.txt"))
+                );
+            }
+            Err(error) => {
+                if std::env::var_os("DSH_TEST_REQUIRE_RG").is_some() {
+                    panic!("packaged ripgrep search must succeed when the sidecar is installed: {error:?}");
+                }
+                assert_eq!(error.code, "workspace-file/search-failed");
+            }
+        }
+
+        // The changes stream reports ready, then a versioned change frame for a
+        // live invalidation of the watched file.
+        let mut stream = dispatcher
+            .stream(
+                call("changes", json!({"workspaceFileScope": scope, "path": "alpha.txt"})),
+                None,
+            )
+            .await
+            .expect("workspaceFiles/changes opens");
+        let ready = tokio::time::timeout(std::time::Duration::from_secs(2), stream.next())
+            .await
+            .expect("ready timeout")
+            .expect("ready frame")
+            .expect("ready result")
+            .expect("ready value");
+        assert_eq!(ready["kind"], json!("ready"));
+        tokio::time::sleep(std::time::Duration::from_millis(150)).await;
+        std::fs::write(workspace.join("alpha.txt"), "first\nsecond\nthird\nchanged\n")
+            .expect("rewrite alpha");
+        let mut saw_change = false;
+        for _ in 0..20 {
+            let frame = tokio::time::timeout(std::time::Duration::from_secs(2), stream.next())
+                .await
+                .expect("change timeout")
+                .expect("change frame")
+                .expect("change result");
+            if let Some(frame) = frame {
+                if frame["kind"] == json!("change") {
+                    assert!(frame["change"]["absolutePath"].is_string());
+                    saw_change = true;
+                    break;
+                }
+            }
+        }
+        assert!(saw_change, "watched file edit produced a change frame");
+        drop(stream);
+        let _ = std::fs::remove_dir_all(root);
+    }
+    /// End-to-end through the actual browser remote path: the same Axum router,
+    /// admission cookie, unary envelope framing, and Gateway dispatch the
+    /// browser's `unary_call` uses, asserting `workspaceFiles/list` resolves
+    /// instead of failing with `no active Remote method exports this endpoint`.
+    #[tokio::test]
+    async fn workspace_files_list_resolves_through_browser_unary_http_path() {
+        use axum::body::{Body, to_bytes};
+        use axum::http::{Request, StatusCode, header};
+        use tower::Service;
+
+        let root = test_root();
+        let workspace = root.join("workspace");
+        std::fs::create_dir_all(&workspace).expect("fixture dir");
+        std::fs::write(workspace.join("alpha.txt"), "first\n").expect("alpha");
+        let backend = BrowserBackend::open(&root).await.expect("open backend");
+        let created = backend
+            .session_create(SessionCreateRequest {
+                workspace_id: None,
+                cwd: Some(workspace.display().to_string()),
+                session_id: None,
+                agent_preset: None,
+            })
+            .await
+            .expect("create session");
+        let session_id = created["sessionId"].as_str().expect("session id").to_owned();
+        let dispatcher = compose_dispatcher_with_backend(backend);
+        let gateway = Arc::new(
+            dsh_api_gateway::units::u001::host_api::TypertGatewayRuntime::new(
+                dispatcher,
+                dsh_api_gateway::units::u001::host_events::RemoteEventBroker::new(None),
+            ),
+        );
+
+        use dsh_host_authentication_token::units::u010c::{
+            AuthenticationTokenRuntime, Config as AuthConfig, CredentialProviderFacade,
+            InMemoryCredentialProvider, ProcessOwner,
+        };
+        let config = crate::webhost::WebHostConfig::ephemeral();
+        let credentials = InMemoryCredentialProvider::default();
+        let runtime = AuthenticationTokenRuntime::create(
+            &ProcessOwner::new(),
+            &credentials as &dyn CredentialProviderFacade,
+            AuthConfig::default(),
+        )
+        .await
+        .expect("auth runtime");
+        let launch = runtime.entry_url("http://127.0.0.1:3080").expect("entry url").url;
+        let launch = url::Url::parse(&launch).expect("launch url");
+        let token = launch
+            .query_pairs()
+            .find(|(name, _)| name == "token")
+            .map(|(_, value)| value.into_owned())
+            .expect("launch token");
+        let admission = crate::webhost::admission::AdmissionController::from_runtime(&config, runtime);
+        let state = crate::webhost::WebHostState::with_admission(
+            config,
+            Some(gateway),
+            Some(admission),
+        )
+        .expect("web host state");
+        let mut router = crate::webhost::router(state);
+        let connect = Request::builder()
+            .uri(format!("/connect?token={token}"))
+            .header(header::HOST, "127.0.0.1:3080")
+            .body(Body::empty())
+            .expect("connect request");
+        let connect = router.call(connect).await.expect("connect response");
+        assert_eq!(connect.status(), StatusCode::FOUND);
+        let cookie = connect
+            .headers()
+            .get_all(header::SET_COOKIE)
+            .iter()
+            .next()
+            .expect("session cookie")
+            .to_str()
+            .expect("cookie text")
+            .split(';')
+            .next()
+            .expect("cookie pair")
+            .to_owned();
+
+        // Identical envelope shape to browser_app.rs `unary_call`.
+        let body = json!({
+            "type": "client-request",
+            "rpcId": "browser-wsf-1",
+            "method": "workspaceFiles/list",
+            "payload": { "args": {
+                "workspaceFileScope": {
+                    "sessionId": session_id,
+                    "workspaceRoot": workspace.display().to_string(),
+                },
+                "path": "",
+            } },
+        });
+        let request = Request::builder()
+            .method("POST")
+            .uri("/api/workspaceFiles/list")
+            .header(header::HOST, "127.0.0.1:3080")
+            .header(header::COOKIE, &cookie)
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from(serde_json::to_vec(&body).expect("body bytes")))
+            .expect("rpc request");
+        let response = router.call(request).await.expect("rpc response");
+        assert_eq!(response.status(), StatusCode::OK);
+        let body = to_bytes(response.into_body(), 16 * 1024).await.expect("rpc body");
+        let envelope: Value = serde_json::from_slice(&body).expect("envelope json");
+        assert_eq!(envelope["rpcId"], json!("browser-wsf-1"));
+        assert!(
+            envelope["result"]["ok"] == json!(true),
+            "workspaceFiles/list must succeed through the browser path: {envelope}"
+        );
+        let entries = envelope["result"]["value"]["entries"]
+            .as_array()
+            .expect("listing entries");
+        assert!(
+            entries.iter().any(|entry| entry["name"] == json!("alpha.txt")),
+            "listing must contain the fixture file: {entries:?}"
+        );
+        let _ = std::fs::remove_dir_all(root);
     }
 }

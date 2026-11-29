@@ -18,11 +18,13 @@ dsh-core-agent-default-model = { path = "../../crates/core/agent-default-model" 
 dsh-credentials-authorization = { path = "../../crates/credentials/authorization" }
 dsh-credentials-credentials = { path = "../../crates/credentials/credentials" }
 dsh-llm-llm = { path = "../../crates/llm/llm" }
+dsh-llm-llm-pi-ai = { path = "../../crates/llm/llm-pi-ai" }
 dsh-api-gateway = { path = "../../crates/api/gateway" }
 dsh-api-remotes = { path = "../../crates/api/remotes" }
 dsh-client-connection-trust = { path = "../../crates/client/connection-trust" }
 dsh-api-settings-controller = { path = "../../crates/api/settings-controller" }
 dsh-host-webserver = { path = "../../crates/host/webserver" }
+dsh-app-cli = { path = "../cli" }
 dsh-boot-app-boot = { path = "../../crates/boot/app-boot" }
 dsh-boot-config-editor = { path = "../../crates/boot/config-editor" }
 dsh-boot-plugin-manager = { path = "../../crates/boot/plugin-manager" }
@@ -35,10 +37,12 @@ dsh-interaction-user-approval = { path = "../../crates/interaction/user-approval
 dsh-preset-agent-preset-registry = { path = "../../crates/preset/agent-preset-registry" }
 dsh-vendor-include = { path = "../../crates/vendor/include" }
 dsh-settings-settings = { path = "../../crates/settings/settings" }
+dsh-subprocess-subprocess = { path = "../../crates/subprocess/subprocess" }
 dsh-util-atomic-write = { path = "../../crates/util/atomic-write" }
 serde_json = { workspace = true }
 dsh-prelude = { path = "../../crates/prelude" }
 tokio = { workspace = true }
+tokio-util = { version = "0.7", features = ["rt"] }
 tracing = { workspace = true }
 tracing-subscriber = { workspace = true }
 uuid = { workspace = true }

@@ -722,13 +722,16 @@ pub struct JsWebUpgradeRequest {
 /// Native write-side owner of one upgraded byte stream.
 ///
 /// The worker calls these operations through service frames when the oracle
-/// handler writes, ends, or destroys its Duplex. Implementations are the live
-/// transport facade; all queueing bounds are owned there, not in the bridge.
+/// handler writes, ends, destroys, pauses, or resumes its Duplex.
+/// Implementations are the live transport facade; all queueing bounds are
+/// owned there, not in the bridge.
 #[async_trait]
 pub trait JsWebUpgradeSocketSink: Send + Sync {
     async fn write(&self, bytes: Vec<u8>) -> Result<(), String>;
     async fn end(&self) -> Result<(), String>;
     async fn destroy(&self) -> Result<(), String>;
+    async fn pause(&self) -> Result<(), String>;
+    async fn resume(&self) -> Result<(), String>;
 }
 
 /// Native mirror sink for captured JS web route registrations.
@@ -860,6 +863,23 @@ pub trait JsBridge: Send + Sync {
     /// Dispose an active JS plugin, running its JS-side `ctx.effect` disposers LIFO.
     async fn dispose_plugin(&self, activation_id: &str) -> Result<JsDisposeReport, JsBridgeError>;
 
+    /// Invoke the `agent/pre-step` waterfall listeners captured inside the
+    /// bridge backend. Backends without an event bridge fail loud rather than
+    /// silently dropping oracle context injections.
+    async fn invoke_agent_pre_step(
+        &self,
+        invocation: JsPreStepInvocation,
+    ) -> Result<JsPreStepOutcome, JsBridgeError> {
+        let _ = invocation;
+        Err(JsBridgeError::BridgeUnavailable {
+            operation: "invoke_agent_pre_step",
+            reason: format!(
+                "{} backend does not capture agent pre-step listeners",
+                self.backend_name()
+            ),
+        })
+    }
+
     /// Invoke one captured tool's `execute` callback inside the bridge backend.
     ///
     /// `invocation_id` correlates cooperative cancellation through
@@ -982,16 +1002,17 @@ pub trait JsBridge: Send + Sync {
     }
 
     /// Push one transport-originated socket event into the worker. `event` is
-    /// `data` or `close`; data is base64 when present. Backends without a live
-    /// worker treat this as a no-op because socket close racing worker shutdown
-    /// must never resurrect the process.
+    /// `data` (base64 payload), `end` (peer EOF half-close), or `error`
+    /// (terminal diagnostic payload). Backends without a live worker treat
+    /// this as a no-op because socket close racing worker shutdown must never
+    /// resurrect the process.
     async fn push_web_upgrade_socket_event(
         &self,
         socket_id: &str,
         event: &str,
-        data_base64: Option<String>,
+        payload: Option<String>,
     ) -> Result<(), JsBridgeError> {
-        let _ = (socket_id, event, data_base64);
+        let _ = (socket_id, event, payload);
         Ok(())
     }
 
@@ -1231,6 +1252,42 @@ impl JsCompatFacade {
             }),
         }
     }
+}
+
+/// Serializable request facts for one native `agent/pre-step` waterfall.
+///
+/// The oracle listeners run inside the JavaScript compatibility worker. The
+/// native loop remains the waterfall owner: it supplies the claimed batch,
+/// the already-computed downstream fallback (including runtime context), and
+/// a suffix of committed session events needed by session projections. No
+/// worker-side cache is authoritative; the suffix is reconciled by sequence
+/// and retained only as the mirror of the durable Session log.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JsPreStepInvocation {
+    pub agent_id: String,
+    pub turn: u64,
+    pub step: u64,
+    pub model_selection: Value,
+    /// Claimed input carried by the original waterfall payload.
+    pub messages: Vec<Value>,
+    /// Native downstream fallback input messages. The worker fallback returns
+    /// exactly these messages in an `enter` decision.
+    pub fallback_messages: Vec<Value>,
+    /// Committed session-event suffix not yet mirrored by this composer.
+    pub session_events: Vec<Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub inherited_event_count: Option<u64>,
+    /// Exact agent-preset generation key when the activation realm carries one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub routing_key: Option<u64>,
+}
+
+/// The serializable decision returned by the worker-mediated pre-step waterfall.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JsPreStepOutcome {
+    pub decision: Value,
 }
 
 /// Native Cordis plugin that mounts a [`JsCompatFacade`] service onto a [`crate::Runtime`].
@@ -1756,6 +1813,210 @@ export function apply(ctx) {{
     }
 
     #[tokio::test]
+    async fn js_plugin_logger_surface_exporters_levels_metadata_and_class_warn() {
+        let dir = temp_dir("logger-depth");
+        let out = dir.join("logger-report.json");
+        let deep_plugin = r#"
+import { writeFileSync } from 'node:fs';
+export const name = 'deepLoggerProbe';
+export function apply(ctx, config) {
+  const leveled = [];
+  const unlevelled = [];
+  const removeLeveled = ctx.logger.exporter({
+    levels: { 'deep-manual': 3, default: 2 },
+    export(message) {
+      leveled.push({
+        sn: message.sn,
+        tsType: typeof message.ts,
+        name: message.name,
+        type: message.type,
+        level: message.level,
+        args: message.args.map(String),
+        fiber: Boolean(message.fiber),
+        trace: message.trace,
+      });
+    },
+  });
+  ctx.logger.exporter({
+    export(message) {
+      unlevelled.push({ name: message.name, type: message.type, level: message.level });
+    },
+  });
+  const named = ctx.logger('deep-manual');
+  named.meta.trace = 'trace-1';
+  const facts = {
+    serviceType: typeof ctx.logger,
+    exporterType: typeof ctx.logger.exporter,
+    disposerType: typeof removeLeveled,
+    bufferIsArray: Array.isArray(ctx.logger.buffer),
+    namedName: named.name,
+    metaType: typeof named.meta,
+    metaHasFiber: Boolean(named.meta?.fiber),
+    hasLevel: Object.prototype.hasOwnProperty.call(named, 'level'),
+  };
+
+  named.debug('manual-debug');
+  ctx.logger('other').debug('hidden-debug');
+  ctx.logger.warn('direct %s', 'warning');
+  ctx.logger.warn(new AggregateError([new Error('aggregate-one'), new Error('aggregate-two')], 'aggregate-outer'));
+  ctx.logger.warn(new Error('caused-outer', { cause: new Error('cause-inner') }));
+
+  const gated = ctx.logger('gated');
+  gated.debug('gate-hidden');
+  gated.level = 3;
+  gated.debug('gate-visible');
+
+  removeLeveled();
+  ctx.logger.warn('after-remove');
+  ctx.logger.bufferSize = 1;
+  ctx.logger.warn('buffer-one');
+  ctx.logger.warn('buffer-two');
+  const bufferArgs = ctx.logger.buffer.map((message) => message.args[0]);
+  writeFileSync(config.out, JSON.stringify({ facts, bufferArgs, leveled, unlevelled }));
+}
+"#;
+        fs::write(dir.join("logger-deep.mjs"), deep_plugin).unwrap();
+
+        let class_plugin = r#"
+export default class LoggerClassProbe {
+  static name = 'loggerClassProbe';
+  constructor(ctx) {
+    ctx.logger.warn('class constructor warning');
+    ctx.provide('classLoggerSurface', [typeof ctx.logger, typeof ctx.logger.warn, typeof ctx.logger.exporter]);
+  }
+}
+"#;
+        fs::write(dir.join("logger-class.mjs"), class_plugin).unwrap();
+
+        let bridge = NodeJsBridge::default();
+        let base_url = dir.to_string_lossy().into_owned();
+        let activation = bridge
+            .activate_plugin(
+                &JsPluginSpec::new("logger-deep", "./logger-deep.mjs")
+                    .with_base_url(base_url.clone())
+                    .with_config(json!({ "out": out.to_string_lossy().into_owned() })),
+                &EvalScope::new(),
+            )
+            .await
+            .unwrap();
+
+        let report: Value = serde_json::from_slice(&fs::read(&out).unwrap()).unwrap();
+        assert_eq!(
+            report["facts"],
+            json!({
+              "serviceType": "function",
+              "exporterType": "function",
+              "disposerType": "function",
+              "bufferIsArray": true,
+              "namedName": "deep-manual",
+              "metaType": "object",
+              "metaHasFiber": true,
+              "hasLevel": true,
+            })
+        );
+        let leveled = report["leveled"].as_array().unwrap();
+        assert!(leveled.iter().any(|entry| entry["name"] == "deep-manual"
+            && entry["type"] == "debug"
+            && entry["level"] == 3
+            && entry["fiber"] == true
+            && entry["trace"] == "trace-1"
+            && entry["tsType"] == "number"
+            && entry["sn"].is_number()));
+        assert!(
+            !leveled
+                .iter()
+                .any(|entry| entry["name"] == "other" && entry["type"] == "debug")
+        );
+        assert!(
+            leveled
+                .iter()
+                .any(|entry| entry["name"] == "deep-logger-probe"
+                    && entry["type"] == "warn"
+                    && entry["args"] == json!(["direct %s", "warning"]))
+        );
+        assert!(
+            !leveled
+                .iter()
+                .any(|entry| entry["args"] == json!(["after-remove"]))
+        );
+        assert!(
+            leveled
+                .iter()
+                .any(|entry| entry["args"] == json!(["Error: aggregate-one"]))
+        );
+        assert!(
+            leveled
+                .iter()
+                .any(|entry| entry["args"] == json!(["Error: aggregate-two"]))
+        );
+        assert!(
+            !leveled
+                .iter()
+                .any(|entry| entry["args"].as_array().is_some_and(|args| args
+                    .iter()
+                    .any(|arg| arg
+                        .as_str()
+                        .is_some_and(|text| text.contains("aggregate-outer")))))
+        );
+        let cause_inner = leveled
+            .iter()
+            .position(|entry| entry["args"] == json!(["Error: cause-inner"]))
+            .expect("cause inner log");
+        let caused_outer = leveled
+            .iter()
+            .position(|entry| entry["args"] == json!(["Error: caused-outer"]))
+            .expect("caused outer log");
+        assert!(cause_inner < caused_outer);
+
+        assert_eq!(report["bufferArgs"], json!(["buffer-two"]));
+        let unlevelled = report["unlevelled"].as_array().unwrap();
+        assert!(
+            unlevelled
+                .iter()
+                .filter(|entry| entry["name"] == "gated" && entry["type"] == "debug")
+                .count()
+                == 1
+        );
+
+        assert!(
+            activation
+                .logs
+                .iter()
+                .any(|entry| entry.level == JsLogLevel::Warn
+                    && entry.message == "deep-logger-probe: direct warning")
+        );
+        assert!(
+            activation
+                .logs
+                .iter()
+                .any(|entry| entry.level == JsLogLevel::Warn
+                    && entry.message == "deep-logger-probe: after-remove")
+        );
+
+        let class_activation = bridge
+            .activate_plugin(
+                &JsPluginSpec::new("logger-class", "./logger-class.mjs").with_base_url(base_url),
+                &EvalScope::new(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(
+            class_activation.provided_services["classLoggerSurface"],
+            json!(["function", "function", "function"])
+        );
+        assert!(
+            class_activation
+                .logs
+                .iter()
+                .any(|entry| entry.level == JsLogLevel::Warn
+                    && entry.message == "logger-class-probe: class constructor warning")
+        );
+
+        bridge.shutdown().await.unwrap();
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
     async fn js_plugin_mounts_on_native_runtime_and_rolls_back_lifo_on_failure_and_shutdown() {
         let dir = temp_dir("lifecycle");
         let log_file = dir.join("events.log");
@@ -2143,6 +2404,113 @@ export default class DemoService {
     }
 
     #[tokio::test]
+    async fn js_plugin_context_exposes_scoping_reflection_registry_and_internal_hooks() {
+        let dir = temp_dir("ctx-api-surface");
+        fs::write(
+            dir.join("ctx-audit.mjs"),
+            r#"
+async function auditPlugin(ctx) {
+  const out = {};
+  out.surface = ['extend', 'isolate', 'intercept', 'set', 'accessor', 'mixin'].map((key) => typeof ctx[key]).join(',');
+  out.eventsSurface = ['parallel', 'emit', 'serial', 'bail', 'waterfall', 'on', 'once'].map((key) => typeof ctx.events[key]).join(',');
+  const extended = ctx.extend({ marker: 'owned' });
+  out.extendOwn = extended.marker;
+  out.extendInherited = typeof extended.provide;
+  out.parentMarker = ctx.marker ?? null;
+
+  ctx.provide('isolatedService', 'parent');
+  const isolateMap = ctx[Symbol.for('cordis.isolate')];
+  const isolated = ctx.isolate('isolatedService');
+  const label = isolated[Symbol.for('cordis.isolate')].isolatedService;
+  const sibling = ctx.isolate('isolatedService', label);
+  isolated.provide('isolatedService', 'child');
+  out.isolatedChild = isolated.get('isolatedService');
+  out.isolatedSibling = sibling.get('isolatedService');
+  out.isolatedParent = ctx.get('isolatedService');
+  out.isolateMapStable = isolateMap === ctx[Symbol.for('cordis.isolate')];
+
+  const intercepted = ctx.intercept('isolatedService', { role: 'nested' });
+  out.interceptValue = intercepted[Symbol.for('cordis.intercept')].isolatedService.role;
+  out.parentIntercept = ctx[Symbol.for('cordis.intercept')].isolatedService ?? null;
+
+  let accessorValue = 'initial';
+  ctx.reflect.accessor('auditedAccessor', {
+    get() { return accessorValue; },
+    set(value) { accessorValue = value; return true; },
+  });
+  ctx.auditedAccessor = 'changed';
+  out.accessor = ctx.auditedAccessor;
+  ctx.reflect.mixin({ echo() { return 'mixed'; }, field: 'value' }, ['echo', 'field']);
+  out.mixin = `${ctx.echo()}:${ctx.field}`;
+  out.reflectSurface = ['get', 'set', 'provide', 'accessor', 'mixin', 'notify', 'trace', 'bind']
+    .map((key) => typeof ctx.reflect[key]).join(',');
+
+  out.registrySurface = ['resolve', 'get', 'has', 'delete', 'keys', 'values', 'entries', 'forEach', 'inject', 'plugin']
+    .map((key) => typeof ctx.registry[key]).join(',');
+  out.registryHasSelf = ctx.registry.has(auditPlugin);
+  out.registrySize = ctx.registry.size;
+
+  let internalGets = 0;
+  ctx.on('internal/get', (eventCtx, name, error, next) => {
+    if (name === 'isolatedService') internalGets += 1;
+    return next();
+  }, { global: true });
+  void ctx.isolatedService;
+  out.internalGets = internalGets;
+  out.runtimeVisible = ctx.runtime === ctx.fiber.runtime;
+  let effectCleanups = 0;
+  const disposeEffect = ctx.effect(() => () => { effectCleanups += 1; }, 'audit-effect');
+  out.effectMeta = disposeEffect[Symbol.for('cordis.effect')].label;
+  await disposeEffect();
+  await disposeEffect();
+  out.effectCleanups = effectCleanups;
+  ctx.provide('ctxAudit', out);
+}
+export default auditPlugin;
+"#,
+        )
+        .unwrap();
+
+        let bridge = NodeJsBridge::default();
+        let activation = bridge
+            .activate_plugin(
+                &JsPluginSpec::new("ctx-audit", "./ctx-audit.mjs")
+                    .with_base_url(dir.to_string_lossy().into_owned()),
+                &EvalScope::new(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(
+            activation.provided_services.get("ctxAudit"),
+            Some(&json!({
+                "surface": "function,function,function,function,function,function",
+                "eventsSurface": "function,function,function,function,function,function,function",
+                "extendOwn": "owned",
+                "extendInherited": "function",
+                "parentMarker": null,
+                "isolatedChild": "child",
+                "isolatedSibling": "child",
+                "isolatedParent": "parent",
+                "isolateMapStable": true,
+                "interceptValue": "nested",
+                "parentIntercept": null,
+                "accessor": "changed",
+                "mixin": "mixed:value",
+                "reflectSurface": "function,function,function,function,function,function,function,function",
+                "registrySurface": "function,function,function,function,function,function,function,function,function,function",
+                "registryHasSelf": true,
+                "registrySize": 1,
+                "internalGets": 1,
+                "runtimeVisible": true,
+                "effectMeta": "audit-effect",
+                "effectCleanups": 1,
+            }))
+        );
+        bridge.shutdown().await.unwrap();
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
     async fn js_plugin_loader_import_resolves_profile_packages_and_builtins() {
         let dir = temp_dir("loader-import");
         let package = dir.join("node_modules/imported-pkg");
@@ -2199,7 +2567,7 @@ export async function apply(ctx) {
             json!({
                 "importType": "function",
                 "entriesType": "function",
-                "entriesValue": [],
+                "entriesValue": ["uses-loader"],
                 "packageValue": "imported-profile-package",
                 "builtinValue": "builtin-value",
                 "located": "uses-loader",
