@@ -489,8 +489,8 @@ use std::sync::{Arc, RwLock};
 use dsh_client_ui_settings::units::u155a::SettingsSchemaService;
 use dsh_client_ui_settings_models::units::u155c::{
     ConfigurableProvider, CredentialInfo, DiscoveredModel, ModelDiscoveryRequest, ModelsReadHost,
-    ModelsWriteHost, RegisteredProvider, RemoteAnswer, RemoteRefusal, SettingsMirrorSnapshot,
-    SettingsNamespaceView, SettingsPathOp, SettingsSchemaOperations,
+    ModelsWriteHost, RegisteredProvider, RemoteAnswer, RemoteRefusal, SettingsDescription,
+    SettingsMirrorSnapshot, SettingsNamespaceView, SettingsPathOp, SettingsSchemaOperations,
 };
 use dsh_prelude::anyhow::{Result as AnyhowResult, anyhow};
 
@@ -587,32 +587,25 @@ impl ModelsReadHost for NativeModelsHost {
     }
 
     async fn ensure_settings(&self) -> AnyhowResult<()> {
-        let Some(backend) = self.bridge.backend.clone() else {
-            return Err(anyhow!("desktop backend is unavailable"));
-        };
-        let task = self.bridge.runtime.spawn(async move {
-            crate::host_rpc_named_typed(&backend, "settings/describe", json!({})).await
-        });
-        let result = task
-            .await
-            .map_err(|error| anyhow!("Host task failed: {error}"))?
-            .map_err(|error| anyhow!(error.message))
-            .and_then(|value| {
-                serde_json::from_value(value)
-                    .map_err(|error| anyhow!("settings/describe invalid: {error}"))
-            });
+        // Mirror the oracle SettingsDescribeMirror contract: ensure settles after
+        // the read and records its failure in the mirror. A held view remains
+        // usable, so a later provider-catalog refresh never strands in Loading.
+        let answer: RemoteAnswer<SettingsDescription> =
+            models_rpc(&self.bridge, "settings/describe", json!({})).await;
         let mut mirror = self.settings.write().unwrap();
-        match result {
-            Ok(view) => {
+        match answer {
+            Ok(Ok(view)) => {
                 mirror.view = Some(view);
                 mirror.error = None;
-                Ok(())
+            }
+            Ok(Err(refusal)) => {
+                mirror.error = Some(refusal.message);
             }
             Err(error) => {
                 mirror.error = Some(error.to_string());
-                Err(error)
             }
         }
+        Ok(())
     }
 
     fn settings_snapshot(&self) -> SettingsMirrorSnapshot {

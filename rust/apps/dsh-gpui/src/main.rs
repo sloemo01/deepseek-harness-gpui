@@ -2129,6 +2129,17 @@ impl HostBridge {
                             "args": [{ "reason": "connection-replaced" }],
                         })),
                     });
+                    // `$events` is the native connection boundary. A replacement
+                    // stream cannot replay invalidations emitted while it was
+                    // down, so lifecycle consumers reconcile exactly as the
+                    // browser does on connection/reset.
+                    let _ = events.send(HostEvent {
+                        method: "$events",
+                        result: Ok(json!({
+                            "event": "connection/reset",
+                            "args": [],
+                        })),
+                    });
                     while let Some(message) = reader.next().await {
                         let Ok(tokio_tungstenite::tungstenite::Message::Text(text)) = message
                         else {
@@ -3617,6 +3628,10 @@ fn scaled_right_panel_widths(requested: [f32; 3], solved: f32) -> [f32; 3] {
     }
     let scale = solved / total;
     requested.map(|width| width * scale)
+}
+
+fn is_models_catalog_invalidation(event: &str) -> bool {
+    models_join::INVALIDATIONS.contains(&event)
 }
 
 impl HarnessShell {
@@ -5429,14 +5444,11 @@ impl HarnessShell {
             if let Ok(value) = event.result {
                 let name = value.get("event").and_then(Value::as_str).unwrap_or("");
                 let args = value.get("args").cloned().unwrap_or(Value::Null);
-                if matches!(
-                    name,
-                    "llm/adapters-updated"
-                        | "llm/models-updated"
-                        | "settings/document-updated"
-                        | "credentials/record-updated"
-                        | "credentials/reference-updated"
-                ) {
+                if is_models_catalog_invalidation(name) {
+                    self.model_catalog = None;
+                    self.ensure_model_catalog(cx);
+                    self.refresh_models_catalog(cx);
+                } else if name == "llm/models-updated" {
                     self.model_catalog = None;
                     self.ensure_model_catalog(cx);
                 }
@@ -7128,17 +7140,33 @@ impl HarnessShell {
         }
     }
 
-    fn ensure_models_loaded(&mut self, cx: &mut Context<Self>) {
-        if self.models_store.snapshot().status != ModelsStatus::Idle {
-            return;
-        }
-        let load = self.models_store.load();
+    fn drive_models_load(load: models_join::ModelsLoad, cx: &mut Context<Self>) {
         cx.spawn(async move |this, cx| {
             load.refresh.await;
             let _ = load.completion.await;
             let _ = this.update(cx, |_, cx| cx.notify());
         })
         .detach();
+    }
+
+    fn ensure_models_loaded(&mut self, cx: &mut Context<Self>) {
+        if self.models_store.snapshot().status != ModelsStatus::Idle {
+            return;
+        }
+        Self::drive_models_load(self.models_store.load(), cx);
+    }
+
+    /// The Models catalog follows settings, credential, provider-topology, and
+    /// connection-reset invalidations only after its first load. The canonical
+    /// store feeds onboarding; the legacy section entity currently renders the
+    /// settings page and must observe the same commit points.
+    fn refresh_models_catalog(&mut self, cx: &mut Context<Self>) {
+        if let Some(load) = self.models_store.refresh_if_loaded() {
+            Self::drive_models_load(load, cx);
+        }
+        self.models_section.update(cx, |section, cx| {
+            section.refresh_if_loaded(cx);
+        });
     }
 
     fn request_section_data(&mut self, section: &str, cx: &mut Context<Self>) {
@@ -18356,6 +18384,27 @@ mod tests {
             composer_submission_body("  hello  \n"),
             Some("  hello  \n".to_owned())
         );
+    }
+
+    #[test]
+    fn models_catalog_invalidation_matches_the_exact_oracle_trigger_set() {
+        for event in [
+            "settings/document-updated",
+            "credentials/record-updated",
+            "credentials/reference-updated",
+            "llm/adapters-updated",
+            "connection/reset",
+        ] {
+            assert!(is_models_catalog_invalidation(event), "{event}");
+        }
+        for event in [
+            "plugin-manager/changed",
+            "web/providers-changed",
+            "credentials/described",
+            "settings/described",
+        ] {
+            assert!(!is_models_catalog_invalidation(event), "{event}");
+        }
     }
 
     #[gpui::test]
