@@ -7396,6 +7396,78 @@ mod tests {
         let _ = std::fs::remove_dir_all(work);
     }
 
+    /// Live end-to-end proof for an externally installed GoECS plugin. The
+    /// parent-owned run supplies a materialized payload root and the installed
+    /// `agent/dsh-plugin.mjs` path; the sandbox lane has no NVIDIA key.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    #[ignore = "requires NVIDIA_NIM_API_KEY, network access, a materialized legacy payload, and dsh-plugin-goecs"]
+    async fn nvidia_nim_goecs_info_tool_turn_writes_durable_tool_events() {
+        assert!(std::env::var("NVIDIA_NIM_API_KEY").is_ok(), "NVIDIA_NIM_API_KEY is required");
+        let payload = std::env::var("DSH_TEST_LEGACY_PAYLOAD")
+            .expect("DSH_TEST_LEGACY_PAYLOAD payload root required");
+        let plugin = std::env::var("DSH_TEST_GOECS_PLUGIN")
+            .expect("DSH_TEST_GOECS_PLUGIN must name agent/dsh-plugin.mjs");
+        let root = test_root();
+        if std::env::var("DSH_TOOL_TRACE_LOG").is_err() {
+            unsafe {
+                std::env::set_var(
+                    "DSH_TOOL_TRACE_LOG",
+                    root.join("goecs-tool-chain-trace.jsonl").display().to_string(),
+                )
+            };
+        }
+        let backend = BrowserBackend::open_with_options(
+            &root,
+            BrowserBackendOptions {
+                legacy_tools: Some(LegacyToolingConfig {
+                    payload_root: PathBuf::from(payload),
+                    entries: vec![LegacyToolingEntry {
+                        id: "goecs".into(),
+                        specifier: plugin,
+                        config: json!({ "stateDir": root.join("goecs-state").display().to_string() }),
+                    }],
+                }),
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("open backend with GoECS legacy tooling");
+        let created = backend.session_create(SessionCreateRequest {
+            workspace_id: None, cwd: Some(root.display().to_string()), session_id: None,
+            agent_preset: None,
+        }).await.expect("create session");
+        let session_id = created["sessionId"].as_str().expect("session id").to_owned();
+        backend.session_prompt(SessionPromptRequest {
+            request_id: "request-nim-goecs-info".into(), session_id: session_id.as_str().into(),
+            mode: dsh_api_session_controller::units::u003::wire::PromptMode::Queue,
+            content: vec![dsh_api_session_controller::units::u003::wire::PromptContentPart::Text {
+                text: "Use the goecs_info tool exactly once with action status. After the tool result returns, reply with only the word done.".into(),
+            }], client_time_zone: None,
+        }, None).await.expect("prompt accepted");
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(180);
+        loop {
+            let (_header, events) = backend.read_session(&session_id).await.expect("read session");
+            let kinds = events.iter().map(|event| event.kind.as_str()).collect::<Vec<_>>();
+            if kinds.contains(&"turn/end") {
+                assert!(kinds.contains(&"tool/call"), "missing tool/call in {kinds:?}\n{}", tool_chain_trace_tail());
+                assert!(kinds.contains(&"tool/result"), "missing tool/result in {kinds:?}\n{}", tool_chain_trace_tail());
+                let tool_events = events.iter()
+                    .filter(|event| event.kind == "tool/call" || event.kind == "tool/result")
+                    .map(|event| serde_json::to_string(&event.data).expect("tool json"))
+                    .collect::<Vec<_>>().join(" ");
+                assert!(tool_events.contains("goecs_info"), "expected goecs_info: {tool_events}\n{}", tool_chain_trace_tail());
+                assert!(tool_events.contains("menus") || tool_events.contains("version"), "expected GoECS status payload: {tool_events}\n{}", tool_chain_trace_tail());
+                println!("durable-goecs-tool-events-ok session={session_id} root={} kinds={kinds:?}", root.display());
+                break;
+            }
+            if std::time::Instant::now() >= deadline {
+                panic!("turn did not settle; kinds={kinds:?}\n{}", tool_chain_trace_tail());
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+        }
+        let _ = std::fs::remove_dir_all(root);
+    }
+
     fn remote_namespace_request(
         namespace: &str,
         method: &str,
