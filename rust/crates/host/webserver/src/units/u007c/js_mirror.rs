@@ -18,8 +18,8 @@ use std::{
 
 use base64::Engine as _;
 use dsh_cordis::js_bridge::{
-    JsBridge, JsWebIndexTapCapture, JsWebRouteCapture, JsWebRouteMirror, JsWebRouteRequest,
-    JsWebUpgradeCapture, JsWebUpgradeRequest, JsWebUpgradeSocketSink,
+    JsBridge, JsWebIndexTapCapture, JsWebPeer, JsWebRouteCapture, JsWebRouteMirror,
+    JsWebRouteRequest, JsWebUpgradeCapture, JsWebUpgradeRequest, JsWebUpgradeSocketSink,
 };
 use dsh_prelude::async_trait;
 
@@ -73,6 +73,13 @@ fn auth_rule(capture: &JsWebRouteCapture) -> Result<WebAuthenticationRule, Strin
     auth_rule_projection(capture.auth.as_deref())
 }
 
+fn peer_projection(peer: &Option<super::server::WebPeer>) -> Option<JsWebPeer> {
+    peer.as_ref().map(|peer| JsWebPeer {
+        id: peer.id.clone(),
+        signal_aborted: peer.signal.is_cancelled(),
+    })
+}
+
 struct MirroredUpgradeSocketSink {
     socket: Arc<WebUpgradeSocket>,
 }
@@ -114,8 +121,7 @@ impl JsWebRouteMirror for WebServerRouteMirror {
                     url: request.url,
                     headers: request.headers,
                     body_base64,
-                    peer_id: peer.as_ref().map(|peer| peer.id.clone()),
-                    connection_admitted: peer.is_some(),
+                    peer: peer_projection(&peer),
                 };
                 match bridge.invoke_web_route(&callback_id, wire).await {
                     Ok(response) => {
@@ -136,8 +142,12 @@ impl JsWebRouteMirror for WebServerRouteMirror {
                         }
                     }
                     // Oracle: a route failure before headers are written is
-                    // the last-resort 400 answer, never a process exit.
-                    Err(_) => WebResponse::empty(400),
+                    // the last-resort 400 answer, logged as a warning rather
+                    // than terminating the process.
+                    Err(error) => {
+                        dsh_prelude::tracing::warn!(%error, "mirrored web route resource failed");
+                        WebResponse::empty(400)
+                    }
                 }
             }
         });
@@ -259,7 +269,7 @@ impl JsWebRouteMirror for WebServerRouteMirror {
                     headers: invocation.request.headers,
                     head_base64,
                     socket_id: Some(socket_id.clone()),
-                    connection_admitted: invocation.peer.is_some(),
+                    peer: peer_projection(&invocation.peer),
                 };
                 // Oracle: upgrade dispatch owns the socket after admission;
                 // a handler failure ends the exchange rather than leaking
@@ -594,7 +604,15 @@ export function apply(ctx) {
   ctx.webServer.register({
     kind: 'exact',
     path: '/hub/members',
-    resource: async () => new Response('members-only'),
+    resource: async (_request, peer) => new Response('members-only:' + (peer?.id ?? 'missing-peer')),
+  });
+  ctx.webServer.register({
+    kind: 'exact',
+    path: '/hub/member-raw',
+    auth: 'required',
+    handler: (_request, response, peer) => {
+      response.end('raw-members-only:' + (peer?.id ?? 'missing-peer') + ':' + String(peer?.signal?.aborted));
+    },
   });
 }
 "#,
@@ -636,14 +654,23 @@ export function apply(ctx) {
             .with_base_url(dir.to_string_lossy().into_owned());
         runtime.mount(&JsBridgePlugin::new(spec)).await.unwrap();
 
-        assert_eq!(mirror.mirrored_count(), 2);
+        assert_eq!(mirror.mirrored_count(), 3);
 
         // Required policy admitted with a live peer reaches the JS closure.
         let response = server
             .serve_http(read("GET", "http://x/hub/members", &[]))
             .await;
         assert_eq!(response.status, 200);
-        assert_eq!(response.body, b"members-only");
+        assert_eq!(response.body, b"members-only:peer-fixture");
+
+        // Raw node-style routes receive the same admitted peer as their third
+        // argument, matching the oracle webserver dispatch contract consumed by
+        // legacy plugin admission fences.
+        let response = server
+            .serve_http(read("GET", "http://x/hub/member-raw", &[]))
+            .await;
+        assert_eq!(response.status, 200);
+        assert_eq!(response.body, b"raw-members-only:peer-fixture:false");
 
         // Unmatched paths reach the fallback seat's JS resource.
         let response = server
@@ -651,6 +678,109 @@ export function apply(ctx) {
             .await;
         assert_eq!(response.status, 200);
         assert_eq!(response.body, b"fallback:/anything/else");
+
+        runtime.shutdown().await;
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn injected_context_allows_oracle_service_shadowing_during_route_registration() {
+        let dir = temp_dir("inject-shadow");
+        std::fs::write(
+            dir.join("shadow-register.mjs"),
+            r#"
+export const name = 'shadow-register-fixture';
+export function apply(ctx) {
+  const scopeAndRegister = (childCtx, path, body, delayMs) => {
+    const own = Object.getOwnPropertyDescriptor(childCtx, 'webServer');
+    if (own && (!('value' in own) || (own.configurable === false && own.writable !== true))) {
+      throw new TypeError('fixture: cannot scope the injected webServer service safely');
+    }
+    const webServer = childCtx.webServer;
+    const originalRegister = webServer.register;
+    const scoped = new Proxy(webServer, {
+      get(target, property, receiver) {
+        if (property === 'register') {
+          return (route) => originalRegister.call(target, {
+            ...route,
+            handler: (req, res) => route.handler(req, res),
+          });
+        }
+        return Reflect.get(target, property, receiver);
+      },
+    });
+    Object.defineProperty(childCtx, 'webServer', own
+      ? { ...own, value: scoped }
+      : { value: scoped, configurable: true, enumerable: false, writable: true });
+    return (async () => {
+      try {
+        childCtx.webServer.register({
+          kind: 'exact',
+          path,
+          auth: 'anonymous',
+          handler: (_req, res) => res.end(body),
+        });
+        // Keep the scoped shadow installed across the yield. Registration has
+        // already committed, so this exercises concurrent fiber-child isolation
+        // without depending on post-activation route mirroring.
+        if (delayMs) await new Promise((resolve) => setTimeout(resolve, delayMs));
+      } finally {
+        if (own) Object.defineProperty(childCtx, 'webServer', own);
+        else delete childCtx.webServer;
+      }
+    })();
+  };
+  // The first injection remains suspended while its scoped shadow is installed.
+  // A sibling injection must receive an independent oracle fiber child rather
+  // than observe that shadow on a shared parent context.
+  ctx.inject(['webServer'], (childCtx) => {
+    void scopeAndRegister(childCtx, '/hub/shadowed-a', 'shadowed-registration-a', 20);
+  });
+  ctx.inject(['webServer'], (childCtx) => {
+    void scopeAndRegister(childCtx, '/hub/shadowed-b', 'shadowed-registration-b', 0);
+  });
+}
+"#,
+        )
+        .unwrap();
+
+        let server = WebServer::new(config()).unwrap();
+        let mirror = WebServerRouteMirror::new(server.clone());
+        let mut runtime = Runtime::new();
+        let bridge = Arc::new(NodeJsBridge::default());
+        runtime
+            .mount(&JsBridgeProvider::new(bridge.clone()))
+            .await
+            .unwrap();
+        runtime
+            .mount(&MirrorProvider {
+                server: server.clone(),
+                mirror: mirror.clone(),
+            })
+            .await
+            .unwrap();
+
+        let spec = JsPluginSpec::new("shadow-register-fixture", "./shadow-register.mjs")
+            .with_base_url(dir.to_string_lossy().into_owned());
+        runtime.mount(&JsBridgePlugin::new(spec)).await.unwrap();
+
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
+        while mirror.mirrored_count() < 2 {
+            assert!(
+                std::time::Instant::now() < deadline,
+                "timed out waiting for both overlapping scoped route registrations"
+            );
+            tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+        }
+        for (path, body) in [
+            ("/hub/shadowed-a", b"shadowed-registration-a" as &[u8]),
+            ("/hub/shadowed-b", b"shadowed-registration-b" as &[u8]),
+        ] {
+            let response = server
+                .serve_http(read("GET", &format!("http://x{path}"), &[]))
+                .await;
+            assert_eq!(response.status, 200);
+            assert_eq!(response.body, body);
+        }
 
         runtime.shutdown().await;
     }
