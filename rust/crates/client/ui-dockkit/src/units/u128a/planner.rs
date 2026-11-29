@@ -436,18 +436,22 @@ pub fn plan_settle(
     let mut ops: Vec<LayoutOp> = Vec::new();
     let mut current = state.clone();
     loop {
-        let emptied = dock_pane_ids(&current).into_iter().find(|id| {
-            super::types::NodeId::Pane(id.clone()) != current.root_id
-                && get_pane_node(&current, id).is_ok_and(|pane| pane.tabs.is_empty())
-        });
+        let mut emptied = None;
+        for id in dock_pane_ids(&current) {
+            if super::types::NodeId::Pane(id.clone()) != current.root_id
+                && get_pane_node(&current, &id)?.tabs.is_empty()
+            {
+                emptied = Some(id);
+                break;
+            }
+        }
         let Some(emptied) = emptied else { break };
         let merge = LayoutOp::Merge { pane_id: emptied };
         ops.push(merge.clone());
         current = apply_op(&current, &merge)?.state;
     }
     if let Some(factory) = make_tab {
-        if let Some(super::types::LayoutNode::Pane(root)) =
-            get_node(&current, &current.root_id.clone()).ok()
+        if let super::types::LayoutNode::Pane(root) = get_node(&current, &current.root_id.clone())?
         {
             if root.tabs.is_empty() {
                 ops.push(LayoutOp::OpenTab {
