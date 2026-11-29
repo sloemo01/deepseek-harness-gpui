@@ -25,7 +25,7 @@ use dsh_core_system_prompt::units::u042a::render::{
 use dsh_core_system_prompt::units::u042a::{
     ContributionText, PromptContext, PromptSection, SystemPrompt,
 };
-use dsh_core_tools::units::u022a::ToolRegistry;
+use dsh_core_tools::units::u022a::{TOOL_REGISTRATION_SCOPE_SERVICE, ToolRegistry};
 use dsh_core_tools::units::u022a::json_schema::validate_json_schema_value;
 use dsh_core_tools::units::u022b::{
     BoxFuture, ContentBlock, HarnessError, ToolDefinition, ToolOutputDefinition, ToolRunContext,
@@ -2234,6 +2234,10 @@ impl Plugin for ShellToolPlugin {
             .ok_or_else(|| anyhow!("{}: missing required service shellEnv", self.name()))?;
         let services = ctx.weak_services();
         let jobs = ctx.get::<JobsService>("jobs");
+        let scope = ctx
+            .get::<dsh_core_scope::units::u041a::ScopeKey>(TOOL_REGISTRATION_SCOPE_SERVICE)
+            .as_deref()
+            .copied();
         if let Some(system_prompt) = ctx.get::<SystemPrompt>("systemPrompt") {
             let (order, text) = match self.kind {
                 ShellToolKind::Bash => (
@@ -2252,7 +2256,7 @@ impl Plugin for ShellToolPlugin {
                 self.kind.tool_name()
             ));
             system_prompt
-                .section(ctx, None, section)
+                .section(ctx, scope, section)
                 .map_err(|error| anyhow!(error.to_string()))?;
         }
         let definition = shell_tool_definition(
@@ -2266,7 +2270,7 @@ impl Plugin for ShellToolPlugin {
         )
         .map_err(|error| anyhow!(error.to_string()))?;
         let registration = tools
-            .register(Arc::new(definition))
+            .register_in_context(ctx, Arc::new(definition))
             .map_err(|error| anyhow!(error.to_string()))?;
         ctx.effect(move || async move {
             drop(registration);

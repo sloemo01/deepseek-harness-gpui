@@ -24,6 +24,8 @@ use super::u022b::{
 pub mod js_mirror;
 pub mod json_schema;
 
+pub const TOOL_REGISTRATION_SCOPE_SERVICE: &str = "agentPresetRoutingScope";
+
 pub use json_schema::{
     JsonSchemaError, UNSUPPORTED_SCHEMA, assert_object_json_schema, assert_supported_json_schema,
     validate_json_schema_value,
@@ -273,6 +275,17 @@ impl Default for ToolRegistry {
 }
 
 impl ToolRegistry {
+    pub fn register_in_context(
+        &self,
+        ctx: &dsh_cordis::Context,
+        definition: Arc<ToolDefinition>,
+    ) -> Result<ToolRegistration, HarnessError> {
+        match ctx.get::<ScopeKey>(TOOL_REGISTRATION_SCOPE_SERVICE) {
+            Some(scope) => self.register_scoped(*scope, definition),
+            None => self.register(definition),
+        }
+    }
+
     pub fn new() -> Self {
         Self::with_scope_graph(ScopeGraph::new())
     }

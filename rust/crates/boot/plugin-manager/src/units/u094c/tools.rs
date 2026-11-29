@@ -516,7 +516,7 @@ impl dsh_cordis::Plugin for PluginManagerToolPlugin {
         let definition = plugin_manager_tool_definition(manager, authorization)
             .map_err(|error| dsh_prelude::anyhow::anyhow!(error.to_string()))?;
         let mut registration = tools
-            .register(std::sync::Arc::new(definition))
+            .register_in_context(ctx, std::sync::Arc::new(definition))
             .map_err(|error| dsh_prelude::anyhow::anyhow!(error.to_string()))?;
         ctx.effect(move || async move {
             registration.dispose();
