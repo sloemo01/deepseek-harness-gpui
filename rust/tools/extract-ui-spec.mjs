@@ -35,6 +35,8 @@ if (clicksJson) {
         await page.click(`text=${step.text}`, { timeout: 5000 });
       } else if (step.eval) {
         await page.evaluate(step.eval);
+      } else if (step.xy) {
+        await page.mouse.click(step.xy[0], step.xy[1]);
       }
     } catch (error) {
       console.error('click step failed:', JSON.stringify(step), String(error).slice(0, 120));
