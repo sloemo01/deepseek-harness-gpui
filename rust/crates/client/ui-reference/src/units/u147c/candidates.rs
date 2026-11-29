@@ -7,9 +7,13 @@
 //! breadcrumb already does, and a session names its workspace only when that
 //! workspace is not the current one.
 
+use std::rc::Rc;
+
 use dsh_client_ui_primitives::units::u129a::{RelativeTime, relative_time};
 use dsh_prelude::serde::{Deserialize, Serialize};
-use dsh_util_workspace_path::{abbreviate_home_path, resolve_workspace_path, workspace_title_of};
+use dsh_util_workspace_path::{
+    abbreviate_home_path, file_address_for, resolve_workspace_path, workspace_title_of,
+};
 
 use super::{Kind, format_mention, mention_path};
 use crate::units::u147c::dict::{Key, Translator};
@@ -258,6 +262,162 @@ pub fn parse_candidate(
     value.map(dsh_prelude::serde_json::from_str)
 }
 
+/// The trigger-menu gesture applied to one candidate row.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PickAction {
+    Pick,
+    Drill,
+}
+
+/// The source-owned outcome of `onPick`: either continue completion with the
+/// literal drill text or insert one atomic reference.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum PickOutcome {
+    Drill { text: String },
+    Insert(InsertReference),
+    Ignored,
+}
+
+/// Project a picked candidate exactly as the oracle `reference` source does.
+/// A directory drill keeps the listed descent text and confirms nothing; a
+/// settling file or folder pick resolves to the Session directory, confirms
+/// the sent echo as present, and becomes an atomic insertion. Foreign rows
+/// without a value are ignored, while malformed source-owned JSON remains a
+/// loud error like the oracle's `JSON.parse`.
+pub fn pick_candidate(
+    value: Option<&str>,
+    action: PickAction,
+    directory: Option<&str>,
+    mut confirm: impl FnMut(&str),
+) -> Result<PickOutcome, dsh_prelude::serde_json::Error> {
+    let Some(parsed) = parse_candidate(value) else {
+        return Ok(PickOutcome::Ignored);
+    };
+    match parsed? {
+        ReferenceCandidateValue::File {
+            file_kind,
+            label,
+            mention,
+        } => {
+            if file_kind == CandidateKind::Directory && action == PickAction::Drill {
+                return Ok(PickOutcome::Drill { text: mention });
+            }
+            let mention = absolute_mention(&mention, directory);
+            // The Host has just listed this path, so its sent echo renders as
+            // a chip without another stat.
+            confirm(mention_path(&mention).unwrap_or(mention.as_str()));
+            Ok(PickOutcome::Insert(InsertReference {
+                source: "reference",
+                reference: mention.clone(),
+                label: if file_kind == CandidateKind::Directory {
+                    format!("{label}/")
+                } else {
+                    label
+                },
+                appearance: if file_kind == CandidateKind::Directory {
+                    "folder"
+                } else {
+                    "file"
+                },
+                clipboard_text: mention,
+            }))
+        }
+        ReferenceCandidateValue::Session { label, mention } => {
+            Ok(PickOutcome::Insert(InsertReference {
+                source: "reference",
+                reference: mention.clone(),
+                label,
+                appearance: "session",
+                clipboard_text: mention,
+            }))
+        }
+    }
+}
+
+/// Build the resource address opened for a transcript reference. Only file
+/// appearances navigate; folders and sessions deliberately have no navigation
+/// behavior in the oracle.
+pub fn open_file_reference(
+    session_id: &str,
+    directory: Option<&str>,
+    reference: &str,
+    appearance: &str,
+) -> Option<String> {
+    if appearance != "file" {
+        return None;
+    }
+    let path = mention_path(reference)?;
+    Some(file_address_for(session_id, directory, path))
+}
+
+/// Build the JSON value carried by the shared `file` context-menu target for
+/// one transcript chip. Resolution is a function so callers can evaluate it at
+/// gesture time, matching the oracle's live workspace-root behavior.
+pub fn file_context_value(
+    session_id: &str,
+    directory: Option<&str>,
+    path: &str,
+) -> dsh_prelude::serde_json::Value {
+    dsh_prelude::serde_json::json!({
+        "sessionId": session_id,
+        "path": resolve_workspace_path(directory, path),
+    })
+}
+
+/// Capture the oracle's lazy file-menu target factory. The workspace root is
+/// read when the gesture runs, so a chip rendered before the Session directory
+/// arrives still opens its menu against the live root.
+pub fn lazy_file_context_value(
+    session_id: impl Into<String>,
+    directory: Rc<dyn Fn() -> Option<String>>,
+    path: impl Into<String>,
+) -> impl Fn() -> dsh_prelude::serde_json::Value {
+    let session_id = session_id.into();
+    let path = path.into();
+    move || file_context_value(&session_id, directory().as_deref(), &path)
+}
+
+/// The `file` target fields the shared context menu gives this package.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FileMenuTarget {
+    pub session_id: String,
+    pub path: String,
+}
+
+/// Decode the package-owned `file` target. Foreign or malformed targets do not
+/// produce the reference action at all.
+pub fn file_menu_target(value: &dsh_prelude::serde_json::Value) -> Option<FileMenuTarget> {
+    Some(FileMenuTarget {
+        session_id: value.get("sessionId")?.as_str()?.to_string(),
+        path: value.get("path")?.as_str()?.to_string(),
+    })
+}
+
+/// Presentation-independent result of the `reference.file/addToChat` resolver.
+/// `insert` is present whenever the path can be written as a mention; `disabled`
+/// additionally follows the draft editability checked when the menu opens.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FileMenuAction {
+    pub insert: Option<InsertReference>,
+    pub disabled: bool,
+}
+
+/// Resolve the file menu's sole action. The target path is normally already
+/// resolved by its lazy chip factory; resolving it against the current Session
+/// directory again preserves the oracle registration exactly and is a no-op
+/// for absolute spellings.
+pub fn resolve_file_menu_action(
+    target: Option<&FileMenuTarget>,
+    directory: Option<&str>,
+    editable: bool,
+) -> FileMenuAction {
+    let insert = target.and_then(|target| add_to_chat_reference(directory, &target.path));
+    FileMenuAction {
+        disabled: insert.is_none() || !editable,
+        insert,
+    }
+}
+
 /// One reference inserted into a Session draft.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct InsertReference {
@@ -431,5 +591,171 @@ mod tests {
         assert_eq!(insert.appearance, "file");
         assert_eq!(insert.clipboard_text, "@/repo/src/a.rs");
         assert!(add_to_chat_reference(Some("/r"), "bad\ttab.rs").is_none());
+    }
+
+    #[test]
+    fn picks_match_the_oracle_drill_insert_and_confirmation_split() {
+        let directory = directory_value("src", "@src/");
+        let mut confirmed = Vec::new();
+        assert_eq!(
+            pick_candidate(
+                Some(&directory),
+                PickAction::Drill,
+                Some("/workspace"),
+                |path| { confirmed.push(path.to_string()) }
+            )
+            .unwrap(),
+            PickOutcome::Drill {
+                text: "@src/".into()
+            }
+        );
+        assert!(confirmed.is_empty());
+        assert_eq!(
+            pick_candidate(
+                Some(&directory),
+                PickAction::Pick,
+                Some("/workspace"),
+                |path| { confirmed.push(path.to_string()) }
+            )
+            .unwrap(),
+            PickOutcome::Insert(InsertReference {
+                source: "reference",
+                reference: "@/workspace/src/".into(),
+                label: "src/".into(),
+                appearance: "folder",
+                clipboard_text: "@/workspace/src/".into(),
+            })
+        );
+        assert_eq!(confirmed, ["/workspace/src/"]);
+
+        let file = dsh_prelude::serde_json::to_string(&ReferenceCandidateValue::File {
+            file_kind: CandidateKind::File,
+            label: "a b.md".into(),
+            mention: "@\"docs/a b.md\"".into(),
+        })
+        .unwrap();
+        assert_eq!(
+            pick_candidate(Some(&file), PickAction::Pick, Some("/workspace"), |_| {}).unwrap(),
+            PickOutcome::Insert(InsertReference {
+                source: "reference",
+                reference: "@\"/workspace/docs/a b.md\"".into(),
+                label: "a b.md".into(),
+                appearance: "file",
+                clipboard_text: "@\"/workspace/docs/a b.md\"".into(),
+            })
+        );
+    }
+
+    #[test]
+    fn session_picks_are_atomic_and_foreign_or_bad_values_keep_their_oracle_shape() {
+        let value = dsh_prelude::serde_json::to_string(&ReferenceCandidateValue::Session {
+            label: "Research".into(),
+            mention: "@[Research](dsh-session:abc)".into(),
+        })
+        .unwrap();
+        assert_eq!(
+            pick_candidate(Some(&value), PickAction::Pick, None, |_| {}).unwrap(),
+            PickOutcome::Insert(InsertReference {
+                source: "reference",
+                reference: "@[Research](dsh-session:abc)".into(),
+                label: "Research".into(),
+                appearance: "session",
+                clipboard_text: "@[Research](dsh-session:abc)".into(),
+            })
+        );
+        assert_eq!(
+            pick_candidate(None, PickAction::Pick, None, |_| {}).unwrap(),
+            PickOutcome::Ignored
+        );
+        assert!(pick_candidate(Some("not json"), PickAction::Pick, None, |_| {}).is_err());
+    }
+
+    #[test]
+    fn open_and_context_navigation_use_session_scoped_file_addresses() {
+        assert_eq!(
+            open_file_reference("target", Some("/workspace"), "@\"docs/a b.md\"", "file")
+                .as_deref(),
+            Some("dsh-resource://file/session/target//workspace/docs/a%20b.md")
+        );
+        assert_eq!(
+            open_file_reference("target", None, "@notes/readme.md", "file").as_deref(),
+            Some("dsh-resource://file/session/target/notes/readme.md")
+        );
+        assert!(open_file_reference("target", None, "@docs/", "folder").is_none());
+        assert!(
+            open_file_reference("target", None, "@[Research](dsh-session:abc)", "session")
+                .is_none()
+        );
+        assert_eq!(
+            file_context_value("original", Some("/workspace"), "docs/a b.md"),
+            dsh_prelude::serde_json::json!({
+                "sessionId": "original",
+                "path": "/workspace/docs/a b.md",
+            })
+        );
+    }
+
+    #[test]
+    fn lazy_file_context_targets_read_the_live_workspace_root() {
+        let root = std::rc::Rc::new(std::cell::RefCell::new(None));
+        let target = lazy_file_context_value(
+            "original",
+            {
+                let root = root.clone();
+                std::rc::Rc::new(move || root.borrow().clone())
+            },
+            "docs/a.md",
+        );
+        assert_eq!(
+            target(),
+            dsh_prelude::serde_json::json!({"sessionId":"original","path":"docs/a.md"})
+        );
+        *root.borrow_mut() = Some("/workspace".to_string());
+        assert_eq!(
+            target(),
+            dsh_prelude::serde_json::json!({"sessionId":"original","path":"/workspace/docs/a.md"})
+        );
+        assert_eq!(
+            file_menu_target(&target()),
+            Some(FileMenuTarget {
+                session_id: "original".into(),
+                path: "/workspace/docs/a.md".into(),
+            })
+        );
+    }
+
+    #[test]
+    fn file_menu_action_is_disabled_for_unditable_or_unwritable_targets() {
+        let target = FileMenuTarget {
+            session_id: "original".into(),
+            path: "docs/a b.md".into(),
+        };
+        assert_eq!(
+            resolve_file_menu_action(Some(&target), Some("/workspace"), true),
+            FileMenuAction {
+                insert: Some(InsertReference {
+                    source: "reference",
+                    reference: "@\"/workspace/docs/a b.md\"".into(),
+                    label: "a b.md".into(),
+                    appearance: "file",
+                    clipboard_text: "@\"/workspace/docs/a b.md\"".into(),
+                }),
+                disabled: false,
+            }
+        );
+        assert!(resolve_file_menu_action(Some(&target), Some("/workspace"), false).disabled);
+        assert!(resolve_file_menu_action(None, Some("/workspace"), true).disabled);
+        assert_eq!(
+            resolve_file_menu_action(
+                Some(&FileMenuTarget {
+                    session_id: "original".into(),
+                    path: "bad\tname".into(),
+                }),
+                None,
+                true,
+            )
+            .insert,
+            None
+        );
     }
 }

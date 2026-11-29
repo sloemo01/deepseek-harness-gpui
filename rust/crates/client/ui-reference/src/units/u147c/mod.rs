@@ -4,15 +4,22 @@ use std::{collections::BTreeMap, ops::Range, rc::Rc};
 
 mod candidates;
 mod dict;
+mod presence;
 mod view;
 pub use candidates::{
-    CandidateKind, CandidateRow, Crumb, FileCandidateInput, InsertReference,
-    ReferenceCandidateValue, RowIcon, SessionCandidateInput, absolute_mention,
-    add_to_chat_reference, crumbs_for, directory_value, file_candidate, parse_candidate,
+    CandidateKind, CandidateRow, Crumb, FileCandidateInput, FileMenuAction, FileMenuTarget,
+    InsertReference, PickAction, PickOutcome, ReferenceCandidateValue, RowIcon,
+    SessionCandidateInput, absolute_mention, add_to_chat_reference, crumbs_for, directory_value,
+    file_candidate, file_context_value, file_menu_target, lazy_file_context_value,
+    open_file_reference, parse_candidate, pick_candidate, resolve_file_menu_action,
     session_candidate,
 };
 pub use dict::{Key as CopyKey, NS, Translator, lookup as copy_lookup};
-pub use view::{OpenFile, Reference};
+pub use presence::{
+    PathPresenceHost, PathPresenceSource, PathPresenceSources, PathStatAnswer, PathStatResult,
+    PresenceCancel, presence_of,
+};
+pub use view::{OpenFile, OpenReferenceMenu, Reference, SelectionCollapsed};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
