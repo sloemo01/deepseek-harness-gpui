@@ -1,4 +1,16 @@
 {
+  "settings.sessionLog": {
+    "title": {
+      "en": "Upload session log when using the official model API",
+      "zh": "在使用官方模型 API 时上传 Session Log",
+      "ja": "公式モデル API 使用時にセッションログをアップロード",
+      "es": "Cargar registro de sesión cuando utilice el modelo oficial API",
+      "fr": "Téléchargez le journal de session lors de l'utilisation du modèle officiel API",
+      "de": "Laden Sie das Sitzungsprotokoll hoch, wenn Sie das offizielle Modell API verwenden",
+      "ru": "Загрузить журнал сеансов при использовании официальной модели API",
+      "pt": "Carregar log de sessão ao usar o modelo oficial API"
+    }
+  },
   "chat": {
     "deepDiving": {
       "zh": "深度求索中",
