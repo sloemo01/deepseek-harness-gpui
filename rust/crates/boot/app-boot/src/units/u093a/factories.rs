@@ -385,18 +385,26 @@ impl Plugin for WebServerPlugin {
 
 /// Native `webApp` projection. The socket owner records its bound port on the
 /// `webServer` service after listen; URL consumers therefore read a live fact
-/// rather than an activation-time guess.
-struct WebAppService {
+/// rather than an activation-time guess. The retained startup config is one
+/// small immutable row value, not a cache; it carries the exact print/open
+/// decisions made by composition for the transport owner.
+pub struct WebAppService {
     server: Arc<WebServer>,
-    public_url: Option<String>,
+    config: dsh_bundle_web_app::units::u099c::WebAppConfig,
 }
 
 impl WebAppService {
-    fn advertised_url(&self) -> std::result::Result<String, String> {
-        if let Some(public_url) = &self.public_url {
+    pub fn advertised_url(&self) -> std::result::Result<String, String> {
+        if let Some(public_url) = &self.config.public_url {
             return Ok(public_url.clone());
         }
         self.server.origin().map_err(|error| error.to_string())
+    }
+
+    /// Effective `web-runtime` row configuration after composition and patch
+    /// evaluation. The clone is bounded by the row's single optional URL.
+    pub fn startup_config(&self) -> dsh_bundle_web_app::units::u099c::WebAppConfig {
+        self.config.clone()
     }
 }
 
@@ -435,7 +443,12 @@ impl Plugin for WebRuntimePlugin {
             "webApp",
             Arc::new(WebAppService {
                 server,
-                public_url: self.config.public_url.clone(),
+                config: dsh_bundle_web_app::units::u099c::WebAppConfig {
+                    open_browser: self.config.open_browser,
+                    print_url: self.config.print_url,
+                    surface_context: self.config.surface_context,
+                    public_url: self.config.public_url.clone(),
+                },
             }),
         )?;
         Ok(())
@@ -1270,6 +1283,12 @@ impl Plugin for SubagentPlugin {
             .ok_or_else(|| anyhow!("subagent: missing required service systemPrompt"))?;
         let composition = TurnCompositionServices::nvidia_nim_smoke(tools.clone())
             .with_system_prompt(system_prompt);
+        let composition = match ctx.get::<dsh_cordis::js_bridge::JsCompatFacade>(
+            dsh_cordis::js_bridge::JS_BRIDGE_SERVICE_KEY,
+        ) {
+            Some(facade) => composition.with_js_bridge(facade.bridge().clone()),
+            None => composition,
+        };
         let service = NativeSubagentService::new(
             (*agents).clone(),
             persistence.as_ref().clone(),
@@ -1646,6 +1665,15 @@ mod tests {
                 .any(|row| row == "authentication-token")
         );
         assert!(booted.runtime.has("connection.authentication"));
+        let web_app = booted
+            .runtime
+            .get::<WebAppService>("webApp")
+            .expect("webApp service mounted");
+        let startup_config = web_app.startup_config();
+        assert!(!startup_config.open_browser);
+        assert!(!startup_config.print_url);
+        assert!(startup_config.surface_context);
+        assert_eq!(startup_config.public_url, None);
         let webserver = booted
             .runtime
             .get::<WebServer>("webServer")

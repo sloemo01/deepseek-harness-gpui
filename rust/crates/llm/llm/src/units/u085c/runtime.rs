@@ -41,6 +41,31 @@ pub type LlmStream = BoxStream<'static, Result<StreamChunk, LlmError>>;
 pub type DispatchFn = Arc<dyn Fn(GenerateOptions) -> LlmStream + Send + Sync>;
 pub type BoxFutureSend<T> = Pin<Box<dyn Future<Output = T> + Send>>;
 
+/// RAII owner for the consumer side of one stream cancellation token.
+///
+/// JavaScript async generators receive `return()` when a `for await` consumer
+/// stops. Rust streams are dropped without resuming their generator, so the
+/// runtime mirrors that close signal explicitly: cancelling this token is the
+/// adapter-visible close, while the guard itself is the sole owner that cancels
+/// it on drop. One small token is allocated per stream and released with it;
+/// no cancellation state is cached after settlement.
+struct ConsumerCancellation {
+    token: CancellationToken,
+}
+
+impl ConsumerCancellation {
+    fn linked(signal: Option<&CancellationToken>) -> (CancellationToken, Self) {
+        let token = signal.map_or_else(CancellationToken::new, CancellationToken::child_token);
+        (token.clone(), Self { token })
+    }
+}
+
+impl Drop for ConsumerCancellation {
+    fn drop(&mut self) {
+        self.token.cancel();
+    }
+}
+
 /// One adapter-owned model-resolution generation bound to its eventual stream call.
 pub struct PreparedAdapterCall {
     pub model: LlmResolvedModelInfo,
@@ -1414,7 +1439,10 @@ impl LlmRuntime {
             }
 
             let adapter = registration.adapter.clone();
-            let dispatch_options = runtime.for_adapter(&resolved_options, &adapter);
+            let (consumer_signal, consumer_cancellation) =
+                ConsumerCancellation::linked(options.signal.as_ref());
+            let mut dispatch_options = runtime.for_adapter(&resolved_options, &adapter);
+            dispatch_options.signal = Some(consumer_signal);
             let mut provider_stream = match catch_unwind(AssertUnwindSafe(|| dispatch(dispatch_options))) {
                 Ok(stream) => stream,
                 Err(panic) => {
@@ -1422,6 +1450,10 @@ impl LlmRuntime {
                     return;
                 }
             };
+            // Declare the guard after the provider stream so stream drop order
+            // mirrors the oracle: consumer cancellation is visible before the
+            // adapter-owned transport state is torn down.
+            let _consumer_cancellation = consumer_cancellation;
             use futures::StreamExt;
             loop {
                 let item = match AssertUnwindSafe(provider_stream.next()).catch_unwind().await {
@@ -1551,6 +1583,42 @@ mod tests {
         assert_eq!(chunks.len(), 1);
         drop(handle);
         assert!(runtime.list_providers().is_empty());
+    }
+
+    #[tokio::test]
+    async fn dropping_a_stream_cancels_the_adapter_visible_consumer_token() {
+        struct Pending(std::sync::Mutex<Option<CancellationToken>>);
+
+        #[async_trait]
+        impl LlmAdapter for Pending {
+            fn stream(&self, options: GenerateOptions) -> LlmStream {
+                *self.0.lock().expect("signal capture poisoned") = Some(
+                    options
+                        .signal
+                        .expect("runtime must provide a consumer cancellation token"),
+                );
+                Box::pin(futures::stream::pending::<Result<StreamChunk, LlmError>>())
+            }
+        }
+
+        let capture = Arc::new(Pending(std::sync::Mutex::new(None)));
+        let runtime = LlmRuntime::new();
+        let _handle = runtime
+            .register_adapter(&["test".to_owned()], capture.clone())
+            .unwrap();
+        let mut stream = runtime.stream(options());
+        let mut next = Box::pin(stream.next());
+        assert!(futures::poll!(&mut next).is_pending());
+        drop(next);
+        let signal = capture
+            .0
+            .lock()
+            .expect("signal capture poisoned")
+            .clone()
+            .expect("adapter observed cancellation token");
+        assert!(!signal.is_cancelled());
+        drop(stream);
+        assert!(signal.is_cancelled());
     }
 
     #[tokio::test]

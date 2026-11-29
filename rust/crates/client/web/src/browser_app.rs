@@ -648,6 +648,14 @@ fn workspace_label(row: &WorkspaceRow) -> String {
 }
 
 async fn unary_call(endpoint: &str, args: Value) -> Result<Value, String> {
+    unary_call_with_signal(endpoint, args, None).await
+}
+
+async fn unary_call_with_signal(
+    endpoint: &str,
+    args: Value,
+    signal: Option<&web_sys::AbortSignal>,
+) -> Result<Value, String> {
     let body = json!({
         "type": "client-request",
         "rpcId": format!("browser-{}", Uuid::new_v4()),
@@ -659,6 +667,7 @@ async fn unary_call(endpoint: &str, args: Value) -> Result<Value, String> {
         .header("content-type", "application/json")
         .body(body)
         .map_err(|error| error.to_string())?
+        .abort_signal(signal)
         .send()
         .await
         .map_err(|error| error.to_string())?;
@@ -1444,6 +1453,10 @@ struct ShellState {
     notice: RwSignal<Option<String>>,
     models: RwSignal<Vec<ModelRow>>,
     selected_model: RwSignal<Option<ModelRow>>,
+    /// Monotonic catalog generation. Refreshes are bounded to one retained
+    /// snapshot and stale overlapping responses are discarded, mirroring the
+    /// oracle's invalidate-then-reload behavior.
+    model_catalog_generation: RwSignal<u64>,
     conversation_view: RwSignal<String>,
     session_panel_open: RwSignal<bool>,
     session_panel_overlay: RwSignal<bool>,
@@ -2980,6 +2993,8 @@ thread_local! {
         const { std::cell::RefCell::new(None) };
     static REMOTE_EVENT_MUX: std::cell::RefCell<Option<BrowserWebSocketMux>> =
         const { std::cell::RefCell::new(None) };
+    static REMOTE_EVENT_ABORT: std::cell::RefCell<Option<web_sys::AbortController>> =
+        const { std::cell::RefCell::new(None) };
     static COMPOSITION_GUARD: CompositionGuard =
         CompositionGuard::new().expect("composition observer");
 }
@@ -3002,6 +3017,40 @@ fn remove_pending_interaction(state: ShellState, event_id: &str) {
 
 fn clear_pending_interactions(state: ShellState) {
     state.pending_interactions.set(Vec::new());
+}
+
+fn replace_remote_event_generation() -> Option<web_sys::AbortSignal> {
+    REMOTE_EVENT_ABORT.with(|slot| {
+        if let Some(previous) = slot.borrow_mut().take() {
+            previous.abort();
+        }
+        let controller = web_sys::AbortController::new().ok()?;
+        let signal = controller.signal();
+        *slot.borrow_mut() = Some(controller);
+        Some(signal)
+    })
+}
+
+fn current_remote_event_generation_signal() -> Option<web_sys::AbortSignal> {
+    REMOTE_EVENT_ABORT.with(|slot| slot.borrow().as_ref().map(web_sys::AbortController::signal))
+}
+
+fn end_remote_event_generation() {
+    REMOTE_EVENT_ABORT.with(|slot| {
+        if let Some(controller) = slot.borrow_mut().take() {
+            controller.abort();
+        }
+    });
+}
+
+fn spawn_connection_rehydration(state: ShellState) {
+    wasm_bindgen_futures::spawn_local(async move {
+        refresh_workspace_state(state).await;
+        refresh_sessions(state).await;
+        if let Some(session_id) = state.session_id.get_untracked() {
+            spawn_session_follow(state, session_id);
+        }
+    });
 }
 
 fn interaction_key(prefix: &str, agent_id: &str, call_id: Option<&str>, event_id: &str) -> String {
@@ -3261,8 +3310,13 @@ fn accept_remote_event_invocation(
     }
 }
 
-async fn post_remote_event_result(args: Value) -> Result<(), String> {
-    unary_call("$events/result", args).await.map(|_| ())
+async fn post_remote_event_result(
+    args: Value,
+    generation_signal: Option<web_sys::AbortSignal>,
+) -> Result<(), String> {
+    unary_call_with_signal("$events/result", args, generation_signal.as_ref())
+        .await
+        .map(|_| ())
 }
 
 fn spawn_answer_remote_event(
@@ -3284,8 +3338,9 @@ fn spawn_answer_remote_event(
         Some((code, message)) => remote_event_rejection_args(&client_id, &event_id, code, message),
         None => remote_event_result_args(&client_id, &event_id, outcome),
     };
+    let generation_signal = current_remote_event_generation_signal();
     wasm_bindgen_futures::spawn_local(async move {
-        let result = post_remote_event_result(args).await;
+        let result = post_remote_event_result(args, generation_signal).await;
         after(state, event_id, result);
     });
 }
@@ -3466,6 +3521,38 @@ fn update_question(
     });
 }
 
+async fn refresh_model_catalog(state: ShellState) {
+    state
+        .model_catalog_generation
+        .update(|generation| *generation += 1);
+    let generation = state.model_catalog_generation.get_untracked();
+    let Ok(value) = unary_call("session/modelCatalog", json!({})).await else {
+        return;
+    };
+    if state.model_catalog_generation.get_untracked() != generation {
+        return;
+    }
+    let rows = parse_model_catalog(&value);
+    if let Some(default) = value.get("default") {
+        let provider = default
+            .get("provider")
+            .and_then(Value::as_str)
+            .unwrap_or_default();
+        let model = default
+            .get("model")
+            .and_then(Value::as_str)
+            .unwrap_or_default();
+        if let Some(row) = rows
+            .iter()
+            .find(|row| row.provider == provider && row.model == model)
+            .or_else(|| rows.first())
+        {
+            state.selected_model.set(Some(row.clone()));
+        }
+    }
+    state.models.set(rows);
+}
+
 fn spawn_remote_event_listener(state: ShellState) {
     state
         .remote_event_generation
@@ -3525,8 +3612,10 @@ fn spawn_remote_event_listener(state: ShellState) {
                         client_id,
                     }) => {
                         retry_ms = 500;
+                        let _generation_signal = replace_remote_event_generation();
                         state.remote_event_client_id.set(Some(client_id));
                         state.connection_error.set(None);
+                        spawn_connection_rehydration(state);
                     }
                     Ok(dsh_client_ui_core::interaction::RemoteEventDownlink::Waterfall(
                         invocation,
@@ -3534,12 +3623,29 @@ fn spawn_remote_event_listener(state: ShellState) {
                     Ok(dsh_client_ui_core::interaction::RemoteEventDownlink::Cancel {
                         event_id,
                     }) => remove_pending_interaction(state, &event_id),
-                    Ok(dsh_client_ui_core::interaction::RemoteEventDownlink::Emit { .. }) => {}
+                    Ok(dsh_client_ui_core::interaction::RemoteEventDownlink::Emit {
+                        event,
+                        ..
+                    }) => {
+                        if matches!(
+                            event.as_str(),
+                            "llm/adapters-updated"
+                                | "llm/models-updated"
+                                | "settings/document-updated"
+                                | "credentials/record-updated"
+                                | "credentials/reference-updated"
+                        ) {
+                            wasm_bindgen_futures::spawn_local(async move {
+                                refresh_model_catalog(state).await;
+                            });
+                        }
+                    }
                     Err(error) => state
                         .connection_error
                         .set(Some(format!("remote events: {error}"))),
                 }
             }
+            end_remote_event_generation();
             clear_pending_interactions(state);
             state.remote_event_client_id.set(None);
             stream.cancel();
@@ -10098,16 +10204,23 @@ fn Composer(state: ShellState, hero: bool) -> impl IntoView {
                         .is_some_and(|selected| selected.provider == row.provider && selected.model == row.model);
                     view! { <button type="button" role="menuitem" data-selected=selected.then_some("true") on:click=move |_| {
                       state.active_menu.set(None);
-                      state.selected_model.set(Some(row_select.clone()));
-                      state.optimistic_model_selection.set(Some(BrowserModelSelection {
+                      let requested = BrowserModelSelection {
                         provider: row_select.provider.clone(),
                         model: row_select.model.clone(),
                         effort: None,
-                      }));
+                      };
+                      state.optimistic_model_selection.set(Some(requested.clone()));
                       if let Some(session_id) = state.session_id.get_untracked() {
                         let provider = provider.clone(); let model = model.clone();
                         wasm_bindgen_futures::spawn_local(async move {
-                          let _ = unary_call("session/selectModel", json!({"request":{"sessionId":session_id,"provider":provider,"model":model}})).await;
+                          if unary_call("session/selectModel", json!({"request":{"sessionId":session_id,"provider":provider,"model":model}})).await.is_err()
+                            && state.optimistic_model_selection.get_untracked() == Some(requested)
+                          {
+                            // The oracle keeps the prior current selection when
+                            // selectModel fails; optimistic browser state must not
+                            // pin a route the Session never recorded.
+                            state.optimistic_model_selection.set(None);
+                          }
                         });
                       }
                     }><span><strong>{row.label}</strong><br/><small>{format!("{}{}", row.group, row.effort.as_ref().map(|effort| format!(" · {effort}")).unwrap_or_default())}</small></span></button> }
@@ -13401,6 +13514,7 @@ fn BrowserApp() -> impl IntoView {
         notice: RwSignal::new(None),
         models: RwSignal::new(Vec::new()),
         selected_model: RwSignal::new(None),
+        model_catalog_generation: RwSignal::new(0),
         conversation_view: RwSignal::new("chat".to_owned()),
         session_panel_open: RwSignal::new(true),
         session_panel_overlay: RwSignal::new(false),
@@ -13521,27 +13635,7 @@ fn BrowserApp() -> impl IntoView {
                 state.welcome_revision.set(revision);
             }
         }
-        if let Ok(value) = unary_call("session/modelCatalog", json!({})).await {
-            let rows = parse_model_catalog(&value);
-            if let Some(default) = value.get("default") {
-                let provider = default
-                    .get("provider")
-                    .and_then(Value::as_str)
-                    .unwrap_or_default();
-                let model = default
-                    .get("model")
-                    .and_then(Value::as_str)
-                    .unwrap_or_default();
-                if let Some(row) = rows
-                    .iter()
-                    .find(|row| row.provider == provider && row.model == model)
-                    .or_else(|| rows.first())
-                {
-                    state.selected_model.set(Some(row.clone()));
-                }
-            }
-            state.models.set(rows);
-        }
+        refresh_model_catalog(state).await;
         if let Ok(value) = unary_call("permissionPresets/catalog", json!({})).await {
             let rows = parse_permissions(&value, &state.locale.get_untracked());
             if let Some(default) = value.get("defaultPreset").and_then(Value::as_str) {

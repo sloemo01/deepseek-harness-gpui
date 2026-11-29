@@ -125,18 +125,20 @@ pub trait AttachmentStore: Send + Sync {
         ))
     }
 
-    /// Read and verify one file as bounded chunks. The default backend has no file reads.
-    async fn read_file_stream(
+    /// Read and verify one file as bounded chunks. Iteration is lazy, matching
+    /// the oracle backend: invalid references, missing objects, read failures,
+    /// and integrity failures are yielded as stream errors. The default backend
+    /// has no file reads and yields the unsupported-provider error.
+    fn read_file_stream(
         &self,
         _reference: &FileAttachmentRef,
-    ) -> Result<
-        dsh_prelude::futures::stream::BoxStream<'static, Result<Bytes, std::io::Error>>,
-        AttachmentError,
-    > {
-        Err(AttachmentError::new(
-            "The mounted attachment provider cannot read verbatim files.",
-            "ATTACHMENT_FILES_UNSUPPORTED",
-        ))
+    ) -> dsh_prelude::futures::stream::BoxStream<'static, Result<Bytes, AttachmentError>> {
+        Box::pin(dsh_prelude::futures::stream::once(async {
+            Err(AttachmentError::new(
+                "The mounted attachment provider cannot read verbatim files.",
+                "ATTACHMENT_FILES_UNSUPPORTED",
+            ))
+        }))
     }
 
     /// Locate a verbatim file in the host filesystem when file-backed.

@@ -113,7 +113,7 @@ pub fn sandbox_denial_marker(mode: &str) -> String {
 
 pub fn escalation_hint_marker(subject: &str) -> String {
     format!(
-        "[sandbox escalation available: retry this exact {subject} once with sandbox_permissions set to a wider mode and a justification if the user approves]"
+        "[sandbox: escalation available — retry this exact {subject} once with sandbox_permissions (the narrowest wider mode that suffices) + justification; the approval prompt asks the user]"
     )
 }
 

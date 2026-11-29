@@ -519,15 +519,24 @@ mod tests {
     }
 
     fn composition() -> NativeSessionComposition {
+        composition_with_bridge(None)
+    }
+
+    fn composition_with_bridge(
+        bridge: Option<Arc<dyn dsh_cordis::js_bridge::JsBridge>>,
+    ) -> NativeSessionComposition {
+        let turn_composition =
+            TurnCompositionServices::new(Arc::new(ScriptedModel), Arc::new(ToolRegistry::new()));
+        let turn_composition = match bridge {
+            Some(bridge) => turn_composition.with_js_bridge(bridge),
+            None => turn_composition,
+        };
         NativeSessionComposition::compose(NativeSessionServices {
             materialized: Arc::new(MaterializedSessionMap::new()),
             persistence: None,
             default_model_provider: Arc::new(StaticDefaultModel(model())),
             fs: None,
-            turn_composition: TurnCompositionServices::new(
-                Arc::new(ScriptedModel),
-                Arc::new(ToolRegistry::new()),
-            ),
+            turn_composition,
             presets: None,
             workspaces: Arc::new(NoWorkspaces),
             llm: Arc::new(FixtureLlm),
@@ -639,6 +648,133 @@ mod tests {
             .expect("command facade for live agent");
         let snapshot = CommandAgentFacade::inbox_snapshot(&*facade);
         assert_eq!(snapshot, CommandInboxSnapshot::default());
+    }
+
+    /// End-to-end bridge regression for oracle context-injection rows. The
+    /// fixture listener reproduces the oracle ordering contract downstream of
+    /// native runtime-context projection: skill catalog first, then time
+    /// context. Production uses the real legacy plugin listener bodies in the
+    /// same worker plane; this test proves the native loop invokes that plane
+    /// and commits the returned rows durably in order.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn bridge_pre_step_rows_commit_in_oracle_order() {
+        if std::process::Command::new("node")
+            .arg("--version")
+            .output()
+            .is_err()
+        {
+            eprintln!("skipping JS bridge integration fixture: node is unavailable");
+            return;
+        }
+        let dir = std::env::temp_dir().join(format!(
+            "dsh-context-injection-test-{}",
+            uuid::Uuid::new_v4()
+        ));
+        std::fs::create_dir_all(&dir).expect("fixture directory");
+        let plugin_path = dir.join("context-fixture.mjs");
+        std::fs::write(
+            &plugin_path,
+            r#"
+export const name = 'context-injection-fixture';
+export function apply(ctx) {
+  ctx.systemPrompt.context({ name: 'fixture-runtime', order: 0, text: 'fixture runtime context' });
+  ctx.on('agent/pre-step', async ({ turn, step }, next) => {
+    const decision = await next();
+    if (decision.kind !== 'enter') return decision;
+    const row = (kind, form, extra = {}) => ({
+      id: `${kind}-${turn}-${step}`,
+      role: 'user',
+      content: [{ type: 'text', text: `${kind} fixture` }],
+      source: { kind, form, ...extra },
+    });
+    decision.messages.push(row('skill-catalog', 'catalog', { entries: [{ name: 'fixture-skill', description: 'fixture' }] }));
+    decision.messages.push(row('time-context', 'snapshot', { sections: [{ name: 'time-context', text: 'time fixture' }] }));
+    return decision;
+  });
+}
+"#,
+        )
+        .expect("write fixture plugin");
+        let bridge: Arc<dyn dsh_cordis::js_bridge::JsBridge> =
+            Arc::new(dsh_cordis::js_bridge::NodeJsBridge::default());
+        bridge
+            .activate_plugin(
+                &dsh_cordis::js_bridge::JsPluginSpec::new(
+                    "context-fixture",
+                    plugin_path.to_string_lossy().to_string(),
+                ),
+                &dsh_cordis::js_bridge::EvalScope {
+                    service_names: vec!["systemPrompt".into()],
+                    ..Default::default()
+                },
+            )
+            .await
+            .expect("activate context fixture plugin");
+        let composition = composition_with_bridge(Some(bridge.clone()));
+        let port: Arc<dyn SessionCommandPort> = composition.command_port.clone();
+        port.create(u3::SessionCreateRequest {
+            workspace_id: None,
+            cwd: Some("/tmp".into()),
+            session_id: Some("context-injection-session".into()),
+            agent_preset: None,
+        })
+        .await
+        .expect("create");
+        port.prompt(
+            u3::SessionPromptRequest {
+                request_id: "context-rpc".into(),
+                session_id: "context-injection-session".into(),
+                mode: PromptMode::Queue,
+                content: vec![u3::PromptContentPart::Text {
+                    text: "hello".into(),
+                }],
+                client_time_zone: Some("UTC".into()),
+            },
+            prompt_source(),
+        )
+        .await
+        .expect("prompt");
+        let agent = composition
+            .host
+            .live_registry()
+            .get(&dsh_core::ids::SessionId::from("context-injection-session"))
+            .expect("agent");
+        let deadline = Instant::now() + Duration::from_secs(15);
+        while Instant::now() < deadline
+            && !agent.events().iter().any(|event| event.kind == "turn/end")
+        {
+            tokio::time::sleep(Duration::from_millis(25)).await;
+        }
+        let rows = agent
+            .events()
+            .iter()
+            .filter(|event| event.kind == "user/message")
+            .filter_map(|event| {
+                event
+                    .data
+                    .pointer("/source/kind")
+                    .and_then(Value::as_str)
+                    .map(str::to_owned)
+            })
+            .collect::<Vec<_>>();
+        assert!(
+            rows.windows(4).any(|window| {
+                window.iter().map(String::as_str).eq([
+                    "user",
+                    "runtime-context",
+                    "skill-catalog",
+                    "time-context",
+                ])
+            }),
+            "oracle context rows missing or out of order: {rows:?}; events: {:?}",
+            agent
+                .events()
+                .iter()
+                .map(|event| event.kind.as_str())
+                .collect::<Vec<_>>()
+        );
+        bridge.shutdown().await.expect("shutdown bridge");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

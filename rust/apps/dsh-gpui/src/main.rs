@@ -20,6 +20,9 @@ use std::sync::{Arc, mpsc};
 use std::time::Duration;
 
 use async_trait::async_trait;
+use dsh_api_session_controller::units::u003::wire::{
+    ModelCatalog as SessionModelCatalog, ModelSelection as SessionModelSelection,
+};
 use dsh_api_session_controller::units::u003::{
     self as api, BeginSubmissionInput, ClientSessions, PromptMode, SessionReference, SessionTarget,
 };
@@ -948,15 +951,16 @@ impl Drop for RetainedRecentSession {
     }
 }
 
-/// Composer projections retained in typed scalar form. Copying only these
-/// fixed-size wire views keeps projection residency independent of the rest of
-/// the Session projection store (inbox, catalogs, and other variable-size keys).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+/// Composer projections retained in typed wire form. Cloning only these
+/// bounded composer-facing views keeps projection residency independent of the
+/// rest of the Session projection store (inbox, catalogs, and other variable-size keys).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 struct ComposerProjectionValues {
     session_stats: Option<SessionStatsWireProjection>,
     token_usage: Option<TokenUsageWireProjection>,
     context_pressure: Option<ContextPressureProjection>,
     context_breakdown: Option<ContextBreakdown>,
+    model_selection: Option<SessionModelSelection>,
 }
 
 fn composer_projection_values(session: &api::Session) -> ComposerProjectionValues {
@@ -974,7 +978,40 @@ fn composer_projection_values(session: &api::Session) -> ComposerProjectionValue
         context_breakdown: projections
             .get(CONTEXT_BREAKDOWN_KEY)
             .and_then(|value| decode_context_breakdown(&value)),
+        model_selection: projections
+            .get("modelSelection")
+            .and_then(|value| value.get("next").cloned())
+            .and_then(|value| serde_json::from_value(value).ok()),
     }
+}
+
+/// Resolve the composer selection exactly in the oracle's order: the Session
+/// projection first, then the host-generation catalog default. The returned
+/// label prefers the catalog row's display name and falls back to the model id
+/// when provider catalogs are partial.
+fn composer_model_label(
+    projections: &ComposerProjectionValues,
+    catalog: Option<&SessionModelCatalog>,
+) -> Option<String> {
+    let selection = projections
+        .model_selection
+        .clone()
+        .or_else(|| catalog.map(|catalog| catalog.default.clone()))?;
+    catalog
+        .and_then(|catalog| {
+            catalog.groups.iter().find_map(|group| {
+                (group.id == selection.provider)
+                    .then(|| {
+                        group
+                            .models
+                            .iter()
+                            .find(|model| model.id == selection.model)
+                            .map(|model| model.name.clone())
+                    })
+                    .flatten()
+            })
+        })
+        .or(Some(selection.model))
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -1832,7 +1869,7 @@ fn install_session_runtime(
                     runtime.session = Some(binding.session.clone());
                     runtime.sessions = Some(sessions.clone());
                     runtime.terminals = Some(terminals.clone());
-                    runtime.replace_window(initial_entries, initial_projections);
+                    runtime.replace_window(initial_entries, initial_projections.clone());
                     cx.notify();
                     true
                 })
@@ -1884,12 +1921,12 @@ fn install_session_runtime(
                     let window = source.snapshot();
                     let projections = composer_projection_values(&session);
                     let events_changed = window.revision != revision;
-                    let projections_changed = last_projections != Some(projections);
+                    let projections_changed = last_projections.as_ref() != Some(&projections);
                     if !events_changed && !projections_changed {
                         continue;
                     }
                     revision = window.revision;
-                    last_projections = Some(projections);
+                    last_projections = Some(projections.clone());
                     let entries = window.entries;
                     let keep_watching = entity
                         .update(cx, |runtime, cx| {
@@ -2236,26 +2273,41 @@ fn active_browser_session_orders(snapshot: &BrowserSnapshot) -> HashMap<String, 
     active_session_orders(&workspaces, &ungrouped, &flat)
 }
 
+fn parse_workspace_created_at_ms(value: &str) -> f64 {
+    if let Ok(time) = chrono::DateTime::parse_from_rfc3339(value) {
+        return time.timestamp_millis() as f64;
+    }
+    // JavaScript `Date.parse` treats an ISO calendar date as UTC midnight and
+    // produces NaN rather than epoch zero for text it cannot parse. Workspace
+    // records are generated as RFC3339 instants; these arms preserve the
+    // oracle's ordering behavior for durable legacy/corrupt metadata instead
+    // of accidentally promoting it to the Unix epoch.
+    if let Ok(date) = chrono::NaiveDate::parse_from_str(value, "%Y-%m-%d")
+        && let Some(time) = date.and_hms_opt(0, 0, 0)
+    {
+        return time.and_utc().timestamp_millis() as f64;
+    }
+    f64::NAN
+}
+
 fn recent_workspace_id(
     workspaces: &[workspace_api::WorkspaceView],
     sessions: &api::SessionListState,
 ) -> Option<String> {
     let mut selected = None;
-    let mut selected_time = i64::MIN;
+    let mut selected_time = f64::NEG_INFINITY;
     for workspace in workspaces {
-        let mut latest = i64::MIN;
+        let mut latest = f64::NEG_INFINITY;
         for session_id in &workspace.session_ids {
             if let Some(summary) = sessions
                 .by_id
                 .get(&api::SessionId::new(session_id.as_str()))
             {
-                latest = latest.max(summary.updated_at);
+                latest = latest.max(summary.updated_at as f64);
             }
         }
-        if latest == i64::MIN {
-            latest = chrono::DateTime::parse_from_rfc3339(&workspace.created_at)
-                .map(|time| time.timestamp_millis())
-                .unwrap_or(0);
+        if latest == f64::NEG_INFINITY {
+            latest = parse_workspace_created_at_ms(&workspace.created_at);
         }
         if selected.is_none() || latest > selected_time {
             selected = Some(workspace.workspace_id.clone());
@@ -4013,6 +4065,12 @@ struct HarnessShell {
     permission_invalidation_pending: Arc<AtomicBool>,
     settings_invalidation_pending: Arc<AtomicBool>,
     models_store: Arc<ModelsSettingsStore>,
+    /// One bounded host-generation catalog snapshot. The composer uses it only
+    /// for the oracle's `projected.next ?? catalog.default` fallback and for
+    /// display names; it is refreshed on backend readiness rather than retained
+    /// per Session.
+    composer_model_catalog: Option<SessionModelCatalog>,
+    composer_model_catalog_loading: bool,
     settings_account_section: Option<SettingsSectionRegistration>,
     _browser_settings_report: BrowserActivationReport,
     account_watch: Option<remote::NativeAccountWatch>,
@@ -4613,7 +4671,7 @@ impl HarnessShell {
             let (projections, central_events, revision, state) =
                 runtime.update(cx, |runtime, _| {
                     (
-                        runtime.composer_projections,
+                        runtime.composer_projections.clone(),
                         runtime.take_central_events(),
                         runtime.backend_revision,
                         runtime.backend_state.clone(),
@@ -5536,6 +5594,8 @@ impl HarnessShell {
             permission_invalidation_pending,
             settings_invalidation_pending,
             models_store,
+            composer_model_catalog: None,
+            composer_model_catalog_loading: false,
             settings_account_section: None,
             _browser_settings_report: browser_settings_report,
             models_section,
@@ -5813,6 +5873,32 @@ impl HarnessShell {
         this
     }
 
+    /// Load the host-generation model catalog once it has an endpoint. The
+    /// snapshot is one catalog per shell, not one per Session, and provider
+    /// catalog sizes are already host-bounded.
+    fn ensure_model_catalog(&mut self, cx: &mut Context<Self>) {
+        if self.composer_model_catalog.is_some() || self.composer_model_catalog_loading {
+            return;
+        }
+        self.composer_model_catalog_loading = true;
+        let bridge = self.host_bridge.clone();
+        cx.spawn(async move |entity, cx| {
+            let result = bridge
+                .rpc_local_object("session/modelCatalog", json!({}))
+                .await
+                .ok()
+                .and_then(|value| serde_json::from_value::<SessionModelCatalog>(value).ok());
+            let _ = entity.update(cx, |this, cx| {
+                this.composer_model_catalog_loading = false;
+                if let Some(catalog) = result {
+                    this.composer_model_catalog = Some(catalog);
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+    }
+
     /// Backend readiness owns the first RPC. The oracle connection layer does
     /// not probe services before its endpoint exists; doing so produced a sticky
     /// transport failure and a permanent red disconnected indicator here.
@@ -5827,6 +5913,10 @@ impl HarnessShell {
                 self.connection_indicator = Some(ConnectionIndicatorState::Connecting);
                 self.request_settings_describe(cx);
                 self.refresh_account_data(cx);
+                // A ready backend is a new Host generation; oracle clients
+                // clear Host-specific catalog state before loading its replacement.
+                self.composer_model_catalog = None;
+                self.ensure_model_catalog(cx);
             }
             Some(launch::BackendState::Error { message }) => {
                 self.settings_loading = false;
@@ -6524,6 +6614,17 @@ impl HarnessShell {
             if let Ok(value) = event.result {
                 let name = value.get("event").and_then(Value::as_str).unwrap_or("");
                 let args = value.get("args").cloned().unwrap_or(Value::Null);
+                if matches!(
+                    name,
+                    "llm/adapters-updated"
+                        | "llm/models-updated"
+                        | "settings/document-updated"
+                        | "credentials/record-updated"
+                        | "credentials/reference-updated"
+                ) {
+                    self.model_catalog = None;
+                    self.ensure_model_catalog(cx);
+                }
                 if name.starts_with("plugin-manager/") {
                     self.plugin_manager_surface.update(cx, |surface, cx| {
                         surface.host_event(name, &args, cx);
@@ -10215,9 +10316,17 @@ impl HarnessShell {
                 active_session
                     .as_ref()
                     .and_then(|session| {
-                        workspace_location_for_session(&workspace_snapshot, &session_list, session)
+                        workspace_snapshot
+                            .items
+                            .iter()
+                            .find(|workspace| {
+                                workspace
+                                    .session_ids
+                                    .iter()
+                                    .any(|id| id == session.as_str())
+                            })
+                            .map(|workspace| workspace.workspace_id.clone())
                     })
-                    .map(|(workspace_id, _)| workspace_id)
                     .or_else(|| recent_workspace_id(&workspace_snapshot.items, &session_list))
             };
             let mut target = target;
@@ -18023,7 +18132,7 @@ impl HarnessShell {
                     plan_active,
                     has_goal,
                 )) => (
-                    runtime.composer_projections,
+                    runtime.composer_projections.clone(),
                     true,
                     running,
                     subagent,
@@ -18037,7 +18146,7 @@ impl HarnessShell {
                     has_goal,
                 ),
                 None => (
-                    runtime.composer_projections,
+                    runtime.composer_projections.clone(),
                     false,
                     false,
                     None,
@@ -18149,6 +18258,8 @@ impl HarnessShell {
             context_pressure: projections.context_pressure,
             context_breakdown: projections.context_breakdown,
         };
+        let model_label = composer_model_label(&projections, self.composer_model_catalog.as_ref())
+            .unwrap_or_else(|| cx.t("model", "trigger.fallback").to_string());
         let permission_current = self.permission_session_current(cx);
         self.project_permission_session_picker(derive_input_bar(&facts).locked, cx);
         self.project_model_picker(derive_input_bar(&facts).locked, cx);

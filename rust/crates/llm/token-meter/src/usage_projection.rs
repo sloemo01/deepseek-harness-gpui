@@ -21,12 +21,12 @@
 //!   `bucketsEqual` early return).
 //!
 //! Evidence-backed deviations from the TypeScript fold:
-//! - Token counts are u64. The zod state schema already requires non-negative
-//!   integers, and the fold invariant (a replacement subtracts exactly what
-//!   the same slot previously added) keeps totals non-negative for every
-//!   reachable sequence. Saturating subtraction is used so a malformed
-//!   durable log can never panic the fold; unreachable-in-practice negative
-//!   intermediate results clamp to zero instead of going negative as JS
+//! - Token counts are stored as u64. Before that storage boundary, parsing and
+//!   arithmetic use JavaScript-number (`f64`) semantics so integral JSON float
+//!   spellings and oracle rounding above 2^53 remain faithful. Counts beyond
+//!   the u64 storage range saturate at the storage boundary, unlike unbounded
+//!   JavaScript doubles. Unreachable-in-practice negative intermediate results
+//!   from malformed checkpoints clamp to zero instead of going negative as JS
 //!   numbers would.
 //! - A usage payload whose `inputTokens`/`outputTokens` are absent or not
 //!   non-negative integers is treated as no sample. The TypeScript fold would
@@ -58,6 +58,31 @@ pub struct TokenUsageBuckets {
     pub cache_write_tokens: u64,
 }
 
+/// Narrow one JavaScript-number result into this port's u64 storage.
+///
+/// The oracle's schema accepts non-negative integers beyond the safe-integer
+/// range because every JavaScript number is a double. Arithmetic here therefore
+/// goes through `f64` first, preserving oracle rounding at and above 2^53.
+/// Negative results can only arise from malformed checkpoints; they retain the
+/// port's documented clamp instead of panicking. Values above u64::MAX remain a
+/// storage-limit deviation documented at the module head.
+fn js_number_to_u64(number: f64) -> u64 {
+    if number.is_sign_negative() {
+        0
+    } else {
+        number as u64
+    }
+}
+
+/// Sum integral buckets in the same left-to-right double arithmetic as the oracle.
+fn js_sum_u64(values: impl IntoIterator<Item = u64>) -> u64 {
+    let mut total = 0.0;
+    for value in values {
+        total += value as f64;
+    }
+    js_number_to_u64(total)
+}
+
 impl TokenUsageBuckets {
     pub fn zero() -> Self {
         Self::default()
@@ -74,14 +99,21 @@ impl TokenUsageBuckets {
 
     /// Prompt-side provider traffic: input plus cache reads/writes, excluding output.
     pub fn prompt_side_tokens(&self) -> u64 {
-        self.uncached_input_tokens
-            .saturating_add(self.cache_read_tokens)
-            .saturating_add(self.cache_write_tokens)
+        js_sum_u64([
+            self.uncached_input_tokens,
+            self.cache_read_tokens,
+            self.cache_write_tokens,
+        ])
     }
 
     /// Disjoint bucket sum, with reasoning already included in output.
     pub fn total_tokens(&self) -> u64 {
-        self.prompt_side_tokens().saturating_add(self.output_tokens)
+        js_sum_u64([
+            self.uncached_input_tokens,
+            self.cache_read_tokens,
+            self.cache_write_tokens,
+            self.output_tokens,
+        ])
     }
 
     /// `totals - previous + next` per bucket; saturating (see module notes).
@@ -108,8 +140,9 @@ impl TokenUsageBuckets {
     }
 
     fn add_replacing_totals(totals: Self, previous: Option<Self>, next: Self) -> Self {
-        let shift =
-            |total: u64, prior: u64, added: u64| total.saturating_sub(prior).saturating_add(added);
+        let shift = |total: u64, prior: u64, added: u64| {
+            js_number_to_u64(total as f64 - prior as f64 + added as f64)
+        };
         let previous = previous.unwrap_or_default();
         Self {
             uncached_input_tokens: shift(
@@ -161,7 +194,14 @@ impl Default for TokenUsageState {
 }
 
 fn nonneg_int(value: &Value) -> Option<u64> {
-    value.as_u64()
+    // `JSON.parse` represents every numeric spelling as one double. Read through
+    // `as_f64` even when serde retains an exact u64 so large integer spellings
+    // round the same way they do in the oracle (`9007199254740993` becomes
+    // `9007199254740992`). Integral decimal spellings such as `100.0` are the
+    // same JavaScript number as `100` and are therefore accepted too.
+    let number = value.as_f64()?;
+    (number.is_finite() && number.fract() == 0.0 && number >= 0.0 && number <= u64::MAX as f64)
+        .then_some(number as u64)
 }
 
 fn exact_keys(value: &Value, keys: &[&str]) -> bool {
@@ -634,6 +674,76 @@ mod tests {
         ] {
             assert_eq!(unit.apply(&state, &event(0, kind, data)), state);
         }
+    }
+
+    #[test]
+    fn integral_json_float_spellings_are_the_oracles_same_numbers() {
+        let unit = TokenUsageProjectionUnit::new();
+        let state = unit.apply(
+            &unit.initial_state(),
+            &event(
+                0,
+                "assistant/message",
+                json!({
+                    "turn": 1,
+                    "step": 0,
+                    "usage": {
+                        "inputTokens": 100.0,
+                        "outputTokens": 30.0,
+                        "cacheReadTokens": 40.0,
+                        "cacheWriteTokens": 10.0,
+                    }
+                }),
+            ),
+        );
+        assert_eq!(
+            totals_of(&state),
+            TokenUsageBuckets {
+                uncached_input_tokens: 100,
+                output_tokens: 30,
+                cache_read_tokens: 40,
+                cache_write_tokens: 10,
+            }
+        );
+    }
+
+    #[test]
+    fn large_integer_spellings_and_aggregation_follow_javascript_double_rounding() {
+        let unit = TokenUsageProjectionUnit::new();
+        let mut state = unit.apply(
+            &unit.initial_state(),
+            &event(
+                0,
+                "assistant/message",
+                json!({
+                    "turn": 1,
+                    "step": 0,
+                    "usage": { "inputTokens": 9007199254740993_u64, "outputTokens": 0 },
+                }),
+            ),
+        );
+        state = unit.apply(
+            &state,
+            &event(1, "llm/retry-started", json!({ "turn": 1, "step": 0 })),
+        );
+        state = unit.apply(
+            &state,
+            &event(
+                2,
+                "assistant/message",
+                json!({
+                    "turn": 1,
+                    "step": 0,
+                    "usage": { "inputTokens": 1, "outputTokens": 0 },
+                }),
+            ),
+        );
+        // JSON.parse first rounds 2^53 + 1 down to 2^53; adding one then rounds
+        // back to 2^53 in the oracle's double arithmetic rather than exact u64 math.
+        assert_eq!(
+            totals_of(&state).uncached_input_tokens,
+            9_007_199_254_740_992
+        );
     }
 
     #[test]

@@ -110,12 +110,13 @@ pub fn validate_web_mount(
 
 /// Whether launch environment evidence means the process was reached through SSH.
 ///
-/// The TypeScript launch-environment package reads connection variables from
-/// the launch environment, not mutable shell state at request time.
+/// The TypeScript launch-environment package reads only the inherited process
+/// layer's connection variables, not project/user `.env` values or mutable
+/// shell state at request time.
 pub fn launched_through_ssh<'a>(variables: impl IntoIterator<Item = (&'a str, &'a str)>) -> bool {
-    variables.into_iter().any(|(name, value)| {
-        !value.is_empty() && matches!(name, "SSH_CONNECTION" | "SSH_CLIENT" | "SSH_TTY")
-    })
+    variables
+        .into_iter()
+        .any(|(name, value)| !value.is_empty() && matches!(name, "SSH_CONNECTION" | "SSH_TTY"))
 }
 
 /// Whether the default-browser handoff is enabled after SSH suppression.
@@ -267,5 +268,13 @@ mod tests {
         let plan = plan_startup_announcement(&WebAppConfig::default(), &entries, true);
         assert_eq!(plan.printed_lines, ["dsh web: http://127.0.0.1/"]);
         assert_eq!(plan.browser_url, None);
+    }
+
+    #[test]
+    fn oracle_ssh_detection_excludes_ssh_client_and_empty_values() {
+        assert!(launched_through_ssh([("SSH_CONNECTION", "remote")]));
+        assert!(launched_through_ssh([("SSH_TTY", "/dev/ttys000")]));
+        assert!(!launched_through_ssh([("SSH_CLIENT", "remote")]));
+        assert!(!launched_through_ssh([("SSH_CONNECTION", "")]));
     }
 }

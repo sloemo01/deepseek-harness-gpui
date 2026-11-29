@@ -540,6 +540,26 @@ mod tests {
         assert_eq!(patches[1]["config"], Value::Object(config));
     }
 
+    #[test]
+    fn malformed_or_mistyped_patch_documents_fail_before_any_write() {
+        // Mirrors the oracle editor-failures spec: truncated YAML and a
+        // non-sequence document are rejected while parsing the edit, so the
+        // on-disk document is never partially replaced.
+        let target = Entry {
+            id: "agent".into(),
+            name: "provider".into(),
+            revision: 0,
+        };
+        let config = json!({"enabled": true}).as_object().unwrap().clone();
+        let truncated = edit_document("- id: [", &target, &config, false);
+        assert!(truncated.is_err());
+        let wrong_document = edit_document("{}", &target, &config, false).unwrap_err();
+        assert_eq!(
+            wrong_document.to_string(),
+            "Profile patch must be a YAML sequence"
+        );
+    }
+
     struct ConfigurationProfile {
         entries: Vec<Entry>,
     }
