@@ -23,6 +23,11 @@ pub mod label {
     pub const ICON: f32 = 14.0;
     /// `@container (max-width: 540px)` hides the label first.
     pub const HIDE_BELOW_ROW: f32 = 540.0;
+
+    /// The CSS container query includes its 540px boundary.
+    pub fn visible(row_width: f32) -> bool {
+        row_width > HIDE_BELOW_ROW
+    }
 }
 
 /// `AgentPresetSeat.module.css`.
@@ -87,5 +92,12 @@ mod tests {
         assert_eq!(super::section::columns(720.0), 2);
         assert_eq!(super::section::columns(560.0), 2);
         assert_eq!(super::section::columns(500.0), 1);
+    }
+
+    #[test]
+    fn header_label_container_boundary_is_inclusive() {
+        assert!(!super::label::visible(540.0));
+        assert!(!super::label::visible(539.99));
+        assert!(super::label::visible(540.01));
     }
 }

@@ -57,7 +57,7 @@ pub fn header_label(
     cx: &App,
 ) -> Option<AnyElement> {
     let (text, title) = model::header_label(preset, &roster.options, copy)?;
-    if row_width <= style::label::HIDE_BELOW_ROW {
+    if !style::label::visible(row_width) {
         return None;
     }
     let p = cx.theme().palette;
@@ -71,7 +71,8 @@ pub fn header_label(
             .h(px(style::label::HEIGHT))
             .pr(px(2.0))
             .rounded(px(radius::XS))
-            .bg(p.alias_interactive_bg_hover)
+            // `--dsw-alias-fill-tsp-secondary` is undefined in the oracle theme,
+            // so the declaration computes to the transparent initial background.
             .text_size(px(style::label::FONT))
             .line_height(px(style::label::HEIGHT))
             .text_color(p.alias_label_tertiary)
