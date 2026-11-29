@@ -31,10 +31,10 @@ pub struct TerminalTheme {
     pub special: BTreeMap<&'static str, String>,
 }
 
-/// xterm's first sixteen ANSI colors. Program OSC overrides layer on these entries through `TerminalTheme`.
+/// xterm 6's first sixteen ANSI colors. Program OSC overrides layer on these entries through `TerminalTheme`.
 pub const XTERM_ANSI_COLORS: [&str; 16] = [
-    "#000000", "#cd0000", "#00cd00", "#cdcd00", "#0000ee", "#cd00cd", "#00cdcd", "#e5e5e5",
-    "#7f7f7f", "#ff0000", "#00ff00", "#ffff00", "#5c5cff", "#ff00ff", "#00ffff", "#ffffff",
+    "#2e3436", "#cc0000", "#4e9a06", "#c4a000", "#3465a4", "#75507b", "#06989a", "#d3d7cf",
+    "#555753", "#ef2929", "#8ae234", "#fce94f", "#729fcf", "#ad7fa8", "#34e2e2", "#eeeeec",
 ];
 
 /// Resolve the complete xterm 256-color cube/grayscale palette before theme overrides.
@@ -201,6 +201,117 @@ pub fn resolve_cell_color(
     }
 }
 
+fn xterm_luminance_channels(red: u8, green: u8, blue: u8) -> f64 {
+    let linear = |channel: u8| {
+        let value = f64::from(channel) / 255.0;
+        if value <= 0.03928 {
+            value / 12.92
+        } else {
+            ((value + 0.055) / 1.055).powf(2.4)
+        }
+    };
+    0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue)
+}
+
+fn xterm_contrast_ratio(first: f64, second: f64) -> f64 {
+    if first < second {
+        (second + 0.05) / (first + 0.05)
+    } else {
+        (first + 0.05) / (second + 0.05)
+    }
+}
+
+fn xterm_reduce_luminance(background: [u8; 3], mut foreground: [u8; 3], ratio: f64) -> [u8; 3] {
+    let background_luminance =
+        xterm_luminance_channels(background[0], background[1], background[2]);
+    let mut contrast = xterm_contrast_ratio(
+        xterm_luminance_channels(foreground[0], foreground[1], foreground[2]),
+        background_luminance,
+    );
+    while contrast < ratio && foreground.iter().any(|channel| *channel > 0) {
+        for channel in &mut foreground {
+            *channel = channel.saturating_sub((f64::from(*channel) * 0.1).ceil() as u8);
+        }
+        contrast = xterm_contrast_ratio(
+            xterm_luminance_channels(foreground[0], foreground[1], foreground[2]),
+            background_luminance,
+        );
+    }
+    foreground
+}
+
+fn xterm_increase_luminance(background: [u8; 3], mut foreground: [u8; 3], ratio: f64) -> [u8; 3] {
+    let background_luminance =
+        xterm_luminance_channels(background[0], background[1], background[2]);
+    let mut contrast = xterm_contrast_ratio(
+        xterm_luminance_channels(foreground[0], foreground[1], foreground[2]),
+        background_luminance,
+    );
+    while contrast < ratio && foreground.iter().any(|channel| *channel < 0xff) {
+        for channel in &mut foreground {
+            let step = (f64::from(255 - *channel) * 0.1).ceil() as u8;
+            *channel = channel.saturating_add(step);
+        }
+        contrast = xterm_contrast_ratio(
+            xterm_luminance_channels(foreground[0], foreground[1], foreground[2]),
+            background_luminance,
+        );
+    }
+    foreground
+}
+
+/// xterm's `rgba.ensureContrastRatio`: adjust the foreground in the direction
+/// implied by the existing luminance relationship, falling back to the better
+/// opposite direction when black/white is reached first. `None` means the
+/// color already satisfies the ratio.
+pub fn ensure_contrast_ratio(
+    background: [u8; 3],
+    foreground: [u8; 3],
+    ratio: f64,
+) -> Option<[u8; 3]> {
+    let background_luminance =
+        xterm_luminance_channels(background[0], background[1], background[2]);
+    let foreground_luminance =
+        xterm_luminance_channels(foreground[0], foreground[1], foreground[2]);
+    if xterm_contrast_ratio(background_luminance, foreground_luminance) >= ratio {
+        return None;
+    }
+    let first;
+    let second;
+    if foreground_luminance < background_luminance {
+        first = xterm_reduce_luminance(background, foreground, ratio);
+        second = xterm_increase_luminance(background, foreground, ratio);
+    } else {
+        first = xterm_increase_luminance(background, foreground, ratio);
+        second = xterm_reduce_luminance(background, foreground, ratio);
+    }
+    let first_ratio = xterm_contrast_ratio(
+        background_luminance,
+        xterm_luminance_channels(first[0], first[1], first[2]),
+    );
+    if first_ratio >= ratio {
+        return Some(first);
+    }
+    let second_ratio = xterm_contrast_ratio(
+        background_luminance,
+        xterm_luminance_channels(second[0], second[1], second[2]),
+    );
+    Some(if first_ratio > second_ratio {
+        first
+    } else {
+        second
+    })
+}
+
+/// Glyphs xterm excludes from minimum-contrast adjustment because their
+/// foreground paint forms connected background geometry.
+pub fn treat_glyph_as_background_color(text: &str) -> bool {
+    let Some(codepoint) = text.chars().next().map(u32::from) else {
+        return false;
+    };
+    (0xe0a4..=0xe0d6).contains(&codepoint) || (0x2500..=0x259f).contains(&codepoint)
+}
+
 pub fn color_index(value: &str) -> Option<u8> {
     if value.is_empty() || !value.bytes().all(|b| b.is_ascii_digit()) {
         return None;
@@ -210,7 +321,10 @@ pub fn color_index(value: &str) -> Option<u8> {
 
 /// Parse X11 OSC colors into canonical six-digit hex.
 pub fn osc_color(value: &str) -> Option<String> {
-    if let Some(rest) = value.strip_prefix("rgb:") {
+    if let Some(rest) = value
+        .get(4..)
+        .filter(|_| value.as_bytes()[..4].eq_ignore_ascii_case(b"rgb:"))
+    {
         let channels: Vec<_> = rest.split('/').collect();
         if channels.len() != 3
             || channels
@@ -340,6 +454,8 @@ mod tests {
     fn parses_osc_colors_and_layers_resets() {
         assert_eq!(osc_color("#abc"), Some("#a0b0c0".into()));
         assert_eq!(osc_color("rgb:f/0/8"), Some("#ff0088".into()));
+        assert_eq!(osc_color("RGB:FF/00/00"), Some("#ff0000".into()));
+        assert_eq!(osc_color("rgb:abc/def/123"), Some("#abde12".into()));
         let mut theme = TerminalTheme::default();
         theme.update("rgb(0, 0, 0)", "rgb(255, 255, 255)");
         assert!(theme.osc(4, "1;rgb:f/0/0"));
@@ -361,7 +477,7 @@ mod tests {
 
     #[test]
     fn indexed_palette_covers_ansi_cube_grayscale_and_osc_overrides() {
-        assert_eq!(xterm_indexed_color(1), "#cd0000");
+        assert_eq!(xterm_indexed_color(1), "#cc0000");
         assert_eq!(xterm_indexed_color(16), "#000000");
         assert_eq!(xterm_indexed_color(21), "#0000ff");
         assert_eq!(xterm_indexed_color(232), "#080808");
@@ -369,6 +485,26 @@ mod tests {
         assert!(theme.osc(4, "1;rgb:f/0/0"));
         assert_eq!(theme.indexed_color(1), "#ff0000");
         assert!(theme.osc(104, "1"));
-        assert_eq!(theme.indexed_color(1), "#cd0000");
+        assert_eq!(theme.indexed_color(1), "#cc0000");
+    }
+
+    #[test]
+    fn minimum_contrast_matches_xterm_luminance_steps() {
+        // xterm increases a dark foreground by ten percent of the remaining
+        // white distance until the 4.5:1 oracle ratio is met.
+        assert_eq!(
+            ensure_contrast_ratio([23, 25, 29], [23, 25, 29], 4.5),
+            Some([134, 134, 138])
+        );
+        assert_eq!(ensure_contrast_ratio([0, 0, 0], [255, 255, 255], 4.5), None);
+        assert_eq!(ensure_contrast_ratio([255, 255, 255], [0, 0, 0], 4.5), None);
+    }
+
+    #[test]
+    fn contrast_exemption_covers_powerline_and_box_glyphs() {
+        assert!(treat_glyph_as_background_color("\u{e0b0}"));
+        assert!(treat_glyph_as_background_color("\u{2500}"));
+        assert!(!treat_glyph_as_background_color("x"));
+        assert!(!treat_glyph_as_background_color(""));
     }
 }
