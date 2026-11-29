@@ -21,8 +21,9 @@ pub use control::{
     open_inherited_control_channel,
 };
 pub use environment::{
-    ProxyChildEnvironmentFacts, SENSITIVE_ENV_PATTERN, merge_child_env, proxy_environment_overlay,
-    publish_proxy_child_environment_facts, scrubbed_parent_env, sensitive_env_name,
+    ProxyChildEnvironmentFacts, SENSITIVE_ENV_PATTERN, account_login_shell, merge_child_env,
+    proxy_environment_overlay, publish_proxy_child_environment_facts, scrubbed_parent_env,
+    sensitive_env_name,
 };
 pub use error::{
     SUBPROCESS_ERROR_CODES, SubprocessError, SubprocessErrorCode,

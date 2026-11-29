@@ -8,5 +8,8 @@ publish = false
 [dependencies]
 dsh-prelude = { path = "../../prelude" }
 
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
 [dev-dependencies]
 tokio = { workspace = true }
