@@ -112,6 +112,25 @@ struct InstallControl {
     result: Arc<Mutex<Option<ChangeResult>>>,
 }
 
+/// The profile manifest's `dependencies` field in document order. Oracle
+/// `readBundles` reads only this field — not dev or optional sections — and
+/// the name union preserves its key order.
+fn ordered_dependencies(profile_dir: &Path) -> Result<Vec<(String, String)>, String> {
+    let text = fs::read_to_string(profile_dir.join("package.json")).map_err(|e| e.to_string())?;
+    let value: Value = serde_json::from_str(&text).map_err(|e| e.to_string())?;
+    Ok(value
+        .get("dependencies")
+        .and_then(Value::as_object)
+        .map(|deps| {
+            deps.iter()
+                .filter_map(|(name, spec)| {
+                    spec.as_str().map(|spec| (name.clone(), spec.to_owned()))
+                })
+                .collect()
+        })
+        .unwrap_or_default())
+}
+
 fn leaf_rows(rows: &[Value]) -> Vec<Value> {
     let mut out = Vec::new();
     fn visit(row: &Value, out: &mut Vec<Value>) {
@@ -512,38 +531,88 @@ impl PluginManager {
             .collect())
     }
 
+    /// Oracle `declaredRows`: rows come only from insert operations with group
+    /// containers flattened away, each carrying its live Loader entry id and
+    /// package display metadata when resolvable; non-insert patch ids the rows
+    /// do not declare are the bundle's overrides.
     fn declared_rows(
         &self,
         package_dir: &Path,
         manifest: &dsh_boot_app_boot::units::u093a::ProfileManifest,
-    ) -> Result<Vec<BundleRowInfo>, String> {
+        packages: &PluginPackages,
+    ) -> Result<(Vec<BundleRowInfo>, Vec<String>), String> {
         let Some(bundle) = manifest.bundle().cloned() else {
-            return Ok(Vec::new());
+            return Ok((Vec::new(), Vec::new()));
         };
-        let mut overlays = Vec::new();
+        let mut operations = Vec::new();
         for file in bundle_patch_paths(package_dir, &bundle)? {
             if let Some(rows) = load_optional_patches("dsh", &file)? {
-                overlays.push(rows);
+                operations.extend(rows);
             }
         }
-        let rows = leaf_rows(&compose_entries(&overlays));
-        Ok(rows
+        let insert_ops: Vec<Value> = operations
+            .iter()
+            .filter(|op| op.get("insert").is_some())
+            .cloned()
+            .collect();
+        let composed = leaf_rows(&compose_entries(&[insert_ops]));
+        let live: HashMap<String, PluginEntryId> = self
+            .inventory_entries()
             .into_iter()
-            .filter_map(|row| {
-                let id = row.get("id").and_then(Value::as_str)?.to_owned();
-                let module_name = row
-                    .get("name")
-                    .and_then(Value::as_str)
-                    .unwrap_or("")
+            .map(|entry| {
+                let runtime_id = entry
+                    .entry_id
+                    .rsplit(':')
+                    .next()
+                    .unwrap_or(entry.entry_id.as_str())
                     .to_owned();
-                (!module_name.is_empty()).then_some(BundleRowInfo {
-                    row_id: id,
-                    module_name,
-                    meta: None,
-                    entry_id: None,
-                })
+                (runtime_id, entry.entry_id)
             })
-            .collect())
+            .collect();
+        let base_url = url::Url::from_file_path(package_dir.join("package.json"))
+            .map(|url| url.to_string())
+            .unwrap_or_default();
+        let mut rows = Vec::new();
+        let mut declared = BTreeSet::new();
+        for row in composed {
+            // Group rows are containers without a plugin inventory entry; their
+            // children carry the switches.
+            if row.get("group").and_then(Value::as_bool) == Some(true) {
+                continue;
+            }
+            let Some(id) = row.get("id").and_then(Value::as_str) else {
+                continue;
+            };
+            let Some(module_name) = row.get("name").and_then(Value::as_str) else {
+                continue;
+            };
+            declared.insert(id.to_owned());
+            let entry_id = live.get(id).cloned();
+            let meta = packages
+                .meta_of(module_name, &base_url)
+                .and_then(|meta| serde_json::to_value(meta).ok());
+            rows.push(BundleRowInfo {
+                row_id: id.to_owned(),
+                module_name: module_name.to_owned(),
+                meta,
+                entry_id,
+            });
+        }
+        let mut overrides = Vec::new();
+        let mut seen = BTreeSet::new();
+        for op in &operations {
+            if op.get("insert").is_some() {
+                continue;
+            }
+            let Some(id) = op.get("id").and_then(Value::as_str) else {
+                continue;
+            };
+            if declared.contains(id) || !seen.insert(id.to_owned()) {
+                continue;
+            }
+            overrides.push(id.to_owned());
+        }
+        Ok((rows, overrides))
     }
 
     fn bundle_row_ids(&self, name: &str) -> Vec<String> {
@@ -558,79 +627,145 @@ impl PluginManager {
         let Ok(manifest) = read_profile_manifest("dsh", &package_dir) else {
             return Vec::new();
         };
-        self.declared_rows(&package_dir, &manifest)
-            .map(|rows| rows.into_iter().map(|row| row.row_id).collect())
-            .unwrap_or_default()
+        // Oracle `bundleRows`: every patch operation participates and group
+        // containers keep their ids, unlike the row display projection.
+        let Some(bundle) = manifest.bundle().cloned() else {
+            return Vec::new();
+        };
+        let mut overlays = Vec::new();
+        let mut operations = Vec::new();
+        for file in bundle_patch_paths(&package_dir, &bundle).unwrap_or_default() {
+            if let Ok(Some(rows)) = load_optional_patches("dsh", &file) {
+                operations.extend(rows);
+            }
+        }
+        overlays.push(operations);
+        leaf_rows(&compose_entries(&overlays))
+            .into_iter()
+            .filter_map(|row| row.get("id").and_then(Value::as_str).map(str::to_owned))
+            .collect()
     }
 
     /// Read installed, installation-provided, and injected Official catalog bundles.
+    ///
+    /// Oracle `readBundles` semantics: the name union keeps document order —
+    /// selected bundles, then the profile manifest's `dependencies`, then the
+    /// installation's, then the catalog — and a non-bundle package is listed
+    /// only while it is selected or catalog-offered, never merely because the
+    /// installation ships it as a plain dependency.
     pub fn list_bundles(&self) -> Result<Vec<BundleInfo>, String> {
         let manifest = read_profile_manifest("dsh", &self.config.profile_dir)?;
         let selected = manifest.bundles();
-        let recorded = direct_dependencies(&manifest);
+        let recorded = ordered_dependencies(&self.config.profile_dir)?;
+        let recorded_specs: BTreeMap<String, String> = recorded.iter().cloned().collect();
         let installation: Value = serde_json::from_str(
             &fs::read_to_string(&self.config.install_anchor).map_err(|e| e.to_string())?,
         )
         .map_err(|e| e.to_string())?;
-        let installation_dependencies = installation
+        let installation_dependencies: Vec<String> = installation
             .get("dependencies")
             .and_then(Value::as_object)
-            .cloned()
+            .map(|deps| deps.keys().cloned().collect())
             .unwrap_or_default();
+        let installation_names: BTreeSet<&str> = installation_dependencies
+            .iter()
+            .map(String::as_str)
+            .collect();
         let catalog: BTreeMap<String, OfficialCatalogEntry> = self
             .config
             .official_catalog
             .iter()
             .map(|entry| (entry.package_name.clone(), entry.clone()))
             .collect();
-        let mut names = BTreeSet::new();
-        names.extend(selected.iter().cloned());
-        names.extend(recorded.keys().cloned());
-        names.extend(installation_dependencies.keys().cloned());
-        names.extend(catalog.keys().cloned());
+        let mut names: Vec<String> = Vec::new();
+        let mut seen = BTreeSet::new();
+        for name in selected
+            .iter()
+            .cloned()
+            .chain(recorded.iter().map(|(name, _)| name.clone()))
+            .chain(installation_dependencies.iter().cloned())
+            .chain(
+                self.config
+                    .official_catalog
+                    .iter()
+                    .map(|entry| entry.package_name.clone()),
+            )
+        {
+            if seen.insert(name.clone()) {
+                names.push(name);
+            }
+        }
         let exemptions = read_profile_version_exemptions(&self.config.profile_dir);
         let packages = PluginPackages::new(PluginPackagesConfig { resolution: None });
         let mut bundles = Vec::new();
         for name in names {
-            let installed = recorded.contains_key(&name);
+            let installed = recorded_specs.contains_key(&name);
             let optional = self.config.optional_bundles.contains(&name);
             let enabled = selected.contains(&name);
-            let shipped = installation_dependencies.contains_key(&name);
+            let shipped = installation_names.contains(name.as_str());
             let offered = catalog.get(&name);
             let official = optional || offered.is_some();
-            let owned = installed && !shipped;
-            let removable = owned || (enabled && !installed && !shipped);
-            let mut error = None;
+            let catalog_meta = offered.and_then(|entry| entry.meta.clone());
             let mut install_target = None;
-            let mut listed_by_default = None;
-            let mut availability = BundleAvailability::Missing;
-            let mut version = None;
-            let mut description = None;
-            let mut rows = Vec::new();
-            let mut meta = offered.and_then(|entry| entry.meta.clone());
-            if let Some(entry) = offered {
+            let mut target_error = None;
+            if offered.is_some() {
                 match official_bundle_install_target(
                     &name,
                     &self.config.install_anchor,
                     &self.config.runtime_version,
                 ) {
                     Ok(target) => install_target = Some(target),
-                    Err(target_error) => error = Some(ManagementError::operation(target_error)),
-                }
-                if !installed && !shipped {
-                    if let Err(platform) = assert_bundle_platform(
-                        entry.platforms.as_ref(),
-                        crate::units::u094c::run_tree::node_platform(),
-                    ) {
-                        error = Some(ManagementError {
-                            code: ManagementErrorCode::UnsupportedPlatform,
-                            diagnostic: Some(platform),
-                            incompatible: None,
-                        });
-                        listed_by_default = Some(false);
-                    }
+                    Err(error) => target_error = Some(ManagementError::operation(error)),
                 }
             }
+            if offered.is_some() && !installed && !shipped {
+                // An offered bundle the installation does not carry is listed
+                // from its catalog metadata alone, without a manifest read.
+                let mut error = None;
+                let mut listed_by_default = None;
+                if let Some(entry) = offered
+                    && let Err(platform) = assert_bundle_platform(
+                        entry.platforms.as_ref(),
+                        crate::units::u094c::run_tree::node_platform(),
+                    )
+                {
+                    error = Some(ManagementError {
+                        code: ManagementErrorCode::UnsupportedPlatform,
+                        diagnostic: Some(platform),
+                        incompatible: None,
+                    });
+                    listed_by_default = Some(false);
+                }
+                if error.is_none() {
+                    error = target_error;
+                }
+                if error.is_none() && enabled {
+                    error = Some(ManagementError::new(ManagementErrorCode::NotBundle));
+                }
+                bundles.push(BundleInfo {
+                    name,
+                    official,
+                    availability: BundleAvailability::Missing,
+                    install_target,
+                    version: None,
+                    meta: catalog_meta,
+                    description: None,
+                    listed_by_default,
+                    enabled,
+                    installed,
+                    source: None,
+                    optional,
+                    removable: enabled,
+                    update: None,
+                    read_only_reason: None,
+                    error,
+                    rows: Vec::new(),
+                    overrides: Vec::new(),
+                });
+                continue;
+            }
+            let owned = installed && !shipped;
+            let removable = owned || (enabled && !installed && !shipped);
             let package_dir = resolve_bundle_dir(
                 "dsh",
                 &name,
@@ -638,77 +773,142 @@ impl PluginManager {
                 &self.config.profile_dir,
             )
             .ok();
-            if let Some(package_dir) = package_dir.clone() {
-                if let Ok(info) = read_profile_manifest("dsh", &package_dir) {
-                    availability = if shipped {
-                        BundleAvailability::Installation
+            let info = package_dir
+                .as_ref()
+                .and_then(|dir| read_profile_manifest("dsh", dir).ok());
+            let is_bundle = info
+                .as_ref()
+                .and_then(|info| info.bundle())
+                .and_then(|bundle| bundle.get("patch"))
+                .is_some();
+            if !is_bundle {
+                // A dependency without a bundle patch is listed, as a
+                // `not-bundle` problem, only while it is selected or offered.
+                if enabled || offered.is_some() {
+                    let availability = if info.is_some() {
+                        if shipped {
+                            BundleAvailability::Installation
+                        } else {
+                            BundleAvailability::Profile
+                        }
                     } else {
-                        BundleAvailability::Profile
+                        BundleAvailability::Missing
                     };
-                    if info.bundle().is_some() {
-                        if meta.is_none() {
-                            meta = url::Url::from_file_path(package_dir.join("package.json"))
-                                .ok()
-                                .and_then(|parent| packages.meta_of(&name, parent.as_str()))
-                                .and_then(|meta| serde_json::to_value(meta).ok());
-                        }
-                        version = info.version.clone();
-                        description = info
-                            .extra
-                            .get("description")
-                            .and_then(Value::as_str)
-                            .filter(|text| !text.is_empty())
-                            .map(str::to_owned);
-                        if let Some(listed) = info
-                            .bundle()
-                            .and_then(|bundle| bundle.get("listedByDefault"))
-                            .and_then(Value::as_bool)
-                        {
-                            listed_by_default = Some(listed);
-                        }
-                        match evaluate_plugin_compatibility(
-                            &serde_json::to_value(&info).unwrap_or(Value::Null),
-                            &exemptions,
-                            &self.config.runtime_version,
-                        ) {
-                            Ok(Some(issue)) if !issue.exempted => {
-                                error = Some(ManagementError {
-                                    code: ManagementErrorCode::IncompatibleVersion,
-                                    diagnostic: None,
-                                    incompatible: Some(vec![IncompatiblePlugin {
-                                        name: issue.name,
-                                        version: issue.version,
-                                        runtime_version: issue.runtime_version,
-                                        requirements: issue.requirements,
-                                    }]),
-                                });
-                            }
-                            Ok(_) => {}
-                            Err(problem) => error = Some(ManagementError::operation(problem)),
-                        }
-                        if let Err(platform) = assert_bundle_platform(
-                            info.bundle().and_then(|bundle| bundle.get("platforms")),
-                            crate::units::u094c::run_tree::node_platform(),
-                        ) {
-                            error = Some(ManagementError {
-                                code: ManagementErrorCode::UnsupportedPlatform,
-                                diagnostic: Some(platform),
-                                incompatible: None,
-                            });
-                            listed_by_default = Some(false);
-                        }
-                        rows = self.declared_rows(&package_dir, &info).unwrap_or_default();
-                    } else if enabled || offered.is_some() {
-                        error =
-                            error.or(Some(ManagementError::new(ManagementErrorCode::NotBundle)));
-                    }
+                    let error =
+                        target_error.or(Some(ManagementError::new(ManagementErrorCode::NotBundle)));
+                    bundles.push(BundleInfo {
+                        name,
+                        official,
+                        availability,
+                        install_target,
+                        version: None,
+                        meta: catalog_meta,
+                        description: None,
+                        listed_by_default: None,
+                        enabled,
+                        installed,
+                        source: None,
+                        optional,
+                        removable,
+                        update: None,
+                        read_only_reason: None,
+                        error,
+                        rows: Vec::new(),
+                        overrides: Vec::new(),
+                    });
                 }
-            } else if enabled || offered.is_some() {
-                error = error.or(Some(ManagementError::new(ManagementErrorCode::NotBundle)));
-            }
-            if !(enabled || installed || optional || offered.is_some() || shipped) {
                 continue;
             }
+            let (Some(package_dir), Some(info)) = (package_dir, info) else {
+                continue;
+            };
+            let availability = if shipped {
+                BundleAvailability::Installation
+            } else {
+                BundleAvailability::Profile
+            };
+            let mut version = info.version.clone();
+            let mut listed_by_default = info
+                .bundle()
+                .and_then(|bundle| bundle.get("listedByDefault"))
+                .and_then(Value::as_bool);
+            // A bundle the runtime cannot carry is reported through the catch-shaped
+            // row: catalog metadata and version, no rows, and the failure as `error`.
+            let mut compatibility_error = None;
+            match evaluate_plugin_compatibility(
+                &serde_json::to_value(&info).unwrap_or(Value::Null),
+                &exemptions,
+                &self.config.runtime_version,
+            ) {
+                Ok(Some(issue)) if !issue.exempted => {
+                    compatibility_error = Some(ManagementError {
+                        code: ManagementErrorCode::IncompatibleVersion,
+                        diagnostic: None,
+                        incompatible: Some(vec![IncompatiblePlugin {
+                            name: issue.name,
+                            version: issue.version,
+                            runtime_version: issue.runtime_version,
+                            requirements: issue.requirements,
+                        }]),
+                    });
+                }
+                Ok(_) => {}
+                Err(problem) => compatibility_error = Some(ManagementError::operation(problem)),
+            }
+            if let Some(failure) = compatibility_error {
+                if enabled || installed || optional || offered.is_some() {
+                    let error = target_error.or(Some(failure));
+                    bundles.push(BundleInfo {
+                        name,
+                        official,
+                        availability,
+                        install_target,
+                        version: version.take(),
+                        meta: catalog_meta,
+                        description: None,
+                        listed_by_default,
+                        enabled,
+                        installed,
+                        source: None,
+                        optional,
+                        removable,
+                        update: None,
+                        read_only_reason: None,
+                        error,
+                        rows: Vec::new(),
+                        overrides: Vec::new(),
+                    });
+                }
+                continue;
+            }
+            let mut error = target_error;
+            let meta = match catalog_meta {
+                Some(meta) => Some(meta),
+                None => url::Url::from_file_path(package_dir.join("package.json"))
+                    .ok()
+                    .and_then(|parent| packages.meta_of(&name, parent.as_str()))
+                    .and_then(|meta| serde_json::to_value(meta).ok()),
+            };
+            let description = info
+                .extra
+                .get("description")
+                .and_then(Value::as_str)
+                .filter(|text| !text.is_empty())
+                .map(str::to_owned);
+            if let Err(platform) = assert_bundle_platform(
+                info.bundle().and_then(|bundle| bundle.get("platforms")),
+                crate::units::u094c::run_tree::node_platform(),
+            ) {
+                error = Some(ManagementError {
+                    code: ManagementErrorCode::UnsupportedPlatform,
+                    diagnostic: Some(platform),
+                    incompatible: None,
+                });
+                listed_by_default = Some(false);
+            }
+            let (rows, overrides) = self
+                .declared_rows(&package_dir, &info, &packages)
+                .unwrap_or_default();
             let read_only = if rows
                 .iter()
                 .any(|row| self.config.protected_plugins.contains(&row.module_name))
@@ -720,7 +920,7 @@ impl PluginManager {
             let source = owned.then(|| {
                 dependency_spec(
                     &name,
-                    &recorded[&name],
+                    &recorded_specs[&name],
                     &self.config.profile_dir,
                     version.as_deref().map(|_| name.as_str()),
                 )
@@ -737,7 +937,7 @@ impl PluginManager {
                 availability,
                 install_target,
                 version,
-                meta: meta.take(),
+                meta,
                 description,
                 listed_by_default,
                 enabled,
@@ -749,7 +949,7 @@ impl PluginManager {
                 read_only_reason: read_only,
                 error,
                 rows,
-                overrides: Vec::new(),
+                overrides,
             });
         }
         Ok(bundles)
@@ -2100,9 +2300,10 @@ impl OfficialCatalogFacade for RustOfficialCatalog {
     }
 
     fn optional_bundles(&self) -> BTreeSet<String> {
+        // Oracle `optional` is strictly OPTIONAL_BUNDLES membership; on-demand
+        // catalog bundles are offered through the catalog instead.
         dsh_util_official_bundles::units::u072b::OPTIONAL_BUNDLES
             .iter()
-            .chain(dsh_util_official_bundles::units::u072b::ON_DEMAND_BUNDLES)
             .map(|name| (*name).to_owned())
             .collect()
     }
