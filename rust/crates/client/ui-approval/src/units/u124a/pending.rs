@@ -98,6 +98,16 @@ pub enum ApprovalDecision {
     Rejected,
 }
 
+impl ApprovalDecision {
+    /// Exact wire string returned to the Host approval waterfall.
+    pub const fn wire_value(self) -> &'static str {
+        match self {
+            Self::AllowedOnce => "allowed-once",
+            Self::Rejected => "rejected",
+        }
+    }
+}
+
 /// Requester-owned localized presentation text with an English fallback.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LocalizedReason {
@@ -120,7 +130,11 @@ pub struct ApprovalPresentationRequest {
 /// Terminal non-decision outcomes of a pending approval.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PendingApprovalError {
-    Delegated,
+    /// Instance-private waterfall delegation sentinel. The token prevents one
+    /// pending request from recognizing another request's sentinel as its own.
+    Delegated {
+        token: u64,
+    },
     Aborted(String),
     AlreadySettled(String),
 }
@@ -128,7 +142,7 @@ pub enum PendingApprovalError {
 impl std::fmt::Display for PendingApprovalError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::Delegated => write!(f, "pending approval delegated"),
+            Self::Delegated { .. } => write!(f, "pending approval delegated"),
             Self::Aborted(reason) => write!(f, "approval request was aborted: {reason}"),
             Self::AlreadySettled(key) => write!(f, "pending approval {key} is already settled"),
         }
@@ -140,6 +154,7 @@ impl std::error::Error for PendingApprovalError {}
 pub type PendingApprovalResult = Result<ApprovalDecision, PendingApprovalError>;
 
 static NEXT_APPROVAL_KEY: AtomicU64 = AtomicU64::new(0);
+static NEXT_DELEGATION_TOKEN: AtomicU64 = AtomicU64::new(0);
 
 enum Settlement {
     Pending(oneshot::Sender<PendingApprovalResult>),
@@ -159,6 +174,7 @@ pub struct PendingApproval {
     pub display_reason: Option<LocalizedReason>,
     settlement: Rc<RefCell<Settlement>>,
     abort_registration: Rc<RefCell<Option<ApprovalAbortRegistration>>>,
+    delegation_token: u64,
 }
 
 impl PendingApproval {
@@ -168,6 +184,7 @@ impl PendingApproval {
         request: ApprovalPresentationRequest,
     ) -> (Self, oneshot::Receiver<PendingApprovalResult>) {
         let sequence = NEXT_APPROVAL_KEY.fetch_add(1, Ordering::Relaxed) + 1;
+        let delegation_token = NEXT_DELEGATION_TOKEN.fetch_add(1, Ordering::Relaxed) + 1;
         let (sender, receiver) = oneshot::channel();
         let settlement = Rc::new(RefCell::new(Settlement::Pending(sender)));
         let abort_registration = Rc::new(RefCell::new(None));
@@ -192,6 +209,7 @@ impl PendingApproval {
                 display_reason: request.display_reason,
                 settlement,
                 abort_registration,
+                delegation_token,
             },
             receiver,
         )
@@ -212,7 +230,9 @@ impl PendingApproval {
         if !self.answerable() {
             return;
         }
-        let _ = self.finish(Err(PendingApprovalError::Delegated));
+        let _ = self.finish(Err(PendingApprovalError::Delegated {
+            token: self.delegation_token,
+        }));
     }
 
     /// End an unanswered presentation when transport, scope, or plugin lifetime ends.
@@ -223,8 +243,12 @@ impl PendingApproval {
         let _ = self.finish(Err(PendingApprovalError::Aborted(reason.into())));
     }
 
-    pub fn is_delegation(error: &PendingApprovalError) -> bool {
-        matches!(error, PendingApprovalError::Delegated)
+    /// Whether this rejection is this instance's private delegation sentinel.
+    pub fn is_delegation(&self, error: &PendingApprovalError) -> bool {
+        matches!(
+            error,
+            PendingApprovalError::Delegated { token } if *token == self.delegation_token
+        )
     }
 
     fn finish(&self, result: PendingApprovalResult) -> Result<(), PendingApprovalError> {
@@ -284,10 +308,19 @@ mod tests {
         let (pending, result) = PendingApproval::new("s", ApprovalPresentationRequest::default());
         pending.delegate();
         let outcome = result.now_or_never().expect("settled").expect("sent");
-        assert_eq!(outcome, Err(PendingApprovalError::Delegated));
-        assert!(PendingApproval::is_delegation(
-            &PendingApprovalError::Delegated
-        ));
+        let error = outcome.expect_err("delegation");
+        assert!(matches!(error, PendingApprovalError::Delegated { .. }));
+        assert!(pending.is_delegation(&error));
+
+        let (other, _) = PendingApproval::new("s", ApprovalPresentationRequest::default());
+        assert!(!other.is_delegation(&error));
+        other.abort("cleanup");
+    }
+
+    #[test]
+    fn decisions_have_exact_wire_values() {
+        assert_eq!(ApprovalDecision::AllowedOnce.wire_value(), "allowed-once");
+        assert_eq!(ApprovalDecision::Rejected.wire_value(), "rejected");
     }
 
     #[test]
