@@ -69,18 +69,6 @@ fn row_target(row: &ProviderRow) -> ProviderIdentity {
     }
 }
 
-fn key_configured(row: &ProviderRow) -> bool {
-    if row.api_key_env.is_some() {
-        row.credential
-            .as_ref()
-            .is_some_and(|credential| credential.configured)
-    } else {
-        row.derived_credential
-            .as_ref()
-            .is_some_and(|credential| credential.configured)
-    }
-}
-
 fn needs_setup(row: &ProviderRow, any_usable: bool) -> bool {
     !any_usable
         && row.entry.declaration.provider != "deepseek-account"
@@ -148,6 +136,111 @@ fn small_button(
             }
         });
     node
+}
+
+/// Compact row-action button geometry shared by Edit and Remove.
+///
+/// This is the oracle's `.rowActions .secondaryButton` / `.dangerButton`:
+/// 28px high with 10px inline padding, small radius, and no border on the
+/// destructive ghost action.
+fn row_button(
+    id: impl Into<gpui::ElementId>,
+    label: String,
+    disabled: bool,
+    danger: bool,
+    cx: &App,
+    action: impl Fn(&mut Window, &mut App) + 'static,
+) -> gpui::Stateful<gpui::Div> {
+    let p = cx.theme().palette;
+    let action = Rc::new(action);
+    let click = action.clone();
+    let key = action.clone();
+    let mut node = div()
+        .id(id)
+        .flex()
+        .items_center()
+        .justify_center()
+        .h(px(28.))
+        .px(px(10.))
+        .rounded(px(radius::SM))
+        .text_size(px(12.))
+        .line_height(px(18.))
+        .text_color(if danger {
+            p.alias_state_error_primary
+        } else {
+            p.alias_label_primary
+        })
+        .child(label);
+    if !danger {
+        node = node.border(px(0.5)).border_color(p.alias_border_l3);
+    }
+    if disabled {
+        return node.opacity(0.4);
+    }
+    node.cursor_pointer()
+        .focusable()
+        .tab_stop(true)
+        .focus_ring(cx)
+        .hover(move |style| {
+            style.bg(if danger {
+                p.alias_interactive_bg_hover_danger
+            } else {
+                p.alias_interactive_bg_hover_solid
+            })
+        })
+        .on_click(move |_, window, cx| click(window, cx))
+        .on_key_down(move |event, window, cx| {
+            if !event.is_held && matches!(event.keystroke.key.as_str(), "enter" | "space") {
+                cx.stop_propagation();
+                key(window, cx);
+            }
+        })
+}
+
+fn add_provider_button(
+    id: impl Into<gpui::ElementId>,
+    label: String,
+    disabled: bool,
+    cx: &App,
+    action: impl Fn(&mut Window, &mut App) + 'static,
+) -> gpui::Stateful<gpui::Div> {
+    let p = cx.theme().palette;
+    let action = Rc::new(action);
+    let click = action.clone();
+    let key = action.clone();
+    let node = div()
+        .id(id)
+        .flex()
+        .w_full()
+        .min_w(px(180.))
+        .items_center()
+        .justify_center()
+        .gap(px(6.))
+        .h(px(44.))
+        .rounded(px(radius::LG))
+        .border(px(1.))
+        .border_dashed()
+        .border_color(p.alias_border_l3)
+        .text_size(px(14.))
+        .line_height(px(22.))
+        .text_color(p.alias_label_primary)
+        .child(icon("plus-outline").size(14.))
+        .child(label);
+    if disabled {
+        return node.opacity(0.4);
+    }
+    node.cursor_pointer()
+        .focusable()
+        .tab_stop(true)
+        .focus_ring(cx)
+        .hover(move |style| style.bg(p.alias_interactive_bg_hover))
+        .on_click(move |_, window, cx| click(window, cx))
+        .on_key_down(move |event, window, cx| {
+            if !event.is_held && matches!(event.keystroke.key.as_str(), "enter" | "space") {
+                cx.stop_propagation();
+                key(window, cx);
+            }
+        })
 }
 
 fn field_label(text: String, cx: &App) -> gpui::Div {
@@ -300,6 +393,8 @@ impl ModelsSettingsSection {
                 ProviderProfileEditorOptions {
                     provider: route.provider.clone(),
                     display_name: route.display_name.clone(),
+                    hide_title: self.add_open && !setup,
+                    chromeless: setup || self.add_open,
                     declared: route.declared,
                     namespace,
                     settings_path: route.settings_path.clone(),
@@ -513,10 +608,11 @@ impl ModelsSettingsSection {
             let mut card = div()
                 .flex()
                 .flex_col()
-                .gap(px(8.))
-                .py(px(12.))
-                .border_b(px(0.5))
-                .border_color(p.alias_border_l2);
+                .gap(px(14.))
+                .py(px(14.))
+                .px(px(16.))
+                .rounded(px(radius::LG))
+                .bg(p.alias_bg_module_platform);
             if let Some(error) = &route.error {
                 card = card.child(error_text(error.clone(), cx));
             }
@@ -525,7 +621,7 @@ impl ModelsSettingsSection {
             }
             return card;
         }
-        let mut identity = div().flex().items_center().gap(px(8.)).min_w(px(0.)).child(
+        let mut identity = div().flex().items_center().gap(px(6.)).min_w(px(0.)).child(
             div()
                 .text_size(px(14.))
                 .line_height(px(22.))
@@ -536,11 +632,14 @@ impl ModelsSettingsSection {
         if route.declared == Some(true) {
             identity = identity.child(
                 div()
+                    .flex_none()
                     .px(px(6.))
-                    .py(px(2.))
-                    .rounded(px(radius::PILL))
-                    .bg(p.alias_interactive_bg_hover)
+                    .py(px(1.))
+                    .rounded(px(radius::XS))
+                    .border(px(0.5))
+                    .border_color(p.alias_border_l3)
                     .text_size(px(11.))
+                    .line_height(px(16.))
                     .text_color(p.alias_label_secondary)
                     .child(copy.text("customTag")),
             );
@@ -549,19 +648,26 @@ impl ModelsSettingsSection {
             identity = identity.child(
                 div()
                     .flex()
+                    .flex_none()
                     .items_center()
-                    .gap(px(5.))
-                    .text_size(px(12.))
-                    .text_color(p.alias_label_secondary)
-                    .child(icon("check-outline").size(12.).color(p.alias_brand_primary))
+                    .gap(px(6.))
+                    .text_size(px(13.))
+                    .line_height(px(20.))
+                    .text_color(p.alias_state_success_primary)
+                    .child(
+                        div()
+                            .size(px(8.))
+                            .rounded(px(radius::PILL))
+                            .bg(p.alias_state_success_primary),
+                    )
                     .child(copy.text("accountSignedIn")),
             );
-        } else if credential_configured || key_configured(row) {
+        } else if credential_configured {
             identity = identity.child(
                 div()
                     .size(px(8.))
                     .rounded(px(radius::PILL))
-                    .bg(p.alias_brand_primary),
+                    .bg(p.alias_state_success_primary),
             );
         } else if credential_missing {
             identity = identity.child(
@@ -571,10 +677,10 @@ impl ModelsSettingsSection {
                     .bg(p.alias_state_error_primary),
             );
         }
-        let mut actions = div().flex().items_center().gap(px(8.));
+        let mut actions = div().flex().items_center().gap(px(4.)).ml_auto();
         if route.provider != "deepseek-account" {
             let edit_provider = provider.clone();
-            actions = actions.child(small_button(
+            actions = actions.child(row_button(
                 gpui::ElementId::Name(format!("models-edit-{provider}").into()),
                 copy.text("edit"),
                 !open && state.status != ModelsStatus::Ready,
@@ -592,7 +698,7 @@ impl ModelsSettingsSection {
         }
         if row.removable {
             let remove_target = target.clone();
-            actions = actions.child(small_button(
+            actions = actions.child(row_button(
                 gpui::ElementId::Name(format!("models-remove-{provider}").into()),
                 copy.text("remove"),
                 !state.writable || state.status != ModelsStatus::Ready,
@@ -611,16 +717,18 @@ impl ModelsSettingsSection {
             .flex()
             .flex_col()
             .w_full()
-            .gap(px(8.))
+            .gap(px(16.))
             .py(px(12.))
-            .border_b(px(0.5))
-            .border_color(p.alias_border_l2)
+            .px(px(14.))
+            .rounded(px(radius::XL))
+            .border(px(0.5))
+            .border_color(p.alias_border_l4)
+            .bg(p.alias_bg_layer_2)
             .child(
                 div()
                     .flex()
                     .items_center()
-                    .justify_between()
-                    .gap(px(12.))
+                    .gap(px(10.))
                     .child(identity)
                     .child(actions),
             );
@@ -641,27 +749,34 @@ impl Render for ModelsSettingsSection {
         let state = self.store.snapshot();
         let p = cx.theme().palette;
         let copy = ModelsCopy::current(cx);
-        let mut section = div().flex().flex_col().w_full().gap(px(12.)).child(
-            div()
-                .flex()
-                .flex_col()
-                .gap(px(4.))
-                .child(
-                    div()
-                        .text_size(px(15.))
-                        .line_height(px(22.))
-                        .font_weight(FontWeight::MEDIUM)
-                        .text_color(p.alias_label_primary)
-                        .child(copy.text("title")),
-                )
-                .child(
-                    div()
-                        .text_size(px(13.))
-                        .line_height(px(20.))
-                        .text_color(p.alias_label_secondary)
-                        .child(copy.text("intro")),
-                ),
-        );
+        let mut section = div()
+            .flex()
+            .flex_col()
+            .w_full()
+            .max_w(px(720.))
+            .gap(px(24.))
+            .text_color(p.alias_label_primary)
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(4.))
+                    .child(
+                        div()
+                            .text_size(px(16.))
+                            .line_height(px(24.))
+                            .font_weight(FontWeight::MEDIUM)
+                            .text_color(p.alias_label_primary)
+                            .child(copy.text("title")),
+                    )
+                    .child(
+                        div()
+                            .text_size(px(14.))
+                            .line_height(px(22.))
+                            .text_color(p.alias_label_tertiary)
+                            .child(copy.text("intro")),
+                    ),
+            );
         if state.status == ModelsStatus::Error {
             let weak = cx.weak_entity();
             return section
@@ -696,7 +811,8 @@ impl Render for ModelsSettingsSection {
             section = section.child(
                 div()
                     .text_size(px(12.))
-                    .text_color(p.alias_label_secondary)
+                    .line_height(px(18.))
+                    .text_color(p.alias_state_warn_label)
                     .child(copy.text("readOnly")),
             );
         }
@@ -716,7 +832,8 @@ impl Render for ModelsSettingsSection {
             section = section.child(
                 div()
                     .text_size(px(12.))
-                    .text_color(p.alias_brand_primary)
+                    .line_height(px(18.))
+                    .text_color(p.alias_state_success_primary)
                     .child(provider_copy(copy.text("savedProvider"), &target)),
             );
         }
@@ -727,7 +844,7 @@ impl Render for ModelsSettingsSection {
             .filter(|row| row.configured)
             .cloned()
             .collect();
-        let mut rows = div().flex().flex_col().w_full();
+        let mut rows = div().flex().flex_col().w_full().gap(px(12.));
         for row in &configured {
             rows = rows.child(self.render_row(row, any_usable, window, cx));
         }
@@ -752,11 +869,10 @@ impl Render for ModelsSettingsSection {
             let mut add = div()
                 .flex()
                 .flex_col()
-                .gap(px(10.))
-                .p(px(12.))
+                .gap(px(14.))
+                .py(px(14.))
+                .px(px(16.))
                 .rounded(px(radius::LG))
-                .border(px(0.5))
-                .border_color(p.alias_border_l3)
                 .bg(p.alias_bg_module_platform);
             let catalog_available = !addable.is_empty();
             let both = catalog_available && custom_available;
@@ -808,7 +924,8 @@ impl Render for ModelsSettingsSection {
             add = add.child(
                 div()
                     .text_size(px(12.))
-                    .text_color(p.alias_label_secondary)
+                    .line_height(px(18.))
+                    .text_color(p.alias_label_tertiary)
                     .child(copy.text(if self.add_catalog_mode {
                         "addCatalogHint"
                     } else {
@@ -903,11 +1020,10 @@ impl Render for ModelsSettingsSection {
             section = section.child(add);
         } else if !addable.is_empty() || custom_available {
             let weak = cx.weak_entity();
-            section = section.child(div().w_full().child(small_button(
+            section = section.child(div().flex().w_full().child(add_provider_button(
                 "models-add",
-                format!("+ {}", copy.text("add")),
+                copy.text("add"),
                 !state.writable || state.status != ModelsStatus::Ready,
-                false,
                 cx,
                 move |window, cx| {
                     let _ = weak.update(cx, |view, cx| {
