@@ -22,7 +22,14 @@ dsh-host-directory-picker-native = { path = "../../crates/host/directory-picker-
 dsh-host-frontend-static = { path = "../../crates/host/frontend-static" }
 dsh-host-webserver = { path = "../../crates/host/webserver" }
 dsh-interaction-commands = { path = "../../crates/interaction/commands" }
+dsh-feedback-command-feedback = { path = "../../crates/feedback/command-feedback" }
+dsh-fs-fs = { path = "../../crates/fs/fs" }
+dsh-fs-fs-local = { path = "../../crates/fs/fs-local" }
+dsh-fs-fs-observation-policy = { path = "../../crates/fs/fs-observation-policy" }
+dsh-fs-tool-fs = { path = "../../crates/fs/tool-fs" }
+dsh-fs-tool-fs-search = { path = "../../crates/fs/tool-fs-search" }
 dsh-core = { path = "../../crates/core" }
+dsh-core-agent = { path = "../../crates/core/agent" }
 dsh-core-agent-default-model = { path = "../../crates/core/agent-default-model" }
 dsh-core-session = { path = "../../crates/core/session" }
 dsh-core-tools = { path = "../../crates/core/tools" }
