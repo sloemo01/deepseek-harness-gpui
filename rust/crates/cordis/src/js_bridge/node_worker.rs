@@ -2160,13 +2160,7 @@ function resolveEventDispatch(type, args) {
       // listener's activation, not to whichever provider activation emitted
       // the service binding.
       return function (...args) {
-        const previous = currentActivation;
-        currentActivation = hook.activation;
-        try {
-          return Reflect.apply(hook.callback, this, args);
-        } finally {
-          currentActivation = previous;
-        }
+        return activationContext.run(hook.activation, () => Reflect.apply(hook.callback, this, args));
       };
     });
   return [thisArg, callbacks, name];
@@ -2175,7 +2169,7 @@ function resolveEventDispatch(type, args) {
 function registerEventListener(name, listener, options, ctx) {
   if (typeof listener !== 'function') return () => false;
   const normalized = normalizeListenerOptions(options);
-  const hook = { ctx, callback: listener, activation: currentActivation, ...normalized };
+  const hook = { ctx, callback: listener, activation: activationContext.getStore(), ...normalized };
   const hooks = lifecycleListeners.get(name) ?? [];
   if (!lifecycleListeners.has(name)) lifecycleListeners.set(name, hooks);
   if (normalized.prepend) hooks.unshift(hook);
@@ -2870,7 +2864,7 @@ function makeCommandsProjection() {
       const callbackId = `command-cb-${nextCallbackId++}`;
       commandCallbacks.set(callbackId, definition);
       registrations.set(definition.name, { definition, callbackId });
-      const activation = currentActivation;
+      const activation = activationContext.getStore();
       if (activation) {
         activation.commandCaptures.push({
           callbackId,
@@ -6777,6 +6771,20 @@ mod tests {
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::time::{SystemTime, UNIX_EPOCH};
 
+    #[tokio::test]
+    async fn eval_installs_session_projection_listeners_without_an_activation() {
+        let bridge = NodeJsBridge::default();
+        let scope = EvalScope {
+            service_names: vec!["sessionProjections".to_owned()],
+            ..EvalScope::default()
+        };
+        let result = bridge
+            .eval_expression("typeof ctx.sessionProjections.register", &scope)
+            .await
+            .unwrap();
+        assert_eq!(result, EvalValue::Value(serde_json::json!("function")));
+    }
+
     fn probe_dir(label: &str) -> PathBuf {
         static COUNTER: AtomicUsize = AtomicUsize::new(0);
         let nonce = COUNTER.fetch_add(1, Ordering::Relaxed);
@@ -7155,8 +7163,8 @@ try {
 "#,
         ]
         .concat();
-        let shim_json = serde_json::to_string(ELECTRON_SHIM_CJS)
-            .expect("electron shim source is valid utf-8");
+        let shim_json =
+            serde_json::to_string(ELECTRON_SHIM_CJS).expect("electron shim source is valid utf-8");
         let script = format!("{WORKER_SCRIPT}\n{driver}")
             .replace("__DSH_ELECTRON_SHIM_SOURCE_JSON__", &shim_json);
         let output = std::process::Command::new("node")
@@ -7170,7 +7178,7 @@ try {
             String::from_utf8_lossy(&output.stderr)
         );
         assert!(
-            String::from_utf8_lossy(&output.stdout).contains("worker-memory-assertions-passed")
+            String::from_utf8_lossy(&output.stderr).contains("worker-memory-assertions-passed")
         );
     }
 }
