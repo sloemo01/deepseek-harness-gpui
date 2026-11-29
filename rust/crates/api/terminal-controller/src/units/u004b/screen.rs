@@ -409,6 +409,22 @@ impl TerminalEmulator {
         }
     }
 
+    /// Release retained screen storage at terminal close. Rust drops memory
+    /// automatically, but marks and attachments can retain the shared terminal
+    /// state after process close; truncation here provides the xterm dispose
+    /// oracle's resource-release guarantee instead of keeping bounded scrollback
+    /// alive for those external references.
+    pub fn dispose(&mut self) {
+        self.normal.rows = Vec::new();
+        self.alternate.rows = Vec::new();
+        self.normal.rows.shrink_to_fit();
+        self.alternate.rows.shrink_to_fit();
+        self.normal.origin = 0;
+        self.alternate.origin = 0;
+        self.parser = ParserState::Ground;
+        self.saved_cursor = None;
+    }
+
     /// Write decoded terminal output. The parser is incremental; incomplete sequences remain pending.
     pub fn write(&mut self, data: &str) {
         for character in data.chars() {
