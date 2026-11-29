@@ -2189,6 +2189,7 @@ dependencies = [
  "base64 0.22.1",
  "bytes",
  "dsh-api-gateway",
+ "dsh-api-remotes",
  "dsh-api-session-controller",
  "dsh-api-settings-controller",
  "dsh-api-terminal-controller",
