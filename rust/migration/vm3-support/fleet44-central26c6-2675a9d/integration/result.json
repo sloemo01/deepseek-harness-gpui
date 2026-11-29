@@ -1,0 +1,20 @@
+{
+  "central": "26c6a2164e6d1a6b3c4324738349bd3e89f5338b",
+  "created_at": "2026-11-29T05:20:09.669510+00:00",
+  "merge_resolution": [
+    "Cargo.lock unioned validation job/command dependency entries with central",
+    "main.rs retained central restored session_reading_ready/MarkSessionUnread wiring",
+    "desktop_remote retained central dispatcher-inventory unary endpoint exposure",
+    "web backend kept wave command-execute runtime while using central command_runtime catalog surface and removed duplicate commands/list registration",
+    "input_bar combined validated command-menu input gate with central oracle composer surface/accessory/workspace focus",
+    "u115a usage dispatch adapted to central position-aware TurnUsageGesture API",
+    "duplicate dsh-interaction-commands dependency key removed from apps/web/Cargo.toml"
+  ],
+  "status": "integrated-validated-fleet44-running",
+  "validation": {
+    "cargo_fmt": "pass",
+    "release_build": "pass: cargo build --locked --release -p dsh -p dsh-gpui -j 4"
+  },
+  "validation_head": "2675a9da7b56bebc9de1c7531ad02a036ac1b2b1",
+  "workflow": "wfr-8c5c4a7ade42418c8a2d69968b3b2a16"
+}
