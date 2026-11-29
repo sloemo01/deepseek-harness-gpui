@@ -1,0 +1,243 @@
+//! Same-origin unary RPC and WebSocket mux for the GPUI browser client.
+
+use std::cell::Cell;
+use std::rc::Rc;
+
+use js_sys::{JsString, Uint8Array};
+use serde::Deserialize;
+use serde::de::DeserializeOwned;
+use serde_json::{Value, json};
+use wasm_bindgen::{JsCast, JsValue, closure::Closure};
+use wasm_bindgen_futures::JsFuture;
+use web_sys::{
+    CloseEvent, Event, MessageEvent, Request, RequestCredentials, RequestInit, RequestMode,
+    Response, WebSocket,
+};
+
+const MAX_RPC_BYTES: u32 = 1024 * 1024;
+const MAX_MUX_BYTES: usize = 1024 * 1024;
+
+#[derive(Deserialize)]
+struct RpcEnvelope<T> {
+    #[serde(rename = "rpcId")]
+    rpc_id: String,
+    result: RpcResult<T>,
+}
+
+#[derive(Deserialize)]
+struct RpcResult<T> {
+    ok: bool,
+    value: Option<T>,
+    error: Option<Value>,
+}
+
+fn js_error(error: JsValue) -> String {
+    error.as_string().unwrap_or_else(|| format!("{error:?}"))
+}
+
+pub async fn unary<T: DeserializeOwned>(method: &'static str, args: Value) -> Result<T, String> {
+    let rpc_id = uuid::Uuid::new_v4().to_string();
+    let body = json!({
+        "type": "client-request",
+        "rpcId": rpc_id,
+        "method": method,
+        "payload": {"args": args},
+    });
+    let options = RequestInit::new();
+    options.set_method("POST");
+    options.set_mode(RequestMode::SameOrigin);
+    options.set_credentials(RequestCredentials::SameOrigin);
+    options.set_body(&JsValue::from_str(&body.to_string()));
+    let request =
+        Request::new_with_str_and_init(&format!("/api/{method}"), &options).map_err(js_error)?;
+    request
+        .headers()
+        .set("content-type", "application/json")
+        .map_err(js_error)?;
+    let window = web_sys::window().ok_or("browser window is unavailable")?;
+    let response: Response = JsFuture::from(window.fetch_with_request(&request))
+        .await
+        .and_then(JsCast::dyn_into)
+        .map_err(js_error)?;
+    if !response.ok() {
+        return Err(format!("{method} returned HTTP {}", response.status()));
+    }
+
+    let buffer = JsFuture::from(response.array_buffer().map_err(js_error)?)
+        .await
+        .map_err(js_error)?;
+    let buffer = Uint8Array::new(&buffer);
+    if buffer.length() > MAX_RPC_BYTES {
+        return Err(format!("{method} response exceeded {MAX_RPC_BYTES} bytes"));
+    }
+    let envelope: RpcEnvelope<T> =
+        serde_json::from_slice(&buffer.to_vec()).map_err(|e| format!("{method}: {e}"))?;
+    if envelope.rpc_id != rpc_id {
+        return Err(format!("{method} returned a mismatched RPC id"));
+    }
+    if envelope.result.ok {
+        return envelope
+            .result
+            .value
+            .ok_or_else(|| format!("{method} returned no value"));
+    }
+    let error = envelope.result.error.unwrap_or_default();
+    let message = error
+        .get("message")
+        .and_then(Value::as_str)
+        .unwrap_or("request failed");
+    Err(format!("{method}: {message}"))
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "type", rename_all = "camelCase")]
+#[serde(rename_all_fields = "camelCase")]
+enum Frame {
+    Item {
+        stream_id: String,
+        value: Value,
+    },
+    Error {
+        stream_id: String,
+        error: Value,
+    },
+    End {
+        stream_id: String,
+    },
+    #[serde(other)]
+    Other,
+}
+
+/// Owns the three DOM listeners for one mux connection. Items are validated
+/// and applied during the message event. No client-side queue retains frames.
+pub struct Mux {
+    socket: WebSocket,
+    _open: Closure<dyn FnMut(Event)>,
+    _message: Closure<dyn FnMut(MessageEvent)>,
+    _close: Closure<dyn FnMut(CloseEvent)>,
+}
+
+impl Mux {
+    pub fn open(
+        endpoints: &[&'static str],
+        on_item: impl Fn(&'static str, Value) + 'static,
+        on_error: impl Fn(String) + 'static,
+    ) -> Result<Self, String> {
+        let location = web_sys::window()
+            .ok_or("browser window is unavailable")?
+            .location();
+        let scheme = if location.protocol().map_err(js_error)? == "https:" {
+            "wss"
+        } else {
+            "ws"
+        };
+        let url = format!(
+            "{scheme}://{}/api/remote.mux",
+            location.host().map_err(js_error)?
+        );
+        let socket = WebSocket::new(&url).map_err(js_error)?;
+
+        let streams: Vec<_> = endpoints
+            .iter()
+            .map(|endpoint| (*endpoint, uuid::Uuid::new_v4().to_string()))
+            .collect();
+        let open_frames: Vec<_> = streams
+            .iter()
+            .map(|(endpoint, id)| {
+                json!({
+                    "type": "open",
+                    "streamId": id,
+                    "endpoint": endpoint,
+                    "payload": {"args": {}},
+                })
+                .to_string()
+            })
+            .collect();
+
+        let failed = Rc::new(Cell::new(false));
+        let on_error = Rc::new(on_error);
+        let fail = Rc::new(move |message| {
+            if !failed.replace(true) {
+                on_error(message);
+            }
+        });
+        let open_socket = socket.clone();
+        let send_failed = fail.clone();
+        let open = Closure::<dyn FnMut(Event)>::new(move |_| {
+            for frame in &open_frames {
+                if let Err(error) = open_socket.send_with_str(frame) {
+                    send_failed(js_error(error));
+                    let _ = open_socket.close();
+                    break;
+                }
+            }
+        });
+        let message_socket = socket.clone();
+        let message_failed = fail.clone();
+        let message = Closure::<dyn FnMut(MessageEvent)>::new(move |event: MessageEvent| {
+            let result = (|| {
+                let data = event
+                    .data()
+                    .dyn_into::<JsString>()
+                    .map_err(|_| "non-text mux frame")?;
+                if data.length() as usize > MAX_MUX_BYTES {
+                    return Err("mux frame exceeded the size limit");
+                }
+                let data = String::from(data);
+                if data.len() > MAX_MUX_BYTES {
+                    return Err("mux frame exceeded the size limit");
+                }
+                serde_json::from_str::<Frame>(&data).map_err(|_| "invalid mux frame")
+            })();
+            match result {
+                Ok(Frame::Item { stream_id, value }) => {
+                    if let Some((endpoint, _)) = streams.iter().find(|(_, id)| *id == stream_id) {
+                        on_item(endpoint, value);
+                    }
+                }
+                Ok(Frame::Error { stream_id, error }) => {
+                    if let Some((endpoint, _)) = streams.iter().find(|(_, id)| *id == stream_id) {
+                        let error = error
+                            .get("message")
+                            .and_then(Value::as_str)
+                            .unwrap_or("stream failed");
+                        message_failed(format!("{endpoint}: {error}"));
+                        let _ = message_socket.close();
+                    }
+                }
+                Ok(Frame::End { stream_id }) => {
+                    if let Some((endpoint, _)) = streams.iter().find(|(_, id)| *id == stream_id) {
+                        message_failed(format!("{endpoint} stream ended"));
+                        let _ = message_socket.close();
+                    }
+                }
+                Ok(Frame::Other) => {}
+                Err(error) => {
+                    message_failed(error.to_owned());
+                    let _ = message_socket.close();
+                }
+            }
+        });
+        let close = Closure::<dyn FnMut(CloseEvent)>::new(move |event: CloseEvent| {
+            fail(format!("Host event connection closed ({})", event.code()));
+        });
+        socket.set_onopen(Some(open.as_ref().unchecked_ref()));
+        socket.set_onmessage(Some(message.as_ref().unchecked_ref()));
+        socket.set_onclose(Some(close.as_ref().unchecked_ref()));
+        Ok(Self {
+            socket,
+            _open: open,
+            _message: message,
+            _close: close,
+        })
+    }
+}
+
+impl Drop for Mux {
+    fn drop(&mut self) {
+        self.socket.set_onopen(None);
+        self.socket.set_onmessage(None);
+        self.socket.set_onclose(None);
+        let _ = self.socket.close();
+    }
+}

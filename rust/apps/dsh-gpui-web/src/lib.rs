@@ -9,3 +9,7 @@
 mod app;
 #[cfg(target_arch = "wasm32")]
 mod diagnostics;
+#[cfg(target_arch = "wasm32")]
+mod fonts;
+#[cfg(target_arch = "wasm32")]
+mod transport;

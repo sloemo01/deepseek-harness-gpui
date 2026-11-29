@@ -2,6 +2,7 @@
 //
 // Usage: node smoke.mjs [--url <page>] [--dir <artifact dir>] [--frames <n>]
 //                       [--screenshot <png>] [--max-growth-bytes <n>]
+//                       [--entry-url-file <path>] [--chromium <executable>]
 //
 // With --dir, serves the artifact directory over a local static server; with
 // --url, loads a page served elsewhere (for example dsh-web's /gpui/). Fails
@@ -27,6 +28,7 @@ const maxGrowth = Number(args["max-growth-bytes"] ?? 0);
 
 const MIME = {
   ".html": "text/html",
+  ".css": "text/css",
   ".js": "text/javascript",
   ".wasm": "application/wasm",
 };
@@ -52,6 +54,7 @@ const url = args.url ?? local?.url;
 if (!url) throw new Error("pass --dir <artifact dir> or --url <page>");
 
 const browser = await chromium.launch({
+  executablePath: args.chromium,
   args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"],
 });
 const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
@@ -74,25 +77,48 @@ const waitForFrames = async (frames, timeout) => {
 
 let exitCode = 0;
 try {
-  await page.goto(url);
+  if (args["entry-url-file"]) {
+    // Sign in through the Host launcher URL. The GPUI page shares its cookie.
+    const entry = (await readFile(args["entry-url-file"], "utf8")).trim();
+    const login = await page.request.get(entry);
+    if (!login.ok()) {
+      throw new Error(`Host login returned HTTP ${login.status()}`);
+    }
+    await login.dispose();
+  }
+  const response = await page.goto(url);
+  if (!response?.ok()) throw new Error(`GPUI page returned HTTP ${response?.status()}`);
+
   await page.waitForFunction(() => window.dshGpui, null, { timeout: 60_000 });
   const boot = await report();
   await waitForFrames(1, 60_000);
-  const firstPaint = await report();
-  // Force continuous repaints for the steady-state window by moving the mouse.
-  const start = firstPaint.frames;
-  for (let i = 0; (await report()).frames < start + steadyFrames && i < steadyFrames * 4; i++) {
-    await page.mouse.move(100 + (i % 400), 100 + (i % 300));
+  if (args.url) {
+    await page.waitForFunction(() => {
+      const { backendReady, presetsLoaded, workspacesLoaded } = JSON.parse(window.dshGpui.report());
+      return backendReady && presetsLoaded && workspacesLoaded;
+    }, null, { timeout: 30_000 });
   }
+  await page.evaluate(() => new Promise((resolve) => {
+    window.dshGpui.repaint();
+    requestAnimationFrame(() => requestAnimationFrame(resolve));
+  }));
+  const firstPaint = await report();
+  await page.evaluate(async (count) => {
+    for (let frame = 0; frame < count; frame++) {
+      window.dshGpui.repaint();
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    }
+  }, steadyFrames);
+  await waitForFrames(firstPaint.frames + steadyFrames, 5_000);
   const steady = await report();
   if (args.screenshot) await page.screenshot({ path: args.screenshot });
   const growth = steady.linearMemoryBytes - firstPaint.linearMemoryBytes;
   console.log(JSON.stringify({ boot, firstPaint, steady, steadyGrowthBytes: growth }, null, 2));
-  if (steady.frames <= firstPaint.frames) {
+  if (steady.frames < firstPaint.frames + steadyFrames) {
     console.error("FAIL: frame loop did not advance");
     exitCode = 1;
   }
-  if (maxGrowth > 0 && growth > maxGrowth) {
+  if (growth > maxGrowth) {
     console.error(`FAIL: steady-state linear memory grew ${growth} bytes (limit ${maxGrowth})`);
     exitCode = 1;
   }

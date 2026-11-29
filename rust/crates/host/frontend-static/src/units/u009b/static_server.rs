@@ -96,7 +96,11 @@ impl FallbackResource {
     /// TypeScript implementation derives with
     /// `resolve(normalize(join(distRoot, decodeURIComponent(pathname))))`.
     pub fn target_for_url(&self, url: &Url) -> Result<String, ServeError> {
-        let decoded = strict_decode_uri_component(url.path())?;
+        let pathname = match url.path() {
+            "/gpui/" => "/gpui/index.html",
+            pathname => pathname,
+        };
+        let decoded = strict_decode_uri_component(pathname)?;
         Ok(path::resolve_join(&self.dist_root, &decoded))
     }
 

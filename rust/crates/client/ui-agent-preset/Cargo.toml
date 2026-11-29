@@ -5,6 +5,11 @@ edition = "2024"
 license = "MIT"
 publish = false
 
+[features]
+default = ["leptos-browser"]
+leptos-browser = ["dep:leptos", "dep:wasm-bindgen", "dep:web-sys"]
+gpui-wasm = ["dep:dsh-ui-prelude"]
+
 [dependencies]
 serde = { workspace = true }
 serde_json = { workspace = true }
@@ -14,6 +19,7 @@ dsh-prelude = { path = "../../prelude" }
 dsh-ui-prelude = { path = "../../ui-prelude" }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
-leptos = { workspace = true }
-wasm-bindgen = { workspace = true }
-web-sys = { workspace = true, features = ["Event", "MouseEvent"] }
+dsh-ui-prelude = { path = "../../ui-prelude", optional = true }
+leptos = { workspace = true, optional = true }
+wasm-bindgen = { workspace = true, optional = true }
+web-sys = { workspace = true, optional = true, features = ["Event", "MouseEvent"] }
