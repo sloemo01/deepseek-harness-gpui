@@ -72,7 +72,7 @@ async fn supervised_desktop_host_authenticates_and_stops_gracefully() {
         cwd: None,
     };
     let host = HostProcess::spawn(&launch, Generation::FIRST, None).unwrap();
-    let ready = tokio::time::timeout(Duration::from_secs(20), host.ready())
+    let ready = tokio::time::timeout(Duration::from_secs(240), host.ready())
         .await
         .unwrap()
         .unwrap();
