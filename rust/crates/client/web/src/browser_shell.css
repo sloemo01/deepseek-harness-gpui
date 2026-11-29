@@ -7178,6 +7178,54 @@ body {
   height: 15px;
 }
 
+.rs-tabTitleText,
+.rs-terminalTitle {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rs-terminalName {
+  width: 120px;
+  min-width: 48px;
+  max-width: 100%;
+  padding: 0 4px;
+  color: inherit;
+  font: inherit;
+  background: var(--dsw-alias-bg-l1);
+  border: 0.5px solid var(--dsw-alias-border-l3);
+  border-radius: var(--dsw-radius-sm);
+  outline: none;
+}
+
+.rs-terminalBadge {
+  display: inline-flex;
+  flex: none;
+}
+
+.rs-tag {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: 18px;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 11px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.rs-tagInfo {
+  color: var(--dsw-alias-accent-primary);
+  background: var(--dsw-alias-accent-primary-alpha-12, color-mix(in srgb, var(--dsw-alias-accent-primary) 12%, transparent));
+}
+
+.rs-tagNeutral {
+  color: var(--dsw-alias-label-secondary);
+  background: var(--dsw-alias-bg-layer-2);
+}
+
 .rs-tabClose {
   position: absolute;
   top: 4px;
@@ -7268,6 +7316,10 @@ body {
   padding: 12px;
   color: var(--dsw-alias-label-tertiary);
   font-size: var(--dsh-content-font-size-secondary, 13px);
+}
+
+.rs-tabBody[hidden] {
+  display: none !important;
 }
 
 .rs-tabBody {
