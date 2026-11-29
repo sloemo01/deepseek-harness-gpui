@@ -18,7 +18,7 @@ use dsh_core_agent::units::u031b::AgentOptions;
 use dsh_core_agent::{Agent, AgentError, AgentLifecycleEdge, LiveAgentRegistry};
 use dsh_core_session::units::u023a::{
     LiveSession, OpenTurnCloseCause, SessionEventPublication, SessionRuntimeError, SessionStore,
-    open_turn_closers,
+    open_turn_closers, prepare_snapshot_seed_events,
 };
 use dsh_prelude::tokio::sync::{mpsc, oneshot};
 use dsh_session_session_projection::integration::SessionProjectionRuntime;
@@ -511,8 +511,33 @@ impl SessionPersistenceRuntime {
         if self.inner.sessions.get(&id).is_some() || self.inner.agents.get(&id).is_some() {
             return Err(SessionPersistenceRuntimeError::AlreadyOwned(id));
         }
+        // The oracle agent lifecycle stores `session.snapshotEvents()` after
+        // constructor validation, not the caller's pre-construction seed. In
+        // particular a fork prefix receives its inherited end-seed marker here
+        // before either the live Session or the backend transaction observes
+        // the history. The vectors are ownership handoffs bounded by the
+        // constructor log itself; no additional cached copy is retained.
+        let explicit_seed = !seed_events.is_empty()
+            || inherited_event_count.is_some()
+            || parent_source.is_some()
+            || header.is_seeded;
+        let seed_events = if explicit_seed {
+            prepare_snapshot_seed_events(
+                &header,
+                seed_events,
+                inherited_event_count,
+                dsh_prelude::chrono::Utc::now().timestamp_millis(),
+            )
+            .map_err(SessionPersistenceRuntimeError::Session)?
+        } else {
+            seed_events
+        };
         let session = LiveSession::new(header.clone(), seed_events)?;
         let initial_count = session.len();
+        let mut parent_source = parent_source;
+        if let Some(source) = parent_source.as_mut() {
+            source.events = session.events();
+        }
         let has_parent_source = parent_source.is_some();
         let handle = self
             .inner
@@ -850,4 +875,164 @@ pub fn install_in_context(
         let _ = closing.close_all().await;
     })?;
     Ok(runtime)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use dsh_core::events::SESSION_FORMAT_VERSION;
+    use dsh_core::ids::{SessionLogOffset, SessionSeq};
+    use dsh_core::session_header::SessionSeedEventState;
+    use dsh_prelude::serde_json::json;
+
+    fn event(kind: &str, seq: u64, data: dsh_prelude::serde_json::Value) -> EventEnvelope {
+        EventEnvelope {
+            kind: kind.into(),
+            seq: SessionSeq::try_from(seq).unwrap(),
+            time: 10,
+            data,
+            surface_op: None,
+            source_event_seqs: None,
+            ignorable: None,
+        }
+    }
+
+    fn header(id: &str, is_seeded: bool) -> SessionHeader {
+        SessionHeader {
+            version: SESSION_FORMAT_VERSION,
+            id: SessionId::from(id),
+            created_at: 1,
+            is_seeded,
+            cwd: None,
+            parent_session: None,
+            origin: None,
+            delegation_depth: None,
+            agent_preset: None,
+        }
+    }
+
+    struct CaptureBackend {
+        create_options: std::sync::Mutex<Option<SessionPersistenceCreateOptions>>,
+    }
+
+    struct NoopHandle {
+        header: SessionHeader,
+        inherited: SessionLogOffset,
+    }
+
+    #[async_trait::async_trait]
+    impl SessionHandle for NoopHandle {
+        fn id(&self) -> &SessionId {
+            &self.header.id
+        }
+        fn header(&self) -> &SessionHeader {
+            &self.header
+        }
+        fn inherited_event_count(&self) -> SessionLogOffset {
+            self.inherited
+        }
+        fn access(&self) -> SessionAccess {
+            SessionAccess::Write
+        }
+        async fn read(
+            &self,
+            _offset: u64,
+            _length: Option<usize>,
+        ) -> Result<SessionHandleReadResult, SessionPersistenceError> {
+            Ok(SessionHandleReadResult {
+                event_state: SessionSeedEventState::Frozen,
+                events: vec![],
+            })
+        }
+        async fn append(&self, _events: &[EventEnvelope]) -> Result<(), SessionPersistenceError> {
+            Ok(())
+        }
+        async fn flush(&self) -> Result<(), SessionPersistenceError> {
+            Ok(())
+        }
+        async fn close(&self) -> Result<(), SessionPersistenceError> {
+            Ok(())
+        }
+    }
+
+    #[async_trait::async_trait]
+    impl SessionPersistence for CaptureBackend {
+        async fn create(
+            &self,
+            header: SessionHeader,
+            options: SessionPersistenceCreateOptions,
+        ) -> Result<Box<dyn SessionHandle>, SessionPersistenceError> {
+            let inherited = options.inherited_event_count.unwrap_or_default();
+            *self.create_options.lock().unwrap() = Some(options);
+            Ok(Box::new(NoopHandle { header, inherited }))
+        }
+        async fn open(
+            &self,
+            id: &SessionId,
+            _access: SessionAccess,
+        ) -> Result<Box<dyn SessionHandle>, SessionPersistenceError> {
+            Err(SessionPersistenceError::NotFound {
+                session_id: id.clone(),
+            })
+        }
+        async fn flush(&self) -> Result<(), SessionPersistenceError> {
+            Ok(())
+        }
+        async fn stat(
+            &self,
+            _id: &SessionId,
+        ) -> Result<Option<SessionPersistenceSnapshot>, SessionPersistenceError> {
+            Ok(None)
+        }
+        async fn list(&self) -> Result<Vec<SessionPersistenceSnapshot>, SessionPersistenceError> {
+            Ok(vec![])
+        }
+    }
+
+    #[dsh_prelude::tokio::test]
+    async fn create_with_seed_stores_constructor_canonical_fork_record() {
+        let backend = Arc::new(CaptureBackend {
+            create_options: std::sync::Mutex::new(None),
+        });
+        let runtime = SessionPersistenceRuntime::new(backend.clone());
+        let seed = vec![
+            event("turn/start", 0, json!({ "turn": 1 })),
+            event(
+                "turn/end",
+                1,
+                json!({ "turn": 1, "reason": { "kind": "completed" } }),
+            ),
+        ];
+        let inherited = SessionLogOffset::try_from(2).unwrap();
+        let session = runtime
+            .create_session_with_seed(
+                header("child", true),
+                seed,
+                Some(inherited),
+                Some(ParentForkSource {
+                    session_id: SessionId::from("parent"),
+                    end_seq: inherited,
+                    // Oracle callers do not trust this caller-owned seed copy;
+                    // the runtime must replace it with the post-constructor
+                    // snapshot before handing the fork transaction to storage.
+                    events: vec![],
+                }),
+            )
+            .await
+            .unwrap();
+
+        assert_eq!(session.len(), 3);
+        assert_eq!(session.events()[2].kind, "session/end-seed");
+        assert_eq!(session.events()[2].data, json!({ "inherited": true }));
+        let captured = backend
+            .create_options
+            .lock()
+            .unwrap()
+            .clone()
+            .expect("create options captured");
+        let parent_source = captured.parent_source.expect("fork source captured");
+        assert_eq!(parent_source.events, session.events());
+        assert_eq!(parent_source.end_seq, inherited);
+        runtime.close_all().await.unwrap();
+    }
 }
