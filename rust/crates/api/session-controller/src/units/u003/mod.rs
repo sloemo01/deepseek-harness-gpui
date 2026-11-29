@@ -17,7 +17,7 @@ pub mod wire;
 
 pub use events::{
     AssistantLiveChunkEvent, MutableSessionEventSource, SessionEventChange, SessionEventLikeEntry,
-    SessionEventWindow,
+    SessionEventWindow, SessionEventWindowUpdate,
 };
 pub use host::{
     HostFileManager, HostSessionController, HostSessionPorts, NativeDesktopPort, PromptSource,
