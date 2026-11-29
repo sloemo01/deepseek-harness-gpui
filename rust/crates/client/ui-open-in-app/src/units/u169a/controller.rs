@@ -54,6 +54,13 @@ pub trait OpenInAppFetch {
     ) -> LocalBoxFuture<'static, Result<(), ()>>;
 }
 
+/// Once-per-controller catalog read shared by concurrent callers.
+enum CatalogLoad {
+    Unstarted,
+    Loading(Rc<dsh_prelude::tokio::sync::Notify>),
+    Done,
+}
+
 /// Page-lifetime availability, persisted last choice, and the launch carrier
 /// shared by Session menus and directory controls.
 ///
@@ -70,6 +77,7 @@ pub struct OpenInAppController {
     pub operation: SnapshotStore<OpenInAppLaunchState>,
     fetcher: Rc<dyn OpenInAppFetch>,
     persister: RefCell<Option<Box<dyn Fn(&str)>>>,
+    loading: RefCell<CatalogLoad>,
 }
 
 impl OpenInAppController {
@@ -83,6 +91,7 @@ impl OpenInAppController {
             }),
             fetcher,
             persister: RefCell::new(None),
+            loading: RefCell::new(CatalogLoad::Unstarted),
         })
     }
 
@@ -116,9 +125,27 @@ impl OpenInAppController {
         apps.first().map(|id| (*id).clone())
     }
 
-    /// Read availability once per controller life. A failed read publishes an
-    /// empty list, which renders no button at all.
+    /// Read availability once per controller life; concurrent callers share
+    /// that read exactly like the oracle's cached `loading` promise. A failed
+    /// read publishes an empty list, which renders no button at all.
     pub async fn load(self: &Rc<Self>) {
+        let (run, notify) = {
+            let mut loading = self.loading.borrow_mut();
+            match &*loading {
+                CatalogLoad::Done => return,
+                CatalogLoad::Loading(notify) => (false, notify.clone()),
+                CatalogLoad::Unstarted => {
+                    let notify = Rc::new(dsh_prelude::tokio::sync::Notify::new());
+                    *loading = CatalogLoad::Loading(notify.clone());
+                    (true, notify)
+                }
+            }
+        };
+        if !run {
+            notify.notified().await;
+            return;
+        }
+
         let mut apps: Vec<String> = Vec::new();
         if let Ok(Some(payload)) = (self.fetcher.get_json(routes::APPS_ROUTE)).await {
             if let Some(list) = payload.get("apps").and_then(|v| v.as_array()) {
@@ -131,6 +158,8 @@ impl OpenInAppController {
         // An unreachable Host or an unreadable reply supplies no directory
         // openers in menus or controls.
         self.apps.set(Some(Rc::new(apps)));
+        *self.loading.borrow_mut() = CatalogLoad::Done;
+        notify.notify_waiters();
     }
 
     /// Remember one picked app id; ignored while a launch holds the operation.
@@ -174,5 +203,56 @@ impl OpenInAppController {
             }
         };
         outcome
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::cell::Cell;
+
+    use super::*;
+
+    struct CountingFetch {
+        calls: Rc<Cell<usize>>,
+    }
+
+    impl OpenInAppFetch for CountingFetch {
+        fn get_json(&self, _route: &str) -> LocalBoxFuture<'static, GetJson> {
+            let calls = self.calls.clone();
+            Box::pin(async move {
+                calls.set(calls.get() + 1);
+                dsh_prelude::tokio::task::yield_now().await;
+                Ok(Some(serde_json::json!({ "apps": ["finder", "terminal"] })))
+            })
+        }
+
+        fn post_json(
+            &self,
+            _route: &str,
+            _body: serde_json::Value,
+        ) -> LocalBoxFuture<'static, Result<(), ()>> {
+            Box::pin(async { Ok(()) })
+        }
+    }
+
+    #[test]
+    fn concurrent_catalog_loads_share_one_host_read() {
+        dsh_prelude::tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .expect("test runtime")
+            .block_on(async {
+                let calls = Rc::new(Cell::new(0));
+                let controller = OpenInAppController::new(Rc::new(CountingFetch {
+                    calls: calls.clone(),
+                }));
+                dsh_prelude::futures::future::join(controller.load(), controller.load()).await;
+                controller.load().await;
+                assert_eq!(calls.get(), 1);
+                assert_eq!(
+                    controller.apps.get().as_deref().map(Vec::as_slice),
+                    Some(&["finder".to_string(), "terminal".to_string()][..])
+                );
+            });
     }
 }

@@ -6,7 +6,7 @@
 
 use std::{
     cell::{Cell, RefCell},
-    collections::HashMap,
+    collections::{HashMap, VecDeque},
     rc::Rc,
 };
 
@@ -99,11 +99,46 @@ fn same_applications(
 
 type Applications = Rc<Vec<WorkspacePathApplication>>;
 
+/// The oracle retains page-lifetime answers. Native long-running desktops need
+/// the same recency behavior without unbounded growth, so the cache keeps the
+/// most recent association classes; ordinary file types never reach the cap.
+pub const MAX_ASSOCIATION_CLASSES: usize = 256;
+/// Interning is a memory optimization, never behavior; cap distinct icon ids.
+pub const MAX_INTERNED_ICONS: usize = 64;
+
 struct Answers {
     map: HashMap<String, Applications>,
     /// Start order of the query whose answer each class holds; an earlier
     /// query never replaces a later one.
     answered_by: HashMap<String, u64>,
+    /// Most-recently-answered class last. Only this bounded queue decides eviction.
+    recency: VecDeque<String>,
+}
+
+impl Answers {
+    /// Touch one class and evict the least recently answered classes beyond the cap.
+    /// Returns whether the published map lost an entry.
+    fn touch_bounded(&mut self, key: &str) -> bool {
+        if let Some(index) = self.recency.iter().position(|held| held == key) {
+            self.recency.remove(index);
+        }
+        self.recency.push_back(key.into());
+        let mut evicted = false;
+        while self.recency.len() > MAX_ASSOCIATION_CLASSES {
+            if let Some(oldest) = self.recency.pop_front() {
+                self.map.remove(&oldest);
+                self.answered_by.remove(&oldest);
+                evicted = true;
+            }
+        }
+        evicted
+    }
+}
+
+enum DesktopLoad {
+    Unstarted,
+    Loading(Rc<dsh_prelude::tokio::sync::Notify>),
+    Done,
 }
 
 /// Page-lifetime desktop availability, association answers, and the
@@ -123,6 +158,7 @@ pub struct OpenInAppPathController {
     queries: Cell<u64>,
     /// The latest background refresh; a newer refresh aborts it.
     refresh: RefCell<Option<AbortHandle>>,
+    desktop_loading: RefCell<DesktopLoad>,
     disposed: Cell<bool>,
 }
 
@@ -135,10 +171,12 @@ impl OpenInAppPathController {
             answers: RefCell::new(Answers {
                 map: HashMap::new(),
                 answered_by: HashMap::new(),
+                recency: VecDeque::new(),
             }),
             icons: RefCell::new(HashMap::new()),
             queries: Cell::new(0),
             refresh: RefCell::new(None),
+            desktop_loading: RefCell::new(DesktopLoad::Unstarted),
             disposed: Cell::new(false),
         })
     }
@@ -151,11 +189,29 @@ impl OpenInAppPathController {
     /// Swallows carrier rejections: an unreachable Host reads as no desktop,
     /// so the preview shows no path control rather than a broken one.
     pub async fn load(&self) {
+        let (run, notify) = {
+            let mut loading = self.desktop_loading.borrow_mut();
+            match &*loading {
+                DesktopLoad::Done => return,
+                DesktopLoad::Loading(notify) => (false, notify.clone()),
+                DesktopLoad::Unstarted => {
+                    let notify = Rc::new(dsh_prelude::tokio::sync::Notify::new());
+                    *loading = DesktopLoad::Loading(notify.clone());
+                    (true, notify)
+                }
+            }
+        };
+        if !run {
+            notify.notified().await;
+            return;
+        }
         let available = match (self.remote.can_open_workspace_path()).await {
             Ok(Some(value)) => value,
             _ => false,
         };
         self.desktop.set(Some(available));
+        *self.desktop_loading.borrow_mut() = DesktopLoad::Done;
+        notify.notify_waiters();
     }
 
     /// Open one Host path in its default application, or reveal it in the file
@@ -254,14 +310,16 @@ impl OpenInAppPathController {
             // The order is recorded even when the answer repeats, so a slower
             // query started before this one can never overwrite its class.
             answers.answered_by.insert(key.clone(), order);
+            let evicted = answers.touch_bounded(&key);
             if let Some(previous) = answers.map.get(&key) {
-                if same_applications(previous, applications) {
+                if same_applications(previous, applications) && !evicted {
                     return;
                 }
             }
-        }
+        };
         // Intern one icon string per application id so identical data URLs are
-        // held once across every class that lists the application.
+        // held once across every class that lists the application. Distinct-id
+        // interning is bounded; beyond the cap the row keeps its own string.
         let mut icons = self.icons.borrow_mut();
         let interned: Vec<WorkspacePathApplication> = applications
             .iter()
@@ -275,7 +333,9 @@ impl OpenInAppPathController {
                         ..app.clone()
                     },
                     _ => {
-                        icons.insert(app.id.clone(), icon);
+                        if icons.len() < MAX_INTERNED_ICONS || icons.contains_key(&app.id) {
+                            icons.insert(app.id.clone(), icon);
+                        }
                         app.clone()
                     }
                 }
@@ -285,5 +345,81 @@ impl OpenInAppPathController {
         let mut answers = self.answers.borrow_mut();
         answers.map.insert(key, Rc::new(interned));
         self.associations.set(Rc::new(answers.map.clone()));
+        debug_assert!(answers.map.len() <= MAX_ASSOCIATION_CLASSES);
+        debug_assert!(self.icons.borrow().len() <= MAX_INTERNED_ICONS);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct AnswerRemote;
+
+    impl OpenInAppPathRemote for AnswerRemote {
+        fn can_open_workspace_path(&self) -> LocalBoxFuture<'static, RemoteAnswer<bool>> {
+            Box::pin(async { Ok(Some(true)) })
+        }
+
+        fn workspace_path_applications(
+            &self,
+            _path: &str,
+        ) -> LocalBoxFuture<'static, RemoteAnswer<Vec<WorkspacePathApplication>>> {
+            Box::pin(async {
+                Ok(Some(vec![WorkspacePathApplication {
+                    id: "textedit".into(),
+                    name: "TextEdit".into(),
+                    default: true,
+                    icon: Some("data:image/png;base64,AAAA".into()),
+                }]))
+            })
+        }
+
+        fn open_workspace_path(
+            &self,
+            _request: OpenWorkspacePathRequest,
+        ) -> LocalBoxFuture<'static, RemoteAnswer<()>> {
+            Box::pin(async { Ok(Some(())) })
+        }
+    }
+
+    #[test]
+    fn association_answers_are_bounded_to_the_most_recent_classes() {
+        dsh_prelude::tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .expect("test runtime")
+            .block_on(async {
+                let controller = OpenInAppPathController::new(Rc::new(AnswerRemote));
+                for index in 0..(MAX_ASSOCIATION_CLASSES + 8) {
+                    let path = format!("/tmp/file-{index}.x{index}");
+                    assert!(controller.applications(&path).await.is_some());
+                }
+                let snapshot = controller.associations.get();
+                assert_eq!(snapshot.len(), MAX_ASSOCIATION_CLASSES);
+                assert!(!snapshot.contains_key("extension:.x0"));
+                assert!(
+                    snapshot.contains_key(&format!("extension:.x{}", MAX_ASSOCIATION_CLASSES + 7))
+                );
+                assert!(controller.icons.borrow().len() <= MAX_INTERNED_ICONS);
+            });
+    }
+
+    #[test]
+    fn answers_evict_only_after_the_cap() {
+        let mut answers = Answers {
+            map: HashMap::new(),
+            answered_by: HashMap::new(),
+            recency: VecDeque::new(),
+        };
+        for index in 0..MAX_ASSOCIATION_CLASSES {
+            answers.map.insert(format!("k{index}"), Rc::new(Vec::new()));
+            assert!(!answers.touch_bounded(&format!("k{index}")));
+        }
+        answers.map.insert("extra".into(), Rc::new(Vec::new()));
+        assert!(answers.touch_bounded("extra"));
+        assert_eq!(answers.map.len(), MAX_ASSOCIATION_CLASSES);
+        assert!(!answers.map.contains_key("k0"));
+        assert!(answers.map.contains_key("extra"));
     }
 }

@@ -1,6 +1,7 @@
 //! Permission preset catalog, presentation, and selection gates.
 
 pub mod copy;
+mod vector;
 mod view;
 pub use view::{Picker, Surface};
 

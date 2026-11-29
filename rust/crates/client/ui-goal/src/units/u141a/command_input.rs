@@ -2,13 +2,56 @@
 
 use dsh_ui_prelude::{
     ActiveTheme, Locale,
-    gpui::{self, App, Div, FontWeight, Hsla, StyledText, TextRun, div, prelude::*, px, relative},
+    gpui::{AnyElement, App, Div, div, prelude::*, px},
 };
 
-use super::{
-    copy::message,
-    reference::{CommandRange, match_command_reference},
-};
+use super::{copy::message, reference::CommandRange};
+
+/// Width inputs needed to evaluate the command row's `min()` exactly. The
+/// caller supplies the live chat axis (or `None` when the variable is absent)
+/// and the measured width of the row's containing block.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct GoalCommandInputGeometry {
+    pub chat_content_width: Option<f32>,
+    pub parent_width: f32,
+}
+
+impl GoalCommandInputGeometry {
+    /// `min(chat-axis * 0.702, parent-width * 0.82)` with the oracle's 748px
+    /// fallback axis.
+    pub fn stack_max_width(self) -> f32 {
+        (self.chat_content_width.unwrap_or(748.0) * 0.702).min(self.parent_width * 0.82)
+    }
+}
+
+/// Facts compartment of the native `conversation.user.text` factory input.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GoalUserTextFacts {
+    pub commands: [CommandRange<'static>; 1],
+}
+
+/// Owner value passed to the native `conversation.user.text` factory. This is
+/// the exact props object of the oracle's `renderFactorySlot` call.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GoalUserTextInput {
+    pub text: String,
+    pub facts: GoalUserTextFacts,
+    pub interactive: bool,
+}
+
+pub fn goal_user_text_input(text: &str) -> GoalUserTextInput {
+    GoalUserTextInput {
+        text: text.to_owned(),
+        facts: GoalUserTextFacts {
+            commands: [CommandRange {
+                start: 0,
+                end: GOAL_COMMAND.len() + 1,
+                name: GOAL_COMMAND,
+            }],
+        },
+        interactive: false,
+    }
+}
 
 pub const GOAL_COMMAND: &str = "goal";
 pub const DEFINITION_KIND: &str = "goal-command-input";
@@ -92,26 +135,39 @@ pub enum NodeLocation {
     Session,
 }
 
+/// Conversation-location representation supplied by the owning registry. The
+/// goal projection passes it through opaquely, so turn and step payloads remain
+/// intact instead of being narrowed by this feature crate.
+pub trait GoalNodeLocation {
+    fn unresolved() -> Self;
+}
+
+impl GoalNodeLocation for NodeLocation {
+    fn unresolved() -> Self {
+        Self::Unresolved
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
-pub struct GoalCommandViewNode {
+pub struct GoalCommandViewNode<L = NodeLocation> {
     pub key: String,
     pub kind: &'static str,
     pub id: String,
     pub target: &'static str,
     pub anchor_seq: f64,
-    pub location: NodeLocation,
+    pub location: L,
     pub visibility: &'static str,
     pub data: GoalCommandInputData,
 }
 
 /// Build the chat view node at seq − 0.1 so the human input precedes the
 /// generic command result row derived from the same run.
-pub fn build_view_node(
+pub fn build_view_node<L: GoalNodeLocation>(
     key: &str,
     id: &str,
     state: Option<&GoalCommandInputState>,
-    start_location: Option<NodeLocation>,
-) -> Option<GoalCommandViewNode> {
+    start_location: Option<L>,
+) -> Option<GoalCommandViewNode<L>> {
     let state = state?;
     Some(GoalCommandViewNode {
         key: key.to_owned(),
@@ -119,7 +175,7 @@ pub fn build_view_node(
         id: id.to_owned(),
         target: TARGET,
         anchor_seq: state.seq as f64 - 0.1,
-        location: start_location.unwrap_or(NodeLocation::Unresolved),
+        location: start_location.unwrap_or_else(L::unresolved),
         visibility: "visible",
         data: GoalCommandInputData {
             command_id: state.command_id.clone(),
@@ -129,76 +185,21 @@ pub fn build_view_node(
     })
 }
 
-fn run(len: usize, family: &str, weight: FontWeight, color: Hsla) -> TextRun {
-    let mut font = gpui::font(family.to_owned());
-    font.weight = weight;
-    TextRun {
-        len,
-        font,
-        color,
-        background_color: None,
-        underline: None,
-        strikethrough: None,
-    }
-}
-
-/// Text runs for the echoed line. Only the confirmed leading `/goal` range is
-/// code-styled; repeated `/goal` spelling in the objective remains body text.
-pub fn command_text_runs(text: &str, cx: &App) -> Vec<TextRun> {
-    let theme = cx.theme();
-    let palette = &theme.palette;
-    let body = || {
-        run(
-            text.len(),
-            &theme.typography.text_family,
-            FontWeight::NORMAL,
-            palette.alias_label_primary.into(),
-        )
-    };
-    let facts = [CommandRange {
-        start: 0,
-        end: GOAL_COMMAND.len() + 1,
-        name: GOAL_COMMAND,
-    }];
-    let Some(command) = match_command_reference(text, 0, Some(&facts)) else {
-        return vec![body()];
-    };
-    // The confirmed token is the fixed ASCII `/goal`; its UTF-16 length and byte
-    // length are therefore identical. The match oracle still validates its facts.
-    let split = command.range.end - command.range.start;
-    if split == 0 || split >= text.len() {
-        return vec![run(
-            text.len(),
-            &theme.typography.code_family,
-            FontWeight::MEDIUM,
-            palette.alias_state_business_primary.into(),
-        )];
-    }
-    vec![
-        run(
-            split,
-            &theme.typography.code_family,
-            FontWeight::MEDIUM,
-            palette.alias_state_business_primary.into(),
-        ),
-        run(
-            text.len() - split,
-            &theme.typography.text_family,
-            FontWeight::NORMAL,
-            palette.alias_label_primary.into(),
-        ),
-    ]
-}
-
 /// Right-aligned `/goal` input bubble without ordinary message actions. The
+/// renderer callback is the native `conversation.user.text` factory seat; the
 /// group label remains locale-owned even though GPUI accessibility metadata is
 /// supplied by the host adapter outside this unit.
-pub fn goal_command_input_view(text: &str, locale: Locale, cx: &App) -> Div {
+pub fn goal_command_input_view(
+    text: &str,
+    locale: Locale,
+    geometry: GoalCommandInputGeometry,
+    render_user_text: impl Fn(GoalUserTextInput, &App) -> AnyElement,
+    cx: &App,
+) -> Div {
     let theme = cx.theme();
     let palette = &theme.palette;
     let font_size = theme.typography.content_font_size;
     let line_height = 22.0 + theme.typography.delta();
-    let runs = command_text_runs(text, cx);
     let _group_label = message(locale, "commandInput.aria");
     div()
         .w_full()
@@ -212,7 +213,7 @@ pub fn goal_command_input_view(text: &str, locale: Locale, cx: &App) -> Div {
                 .flex_col()
                 .items_end()
                 .min_w_0()
-                .max_w(relative(0.702))
+                .max_w(px(geometry.stack_max_width()))
                 .child(
                     div()
                         .max_w_full()
@@ -224,7 +225,7 @@ pub fn goal_command_input_view(text: &str, locale: Locale, cx: &App) -> Div {
                         .text_size(px(font_size))
                         .line_height(px(line_height))
                         .whitespace_normal()
-                        .child(StyledText::new(text.to_owned()).with_runs(runs)),
+                        .child(render_user_text(goal_user_text_input(text), cx)),
                 ),
         )
 }
@@ -260,12 +261,40 @@ mod tests {
     }
 
     #[test]
+    fn command_echo_factory_input_and_width_follow_the_oracle() {
+        let input = goal_user_text_input("/goal ship it");
+        assert_eq!(input.text, "/goal ship it");
+        assert!(!input.interactive);
+        assert_eq!(
+            input.facts.commands,
+            [CommandRange {
+                start: 0,
+                end: 5,
+                name: "goal"
+            }]
+        );
+        let fallback = GoalCommandInputGeometry {
+            chat_content_width: None,
+            parent_width: 1_000.0,
+        };
+        assert!((fallback.stack_max_width() - 748.0 * 0.702).abs() < 0.001);
+        let narrow = GoalCommandInputGeometry {
+            chat_content_width: Some(880.0),
+            parent_width: 600.0,
+        };
+        assert!((narrow.stack_max_width() - 492.0).abs() < 0.001);
+    }
+
+    #[test]
     fn start_and_build_follow_the_view_node_contract() {
         let goal = run(3, None);
         let state = start_command_input("command/run", &goal).unwrap();
         assert_eq!(state.text, "/goal");
         assert_eq!(update_command_input(&state), state);
-        assert_eq!(build_view_node("key", "id", None, None), None);
+        assert_eq!(
+            build_view_node::<NodeLocation>("key", "id", None, None),
+            None
+        );
         assert_eq!(
             build_view_node("key", "id", Some(&state), None).unwrap(),
             GoalCommandViewNode {
