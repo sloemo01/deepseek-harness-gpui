@@ -342,6 +342,10 @@ mod fixture_tool_turn {
             &self.route
         }
 
+        fn context_window(&self) -> Option<u64> {
+            Some(128_000)
+        }
+
         fn stream(
             self: Box<Self>,
             _request: ModelRequest,
@@ -1022,6 +1026,16 @@ mod fixture_tool_turn {
             tokio::time::sleep(std::time::Duration::from_millis(10)).await;
         }
         let events = agent.events();
+        let context_records = events
+            .iter()
+            .filter(|event| event.kind == "request/context")
+            .collect::<Vec<_>>();
+        assert_eq!(context_records.len(), 1);
+        assert_eq!(
+            context_records[0].data,
+            json!({"provider": "fixture", "model": "fixture-model", "contextWindow": 128000})
+        );
+        assert!(context_records[0].surface_op.is_none());
         let turn_start = events.iter().position(|event| event.kind == "turn/start");
         let first_claim = events.iter().position(|event| {
             event.kind == "agent/inbox/spliced"
@@ -1558,29 +1572,6 @@ mod fixture_tool_turn {
         fn materialized_session(&self, session_id: &SessionId) -> Option<LiveSession> {
             self.0.materialized_session(session_id)
         }
-    }
-
-    async fn wait_for_turn_end_count(agent: &dsh_core_agent::Agent, count: usize) {
-        for _ in 0..200 {
-            if agent
-                .events()
-                .iter()
-                .filter(|event| event.kind == "turn/end")
-                .count()
-                >= count
-            {
-                return;
-            }
-            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
-        }
-        panic!(
-            "turn did not settle; events: {:?}",
-            agent
-                .events()
-                .iter()
-                .map(|event| event.kind.as_str())
-                .collect::<Vec<_>>()
-        );
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

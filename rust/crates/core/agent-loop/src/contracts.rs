@@ -625,6 +625,15 @@ pub trait TurnSession: Send + Sync {
     async fn current_header(&self) -> Result<Option<RequestHeader>, Failure>;
     async fn model_messages(&self) -> Result<Vec<ModelMessage>, Failure>;
 
+    /// Persist changed route metadata after admitting an attempt.
+    async fn record_request_context(
+        &self,
+        _route: &ModelRoute,
+        _context_window: Option<u64>,
+    ) -> Result<(), Failure> {
+        Ok(())
+    }
+
     /// Session-owned additions offered to the pre-step waterfall fallback.
     /// Implementations can use this seam to assemble prompt-scoped context.
     async fn prepare_step_input(
@@ -689,6 +698,11 @@ pub trait ModelAdapter: Send + Sync {
 pub trait PreparedModel: Send + Sync {
     /// Effective route and resolved controls for the request header.
     fn route(&self) -> &ModelRoute;
+
+    /// Capacity of the prepared route, when the adapter advertises one.
+    fn context_window(&self) -> Option<u64> {
+        None
+    }
 
     /// Resolved request-error retry policy supplied by the adapter, when any.
     fn retry_policy(&self) -> Option<Value> {

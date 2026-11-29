@@ -794,6 +794,7 @@ pub async fn install_desktop_remote(
         dsh_app_web::backend::BrowserBackendOptions {
             compose_plugin_manager: false,
             profile_tooling,
+            profile_llm: llm_runtime.clone(),
             command_runtime: profile.as_ref().map(|profile| profile.commands.clone()),
             profile_settings: profile
                 .as_ref()
